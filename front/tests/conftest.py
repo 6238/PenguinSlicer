@@ -327,6 +327,9 @@ def _no_real_sentry(monkeypatch):
 
     for name in ("PENGUIN_SENTRY_DSN", "PENGUIN_SENTRY_REQUIRED"):
         monkeypatch.delenv(name, raising=False)
+    # The library's own advice to a person setting it up, printed when it finds a coding
+    # agent's variables in the environment (as in an agent's container): never in a run.
+    monkeypatch.setenv("SENTRY_AGENT_HINTS", "0")
     real_init = sentry.init_sdk
 
     def init_sdk(settings, **kwargs):

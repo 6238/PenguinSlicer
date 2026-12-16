@@ -807,12 +807,13 @@ def init_sdk(settings, *, release, sender=None, transport=None):
     CURRENT = sender
     from sentry_sdk.integrations.atexit import AtexitIntegration
 
-    transport_class = transport or CountingTransport
-    transport_class.sender = sender
+    transport_class = type("SenderTransport", (transport or CountingTransport,),
+                           {"sender": sender})
     sentry_sdk.init(
         dsn=settings.sentry_dsn, default_integrations=False,
         auto_enabling_integrations=False, integrations=[AtexitIntegration()],
-        shutdown_timeout=0, send_default_pii=False, include_local_variables=False,
+        # `send_default_pii` is left at its default, off: at 2.78.0 naming it is deprecated.
+        shutdown_timeout=0, include_local_variables=False,
         server_name="", attach_stacktrace=False, enable_logs=True,
         environment="production" if settings.sentry_required else "development",
         release=release, transport=transport_class, before_send=before_send,
@@ -1142,10 +1143,12 @@ class Sender:
         fingerprint = [str(part) for part in fingerprint]
         key = "|".join(fingerprint)
         verdict = self.decide(key, source, once=once) if record else "error"
+        # A held error is a line in its place: a printer connector's of the kind `connector`.
+        held_kind = "connector" if fields.get("component") == "connector" else "error"
         if verdict == "error":
             self._send_error(fields, common, fingerprint, title, in_hand)
         elif verdict == "held":
-            self.line("error", {**fields, "held": True, "title": title}, in_hand=in_hand)
+            self.line(held_kind, {**fields, "held": True, "title": title}, in_hand=in_hand)
             if self._take_held_error():
                 self._send_error({"component": "front", "event": "errors_held",
                                   "count": SENTRY_ERRORS_PER_DAY},
@@ -1156,7 +1159,7 @@ class Sender:
                                      f"{SENTRY_ERRORS_PER_DAY} today", " (front server)"),
                                  in_hand)
         elif verdict == "held_quiet":
-            self.line("error", {**fields, "held": True, "title": title}, in_hand=in_hand)
+            self.line(held_kind, {**fields, "held": True, "title": title}, in_hand=in_hand)
         elif isinstance(verdict, tuple) and verdict[0] == "repeat":
             self.line("repeat", {"component": fields.get("component"),
                                  "event": fields.get("event"), "fingerprint": key,
