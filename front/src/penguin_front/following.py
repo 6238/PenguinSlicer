@@ -46,7 +46,7 @@ import httpx
 
 from . import sliced
 from .buckets import CHUNK_BYTES, BucketUnavailable, ConditionFailed, NotFound
-from .errors import error_report
+from .errors import error_report, frames_of
 from .keeping import NO_USE, Keeping
 from .newest import ALWAYS
 from .records import UnreadableRecord, read_record, write_record
@@ -54,6 +54,14 @@ from .retrying import Waits
 from .slice_client import SliceUnreachable, json_object, slice_report, user_key_header
 
 FINAL_STATES = ("done", "failed", "cancelled")
+#: Where the mark of a lost slice job is kept in the state bucket: three segments under
+#: `sliced/`, so that the sweep, which takes only `sliced/<user key>/<leaf>`, never reads one,
+#: and the lifecycle rule on `sliced/` removes it.
+LOST_MARKS = "sliced/sentry/lost/"
+
+
+def lost_mark_name(job):
+    return f"{LOST_MARKS}{job}.json"
 #: How many times a `lost` record's conditional write is tried within one step when the
 #: record keeps changing under it (*proposed*); then the step is tried again after a wait.
 LOST_WRITE_TRIES = 3
@@ -93,6 +101,12 @@ class _Followed:
     ended_at: str | None = None
     #: The plate's one-line description, from the submission or its `submitted` record.
     description: str | None = None
+    #: When the following began, and when it first heard the slice job past `queued`, on the
+    #: front server's clock: a lost slice job's times, as far as the following knows them.
+    started_at: float | None = None
+    running_at: float | None = None
+    #: Whether a final `done` reached this following: a loss after it is the sliced file's.
+    done_seen: bool = False
 
 
 @dataclass
@@ -170,7 +184,7 @@ class Follower:
             if not self._note_followed_locked(job, ended_at):
                 return False
             followed = _Followed(user_key, job, group, ended_at=ended_at,
-                                 description=description)
+                                 description=description, started_at=self._clock.now())
             self._jobs[job] = followed
             thread = threading.Thread(target=self._run, args=(followed,),
                                       name=f"follow-{job}", daemon=True)
@@ -333,7 +347,8 @@ class Follower:
                 except Exception as exc:  # a fault of the front server's: logged, tried again
                     why = f"{type(exc).__name__}: {exc}"
                     self._line("following_failed", followed,
-                               trace="".join(traceback.format_exception(exc)))
+                               trace="".join(traceback.format_exception(exc)),
+                               **frames_of(exc))
                 if self._stopping.is_set():
                     return
                 wait = waits.take()
@@ -391,8 +406,13 @@ class Follower:
         code = report["code"] if report is not None else None
         if code == "slice.unknown_job":
             self._line("slice_unknown", followed, detail=f"{what}: answered {status} {code}")
-            raise _Ended()
-        if code == "slice.file_gone":
+            if not followed.done_seen:
+                # Lost with its slice service process before any final report: said once
+                # for each slice job (`_lost`). After a final `done` the slice service had
+                # sent its own finish, and what is lost is the sliced file, as below.
+                self._lost(followed)
+                raise _Ended()
+        if code in ("slice.file_gone", "slice.unknown_job"):
             # Gone without being stored, as far as this following knows: nothing can ever
             # finish it here. The `lost` record makes every later ask answer it unknown, so
             # the page slices again, and is written before the pages' streams close; a write
@@ -412,6 +432,7 @@ class Follower:
 
     def _store(self, followed, done):
         with self._lock:
+            followed.done_seen = True
             if followed.ended_at is None:
                 followed.ended_at = sliced.utc(self._clock.now())
         storing = _Storing(done)
@@ -593,6 +614,28 @@ class Follower:
         raise _Again("writing the record", f"it changed {LOST_WRITE_TRIES} times while "
                                            "the lost record was written")
 
+    def _lost(self, followed):
+        """A slice job lost with its slice service process (the Sentry design's details,
+        "Slice job lost"): its mark written with `if_absent` on this thread, then one
+        `slice_job_lost` (`job`, `waited_s` and `duration_s` as far as this following knows,
+        `marked`). A mark that exists already (another front server, or this one before a
+        restart, met the loss first) says nothing; a state bucket that does not answer says
+        it all the same, `marked` false: at most once for each front server alive."""
+        now = self._clock.now()
+        mark = json.dumps({"job": followed.job, "lost_at": sliced.utc(now)}).encode()
+        try:
+            self._bucket.put(lost_mark_name(followed.job), mark, if_absent=True)
+            marked = True
+        except ConditionFailed:
+            return
+        except BucketUnavailable:
+            marked = False
+        started = followed.started_at if followed.started_at is not None else now
+        running = followed.running_at if followed.running_at is not None else now
+        self._line("slice_job_lost", followed, job=followed.job,
+                   waited_s=round(running - started), duration_s=round(now - started),
+                   marked=marked)
+
     def _delete(self, followed):
         path = f"/slices/{followed.job}/file"
         try:
@@ -616,6 +659,8 @@ class Follower:
             previous = followed.latest
             followed.latest = report
             subscribers = list(followed.subscribers)
+            if followed.running_at is None and report.get("state") != "queued":
+                followed.running_at = self._clock.now()
         if previous is None or (previous.get("state"), previous.get("stage")) != \
                 (report.get("state"), report.get("stage")):
             self._line("slice_progress", followed, state=report.get("state"),

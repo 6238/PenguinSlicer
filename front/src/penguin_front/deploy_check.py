@@ -40,7 +40,9 @@ an argument refused), so whatever runs it can tell the owner.
      after the start);
    - the slice service's version of the commit expected (`--expect-slice`) heard over the
      private network within `SLICE_RECENT_S` (300 s), its log read within
-     `GATHERED_RECENT_S` (60 s).
+     `GATHERED_RECENT_S` (60 s);
+   - no background work in the failure check's `failing` (each one listed is named, with its
+     reason and since when); a report of a front server of before, with no `failing`, passes.
    A fresh start needs a minute or two to show all of it, so this step asks again every
    `--round-s` seconds (10) for at most `--wait-s` (150), then names each joint still broken.
 7. `whole`, with `--whole` only: the front server runs whole, nothing reduced.
@@ -273,7 +275,19 @@ def joints_broken(report, *, expect, expect_slice):
     else:
         seen.append(f"the slice service's {sliced['version']} heard "
                     f"{_seconds(now, heard):.0f} s ago")
+    broken.extend(_failing(report))
     return broken, seen
+
+
+def _failing(report):
+    """Each background work the front server's failure check lists, in plain words; none for
+    an empty list, or for a front server of before, whose report has no `failing`."""
+    failing = report.get("failing", [])
+    if not isinstance(failing, list):
+        return ["the report's failing is not a list"]
+    return [f"background work {item.get('reason')}: the {item.get('work')}, since "
+            f"{item.get('since')}" if isinstance(item, dict)
+            else f"the report's failing holds {item!r:.40}" for item in failing]
 
 
 def _code(answer):

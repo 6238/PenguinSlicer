@@ -479,3 +479,18 @@ def test_the_stop_holds_its_bound_with_a_slice_service_that_never_answers(
     written = [json.loads(text) for path in (tmp_path / "log").rglob("*.jsonl")
                for text in path.read_text().splitlines()]
     assert "stop" in [line["event"] for line in written]       # the log written all the same
+
+
+def test_the_end_of_the_drain_marks_the_stop_in_the_newest_record(tmp_path, clock,
+                                                                  monkeypatch):
+    """The record of the front server at work holds `stopped_at` once its drain is over, so
+    that the next one to claim knows it stopped (the Sentry design's details, "Front server
+    restarted without a stop"): what only the running server's own stop shows."""
+    with running_server(tmp_path, clock, monkeypatch) as (port, app, stop, _lines):
+        health_checked(port)
+        state = app.extensions["penguin_front"]["state_bucket"]
+        assert "stopped_at" not in json.loads(state.get("front-servers/newest.json")[0])
+        stop()
+    record = json.loads(FolderBucket(tmp_path / "state", clock)
+                        .get("front-servers/newest.json")[0])
+    assert record["stopped_at"] and record["stops_marked"] is True

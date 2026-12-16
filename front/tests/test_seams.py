@@ -94,7 +94,9 @@ def test_the_sweeps_line_carries_the_counts_it_is_given(tmp_path, clock):
     assert plain.sweep() == counted.sweep()                      # what a sweep gives: its own
     first, second = log.events("sweep")
     assert "route_faults" not in first
-    assert second == dict(first, route_faults=2, unsigned_errors={"front.x": 1})
+    # Each sweep has its own run id (unit B2's run lines); all else is the counts given.
+    assert second == dict(first, route_faults=2, unsigned_errors={"front.x": 1},
+                          run=second["run"])
 
 
 def test_the_applications_sweeper_takes_its_counts_from_the_context(tmp_path, clock):

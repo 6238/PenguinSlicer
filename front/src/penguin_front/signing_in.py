@@ -20,10 +20,15 @@ id>`) keeps `window` and `page` in the trip's cookie, and every ending of it, th
 development identity's and a front server not set up for signing in included, is the small
 window's last page (`plain_pages.window_end`) with the status that ending has; the trip's
 lines (`sign_in_trip`, `sign_in`, `error`) then carry `window` and the `page_id`.
+
+Three failed callbacks in a row with a trip open (`front.sign_in_failed` once the trip's cookie
+was found and its value held, or `front.onshape_unreachable`), with no sign-in finished between
+them, across every address, write one `sign_in_failing` line (`FailingInARow`).
 """
 
 import hmac
 import secrets
+import threading
 
 from flask import g, jsonify, redirect, request
 
@@ -61,9 +66,44 @@ SIGN_IN_FAILURES_PER_ADDRESS_PER_MINUTE = 10
 SIGN_IN_FAILURES_PER_MINUTE = 100
 #: The key the whole service's failures are counted under.
 _EVERY_ADDRESS = "every address"
+#: Failed sign-ins in a row, with a trip open and none finished between them, across every
+#: address, that make one `sign_in_failing` line (the Sentry design's details, "Which
+#: failures are Sentry errors"): a sign-in that cannot finish for anybody. Counted in memory.
+SIGN_IN_FAILURES_IN_A_ROW = 3
+#: The codes that count: Onshape's own failure on a trip whose cookie was found and whose
+#: value held, and Onshape not answering. A refusal by the user, the limit, and a callback with
+#: no trip open never count.
+_COUNTED = ("front.sign_in_failed", "front.onshape_unreachable")
+
+
+class FailingInARow:
+    """The failed sign-ins in a row, with a trip open: `failed(code)` at each, `finished()` at
+    each sign-in; the line `sign_in_failing` (`codes`) at the third, and the count begins
+    again."""
+
+    def __init__(self, log):
+        self._log = log
+        self._codes = []
+        self._lock = threading.Lock()
+
+    def failed(self, code):
+        with self._lock:
+            self._codes.append(code)
+            if len(self._codes) < SIGN_IN_FAILURES_IN_A_ROW:
+                return
+            codes, self._codes = self._codes, []
+        self._log.write("sign_in_failing", codes=codes)
+
+    def finished(self):
+        with self._lock:
+            self._codes = []
 
 
 def register(app):
+    from .context import EXTENSION
+
+    ctx = app.extensions[EXTENSION]
+    ctx["sign_ins_failing"] = FailingInARow(ctx["log"])
     app.add_url_rule("/signin", "signin", signin, methods=["GET"])
     app.add_url_rule("/signin/callback", "signin_callback", callback, methods=["GET"])
     app.add_url_rule("/api/signout", "signout", signout, methods=["POST"])
@@ -159,6 +199,8 @@ def callback():
             raise FrontError("front.sign_in_failed", "Onshape's return carries no code")
         identity, calls = _ask_onshape(ctx, code)
     except FrontError as exc:
+        if why is None and exc.report["code"] in _COUNTED:
+            ctx["sign_ins_failing"].failed(exc.report["code"])
         return _failed(ctx, exc, return_to)
     ctx["sign_in_failures"].give_back(address)
     ctx["sign_in_failures_all"].give_back(_EVERY_ADDRESS)
@@ -238,6 +280,7 @@ def _signed_in(ctx, identity, return_to, calls):
     response = plain_pages.window_end(None) if trip["window"] else redirect(return_to, 302)
     set_cookie_for(response, identity)
     cookie = response.penguin_cookie
+    ctx["sign_ins_failing"].finished()
     ctx["log"].write("sign_in", user_key=identity.user_id, user_name=identity.user_name,
                      groups=[{"id": gid, "name": name} for gid, name in identity.groups],
                      dev_identity=False, onshape_calls=calls, cookie_bytes=cookie["bytes"],
