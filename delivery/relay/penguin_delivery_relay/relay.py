@@ -193,6 +193,38 @@ def new_job_id():
     return 'j' + secrets.token_hex(4)
 
 
+#: The shortest value `values_in_hand` gives: a shorter text would be replaced inside every
+#: word of an event, and names no serial number, address or access code.
+MIN_VALUE_CHARS = 4
+
+
+def held_value(value):
+    """`value` when it is a text the relay's `values_in_hand` gives: at least MIN_VALUE_CHARS
+    characters, and not the word an address that is not private travels as."""
+    if isinstance(value, str) and len(value) >= MIN_VALUE_CHARS and value != outage.PUBLIC:
+        return value
+    return None
+
+
+def snapshot_values(snapshot):
+    """The serial numbers and addresses a snapshot (or a sync's body) names: the printer's
+    `serial` and `address`, a followed printer's `from` and `to`, and the outage's computer's
+    `address_now` and `address_then` (contracts/connector-relay.md). Never raises."""
+    if not isinstance(snapshot, dict):
+        return set()
+
+    def part(holder, key):
+        value = holder.get(key) if isinstance(holder, dict) else None
+        return value if isinstance(value, dict) else None
+
+    printer, followed = part(snapshot, 'printer'), part(snapshot, 'followed')
+    computer = part(part(snapshot, 'outage'), 'computer')
+    found = [(printer, 'serial'), (printer, 'address'), (followed, 'from'), (followed, 'to'),
+             (computer, 'address_now'), (computer, 'address_then')]
+    return {kept for holder, key in found if holder is not None
+            for kept in [held_value(holder.get(key))] if kept is not None}
+
+
 class _Record:
     """One printer, keyed by its connector id. Plain attributes; every access happens under
     PrinterRelay's single lock."""
@@ -957,6 +989,8 @@ class PrinterRelay:
                 # The printer may not have shown it yet: it has its five minutes.
                 delivery.vanish_after_s = dl.RESTORED_VANISH_SECONDS
             delivery.sequence = int(sequence)
+            # Its next progress line says it was taken up after a restart.
+            delivery.progress_restored = True
             delivery.transitions.clear()
             delivery._emit(now)
             delivery.transitions.clear()
@@ -979,6 +1013,28 @@ class PrinterRelay:
                     record.job['start_granted_at'] = start_allowed_at
             record.latest_delivery = job_id
             self._touch(record)
+
+    def progress_due(self, transfer_s, print_s):
+        """`[(job id, figures)]` of each delivery job whose progress line is due now
+        (deliveries.Delivery.progress_due), in the order of their ids."""
+        with self._lock:
+            now = self._clock()
+            due = []
+            for job_id in sorted(self._deliveries):
+                figures = self._deliveries[job_id].progress_due(now, transfer_s, print_s)
+                if figures is not None:
+                    due.append((job_id, figures))
+            return due
+
+    def named_values(self):
+        """Every serial number and address the snapshots this engine keeps name (the
+        printer's `serial` and `address`, a followed printer's `from` and `to`, the outage's
+        computer's `address_now` and `address_then`): the texts as kept, for the relay's
+        `values_in_hand`."""
+        with self._lock:
+            snapshots = [record.status for record in self._records.values()
+                         if isinstance(record.status, dict)]
+        return {value for snapshot in snapshots for value in snapshot_values(snapshot)}
 
     def tick(self):
         """Apply every lazy deadline now, to every record and every delivery job that has

@@ -145,6 +145,11 @@ class RelaySettings:
     record_keep_s: float = 24 * 60 * 60.0
     #: How often the relay's own thread does its round (`tick`).
     tick_s: float = 5.0
+    #: How often a delivery job's `delivery_progress` line comes from the relay's round
+    #: while its sliced file is fetched or uploaded, and while it prints
+    #: (contracts/relay-caller.md, "What the front server's Sentry sender reads").
+    delivery_transfer_progress_s: float = 60.0
+    delivery_print_progress_s: float = 600.0
     #: How long after its start another front server's relay may still write the store (a
     #: deploy: the old front server lives on for the draining time, 45 seconds, after the new
     #: one serves; README-details.md, "Two relays at once"). Until then, and for good once it
