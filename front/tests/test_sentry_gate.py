@@ -4,6 +4,9 @@ never fields dropped by name at any depth and every other field copied; each tex
 request's cookie, `Authorization` and Onshape tokens, the relay's values in hand and anything
 shaped like an address replaced, each counted in `values_replaced`."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from front_helpers import RELAY_KEY, front
@@ -83,20 +86,17 @@ def test_the_relays_values_in_hand_are_replaced(tmp_path, clock, sentry_sent):
     assert sentry_sent[0]["extra"]["error"] == "serial [removed] code [removed]"
 
 
-@pytest.mark.parametrize("text,expected", [
-    ("at 192.0.2.77 now", "at [address] now"),
-    ("at 2001:db8::77 now", "at [address] now"),
-    ("at fe80::1%eth0 then", "at [address] then"),
-    ("mapped ::ffff:192.0.2.1 here", "mapped [address] here"),
-    ("full 2001:0db8:0000:0000:0000:ff00:0042:8329.", "full [address]."),
-    ("at 22:14:05.250Z and 1.2.3", "at 22:14:05.250Z and 1.2.3"),
-    ("std::string and a:b", "std::string and a:b"),
-    ("version 20261127T221405Z-1a2b3c4", "version 20261127T221405Z-1a2b3c4"),
-    ("999.1.1.1 is not one", "999.1.1.1 is not one"),
-])
-def test_anything_shaped_like_an_address_is_replaced(tmp_path, clock, text, expected):
+ADDRESS_CASES = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "examples" /
+                           "sentry-addresses.json").read_text())["cases"]
+
+
+@pytest.mark.parametrize("case", ADDRESS_CASES, ids=lambda case: case["text"])
+def test_anything_shaped_like_an_address_is_replaced(tmp_path, clock, case):
+    """The shared table of contracts/examples/sentry-addresses.json, which the slice service's
+    and the deploy command's suites read too."""
     sender, _log, _said = routed(tmp_path, clock)
-    assert sender.scrub(text) == expected
+    assert sender.scrub(case["text"]) == case["sent"]
+    assert sender.counts().get("values_replaced", 0) == case["replaced"]
 
 
 def test_a_thread_working_for_a_request_holds_the_users_tokens_in_hand(

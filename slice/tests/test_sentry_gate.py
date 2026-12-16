@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from helpers import CONTRACTS
 from penguin_slice import sentry
 from sentry_helpers import DSN, DSN_KEY, finished, made_sender, refused
 
@@ -33,19 +34,14 @@ def test_nothing_of_a_never_field_reaches_a_line_or_an_error(tmp_path, sentry_se
     assert "PLANTED-" not in json.dumps([sentry_sent, sentry_lines])
 
 
-@pytest.mark.parametrize("text, expected", [
-    ("from 192.0.2.77 then", "from [address] then"),
-    ("to 2001:db8::77.", "to [address]."),
-    ("mapped ::ffff:192.0.2.1 here", "mapped [address] here"),
-    ("link fe80::1%eth0", "link [address]%eth0"),
-    ("full 2001:0db8:0000:0000:0000:0000:0000:0001", "full [address]"),
-    ("at 12:34:56 on version 2.78.0 and 1.2.3.4.5", "at 12:34:56 on version 2.78.0 and 1.2.3.4.5"),
-    ("Slic3r::Print::process and Bridge::addEdge", "Slic3r::Print::process and Bridge::addEdge"),
-    ("999.1.1.1 is no address", "999.1.1.1 is no address"),
-    ("a ::: b and a :: c", "a ::: b and a :: c"),
-])
-def test_address_shapes_are_replaced_and_other_text_is_not(text, expected):
-    assert sentry.replaced(text)[0] == expected
+ADDRESS_CASES = json.loads((CONTRACTS / "examples" / "sentry-addresses.json").read_text())["cases"]
+
+
+@pytest.mark.parametrize("case", ADDRESS_CASES, ids=lambda case: case["text"])
+def test_address_shapes_are_replaced_and_other_text_is_not(case):
+    """The shared table of contracts/examples/sentry-addresses.json, which the front server's
+    and the deploy command's suites read too."""
+    assert sentry.replaced(case["text"]) == (case["sent"], case["replaced"])
 
 
 def test_the_dsn_and_its_key_are_replaced_in_every_string_and_counted(tmp_path, sentry_sent):

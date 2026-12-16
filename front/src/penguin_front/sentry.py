@@ -184,10 +184,42 @@ NEVER_ON = {"name": {"part_uploaded"},
 STATE_KEPT_ON = {"sweep_item_failed", "printer_outage", "connector_offline", "delivery_quiet"}
 REMOVED = "[removed]"
 ADDRESS = "[address]"
-_IPV4 = re.compile(r"(?<![0-9A-Za-z.])(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}"
-                   r"(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?![0-9A-Za-z.])")
-_IPV6_CANDIDATE = re.compile(r"(?<![0-9A-Za-z:.])[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*"
-                             r"(?:%[0-9A-Za-z]+)?(?![0-9A-Za-z:])")
+# The address rule, the same in the three senders and held by the shared table
+# contracts/examples/sentry-addresses.json: an IPv4 address is four dotted numbers up to 255
+# that are not part of a longer dotted run of numbers (a letter or a full stop beside it does
+# not save it); an IPv6 address is a valid one, its zone with it, standing apart from words.
+_IPV4 = re.compile(r"(?<![0-9])(?<![0-9]\.)(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9])(?!\.[0-9])")
+_IPV6 = re.compile(r"(?<![\w:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:\.[0-9]{1,3}){0,3}"
+                   r"(?:%[0-9A-Za-z_-]+)?(?![\w:])")
+
+
+def replace_addresses(text):
+    """(`text` with every IPv6 and then every IPv4 address by [address], how many)."""
+    count = 0
+
+    def six(match):
+        nonlocal count
+        candidate = match.group(0)
+        bare = candidate.split("%")[0]
+        if not re.search(r"[0-9A-Fa-f]", bare):
+            return candidate
+        try:
+            ipaddress.IPv6Address(bare)
+        except ValueError:
+            return candidate
+        count += 1
+        return ADDRESS
+
+    def four(match):
+        nonlocal count
+        if any(int(part) > 255 for part in match.group(0).split(".")):
+            return match.group(0)
+        count += 1
+        return ADDRESS
+
+    if ":" in text:
+        text = _IPV6.sub(six, text)
+    return _IPV4.sub(four, text), count
 #: The shortest value in hand looked for: shorter could match by chance.
 SHORTEST_IN_HAND = 6
 #: The allowed envelope of an error (the library's keys, not PenguinSlicer's fields).
@@ -1097,25 +1129,9 @@ class Sender:
             if value in text:
                 state["replaced"] += text.count(value)
                 text = text.replace(value, REMOVED)
-
-        def address(match):
-            candidate = match.group(0)
-            stripped = candidate.rstrip(".")          # a sentence's full stop after it
-            try:
-                ipaddress.IPv6Address(stripped.split("%")[0])
-            except ValueError:
-                return candidate
-            state["replaced"] += 1
-            return ADDRESS + candidate[len(stripped):]
-
-        if ":" in text:
-            text = _IPV6_CANDIDATE.sub(address, text)
-
-        def four(_match):
-            state["replaced"] += 1
-            return ADDRESS
-
-        return _IPV4.sub(four, text)
+        text, found = replace_addresses(text)
+        state["replaced"] += found
+        return text
 
     def gate(self, kind, line, in_hand=()):
         """The line's fields as they may leave: never fields dropped, texts cut, values in

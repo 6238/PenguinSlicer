@@ -2,13 +2,14 @@
 the project's key, the replacement."""
 
 import io
+import json
 import socket
 import urllib.error
 
 import pytest
 
 from fakes import DSN_KEY, PROJECT_DSN, FakeSentry, filled_settings
-from penguin_deploy import sentry, sentry_send
+from penguin_deploy import config, sentry, sentry_send
 
 SETTINGS = filled_settings()
 
@@ -103,6 +104,19 @@ def test_the_replacement_takes_long_values_dsn_keys_and_address_shapes_only():
     assert redactor.replaced == 4
     assert redactor.walk({"k PLANTEDTOKEN7f3a": [1, "192.0.2.77", None]}) == {
         "k [removed]": [1, "[address]", None]}
+
+
+ADDRESS_CASES = json.loads((config.REPOSITORY / "contracts" / "examples" /
+                           "sentry-addresses.json").read_text())["cases"]
+
+
+@pytest.mark.parametrize("case", ADDRESS_CASES, ids=lambda case: case["text"])
+def test_the_address_replacement_is_the_shared_tables(case):
+    """The shared table of contracts/examples/sentry-addresses.json, which the front server's
+    and the slice service's suites read too."""
+    redactor = sentry.Redactor()
+    assert redactor.text(case["text"]) == case["sent"]
+    assert redactor.replaced == case["replaced"]
 
 
 def test_a_send_that_failed_is_named_by_its_reason():

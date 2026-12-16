@@ -123,23 +123,43 @@ def key_dsn(key):
 
 # The replacement.
 
-_IPV4 = re.compile(r"(?<![0-9.])(?:\d{1,3}\.){3}\d{1,3}(?![0-9.])")
-_IPV6 = re.compile(r"(?<![0-9A-Fa-f:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![0-9A-Fa-f:])")
+# The address rule, the same in the three senders and held by the shared table
+# contracts/examples/sentry-addresses.json: an IPv4 address is four dotted numbers up to 255
+# that are not part of a longer dotted run of numbers (a letter or a full stop beside it does
+# not save it); an IPv6 address is a valid one, its zone with it, standing apart from words.
+ADDRESS = "[address]"
+_IPV4 = re.compile(r"(?<![0-9])(?<![0-9]\.)(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9])(?!\.[0-9])")
+_IPV6 = re.compile(r"(?<![\w:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:\.[0-9]{1,3}){0,3}"
+                   r"(?:%[0-9A-Za-z_-]+)?(?![\w:])")
 
 
-def _replace_addresses(text):
-    def ipv4(match):
-        parts = match.group(0).split(".")
-        return "[address]" if all(int(p) <= 255 for p in parts) else match.group(0)
+def replace_addresses(text):
+    """(`text` with every IPv6 and then every IPv4 address by [address], how many)."""
+    count = 0
 
-    def ipv6(match):
+    def six(match):
+        nonlocal count
+        candidate = match.group(0)
+        bare = candidate.split("%")[0]
+        if not re.search(r"[0-9A-Fa-f]", bare):
+            return candidate
         try:
-            ipaddress.IPv6Address(match.group(0))
+            ipaddress.IPv6Address(bare)
         except ValueError:
-            return match.group(0)
-        return "[address]"
+            return candidate
+        count += 1
+        return ADDRESS
 
-    return _IPV6.sub(ipv6, _IPV4.sub(ipv4, text))
+    def four(match):
+        nonlocal count
+        if any(int(part) > 255 for part in match.group(0).split(".")):
+            return match.group(0)
+        count += 1
+        return ADDRESS
+
+    if ":" in text:
+        text = _IPV6.sub(six, text)
+    return _IPV4.sub(four, text), count
 
 
 SHORTEST = 8
@@ -173,10 +193,9 @@ class Redactor:
             if value in text:
                 self.replaced += text.count(value)
                 text = text.replace(value, "[removed]")
-        replaced = _replace_addresses(text)
-        if replaced != text:
-            self.replaced += replaced.count("[address]") - text.count("[address]")
-        return replaced
+        text, found = replace_addresses(text)
+        self.replaced += found
+        return text
 
     def walk(self, value):
         if isinstance(value, str):

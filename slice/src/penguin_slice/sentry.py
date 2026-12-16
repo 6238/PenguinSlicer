@@ -149,9 +149,13 @@ WORK_TITLES = {"slice_http_error": "Request", "http_server_message": "Web server
                "slice_service_orca_not_gone": "Stop", "slice_service_lines_not_gathered": "Stop",
                "unexpected_exit": "Slice service", "thread_failed": "Thread"}
 
-_IPV4 = re.compile(r"(?<![\w.])(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}"
-                   r"(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?![\w.]*[0-9])")
-_IPV6_CANDIDATE = re.compile(r"(?<![\w:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:\.[0-9]{1,3}){0,3}(?![\w:])")
+# The address rule, the same in the three senders and held by the shared table
+# contracts/examples/sentry-addresses.json: an IPv4 address is four dotted numbers up to 255
+# that are not part of a longer dotted run of numbers (a letter or a full stop beside it does
+# not save it); an IPv6 address is a valid one, its zone with it, standing apart from words.
+_IPV4 = re.compile(r"(?<![0-9])(?<![0-9]\.)(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9])(?!\.[0-9])")
+_IPV6 = re.compile(r"(?<![\w:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:\.[0-9]{1,3}){0,3}"
+                   r"(?:%[0-9A-Za-z_-]+)?(?![\w:])")
 _SETTING = re.compile(r"PENGUIN_[A-Z0-9_]+")
 
 
@@ -337,21 +341,37 @@ def _replace_text(text, in_hand):
         if value and value in text:
             count += text.count(value)
             text = text.replace(value, REMOVED)
+    text, found = replace_addresses(text)
+    return text, count + found
 
-    def v6(match):
+
+def replace_addresses(text):
+    """(`text` with every IPv6 and then every IPv4 address by [address], how many)."""
+    count = 0
+
+    def six(match):
         nonlocal count
         candidate = match.group(0)
-        if not re.search(r"[0-9A-Fa-f]", candidate):
+        bare = candidate.split("%")[0]
+        if not re.search(r"[0-9A-Fa-f]", bare):
             return candidate
         try:
-            ipaddress.IPv6Address(candidate)
+            ipaddress.IPv6Address(bare)
         except ValueError:
             return candidate
         count += 1
         return ADDRESS
-    text = _IPV6_CANDIDATE.sub(v6, text)
-    text, found = _IPV4.subn(ADDRESS, text)
-    return text, count + found
+
+    def four(match):
+        nonlocal count
+        if any(int(part) > 255 for part in match.group(0).split(".")):
+            return match.group(0)
+        count += 1
+        return ADDRESS
+
+    if ":" in text:
+        text = _IPV6.sub(six, text)
+    return _IPV4.sub(four, text), count
 
 
 def replaced(value, in_hand=()):

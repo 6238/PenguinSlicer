@@ -22,8 +22,20 @@ This contract names what may be sent; the senders' gates decide what is not, by 
 every string, before anything reaches Sentry's library: part and instance names as fields,
 geometry and file contents, every secret, header, cookie and query string, whole serial
 numbers and addresses. Free text (a cause, a reason, an exception's message) is sent after
-the gate's replacement, cut at 8,192 characters with `cut` true. The log bucket keeps every
+the gate's replacement, cut at 8,192 characters with `cut` true: the replacement comes first,
+so a held value that runs across the cut never leaves in part. The log bucket keeps every
 line whole.
+
+### Addresses in every string
+
+Every sender replaces each address in every string by `[address]`, by one rule: an IPv4
+address is four numbers up to 255 joined by full stops that are not part of a longer run of
+numbers and full stops (a letter, a full stop ending a sentence, `.local`, a port or a
+bracket beside it does not save it); an IPv6 address is any valid one, with its zone, that
+stands apart from words. [examples/sentry-addresses.json](examples/sentry-addresses.json)
+holds the cases as data: each text, what may leave and how many addresses were replaced. The
+suites of `front/`, `slice/` and `deploy/` each run every case through their own replacement,
+so the three cannot drift apart.
 
 ## Common attributes and tags
 
