@@ -437,3 +437,36 @@ more review of what was applied.
   begin implementation and ship.** Sentry may go out before the UI design is final, since it
   touches no screen. (The Sentry entries above are approved for building; the other five
   specs still wait for the mockup round.)
+
+## 8. On the first mockup (owner, Wed 2026-12-16 about 11:10 PT; applied to the mockup only)
+
+The owner had not yet read the documents. This feedback is applied to the mockup at once, as
+asked ("build me a new mockup"); the specs are not changed by it until the owner says go.
+
+- **Remove the "Printers" link at the foot of the printer choice** (the list that opens at
+  the Send step). Configuration does not leak into the main part of the page.
+- **"Back to configuration" is confusing** once a section such as the filaments is open,
+  because the screen is then two levels deep and the button goes back only one. Going two
+  levels deep inside the tab is a problem in general.
+- **A printer and its nozzle are grouped too tightly.** Nozzles are easy to swap. The
+  owner's H2S uses three: a High Flow nozzle mostly for PETG, another for TPU, and a third
+  kept only for PA6-CF, which wears a nozzle faster than PETG.
+- **The History panel looks good.**
+- **The depth of the configuration area is a concern**: two layers of dialogs. If it stays
+  two deep, the user needs more context about where they are, and more visual
+  distinctiveness. Alternatively the panel may be designed to be pulled out to 480 or even
+  640 px, with navigation on the left side. The owner is not yet willing to commit to the
+  wider width only, but it may simply work better there.
+- **The mockup must show two more cases across the page**: a person with no printer
+  connected, and a person with one printer connector and one printer on it. The simple case
+  matters as much as the complex one. Even in the simple case there may be three filaments
+  with a couple of profiles each.
+
+(Agent's readings for the new mockup, each for the owner to overrule: the configuration
+area becomes one level of sections that are always in view, as a row at 320 px and as a
+list down the left side from 480 px, with one line that says where the user is, and an
+opened item one step below its section with a button named for the section it returns to;
+the configuration area looks different from the wizard at a glance; a nozzle is a thing of
+its own, listed for a printer as the nozzles kept for it, each with an optional name, with
+the fitted one as the printer reports it, and the nozzle a print is made for is chosen with
+the profile, not fixed by the printer.)
