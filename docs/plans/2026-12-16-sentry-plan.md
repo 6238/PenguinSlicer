@@ -281,6 +281,70 @@ These are the fields of the slice job's lines in the details' table "The slice j
 The progress line is the event `slice_job_progress`, written through the pool's log, so it
 passes `SafeLog` like every other line.
 
+### The seams as landed (unit A)
+
+Unit A landed these on `feature/sentry`; each is held by `tests/test_seams.py` or
+`tests/test_settings.py` (front), `tests/test_seams.py` or `tests/test_limits.py` (slice).
+
+- **The example's extra keys.** `contracts/examples/sentry-events.json` follows the shape
+  above and adds three keys: `slow_types` (the nine request types, `page`, `entry`,
+  `transfer`, `stream_first`, `connector`, `connector_fetch`, `call`, `store`, `onshape`,
+  which `type` takes and `PENGUIN_SENTRY_SLOW_S` names), `failing_work` (`sweep`,
+  `log_file`, `slice_log`, `relay`, the `work` of the joints report's `failing` and of the
+  failure check's lines), and `common` gains `serial_end` and `cut`. `run_figures` holds, for
+  each work, its start, progress and finish figures as one list beside `kinds.run`. The
+  delivery job's finish figures are the relay's own: `ended`, `stopped_by`, `error_code`
+  (the relay's `code`), `printer_codes`, `to_printer_s`, `printed_s`, `size_bytes`. The
+  deploy's are `services`, `commits`, `step`, `steps`, `check`, `walk`, `month_errors`.
+  `senders` names the kinds each sender writes; the kinds `deploy/`'s commands read are D's
+  to test against `kinds`.
+- **Front settings** (`penguin_front.settings.Settings`): `sentry_dsn` (str or None, never in
+  `repr`), `sentry_dsn_refused` (a DSN of neither form with the requirement off: B1 prints
+  `sentry: DSN not of its form, nothing sent` once), `sentry_required` (bool),
+  `sentry_log_flush_s` (float), `sentry_slow_s` (a dict of every type of
+  `settings.SENTRY_SLOW_S_DEFAULTS` to its seconds), `sentry_summary_s` (float).
+  `settings.dsn_form(value)` gives `"hosted"`, `"loopback"` or None.
+- **Slice settings:** `limits.sentry_settings(environ=None)` gives a `SentrySettings` with
+  `dsn`, `dsn_refused`, `required`, `log_flush_s` and `progress_s` (an int), or raises
+  `limits.SettingError` naming the setting; `web.create_app` calls it beside the other
+  settings, so a refused one stops the start. `limits.dsn_form(value)` as the front's.
+- **`errors.frames_of(exc)`** in each service gives `{"exception_class", "exception_message",
+  "frames"}`, the frames oldest first, each `{"file", "line", "function"}`, at most the
+  innermost `errors.FRAMES_KEPT` (50); `file` is named from the folder after the last
+  `site-packages` or `src` on (`penguin_front/errors.py`), else by its name alone.
+- **Front application** (`app.extensions["penguin_front"]`, `ctx`): `ctx["loops"]` (a list;
+  each item an `Every`, whose new public `name` is its work's name at the stop),
+  `ctx["at_drain_end"]` (a list of callables taking nothing), `ctx["sentry_counts"]` (a
+  callable taking nothing and giving a dict; `lambda: {}` until B1 sets it). The running
+  server starts each loop in `_start_background` (at the claim and each take-up), halts each
+  where the sweep is halted, waits for each with the other loops by `_wait_for(loop,
+  loop.name, ...)`, then, after the web server's connections are closed and before the `stop`
+  line and `log.stop()`, calls each of `ctx["at_drain_end"]` once; one that raises writes
+  `loop_failed` with `loop` `at_drain_end` and the next is called all the same. A module adds
+  to both lists from its `register(app)`, through `app.extensions["penguin_front"]`.
+- **`requests_timing` and `failure_check`** are registered after `groups_again`, in that
+  order, each with an empty `register(app)` that B2 fills.
+- **`Sweeper(..., counts=dict)`:** the `sweep` line carries `{**counts(), **the sweep's own
+  counts}`; `sweep()` still gives its own counts only. The application passes
+  `counts=lambda: ctx["sentry_counts"]()`. The callable must not raise.
+- **`SafeLog`'s hooks** (slice): `SafeLog.prepare` and `SafeLog.after`, plain lists. Each call
+  of the log runs every `prepare` hook in order with the entry (which it may change, adding
+  `incident`), then the sink, then every `after` hook; each of these is guarded on its own,
+  so a hook that raises adds one to `failures` and the rest still run. They run holding the
+  pool's lock. C1 reaches the `SafeLog` that `create_app` makes and appends to both lists.
+- **`plate_bytes`** (slice) is in the description of every slice job `POST /slices`
+  accepts: the bytes of the plate configuration as read (its Content-Length), so it is on
+  every `slice_job` line of the job. C2 adds its start figures to the description in
+  `JobPool` or `plate_configuration.describe`, never in `web.py`.
+- **The wizard's contract:** `GET /favicon.ico` and `GET /robots.txt` are in the list of
+  paths outside the sign-in rule, and the joints report's example and table hold `failing`.
+  The two routes are not yet rows of "The requests at a glance": `front/tests/test_rules.py`
+  holds that table to the routes offered, so B2 adds the two rows in the commit that adds
+  the routes.
+- **The kind check:** `check_user_words.py` (its sixth check) holds the slice service's
+  `CODES` and `SERVICE_CODES` and the wizard's `SERVICE_CODES` (`wizard/src/slicing.js`) to
+  the contract's kinds both ways; `slice.part_missing`, of both kinds, is left to each table.
+
 ## The tests of each unit
 
 Every test below is written first and seen to fail. Each produces its failure on purpose,
@@ -812,6 +876,10 @@ silent on, or is one of the coordinator's rulings.
     one figure,** so no printed line names the mirror's projects.
 27. **The cut at 8,192 characters is the one limit on "in full"**, and the hand-off to the
     owner names it. The log bucket keeps every text whole.
+28. **The seams' exact shapes are those of [The seams as landed](#the-seams-as-landed-unit-a)**
+    (unit A): the smallest that let six units work apart, among them the request types'
+    names, the failure check's work names, and `SafeLog`'s hooks each guarded on its own so
+    that a failing hook never loses a line.
 
 ## Where the design and the code disagree
 
