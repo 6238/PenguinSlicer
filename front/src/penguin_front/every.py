@@ -17,6 +17,8 @@ BACKSTOP_S = 10.0
 class Every:
     def __init__(self, clock, seconds, action, log, name):
         self.seconds = seconds
+        #: The loop's name: its thread's, and its work's at the stop (`server._end`).
+        self.name = name
         self._clock = clock
         self._action = action
         self._log = log

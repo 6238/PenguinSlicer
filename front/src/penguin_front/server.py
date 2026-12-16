@@ -375,6 +375,8 @@ def _start_background(ctx):
     ctx["collector"].start()
     ctx["gatherer"].start()
     ctx["sweeper"].start()
+    for loop in ctx["loops"]:
+        loop.start()
 
 
 def claiming(app, newest):
@@ -426,6 +428,8 @@ def _end(follower, ctx, server, log, settings, in_flight, clock):
     ctx["collector"].halt()
     ctx["gatherer"].halt()
     ctx["sweeper"].halt()
+    for loop in ctx["loops"]:
+        loop.halt()
     # The relay first, while the web server still holds its connections: it answers its
     # held syncs at once and calls each delivery job's listener with None, so its progress
     # streams end with the pages' others below; then the connectors' answers are sent before
@@ -449,10 +453,19 @@ def _end(follower, ctx, server, log, settings, in_flight, clock):
     # it, twice) never holds the stop past it: one still running is left to end with the
     # process, said in `stop_background_cut`, and the log is written all the same.
     for part, work in ((ctx["newest"], "newest"), (ctx["sweeper"], "sweep"),
-                       (ctx["gatherer"], "gathering"), (ctx["load_loop"], "load")):
+                       (ctx["gatherer"], "gathering"), (ctx["load_loop"], "load"),
+                       *((loop, loop.name) for loop in ctx["loops"])):
         _wait_for(part, work, deadline, log)
     server.task_dispatcher.shutdown(timeout=deadline.bound(DISPATCHER_S))
     wasyncore.close_all(server._map)
+    # The drain is over: each call registered for its end (`ctx["at_drain_end"]`), once; one
+    # that raises is written as a loop's failure is, and the next is made all the same.
+    for call in ctx["at_drain_end"]:
+        try:
+            call()
+        except Exception as exc:  # a fault of the front server's: written, the stop goes on
+            log.write("loop_failed", loop="at_drain_end",
+                      trace="".join(traceback.format_exception(exc)))
     log.write("stop")
     log.stop()
 

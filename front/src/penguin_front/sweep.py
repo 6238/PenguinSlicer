@@ -60,9 +60,12 @@ _FILE = ".gcode.3mf"
 class Sweeper:
     def __init__(self, *, clock, bucket, follower, log, log_bucket=None,
                  interval_s=SWEEP_INTERVAL_S, keeping=None, keep_log_within=False,
-                 newest=ALWAYS):
+                 newest=ALWAYS, counts=dict):
         #: Asked before each sweep whether this front server is still the newest.
         self._newest = newest
+        #: Gives more counts for the `sweep` line, beside the sweep's own (the Sentry sender's,
+        #: `ctx["sentry_counts"]`); by default none. It must not raise.
+        self._counts = counts
         self._clock = clock
         self._bucket = bucket
         self._follower = follower
@@ -142,7 +145,7 @@ class Sweeper:
                 continue
             if outcome is not None:
                 counts[outcome] += 1
-        self._log.write("sweep", **counts)
+        self._log.write("sweep", **{**self._counts(), **counts})
         return counts
 
     def _remove_abandoned(self, now):

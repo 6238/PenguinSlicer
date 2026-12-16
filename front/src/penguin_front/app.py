@@ -25,9 +25,10 @@ import traceback
 from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
-from . import (asking, configuration, connector_files, connector_routes, from_wizard,
-               groups_again, guides, hosting, identity, joints, pages, panel, panel_lines, parts, picks,
-               printer, reports, settings_table, signing_in, slices, streams)
+from . import (asking, configuration, connector_files, connector_routes, failure_check,
+               from_wizard, groups_again, guides, hosting, identity, joints, pages, panel,
+               panel_lines, parts, picks, printer, reports, requests_timing, settings_table,
+               signing_in, slices, streams)
 from .onshape import Onshape
 from .panel_rules import request_page_id
 from .token_renewal import Renewals
@@ -131,13 +132,23 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
                                bucket=ctx["state_bucket"], log=log, keeping=ctx["keeping"],
                                newest=newest)
     ctx["streams"] = Streams(clock)
+    # The seams of the Sentry work (docs/plans/2026-12-16-sentry-plan.md, "Shared files and
+    # their seams"). `loops`: more `Every` loops of background work, which a module adds from
+    # its `register` and the running server starts with the rest of the background work and
+    # waits for at the stop (`server._start_background`, `server._end`). `at_drain_end`:
+    # callables the running server calls, each once, after the drain and before the log
+    # stops. `sentry_counts`: a callable giving the counts the sweep's line carries.
+    ctx["loops"] = []
+    ctx["at_drain_end"] = []
+    ctx["sentry_counts"] = lambda: {}
     # Started by the running server (`server.serve`), not here: an application built for a
     # test sweeps only when the test asks.
     ctx["sweeper"] = Sweeper(clock=clock, bucket=ctx["state_bucket"],
                              follower=ctx["follower"], log=log,
                              log_bucket=getattr(log, "bucket", None), keeping=ctx["keeping"],
                              keep_log_within=isinstance(getattr(log, "bucket", None),
-                                                        FolderBucket), newest=newest)
+                                                        FolderBucket), newest=newest,
+                             counts=lambda: ctx["sentry_counts"]())
     # Started by the running server too: what the slice service holds, found again at start.
     ctx["collector"] = Collector(clock=clock, slice_client=ctx["slice"],
                                  bucket=ctx["state_bucket"], follower=ctx["follower"], log=log,
@@ -157,7 +168,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         newest.on_take_up(ctx["relay"].take_up)
     for part in (pages, identity, signing_in, configuration, settings_table, parts, slices,
                  asking, streams, reports, printer, hosting, joints, guides, panel, picks,
-                 panel_lines, groups_again):
+                 panel_lines, groups_again, requests_timing, failure_check):
         part.register(app)
     if relay_package is not None:
         connector_files.register(app)

@@ -149,17 +149,26 @@ class JobFailure(Exception):
 class SafeLog:
     """The one place a log sink's failure is swallowed: calls `sink(entry)`, and when the
     sink raises (a closed or broken stderr), counts the failure in `failures` and goes on.
-    A log that fails never changes what a job does."""
+    A log that fails never changes what a job does.
+
+    Two lists of hooks, on which the Sentry sender registers (web.create_app): each of
+    `prepare` is called with the entry before the sink, and may add fields to it (`incident`);
+    each of `after` is called with the entry after the sink. A hook that raises is counted in
+    `failures` as a failing sink is, and the other hooks and the sink are called all the same.
+    The pool calls this holding its lock: a hook never calls back into the pool."""
 
     def __init__(self, sink):
         self._sink = sink
         self.failures = 0
+        self.prepare = []
+        self.after = []
 
     def __call__(self, entry):
-        try:
-            self._sink(entry)
-        except Exception:      # noqa: BLE001 - whatever the sink raises, the job goes on
-            self.failures += 1
+        for call in (*self.prepare, self._sink, *self.after):
+            try:
+                call(entry)
+            except Exception:      # noqa: BLE001 - whatever a sink or hook raises, the job goes on
+                self.failures += 1
 
 
 class JobContext:
