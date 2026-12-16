@@ -155,7 +155,7 @@ def test_a_code_without_an_identity_is_counted_by_code_for_the_sweep(tmp_path, c
     assert sentry_sent == []
     assert sender.counts()["unsigned_errors"] == {"front.no_such_request": 3,
                                                   "front.not_signed_in": 1}
-    assert sender.counts()["unsigned_errors"] == {}            # since the last, each time
+    assert sender.counts() == {}                    # since the last, each time; zeros left out
 
 
 def test_the_reduced_form_is_an_error_only_when_hosted(tmp_path, clock, sentry_sent):

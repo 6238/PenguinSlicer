@@ -27,8 +27,9 @@ from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
 from . import (asking, configuration, connector_files, connector_routes, failure_check,
                from_wizard, groups_again, guides, hosting, identity, joints, pages, panel,
-               panel_lines, parts, picks, printer, reports, requests_timing, settings_table,
-               signing_in, slices, streams)
+               panel_lines, parts, picks, printer, reports, requests_timing, sentry,
+               settings_table, signing_in, slices, streams)
+from .log import Log
 from .onshape import Onshape
 from .panel_rules import request_page_id
 from .token_renewal import Renewals
@@ -39,7 +40,7 @@ from .buckets import FolderBucket
 from .collecting import Collector
 from .context import EXTENSION
 from .cookie import CookieKey
-from .errors import FrontError, PassedReport, error_report
+from .errors import FrontError, PassedReport, error_report, frames_of
 from .following import Follower
 from .gathering import Gatherer
 from .keeping import Keeping
@@ -57,7 +58,7 @@ MADE_KEY_BYTES = 32
 
 
 def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_client=None,
-               relay_package=None):
+               relay_package=None, sentry_sender=None):
     """The front server's application. `log` takes `write(event, **fields)`; `version` is
     the release's, or else the settings', or else the one made from this moment;
     `state_bucket` is the state bucket, or else the folder of the settings; `slice_client`
@@ -72,9 +73,18 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     `pages.PagesUnusable`, which stops the start. With no cookie key given (allowed only with
     the development identity on), a key is made here and kept in memory only (the start says
     so in its `cookie_key_made` line): a restart then makes every cookie unreadable, and the
-    page's trip signs the development identity in again at once."""
+    page's trip signs the development identity in again at once.
+
+    `sentry_sender` is the sender to Sentry (`sentry.Sender`) whose record of faults sent the
+    running server read before making the application; else one is made here, its record
+    unread. A real log (`log.Log`) routes every line to it."""
     app = Flask("penguin_front", static_folder=None)
     version = version or settings.version or version_at(clock.now())
+    state_bucket = state_bucket or hosting.state_bucket(settings, clock)
+    sender = sentry_sender or sentry.Sender(settings, clock, bucket=state_bucket,
+                                            version=version)
+    if isinstance(log, Log):
+        log.sentry = sender
     if settings.cookie_key is not None:
         cookie_key = CookieKey(settings.cookie_key, settings.cookie_key_previous)
     else:
@@ -89,7 +99,8 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
                                   retry_first_wait_s=settings.retry_first_wait_s,
                                   loop_guard_times=settings.loop_guard_times,
                                   require_open=settings.hosted),
-        "state_bucket": state_bucket or hosting.state_bucket(settings, clock),
+        "state_bucket": state_bucket,
+        "sentry": sender,
         "slice": slice_client or SliceClient(settings.slice_url),
         "part_uploads": RateLimit(clock, parts.PART_UPLOADS_PER_MINUTE),
         "part_uploads_per_minute": parts.PART_UPLOADS_PER_MINUTE,
@@ -140,7 +151,12 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     # stops. `sentry_counts`: a callable giving the counts the sweep's line carries.
     ctx["loops"] = []
     ctx["at_drain_end"] = []
-    ctx["sentry_counts"] = lambda: {}
+    # The sender's counts since the last sweep, on the sweep's line; and what it reads at
+    # each event: whether this front server is at work (its record's writer), the relay's
+    # values in hand, and the printer connector's own names.
+    ctx["sentry_counts"] = sender.counts
+    sender.newest, sender.relay, sender.connector = newest, ctx["relay"], \
+        ctx["connector_files"]
     # Started by the running server (`server.serve`), not here: an application built for a
     # test sweeps only when the test asks.
     ctx["sweeper"] = Sweeper(clock=clock, bucket=ctx["state_bucket"],
@@ -218,7 +234,8 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         trace = "".join(traceback.format_exception(exc))
         return _answer_report(log, 500, error_report(
             "front.unexpected", f"unexpected failure, incident {incident}; its trace is in "
-                                "the server log"), incident=incident, trace=trace)
+                                "the server log"), incident=incident, trace=trace,
+            **frames_of(exc))
 
     @app.after_request
     def every_answer(response):

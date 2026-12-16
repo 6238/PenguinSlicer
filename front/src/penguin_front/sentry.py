@@ -79,6 +79,9 @@ RECORD_WRITE_S = 60
 FAULT_PRINT_S = 60
 #: A title is under this many characters.
 TITLE_CHARS = 100
+#: The variable holding the release's commit, all 40 characters, which the deploy command
+#: sets on each service: Sentry's `release`.
+RELEASE_VARIABLE = "PENGUIN_RELEASE_COMMIT"
 #: The record of faults sent, in the state bucket.
 RECORD_NAME = "sentry/sent.json"
 RECORD_FORMAT = 1
@@ -899,11 +902,13 @@ class Sender:
         self._since[name] += n
 
     def counts(self):
-        """The counts since the last call, for the sweep's line (`ctx["sentry_counts"]`)."""
+        """The counts since the last call, for the sweep's line (`ctx["sentry_counts"]`):
+        those that are not zero (a count left out is zero), so a quiet sweep's line is
+        unchanged."""
         with self._lock:
             since = self._since
             self._since = {**dict.fromkeys(self.total, 0), "unsigned_errors": {}}
-        return since
+        return {name: value for name, value in since.items() if value}
 
     def dropped(self, reason, category):
         with self._lock:
