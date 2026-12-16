@@ -2,9 +2,10 @@
 test"): every event of sentry.ROUTES through SafeLog, a plate configuration and an upload
 from the real routes with the planted values in the names, the body, the headers and the
 query, an exception in a route and one in a slice job's thread. Nothing planted arrives but
-the part name inside free text. It must be able to fail for each kind: with the gate's
-replacement turned off it finds the DSN's key and both addresses, and with the never fields
-kept it finds the part name as a field and the file contents.
+the part name inside free text. It must be able to fail for each protection alone: with the
+gate's replacement turned off it finds the DSN's key and both addresses, with the never fields
+kept it finds the part name held in a contract attribute, and with every field passed, not the
+contract's alone, it finds the part name in a field the contract does not name.
 
 The slice service holds one secret, the DSN; the access code, token, cookie and serial number
 reach it only as fields of those names, or in a request's headers and query, never routed."""
@@ -41,7 +42,9 @@ def every_routed_line():
             "orca_reason": TEXT, "traceback": TEXT, "error": TEXT, "message": TEXT, "path": "/slices/j1",
             "method": "GET", "memory_kb": 10 ** 9, "limit": "memory", "bound": 2000,
             "exception_class": "ValueError", "exception_message": TEXT,
-            "frames": [{"file": "penguin_slice/web.py", "line": 1, "function": "f"}]}
+            "frames": [{"file": "penguin_slice/web.py", "line": 1, "function": "f"}],
+            "jobs": [{"job": "j0", "name": PART}],         # a never field inside a contract attribute
+            "plate_label": PART}                            # a field neither the contract nor the never list names
     lines = []
     for event in sentry.ROUTES:
         if event == "slice_job":
@@ -80,14 +83,14 @@ def watch_memory():
     raise RuntimeError(f"the watchdog of {PART} met {IPV4} and {IPV6} with {PLANTED_KEY}")
 
 
-def run_every_path(tmp_path, monkeypatch, fake_sender, replace=True, drop_never=True):
+def run_every_path(tmp_path, monkeypatch, fake_sender, replace=True, drop_never=True, contract_only=True):
     """Every path, with the sender's switches as given: (errors, lines) sent."""
     monkeypatch.setattr(threading, "excepthook", lambda args: None)
     monkeypatch.setattr(sentry, "flush", lambda seconds: None)
     clock = Clock()
     sender = sentry.Sender(tmp_path / "work", limits.SentrySettings(DSN, False, False, 5.0, 5), release="r" * 40,
                            clock=clock, memory_limit=1000, running_record=False)
-    sender.replace, sender.drop_never = replace, drop_never
+    sender.replace, sender.drop_never, sender.contract_only = replace, drop_never, contract_only
     app = create_app(tmp_path / "work", start_sweeper=False, sentry=sender)
     log = app.extensions["penguin_slice_log"]
     for line in every_routed_line():
@@ -133,10 +136,23 @@ def test_with_the_replacement_off_it_fails_naming_the_dsns_key_and_both_addresse
     assert found_in(sent, lines) == {"DSN key", "IPv4 address", "IPv6 address"}
 
 
-def test_with_the_never_fields_kept_it_fails_naming_the_part_name_as_a_field_and_the_file_contents(
+def test_with_the_never_fields_kept_it_fails_naming_the_part_name_held_in_a_contract_attribute(
         tmp_path, monkeypatch, fake_sender):
+    # Only the contract's attributes still pass, so what leaves is a never field held at depth
+    # in one (`jobs`).
     sent, lines = run_every_path(tmp_path, monkeypatch, fake_sender, drop_never=False)
-    assert {"part name", "file contents"} <= found_in(sent, lines)
+    assert found_in(sent, lines) == {"part name"}
+    assert PART in json.dumps([[e["extra"].get("jobs") for e in sent],
+                               [line["attributes"].get("jobs") for line in lines]])
+
+
+def test_with_every_field_passed_it_fails_naming_the_part_name_in_a_field_outside_the_contract(
+        tmp_path, monkeypatch, fake_sender):
+    # The never fields are still dropped, so what leaves is a field the contract does not name.
+    sent, lines = run_every_path(tmp_path, monkeypatch, fake_sender, contract_only=False)
+    assert found_in(sent, lines) == {"part name"}
+    assert PART in json.dumps([[e["extra"].get("plate_label") for e in sent],
+                               [line["attributes"].get("plate_label") for line in lines]])
 
 
 @pytest.mark.parametrize("name", sorted(PLANTED))

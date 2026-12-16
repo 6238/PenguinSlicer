@@ -703,10 +703,12 @@ class Sender:
         # The record of running is the process's (serve's sender): an app made without one
         # (create_app alone, as the suite makes it) reads and writes none.
         self.running_record = running_record and not test
-        # Two switches for the planted-values test alone, to see it fail: the replacement off,
-        # and the never fields kept (every field of a line copied, the never fields among them).
+        # Three switches for the planted-values test alone, to see it fail for each protection:
+        # the replacement off, the never fields kept, and every field of a line passed rather
+        # than the contract's attributes alone.
         self.replace = True
         self.drop_never = True
+        self.contract_only = True
         self._lock = threading.RLock()
         self.log = None
         self.process = None
@@ -938,7 +940,7 @@ class Sender:
         attributes = {"component": COMPONENT, "code_or_event": code_or_event, "subject": subject,
                       "release": self.release, "version": self.version, "user_key": fields.get("user_key")}
         names = KIND_ATTRIBUTES[kind] + (RUN_FIGURES["slice_job"] if kind == "run" else ())
-        if not self.drop_never:           # the test switch: every field of the line, as it came
+        if not self.contract_only:        # the test switch: every field of the line, as `route` left it
             attributes.update(fields)
         attributes.update({name: fields[name] for name in names if name in fields})
         attributes = {k: v for k, v in attributes.items() if v is not None}

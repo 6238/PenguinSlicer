@@ -19,6 +19,19 @@ def test_each_never_field_is_dropped_at_any_depth(name):
     assert sentry.without_never(line)["nested"]["list"] == [{"kept": 1}]
 
 
+def test_route_drops_a_never_field_held_inside_a_contract_attribute(tmp_path, sentry_sent):
+    """The gate passes only the contract's attributes, but a contract attribute may hold a never
+    field at depth; `route` drops it before the rows read the line."""
+    _sender, log, _buffer = made_sender(tmp_path)
+    log({"event": "slice_http_error", "path": "/slices", "method": "GET", "error_code": "slice.unexpected",
+         "exception_class": "ValueError", "exception_message": "m",
+         "jobs": [{"job": "j1", "name": "PLANTED-NAME"}], "detail": {"code": "PLANTED-CODE", "kept": 1}})
+    (error,) = sentry_sent
+    text = json.dumps(error)
+    assert error["extra"]["jobs"] == [{"job": "j1"}] and error["extra"]["detail"] == {"kept": 1}
+    assert "PLANTED-" not in text
+
+
 def test_an_exceptions_frames_keep_their_file_line_and_function_only():
     line = {"file": "x.3mf", "frames": [{"file": "penguin_slice/web.py", "line": 3, "function": "f", "locals": {}}]}
     assert sentry.without_never(line) == {"frames": [{"file": "penguin_slice/web.py", "line": 3, "function": "f"}]}
