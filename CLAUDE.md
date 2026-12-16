@@ -201,8 +201,10 @@ at hand.
   Sentry mails again only for a resolved issue. An error's incident id finds its whole line:
   `make -C front log ARGS="--incident <id> --since 7d"`. `[sentry] org` and `host` are empty in
   `deploy/settings.toml` (the repository is public): the commands take them from
-  `SENTRY_ORG` and `SENTRY_HOST`, else from what the token names, and stop naming whichever
-  is missing. Nothing had been sent to the real Sentry by Wed 2026-12-16
+  `SENTRY_ORG` and `SENTRY_HOST`, else from what the token names, else by asking Sentry which
+  one organisation the token can see (the owner's token is a user token, which names none:
+  seen Wed 2026-12-16), and stop saying what is missing. The project was created and the
+  deploy command's test error and line were sent and read back on Wed 2026-12-16
   ([the hosting guide's "Sentry"](docs/guides/hosting.md#sentry)).
 - **A page in Onshape's panel** is read by its story:
   `make -C front log ARGS="--report panel --since 2h"` (or `--folder <log folder>` for a
