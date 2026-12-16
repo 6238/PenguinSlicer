@@ -20,6 +20,11 @@ Modes:
     empty_layers  refuse with -100 and the empty-layer warning Orca writes into result.json;
     general       refuse with -100 and only Orca's general error_string;
     general_warned  the same, with a floating-regions warning in the debug log (--logfile);
+    reasons_all   say "Slicing mesh", then refuse with -100 giving every kind of reason: the general
+                  error_string, a warning_message in result.json and the floating-regions
+                  warning in the debug log;
+    empty_layers_warned  say "Slicing mesh", then refuse as `empty_layers` does, the debug log
+                  holding the floating-regions warning too;
     refuse_settings refuse with -51, the settings refused before slicing: Orca's general
                   error_string in result.json, its own reason printed and in the debug log;
     no_layers     refuse with -100, printing Orca's "No layers were detected." first;
@@ -80,6 +85,8 @@ LOG_WARNING = ("cli_status_callback: percent=-1, warning_step=7, message=It seem
 SETTINGS_GENERAL = ("There are some incorrect slicing parameters in the 3mf. Please verify the slicing of all plates "
                     "in Orca Slicer before uploading.")
 SETTINGS_REASON = "Layer height cannot exceed nozzle diameter."
+# Mode reasons_all's warning_message: a warning of Orca's that names no gap.
+REASONS_WARNING = "Detected print stability issues: leaning tall objects."
 VALIDATE = "got error when validate: {}"
 # The debug log's line for a -101, as the pinned Orca writes it (tests_orca pins it).
 CONFLICT = "gcode path conflicts found between {} and {}"
@@ -206,6 +213,12 @@ def main(argv):
         (out / "result.json").write_text(json.dumps({"return_code": -101, "error_string": "too close"}))
         print("Some objects are too close together")
         return 155
+    if mode in ("reasons_all", "empty_layers_warned"):
+        pipe.send("Slicing mesh", 7)
+        Path(argv[argv.index("--logfile") + 1]).write_text(LOG_WARNING.format(name=names[0]) + "\n")
+        if mode == "reasons_all":
+            return refuse(out, -100, GENERAL, REASONS_WARNING)
+        mode = "empty_layers"
     if mode == "empty_layers":
         return refuse(out, -100, GENERAL, f"Object can't be printed for empty layer between 9.9 and 11.34.\n"
                                           f"Object: {names[0]}\nMaybe parts of the object at these height are "

@@ -805,3 +805,102 @@ class TestNozzleVariant:
         assert self.machine["curr_bed_type"] == "Textured PEI Plate"
         assert self.machine["default_bed_type"] == "4"
         assert self.filament["textured_plate_temp"] == ["70"]
+
+
+class TestHowOrcaEndedOnTheFailure:
+    """`exit_code` or `signal` beside Orca's reason, from the run settle() judged (the pool
+    writes them on the failed line)."""
+
+    def test_an_exit_code(self):
+        exc = SliceError("x", run=OrcaExit(156, ""))
+        assert (exc.exit_code, exc.signal) == (156, None)
+
+    def test_a_signal_by_its_name(self):
+        exc = SliceError("x", run=OrcaExit(-signal.SIGSEGV, ""))
+        assert (exc.exit_code, exc.signal) == (None, "SIGSEGV")
+
+    def test_no_run_no_figure(self):
+        exc = SliceError("x")
+        assert (exc.exit_code, exc.signal) == (None, None)
+
+
+class TestTheWatchdogsLastReadingOnTheProgressLine:
+    """The watchdog's last reading of Orca's group, handed to the slice job (JobContext's
+    progress carries the holder run_process writes), on the pool's `slice_job_progress` line.
+    These run the stand-in Orca of mode `gate` through run_process, so the slice job is still
+    running when the test fires the pool's progress timer; nothing waits on a duration."""
+
+    def run(self, tmp_path, monkeypatch, ceiling_kb, reader):
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+
+        from helpers import FAILSAFE_S, ManualTimers, install_fake_orca, make_part, open_gate
+        from penguin_slice.errors import error_report
+        from penguin_slice.jobs import JobPool
+        from penguin_slice.plate_3mf import write_plate_3mf
+        stls = tmp_path / "stls"
+        stls.mkdir()
+        write_plate_3mf(tmp_path / "plate.3mf", [{"ref": "box", "orientation": "+z", "angle": 0, "x": 100.0,
+                                                  "y": 100.0}], {"box": make_part(stls, "Box", (20, 20, 10))})
+        install_fake_orca(tmp_path, monkeypatch, "gate")
+        out = tmp_path / "out"
+        out.mkdir()
+        cmd = slicer.build_plate_command(tmp_path / "plate.3mf", slicer.DEFAULT_PROFILES, out)
+        fifo = out / slicer.PROGRESS_FIFO
+        os.mkfifo(fifo, 0o600)
+        at_mesh = threading.Event()
+
+        def worker(job_id, payload, context):
+            def progress(stage, fraction, message):
+                context.progress(stage, fraction, message)
+                if stage == "slicing_mesh":
+                    at_mesh.set()
+            progress.memory = context.progress.memory            # the holder, as the pool hands it on
+            slicer.run_process(cmd, cwd=out, env=slicer.orca_env(out), timeout_s=60, progress_fifo=fifo,
+                               on_progress=progress, memory_ceiling_kb=ceiling_kb, memory_reader=reader, sample_s=0,
+                               timer=ManualTimers())
+            return {"file": "x.gcode.3mf"}
+        timers, logs = ManualTimers(), []
+        executor = ThreadPoolExecutor(max_workers=1)
+        pool = JobPool(worker, executor=executor, log=logs.append, error_report=error_report, progress_timer=timers,
+                       progress_s=5)
+        pool.submit(describe={"user_key": "user-a", "memory_ceiling_mb": 8})
+        return pool, logs, timers, executor, lambda: open_gate(out), at_mesh, FAILSAFE_S
+
+    def test_three_readings_give_the_last_resident_figure_and_the_highest_peak(self, tmp_path, monkeypatch):
+        import threading
+        readings, third, go = [(1000, 1500), (3000, 4000), (2000, 3800)], threading.Event(), threading.Event()
+        taken = []
+
+        def reader(pgid):
+            if len(taken) >= len(readings):
+                # Asked a fourth time: the watchdog has kept the third. Held here, so the test
+                # reads the line before any later reading.
+                third.set()
+                go.wait(10)
+                return readings[-1]
+            taken.append(readings[len(taken)])
+            return taken[-1]
+        pool, logs, timers, executor, open_gate, at_mesh, failsafe = self.run(tmp_path, monkeypatch, 8192, reader)
+        try:
+            assert third.wait(failsafe) and at_mesh.wait(failsafe)
+            timers.made[-1].fire()
+            (line,) = [entry for entry in logs if entry["event"] == "slice_job_progress"]
+            assert (line["memory_kb"], line["peak_rss_kb"]) == (2000, 4000)
+            assert line["memory_share"] == round(4000 / 8192, 3)
+        finally:
+            go.set()
+            open_gate()
+            executor.shutdown(wait=True)
+
+    def test_with_no_ceiling_no_memory_figure_is_carried(self, tmp_path, monkeypatch):
+        pool, logs, timers, executor, open_gate, at_mesh, failsafe = self.run(
+            tmp_path, monkeypatch, None, lambda pgid: pytest.fail("no watchdog runs without a ceiling"))
+        try:
+            assert at_mesh.wait(failsafe)
+            timers.made[-1].fire()
+            (line,) = [entry for entry in logs if entry["event"] == "slice_job_progress"]
+            assert not {"memory_kb", "peak_rss_kb", "memory_share"} & set(line)
+        finally:
+            open_gate()
+            executor.shutdown(wait=True)
