@@ -211,7 +211,8 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     if store is None:
         store = part_store.PartStore(make_scratch(work_dir, STORE_LABEL), store_bytes)
 
-    pool = pool or JobPool(slice_worker, error_report=error_report, cleanup=remove_job_files, log=log, **places)
+    pool = pool or JobPool(slice_worker, error_report=error_report, cleanup=remove_job_files, log=log,
+                           progress_s=sentry_settings.progress_s, **places)
     if start_sweeper:
         pool.start_sweeper(also=(store.sweep,))
         pool.start_load_lines(service_memory_kb, version=version)

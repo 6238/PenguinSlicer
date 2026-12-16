@@ -217,16 +217,6 @@ def rfc3339(seconds):
     return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _progress_interval():
-    """PENGUIN_SLICE_SENTRY_PROGRESS_S from the environment (limits.sentry_settings, which
-    web.create_app has already checked, refusing the start on a bad value); its default when
-    another of Sentry's settings is the one refused there."""
-    try:
-        return limits.sentry_settings().progress_s
-    except limits.SettingError:
-        return limits.DEFAULT_SENTRY_PROGRESS_S
-
-
 def _share(value, bound):
     """`value` as a share of `bound`, to three places; None when either is unknown."""
     if value is None or not bound:
@@ -248,7 +238,8 @@ class JobPool:
     files) once the job ends failed or cancelled, or its record expires.
 
     While a job runs, a line `slice_job_progress` is written every `progress_s` seconds
-    (PENGUIN_SLICE_SENTRY_PROGRESS_S, read from the environment when None) by a timer made
+    (web.create_app passes PENGUIN_SLICE_SENTRY_PROGRESS_S as its settings read it;
+    limits.DEFAULT_SENTRY_PROGRESS_S when None) by a timer made
     with `progress_timer(interval, fn)` (PROGRESS_TIMER when None), and none once the job has
     left running."""
 
@@ -256,7 +247,7 @@ class JobPool:
                  ttl_s=RECORD_TTL_S, clock=time.monotonic, log=None, error_report=None, on_discard=None,
                  cleanup=None, wall_clock=None, progress_s=None, progress_timer=None):
         self._worker = worker
-        self._progress_s = _progress_interval() if progress_s is None else progress_s
+        self.progress_s = limits.DEFAULT_SENTRY_PROGRESS_S if progress_s is None else progress_s
         self._progress_timer = progress_timer or PROGRESS_TIMER
         self._wall_clock = wall_clock or time.time      # the moment a job ended (ended_at), in UTC
         self._executor = executor or ThreadPoolExecutor(max_workers=max_running, thread_name_prefix="slice")
@@ -626,7 +617,7 @@ class JobPool:
 
     def _start_progress_lines(self, job_id, record):
         """Under the lock: the timer of the job's next progress line."""
-        thread = self._progress_timer(self._progress_s, lambda: self._progress_line(job_id, thread))
+        thread = self._progress_timer(self.progress_s, lambda: self._progress_line(job_id, thread))
         thread.daemon = True             # a timer is a thread: it never holds the process open
         record["progress_timer"] = thread
         thread.start()
@@ -700,6 +691,8 @@ class JobPool:
         if report.get("error"):
             entry["error_code"] = report["error"]["code"]
             entry["error_detail"] = report["error"]["detail"]
+            if report["error"].get("orca_sentence"):     # Orca's own sentence, as the report quotes it
+                entry["orca_sentence"] = report["error"]["orca_sentence"]
         if exc is not None:
             for name, key in (("reason", "orca_reason"), ("peak_rss_kb", "peak_rss_kb"), ("wall_s", "orca_wall_s"),
                               ("cpu_s", "orca_cpu_s")):

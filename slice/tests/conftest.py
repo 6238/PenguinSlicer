@@ -56,6 +56,17 @@ def timers(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def progress_timers(monkeypatch):
+    """The slice job's progress lines (jobs.PROGRESS_TIMER) come only when a test fires
+    their timer: no real 5-second timer runs in the fast suite."""
+    from helpers import ManualTimers
+    from penguin_slice import jobs
+    made = ManualTimers()
+    monkeypatch.setattr(jobs, "PROGRESS_TIMER", made)
+    return made
+
+
+@pytest.fixture(autouse=True)
 def machine(monkeypatch):
     """No test reads this machine's state while the stand-in Orca runs: the kernel's
     out-of-memory kill count (other processes on the machine move it) is a steady 0, and

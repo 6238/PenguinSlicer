@@ -331,9 +331,15 @@ allows):
 | `stage_s` | The final `slice_job` lines (`done`, `failed`, `cancelled`) and `slice_job_progress` | An object: each stage reached and the seconds spent in it, the current one counted to now |
 | `failed_stage` | A `failed` `slice_job` line | The last stage before the final report |
 | `exit_code`, `signal` | A `failed` `slice_job` line whose Orca ended with a code or on a signal | Orca's exit code, or the signal's name (`SIGSEGV`); absent when Orca did not run |
+| `orca_sentence` | A `failed` `slice_job` line whose error report carries one | Orca's own sentence, as [the error report](error-report.md) quotes it |
+| `memory_share`, `time_share` | The final `slice_job` lines whose Orca ran, with a memory ceiling or a time limit set | Orca's peak memory as a share of the memory ceiling, and Orca's time as a share of the time limit, to three places; over 1 past the bound |
 | `parts_bytes`, `plate_bytes`, `printer_profile`, `nozzle_flow`, `override_count`, `supports` | Every `slice_job` line of a slice job accepted, from `queued` on, as the slice job's description is | The sum of the parts' bytes, the plate configuration's Content-Length, the catalog's Orca printer profile name and its nozzle flow, the number of overrides, and whether supports are on |
 | `exception_class`, `exception_message`, `frames` | Every line written from an exception (`slice_http_error`, `slice_sweeper_error`, `unexpected_exit`, `thread_failed`, …) | The exception's class name, its message, and its traceback's frames, oldest first, each `{"file", "line", "function"}` |
 | `sentry_drops`, `route_faults`, `lines_held` | `slice_service_load` | Since the last load line: events and lines Sentry's library dropped, faults of the sender's own routing, and lines held past a day's ceiling |
+
+A line carries no `error_kind`: the slice service's sender works out the kind of each
+`error_code` from the one table of kinds, "Every code and its kind" in
+[the error report](error-report.md), when it builds the Sentry line or error.
 
 One event is added: **`slice_job_progress`**, written every `PENGUIN_SLICE_SENTRY_PROGRESS_S`
 seconds (5 by default) while a slice job runs, with `job`, `user_key`, `stage`, `fraction`

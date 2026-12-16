@@ -1691,13 +1691,10 @@ class TestProgressLines:
         pool.submit()
         assert final_line(logs)["stage_s"] == {"slicing_mesh": 4.0, "generating_walls": 2.0}
 
-    def test_the_interval_is_the_setting_by_default(self, monkeypatch):
+    def test_the_interval_is_its_default_when_none_is_given(self, monkeypatch):
+        # The pool reads no environment: web.create_app hands it the setting (test_web's
+        # test_the_progress_interval_reaches_the_pool), so an environ given there is the one used.
         monkeypatch.setenv(limits.SENTRY_PROGRESS_ENV, "7")
-        timers = ManualTimers()
-        pool, _logs = make_pool(lambda *a: {"file": "x"}, progress_timer=timers)
-        pool.submit()
-        assert [timer.interval for timer in timers.made] == [7]
-        monkeypatch.delenv(limits.SENTRY_PROGRESS_ENV)
         timers = ManualTimers()
         pool, _logs = make_pool(lambda *a: {"file": "x"}, progress_timer=timers)
         pool.submit()

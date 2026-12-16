@@ -89,6 +89,10 @@ def test_orcas_reasons_all_reach_orca_reason_with_the_stage_and_exit_code(tmp_pa
     assert line["failed_stage"] == "slicing_mesh"
     assert line["exit_code"] == 156 and "signal" not in line           # -100, as an exit status
     assert set(line["stage_s"]) >= {"slicing", "slicing_mesh"}
+    if code == "slice.empty_layers":                                     # the error report's quotation
+        assert "empty layer between 9.9 and 11.34" in line["orca_sentence"]
+    else:
+        assert "orca_sentence" not in line
 
 
 def test_a_crash_on_sigsegv_carries_its_signal(tmp_path, monkeypatch, plate):
