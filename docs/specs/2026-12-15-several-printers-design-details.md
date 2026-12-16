@@ -15,9 +15,10 @@ components is fixed here and in the contracts.
 | printer | the printer, id `printer` (`p` + 16 lowercase hex) |
 | the printer connector record | `printer/connectors/<group>/<connector>.json` |
 | the printer record | `printer/printers/<group>/<printer>.json` |
-| an addition | a connection change with `add: true` whose `values` hold `serial`, `address` and `access_code`, under the printer's id; its own id `c` + 16 lowercase hex |
+| an addition | a connection change with `add: true` whose `values` hold `serial`, `address` and `access_code`, under the printer's id; its own id `addition`, `c` + 16 lowercase hex, made by the page at the press of Add printer and sent with every repeat |
+| supported | `supported(printer)`, the one function below; the definition is [other Bambu Lab models](2026-12-15-other-bambu-models-design.md#terms)' |
 | printer profile | `{"printer": <Orca printer profile name>, "nozzle_flow": "standard" or "high_flow"}`, the catalog design's two fields |
-| the plate's target | the page's `plates/<plate_id>.target` in the browser's storage: `{"printer": <id>}` or `{"printer_profile": {...}}` |
+| the plate's target | the page's `plates/<plate_id>.target` in the browser's storage: `{"printer": <id>, "name": <the name it last showed>}` or `{"printer_profile": {...}}` |
 | model | the printer object's and the printer record's `model`: "Bambu Lab " and the relay's model name ("Bambu Lab H2S", "Bambu Lab X1 Carbon"), the profile catalog's words, or `null` |
 | not connected | the printer object's `state` `offline` or `unreachable`, as built |
 
@@ -25,38 +26,70 @@ components is fixed here and in the contracts.
 
 - **The rule** is one pure function of the printers list, the configuration's printer profiles
   for download, the built-in default and `lastPrinter/<group>` (the printer id of the user's
-  last accepted send in that group). Steps in the design's order; "by name" compares after
+  last accepted send in that Onshape group). Steps in the design's order; "by name" compares after
   Unicode case folding; "connected" is `state` neither `offline`, `unreachable` nor
-  `not_heard_from`. Tested by table. The editing design's and the catalog design's details
-  call it and keep no rule of their own.
-- **A stored plate** keeps `target`. A target printer removed from the group, or a printer
-  profile no longer enabled, falls back by the rule at the next read.
+  `not_heard_from`. A printer for which `supported` (below) is false is skipped at every step;
+  a supported printer whose `nozzle` is `null` is kept in the rule's steps (it can be a target,
+  greyed until its nozzle is known). Tested by table. The editing design's and the catalog
+  design's details call it and keep no rule of their own.
+- **A stored plate** keeps `target`. A target printer removed from the Onshape group, no longer
+  supported, or a printer profile no longer enabled, falls back by the rule at the next read
+  of `GET /api/printers` (each poll). The page then shows the design's sentence: on the Layout
+  step before a slice, "<remover> removed <name>. The parts are now laid out for <new
+  target>." (the remover from the printer's `ended` record in `GET /api/printers`'s
+  `removed`, below), or "PenguinSlicer cannot send to <name> with the nozzle it now
+  reports. The parts are now laid out for <new target>."; at the Send step with a slice,
+  "<remover> removed <name>. <new target> is chosen in its place.", then the change goes by
+  the table of changes. A printer that went with no `ended` record (aged out) gives
+  "<name> is no longer in this group's printers." in place of the first sentence, the name
+  taken from the stored target's `name`.
+- **No supported printer:** the icon and the Send step show their built state for no printer,
+  and the Send step's line reads "No printer of this group can be sent to." with the link
+  **Printers** to the printers' screen.
 - **Plate size** comes from the printer profile the target selects (a printer through the
   catalog's selection from `model` and `nozzle`; a printer profile for download directly). The
   selection is [the wider profile catalog](2026-12-15-wider-profile-catalog-design-details.md)'s;
   this design holds no table of its own.
 - **The line of figures** names the target: the printer's `name`, or the printer profile's name
-  in the catalog's on-screen form (`wizard/README.md`, phase 5 item "not built").
+  in the catalog's on-screen form (`wizard/README.md`, phase 5 item "not built"), and drops the
+  built label before the figures, so the line reads "Shop H2S: 340 × 320 mm, …". The name is a menu of the printer choice's entries
+  (the same list and states as the Send step's) until a slice is accepted for the plate; a
+  change sets `target`, applies the centre move below and redraws the plate. After a slice the
+  name is plain text.
 
 ## The printer choice at the Send step
 
-- **Entries.** Printers from `GET /api/printers` by name, then the configuration's printer
-  profiles for download under "For download". Two or more entries: a menu; one: plain text.
-- **States** map from the printer object, first match wins: `model_standing`
-  `model_not_known` (greyed, "Model not known"); `model_standing` `not_in_catalog`, or the
-  catalog's selection giving no offered printer profile for `model` and `nozzle` (greyed,
-  "Cannot be sliced for"); `nozzle` `null` (greyed, "Nozzle not known"); `model_standing`
-  `slicing_only`, or `believed` under option 2 of that design's choice (for download, "Send
-  not available"); `state` `offline` or `unreachable` (Not connected); a `current` print
-  (Printing); `free`. `model_standing` is
+- **Entries.** The supported printers from `GET /api/printers` by name, then the
+  configuration's printer profiles for download under "For download". Two or more entries: a
+  menu; one: plain text.
+- **`supported(printer)`**, the one pure function, shared by the plate's target, the printer
+  choice on both steps, the icon and the printer details, stated here once: true when
+  `model_standing` is `seen` or `believed` and either `nozzle` is `null` or the catalog's
+  selection gives an offered printer profile for `model` and `nozzle`; false otherwise
+  (`model_standing` `model_not_known`, `not_in_catalog`, `two_nozzles` or `slicing_only`, or a
+  known nozzle that selects no offered printer profile). A printer that is not supported is
+  left out of all four and shown only on the printers' screen and in the addition's result,
+  with its line. Tested by a table with a row for every standing and each nozzle case.
+- **States** of a supported printer map from the printer object, first match wins, and the
+  table names every `state` the printer object can hold: `nozzle` `null` (greyed, "Nozzle not
+  known"; the icon counts it as not free); `state` `not_heard_from` (Send off with the built
+  line "Waiting to hear from Shop H2S.", the grey dot and "…"; counted neither free nor
+  connected); `state` `offline` or `unreachable` (Not connected); `state` `sending`,
+  `starting`, `preparing`, `printing` or `waiting_for_person` (Printing, with the built word of
+  each, "Waiting for a person" in amber); `state` `not_understood` (the built grey dot and "?",
+  Send off as built); `state` `free` (Free). `no_printer` never reaches the list. The mapping
+  is a table test that fails on any `state` value of the contract it does not name. `model_standing` is
   [other Bambu Lab models](2026-12-15-other-bambu-models-design-details.md)' field, which
   owns its values; the words are its and the catalog's, copied into the page's text table,
-  never rebuilt. A `model_standing` of `believed` adds that design's grey line and changes
-  nothing else here.
+  never rebuilt. A `model_standing` of `believed` changes nothing at the Send step; that design's
+  first-prints paragraph shows in the addition's result and on the printers' screen.
+- **The Printing line** reads "<name> can take a new print once this one ends. PenguinSlicer
+  does not queue prints." A user with a print on one printer may send another plate to
+  another at once.
 - **A filament that does not fit:** when the plate's catalog filament has no filament profile
-  for the printer profile another printer selects, that printer's row is greyed for this plate
-  with the catalog's "Not for this printer" and its tooltip sentence as the line; the plate's
-  filament is never changed.
+  for the printer profile another printer selects, that printer's row is greyed for this plate,
+  reading "<printer name> · Not for <filament name>", with the catalog's tooltip sentence as the
+  line; the plate's filament is never changed.
 - **Takes the plate as it is:** the printer profile the other printer selects equals the plate
   configuration's (`printer`, `nozzle_flow`), and that printer's `for_plate.refusal` is `null`
   (nozzle and filament sources). Then the page sends the same `slice` with the other `printer`.
@@ -77,29 +110,35 @@ components is fixed here and in the contracts.
   profile's key (`<printer>|<nozzle_flow>`) to the slice id, each kept under the two-hour rule as
   any sliced plate. Choosing an entry whose printer profile has a live slice uses it.
 - **Lay out for** sets the target, applies the centre move and opens the Layout step. The status
-  line's added sentence and **Go back to <name>** stay until a slice is accepted for the plate;
-  Go back restores the previous target and placements.
+  line adds "Laid out for <name>, chosen on the Send step." and **Go back to <previous name>**,
+  which stay until a slice is accepted for the plate; Go back restores the previous target and
+  placements. A new slice reads the configuration again first.
 - **A failed slice** for the other printer profile: the Preview step's failure as built, with
   **Go back to <name>** restoring the previous target and its slice from `slices`.
+- **A send refused because the printer's nozzle changed** since the slice: the printer now
+  selects another printer profile, so the menu offers **Slice for <name>** at once.
 - **The free-printer line** shows when the chosen printer's `state` is not `free` and another
   printer that takes the plate as it is has `state` `free`; the first such by name.
 - **The order of lines**, one table in the page (`send-step.js`), rows in the design's order:
   refusal (`for_plate.refusal`, the other-models design's storage-card refusals), state line,
   change line, free line, that design's signed-commands warning, plate-clear line (only while
-  Send is on), its grey line under Send. Each row tested present and absent, and the order
-  tested with all present.
-- **The plate-clear line** gains ` at "<connector name>"` when `GET /api/printers` lists more
-  than one printer connector.
+  Send is on). Each row tested present and absent, and the order tested with all present.
+- **The plate-clear line** is the built line, naming the printer: "Check that
+  the plate of <printer name> is clear and <material> is loaded.", gaining
+  ` at "<connector name>"` after the printer's name when `GET /api/printers` lists more than
+  one printer connector, then the built "Send starts the print at once." It keeps the word
+  "plate", which there names the printer's own plate, not the user's work.
 - **The page's line `printer_chosen`** (new `what` of `POST /api/reports/failure`): sent when a
-  user picks another entry, with `from`, `to` (printer ids or `download`), `outcome`
-  (`same_slice`, `slice_again`, `lay_out`, `change_settings`, `kept_slice`, `download_only`)
-  and `slice`. It counts how often changing printers happens and how often the plate fits. Not
-  an error.
+  user picks another entry, with `where` (`layout`, `send`), `from`, `to` (printer ids or
+  `download`), `outcome` (`same_slice`, `slice_again`, `lay_out`, `change_settings`,
+  `kept_slice`, `download_only`, `redrawn`) and `slice`. It counts how often changing printers
+  happens and how often the plate fits. Not an error.
 
 ## The printer-status icon
 
-- **The rules,** in the design's order, in a pure function of the printers list and the user key,
-  tested by table. "The user's own print" is `current.sender.you` true on a printer whose
+- **The rules,** in the design's order, in a pure function of the supported printers and the
+  user key, tested by table, with a printer that is not supported in every row's input and a
+  supported printer whose `nozzle` is `null` (counted, never free). "The user's own print" is `current.sender.you` true on a printer whose
   `current` is not `null`. The latest sent is the largest `current.sent_at`.
 - **The badge** shows when any printer's `last_ending` is news by the rule as built (12 hours,
   `NEWS_WINDOW_H`, exact time, not seen). `seen_endings` is keyed by ending id, so several
@@ -107,41 +146,80 @@ components is fixed here and in the contracts.
 - **The screen reader's sentence:** the summary ("2 of 3 printers are free."), then one sentence
   for each printer that is not free, then the news of any ending. A word up to "99 of 99
   free" is no longer than "Not connected", which fits the narrowest panel.
-- **The printer details:** rows from `GET /api/printers`; a row opens the printer details for
-  that printer object, less the pairing form, Unpair and the two connection fields, with the
-  second line "<model>, <nozzle> · Printer connector: <name>" in place of the serial number's
-  end and the address.
+- **The printer details:** rows of the supported printers from `GET /api/printers`; a row opens
+  the printer details for that printer object, less the pairing form, Unpair and the two
+  connection fields, with the second line "<model>, <nozzle> · Printer connector: <name> ·
+  Serial number ending <serial_end>" in place of the built serial number's end and address.
+  A printer whose `serial_end` is `null` (the printer of the upgrade whose paired-printer
+  record held no serial) shows no "Serial number ending" part, here and on the printers'
+  screen, and the warning of one printer on two printer connectors cannot compare it; removing
+  it and adding it again gives it one.
 
 ## The printers' screen
 
 The frame, the entry point and the section **Printers** are
-[editing a group's configuration](2026-12-15-editing-a-groups-configuration-design-details.md)'s.
+[editing an Onshape group's configuration](2026-12-15-editing-a-groups-configuration-design-details.md)'s.
 This screen reads `GET /api/printers` and writes through the routes below; it is not part of the
 configuration document and does not go through the configuration's save.
 
 - **Names.** 1 to 40 characters after trimming, none a control, format or direction character;
-  unique among the group's printer connectors (for a connector) or printers (for a printer,
-  counting records in state `adding`), compared after trimming and Unicode case folding. The
-  relay checks against the records it holds, in one process; two relays during a deploy's
-  overlap can each accept one name, and nothing repairs it (the id is the identifier).
+  unique among the Onshape group's printer connectors in state `paired` (for a connector) or
+  printers in state `adding` or `added` (for a printer), compared after trimming and Unicode
+  case folding. A record `removing` or `ended`, and a connector record `removed`, count toward
+  no name and no limit. The relay checks against the records it holds, in one process; two
+  relays during a deploy's overlap can each accept one name, and nothing repairs it (the id is
+  the identifier).
 - **The addition's fields** keep their values in the tab's memory only, never the browser's
-  storage, until the result `applied` or the tab closes. A result other than `applied` ends the
-  addition but leaves the fields, so Add printer again sends a new addition with the same
-  values. While an addition has no result, the tab resends it (same `id`, same `printer`, the
-  values) when two status answers in a row lack it or show it `forgotten`, at most once each 30
-  s *proposed*, until 10 minutes after the last press.
+  storage, until the result `applied` or the tab closes. At the press the page makes the
+  addition id (`c` + 16 lowercase hex from the browser's cryptographic generator) and sends it
+  with the first request and every repeat. A lost answer, a lost request or a repeat therefore
+  reaches the same addition: the relay answers it with the same printer id. A result other
+  than `applied` ends the addition but leaves the fields, so Add printer again makes a new
+  addition id and sends the same values. While an addition has no result, the tab resends it
+  (same `addition`, the values) when its first answer did not arrive, or when two status
+  answers in a row lack it, by the one retry policy's waits, until 10 minutes after the press.
 - **Result sentences** name no value, so they read the same after a reload and for another user
-  looking at the screen.
+  looking at the screen. A result shows in the tab that asked until it closes, and to every
+  user of the Onshape group in `GET /api/printers`'s `additions` for 10 minutes *proposed* from
+  the moment the result was written (`result_at`), whatever the record's state, so a reload
+  within that time still shows it, even while its printer connector is away.
+- **A printer that may be on two printer connectors:** the page compares every pair of the
+  Onshape group's printers in `GET /api/printers` and shows the design's amber line under both
+  when `model` is equal and not `null` and `serial_end` is equal and not `null`. Nothing is
+  refused and the relay checks nothing. An addition's record has no `model` until its printer
+  connector's first sync lists the printer, so the line after "Added" appears once the model is
+  known, which may be a poll after the result `applied`. Tested by table in the page's fast
+  suite.
+- **What `GET /api/printers` lists:** `printers` holds records `added` only; `additions` holds
+  records `adding`, and every record whose `result_at` is within the last 10 minutes, whatever
+  its state (`removing` included); `removed` holds the
+  id, name and remover of each record `removing` or `ended` by removal in its lifetime, for the
+  page's sentences; a record `removing` or `ended` is never in `printers`.
+- **A printer that is not supported** shows its line from the page's text table under its row;
+  the addition's result `applied` for it replaces "Everyone in <group> can now send to it." with
+  that line. For a `model_standing` of `believed`, other Bambu Lab models' first-prints paragraph
+  follows the result and stands under the row.
 - **The words beside the fields** are the H2S's (seen: Settings, then LAN Only, Thu 2026-12-03;
   Settings, then Device, believed). [Other Bambu Lab models](2026-12-15-other-bambu-models-design-details.md)
   adds its paragraph and link.
 - **History.** On a pairing, a rename, a removal of a connector or a printer, and an addition
-  reaching `applied`, the relay calls the caller's history writer (below), and the front server
+  reaching `added`, the relay calls the caller's history writer (below), and the front server
   writes an entry in the configuration's history: `document` `null`, `revision` `null`,
   `put_back` `null`, `lines` `[{"what": "printer" or "printer_connector", "how": "added",
   "renamed" or "removed", "name", "old_name"?, "connector_name"?}]`. Never offered for Put back;
-  counted in the 100 kept. A failure to write it is the editing design's
-  `configuration_history_failed` line and fails nothing.
+  counted in the 100 kept. **Written once (*proposed*):** the write that makes the change also
+  stores, in the record, the entry to be written, `history_due` (its identifier `h` + 16
+  random hex, its user and its lines, `old_name` included); the relay calls the writer with it
+  at once and again at any repeat of the change and every tick until the writer answered, then
+  clears the field. The writer recognises an identifier already written and writes nothing, as
+  it does for a save repeated, so a restart between the record's write and the entry's loses
+  nothing and two relays write one entry. A record with nothing in `history_due` gets no
+  entry: printer records ended by a connector's removal (the connector record's entry names
+  them), and records ended by expiry or a failed result (never added). Two changes in a row each
+  store their own entry; a change made while one is due adds its entry beside it. Removing a
+  printer connector is one entry: a line for it and one for each of its printers. Removing a
+  printer still `adding` is an entry "removed". A failure to write is the editing design's
+  `configuration_history_failed` line, fails nothing, and is tried again as above.
 
 ## When things fail: error codes and results
 
@@ -155,21 +233,32 @@ that produces it on purpose; each passes `check_user_words.py`
 | `delivery.printer_name_taken` | `409` | add, rename printer | false | "Another printer of this group is named Garage H2S." "Choose another name." |
 | `delivery.name_invalid` | `422` | pair, add, renames | false | By the rule broken: "A name has 1 to 40 characters." "Type a shorter name." / "A name cannot be empty." "Type a name." / "A name cannot hold that character." "Type the name again without it." |
 | `delivery.serial_invalid` | `422` | add | false | "A serial number has 8 to 32 letters and digits." "Copy it again from the printer's screen." |
-| `delivery.record_changed` | `409` | renames | false | "Sam Rivera renamed Garage H2S a moment ago." / "…renamed the printer connector Shop a moment ago." "Rename it again if needed." (carries the current object) |
-| `delivery.connector_unknown` | `404` | add, rename, remove connector | false | "This printer connector is no longer in this group." "Look at the list of printers again." |
+| `delivery.connector_unknown` | `404` | add, rename connector | false | "This printer connector is no longer in this group." "Look at the list of printers again." |
 | `delivery.connector_offline` | `409` | add | true | "The printer connector "Shop" is offline." "Start it, then press Add printer again." |
-| `delivery.remove_while_printing` | `409` | remove printer, remove connector | true | "Garage H2S is printing." "Remove it when the print has ended." |
-| `delivery.remove_lost_print` | `409` | remove, without `confirm_lost` | false | "Alex's X1C was printing when "Alex's house" went offline." "Remove it anyway, and PenguinSlicer will not learn how that print ended." |
+| `delivery.printer_removed` | final report of a delivery job | its printer, or its printer's connector, removed | false | By how far the job had gone, from the job's record at the ending's own conditional write: no start granted at the gate, "Sam Rivera removed Garage H2S before the print started." "Choose another printer, then send again."; a start granted and the print not yet seen, "Sam Rivera removed Garage H2S as the print was starting." "Check the printer's screen to see whether it started."; the print seen, "Sam Rivera removed Garage H2S. PenguinSlicer no longer follows this print." "Check the printer's screen to see how it ends." `detail` names which (`not_started`, `starting`, `printing`). For a removed connector, "Sam Rivera removed the printer connector "Alex's house"" stands for "Sam Rivera removed Garage H2S" |
+| `delivery.stop_after_removal` | the print stop's result | a print stop not yet taken by the connector when its printer was removed | false | "Sam Rivera removed Garage H2S before the stop reached it." "Stop the print on the printer's screen." |
+| `delivery.printer_was_removed` | `404` | send, rename printer, add (a repeat whose record is `removing` or `ended` by removal) | false | "Sam Rivera removed Garage H2S." "Choose another printer, then send." (for a rename or add, "Look at the list of printers again."); carries the printer's id so the page drops it from its menu at once |
 | `delivery.too_many_printers` | `409` | add | false | "The printer connector "Shop" already serves 10 printers." "Remove one before adding another." |
 | `delivery.too_many_connectors` | `409` | pair | false | "This group already has 20 printer connectors." "Remove one before pairing another." |
 | `delivery.printer_not_named` | `409` | send without `printer`, several printers | false | "This group has several printers, and this page did not say which." "Reload the page to choose a printer." |
-| `delivery.connector_needs_restart` | final report of a delivery job | not started at the upgrade | false | "The print did not start: the printer connector needs a restart to take PenguinSlicer's update." "Send it again once it has restarted." |
+| `delivery.connector_needs_restart` | final report of a delivery job | not started at the upgrade | false | "The print did not start. The printer connector needs a restart to take PenguinSlicer's update." "Send it again once it has restarted." |
 
-`delivery.printer_unknown` (`404`) gains the routes that name a printer (send, rename, remove).
-`delivery.already_paired` and `delivery.unpair_while_printing` are retired with their routes.
-`delivery.remove_lost_print` applies when every live delivery job on the printer (or connector)
-has had no sync of its connector for 3,600 s *proposed*; with `confirm_lost: true` the removal
-ends each such job as `given_up` (the ending as built) and goes on.
+`delivery.printer_unknown` (`404`) gains the routes that name a printer it has no record of
+(send, rename), and its built sentence, which uses the retired word "paired" and the printer
+details' remedy, becomes "This printer is no longer in this group." "Choose another printer."
+No removal answers `404`: an unknown or already removed printer or printer connector answers
+`200` (below). `delivery.already_paired` and `delivery.unpair_while_printing` are retired
+with their routes. `delivery.not_paired` stays for a send when the Onshape group has no printer
+at all. No removal is ever refused for a print: a removal ends each live delivery job on the
+printer (or on each printer of the connector) with the final report `delivery.printer_removed`,
+an ending of its own beside `given_up`, and writes no last ending for that printer. A removal
+whose write the store refuses is `StoreUnavailable`, answered as every relay call (the
+service's two sentences for a failure of the service); the printer stays on the page, which
+drops it only once the server answered `200`.
+
+**No refusal of an addition holds any part of a typed value:** no error report, `detail` or
+line of `delivery.serial_invalid` or of a `422` for an IP address or an access code names the
+value, its length or its characters.
 
 **An addition's results**, in the sync body's `connection_changes[].results.add`, then in the
 page's `additions[].result`:
@@ -182,11 +271,15 @@ page's `additions[].result`:
 | `address_other_serial` | a certificate with another serial was read | "The printer at that IP address has another serial number." "Check the serial number and the IP address on the printer's screen." |
 | `already_added` | this serial is held under another printer id | "The printer connector "Shop" already has this printer, as Garage H2S." (`existing`, that id) |
 | `not_accepting` | the typed serial's certificate was read, then the status port refused or no first status came within 20 s | "The printer answered, but the printer connector could not connect to it." "Check that LAN Only Mode and Developer Mode are on." |
-| `not_added` | the relay's 10 minutes ended with no result | "Garage H2S was not added." "Add it again." |
+| `not_added` | 10 minutes since the last press or repeat, with no result | "The printer connector "Shop" did not finish adding Garage H2S within 10 minutes." "Press Add printer again." |
+| `removed` | the record became `removing` before a result (a user pressed Remove) | "Sam Rivera removed Garage H2S before it was added." "Add it again to send to it." |
 
-No `pending`. No other serial's characters travel (`other_serial_end` is retired). The relay
-drops an addition's `values` when the connector collects it (as it does for a change,
+No `pending` for an addition (`pending` stays a result word of a connection change, as built).
+No other serial's characters travel (`other_serial_end` is retired). The relay drops an
+addition's `values` when the connector collects it (as it does for a change,
 `service.py:2806`), so "at most 10 minutes" means "until collected, at most 10 minutes".
+Every result is written into the printer record (`result`) by whichever relay hears it, so the
+page learns a `rejected` reported to the relay that does not hold the addition.
 
 **The outage case `connector_needs_restart`**, the tenth: the printer's connector synced without
 the ability `several_printers`. "The printer connector "<name>" needs a restart to take
@@ -194,72 +287,254 @@ PenguinSlicer's update."; its one step links "How to restart the printer connect
 
 ## Two users at once
 
-- Records carry `revision` (an integer, from 1, one more at each write). Renames send
-  `based_on`; a write whose `based_on` is not the record's is `delivery.record_changed`. Every
-  write is conditional on the store's marker (`if_marker`, `if_absent`), as built.
+- Records carry `revision` (an integer, from 1, one more at each write), for the relay's own
+  conditional writes only (`if_marker`, `if_absent`, as built). **A rename is last write wins:**
+  it sends no `based_on`, is never refused because the record changed, and the record keeps
+  `renamed_by` and `renamed_at`; each rename is a history entry, and the page shows the name
+  the server answers. This is simpler than a refusal and cannot refuse a rename because of an
+  unrelated write (a print ending, a mark of the relay's own). `delivery.record_changed` is not
+  used.
 - Additions are held per connector, at most 5 at once *proposed*; two additions are independent.
   The connector checks them one at a time, off its sync loop; the second of one serial gets
   `already_added`.
 - A connection change stays one per printer, the later replacing the earlier. As built
-  `_changes` is keyed by the group alone (`service.py:2938`); it becomes keyed by
+  `_changes` is keyed by the Onshape group alone (`service.py:2938`); it becomes keyed by
   `(group, printer)`.
 
 ## Adding and removing across a restart
 
-**The printer record's `state`:** `adding`, `added`, `removing`. The connector record's `state`:
-`paired`, `removed`.
+**The printer record's `state`:** `adding`, `added`, `removing`, `ended`. The connector
+record's `state`: `paired`, `removed`. The store is the one truth both relays of a deploy's
+overlap share: every check below that decides a write, a hand-out, a start or a refusal reads
+the record from the store at that moment, whichever relay acts, never a yes kept in memory
+(as built, `paired_connector` answers from memory while no other relay may write; that
+shortcut is not used for these records). Memory holds only the typed values passing through.
+Every change of `state` is a write conditional on the record's marker; a write that loses
+reads the record again and acts on what it finds, so of two transitions decided at once,
+exactly one wins.
 
-1. **`add_printer`** checks the connector is online (a sync within `online_s`, 120 s), else
-   `delivery.connector_offline`. It makes the printer id and the addition id, writes the
-   printer record in state `adding` (`if_absent`; `added_by`, `name`, `connector`, no value),
-   and only then holds the addition with its values and answers `202 {"addition", "printer"}`.
-   A refused write raises `StoreUnavailable`, which the caller answers as for every relay call
-   (`_uncounted_on_store_failure`, as built), and holds nothing.
-2. **A resend** carries `id` and `printer`. A relay holding a record `adding` for that printer
-   and connector holds the values again under the same ids; a record `added` answers `202` with
-   the addition shown `done`/`applied` and holds nothing; no record, or `removing`, answers
-   `404` `delivery.printer_unknown`.
-3. **The connector** checks the addition off its sync loop. On success it writes the printer
-   into its settings file under the addition's `printer` id, then reports `applied`. An
-   addition whose `printer` it already holds with the same serial answers `applied` at once,
-   never `already_added`. It checks the typed serial against the certificate and, for a change,
-   against its own settings file's serial, since the sync answer carries no serial.
-4. **Completion.** A relay that sees a printer id in a sync's `printers` (the connector reports
-   every printer it holds, every sync) whose record is `adding` writes it `added` (with
-   `added_at`), whether or not it holds the addition. The `applied` result alone also completes
-   it. The answer to that sync names the printer in `printers`.
-5. **Expiry.** A record `adding` with no addition held and none reported for 600 s since the
-   last press or resend becomes `removing` with `why: "not_added"`, and the page shows
-   `not_added`.
-6. **Removal** writes the record `removing` first, then the sync answer carries
-   `forget: [<printer>]` for it; the connector forgets it (settings file and the file of the
-   last connection) and its next sync no longer lists it; the relay then deletes the record. A
-   record `removing` stays until that happens, however long the connector is away.
-7. **The connector forgets** a printer only when `forget` names it, or on `403 {"error":
-   "unpaired", "removed": true}`, when it forgets every printer and its token and shows a new
-   pairing code. A bare `403 unpaired` (a relay of before, after a rollback) makes it stop and
-   say so on its screen, its settings file unchanged. A printer it holds that the relay has no
-   record of is kept and logged (`printer_unknown_to_relay`), never forgotten.
-8. **Removing a connector** writes its record `removed` (pairing fields cleared, kept 90 days
-   *proposed*), its printers' records `removing`, and answers its token with `403 unpaired,
-   removed: true`. After the 90 days the record is deleted; the connector then meets a bare
-   `403`.
+**What is fixed and what is the builder's.** The design's requirements ("Adding and removing
+hold through restarts and a network that comes and goes") and the table of required orderings
+below are the fixed part: the build is held to them. The rules 1 to 11 are *proposed*: the
+simplest technique found that meets them, the builder's to settle while building, provided
+every ordering of the table passes. The names and shapes that pass between components (sync
+fields, answers, record fields) are fixed in the contracts at build time, not here.
 
-**Tests** (printer delivery's fast suite, `delivery/tests/`, the real connector run loop and
-the relay on one fake clock, the store in memory shared between relays): for an addition, a
-new relay replaces the old (a) before collection, (b) after collection and before the result,
-(c) after `applied` and before the next answer, each with the tab's resend arriving before and
-after the connector's next sync; the store refusing the `adding` write; expiry with the tab
-closed; for a removal, a new relay before the connector's next contact; the upgrade with the
-first write refused; an answer without `forget` naming a held printer; a bare `403`. Each ends
-with the printer in both the records (`added`) and the settings file, or in neither, and the
-page's addition showing the true result. A connector test: a print stop for printer A answered
-while printer B's addition is being checked.
+1. **`add_printer(asker, connector, name, values, addition)`.** The printer id is made from the
+   page's addition id: `p` + the first 16 hex of SHA-256 of `<group> <addition>`, so a repeat
+   of the same press names the same record. The relay reads that record **first**; when it
+   exists, the answer comes from it alone, the request's name and connector are ignored, and
+   its values are held only if none are held:
+   - **`adding`, same addition:** holds the values if it does not already and answers `202`
+     with the same ids; `asked_at` is not moved (one id is one press: the 10 minutes run from
+     the first request, so a repeat can never stretch them);
+   - **`added`:** answers `202` with the result `applied`, holds nothing, even with the
+     connector now offline;
+   - **`removing` or `ended`:** answers with the record's result (`not_added`, a failure word,
+     or `404` `delivery.printer_was_removed` when a user removed it), holds nothing.
+
+   Only when the record is **absent** do the other checks apply: the connector record is
+   `paired` and online (a sync within `online_s`, 120 s), else `delivery.connector_unknown` or
+   `delivery.connector_offline`; the name is free (a repeat never meets its own record here);
+   the limits. Then it writes the record `adding` (`if_absent`; `addition`, `added_by`, `name`,
+   `connector`, `serial_end` from the typed serial, `asked_at` once), holds the values and
+   answers `202 {"addition", "printer"}`. A refused write raises `StoreUnavailable`, answered
+   as every relay call (`_uncounted_on_store_failure`, as built), and holds nothing.
+2. **Handing out.** A relay puts an addition in a sync answer only while it holds the values
+   and the record, read from the store for that answer, is `adding` and names that connector;
+   otherwise it drops the values.
+3. **The connector** checks additions off its sync loop, one at a time, and holds one check per
+   addition id: the same addition handed out again (by the other relay, or after a repeat) is
+   ignored while collected, and one whose printer it already holds with the same serial answers
+   `applied` at once, never `already_added`. **Every sync body lists in `checking` each
+   addition collected and neither reported nor abandoned,** waiting behind another check or
+   being checked, so the relay keeps sending `forget` until it is gone. Each collected addition
+   is tagged with the token it was collected under. On success it goes to the settings file's
+   one writer (rule 10), which writes it only if its id is not among the ids forgotten in this
+   run and its token is the one held now, and then it reports `applied`. A `forget` naming it,
+   a removal word for the connector's pairing (rule 8), or any change of token (a `401`, a new
+   pairing) abandons it and every other collected addition: nothing written, no result; the
+   page's addition then ends `removed` or `not_added`. It checks the typed serial against the
+   certificate and, for a change, against its own settings file's serial. An addition whose
+   serial matches a printer it keeps as unknown to PenguinSlicer (rule 11) replaces that entry.
+4. **Completion.** A sync of the record's own connector that lists the printer id in
+   `printers` (the connector lists every printer it holds, every sync), or that connector's
+   result `applied`, writes the record `adding` to `added` (`added_at`, `result` `applied`),
+   whether or not this relay holds the addition. A listing by another connector of the same
+   Onshape group changes nothing and is logged (`printer_listed_by_other_connector`). Every other
+   result (`rejected`, `address_silent` and the rest) is written into the record's `result` by
+   whichever relay hears it, and the record goes to `removing` so the connector is told to
+   forget anything it may hold under that id.
+5. **Expiry.** At its tick, any relay that reads a record `adding` whose `asked_at` (the first
+   request) is 600 s past writes it `removing` with `why` `not_added` and `result` `not_added`. Expiry and
+   completion are both conditional writes on one marker, so exactly one wins; the page's result
+   is the record's, never one relay's. When expiry wins over a printer the connector did add
+   (its `applied` lost or late), the record's `forget` makes the connector drop it, and the page
+   said "not added": both sides end without it.
+6. **Removal of a printer**, at any time, whatever its or its connector's state, is **one
+   decision written once**: the relay writes the record `removing` (`removed_by`, `removed_at`;
+   `result` `removed` when it was `adding`; the history entry to write, `history_due`, below),
+   then answers `200 {"removed": true}`. Everything that follows is **completed from the record**
+   by whichever relay next reads it (that relay at once, any repeat of the removal, every tick,
+   every sync of its connector), each step safe to repeat: each live delivery job on a printer
+   whose record is not `added` is ended with `delivery.printer_removed`; the history entry in
+   `history_due` is written and the field cleared; `forget` is sent. A restart between any two
+   writes leaves the rest for the next reader. A removal of a record already `removing` or
+   `ended`, or of no record, answers `200 {"removed": false}` and completes what is due; the
+   page drops the printer only on `"removed": true` and otherwise reads the list again.
+   - **The ending against the gate.** Ending a job and the start gate's grant are both writes
+     conditional on the job record's marker, so of a grant and an ending decided at once on two
+     relays exactly one wins: a grant that loses is a refusal (no start); an ending that loses
+     reads the job again and ends it `starting`. The ending's `detail` (`not_started`,
+     `starting`, `printing`) is read from the job record at the ending's own write.
+   - From that write on, a send or rename naming the printer is `delivery.printer_was_removed`,
+     and the start gate, which reads the printer record from the store at each ask, refuses any
+     job on a printer whose record is not `added`. A print stop not yet taken ends with
+     `delivery.stop_after_removal`.
+   - Every sync answer to that connector carries `forget: [<printer>]` for each of its records
+     `removing`, read from the store when the sync is answered, by whichever relay answers; a
+     held sync is answered at once when its own relay writes a removal, else at the end of the
+     hold.
+   - The connector, on `forget`: adds the id to the ids forgotten in this run, abandons a check
+     of it, has the writer remove it from the settings file and the file of the last
+     connection, ends its link, drops any job of it and sends it no start, a yes from the gate in
+     hand or not. Only a start already sent goes on, unfollowed.
+   - **Settling.** The first sync of the record's connector that neither lists the printer nor
+     names it in `checking` writes the record `removing` to `ended`, keeping only `printer`,
+     `addition`, `name`, `connector`, `removed_by`, `removed_at`, `why` and `result`
+     (`serial_end` and every other field cleared), and drops the relay's `remove` list of files
+     for it (its files stay on the printer: the connector no longer holds its access code). A
+     record `removing` stays until that sync, however long the connector is away.
+   - A snapshot, a print ending or a print seen at the printer, reported for a printer whose
+     record is not `added`, writes no record and shows on no page; its printer messages are still
+     written to the log bucket, counted under the connector's own key.
+7. **Ended records** are deleted 24 hours *proposed* after `removed_at` (or the end of the
+   addition). The tab repeats an addition only until 10 minutes after its press, so no
+   repeat can meet a deleted record and write it `adding` again.
+8. **The connector forgets** a printer only on an explicit word naming it, and clears itself
+   only on an explicit word that its pairing was removed, naming that pairing, which it checks
+   against its own. Its settings file holds `pairing` (the Onshape group and `paired_at` of the
+   pairing it holds), and each printer entry holds the `pairing` it was added or kept under. It
+   acts only on the relay's own JSON body (as the contract does for a `404`), never on a page
+   from a proxy or a challenge. When in doubt, it keeps:
+   - **`forget` naming a printer id:** that printer is forgotten (rule 6).
+   - **`403 {"error": "unpaired", "removed": true, "pairing": <paired_at>}`** answering a
+     request made with the token it holds now, `pairing` equal to its own: it abandons every
+     collected addition, forgets every printer of that pairing and its token, says on its screen
+     that it was removed, and shows a new pairing code. Printers of earlier pairings that it
+     keeps as unknown (rule 11) stay.
+   - **A bare `403`** (no record names its pairing: a lost or restored record, a front server of
+     before during a deploy's overlap): it keeps its token and every printer, says on its screen
+     that PenguinSlicer did not recognise its pairing and that `pair` pairs it again, and tries
+     again by the one retry policy, so a passing cause passes.
+   - **`401 {"error": "repair"}`** (as built: its token verifies under neither of the relay's
+     keys, before any record is read): it forgets its token as built, keeps every printer, and
+     shows a new pairing code. A connector that was removed and one that was not do the same
+     here; the answer to its next pairing (rule 9) tells them apart.
+   - **Any other refusal, a `5xx`, a timeout:** nothing is forgotten.
+   - **`pair` at its computer** does not clear printers; it makes a new pairing code and offers
+     it with its earlier `pairing`, and refuses to start while `run` runs in another process.
+
+   It applies `forget` before any addition of the same answer, and the relay never hands out an
+   addition in an answer without every `forget` pending for that connector, so a printer removed
+   and added again (a new id, the same serial) ends held once, under the new id. An answer that
+   leaves a printer out changes nothing.
+9. **Removing a connector:** `remove_connector(asker, connector, pairing)`, where `pairing` is
+   the `paired.at` the page listed. A `pairing` other than the record's current one answers
+   `200 {"removed": false}` and changes nothing, so a late repeat never removes a later pairing.
+   Otherwise the relay makes **one write**: the connector record `removed` (pairing fields
+   cleared, `removed_pairing`, `removed_by`, `removed_at`, `history_due` naming it and its
+   printers), and answers `200 {"removed": true}`. The rest is **completed from that record** by
+   whichever relay next reads it (at once, at a repeat, at every tick), each step safe to
+   repeat: each printer record naming that connector and not `ended` is written `ended` (no
+   `forget` is needed); each live job on those printers is ended as in 6; the history entry is
+   written. From the write on, every route that takes a token whose claims name that connector
+   and `removed_pairing` (the sync, the acknowledgement, the start gate, telemetry, a job's
+   download) answers `403 {"error": "unpaired", "removed": true, "pairing": <removed_pairing>}`
+   at either relay, read from the store; a held sync is answered so at the end of its hold,
+   never `200` with a job. A token of any other earlier pairing gets a bare `403`. The record
+   stays `removed`, with no time limit, until a new pairing of the same id in that Onshape group
+   replaces it (a record left by a computer that never pairs there again stays; it is small).
+
+   **Pairing again** (`pair_connector`). The offer carries the connector's earlier `pairing`
+   (Onshape group and `paired_at`), if any. The relay reads that record and the record of this
+   id in the Onshape group being paired into, and the answer that gives the token says:
+   - **This id's record in this Onshape group is `paired`** (a key change, a `401`, `pair` run
+     at a healthy computer): the new pairing replaces it (conditional on its marker), its
+     printers' records stay `added` under this connector, and the answer names them in `kept`;
+     the connector keeps them (their `pairing` updated) and the old token is refused after it
+     by its `paired` claim, as built.
+   - **The earlier pairing's record is `removed` with that `removed_pairing`:** the answer says
+     `earlier_removed: true`; the connector abandons every collected addition, clears every
+     printer of that earlier pairing first, and starts empty; a `removed` record in this Onshape
+     group is replaced by the new pairing.
+   - **Neither** (no record of the earlier pairing, as after a lost record or a restored state
+     bucket; or the earlier pairing was in another Onshape group and is still `paired` there):
+     the connector keeps the printers not named in `kept` as unknown to PenguinSlicer (rule 11).
+     A record still `paired` in another Onshape group stays, Offline there, its printers still in
+     the settings file.
+   - **At the first sync of the new pairing**, a record `added` for this connector in `kept`
+     that the sync does not list (its settings file lost or replaced) is written `ended` with
+     `why` `not_on_connector` and listed under `removed` as "Garage H2S is no longer on the
+     printer connector "Shop". Add it again.", so no printer stays on the page that is in no
+     settings file.
+10. **One writer of the settings file.** In the connector one writer owns the printers list and
+    writes the file whole (mode 600) after each change it is given: an addition, a `forget`, a
+    followed IP address, a change of access code, a new token or pairing. No other code writes
+    the file, and `pair` refuses while `run` runs (a lock in the connector's folder), so no write
+    puts back a printer just forgotten or drops one just added.
+11. **A printer unknown to PenguinSlicer.** A printer the connector holds whose id the relay has
+    no record of (after a pairing that found no record of the earlier one, or a restored state
+    bucket) is kept, never connected to for printing, and listed on the connector's screen as
+    "PenguinSlicer has no record of the printer "Garage H2S". Add it again on the page, or
+    delete this printer connector's folder to remove its access code.", with the line
+    `printer_unknown_to_relay` and a Sentry error by the printer's id, in the Sentry design's
+    fixed fields. The page shows nothing for it. Adding the same serial again replaces it (rule 3).
+
+**Tests: the orderings required** (printer delivery's fast suite, `delivery/tests/`, the real
+connector run loop and the relay on one fake clock, the store in memory shared between two
+relays, the page's requests made by a fake tab, and a fake network between them that holds,
+drops or repeats each request and each answer until the test says; no test waits on a real
+interval). This table is fixed: the build is held to it whatever technique it settles on.
+Each test releases the events in one stated order and ends with: the printer in both the
+records and the settings file, or in neither, or kept on the connector as unknown to
+PenguinSlicer only in the cases rule 11 names (and then shown on no page); no printer on the
+page that is in no settings file; no access code written after the removal reached the
+connector; no record `removing` once its connector has been heard from or removed; one
+history entry for each change; the page's result true; and no start sent after the removal
+reached the relay that answered the gate or the connector.
+
+| For | Events put in order |
+|---|---|
+| An addition | A new relay replaces the old (a) before the connector collects it, (b) after collection and before the result, (c) after `applied` and before the next answer; each with the tab's resend before and after the connector's next sync |
+| An addition | The connector restarts at (a), (b) and (c); the connector restarts and a new relay replaces the old, in both orders |
+| An addition, one press (rule 1) | The page's request lost (the tab sends it again: one record); the relay's `202` lost, the same request sent again with the same addition id (one record, one printer, the result `applied`); the request repeated after `applied`, with the connector now offline (answered `applied`); a repeat at minute 9 (`asked_at` unmoved, expiry at minute 10); a repeat with another name or connector (ignored); the request repeated at the other relay during the overlap; the sync carrying the addition lost; the sync answer carrying it lost; the sync reporting `applied` lost and sent again |
+| An addition, never half done (rules 4, 5) | The connector's network lost after collection and back after 10 minutes (the record expired: the connector drops the printer it wrote, the page shows `not_added`), and after 2 minutes (added); the store refusing the `adding` write; the tab closed before collection, then a deploy (`not_added` after 10 minutes, nothing held anywhere) |
+| An addition, expiry against completion (rule 5) | `applied` reaching relay B as relay A writes the expiry, in both orders: one write wins and the page ends on the winner's sentence; the connector holds the printer only if `added` won |
+| An addition on two relays (rules 2, 3) | The same addition handed out by both relays while its check runs (one check, one printer); `rejected` reported to the relay that does not hold the addition (the page shows `rejected` from the record); a listing of the printer id by another connector of the Onshape group (nothing completed) |
+| A removal during the check (rules 3, 6) | `forget` arriving while the addition is checked, by a user's Remove and by expiry: the check ends abandoned, no printer and no access code in the settings file, the record settles `ended` only after a sync with no `checking` for it; the second of two additions collected together removed while it waits, the answer carrying `forget` lost (still in `checking`, `forget` sent again, never written); a removal of a printer still `adding` whose values are held by the other relay (never handed out again) |
+| An addition in flight and the connector's pairing (rules 3, 8, 9) | The connector removed while a check runs (`403 removed`: every collected addition abandoned, no access code written); a `401` while a check runs (abandoned, nothing written under the new token); `earlier_removed` at a new pairing while an addition is collected (abandoned) |
+| A removal recorded once (rules 6, 9) | A front server stopped between a printer removal's write and its jobs' endings, and between a connector removal's write and its printers' records, each with and without a repeat and with only a later tick: the next reader completes every step, nothing left `added` under a removed connector, every live job ended, one history entry |
+| The gate against the ending (rule 6) | The gate's grant at relay A and the removal's ending of the job at relay B, in both orders: a grant that loses sends no start; an ending that loses reads `starting` |
+| Refusals that are not a removal (rule 8) | A bare `403` to the current token (no printer forgotten, token kept, retried, then answered again after the deploy's overlap); a `401` (token forgotten, every printer kept); a `403` body that is not the relay's JSON (nothing done); a `403 removed` naming another pairing (nothing done) |
+| Pairing again (rule 9) | `pair` run at a paired, online connector with two printers, paired again into the same Onshape group (both kept, `kept` names them) and into another (both kept as unknown there, still listed in the first Onshape group as Offline); removed while offline, then `401` at its return, then paired into the same Onshape group and into another (`earlier_removed`: printers cleared, starts empty); a `401` to a connector never removed, then paired again into its Onshape group (printers kept, each still `added`); paired again after the state bucket lost its record (printers kept as unknown, page shows none); paired again with its settings file lost (the records not listed at the first sync end `not_on_connector`); `pair` started while `run` runs (refused) |
+| Ended records and unknown printers (rules 7, 11) | An `ended` record deleted after 24 hours on the fake clock; a repeat of an addition meeting its `ended` record before that (answered from it); a printer the relay has no record of, kept and listed on the connector's screen, absent from the page; the same serial added again (the unknown entry replaced) |
+| A rename (two users at once) | A rename after a write of each other field of the record (accepted); two renames at once (the later wins, two history entries) |
+| A removal (rule 6) | The connector offline when it is asked, back after one deploy and after two; a new relay before the connector's next contact, during the overlap with the removal written by the other relay; the answer carrying `forget` lost (the next answer carries it again); the connector's next sync, not listing the printer, lost; the connector restarting between forgetting and its next sync; the removal asked twice, and on two relays |
+| A removal and sending (rules 6, 8) | A send asked of relay B after relay A wrote the removal (refused, `printer_was_removed`); a job collected before it and its start asked after, of either relay (refused at the gate); the gate granted, then `forget` arriving before the start is sent (no start is sent; the sender reads the `starting` ending, which asks to check the printer's screen); a start sent before the removal (goes on unfollowed, the sender reads `starting`); a print going (`printing`); a print stop not yet taken (`stop_after_removal`) |
+| A removal and the history ([written once](#the-printers-screen)) | A front server stopped between the record's write and the history entry, with and without a repeat of the removal; the removal written on both relays at once: one entry each time |
+| A removal then an addition | The same printer added again before the connector's next contact, before and after a deploy: the connector ends with the new id only |
+| A connector removed (rule 9) | Online, offline, offline across a deploy; back after any time with its token (`403 removed` naming its pairing: every printer of that pairing forgotten, no record of its printers left); a sync held by relay B when relay A removes the connector (`403 removed` at the end of the hold, never `200` with a job); the acknowledgement, the start gate and telemetry with the removed token at relay B (each `403`); removed while offline, then `pair` run before any contact, into the same Onshape group and into another (`earlier_removed`: printers cleared); removed, paired again and a printer added, then the old token's answer arriving (ignored: nothing forgotten); removed, paired again, then a late repeat of the removal naming the earlier pairing (`200 {"removed": false}`, nothing changed); the old token tried after the new pairing (bare `403`, nothing forgotten) |
+| The settings file (rule 10) | A followed IP address written while `forget` is applied; while an addition is written: neither write loses or restores a printer |
+| Both | The upgrade with the first write refused; an answer without `forget` naming a held printer (nothing forgotten); a print stop for printer A answered while printer B's addition is checked; a report for a printer whose record is `removing` (no record written, messages counted under the connector's key) |
 
 ## The printer connector's own computer
 
 - `run` with no token makes a pairing code and offers it every six seconds, then runs once
-  paired. `pair` forgets the pairing and shows a new code (`--fresh` is removed). `status` runs
+  paired. `pair` makes a new pairing code and offers it with the earlier `pairing`; it clears
+  no printer, and the answer to the pairing decides what is kept
+  ([rule 9](#adding-and-removing-across-a-restart)); it refuses to start while `run` runs
+  (`--fresh` is removed). `status` runs
   the connection check for each printer in turn. The prompts for the printer (`_choose_printer`,
   `printer serial: `, `printer LAN access code: `, `printer IP address: `) and the 5 s discovery
   at `pair` are removed. `--printer-ports` moves to the addition: the simulated printer's ports
@@ -268,33 +543,45 @@ while printer B's addition is being checked.
 - **Its name** comes in the answer that gives the token and in each sync answer's `connector_name`,
   for its screen.
 - **The settings file** (`config.toml`): top level `backend_url`, `connector_id`, `token`,
-  `former_token`; one `[[printers]]` table each: `printer` (the id), `name` (the group's, from
+  `former_token`, `pairing` (`group`, `paired_at`); one `[[printers]]` table each: `printer`
+  (the id), `pairing` (the `paired_at` it was added or kept under), `unknown` (true for a
+  printer unknown to PenguinSlicer), `name` (the Onshape group's, from
   the sync answer), `printer_ip`, `printer_serial`, `access_code`, `printer_model`,
   `printer_found_by`, `printer_found_at`, `printer_mqtt_port`, `printer_ftps_port`. Written
-  whole, mode 600. The file of the last connection becomes one per printer, by printer id.
+  whole, mode 600, by its one writer only ([rule 10](#adding-and-removing-across-a-restart)).
+  The file of the last connection becomes one per printer, by printer id.
 - **A home of before** (flat `printer_*` fields) is read as one `[[printers]]` entry with
   `printer` empty, written in the new form at the first write; its id comes from `assign`.
 - **One run loop for each printer**: `PrinterLink`, `Looking` (probe, search, following) and the
   printer messages' filter are per printer; the sync, the held wait and telemetry are one for the
   connector. The search looks for each printer's serial in turn on one pass of the network.
-- **The model.** The connector reports `printer.model` as the relay's model name: the printer's
-  answer to the model question, else the serial's first three characters looked up in the table
-  the sync answer gives (`model_marks`, from the relay's one table in `printer_reading.py`). It
-  never sends any part of the serial.
+- **The model.** The connector reports `printer.model` in the sync body in the relay's short
+  form ("H2S", "X1 Carbon"), without "Bambu Lab ": the printer's answer to the model question,
+  else the serial's first three characters looked up in the table the sync answer gives
+  (`model_marks`, from the relay's one table in `printer_reading.py`). The relay adds "Bambu
+  Lab " when it writes the printer record's and the printer object's `model`, the one form of
+  [Terms, in code](#terms-in-code); nothing else adds it. The connector never sends any part of
+  the serial.
 
 ## What is kept where
 
 **The printer connector record**, `format` 1: `group`, `connector`, `name`, `state`, `revision`,
 `paired_by` `{user_key, name}`, `paired_at`, `code_hash`, `token_collected_at`, `token_key`,
-`silent_since`, `connector_os`, `upgraded_printer` (the printer id of the upgrade, or `null`).
+`silent_since`, `connector_os`, `upgraded_printer` (the printer id of the upgrade, or `null`);
+`renamed_by`, `renamed_at`; once removed, `removed_pairing`, `removed_by`, `removed_at`;
+`history_due`.
 The token's claims stay `{connector, group, paired}`.
 
-**The printer record**, `format` 1: `group`, `printer`, `connector`, `name`, `state`, `why`,
-`revision`, `added_by` `{user_key, name}`, `added_at`, `model`, `nozzle` `{diameter_mm, flow}` or
-null (written when it differs), and the fields that move from the paired-printer record
-unchanged in meaning: `last_ending`, `print_stop`, `printer_lost_at`, `printer_lost_at_least`,
-`address_entered` (who and when, never the address). No serial, address or access code in any
-record.
+**The printer record**, `format` 1: `group`, `printer`, `addition`, `connector`, `name`,
+`state`, `why`, `result`, `result_at`, `asked_at`, `renamed_by`, `renamed_at`, `removed_by`,
+`removed_at`, `history_due`,
+`revision`, `added_by` `{user_key, name}`, `added_at`, `serial_end` (the last 4 characters of
+the serial number, upper case, from the typed serial at the addition or from the
+paired-printer record at the upgrade), `model`, `nozzle` `{diameter_mm, flow}` or null
+(written when it differs), and the fields that move from the paired-printer record unchanged
+in meaning: `last_ending`, `print_stop`, `printer_lost_at`, `printer_lost_at_least`,
+`address_entered` (who and when, never the address). No whole serial, address or access code
+in any record.
 
 **A delivery job's record** gains `printer`. Paths unchanged.
 
@@ -306,28 +593,53 @@ verified key. `_live(group)` becomes `_live(group, printer)`. The snapshot keeps
 `other_serial_end`; `followed` keeps `age_s` only. An addition's or change's `values` stay until
 collected.
 
-**The printer object** loses `serial_end` and `address`, and the address parts of `followed`,
-`outage.computer` and `connection_change`; the wizard's troubleshooting sentences that showed
-them are reworded without a value, each passing `check_user_words.py`. `address_source` stays.
+**The printer object** keeps `serial_end`, read from the printer record, and loses `address`
+and the address parts of `followed`, `outage.computer` and `connection_change`; the wizard's
+troubleshooting sentences that showed an address are reworded without one, each passing
+`check_user_words.py`. `address_source` stays. `serial_end` never goes to Sentry (its fixed
+field lists leave it out).
 
 **The front server's log** withholds every field named `access_code` or `serial`, at any depth,
-but a result word (`relaying.RESULT_WORDS` gains `already_added`, `not_accepting`, `not_added`),
+but a result word (`relaying.RESULT_WORDS` gains `already_added`, `not_accepting`, `not_added`, `removed`),
 and writes no part of an addition's `values`. Relay lines name `printer` beside `group` and
-`connector`. The telemetry lines (`printer_messages`, the connector's events with addresses,
-`printer_connecting` among them) are written to the log bucket as the connector sends them,
-less the access code: they are the stated exception.
+`connector`. The telemetry lines (`printer_messages`, the connector's events that name an IP
+address, `printer_connecting` among them, and a believed model's `note` with the model
+question's answer whole, which on the H2S holds an `sn` for each module) are written to the log
+bucket's files as the connector sends them, less the access code: they are the log bucket's
+exception, by the owner's decision. They are written to the log files only and never printed to
+the service's own output, which Railway keeps beyond the owner's control; the withholding of
+fields named `serial` does not catch `sn`, which is why that rule, not the withholding, keeps
+them off the printed output. A front server test plants a serial number and an IP address in
+these lines and searches the printed output for both.
 
 **The day's ceiling** on printer messages (`printer_messages` bytes a day) counts per
-`(group, printer)` in place of per connector, at the same figure.
+`(group, printer)` for a printer whose record is `added`, at the same figure. Messages under any
+other id (no record, a record `adding`, `removing` or `ended`, an id the connector made up) and
+messages without a printer id (a legacy printer before `assign`) count under the connector's own
+key, so one printer connector stays bounded however many ids it sends. The count is in the
+relay's memory: it starts again at each start of a relay, and two relays of a deploy's overlap
+count apart. **Checked:** a relay test fills one printer's day to its ceiling and shows every
+message of a second printer on the same connector, and of a printer on another connector, still
+written; messages under an id with no record count under the connector's key; a count read
+after a new relay starts begins at nothing with its new `counted_since`. The relay writes the
+line `printer_messages_day` (`group`, `connector`, `printer`, `bytes_today`, `ceiling`,
+`capped`, `counted_since`) once an hour for each printer that sent messages in that hour and
+once when a printer reaches the ceiling, so a reader of the hosted log sees each printer's
+count against the ceiling and since when it counts (`make -C front log ARGS="--event
+printer_messages_day"`). The line's name and fields are fixed in `contracts/relay-caller.md`,
+To be built, since a command reads them.
 
 ## New entities and identifiers (form and grammar)
 
-- **Printer id** `p` + 16 lowercase hex, 64 random bits from the operating system's generator,
-  made by the relay at `add_printer` and written in the `adding` record before the addition is
-  held. The printer of the upgrade keeps the id of the rule as built (SHA-256 of `group connector
-  paired_at`, first 16 hex), written into its record and the connector record's
-  `upgraded_printer`. No rule derives an id afterwards; the record is the source.
-- **Printer connector id** unchanged. **Addition id** `c` + 16 hex.
+- **Printer id** `p` + 16 lowercase hex: the first 16 hex of SHA-256 of `<group> <addition>`,
+  made by the relay at `add_printer` from the page's addition id and written in the `adding`
+  record before the addition is held, so a repeat of one press names one record. The printer of
+  the upgrade keeps the id of the rule as built (SHA-256 of `group connector paired_at`, first
+  16 hex), written into its record and the connector record's `upgraded_printer`. Once written,
+  the record is the source; nothing derives the id again.
+- **Printer connector id** unchanged. **Addition id** `c` + 16 lowercase hex, 64 random bits
+  from the browser's cryptographic generator, made by the page at the press; the front server
+  refuses any other form with `400` before calling the relay.
 - **Record paths** as above. The paired-printer record (`printer/paired/<group>.json`) is retired.
 
 ## The moment this ships (the one release)
@@ -342,36 +654,47 @@ less the access code: they are the stated exception.
   "<paired_by.name>'s <system> computer", or "<paired_by.name>'s computer" when the system is
   not known; the pairing fields copied) and the printer record (state `added`, the id by the
   rule as built, `name` "Bambu Lab <model>" or "Bambu Lab printer", `model`, the moved fields),
-  and writes `printer` into each delivery job record of that group. A refused write is tried
+  and writes `printer` into each delivery job record of that Onshape group. A refused write is tried
   again at each tick until it succeeds. Lines `printer_record_upgraded`.
 - **At the end of the overlap** (`RelaySettings.overlap_s`), the relay copies the moved fields
   again from the paired-printer record when it changed since the first copy (a last ending, a
   print stop, a time of loss written by the previous front server), then removes the
-  paired-printer record. A delivery job record still without `printer` is read as the
-  connector record's `upgraded_printer`.
+  paired-printer record, which holds the whole serial number (`printer_serial`). A refused
+  removal is tried again at each tick until it succeeds, with the line
+  `paired_printer_record_removed` when it does; a test has the store refuse it once. A
+  delivery job record still without `printer` is read as the connector record's
+  `upgraded_printer`. Until the end of the overlap the previous front server's relay may take
+  the work up again (`take_up`) if the deploy fails; that is the overlap's own mechanism, not a
+  rollback.
 - **A connector without `several_printers`:** the relay answers its sync `200` with no job and
   no change, keeps nothing of its snapshot, gives its printer the case `connector_needs_restart`,
   and ends each live delivery job of that printer not yet started at the printer with the
   final report `delivery.connector_needs_restart`. A job whose print is going stays live; the
   restarted connector's watch finds the print by its file name carrying the job's id
-  (`watching.job`), as after any restart.
+  (`watching.job`), as after any restart. A connector that finds a print whose job id names a
+  job already ended (a printer removed and then added to another connector) reads it as a print
+  seen at the printer, with no sender, as built for a print started at the printer's screen.
 - **The connector at its first start with the new code** sends its legacy printer with
   `printer` `null`; the relay answers `assign` `{"printer": <upgraded_printer>}` and the
   connector writes it. With no record yet the relay sends no `assign` and the connector keeps
   the printer.
 - **Pages of before** keep `GET /api/printer` (below), retired by the plan's backlog entry once
   the log shows no request to it for 7 days, counted by the log's report of routes *proposed*.
-- **A rollback** to a front server of before: it finds no paired-printer record and answers the
-  connector `403 unpaired` without `removed`, so the connector stops with its file kept.
+- **No rollback is designed for:** PenguinSlicer is in early development and the owner is its
+  one real user.
 
 ## Contract changes
 
 ### `contracts/connector-relay.md`, To be built
 
 - **Ability** `several_printers`, listed by both halves.
-- **Pair offer**: `printer_name` and `printer_model` retired.
+- **Pair offer**: `printer_name` and `printer_model` retired; gains `pairing` (the earlier
+  pairing's `group` and `paired_at`, or `null`). **The answer that gives the token** gains
+  `kept` (printer ids `added` for this connector in this Onshape group) and `earlier_removed`
+  (true when the earlier pairing's record is `removed` with that pairing).
 - **Sync body**: top level `boot`, `os`, `hold`, `connection_changes` (a list of
-  `{"id", "printer", "results", "existing"}`), and `printers`, a list of at most 10, each the
+  `{"id", "printer", "results", "existing"}`), `checking` (the printer ids of every addition
+  collected and not yet reported or abandoned), and `printers`, a list of at most 10, each the
   snapshot as built with `printer` (the id, or `null` for a legacy printer) and the per-printer
   keys as built: `state`, `waiting_for`…, `file`, `job_name`, `stage_*`, `percent`,
   `remaining_min`, `layer`, `layers`, `error`, `whole`, `printer` `{model, found_by,
@@ -389,49 +712,66 @@ less the access code: they are the stated exception.
   `model_marks`. `holds`, `stopping`, `printer_messages`, `printer_messages_filter`, `token`
   unchanged. A held sync is answered at once for a job, a print stop, a change, an addition, a
   rename or a removal of any of its printers.
-- **`403`** gains `removed: true` for a removed connector.
+- **`403`** gains `removed: true` and `pairing` (the removed `paired_at`) for a token of the
+  removed pairing of a removed connector, on every route that takes the connector's token. The
+  connector acts on it only when it answers a request made with the token it holds now and
+  names its own pairing, and only on the relay's own JSON body; a bare `403` and `401 repair`
+  clear no printer ([rule 8](#adding-and-removing-across-a-restart)). The sync body's
+  `checking` lists every collected addition not yet reported or abandoned. The exact names are
+  the contract's to fix at build time.
 - **Telemetry**: each `printer_messages` entry and each printer event (`printer_probe`,
   `printer_certificate`, `printer_connecting`, `printer_followed`, `printer_follow_refused`,
   `connection_change`) gains `printer`. The connector replaces each printer's access code in
-  everything it passes on; serials and addresses stay in telemetry (the log bucket's exception).
-- **Start gate and acknowledgement** unchanged: job ids are unique across printers.
+  everything it passes on; serials and IP addresses stay in telemetry (the log bucket's
+  exception, by the owner's decision).
+- **Start gate** reads the printer record from the store at each ask and refuses a job on a
+  printer whose record is not `added`. **Acknowledgement** unchanged: job ids are unique across
+  printers.
 
 ### `contracts/relay-caller.md`, To be built
 
 | Call | For | Answers |
 |---|---|---|
-| `printers(asker, plate=None)` | `GET /api/printers` | `200` `{"printers", "connectors", "additions"}`; each printer's `for_plate` given when `plate` is; `429` |
-| `printer(asker, plate=None)` | `GET /api/printer` (pages of before) | as built, for the group's first printer by name, or `no_printer` |
-| `pair_connector(asker, code, name)` | `POST /api/printer/connectors` | `201` `{"connector"}`; `404` `delivery.pairing_code_unknown`; `409` name taken, too many; `422` name; `429` |
-| `rename_connector(asker, connector, name, based_on)` | `PATCH /api/printer/connectors/<id>` | `200`; `404`; `409` taken, changed; `422`; `429` |
-| `remove_connector(asker, connector, confirm_lost=False)` | `DELETE /api/printer/connectors/<id>` | `200`; `409` `remove_while_printing`, `remove_lost_print`; `429`. Unknown is `200` |
-| `add_printer(asker, connector, name, values, addition=None, printer=None)` | `POST /api/printer/printers` | `202` `{"addition", "printer"}`; `404` connector, printer; `409` taken, too many, `connector_offline`; `422` name, serial, access code, address; `429`; `StoreUnavailable` as every call |
-| `rename_printer(asker, printer, name, based_on)` | `PATCH /api/printer/printers/<id>` | as `rename_connector` |
-| `remove_printer(asker, printer, confirm_lost=False)` | `DELETE /api/printer/printers/<id>` | as `remove_connector` |
-| `send(asker, sliced_file, print_from=None, printer=None)` | `POST /api/printer/deliveries` | as built, plus `404` `delivery.printer_unknown` and `409` `delivery.printer_not_named` before `delivery.not_paired` |
+| `printers(asker, plate=None)` | `GET /api/printers` | `200` `{"printers", "connectors", "additions", "removed"}`; each printer's `for_plate` given when `plate` is; `429` |
+| `printer(asker, plate=None)` | `GET /api/printer` (pages of before) | as built, for the Onshape group's first printer by name whose `model_standing` is `seen` or `believed` (by standing alone: the catalog's selection lives in the page), or `no_printer` |
+| `pair_connector(asker, code, name)` | `POST /api/printer/connectors` | `201` `{"connector"}`; `404` `delivery.pairing_code_unknown`; `409` name taken, too many; `422` name; `429`. Pairing an id whose record is `paired` or `removed` follows [rule 9](#adding-and-removing-across-a-restart); never refused for it |
+| `remove_connector` and `remove_printer` answers | | `200 {"removed": true}` when this call made the removal, `{"removed": false}` when nothing changed; the page drops the entry only on `true` |
+| `rename_connector(asker, connector, name)` | `PATCH /api/printer/connectors/<id>` | `200` (last write wins); `404`; `409` taken; `422`; `429` |
+| `remove_connector(asker, connector, pairing)` | `DELETE /api/printer/connectors/<id>?pairing=<paired.at>` | `200`, whatever the connector's printers are doing; `429`; `StoreUnavailable` as every call. Unknown, already removed, or a `pairing` that is not the current one is `200` with nothing changed |
+| `add_printer(asker, connector, name, values, addition)` | `POST /api/printer/printers` | `202` `{"addition", "printer", "result"?}` (a repeat of one addition answers with the same ids); `404` connector, `printer_was_removed`; `409` taken, too many, `connector_offline`; `422` name, serial, access code, address; `429`; `StoreUnavailable` as every call |
+| `rename_printer(asker, printer, name)` | `PATCH /api/printer/printers/<id>` | as `rename_connector`, plus `404` `delivery.printer_was_removed` |
+| `remove_printer(asker, printer)` | `DELETE /api/printer/printers/<id>` | `200`, whatever the printer is doing; unknown or already removed is `200`; `429`; `StoreUnavailable` as every call |
+| `send(asker, sliced_file, print_from=None, printer=None)` | `POST /api/printer/deliveries` | as built, plus `404` `delivery.printer_was_removed` and `delivery.printer_unknown` and `409` `delivery.printer_not_named` before `delivery.not_paired` |
 | `mine(asker)` | `GET /api/printer/mine` | gains `lives`, every live delivery job of the user; `live` stays, the latest sent |
 
-The relay takes a `history` callable at construction *proposed* (`history(group, user, lines)`),
-called as above. `pair`, `unpair` retire with their routes. `connection_change` names a printer
-id. `previous_key_connectors` reads the connector records and gives `name`. The user's 10 a
+The relay takes a `history` callable at construction *proposed* (`history(group, user, entry,
+lines)`, `entry` the identifier made from the record and the change), called as above; it
+answers whether the entry is written, and a repeat of an entry already written answers yes and
+writes nothing. **The line `printer_messages_day`** (`group`, `connector`, `printer`,
+`bytes_today`, `ceiling`, `capped`, `counted_since`) is a relay line the log's reader reads.
+`pair`, `unpair` retire with their routes. `connection_change` names a printer id.
+`previous_key_connectors` reads the connector records and gives `name`. The user's 10 a
 minute of changes counts pairings with a right code, renames, removals and additions; wrong
 pairing codes keep their own 10.
 
 ### `contracts/wizard-front-server.md`, To be built
 
 - **`GET /api/printers`** (`?slice=` as `GET /api/printer` has it): `{"printers": [...],
-  "connectors": [...], "additions": [...]}`. A printer is the printer object as built less the
+  "connectors": [...], "additions": [...], "removed": [...]}`, listing records as
+  [the printers' screen](#the-printers-screen) says (`removed`: `{"printer", "name", "by"}`).
+  A printer is the printer object as built less the
   fields named above, plus `printer_connector` `{"id", "name"}`, `model`, `nozzle`, `revision`;
-  its `name` is the group's. A connector: `id`, `name`, `revision`, `state` (`online`,
+  its `name` is the Onshape group's. A connector: `id`, `name`, `revision`, `state` (`online`,
   `offline`, `not_heard_from`, `pairing`), `silent_for_s`, `silent_at_least`, `connector_os`,
   `paired` `{by, at}`, `connector` (`code_of`, `build_time`, `outdated`). An addition: `id`,
   `printer`, `connector`, `name`, `state`, `result`, `existing`, `by`, `asked_at`; never a value.
-- **The six writes**, each with the mark, the group and the rules of every printer request.
+- **The six writes**, each with the mark, the Onshape group and the rules of every printer request.
   `POST /api/printer/printers` body: `connector`, `name`, `values` (exactly `serial`, `address`,
-  `access_code`, each a string of at most 256 characters, trimmed by the page), and with a
-  resend `id` and `printer`. Removals take `confirm_lost` (boolean). Any other shape is `400`
-  `front.bad_request`, never reaching the relay.
-- **`POST /api/printer/deliveries`** gains `printer`; left out, the group's printer when it has
+  `access_code`, each a string of at most 256 characters, trimmed by the page) and `addition`,
+  the page's id, on the first request and every repeat. Removals take no body; a connector's
+  removal names `pairing` in its query. Any other shape is `400` `front.bad_request`, never
+  reaching the relay.
+- **`POST /api/printer/deliveries`** gains `printer`; left out, the Onshape group's printer when it has
   exactly one.
 - **`GET /api/printer`** kept for pages of before until its retirement; `POST` and `DELETE
   /api/printer/pairing` answer `404` `front.no_such_request`.
@@ -446,20 +786,20 @@ pairing codes keep their own 10.
 |---|---|
 | A page of before, a front server of now | `GET /api/printer` gives the first printer by name; a send without `printer` goes to the only printer or is `delivery.printer_not_named`; the pairing form gets `404` until the page reloads |
 | A page of now, a front server of before | `GET /api/printers` is `404`: the page reads `GET /api/printer` as one printer, shows no menu, and the printers' screen reads "PenguinSlicer is being updated. Open this screen again in a minute." until an answer of now |
-| Two front servers during a deploy | The page keeps the last printers list until two answers in a row lack it; records are read from the store before either relay says a printer is unknown |
+| Two front servers during a deploy | The page keeps the last printers list until two answers in a row lack it, but drops a printer at once when an answer lists it under `removed` or a send answers `printer_was_removed`; records are read from the store before either relay says a printer is unknown |
 | A connector of before, a relay of now | The case `connector_needs_restart`; jobs not started end |
-| A connector of now, a relay of before (rollback) | Bare `403 unpaired`: the connector stops, its file kept |
 
 ## Figures and limits
 
 | Figure | Value | Where |
 |---|---|---|
-| Printer connectors in a group | 20 *proposed* | relay setting |
+| Printer connectors in an Onshape group | 20 *proposed* | relay setting |
 | Printers on a printer connector | 10 (bounds the sync body) | relay setting and contract |
 | Additions held for a connector | 5 *proposed* | relay setting |
-| An addition held in memory, and an `adding` record's life | 600 s, `RelaySettings.connection_change_hold_s` | unchanged setting |
-| A removed connector's record | 90 days *proposed* | relay setting |
-| Remove of a printer whose connector went quiet during its job | after 3,600 s of no sync *proposed* | relay setting |
+| An addition held in memory, and an `adding` record's life after its first request (`asked_at`) | 600 s, `RelaySettings.connection_change_hold_s` | unchanged setting |
+| A removed connector's record | until the same id pairs again; no time limit | relay |
+| An `ended` printer record | 24 hours *proposed* (more than the tab's 10 minutes of repeats) | relay setting |
+| An addition's result listed to every user | 10 minutes *proposed* from `result_at` | relay setting |
 | Serial check at an addition | 15 s; first status document 20 s | connector settings, hidden from `--help` |
 | Serial number accepted | 8 to 32 ASCII letters and digits (the H2S's is 15, believed of every model) | relay |
 | Names | 1 to 40 characters | relay |
@@ -472,26 +812,39 @@ pairing codes keep their own 10.
   record (with and without `last_ending`, `print_stop`, `printer_serial`), the copy again at
   the end of the overlap, delivery records gaining `printer`; jobs not started ended at the
   upgrade; two delivery jobs on two printers of one connector, and of two connectors; the send's
-  refusals in order; removals refused while a job is live, and `remove_lost_print`; renames and
-  `based_on`; names taken, counting `adding` records; each addition result and relay state;
-  the held sync answered for each new cause; `forget` and `assign`; the history callable's
-  calls; the day's ceiling per printer; no record, answer or relay line holding a serial
-  number, address or access code the test made up, outside the telemetry lines.
+  refusals in order; a removal while a job is live ending it `printer_removed`, and the start
+  gate refusing a job on a removed printer; renames as last write wins; names taken, counting
+  `adding` records; each addition result and relay state; `serial_end` written at the addition
+  and at the upgrade; the held sync answered for each new cause; `forget` and `assign`; the
+  history callable's calls and the entry written once; the day's ceiling per printer, with one
+  printer at its ceiling cutting nothing of another's, an id with no record counted under the
+  connector's key, a count after a new relay's start, and the `printer_messages_day` line; the
+  retired record's removal refused once and tried again; no record, answer or relay line
+  holding a whole serial number, an IP address or an access code the test made up, outside the
+  telemetry lines, with the values planted in refused additions too (too long, a control
+  character, an IP address that is not one); `supported` and the states' mapping by table.
 - **Connector** (fake printers, fake relay): a home of before read and written anew; an
   addition against a fake printer for each result; a repeated addition id answered `applied`;
-  `already_added`; forgetting only on `forget` and on `403 removed`; a bare `403` keeping the
-  file; an answer leaving a printer out changing nothing; one link and one `Looking` per
-  printer; the search for two serials on one pass; the model from `model_marks`; no serial
-  characters in any sync body; the check off the sync loop.
-- **Both halves together**: the restart cases listed under
+  the same addition handed out twice while checked (one check); `already_added`; forgetting
+  only on `forget` and on `403 removed` naming its own pairing; a bare `403`, a `401`, a `5xx`,
+  a non-JSON `403` and `pair` forgetting no printer; a `403` to an earlier token ignored; the
+  three answers to a new pairing (`kept`, `earlier_removed`, neither); an answer leaving a printer out changing nothing; a `forget` during a check (no
+  write); the one writer of the settings file; one link and one `Looking` per printer; the
+  search for two serials on one pass; the model from `model_marks`, in the short form; no
+  serial characters in any sync body; the check off the sync loop.
+- **Both halves together**: the orderings listed under
   [Adding and removing across a restart](#adding-and-removing-across-a-restart); two printers
   printing at once; a removal reaching an offline connector at its return.
 - **Front server**: the routes' shapes and `400`s without calling the relay; the history entry
   written on each call; no line holding a part of `values` (a made-up serial and access code
   searched in the log folder everywhere but the telemetry lines, where only the access code is
-  searched); `GET /api/printer` kept.
-- **Wizard** (Node): the rule of the plate's target as a table; the icon's rules as a table; the
-  states' table; the menu's entries and each outcome of a change; overrides out of bounds; the
+  searched); a serial number and an IP address planted in the telemetry lines and searched for
+  in the printed output; `GET /api/printer` kept.
+- **Wizard** (Node): the rule of the plate's target as a table, skipping printers that are not
+  supported; the icon's rules as a table; the states' table; a printer that is not supported
+  absent from both steps' choice, the icon and the printer details and present on the printers'
+  screen; the warning of one printer on two printer connectors; the Layout step's menu before
+  and after a slice; the menu's entries and each outcome of a change; overrides out of bounds; the
   fit check with the centre move; `slices` and the way back; the order of lines; the addition's
   tab memory and its resend; each sentence passing `check_user_words.py`; the old and new
   pairings above against the fake front servers.
@@ -509,7 +862,9 @@ pairing codes keep their own 10.
 - **The simulated printer** runs one process per printer, each with its own serial (beginning
   like an H2S's), ports and access code; it answers the certificate with its serial, refuses a
   wrong login, answers the model question and sends its first status. Two run side by side in
-  the joined test. Marked believed: the model answer, the serial's form for other models.
+  the joined test. The model answer is marked seen once on the H2S (Sun 2026-12-13, the hosted
+  log: `get_version`, module `ota`, `product_name` "Bambu Lab H2S") and believed for every
+  other model; the serial's form for other models is believed.
 - **The relay's fake for the wizard** (`wizard/tests/fakes/printer-cases.json` and the fake front
   servers): cases of one, two and three printers, one not connected, one of each state of the
   table, printer profiles for download, additions in each state and result. Every printer
@@ -528,23 +883,25 @@ pairing codes keep their own 10.
 | Retrying | plan | Conforms: the tab's resend uses the one retry policy's figures; no new policy |
 | Errors | plan | Conforms: every new refusal an error report with a test |
 | Words | plan | Conforms: no "team", "student", "mentor" in any new sentence |
-| The printer's access code stays out of the buckets and the log | architecture, Security, "Printers" | Conforms; the serial number and the IP address leave the state bucket, the records and the relay's memory, and stay in the log bucket's telemetry by the owner's word |
+| The printer's access code stays out of the buckets and the log | architecture, Security, "Printers" | Conforms; the whole serial number and the IP address leave the state bucket, the records, the relay's memory and the page, the last four characters of the serial number resting in the printer record, and both stay in the log bucket's telemetry by the owner's word |
 | Nothing read from the state bucket can start a print | architecture, Security | Conforms: no record holds a token or a secret |
-| Sending needs a sign-in to the group | architecture, Security | Amended in wording: "a printer record of the group naming the connector" for "a paired-printer record" |
-| Inside a group there is no further limit | architecture, Security | Conforms; the owner's choice could add a mark against slips only |
+| Sending needs a sign-in to the Onshape group | architecture, Security | Amended in wording: "a printer record of the group naming the connector" for "a paired-printer record" |
+| Inside an Onshape group there is no further limit | architecture, Security | Conforms: the owner chose no limit on who sends to a printer at a home |
 
 ### 2. Which adversary each mechanism defends against
 
 | Mechanism | Adversary | Kept |
 |---|---|---|
 | The serial check before the access code goes (now at an addition too) | A device on the printer's network posing as the printer to collect its access code | Yes |
-| Serial, address and access code out of the state bucket and the relay's memory | Whoever reads the state bucket or the relay's memory (a leaked credential, the Railway project's members). A reader of the log bucket still gets serial numbers and addresses beside printer ids, by the owner's choice to keep evidence for calibration runs | Yes, the owner's direction |
-| The connector forgets every printer on `403 removed` and a removed printer on `forget` | A former group whose printer connector stays on a computer it no longer controls | Yes |
+| Whole serial, address and access code out of the state bucket, the relay's memory and the page | Whoever reads the state bucket, the relay's memory or a page (a leaked credential, the Railway project's members). The last four characters of a serial number rest in the state bucket by the owner's choice, to tell printers apart; a reader of the log bucket still gets serial numbers and addresses beside printer ids, by the owner's choice to keep evidence for calibration runs | Yes, the owner's direction |
+| The connector clears a pairing's printers only on the explicit word that this pairing was removed (a `403 removed` or a pairing's `earlier_removed`), a removed printer on `forget`, and never writes a printer it was told to forget | A former Onshape group whose printer connector stays on a computer it no longer controls | Partly, by the owner's bias to keep: a computer that never reaches PenguinSlicer again, or whose record the server lost, keeps its values until its folder is deleted; the removal's confirmation says so |
+| A removal names the pairing it removes; a `403` is acted on only for the token held now | No adversary: a late or repeated message after the same computer is paired again | Yes, correctness |
 | Records written before the connector acts; forgetting only on an explicit word | No adversary: restarts and deploys | Yes, correctness |
 | Conditional writes and `revision` | No adversary: two honest users at once | Yes, correctness |
-| Names unique in a group | No adversary: a user choosing between two "Shop H2S" | Yes, usability |
-| Limits of 20 connectors, 10 printers, 5 additions | A runaway page or script inside a group; the sync body's bound | Yes, cheap |
-| A limit on who may send to which printer | A user of the same group | Not built; the owner's choice offers a mark against slips only |
+| Names unique in an Onshape group | No adversary: a user choosing between two "Shop H2S" | Yes, usability |
+| Limits of 20 connectors, 10 printers, 5 additions | A runaway page or script inside an Onshape group; the sync body's bound | Yes, cheap |
+| A limit on who may send to which printer | A user of the same Onshape group | Not built, on the owner's decision; the plate-clear line names the place at the press |
+| The warning of one printer on two printer connectors | No adversary: a user adding a printer already added elsewhere | Yes, a warning only |
 
 ### 3. Load-bearing assumptions about outside systems
 
@@ -552,7 +909,7 @@ pairing codes keep their own 10.
 |---|---|---|---|
 | A Bambu Lab printer's certificate names its serial number | The H2S, Sat 2026-12-05 (`printer_certificate` lines) | Seen on the H2S; believed for other models | An addition is refused `address_other_serial` or `address_silent`; the other-models design owns the fix |
 | The serial number, IP address and access code are on the printer's screen | The H2S's setup, Thu 2026-12-03 | Seen on the H2S (LAN Only), believed for Device | The words beside the fields are wrong for that model |
-| The printer answers the model question | The 2026-12-07 design | Believed | The connector falls back to `model_marks`; failing both, `model` is `null`, and the printer reads Model not known and cannot be chosen |
+| The printer answers the model question | The 2026-12-07 design; the hosted log, Sun 2026-12-13 (`get_version`, module `ota`, `product_name` "Bambu Lab H2S") | Seen once on the H2S; believed for every other model | The connector falls back to `model_marks`; failing both, `model` is `null`, and the printer reads Model not known and cannot be chosen |
 | The printer reports its nozzle in its status | The H2S's report, `device.nozzle.info` | Seen on the H2S | `nozzle` stays `null`; the printer is greyed |
 | One printer accepts several logins on its status port | Not tested | Believed | Two printer connectors on one printer fight; a stated risk |
 | A printer refuses a second print command while one is going | Not tested | Believed | Two printer connectors serving one printer could start a print over a running one; a stated risk |
@@ -569,14 +926,18 @@ pairing codes keep their own 10.
 - `delivery/relay`: `service.py` (keys, `_live`, records and states, pairing, send, calls, the
   upgrade, `forget`, `assign`), `telemetry.py`, `outage.py` (address and serial fields dropped
   from what is kept), `printer_reading.py` and `faults.py` (keyed by model in place of the
-  serial's first three characters), the day's ceiling per printer, the store's paths; tests
-  `test_relay_one_group_per_connector.py` and `test_relay_two_groups.py` rewritten.
+  serial's first three characters), the day's ceiling per printer with `printer_messages_day`,
+  removal at any time with `delivery.printer_removed`, `serial_end` in the printer record, the
+  store's paths; tests `test_relay_one_group_per_connector.py` and `test_relay_two_groups.py`
+  rewritten.
 - `front/`: the routes in `printer.py`, the log's withheld names, the history entries, the
   guide pages.
 - `wizard/`: `state.js` (`printerStatus` to a list), `printer.js`, `panel/printer-icon.js`,
   `pairing.js` and `connection-change.js` (moved to the printers' screen), `sending.js`,
   `printing.js`, `panel/send-step.js`, `storage.js` (`target`, `slices`, `lastPrinter`), the
-  Layout step's line of figures, the troubleshooting sentences without addresses.
+  Layout step's line of figures and its menu, the troubleshooting sentences without addresses,
+  the plate-clear line, the printers that are not supported left out of the main screens, and the
+  warning of one printer on two printer connectors.
 - Contracts: the three above, their examples, `check_to_be_built.py`'s rules for the new examples.
 - The plan's Known future work gains the entry retiring `GET /api/printer`.
 - Documents (the narrative sweep): `delivery/README.md` ("A group has one printer", pairing,

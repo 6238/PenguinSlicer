@@ -2,20 +2,24 @@
 
 The backlog entry is "Errors to Sentry" under
 [Known future work](../plans/penguin-slicer-plan.md#known-future-work), and the design is the
-sixth of [what is left before other groups](../plans/2026-12-15-before-other-groups.md#errors-logs-and-background-work-in-sentry).
+sixth of [what is left before other Onshape groups](../plans/2026-12-15-before-other-groups.md#errors-logs-and-background-work-in-sentry).
 It follows the statbotics mirror, the owner's other hosted project, where Sentry is built and
 live ([the patterns](../orchestration/before-other-teams/sentry-brief.md);
 [the two newer conventions](../orchestration/before-other-teams/sentry-conventions-brief.md)).
-A claim about Sentry's own behaviour is marked **seen** (at the mirror, against the real
-Sentry) or **believed**. Names, figures, shapes and tests for the builders are in
-[the details](2026-12-15-sentry-design-details.md), which are not needed for approval.
+A claim about Sentry's own behaviour is marked **observed** (at the mirror, against the real
+Sentry) or **believed**. What the builders need is in
+[the details](2026-12-15-sentry-design-details.md), not needed for approval.
 
-**Terms.** **Sentry** is the hosted service that keeps errors and log lines and mails the
-owner. A **Sentry error** is one report Sentry counts against the organisation's 5,000 a month
-(seen) and can mail about. A **Sentry log line** is a line in Sentry's log, counted against
-5 GB a month and never mailed (both believed). The **log bucket** is the R2 bucket where the
-front server keeps every component's lines for 90 days, as today. A **standing failure** is
-the same fault met again and again. Other terms are defined at first use.
+**Terms.** An **Onshape group** is the Onshape company or classroom whose users share one
+configuration and its printers. **Sentry** is the hosted service that keeps errors and log
+lines and mails the owner. A **Sentry error** is one report Sentry counts against the
+organisation's 5,000 a month (observed) and can mail about. A **Sentry log line** is a line in
+Sentry's log, counted against 5 GB a month and never mailed (both believed). The **log bucket**
+is the R2 bucket where the front server keeps every component's lines for 90 days, as today. A
+**repeating failure** is the same fault met again and again. An **early warning** is a Sentry
+log line about something not yet failing ([Early warnings](#early-warnings)). A printer's model
+is **not yet seen** until a calibration run at a printer of that model has shown a whole print
+([other Bambu Lab models](2026-12-15-other-bambu-models-design.md#terms)).
 
 ## The problem
 
@@ -23,8 +27,8 @@ PenguinSlicer keeps a complete record but tells nobody anything. Every failure i
 report with a stable code, and every component's lines reach the log bucket, where a reader
 prints reports for the regular look for errors, which the owner starts. Nothing mails the
 owner when the service breaks, and the reader's report of errors is an error system
-PenguinSlicer maintains itself. Other groups will meet faults nobody saw at FRC Team 6238, so
-the owner should hear of a new fault on the day it first happens.
+PenguinSlicer maintains itself. Other Onshape groups will meet faults nobody saw at FRC Team
+6238, so the owner should hear of a new fault on the day it first happens.
 
 ## What the work does
 
@@ -37,10 +41,9 @@ the owner should hear of a new fault on the day it first happens.
   the owner's choice below.
 - **A new fault mails the owner once,** and a fault back after its fix mails again. Limits in
   PenguinSlicer's code, in one stated order, bound a day's Sentry errors.
-- **Part names, serial numbers, addresses, access codes and free text never reach Sentry,** by
-  construction and by a test that plants them.
-- **Sentry failing never fails the work.**
-- **A user sees nothing new:** no screen changes and no user is asked anything.
+- **Part names, serial numbers, IP addresses, access codes and free text never reach Sentry,**
+  by construction and by a test that plants them.
+- **Sentry failing never fails the work. A user sees nothing new.**
 
 ## Where each stream goes
 
@@ -57,7 +60,7 @@ a test fails on a line with none. Where a reader might guess otherwise:
 | Slice jobs, delivery jobs, sweeps and deploys | Start, progress and finish lines |
 | The page's notes, drawing summaries, the story of a page in Onshape's panel | Nothing |
 | The printer connector's errors and warnings, from a paired connector | Errors and lines, fixed fields only |
-| The printer's own messages | Nothing: up to 1 GB a day for each printer connector stays in the log bucket |
+| The printer's own messages | Nothing: up to 1 GB a day for each printer stays in the log bucket |
 
 ## Which failures are Sentry errors
 
@@ -68,7 +71,7 @@ The error report's contract gives every code a kind, and the rule follows from i
   that cannot be written, the slice service not answering, a saved configuration the front
   server cannot use), and background work the failure check finds late.
 - **A failure a user can act on is a Sentry log line** at warning, with its code, the user's
-  name and the group. The regular look reads these for sentences a user misread.
+  name and the Onshape group. The regular look reads these for sentences a user misread.
 - **A request from a client that is not signed in** makes no Sentry error unless it raised an
   exception in PenguinSlicer's code. In the week before the first regular look, 99 of the
   log's 103 error lines were of this kind: probes for secrets, requests for a favicon, uploads
@@ -77,7 +80,7 @@ The error report's contract gives every code a kind, and the rule follows from i
   Sentry log lines.
 
 **A broken sign-in reaches Sentry, though nobody is signed in.** A sign-in that fails for
-everyone stops every group at the first screen, before there is any user. So signing in that
+everyone stops every Onshape group at the first screen, before there is any user. So signing in that
 the front server cannot offer at all is a Sentry error. A failure after Onshape came back to a
 trip this front server opened (refusing the token exchange, not answering, answering with an
 error) is counted, and three in a row with no sign-in finished between make one Sentry error,
@@ -100,7 +103,7 @@ as a fault nor hides the same line from an H2S.
 
 ## A fault sent once, and when it is heard again
 
-**A standing failure is sent once.** The first time a fault is met it is a Sentry error; while
+**A repeating failure is sent once.** The first time a fault is met it is a Sentry error; while
 it keeps happening, at most one Sentry log line a minute counts its repeats. A fault's name is
 made from where it happened and its code, never from an error's text, and the front server
 keeps a record of the faults it sent, which survives a deploy.
@@ -110,8 +113,8 @@ days; when it was last seen before the release now running started, so a fix tha
 hold sends one error after its deploy; or when it has stood seven days since its last Sentry
 error, so a fault that never stops sends one a week.
 
-**What sends a second mail.** Sentry mails on an issue's first error (seen) and on an error for
-an issue marked resolved (believed: the mirror's mail rule asks for it, never yet seen); an
+**What sends a second mail.** Sentry mails on an issue's first error (observed) and on an error
+for an issue marked resolved (believed: the mirror's mail rule asks for it, never observed); an
 error for an issue left open is counted, not mailed (believed). So the agent who deploys a fix
 marks its issue resolved, and the regular look resolves the issues whose fix has shipped. A
 fault back after its fix then mails once; one the owner resolved while it still stands mails
@@ -119,7 +122,7 @@ within a week; one left open does not mail again.
 
 **One order for every limit.** A would-be Sentry error meets these in order:
 
-1. **The standing rule.** A fault already sent and not new again is a repeat line, counted
+1. **The repeating rule.** A fault already sent and not new again is a repeat line, counted
    against no limit below.
 2. **Its source's limit.** One piece of long work (one slice job, one sweep) sends at most 20
    Sentry errors, then one at its end saying how many were held. One printer connector sends
@@ -139,7 +142,7 @@ Four pieces of long work send Sentry log lines: every **slice job**, every **del
 sliced files (every ten minutes) and every **deploy**.
 
 - **The start line** says what was asked (a slice job's parts, printer profile, and filament
-  and profile by the names the group gave them; a delivery job's printer by name and id). **The
+  and profile by the names the Onshape group gave them; a delivery job's printer by name and id). **The
   finish line**, sent too when the work fails or is stopped, carries the outcome and the
   figures that size the service: a slice job's wait, Orca's time and peak memory beside the
   ceiling; a delivery job's transfer times and how the print ended; a deploy's check and walk.
@@ -149,15 +152,13 @@ sliced files (every ten minutes) and every **deploy**.
   how far it got. A slice job lost with its slice service process gets a finish line marked
   lost. A delivery job outlives a restart of the front server, and so do its lines.
 
-Each job's progress lines stop with it, and a ceiling of 10,000 a day for each front server
-stops a fault that sends them without end. It is sized for fifty printers printing all day:
-the expected 1,200 a day from 20 prints use an eighth of it.
+Each job's progress lines stop with it, and a ceiling of 10,000 a day for each front server,
+sized for fifty printers printing all day (20 prints send about 1,200), stops a runaway fault.
 
 ## Slow requests
 
-The mirror records requests in four parts, of which PenguinSlicer takes three; the fourth, a
-line when the server's one loop stalls, does not fit a front server that serves from a pool of
-threads, and every line carries how many threads were in use.
+PenguinSlicer takes three of the mirror's four kinds of request line (the fourth watches a
+single loop, which this front server does not have); every line carries the threads in use.
 
 - **A slow-request line** for each request slower than its type's threshold: its route (never
   its ids, query string or host), status, time, size and how busy the front server was. A
@@ -181,7 +182,7 @@ An **early warning** is a Sentry log line at warning, sent once while it stands 
 seven quiet days, never mailed (the owner's decision for the mirror): a slice past 80 percent
 of its memory ceiling or time limit; a container past 75 percent of its memory; a slice refused
 for a full queue; a store answering only after retries; a sweep taking over half its interval;
-a printer connector past 80 percent of its day's printer messages; requests running slow; an
+a printer past 80 percent of its day's printer messages; requests running slow; an
 unread field of a printer whose model is not yet seen; a printer connector's warning (a printer
 switched off overnight, say). One is a Sentry error, because missing it costs a year: fewer
 than 250 calls left of Onshape's yearly allowance.
@@ -200,12 +201,12 @@ unexpected failure's title names the exception's class and the function that rai
 Each Sentry error carries an incident id that is also on its line in the log bucket, so an
 agent goes from the mail to the whole line, its detail and its trace in one step.
 
-**Agents read Sentry** with commands in the repository: the faults standing now, the month's
+**Agents read Sentry** with commands in the repository: the faults repeating now, the month's
 use, recent errors and lines, the runs (with slice jobs past 80 percent of a limit), requests
 by type, and the failures users could act on. Each deploy prints the month's use and warns
 past half of it.
 
-**The regular look for errors** reads the faults standing now first, since a fault that began
+**The regular look for errors** reads the faults repeating now first, since a fault that began
 before its span sends only repeat lines in it; then the issues new or reopened in the span, the
 failures users could act on, the early warnings, the runs, the requests and the month's use;
 then the failure check and the log bucket's report of the slicing queue. It resolves the
@@ -233,15 +234,17 @@ owner hears when it returns, or from a user.
 
 ## What may go to Sentry, and how that is held to
 
-**Never:** a part's or instance's name, a file name of a part or print, a printer's serial
-number, a printer's address, an access code, a pairing code, a token, a cookie, a network
-address, a query string, or free text of an error: an exception's message, Orca's sentences,
+**Never:** a part's or instance's name, a file name of a part or print, any part of a
+printer's serial number (its last four characters, which the configuration area shows,
+included), a printer's IP address, an access code, a pairing code, a token, a cookie, any other
+network address, a query string, or free text of an error: an exception's message, Orca's sentences,
 an error report's detail, a failed step's output.
 
-**Allowed, as the owner allowed a user's name and a document's name:** the names a group gives
-its printers, printer connectors, filaments and profiles. Users type these, so one could hold
-a part's name; the owner accepted that as for a document's name. Beside them go the user's
-name and key, the group's id, job ids, the printer's and printer connector's ids, codes,
+**Allowed, as the owner allowed a user's name and a document's name:** the names an Onshape
+group gives its printers, printer connectors, filaments and profiles. Users type these, so one
+could hold a part's name, a serial number or an IP address; nothing checks them, as nothing
+limits a user inside an Onshape group, and the owner accepted that as for a document's name. Beside them go the
+user's name and key, the Onshape group's id, job ids, the printer's and printer connector's ids, codes,
 routes, figures and places in PenguinSlicer's code.
 
 **Held by construction.** Each kind of Sentry error or line has a fixed list of fields in the
@@ -257,7 +260,8 @@ and time, never its output, which stays on the screen of the agent who ran the d
 **Held by test.** For every sender (the front server, the slice service, the relay, the
 printer connector, the page, the deploy command), a test plants a made-up part name and serial
 number in every field that is not an allowed name, in an exception's message and in a frame's
-variables, and fails if either appears in what would be sent. A test with the real Sentry
+variables, and fails if either, or the serial number's last four characters, appears in what
+would be sent. A test with the real Sentry
 library holds what it sends to a list of allowed keys, so a library feature switched on later
 fails it; a test of the real server plants values in a request's query, headers and body.
 
@@ -277,9 +281,9 @@ running version keeps serving, as for any required setting.
 The log bucket keeps everything, private, 90 days, as today. Sentry keeps the chosen part for
 its own retention (believed 30 days). The Sentry organisation has one member, the owner;
 agents read it with the token the owner made for them. The security rule touched is what
-reaches a log: Sentry becomes a second place holding users' names and keys and the names a
-group gives its printers, printer connectors, filaments and profiles, at an outside service,
-but no secret, part name, serial number or address. What never rests on the server and who may
+reaches a log: Sentry becomes a second place holding users' names and keys and the names an
+Onshape group gives its printers, printer connectors, filaments and profiles, at an outside service,
+but no secret, part name, serial number or IP address. What never rests on the server and who may
 do what are unchanged; the page and the printer connector still talk to no outside service.
 
 ## Older pages and the printer connector
@@ -303,7 +307,7 @@ and the printer's id on the printer connector's lines comes with it.
 
 Every ceiling but the day's 30 errors is for each front server, and a deploy starts one at
 zero, so that column is a guide, not a bound. The printer messages could pass 5 GB in five
-days from one printer connector, so they stay in the log bucket.
+days from one printer, so they stay in the log bucket.
 
 ## New entities and identifiers
 
@@ -317,25 +321,24 @@ days from one printer connector, so they stay in the log bucket.
 
 ## Risks and what is not known
 
-- **What Sentry does once the month's 5,000 are spent** has not been seen, at the mirror
+- **What Sentry does once the month's 5,000 are spent** has not been observed, at the mirror
   either. It is believed Sentry refuses further errors until the month starts again, so
-  neither project would mail about a new fault. The daily limit, the standing rule and the
+  neither project would mail about a new fault. The daily limit, the repeating rule and the
   warning at each deploy keep that far away; the calibration run cannot show it.
 - **Anyone holding a project's address can spend the shared 5,000.** PenguinSlicer's is kept
   out of the repository, so only the front server and the deploy command hold it. The setup
   sets Sentry's spike protection on PenguinSlicer's project, as the mirror's setup does on
-  each of its own (seen); that it bounds a flood is believed.
+  each of its own (observed); that it bounds a flood is believed.
 - **Believed, and confirmed by the calibration run:** that Railway lets the library send after
-  a request is answered (the front server's own threads already run there, seen); that the
+  a request is answered (the front server's own threads already run there, observed); that the
   organisation takes a third project (if not, the run stops and the owner is asked); the mail
   on a reopened issue (the run resolves its test issue and sends the test error again).
 
 ## What the owner must do
 
-Decide [the choice below](#the-owners-choice-one-sentry-project-or-two).
-Nothing to set up: the Sentry account and the agents' token exist, and the mirror's setup made
-projects and the mail rule with them. One change to know: the regular look reads Sentry first,
-and the log bucket's reports of errors and of slices near a limit are retired.
+Decide [the choice below](#the-owners-choice-one-sentry-project-or-two). Nothing to set up:
+the account, the agents' token and the mail rule exist from the mirror's setup. The regular
+look reads Sentry first, and two of the log bucket's reports are retired.
 
 ## The owner's choice: one Sentry project or two
 
@@ -376,10 +379,10 @@ the front server; nothing records it.
 - [Several printers](2026-12-15-several-printers-design.md): the printer's id on a delivery
   job's lines and on the printer connector's error and warning reports; confirmation that no
   printer's id or name is built from its serial number.
-- [Editing a group's configuration](2026-12-15-editing-a-groups-configuration-design.md):
+- [Editing an Onshape group's configuration](2026-12-15-editing-a-groups-configuration-design.md):
   every failure it adds has a code with its kind in the contract. A saved configuration the
   front server cannot use, and a history entry that cannot be written, are Sentry errors here.
-- [Group profiles](2026-12-15-group-profiles-design.md): the same, for building a group's
+- [Onshape group profiles](2026-12-15-group-profiles-design.md): the same, for building an Onshape group's
   filament profile. [Other Bambu Lab models](2026-12-15-other-bambu-models-design.md): the
   line at a model not yet seen's first report, the model in the form several printers fixes.
 
@@ -391,7 +394,7 @@ the front server; nothing records it.
 - No run, progress, slow-request or summary lines exist. The failure check does not exist, and
   a front server marks no stop in its record. An incident id exists only for the front
   server's own unexpected failures. No favicon and no file for crawlers is served.
-- [The plan for before other groups](../plans/2026-12-15-before-other-groups.md) says one
+- [The plan for before other Onshape groups](../plans/2026-12-15-before-other-groups.md) says one
   Sentry project for the server side and one for the pages; it changes with the owner's choice.
 - The architecture, the plan's standing requirement "Supportable from the server", the guides
   and the notes for agents describe the log bucket as the only place errors are read.

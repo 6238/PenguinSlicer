@@ -102,16 +102,16 @@ nowhere and counted (`unrouted`), which the test makes unreachable.
 | front `refused`, signed in | Line `user_failure` |
 | front `start`, `stop` | Line `container` |
 | front `load` (the minute's line) | None; early warning `memory-high` at 75% of the container's limit |
-| front `log_bucket_unwritable`, `log_lines_dropped`, `log_files_failed`, `slice_log_unavailable`, `slice_log_cursor_unwritten`, `slice_log_cursor_unreadable`, `slice_log_lines_dropped`, `slice_log_lines_unreadable`, `relay_start_failed`, `relay_stop_failed`, `loop_failed`, `following_failed`, `sliced_file_lost`, `slice_use_failed`, `slice_record_unwritten`, `sliced_file_expire_failed`, `abandoned_writes_failed`, `newest_record_unwritten`, `newest_record_unread`, `newest_record_unrefreshed`, `record_unreadable`, `plate_needs_unreadable`, `plate_needs_unread`, `slices_entry_unreadable`, `previous_key_connectors_unlisted`, `connector_py_refused` | Error (standing rule) |
+| front `log_bucket_unwritable`, `log_lines_dropped`, `log_files_failed`, `slice_log_unavailable`, `slice_log_cursor_unwritten`, `slice_log_cursor_unreadable`, `slice_log_lines_dropped`, `slice_log_lines_unreadable`, `relay_start_failed`, `relay_stop_failed`, `loop_failed`, `following_failed`, `sliced_file_lost`, `slice_use_failed`, `slice_record_unwritten`, `sliced_file_expire_failed`, `abandoned_writes_failed`, `newest_record_unwritten`, `newest_record_unread`, `newest_record_unrefreshed`, `record_unreadable`, `plate_needs_unreadable`, `plate_needs_unread`, `slices_entry_unreadable`, `previous_key_connectors_unlisted`, `connector_py_refused` | Error (repeating rule) |
 | front `stop_requests_cut`, `stop_storing_cut`, `stop_background_cut`, `answer_after_stop` | Line `container`, warning |
 | front `panel_lines_dropped` | Line `user_failure`, warning, no code |
 | front `loop_guard_tripped`; the page's line of a loop guard trip | Error, fingerprint by kind of call |
-| front configuration lines: a saved configuration the front server cannot use; `configuration_history_failed` (from [editing a group's configuration](2026-12-15-editing-a-groups-configuration-design-details.md)) | Error (standing rule) |
+| front configuration lines: a saved configuration the front server cannot use; `configuration_history_failed` (from [editing an Onshape group's configuration](2026-12-15-editing-a-groups-configuration-design-details.md)) | Error (repeating rule) |
 | front `sweep`, `sweep_failed`, `sweep_item_failed` | Sweep run lines; `sweep_failed` error; `sweep_item_failed` error by `state` and exception class, within the run's limit |
 | front `onshape_call` | None; Onshape's calls left read for the allowance error |
 | front `onshape_answer`, `onshape_token`, `onshape_renewal`, `part_uploaded`, `sliced_file_*`, `stream_*`, configuration edits, the panel's lines (`panel_lines.py`), `printer_messages_kept`, `printer_chosen`, `catalog_lost_shown`, `printer_profile_none`, `process_fallback_shown` | None |
 | slice `slice_job` `refused`, `part_upload` refused, with `error_code` | By `error_kind` (to be built) as above |
-| slice `slice_http_error`, `slice_sweeper_error`, `slice_cleanup_error`, `slice_file_delete_error`, `slice_service_orca_not_gone`, `slice_service_lines_not_gathered` | Error (standing rule) |
+| slice `slice_http_error`, `slice_sweeper_error`, `slice_cleanup_error`, `slice_file_delete_error`, `slice_service_orca_not_gone`, `slice_service_lines_not_gathered` | Error (repeating rule) |
 | slice `slice_job` with a final state | The slice job's finish line |
 | slice `slice_near_limit` | Early warning `slice-near-limit` |
 | slice `slice_service_started`, `slice_service_stopped` | Line `container` |
@@ -119,8 +119,8 @@ nowhere and counted (`unrouted`), which the test makes unreachable.
 | wizard `failure_report`, `what` of kind service | Error, fingerprint `[page, what, step]` |
 | wizard `failure_report`, `what` of kind can act on | Line `user_failure` |
 | wizard `failure_report` notes (`printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`), `drawing_report` | None |
-| relay `record_write_failed`, `records_unread`, `record_unreadable`, `record_remove_failed`, `tick_failed`, `connector_request_failed`, `send_choice_failed`, `connector_in_two_groups` | Error (standing rule) |
-| relay `printer_report_unread`, the printer's model seen | Error (standing rule), fingerprint `[relay, printer_report_unread, model, field]` |
+| relay `record_write_failed`, `records_unread`, `record_unreadable`, `record_remove_failed`, `tick_failed`, `connector_request_failed`, `send_choice_failed`, `connector_in_two_groups`, `printer_unknown_to_relay` (from several printers; fields `group`, `connector`, `printer` only) | Error (repeating rule) |
+| relay `printer_report_unread`, the printer's model seen | Error (repeating rule), fingerprint `[relay, printer_report_unread, model, field]` |
 | relay `printer_report_unread`, the model not yet seen | Early warning `report-unread-not-yet-seen`, by model and field |
 | relay `printer_model_not_yet_seen` (from [other Bambu Lab models](2026-12-15-other-bambu-models-design-details.md)) | Error **model not yet seen** (below) |
 | relay `printer_record_upgraded` (from [several printers](2026-12-15-several-printers-design-details.md)) | Line `container` |
@@ -200,7 +200,7 @@ fixes), else `unreadable`. Its record entry has no seven-day forgetting and no w
 **Tags** on every error and line: `part` (`front`, `slice`, `relay`, `connector`, `page`,
 `deploy`), `code_or_event` (a code from the contract or an event name from `sentry.ROUTES`),
 `subject`, `release`, `incident` on errors. `user.id` the user key and `user.username` the
-user's name when known; `group` the group id. **`subject`** is matched against *proposed*
+user's name when known; `group` the Onshape group's id. **`subject`** is matched against *proposed*
 `SUBJECT_PATTERNS`, never free text: the route template; for a request no route matched, the
 method and the first segment of the path when it is one of the front server's fixed prefixes
 (`api`, `printer`, `onshape`, `open`, `guides`, `health`), else `other`; the work's name; the
@@ -241,12 +241,12 @@ allows.
    such in a day sends the one error `Sentry errors held` (the 31st).
 4. Otherwise a Sentry error; `sent`, `last` set, `held` false, `errors_today` + 1.
 
-Removed by the standing rule: the mirror's per-place day limit and the page's daily mark in the
+Removed by the repeating rule: the mirror's per-place day limit and the page's daily mark in the
 browser's storage, which no fault could reach. The front server's report limits (6 a minute a
 page, 30 a user, `reports.py`) come before all of it.
 
 Tests (front, fast, moved clock): a fault every minute for 7 days: one error and repeat lines;
-the same fault after `release_started` moves: one more; standing 8 days: two; quiet 8 days then
+the same fault after `release_started` moves: one more; repeating 8 days: two; quiet 8 days then
 back: two; 31 new faults in a day: 30 errors, the `held` error, one log line, and the 31st fault
 an error the next day; a sixth new fault of one connector in a day: a log line, an error the
 next day; a run's 21st new fault: a line, and the run's end error with `held` 1; repeats leave
@@ -267,7 +267,7 @@ figures:
 
 | Work | Written from | Start | Finish figures | Progress |
 |---|---|---|---|---|
-| Slice job | The front server's following (`following.py`) and the gathered `slice_job` lines | `parts` (count), `instances`, `printer_profile` (the catalog's Orca printer profile name and nozzle flow), `filament_name` and `profile_name` (as the group named them, or the own profile's name), `group_filament_profile` (yes or no), `user_key`, `group` | `state`, `waited_s`, `ahead`, `orca_wall_s`, `orca_cpu_s`, `peak_rss_kb`, the ceiling, the estimate, `time_share`, `memory_share`, `sliced_bytes`, `error_code`, `error_kind` | Every `RUN_PROGRESS_S` = 60 s: stage, percent |
+| Slice job | The front server's following (`following.py`) and the gathered `slice_job` lines | `parts` (count), `instances`, `printer_profile` (the catalog's Orca printer profile name and nozzle flow), `filament_name` and `profile_name` (as the Onshape group named them, or the own profile's name), `group_filament_profile` (yes or no), `user_key`, `group` | `state`, `waited_s`, `ahead`, `orca_wall_s`, `orca_cpu_s`, `peak_rss_kb`, the ceiling, the estimate, `time_share`, `memory_share`, `sliced_bytes`, `error_code`, `error_kind` | Every `RUN_PROGRESS_S` = 60 s: stage, percent |
 | Delivery job | The relay's `delivery`, `delivery_stage`, `delivery_restored`, `delivery_ended` | `delivery`, `printer` (id), `printer_name`, `connector`, `connector_name`, `bytes` | How it ended, `fetch_s`, `upload_s`, `print_s`, `error_code` | 60 s while fetching or uploading (bytes, share), `DELIVERY_PRINT_PROGRESS_S` = 600 s while printing (stage class, layer, percent); one line marked `restored` after a restart |
 | Sweep | `sweep.py` | Run id | Its counts as the `sweep` line has them, plus `unsigned_errors` (counts by code), `slow_lines_held`, `sentry_drops`, `lines_held`, `route_faults`, `fields_withheld` since the last | 60 s |
 | Deploy | `penguin_deploy deploy` | Run id, services, commits | Each step's outcome and time, the check, the walk, the month's Sentry use | 60 s: the step |
@@ -335,7 +335,7 @@ An early warning is a log line at `warning`, `event` `early_warning`, `warning` 
 `slice-near-limit` (the slice service's `slice_near_limit`), `memory-high` (`load` at 75% of
 the cgroup's limit, read as `load.py` reads it), `slice-queue-full` (a `slice.busy` refusal),
 `store-retrying` (at least 5 R2 retries in one run or one minute), `run-slow` (a sweep past 50%
-of its interval), `printer-messages-high` (a connector past 80% of the relay's 1 GB day),
+of its interval), `printer-messages-high` (a printer past 80% of the relay's 1 GB day for each printer),
 `requests-slow`, `report-unread-not-yet-seen`, `connector-warning`. Each is sent once while it
 stands and remembered 7 quiet days in the record of faults sent. The Onshape allowance is an
 error once a Pacific year when Onshape's count of calls left (the `onshape_call` line's) falls
@@ -361,11 +361,11 @@ Read commands, each `make -C deploy <target>`:
 
 | Target | Prints |
 |---|---|
-| `sentry-standing HOURS=` | Faults with repeat lines in the span: fingerprint, issue, first sent (Pacific), repeats in the span, last seen; read first by the look |
+| `sentry-repeating HOURS=` | Faults with repeat lines in the span: fingerprint, issue, first sent (Pacific), repeats in the span, last seen; read first by the look |
 | `sentry-usage` | Accepted errors this billing month (from the 14th) for every project of the organisation and the total of 5,000; log bytes of 5 GB |
 | `sentry-recent MIN=` | PenguinSlicer's issues with an error in the span, new or reopened marked, first and last seen in Pacific |
 | `sentry-logs MIN= [QUERY=]` | PenguinSlicer's log lines, most accurate search mode (brief section 7) |
-| `runs HOURS=` | Per `work`: finish lines ok, failed, stopped, lost, slowest, last; starts with no finish; slice jobs whose `time_share` or `memory_share` passed 0.8, each with group and job |
+| `runs HOURS=` | Per `work`: finish lines ok, failed, stopped, lost, slowest, last; starts with no finish; slice jobs whose `time_share` or `memory_share` passed 0.8, each with Onshape group and job |
 | `requests HOURS=` | From summary lines, per type: requests, median, 90th percentile, max, 5xx and 4xx shares; then the twenty slowest from slow lines |
 | `failures HOURS=` | `user_failure` lines grouped by part and code: count, users, first, last |
 | `sentry-resolve ISSUE=` | Marks one PenguinSlicer issue resolved; refuses an issue of another project |
@@ -374,11 +374,11 @@ Read commands, each `make -C deploy <target>`:
 `deploy` prints `sentry-usage`'s total at its end, a warning line past 2,500.
 
 **The regular look** (`.claude/commands/error-look.md`): the sub-agent's brief reads
-`sentry-standing` first, then `sentry-recent`, `failures`, `sentry-logs
+`sentry-repeating` first, then `sentry-recent`, `failures`, `sentry-logs
 QUERY=event:early_warning`, `runs`, `requests` and `sentry-usage` for the span, the joints
 report's verdict, and `make -C front log ARGS="--report slicing ..."`; it runs `sentry-resolve`
 for each issue whose fix has shipped. The ledger's counts line (`docs/error-looks.md`, "The form
-of an entry") becomes: faults standing, Sentry errors and issues, failures users could act on,
+of an entry") becomes: faults repeating, Sentry errors and issues, failures users could act on,
 early warnings, runs by outcome, requests and slow lines, the month's use, issues resolved; then
 the slicing figures as today. When `sentry-usage` shows the month spent or the span is older
 than 30 days, the look reads `make -C front log ARGS="--event error ..."` raw.
@@ -392,12 +392,12 @@ work, reading moments it already holds (`joints.py`) plus each background work's
 |---|---|---|
 | Sweep | 1,500 s since its last finish, or since the start when none (2.5 intervals) | Its last run ended `failed` |
 | The minute's log file | 180 s since `log_file_written_at` | `log_bucket.last_write_ok` false |
-| Gathering the slice service's lines | 60 s since `slice_log_gathered_at` | `slice_log_unavailable` standing |
-| The relay's rounds | 60 s since its last tick | `tick_failed` standing |
+| Gathering the slice service's lines | 60 s since `slice_log_gathered_at` | `slice_log_unavailable` repeating |
+| The relay's rounds | 60 s since its last tick | `tick_failed` repeating |
 
 The joints report gains `failing`: a list of `{"work", "reason": "late"|"failing", "since"}`,
 empty when all is well; it still always answers 200, so the deploy check reads `failing` into
-its report and is otherwise unchanged. Newly in `failing` is one error (standing rule); leaving
+its report and is otherwise unchanged. Newly in `failing` is one error (repeating rule); leaving
 it sends a log line. A stood-down front server runs no check; with none at work, nothing does,
 and the restart error covers a holder that died.
 
@@ -405,13 +405,14 @@ and the restart error covers a holder that died.
 
 **The field lists** (*proposed* `sentry.FIELDS`), one row per kind of payload. Every row also
 holds `part`, `code_or_event`, `subject`, `release`, `version`, `user_key`, `user_name`, `group`
-(the group id), and on errors `incident`, `title`. Value forms: **N** a number; **B** yes or
+(the Onshape group's id), and on errors `incident`, `title`. Value forms: **N** a number; **B** yes or
 no; **C** a code of the contract or an event of `sentry.ROUTES`; **I** an id of its documented
-form (job, slice, delivery, run, printer, connector, user key, group, boot, incident); **R** a
+form (job, slice, delivery, run, printer, connector, user key, Onshape group, boot, incident); **R** a
 route template of the app's rules or a fixed operation name; **V** a version or commit; **E**
-a word of a fixed list named beside it; **U** the user's name; **G** a name a group gave its
-printer, printer connector, filament or profile, at most the length that record allows; **M**
-a model of the pattern above.
+a word of a fixed list named beside it; **U** the user's name; **G** a name an Onshape group gave
+its printer, printer connector, filament or profile, at most the length that record allows;
+**M** a model of the pattern above. No field holds any part of a serial number: the printer
+object's `serial_end` (the last 4 characters the configuration area shows) is in no row.
 
 | Kind | Fields beyond the common ones |
 |---|---|
@@ -441,15 +442,16 @@ when its `module:function` is in that set and its line is a whole number under 1
 of the printer library or of any other form are dropped and counted (`frames_dropped`). It keeps
 `kind` only when it is the name of one of Python's built-in exceptions or a class of that set;
 else `exception_class` is `other`. `message`, `detail`, `address`, `printer_address`,
-`other_serial_end`, `from`, `to` and every other field are never read for Sentry. No change to
+`serial_end`, `from`, `to` and every other field are never read for Sentry. No change to
 the connector or its contract.
 
 **The planted-values test**, at the lowest level of each sender, one test each. Planted:
-`PLANTED-PART-7f3a` and `0938PLANTEDSN0001`, and in the bodies of the routes that add or
-change a printer the access code `PLANTEDCODE01`. Each test fills every text field of the
-line (keys at any depth, list items) that is not of form G or U with the planted values,
-puts them in an exception's message and a frame local, and asserts none is in any captured
-payload's JSON
+`PLANTED-PART-7f3a` and `0938PLANTEDSNQZXW`, and in the bodies of the routes that add or
+change a printer the access code `PLANTEDCODE01`; a printer object in the line carries
+`serial_end` `QZXW`. Each test fills every text field of the line (keys at any depth, list
+items) that is not of form G or U with the planted values, puts them in an exception's
+message and a frame local, and asserts none, nor the serial number's last four characters
+`QZXW`, is in any captured payload's JSON
 (`sentry_sent`, `sentry_lines`, titles, tags, fingerprints):
 
 - front: every event of `sentry.ROUTES`;
@@ -535,7 +537,7 @@ column; the answer stays far inside both allowances. The first look's week
 `delivery.connection_change_unavailable` (user), 2 `printer_case_shown` (page notes): 0 errors,
 2 lines. Not in Sentry: printer messages, 6,951 bytes a line for the idle H2S's 14 kB status,
 13 MB in half an hour before the filter ([what the H2S sends](../orchestration/printer/h2s-messages.md)),
-up to 1 GB a day a connector.
+up to 1 GB a day a printer.
 
 ## New entities and identifiers
 
@@ -556,7 +558,7 @@ Sentry is where faults are heard (the requirement's text gains one sentence). "T
 loses at most the queued lines, which the log bucket has). "Retrying" conforms: the SDK's own
 back-off is inside the transport; PenguinSlicer adds no retry. Architecture, "Reading what
 happened" and "Security", amended: Sentry is a second place holding users' names and keys,
-group ids and the names a group gives its printers, printer connectors, filaments and profiles,
+Onshape group ids and the names an Onshape group gives its printers, printer connectors, filaments and profiles,
 at an outside service. "No log line holds a secret, a token, a pairing code or a part's
 geometry" conforms, extended for Sentry with part names, serials, addresses and free text. The
 page sends nothing to any outside service: conforms. The printer connector talks only to the
@@ -569,7 +571,7 @@ contract, held by `check_user_words.py`; thresholds in `settings.py`; Sentry's n
 | Mechanism | Adversary | Without it |
 |---|---|---|
 | Not sending failures of clients not signed in | Anyone on the internet (probes, crawlers) | 99 errors a week of nothing, spending the shared 5,000 and burying real mail |
-| Counting sign-in failures only on a trip this front server opened | The same | A forged callback mails the owner; even so the standing rule bounds it to one a week |
+| Counting sign-in failures only on a trip this front server opened | The same | A forged callback mails the owner; even so the repeating rule bounds it to one a week |
 | The daily limit and the run and connector limits | A fault of PenguinSlicer's own code in a loop; a hostile connector of a signed-in user | One loop spends the organisation's month in a day, blinding the mirror too |
 | The field lists, the allowed envelope and the planted-values tests | A future change of PenguinSlicer's own code that adds a field or switches a library feature on | A part name or serial reaches an outside service |
 | The connector's frames and class kept only when they exist in the served code | A connector modified on a user's computer | Free text in a title that mails the owner |
@@ -577,7 +579,7 @@ contract, held by `check_user_words.py`; thresholds in `settings.py`; Sentry's n
 | The DSN kept out of the repository | Anyone reading the public repository | Errors sent past every limit, each new title mailing the owner |
 | `sentry-setup` and `sentry-resolve` refusing other slugs | A fault of the command itself, holding a token that reaches the mirror | The mirror's projects, issues or mail rule changed |
 
-No mechanism defends against the owner or a user of the same group.
+No mechanism defends against the owner or a user of the same Onshape group.
 
 **Load-bearing assumptions about outside systems**:
 
@@ -638,7 +640,7 @@ service is amended.
   them.
 - The joints report has no `failing`; the newest record has no `stopped_at`.
 - No `GET /favicon.ico` or `GET /robots.txt`.
-- The plan for before other groups names two Sentry projects (one for the pages).
+- The plan for before other Onshape groups names two Sentry projects (one for the pages).
 - The narrative sweep at build time: `docs/architecture.md` ("Reading what happened", "All the
   state, in one table", "Security"), the plan ("Supportable from the server"; the backlog
   entries "Errors to Sentry", removed once built, and "The regular look for errors, run by

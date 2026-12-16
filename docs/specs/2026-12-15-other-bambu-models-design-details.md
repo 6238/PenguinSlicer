@@ -45,17 +45,24 @@ One table in the relay, *proposed* `delivery/relay/penguin_delivery_relay/model_
 own mark. A calibration run on one model corrects the family's facts and changes only that
 model's `standing`.
 
-| Field | X1 | P1 | A1 | P2S | H2 | two_nozzle |
-|---|---|---|---|---|---|---|
-| models and `standing` | X1 Carbon, X1, X1E: `believed` | P1P, P1S: `believed` | A1, A1 mini: `believed` | P2S: `slicing_only` | H2S: `seen` (Sat 2026-12-05) | H2D, H2D Pro, X2D: `slicing_only` (owner's choice) |
-| `reports` | whole (claim, OpenBambuAPI) | changes (claim) | changes (claim) | not known | whole (seen) | not known |
-| `idle_stage` | -1 (claim) | 255 (claim) | 255 (claim) | not known | -1 (seen) | not known |
-| `needs_storage_card` | false (src) | true (src) | true (src) | false (src) | false (seen) | false (src) |
-| `start_address` | `store`, weakly believed: Orca's profile has no `ftp_folder` (src); posts disagree (claim) | `sdcard` (claim, research note) | `sdcard` (claim) | not known | `store` (seen) | not known |
-| `upload_folder` | root (src, no `ftp_folder`) | `sdcard/` (src) | `sdcard/` (src) | not known | root (seen) | root (src) |
-| `whole_report_every_s` | 3 (src, Orca's least gap) | 300 (claim, OpenBambuAPI's rule for a P1P) | 300 (claim) | 300 (none: the safe figure) | 3 | 3 |
-| `screen_place` | "Settings, then LAN Mode" (guide) | "Settings, then WLAN" (guide) | "Settings, then WLAN, then LAN-only Mode" (guide) | "Settings, then LAN Mode" (guide) | "Settings, then LAN Only" (seen) | "Settings, then LAN Mode" (guide) |
-| `fault_prefixes` | none (src) | none (src) | none (src) | 22E (claim, not opened) | 093 (believed in the code; every H2S fault read so far found there) | 094 for the H2D (claim) |
+| Field | X1 | P1 | A1 | P2S | H2 |
+|---|---|---|---|---|---|
+| models and `standing` | X1 Carbon, X1, X1E: `believed` | P1P, P1S: `believed` | A1, A1 mini: `believed` | P2S: `slicing_only` | H2S: `seen` (Sat 2026-12-05) |
+| `reports` | whole (claim, OpenBambuAPI) | changes (claim) | changes (claim) | not known | whole (seen) |
+| `idle_stage` | -1 (claim) | 255 (claim) | 255 (claim) | not known | -1 (seen) |
+| `needs_storage_card` | false (src) | true (src) | true (src) | false (src) | false (seen) |
+| `start_address` | `store`, weakly believed: Orca's profile has no `ftp_folder` (src); posts disagree (claim) | `sdcard` (claim, research note) | `sdcard` (claim) | not known | `store` (seen) |
+| `upload_folder` | root (src, no `ftp_folder`) | `sdcard/` (src) | `sdcard/` (src) | not known | root (seen) |
+| `whole_report_every_s` | 3 (src, Orca's least gap) | 300 (claim, OpenBambuAPI's rule for a P1P) | 300 (claim) | 300 (none: the safe figure) | 3 |
+| `screen_place` | "Settings, then LAN Mode" (guide) | "Settings, then WLAN" (guide) | "Settings, then WLAN, then LAN-only Mode" (guide) | "Settings, then LAN Mode" (guide) | "Settings, then LAN Only" (seen) |
+| `fault_prefixes` | none (src) | none (src) | none (src) | 22E (claim, not opened) | 093 (believed in the code; every H2S fault read so far found there) |
+| answers the model question (`get_version`, `product_name`) | claim (OpenBambuAPI; ha-bambulab) | claim | claim | not known | seen once on the H2S (Sun 2026-12-13, the hosted log: module `ota`, `product_name` "Bambu Lab H2S") |
+
+The three models with two nozzles have no family row: *proposed* `TWO_NOZZLE_MODELS` lists
+them ("Bambu Lab H2D", "Bambu Lab H2D Pro", "Bambu Lab X2D") with the standing `two_nozzles`,
+and the relay neither reads their reports for a send nor sends to them. Their family's facts
+are the work of the backlog entry
+[Two-nozzle printers](../plans/penguin-slicer-plan.md#known-future-work).
 
 `idle_stage` and `reports` are documentation: `printer_reading.NO_STAGE` reads -1 and 255 as
 no stage for every model, and the merge handles both forms. Orca's `support_ssl_for_mqtt` is
@@ -63,13 +70,13 @@ not used. The X1 sends to the file store's root as today's library does for ever
 refused start says so at once.
 
 `model_standing(model_name)` (*proposed*) gives the model's `standing` for a listed model;
-`not_in_catalog` for a model `MODEL_IDS` names but no family lists (H2C, A2L) and for a name
-no table lists; `model_not_known` when no model is known or the answer and the prefix
-disagree. `slicing_only` for a two-nozzle model holds only where the wider profile catalog's
-rule selects a printer profile for it; the page shows the catalog's row otherwise.
+`two_nozzles` for a model of `TWO_NOZZLE_MODELS`; `not_in_catalog` for a model `MODEL_IDS`
+names but no family lists (H2C, A2L) and for a name no table lists; `model_not_known` when no
+model is known or the answer and the prefix disagree.
 
 **The model's identity** (`printer_reading.model_name`): the printer's answer to the model
-question (`product_name`, claim) first; `SERIAL_PREFIXES` only with no answer. Both known
+question (`product_name`; seen once on the H2S, Sun 2026-12-13, the hosted log; claim for every
+other model) first; `SERIAL_PREFIXES` only with no answer. Both known
 and different: none, and the line `printer_model_disagrees` (`group`, `connector`,
 `printer`, `answer`, `prefix_model`; never the serial). A name no table lists: the line
 `printer_model_unlisted` with the name, cut to 40 printable characters. `SERIAL_PREFIXES`
@@ -85,16 +92,15 @@ On every printer the object lists (the list the design for several printers make
 
 | Field | Type | Meaning |
 |---|---|---|
-| `model_standing` | string or null | `seen`, `believed`, `slicing_only`, `not_in_catalog` (`not_in_catalog` is the standing the design calls outside the profile catalog) or `model_not_known`; `null` while the relay has had no sync from the printer's connector since the front server started, when the page offers no Send |
+| `model_standing` | string | `seen`, `believed`, `slicing_only`, `two_nozzles`, `not_in_catalog` (`not_in_catalog` is the standing the design calls outside the profile catalog) or `model_not_known`. Worked out by `model_standing` from the printer record's `model` at every answer, so a restart of the front server changes nothing and the field is never `null`; a record with no `model` reads `model_not_known`. The page's `supported` ([several printers' details](2026-12-15-several-printers-design-details.md#the-printer-choice-at-the-send-step)) leaves a printer whose standing is `slicing_only`, `two_nozzles`, `not_in_catalog` or `model_not_known` out of every main screen. Tested: a new relay's first answer gives each printer its standing before any sync |
 | `printer_warnings` | list | Warnings about the printer, not a source: `{"code", "message"}`; today only `delivery.signed_commands_possible`. A page of before ignores the field |
 
 `for_plate.warnings` is unchanged: every entry names a place, so the previous page's
 `isWarning` (`wizard/src/printer-model.js`) still reads the verdict. The model's name for the
 sentences is in the form the design for several printers fixes. With `slicing_only`,
-`not_in_catalog` or `model_not_known` (and `believed` under option 2),
-`for_plate.send_allowed` is false and `for_plate.refusal` is the error report below. Under
-option 3, *proposed* `first_send_agreed` (bool) on the printer record and the object; the
-question is shown while it is false.
+`two_nozzles`, `not_in_catalog` or `model_not_known`, `for_plate.send_allowed` is false and
+`for_plate.refusal` is the error report below, so a send from a page that still lists the
+printer is refused.
 
 ### Error codes (`delivery/README-details.md`)
 
@@ -103,7 +109,7 @@ Each is produced on purpose by a test, and its sentences pass
 
 | Code | Status | When | Sentence |
 |---|---|---|---|
-| `delivery.model_cannot_be_sent_to` | 409 | `model_standing` refuses; `detail` names which | The design's lines in "The words for the printer's states" |
+| `delivery.model_cannot_be_sent_to` | 409 | `model_standing` refuses; `detail` names which | The design's lines in "The words for the printer's models" |
 | `delivery.plate_for_another_model` | 409 | The plate's `printer_model` and the printer's model are both known and differ, compared in the one form of a model | The design's words |
 | `delivery.storage_card_missing` | 409 | `needs_storage_card` and the card reads 0 | The design's words, with the model's name |
 | `delivery.storage_card_problem` | 409 | `needs_storage_card` and the card reads 2 or 3 | "... reports a problem with its storage card ..." |
@@ -186,12 +192,14 @@ replaced as in everything passed on.
 
 - **The line and the Sentry error.** The relay writes `printer_model_not_yet_seen` (`group`,
   `connector`, `printer` (the id), `printer_name`, `model`, `family`) at a printer's first
-  report while its model's `standing` is `believed` or `slicing_only`, and for a
+  report while its model's `standing` is `believed`, `slicing_only` or `two_nozzles`, and for a
   `printer_model_unlisted` printer with `model` `unlisted`; at most once for each printer id
   in a front server's life. [Sentry's design](2026-12-15-sentry-design-details.md) sends it
   as its error "model not yet seen", fingerprint `[relay, model_not_yet_seen, <model>]`, and
   keeps the once-for-each-model mark in its record of faults sent, so a restart that writes
-  the line again sends nothing. The owner is mailed once a model.
+  the line again sends nothing. The owner is mailed once a model. For a model of
+  `TWO_NOZZLE_MODELS` the line records interest for the backlog entry; no calibration run
+  follows it.
 - **The calibration run** uses `make -C delivery printer-messages LOG=<folder>` filtered to
   the connector, then `scenario-from-log`, with step 3 of
   [the scenarios' README](../../delivery/simulator/scenarios/README.md). A row's mark becomes
@@ -228,9 +236,10 @@ Each behaviour once, at the lowest level that shows it.
   family's rows say.
 - **Front server, fast:** the guide page's list against the table; `printer_model` passed
   into the relay's plate needs.
-- **Wizard, fast (Node):** the state rows, the first-prints paragraph and line,
-  `printer_warnings`, and the previous page's `printer-model.js` reading the new examples'
-  verdict whole.
+- **Wizard, fast (Node):** the model rows, a printer that is not supported absent from the
+  main screens and shown with its line on the printers' screen, the first-prints paragraph at
+  the addition and on the printers' screen and absent from the Send step, `printer_warnings`,
+  and the previous page's `printer-model.js` reading the new examples' verdict whole.
 - **Joined suite:** nothing new. Each behaviour is shown by a fake that orders events.
 
 ## Fakes
@@ -239,9 +248,10 @@ The simulated printer's scenarios gain keys beside today's `reports` (`whole` or
 `changes`, already there): `card` (`none`, `normal`, `abnormal`, `readonly`, `absent`),
 `fun` and `flag3`, `start_answer` (`accept`, `verify_failed`), `start_address` (the `url`
 form it takes), `model_answer` (a `product_name` or none). Every behaviour is marked believed
-in the scenarios' README. Hand-written scenarios, believed until cut from a real printer's
+in the scenarios' README, but the H2S's `model_answer`, seen once (Sun 2026-12-13, the hosted
+log: `get_version`, module `ota`, `product_name` "Bambu Lab H2S"). Hand-written scenarios, believed until cut from a real printer's
 log: `p1_changes_only_print`, `p1_slot_emptied_before_start`, `p1_no_card`,
-`a1_mini_ams_lite_print`, `x1_idle_snow_ff`, `signed_only_refused`, `two_nozzle_idle`.
+`a1_mini_ams_lite_print`, `x1_idle_snow_ff`, `signed_only_refused`.
 
 ## The three lists
 
@@ -250,7 +260,7 @@ log: `p1_changes_only_print`, `p1_slot_emptied_before_start`, `p1_no_card`,
 | Principle | Where stated | Conforms or amends |
 |---|---|---|
 | Errors: every failure an error report with a code and a test | the plan, "Errors" | conforms |
-| Words: no "team", "student" or "mentor" | the plan, "Words" | conforms; "the people who run PenguinSlicer" is the on-screen form of the shared word "the people who run the service" |
+| Words: no "team", "student" or "mentor" | the plan, "Words" | conforms; "the people who run PenguinSlicer" is the one name, on screen and in the documents |
 | Supportable from the server | the plan | conforms: the lines, the connector's notes for a believed model |
 | Upstream code: read Orca, never copy its code | the plan, CLAUDE.md | conforms for code; the fault tables are data taken whole, whose licence position is unsettled and put to the owner |
 | Deploys, and one printer connector release | the plan; the owner's direction; ruling 10 | conforms: ships in the several printers design's release; the previous page reads the verdict |
@@ -267,7 +277,7 @@ log: `p1_changes_only_print`, `p1_slot_emptied_before_start`, `p1_no_card`,
 | The second agent's check of a cut scenario | Anyone reading the public repository |
 | Never signing, never using the plugin | No adversary: Bambu Lab's terms and the plugin's licence |
 
-No mechanism defends against the owner or a user of the same group.
+No mechanism defends against the owner or a user of the same Onshape group.
 
 ### 3. Load-bearing assumptions about outside systems
 
@@ -285,7 +295,7 @@ No mechanism defends against the owner or a user of the same group.
 | The X1 starts from the file store's root | no `ftp_folder` (src); posts disagree | claim | As above |
 | The card's state is in `home_flag` or `aux`, values as `SdcardState` | Orca's source | src | A wrong card refusal; the upload's own failure still speaks |
 | `pushall` no more than every 300 s on a P1 is safe | OpenBambuAPI | claim | A slow printer or dropped connection; the figure is a row |
-| The printer answers the model question with `product_name` | OpenBambuAPI; ha-bambulab | claim; never seen | Models without a known prefix read as model not known |
+| The printer answers the model question with `product_name` | OpenBambuAPI; ha-bambulab; the hosted log, Sun 2026-12-13 | seen once on the H2S (`get_version`, module `ota`, "Bambu Lab H2S"); claim for every other model | Models without a known prefix read as model not known |
 | The serial prefix table | community lists | claim | A wrong model; the answer wins where given |
 | The main state takes the same values on every model | every source read gives the same; none names a difference | claim | A print started twice is still guarded by the start-not-shown rule |
 | The start's other fields (bed type, AMS mapping's form, the AMS Lite) are the same for every model | the H2S's recorded start; the library's form | seen on the H2S only | A refused start, said at once |
@@ -318,8 +328,9 @@ No mechanism defends against the owner or a user of the same group.
   examples under `contracts/examples/to-be-built/`.
 - `delivery/README.md` "Which printers are supported" and "The printer's required mode",
   `delivery/README-details.md`, `docs/guides/how-to-pair-a-printer.md`, the plan's backlog
-  entry "Other Bambu Lab models" (closed by this work; an entry for two-nozzle models if the
-  owner keeps them slicing only), and the scenarios' README.
+  entry "Other Bambu Lab models" (closed by this work, beside the entry
+  [Two-nozzle printers](../plans/penguin-slicer-plan.md#known-future-work)), and the scenarios'
+  README.
 
 ## Adversarial review (folded in)
 

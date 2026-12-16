@@ -3,43 +3,55 @@
 The backlog entry is
 [Other Bambu Lab models](../plans/penguin-slicer-plan.md#known-future-work), and the
 direction is the section "Sending to other Bambu Lab models" of
-[Before other groups use PenguinSlicer](../plans/2026-12-15-before-other-groups.md#sending-to-other-bambu-lab-models).
+[Before other Onshape groups use PenguinSlicer](../plans/2026-12-15-before-other-groups.md#sending-to-other-bambu-lab-models).
 What the agents who build it need (code-level names, contract changes, tests, fakes, the
 family table cell by cell, every source with its date and mark) is in
 [the details](2026-12-15-other-bambu-models-design-details.md), which is not needed for approval.
 
 ## Terms
 
-A **model** is a Bambu Lab printer model as Bambu Lab names it (P1S, A1 mini). A **model
-family** is a set of models that report, store and start a print the same way, as far as
-the sources say (the X1 family is the X1 Carbon, X1 and X1E); the **family table** holds one
-row of the facts that differ for each family. A fact is **seen** when a calibration run at a
-printer of that model showed it, and **believed** when it rests only on a source (Orca's
-source, Bambu Lab's posts, a community library or page). A **calibration run** compares what
-a printer really sent, kept whole in the log bucket, with PenguinSlicer's tables and the
-simulated printer's scenarios, and corrects them where they differ. A model's **standing**
-says what PenguinSlicer does with it: **seen**, **believed**, **slicing only**, **outside the
-profile catalog** or **model not known**. Standing belongs to a model, never to its family; a
-**believed model** is one whose standing is believed. The **main state** is the one word a
-printer reports for what it is doing (idle, running, finished, failed). The **AMS** is Bambu
-Lab's unit of four filament slots. The **serial prefix** is the first three characters of a
-serial number, which name the model. The **model question** is the printer connector's
-request, at each connection, for the printer's model.
+An **Onshape group** is the Onshape company or classroom whose users share one configuration
+and its printers. A **model** is a Bambu Lab printer model as Bambu Lab names it (P1S, A1
+mini). A **model family** is a set of models that report, store and start a print the same
+way, as far as the sources say (the X1 family is the X1 Carbon, X1 and X1E); the **family
+table** holds one row of the facts that differ for each family. A fact is **seen** when a
+calibration run at a printer of that model showed it, and **believed** when it rests only on a
+source (Orca's source, Bambu Lab's posts, a community library or page). A **calibration run**
+compares what a printer really sent, kept whole in the log bucket, with PenguinSlicer's tables
+and the simulated printer's scenarios, and corrects them where they differ. A model's
+**standing** says what PenguinSlicer does with it: **seen**, **believed**, **slicing only**,
+**two nozzles**, **outside the profile catalog** or **model not known**. Standing belongs to a
+model, never to its family; a **believed model** is one whose standing is believed. A model is
+**not yet seen** while its standing is anything but seen. This design owns which models
+PenguinSlicer sends to, so it defines **supported**, once for every spec: a printer is supported
+when its model's standing is seen or believed and, once its nozzle is known, its model and
+nozzle select a printer profile the profile catalog holds and offers
+([which printer profile a printer selects](2026-12-15-wider-profile-catalog-design.md#which-printer-profile-a-printer-selects)).
+A printer whose nozzle is not yet known is supported: it shows greyed in the printer choice
+and counts as not free. Every other printer is **not supported**: model not known, outside the
+profile catalog (its model, or its model and nozzle, has no printer profile there, or that
+printer profile is not offered), two nozzles, or the P2S. Where a printer that is not supported
+shows is [several printers](2026-12-15-several-printers-design.md#a-printer-penguinslicer-does-not-support)'.
+The **main state** is the one word a printer reports for what it is doing
+(idle, running, finished, failed). The **AMS** is Bambu Lab's unit of four filament slots. The
+**serial prefix** is the first three characters of a serial number, which name the model. The
+**model question** is the printer connector's request, at each connection, for the printer's
+model.
 
 ## The problem
 
-Printer delivery has read one printer, FRC Team 6238's H2S. People in the group own other
-Bambu Lab printers, and other groups will too. Today any Bambu Lab printer can be paired
-and sent to: the printer connector warns that only the H2S is supported, and then nothing
-refuses. A P1S, by the sources, sends only what changed, and the printer connector's merge
-replaces a list whole, so a change to one AMS slot would erase its picture of the rest. A P1S
-without a storage card cannot take the file, and its user would see no reason. Nobody would
-be told the model is new to PenguinSlicer, or read its first messages.
+Printer delivery has read one printer, FRC Team 6238's H2S. People in its Onshape group own
+other Bambu Lab printers, and other Onshape groups will too. Today any Bambu Lab printer can be
+paired and sent to: the printer connector warns that only the H2S is supported, and then
+nothing refuses. A P1S, by the sources, sends only what changed, and the printer connector's
+merge replaces a list whole, so a change to one AMS slot would erase its picture of the rest. A
+P1S without a storage card cannot take the file, and its user would see no reason. Nobody
+would be told the model is new to PenguinSlicer, or read its first messages.
 
 ## What the work does
 
-- **Every model the profile catalog can slice for is offered for slicing,** and those within
-  reach for sending, as the table below says.
+- **Every model in the profile catalog can be sliced for,** and those within reach can be sent
+  to, as the table below says. Printers with two nozzles are left out for now.
 - **One reading for every model.** The merge never drops what it holds on a belief, and
   before every start on a printer that reports only changes, the printer connector reads a
   whole, fresh report, so a slot emptied since is never printed from. Rules read each form by
@@ -49,16 +61,19 @@ be told the model is new to PenguinSlicer, or read its first messages.
   are taken whole from Orca's repository by a command: the table of settings, and the fault
   tables ([their licence position](#the-owners-choice-fault-sentences-for-the-x1-p1-and-a1)).
   The printer connector never uses Bambu Lab's closed networking plugin, which Orca needs.
-- **Whether a believed model may be sent to is the owner's choice,**
-  [below](#the-owners-choice-sending-to-a-believed-model); the screens give the words under
-  each option. Either way, the first printer of a model becomes its calibration run, and the
-  owner is mailed once for each such model.
+- **A believed model can be sent to,** and appears at the Send step like any printer. The
+  [first-prints paragraph](#the-first-prints-paragraph), which says PenguinSlicer has not
+  printed on it yet, shows when it is added and on the printers' screen, never at the Send step. The first printer of a model becomes its
+  calibration run, and the owner is mailed once for each such model.
 - **Users are told what Developer Mode costs before they add a printer.**
 
 ## Which models, and what each rests on
 
-The profile catalog reaches the twelve Bambu Lab models Orca 2.4.2 ships profiles for. The
-H2C, the A2L and later models are **outside the profile catalog** until Orca 2.5.x is taken.
+Orca 2.4.2 ships profiles for twelve Bambu Lab models. The profile catalog reaches nine of
+them; the H2D, H2D Pro and X2D, which have two nozzles, are left out of it, so they are neither
+sliced for nor sent to (the backlog entry
+[Two-nozzle printers](../plans/penguin-slicer-plan.md#known-future-work)). The H2C, the A2L and
+later models are **outside the profile catalog** until Orca 2.5.x is taken.
 
 | Model | Family | Standing | What sending rests on |
 |---|---|---|---|
@@ -68,12 +83,14 @@ H2C, the A2L and later models are **outside the profile catalog** until Orca 2.5
 | P1P, P1S | P1 | believed | The same post; firmware 01.08.02.00. Needs a storage card (Orca's source) |
 | A1, A1 mini | A1 | believed | The same post; firmware 01.05.00.00. Needs a storage card (Orca's source) |
 | P2S | P2S | slicing only | A third-party guide says it shipped with Developer Mode. Nothing read says how it reports a print, starts one, or shows idle |
-| H2D, H2D Pro, X2D | two-nozzle | slicing only | Two nozzles: [the owner's choice](#the-owners-choice-two-nozzle-models) |
+| H2D, H2D Pro, X2D | none | two nozzles | Left out of the catalog and of sending |
 
 **The P2S is slicing only until its reports are read.** Every cell of its row that decides
 a send would be "not known", and no fake could be written for it. A P2S that is added sends
 its messages to the log bucket like any printer; a calibration run that reads them fills its
-row, and the P2S then takes the standing the other believed models have.
+row, and the P2S then takes the standing the other believed models have. Until then an Onshape
+group slices for it by enabling its printer profile for download. A two-nozzle printer that is
+added sends its messages to the log bucket too, like any printer, within its own day's ceiling.
 
 **No source read says a model in the catalog lacks Developer Mode;** Bambu Lab's own page
 refused an automated fetch on Tue 2026-12-15. A printer without the switch is told apart by
@@ -103,40 +120,35 @@ fields adds the link **Where to find these on other Bambu Lab models**, to the g
 section naming the screen for each family. That page also says Bambu Lab gives no customer
 support for Developer Mode, as its post of Mon 2025-01-20 says.
 
-### The words for the printer's states
+### The words for the printer's models
 
-The design for several printers holds one table of a printer's states in the printer choice
-and places each row. These are this design's rows; it places none of them.
+The design for several printers holds one table of a printer's states and places each row.
+These are this design's rows, the same rows as there; it places none of them. A printer that
+is not supported is absent from the Send step, the Layout step, the printer-status icon's
+counts and the printer details; its line shows when it is added and under it on the printers'
+screen.
 
-| State | Can be chosen | The row's state word | The line shown |
-|---|---|---|---|
-| A model not yet seen: a believed model (options 1 and 3) | yes | as any printer: "Free", "Printing 61%" | The first-prints line below |
-| A model not yet seen: a believed model (option 2) | yes, for download | "Send not available" | "PenguinSlicer can slice for a Bambu Lab P1S but does not send to it until the people who run PenguinSlicer have checked a print on one. Download the sliced file and print it another way." |
-| Cannot be sent to: two nozzles | yes, for download | "Send not available" | "PenguinSlicer can slice for a Bambu Lab H2D but cannot send to it yet, because the H2D has two nozzles. Download the sliced file and print it another way." |
-| Cannot be sent to: the P2S | yes, for download | "Send not available" | "PenguinSlicer can slice for a Bambu Lab P2S but cannot send to it yet, because it has not yet read how a P2S reports a print. Download the sliced file and print it another way." |
-| Model not known | no | "Model not known" | "Alex's printer has not told PenguinSlicer which Bambu Lab model it is. PenguinSlicer asks again each time the printer connector reaches it." |
-
-A model outside the profile catalog, including a model the printer names that no table of
-PenguinSlicer's lists, takes the row and sentence of
-[the wider profile catalog](2026-12-15-wider-profile-catalog-design.md), with the model as
-the printer names it. So does a two-nozzle model for which that design selects no printer
-profile.
+| Model row | In the printer choice | The line, when added and on the printers' screen |
+|---|---|---|
+| A believed model | Can be chosen, as any printer: "Free", "Printing 61%" | The first-prints paragraph below |
+| Model not known | Absent | "Alex's printer has not told PenguinSlicer which Bambu Lab model it is.", or when its answer and its serial number disagree, "PenguinSlicer cannot tell which Bambu Lab model Alex's printer is." |
+| No printer profile: outside the profile catalog, or not offered | Absent | [The wider profile catalog](2026-12-15-wider-profile-catalog-design.md#rows-for-the-printer-choice)'s line, with the model as the printer names it, a model no table of PenguinSlicer's lists included |
+| Two nozzles | Absent | "Garage H2D has two nozzles, and PenguinSlicer does not slice for or send to printers with two nozzles yet." |
+| The P2S | Absent | "PenguinSlicer cannot send to a Bambu Lab P2S yet, because the people who run PenguinSlicer have not checked how a P2S reports a print. To slice for it, add a Bambu Lab P2S under For download." |
 
 ### The first-prints paragraph
 
 When a printer of a believed model is added, the "Added" sentence of the design for several
-printers is followed by:
+printers is followed by this paragraph, which also stands under the printer on the printers'
+screen:
 
 > Shop P1S is a Bambu Lab P1S, a model PenguinSlicer has not printed on yet. You can send
 > to it. Until the people who run PenguinSlicer have checked its first prints, what
 > PenguinSlicer shows about a print on it may be wrong, so watch the printer's own screen.
 > PenguinSlicer keeps the messages this printer sends, to check them.
 
-Under option 2, "You can send to it." reads "You can slice for it and download the file."
-The printer's details carry the same paragraph. Under options 1 and 3, the Send step shows
-the first-prints line: "PenguinSlicer has not printed on a Bambu Lab P1S yet. Watch the
-printer's screen during this print." Both go once the model is seen; a print on a P1P never
-makes a P1S seen.
+The Send step says nothing of it: configuration stays off the main screens. The paragraph goes
+once the model is seen; a print on a P1P never makes a P1S seen.
 
 ### Refusals and warnings at Send
 
@@ -144,7 +156,7 @@ The design for several printers orders these among the Send step's lines.
 
 | When | What the user reads | Send |
 |---|---|---|
-| The plate was sliced for another model | "This plate was sliced for a Bambu Lab H2S, and Shop P1S is a Bambu Lab P1S. Slice it again for Shop P1S, then send it." | off |
+| Sliced for another model | "These parts were sliced for a Bambu Lab H2S, and Shop P1S is a Bambu Lab P1S. Slice them again for Shop P1S, then send." | off |
 | A model that needs a storage card reports none | "Shop P1S has no storage card in it, and a P1S prints only from its card. Put a microSD card in the printer, then send again." | off |
 | The printer reports a problem with its card | "Shop P1S reports a problem with its storage card. Check the card in the printer, then send again." | off |
 | The printer's report suggests it takes only signed commands | Amber: "Shop P1S may be set to take commands only from Bambu Lab's own apps. If the print does not start, open Settings, then WLAN, on the printer's screen and check that LAN Only Mode and Developer Mode are on." | on |
@@ -155,10 +167,9 @@ because its reading rests on one community library and was seen only clear, on t
 
 ### What PenguinSlicer cannot read
 
-Today's words stay for a status the tables do not understand. For a believed model the
-printer details add: "PenguinSlicer has not printed on a Bambu Lab P1S before. The people
-who run PenguinSlicer read these messages to add this status." A field the tables do not
-know reads as not known, never as a guess, and one line goes to the log. Faults with no
+Today's words stay for a status the tables do not understand, on every model; the printer
+details add nothing for a believed model, since its caution stays in the configuration area. A
+field the tables do not know reads as not known, never as a guess, and one line goes to the log. Faults with no
 sentence: [the owner's choice](#the-owners-choice-fault-sentences-for-the-x1-p1-and-a1).
 
 ## One reading for every model
@@ -203,10 +214,12 @@ Each item is a requirement with how it is shown. The technique is the builder's.
   question, the start command as sent (it carries no access code), the printer's answer to
   it, and, of the storage listing read after the upload, only the entry of the file sent.
 - **Who learns of it.** At the first report of a printer whose model is not yet seen (a
-  believed model, a slicing-only model, or a model no table lists), the relay writes one
-  line naming the model, its family and the printer. Sentry's design sends it as one Sentry
-  error grouped by model, so the owner is mailed once for each such model: a calibration run
-  is waiting.
+  believed model, a slicing-only model, a model with two nozzles, or a model no table lists),
+  the relay writes one line naming the model, its family and the printer. Sentry's design
+  sends it as one Sentry error grouped by model, so the owner is mailed once for each such
+  model: for a believed or slicing-only model a calibration run is waiting; for a model with
+  two nozzles no calibration run is planned, and the mail records interest for the backlog
+  entry [Two-nozzle printers](../plans/penguin-slicer-plan.md#known-future-work).
 - **Who reads it.** An agent compares the messages with the family's rows and scenarios,
   corrects each row that differs, and marks each row shown as seen with the date, place and
   printer firmware. It cuts a scenario; a second agent confirms nothing in it identifies a
@@ -229,17 +242,20 @@ Each item is a requirement with how it is shown. The technique is the builder's.
   on the main state, believed to take the same values on every model, and a print the
   printer connector cannot recognise as its own stays "start not shown", as today.
 - **The model question goes unanswered** and the prefix is not in the table, or the two
-  disagree: model not known, and the printer cannot be chosen.
-- **After a deploy,** until the relay hears from a printer connector, its printers' standing
-  is not known and the page offers no Send to them, for those seconds only.
+  disagree: model not known, and the printer is not supported until its model is known.
+- **After a deploy nothing changes on the page:** a printer's standing is worked out from the
+  model kept in its printer record, so the relay's first answer gives every printer its
+  standing, before its printer connector is heard from.
 
 ## What is kept where, and who sees it
 
 Nothing new rests on the server beyond each printer's model and standing. A printer's
-messages stay in the log bucket for 90 days, serial number included, as the owner directed
-for calibration runs. The printer connector's entries for a believed model are never at a
-level Sentry takes. The Sentry error names the model, its family, the printer's id and the
-name the group gave it; never a serial number, an address or anything the printer sent.
+messages stay in the log bucket for 90 days, serial number included, as the owner decided for
+calibration runs ([what is kept where](2026-12-15-several-printers-design.md#what-is-kept-where-and-who-can-see-it));
+the printer connector's note of a believed model's answer to the model question is one of
+them. The printer connector's entries for a believed model are never at a level Sentry takes.
+The Sentry error names the model, its family, the printer's id and the name the Onshape group
+gave it; never any part of a serial number, an IP address or anything the printer sent.
 
 ## Older pages and the printer connector
 
@@ -260,9 +276,10 @@ printers fixes, keys the family table, data in the repository.
 
 ## Security
 
-Every security rule stays: a printer's serial number, address and access code stay on its
-printer connector, and the log withholds the access code. No outbound channel is added. One
-rule that has held in practice is now written down: PenguinSlicer never signs a printer
+Every security rule stays: a printer's whole serial number, IP address and access code stay on
+its printer connector and, but the access code, in the log bucket, and the log withholds the
+access code. No outbound channel is added.
+One rule that has held in practice is now written down: PenguinSlicer never signs a printer
 command, never uses Bambu Lab's networking plugin or keys, and reaches a printer only in LAN
 Only Mode with Developer Mode on, so a model needing signed commands even there cannot print.
 
@@ -274,73 +291,16 @@ Only Mode with Developer Mode on, so a model needing signed commands even there 
   prints stop. No other way to a printer is in this design.
 - **The least gap for a whole report on a P1 or A1 is believed (300 seconds),** so in the
   worst case a send waits that long before it starts, until a calibration run settles it.
-- **Serial prefixes.** Pages found by a search give 22E for the P2S and 239 for the H2D Pro;
-  they were not opened, so neither enters the table. Without the printer's announcement those
-  models depend on the model question, never yet seen answered, not even by the H2S.
+- **Serial prefixes.** A page found by a search gives 22E for the P2S; it was not opened, so
+  22E does not enter the table. A printer whose serial prefix is not in the table depends on
+  its answer to the model question, seen answered once by the H2S (Sun 2026-12-13, the hosted
+  log) and by no other model.
 - **Which models people will bring** is not known, so no calibration run can be planned.
 
 ## What the owner must do
 
-Decide the three choices below:
-[two-nozzle models](#the-owners-choice-two-nozzle-models),
-[sending to a believed model](#the-owners-choice-sending-to-a-believed-model) and
-[fault sentences for the X1, P1 and A1](#the-owners-choice-fault-sentences-for-the-x1-p1-and-a1).
+Decide [fault sentences for the X1, P1 and A1](#the-owners-choice-fault-sentences-for-the-x1-p1-and-a1).
 For a calibration run sooner, the owner can ask someone with a P1S or A1 to add it.
-
-## The owner's choice: two-nozzle models
-
-**What it is.** The H2D, H2D Pro and X2D, three of the twelve models, have two nozzles.
-Their reports describe two extruders, two external spools and which nozzle each AMS feeds,
-and a one-filament plate must start on the right nozzle.
-
-**Today.** Any of them can be paired and sent to like an H2S: the relay reads the first
-external spool and the current extruder, so its user sees sources that may not feed the
-nozzle that prints.
-
-**Options.**
-
-1. **Slicing only.** Plates are sliced and downloaded. Cost: nothing beyond this design. A
-   user sees "Send not available" and its line. It holds only where the wider profile
-   catalog offers a printer profile for the model; that design leaves out a profile whose
-   test slice does not name its nozzle, so an H2D may be outside the catalog altogether.
-2. **Send to the right nozzle.** Cost: a second reading of nozzle and sources, a new start
-   form naming the nozzle and new Send step rows, all believed, with no such printer in
-   reach for a calibration run. A user sees the sources listed by nozzle.
-
-**Recommendation:** option 1, with a backlog entry that waits for a group with a two-nozzle
-printer. **Not known:** whether anyone in the group owns one.
-
-## The owner's choice: sending to a believed model
-
-**What it is.** Whether a believed model may be sent to before its calibration run. Seven
-of the twelve models are believed (X1 Carbon, X1, X1E, P1P, P1S, A1, A1 mini), and the P2S
-joins them once its reports are read.
-
-**Today.** Nothing refuses any model: the printer connector warns at pairing that only the
-H2S is supported, then sends. By the sources, a P1S user meets a start at the wrong
-address, a picture of the AMS that loses slots, and no word about a missing card.
-
-**Options.**
-
-1. **Send, with the first-prints paragraph.** The first printer of each model becomes its
-   calibration run through normal use. Cost: until that run, what the page shows about a
-   print, a stop from PenguinSlicer, the screen's places and the card's reading may be
-   wrong. A source is never stale at the start, and a refused start says so at once. A user
-   sees the paragraph and prints.
-2. **Download only until seen.** Cost: no printer becomes a calibration run through normal
-   use; each model needs a session arranged by hand. A user sees "Send not available" on a
-   printer that would most likely print.
-3. **Send once the printer's person agrees.** The first send to each printer of a believed
-   model asks once: "PenguinSlicer has not printed on a Bambu Lab P1S yet, so what it shows
-   about this print may be wrong. Send to Shop P1S?", with the configuration area's pair of
-   buttons for a confirmation. The answer is kept with the printer and written to the
-   History. Cost: one stored answer and one question for each printer, one History entry,
-   and option 1's risks once agreed.
-
-**Recommendation:** option 1. Every user of a group is an administrator, the paragraph
-already says what option 3 asks, and the faults that made sending risky (a stale slot, a
-silent refusal, a plate for another model) are guarded under every option. **Not known:**
-how wrong a P1's reading will be before its calibration run.
 
 ## The owner's choice: fault sentences for the X1, P1 and A1
 
@@ -348,7 +308,7 @@ how wrong a P1's reading will be before its calibration run.
 
 **Today.** PenguinSlicer holds seven fault tables (prefixes 093, 094, 20P, 22E, 239, 26A,
 31B), data files taken whole, not code, from Orca's repository at its tag v2.5.3 by a
-command. Orca's repository says Orca is published under the GNU Affero General Public
+command; 094, the H2D's, serves no supported model now. Orca's repository says Orca is published under the GNU Affero General Public
 License, version 3; the tables' folder carries no licence of its own in the listing read.
 The sentences are Bambu Lab's text, which Orca redistributes. Whether Orca's licence or Bambu
 Lab's own terms cover that text has not been read: believed and unsettled, for what
@@ -361,7 +321,8 @@ fetches theirs from Bambu Lab's server at run time, through its networking plugi
    Bambu Lab's wiki explains each code is believed (the wiki was not read).
 2. **Take those families' tables from Bambu Lab's server,** once, with the command that
    takes the fault tables today. Cost: a small change to that command. Bambu Lab's terms for
-   that server have not been read, nor whether it answers a program other than its own.
+   that server have not been read, nor whether it answers a program other than its own. A
+   user reads Bambu Lab's sentence for the fault beside the code.
 
 **Recommendation:** option 1 now, and a reading of the terms covering Bambu Lab's fault
 sentences, through Orca and from its server, before option 2. **Not known:** what that
@@ -372,16 +333,17 @@ costs (the P1S and A1 are believed common, not counted).
 ## What this design needs from the others
 
 - [Several printers](2026-12-15-several-printers-design.md): one form for a printer's model;
-  this design's rows in its table of states and its lines in the Send step's order; the cost
-  paragraph and link on the add-printer screen; the family's facts on each printer of a sync
-  answer; the one release of the printer connector.
+  this design's definition of supported linked, not restated; this design's rows in its table
+  of states, a printer that is not supported kept to adding
+  and the configuration area, and its lines in the Send step's order; the cost paragraph and
+  link on the add-printer screen; the family's facts on each printer of a sync answer; the one
+  release of the printer connector.
 - [The wider profile catalog](2026-12-15-wider-profile-catalog-design.md): the printer model
-  in the sliced file's summary, as its change; the row for a model outside the catalog.
-- [Sentry](2026-12-15-sentry-design.md): the first report of a printer of a believed model
+  in the sliced file's summary, as its change; the two-nozzle models left out of the catalog;
+  the row for a model outside the catalog.
+- [Sentry](2026-12-15-sentry-design.md): the first report of a printer of a model not yet seen
   as one Sentry error grouped by model, under its name there; the line for an unknown field
   grouped by model and field.
-- [Editing a group's configuration](2026-12-15-editing-a-groups-configuration-design.md):
-  under option 3, the History entry and the confirmation's pair of buttons.
 
 ## Differences from the code as built
 
@@ -394,7 +356,9 @@ costs (the P1S and A1 are believed common, not counted).
 - Every model gets the upload at the file store's root and the same start; no storage card
   or start answer is read. The relay sends to any model and compares only the nozzle; the
   sliced file's summary names no model; every warning names a source's place. There is no
-  family table and no standing.
+  family table and no standing. A two-nozzle printer is paired and sent to like an H2S: the
+  relay reads its first external spool and current extruder, which may not feed the nozzle
+  that prints.
 - Printer delivery's guides name only the H2S and call Developer Mode's cost "not yet
-  known". This work replaces the backlog entry "Other Bambu Lab models", leaving one for
-  two-nozzle models under option 1.
+  known". This work replaces the backlog entry "Other Bambu Lab models" and adds the entry
+  [Two-nozzle printers](../plans/penguin-slicer-plan.md#known-future-work).
