@@ -90,6 +90,7 @@ SAMPLE_STL = PKG / "sample_part.stl"
 DEFAULT_TIMEOUT_S = 120
 STOP_GRACE_S = 5.0            # SIGTERM to SIGKILL
 TIMER = threading.Timer       # the timeout's timer; the fast suite replaces it
+CLOCK = time.monotonic        # run_process's clock for Orca's wall time; the fast suite replaces it
 MEMORY_SAMPLE_S = 0.25        # the memory watchdog's cadence (it waits on Orca's exit, not a sleep)
 MEMORY_STOP_REASON = "stopped at the memory ceiling"     # SliceError.reason of a watchdog stop
 ARCHIVE_SUFFIX = ".gcode.3mf"
@@ -404,6 +405,11 @@ class SliceError(Exception):
         self.remedy = None
         self.no_action = False
         self.orca_sentence = None       # Orca's own sentence, kept for the two failures about a gap
+        # How Orca ended, for the failed line beside orca_reason: its exit code, or the name of
+        # the signal it ended on; both None when Orca did not run.
+        returncode = run.returncode if run else None
+        self.exit_code = returncode if returncode is not None and returncode >= 0 else None
+        self.signal = _signal_name(-returncode) if returncode is not None and returncode < 0 else None
 
 
 class SliceCancelled(Exception):
@@ -476,6 +482,19 @@ class Stop:
             already = self.reason is not None
         if already:
             listener()
+
+
+class MemoryReading:
+    """The memory watchdog's last reading of Orca's process group, handed to the slice job
+    for its progress line: `last` is (resident kB, peak kB so far), or None before the first
+    reading and when no watchdog runs (no ceiling). Written by the watchdog's thread alone and
+    read without a lock: one attribute, replaced whole, so a reader sees a reading at most one
+    sample old."""
+
+    __slots__ = ("last",)
+
+    def __init__(self):
+        self.last = None
 
 
 @dataclass
@@ -792,8 +811,8 @@ def _progress_line(line, on_progress):
 
 
 def run_process(cmd, *, cwd, env, timeout_s, stop=None, on_progress=None, grace_s=None,
-                timer=None, progress_fifo=None, clock=time.monotonic, memory_ceiling_kb=None,
-                memory_reader=None, sample_s=None, user=None):
+                timer=None, progress_fifo=None, clock=None, memory_ceiling_kb=None,
+                memory_reader=None, sample_s=None, user=None, memory_reading=None):
     """Run Orca and wait for it and its whole process group to be gone. Returns OrcaExit.
 
     `stop` (a Stop) ends the run early; `timer(timeout_s, fn)` (threading.Timer by
@@ -810,8 +829,15 @@ def run_process(cmd, *, cwd, env, timeout_s, stop=None, on_progress=None, grace_
     (DYING_PROBE, read just before the SIGTERM) or, sent only SIGTERM, ended on another
     signal, the reason goes into `overtaken` instead. With `user` (an OrcaUser), Orca is
     started as that user (_as_user). Raises OSError when Orca cannot be started, as that
-    user too."""
+    user too.
+
+    Each of the watchdog's readings is also kept, as (resident kB, peak kB so far), in
+    `memory_reading` (a MemoryReading): by default the one `on_progress` carries as its
+    `memory`, which is how the pool's JobContext hands the slice job's own holder through the
+    callers to here, for its progress line. `clock` is CLOCK by default."""
     stop = stop or Stop()
+    clock = clock or CLOCK
+    memory_reading = memory_reading if memory_reading is not None else getattr(on_progress, "memory", None)
     on_progress = on_progress or (lambda stage, fraction, message: None)
     tail = collections.deque(maxlen=TAIL_LINES)
     streams = {}
@@ -833,6 +859,8 @@ def run_process(cmd, *, cwd, env, timeout_s, stop=None, on_progress=None, grace_
             return False
         peak = max(reading)                  # (resident, high-water)
         memory["peak_kb"] = max(memory["peak_kb"] or 0, peak)
+        if memory_reading is not None:
+            memory_reading.last = (reading[0], memory["peak_kb"])
         if peak > memory_ceiling_kb:
             stop.set("memory")
             return True
@@ -1203,6 +1231,9 @@ def orca_failure(run, output_dir, supports_on=None):
         message = (EMPTY_LAYERS_MESSAGE.format(instance=instance, low=low, high=high) if instance
                    else EMPTY_LAYERS_NO_INSTANCE_MESSAGE.format(low=low, high=high))
         error_code = "slice.empty_layers_with_supports" if supports_on else "slice.empty_layers"
+        # The debug log's warnings join Orca's reason for the log (orca_reason), as for its
+        # general failure below; the sentence and the detail stay as they are.
+        reason = "\n".join([reason] + orca_log_warnings(output_dir)).strip()
         error = SliceError(message, details, code, error_code=error_code, where=where, reason=reason, run=run)
         error.orca_sentence = _gap_sentence(empty)
         return error

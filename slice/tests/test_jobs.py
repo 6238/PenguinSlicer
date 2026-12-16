@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from helpers import CONTRACTS, ManualTicks
+from helpers import CONTRACTS, ManualTicks, ManualTimers, submit
 from penguin_slice import jobs, limits
 from penguin_slice.errors import error_report
 from penguin_slice.jobs import FINAL, STAGES, JobFailure, JobPool, QueueFull
@@ -1609,3 +1609,200 @@ class TestTheLogsNewLines:
         thread = pool.start_load_lines(lambda: 1)         # the closing is set: its wait returns at once
         thread.join(FAILSAFE_S)
         assert not thread.is_alive()
+
+
+def figures_pool(worker_of, **kwargs):
+    """(pool, logs, clock, timers) for the slice job's figures: the pool's progress timer is a
+    ManualTimers, fired only by the test, and its clock a FakeClock the worker moves. The
+    worker is made by `worker_of(clock, timers)`, so it can move the clock and fire the timer
+    from inside the slice job, which then runs on the calling thread."""
+    clock, timers = FakeClock(), ManualTimers()
+    pool, logs = make_pool(worker_of(clock, timers), clock=clock, progress_timer=timers, progress_s=5, **kwargs)
+    return pool, logs, clock, timers
+
+
+def progress_lines(logs):
+    return [entry for entry in logs if entry["event"] == "slice_job_progress"]
+
+
+def final_line(logs):
+    (line,) = [entry for entry in logs if entry["event"] == "slice_job" and entry["state"] in FINAL]
+    return line
+
+
+class TestProgressLines:
+    """`slice_job_progress` every PENGUIN_SLICE_SENTRY_PROGRESS_S while a slice job runs, and
+    `stage_s` on the final lines (docs/specs/2026-12-15-sentry-design-details.md, "Long work")."""
+
+    def test_a_slice_job_of_12_s_writes_progress_at_5_and_10_s_and_none_after_its_finish(self):
+        def worker_of(clock, timers):
+            def worker(job_id, payload, context):
+                context.progress("building_plate")
+                clock.now += 2
+                context.progress("slicing_mesh", 0.07)
+                clock.now += 3                                   # 5 s
+                timers.made[-1].fire()
+                clock.now += 5                                   # 10 s
+                timers.made[-1].fire()
+                clock.now += 2                                   # 12 s
+                return {"file": "x.gcode.3mf"}
+            return worker
+        pool, logs, _clock, timers = figures_pool(worker_of)
+        job = pool.submit(describe={"user_key": "user-a"})
+        assert progress_lines(logs) == [
+            {"event": "slice_job_progress", "job": job, "user_key": "user-a", "stage": "slicing_mesh",
+             "fraction": 0.07, "stage_s": {"building_plate": 2.0, "slicing_mesh": 3.0}, "elapsed_s": 5.0},
+            {"event": "slice_job_progress", "job": job, "user_key": "user-a", "stage": "slicing_mesh",
+             "fraction": 0.07, "stage_s": {"building_plate": 2.0, "slicing_mesh": 8.0}, "elapsed_s": 10.0}]
+        assert [timer.interval for timer in timers.made] == [5, 5, 5]
+        assert all(thread.daemon for thread in timers.made)       # Python's thread flag: never holds the exit
+        assert timers.made[-1].cancelled                        # the finish stops the next one
+        timers.made[-1].fire()                                  # and one that fires all the same writes nothing
+        assert len(progress_lines(logs)) == 2
+        assert logs[-1]["state"] == "done"                      # no progress line follows the finish line
+        assert logs[-1]["stage_s"] == {"building_plate": 2.0, "slicing_mesh": 10.0}
+
+    def test_a_slice_job_of_3_s_writes_none_and_its_finish_line_has_every_stages_time(self):
+        def worker_of(clock, timers):
+            def worker(job_id, payload, context):
+                context.progress("building_plate")
+                clock.now += 1
+                context.progress("slicing")
+                clock.now += 0.5
+                context.progress("slicing_mesh", 0.07)
+                clock.now += 1.5
+                return {"file": "x.gcode.3mf"}
+            return worker
+        pool, logs, _clock, timers = figures_pool(worker_of)
+        pool.submit()
+        assert progress_lines(logs) == []
+        assert len(timers.made) == 1 and timers.made[0].cancelled
+        assert final_line(logs)["stage_s"] == {"building_plate": 1.0, "slicing": 0.5, "slicing_mesh": 1.5}
+
+    def test_a_stage_reached_twice_adds_up(self):
+        def worker_of(clock, timers):
+            def worker(job_id, payload, context):
+                for stage, seconds in (("slicing_mesh", 1), ("generating_walls", 2), ("slicing_mesh", 3)):
+                    context.progress(stage)
+                    clock.now += seconds
+                return {"file": "x.gcode.3mf"}
+            return worker
+        pool, logs, _clock, _timers = figures_pool(worker_of)
+        pool.submit()
+        assert final_line(logs)["stage_s"] == {"slicing_mesh": 4.0, "generating_walls": 2.0}
+
+    def test_the_interval_is_the_setting_by_default(self, monkeypatch):
+        monkeypatch.setenv(limits.SENTRY_PROGRESS_ENV, "7")
+        timers = ManualTimers()
+        pool, _logs = make_pool(lambda *a: {"file": "x"}, progress_timer=timers)
+        pool.submit()
+        assert [timer.interval for timer in timers.made] == [7]
+        monkeypatch.delenv(limits.SENTRY_PROGRESS_ENV)
+        timers = ManualTimers()
+        pool, _logs = make_pool(lambda *a: {"file": "x"}, progress_timer=timers)
+        pool.submit()
+        assert [timer.interval for timer in timers.made] == [limits.DEFAULT_SENTRY_PROGRESS_S]
+
+    def test_a_queued_slice_job_has_no_progress_timer_and_a_cancel_while_waiting_has_no_stages(self):
+        timers = ManualTimers()
+        executor = HeldExecutor()
+        pool, logs = make_pool(executor=executor, progress_timer=timers, progress_s=5)
+        job = pool.submit()
+        assert timers.made == []
+        pool.cancel(job)
+        line = final_line(logs)
+        assert line["state"] == "cancelled" and line["stage_s"] == {} and "failed_stage" not in line
+
+
+class TestStageFiguresOnTheFinalLines:
+    def run(self, raising):
+        def worker_of(clock, timers):
+            def worker(job_id, payload, context):
+                context.progress("building_plate")
+                clock.now += 1
+                context.progress("slicing")
+                clock.now += 2
+                if raising is not None:
+                    raise raising
+                return {"file": "x.gcode.3mf"}
+            return worker
+        pool, logs, _clock, _timers = figures_pool(worker_of)
+        pool.submit()
+        return final_line(logs)
+
+    def test_a_failed_line_has_stage_s_and_the_stage_it_failed_in(self):
+        line = self.run(SliceError("The slicer could not slice this plate.", "exit code 156"))
+        assert line["state"] == "failed"
+        assert line["stage_s"] == {"building_plate": 1.0, "slicing": 2.0}
+        assert line["failed_stage"] == "slicing"
+
+    def test_a_cancelled_line_has_stage_s_and_no_failed_stage(self):
+        line = self.run(SliceCancelled("stopped"))
+        assert line["state"] == "cancelled" and line["stage_s"] == {"building_plate": 1.0, "slicing": 2.0}
+        assert "failed_stage" not in line
+
+    def test_a_done_line_has_stage_s_and_no_failed_stage(self):
+        line = self.run(None)
+        assert line["state"] == "done" and line["stage_s"] == {"building_plate": 1.0, "slicing": 2.0}
+        assert "failed_stage" not in line
+
+    def test_only_the_final_lines_carry_stage_s(self):
+        def worker_of(clock, timers):
+            return lambda job_id, payload, context: (context.progress("slicing"), {"file": "x"})[1]
+        pool, logs, _clock, _timers = figures_pool(worker_of)
+        pool.submit()
+        assert [("stage_s" in e) for e in logs if e["event"] == "slice_job"] == [False, False, True]
+
+    def test_shares_of_the_limits_on_a_final_line(self):
+        def worker_of(clock, timers):
+            return lambda *a: {"file": "x", "peak_rss_kb": 1536 * 1024, "orca_wall_s": 60.0}
+        pool, logs, _clock, _timers = figures_pool(worker_of)
+        pool.submit(describe={"memory_ceiling_mb": 2048, "time_limit_s": 240})
+        line = final_line(logs)
+        assert (line["memory_share"], line["time_share"]) == (0.75, 0.25)
+
+    def test_no_share_without_its_limit_or_its_figure(self):
+        def worker_of(clock, timers):
+            return lambda *a: {"file": "x", "orca_wall_s": 60.0}
+        pool, logs, _clock, _timers = figures_pool(worker_of)
+        pool.submit(describe={"memory_ceiling_mb": 2048})
+        line = final_line(logs)
+        assert "memory_share" not in line and "time_share" not in line
+
+    def test_exit_code_and_signal_come_from_the_failure(self):
+        exc = SliceError("The slicer crashed while slicing this plate.", "ended by signal 11",
+                         error_code="slice.orca_crashed")
+        exc.signal, exc.exit_code = "SIGSEGV", None
+        line = self.run(exc)
+        assert line["signal"] == "SIGSEGV" and "exit_code" not in line
+        exc = SliceError("The slicer could not slice this plate.", "exit code 156")
+        exc.exit_code, exc.signal = 156, None
+        line = self.run(exc)
+        assert line["exit_code"] == 156 and "signal" not in line
+
+
+class TestTheStartLinesFigures:
+    """The `queued` line's start figures, from the plate configuration's description
+    (plate_configuration.describe) as the HTTP interface's submit gives it."""
+
+    def test_the_start_line_carries_its_figures(self, tmp_path):
+        from test_web import BOX, HeldExecutor as WebHeld, app_with, plate_configuration
+        client, _pool, logs = app_with(tmp_path / "work", executor=WebHeld())
+        configuration = plate_configuration(overrides={"enable_support": "1"})
+        assert submit(client, configuration).status_code == 202
+        (queued,) = [line for line in logs if line.get("event") == "slice_job" and line["state"] == "queued"]
+        assert queued["parts_bytes"] == len(BOX)
+        assert queued["plate_bytes"] == len(json.dumps(configuration).encode())
+        assert queued["printer_profile"] == "Bambu Lab H2S 0.6 nozzle"      # the default printer profile's name
+        assert queued["nozzle_flow"] == "high_flow"
+        assert (queued["override_count"], queued["supports"]) == (1, True)
+
+    def test_a_plate_with_no_overrides(self, tmp_path):
+        from test_web import HeldExecutor as WebHeld, app_with, plate_configuration
+        client, _pool, logs = app_with(tmp_path / "work", executor=WebHeld())
+        assert submit(client, plate_configuration(overrides={"enable_support": "0"})).status_code == 202
+        (queued,) = [line for line in logs if line.get("event") == "slice_job" and line["state"] == "queued"]
+        assert (queued["override_count"], queued["supports"]) == (1, False)
+        assert submit(client, plate_configuration()).status_code == 202
+        queued = [line for line in logs if line.get("event") == "slice_job" and line["state"] == "queued"][-1]
+        assert queued["override_count"] == 0
