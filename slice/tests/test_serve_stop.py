@@ -511,3 +511,63 @@ def test_the_output_is_json_lines_only_with_no_access_lines(tmp_path, monkeypatc
     message = next(line for line in log.lines if line["event"] == "http_server_message")
     assert message["level"] == "error" and message["message"].startswith("Error on request:\nTraceback")
     assert len(message["message"]) == cli.HTTP_SERVER_MESSAGE_CHARS
+
+
+# -- The Sentry sender's one flush at the stop (the plan's unit C1) --------------------------
+
+def test_one_flush_of_at_most_a_second_follows_the_stopped_line(tmp_path, monkeypatch):
+    from penguin_slice import sentry
+    order, real_write = [], LogWatch.write
+
+    def write(self, text):
+        order.extend(json.loads(line)["event"] for line in text.splitlines() if line.startswith("{"))
+        return real_write(self, text)
+    monkeypatch.setattr(LogWatch, "write", write)
+    monkeypatch.setattr(sentry, "flush", lambda seconds: order.append(("flush", seconds)))
+
+    def drive(client, log, returned):
+        log.wait_for(event("slice_service_started"))
+        os.kill(os.getpid(), signal.SIGTERM)
+    code, _log, failure = serve_with(tmp_path, monkeypatch, drive)
+    assert failure is None, failure
+    assert code == 0
+    flushes = [entry for entry in order if isinstance(entry, tuple)]
+    assert flushes == [("flush", sentry.SENTRY_FLUSH_S)] and sentry.SENTRY_FLUSH_S == 1.0
+    assert order[order.index(flushes[0]) - 1] == "slice_service_stopped"      # straight after the stopped line
+    record = json.loads((tmp_path / "work" / "sentry" / "running.json").read_text())
+    assert record["stopped_at"] is not None              # the record of running says it stopped
+
+
+def test_a_second_stop_while_waiting_for_the_lines_to_be_gathered_flushes_once_more(tmp_path, monkeypatch):
+    from penguin_slice import sentry
+    BoundTimer.reset()
+    monkeypatch.setattr(cli, "TIMER", BoundTimer)               # the gathering's bound never passes
+    flushes = []
+    monkeypatch.setattr(sentry, "flush", flushes.append)
+
+    def drive(client, log, returned):
+        os.kill(os.getpid(), signal.SIGTERM)
+        log.wait_for(event("slice_service_stopped", how="drained"))
+        assert BoundTimer.any_started.wait(FAILSAFE_S)          # waiting for its lines
+        os.kill(os.getpid(), signal.SIGTERM)
+    code, log, failure = serve_with(tmp_path, monkeypatch, drive)
+    assert failure is None, failure
+    assert code == 0 and log.lines[-1]["how"] == "second_stop"
+    assert flushes == [sentry.SENTRY_FLUSH_S] * 2               # after each stopped line
+
+
+def test_with_the_stops_own_bound_the_flush_is_taken_out_of_the_end_of_the_stop(monkeypatch):
+    # STOP_END_S (8 s) holds the wait for Orca, the answers and the flush together: the
+    # shutdown is given 7 s, the answers what is left less the flush's second, the flush the rest.
+    from test_cli import FakePool, _stopped_queue
+    readings = iter([100.0, 101.0, 106.5])
+    monkeypatch.setattr(cli, "MONOTONIC", lambda: next(readings))
+    monkeypatch.setattr(cli, "TIMER", PassedBoundTimer)
+    within, given, flushed, logs = [], [], [], []
+    real_within = cli._within
+    monkeypatch.setattr(cli, "_within", lambda action, seconds: within.append(seconds) or real_within(action, seconds))
+    cli.run_until_stopped(FakePool(), _stopped_queue(), logs.append, before_stopped=given.append, stop_bound_s=20,
+                          flush=flushed.append)
+    assert within == [cli.STOP_END_S - 1] == [7]
+    assert given == [6.0] and flushed == [1.0]
+    assert logs[-1]["event"] == "slice_service_stopped"

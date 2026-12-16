@@ -560,7 +560,7 @@ class TestRunUntilStopped:
         # test says: the stopped line is written all the same, the answers given what is left.
         assert (cli.STOP_END_S, cli.STOP_ANSWERS_S) == (8, 10)
         monkeypatch.setattr(cli, "TIMER", PassedBoundTimer)
-        moments = iter([100.0, 103.0])               # the end's start, then after the shutdown
+        moments = iter([100.0, 103.0, 103.0])        # the end's start, after the shutdown, after the answers
         monkeypatch.setattr(cli, "MONOTONIC", lambda: next(moments))
         monkeypatch.setattr(cli, "STOP_END_S", 0)    # the wait for the shutdown ends at once
         pool, events, logs, outcome, given = FakePool(files=["j1"]), queue.SimpleQueue(), [], [], []
@@ -583,11 +583,12 @@ class TestRunUntilStopped:
 
     def test_with_the_bound_the_answers_get_what_is_left_of_the_end_at_most_their_own_figure(
             self, monkeypatch):
+        # What is left of STOP_END_S less the Sentry sender's flush (sentry.SENTRY_FLUSH_S, 1 s).
         monkeypatch.setattr(cli, "TIMER", PassedBoundTimer)
-        for moments, left in (([100.0, 103.0], 5.0), ([100.0, 100.0], 8)):
+        for moments, left in (([100.0, 103.0, 107.0], 4.0), ([100.0, 100.0, 100.0], 7)):
             readings = iter(moments)
             monkeypatch.setattr(cli, "MONOTONIC", lambda: next(readings))
-            monkeypatch.setattr(cli, "STOP_ANSWERS_S", 10 if left == 5.0 else 7)
+            monkeypatch.setattr(cli, "STOP_ANSWERS_S", 10 if left == 4.0 else 6)
             given = []
             run_until_stopped(FakePool(), _stopped_queue(), [].append,
                               before_stopped=given.append, stop_bound_s=20)
