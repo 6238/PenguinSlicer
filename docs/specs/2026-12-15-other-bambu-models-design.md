@@ -278,7 +278,7 @@ calibration runs ([what is kept where](2026-12-15-several-printers-design.md#wha
 the printer connector's note of a believed model's answer to the model question is one of
 them. The printer connector's entries for a believed model are never at a level Sentry takes.
 The Sentry error names the model, its family, the printer's id and the name the Onshape group
-gave it; never any part of a serial number, an IP address or anything the printer sent.
+gave it; never a whole serial number, an IP address or a message the printer sent.
 
 ## Older pages and the printer connector
 
@@ -330,8 +330,7 @@ Only Mode with Developer Mode on, so a model needing signed commands even there 
 
 ## What the owner must do
 
-Nothing beyond approving this design: no choice is left here. The one owner's choice left in
-the six designs is [Sentry's](2026-12-15-sentry-design.md#the-owners-choice-one-sentry-project-or-two).
+Nothing beyond approving this design: no choice is left here, nor in the other five designs.
 For a calibration run sooner, the owner can ask someone with a P1S or A1 to add it.
 
 ## What this design needs from the others

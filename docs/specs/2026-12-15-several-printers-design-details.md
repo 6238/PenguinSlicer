@@ -605,8 +605,8 @@ collected.
 **The printer object** keeps `serial_end`, read from the printer record, and loses `address`
 and the address parts of `followed`, `outage.computer` and `connection_change`; the wizard's
 troubleshooting sentences that showed an address are reworded without one, each passing
-`check_user_words.py`. `address_source` stays. `serial_end` never goes to Sentry (its fixed
-field lists leave it out).
+`check_user_words.py`. `address_source` stays. `serial_end` may go to Sentry (its field lists
+hold it, form S); a whole serial number and an address never do.
 
 **The front server's log** withholds every field named `access_code` or `serial`, at any depth,
 but a result word (`relaying.RESULT_WORDS` gains `already_added`, `not_accepting`, `not_added`, `removed`),

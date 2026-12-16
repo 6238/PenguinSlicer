@@ -67,8 +67,8 @@ The evidence is in five briefs, each item there with its file and heading:
   run before Tue 2026-12-15. The owner's direction of that day is to move errors to
   Sentry.
 - **What PenguinSlicer offers to every Onshape group is a list kept as a file in the
-  repository, the offered list;** each Onshape group's users choose from it. One owner's
-  choice is left in the six specs, in the Sentry spec ([The specs](#the-specs)).
+  repository, the offered list;** each Onshape group's users choose from it. No owner's
+  choice is left in the six specs ([The specs](#the-specs)).
 
 ## What holds for every design
 
@@ -344,12 +344,10 @@ each pattern with its file.
 
 The patterns to take over, each built and seen working on the mirror:
 
-- **One place, on Sentry's free plan.** One Sentry project for the server side, the
-  deploy commands and the GitHub workflows, and one for the pages. The address a project
-  sends to (its DSN) is a plain setting in the repository; the one secret is the token an
-  agent uses to configure and read Sentry. The spec puts one project against two to the
-  owner and recommends one, with the address kept out of the repository. A release is named
-  by its commit.
+- **One place, on Sentry's free plan.** On the mirror, one Sentry project for the server
+  side and one for the pages, the address a project sends to (its DSN) a plain setting; the
+  one secret is the token an agent uses to configure and read Sentry. A release is named by
+  its commit.
 - **Errors by kind.** Every failure has a kind from a fixed list, a title that says what
   happened and to what, so that the mail alone tells, and a subject that is never an
   error's own text. PenguinSlicer's error report already carries a stable code for each
@@ -373,13 +371,20 @@ The patterns to take over, each built and seen working on the mirror:
   what differs, and ones that read the month's use, the recent errors and the recent runs.
 
 The mirror's newer conventions are taken over too: slow API and HTTP requests are
-recorded, and the progress of long-running work is kept, slicing included. Two parts the
-mirror has no counterpart for are decided. The printer connector, which runs on a user's
-own computer, sends its lines through the relay, as its telemetry does, and never talks to
-Sentry itself. Part names and printer serial numbers are withheld from Sentry from the
-start; a user's name and a document's name may be sent, and everything may still go to R2
-for calibration runs, where deletion is under control. These are the owner's,
-Tue 2026-12-15.
+recorded, and the progress of long-running work is kept, slicing first. The parts the
+mirror has no counterpart for are decided by the owner (Tue 2026-12-15 and
+Wed 2026-12-16):
+
+- **Two senders, one Sentry project, its address kept out of the page and the repository.**
+  The front server sends for itself, the relay, the page and the printer connector; the
+  page and the printer connector, which runs on a user's own computer, never talk to Sentry.
+  The slice service sends for itself, so a slice's failures, Orca's reason and its progress
+  reach Sentry from where they happen. Nothing is reported twice.
+- **What never goes to Sentry:** the inside of a user's documents (part names, geometry,
+  the contents of files), secrets, whole printer serial numbers and IP addresses. Everything
+  else an error carries may go, error free text, user names, document names and the last
+  four characters of a serial number among it; free text can occasionally quote a part
+  name. Everything may still go to R2 for calibration runs, where deletion is under control.
 
 Settled in the spec, because the mirror has no such part:
 
@@ -391,9 +396,9 @@ Settled in the spec, because the mirror has no such part:
   reports (errors, slicing, the panel, sends). Keeping fewer printer messages as each
   printer's behaviour becomes known is the backlog entry
   [Keeping fewer printer messages](penguin-slicer-plan.md#known-future-work).
-- **How the withholding is done.** The mirror sends request paths and query strings
+- **How the never list is held.** The mirror sends request paths and query strings
   because its addresses hold nothing personal. PenguinSlicer's lines hold part names and
-  printer serial numbers.
+  printer serial numbers, so each sender copies only the fields of a fixed list.
 - **Fitting the shared allowance.** PenguinSlicer uses the owner's one Sentry
   organisation, which the mirror uses too (the owner, Tue 2026-12-15): Sentry's free plan
   gives one organisation, and the organisation is a setting, so a move to another later
@@ -546,9 +551,8 @@ are corrected with the first spec's pull request.
 
 One spec for each of the six designs, in `docs/specs/`, each with a details document beside
 it, and each written, reviewed and approved alone; their changes to the printer connector
-are released together, as the several printers spec says. One owner's choice is left in the
-six, in the Sentry spec (one Sentry project or two); the other five leave none. The list is in
-no order:
+are released together, as the several printers spec says. No owner's choice is left in the
+six. The list is in no order:
 
 - [Several printers](../specs/2026-12-15-several-printers-design.md): printer connectors
   named and several for an Onshape group, printers added, changed and chosen on the page, each with

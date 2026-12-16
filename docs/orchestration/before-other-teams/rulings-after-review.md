@@ -131,14 +131,21 @@ to reach 300.
     printer connector ship together; S's section on the upgrade owns it and says what the
     relay does with a printer connector of before; O and Y link to it. The top document
     says so. (M10)
-11. **What may go to Sentry.** Never: a part's name, any part of a printer's serial number
-    (its last four characters included), a printer's address, an access code, free text of an error (an exception's message,
-    Orca's sentences, a failed step's output). Allowed, as the owner allowed a user's name
-    and a document's name: the names a group gives its printers, printer connectors,
-    filaments and profiles. Y's fixed list of fields names each allowed field; its
-    planted-value test plants a part name and a serial number in every other field. A
-    deploy step that fails sends its name and exit code, not its output. (M12, Y's review
-    M3)
+11. **What may go to Sentry, and who sends it** (the owner, Wed 2026-12-16). A short never
+    list: the inside of a user's documents (part and instance names, geometry, the contents
+    of uploaded parts and sliced files), secrets (access codes, pairing codes, tokens,
+    cookies, keys), whole printer serial numbers and IP addresses. Everything else an error
+    or a line carries may go: error free text (Orca's reason and warnings, the printer's
+    fault text, an exception's message and traceback), ids, user names and document names,
+    the names an Onshape group gives its printers, printer connectors and profiles, and the
+    last four characters of a printer's serial number. Free text can occasionally quote a
+    part name, and it is sent: the one known limit. Two senders, one Sentry project: the
+    front server sends for itself, the relay, the page and the printer connector (the page
+    and the printer connector never talk to Sentry); the slice service sends for itself; the
+    deploy command sends its own deploy's lines. The component where a thing happens reports
+    it, and nothing is reported twice. Y holds the never list by field in each sender and by
+    a planted-values test in each. A deploy step that fails sends its name and exit code,
+    not its output. (M12, Y's review M3)
 12. **What rests where, said plainly in S.** A printer's serial number, address and
     access code rest in its printer connector's settings file. The state bucket and the
     relay's records hold none of them whole: of the serial number, its last four characters
@@ -278,10 +285,9 @@ to reach 300.
 Each as its own section: what it is, what the code does today with figures, each option
 with its cost and what a user sees, a recommendation, what is not known.
 
-- **Y:** **one Sentry project with the front server the only sender, against two projects
-  with the page sending for itself as on the statbotics mirror,** with what each loses
-  (Y's review M4). The one choice left in the six specs.
-- **S, E, C, G, O:** none left. Decided by the owner on Wed 2026-12-16: the plate's printer is
+- **S, E, C, G, O, Y:** none left. Y's was decided by the owner on Wed 2026-12-16: one
+  Sentry project, the slice service sending for itself and the front server for everything
+  else (ruling 11). The others' were decided by the owner the same day: the plate's printer is
   also chosen on the Layout step's line of figures; no limit on who sends to a printer at a
   home; Put back in the History; process profiles follow the printer; a filament with no High
   Flow form offered with its standard values; filament changes stored in the profile; one

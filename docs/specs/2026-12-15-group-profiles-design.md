@@ -298,7 +298,7 @@ to that Onshape group read or change them. Unsaved changes stay on the plate in 
 the slice service holds a plate's built filament settings only for its slice job. Each slice
 job's line in the log names its filament and profile by identifier and name, so a rename does
 not split the report of sends. Sentry may receive a filament's and a profile's name, as it may
-a user's name; never a part's name or a serial number.
+a user's name; never a part's name or a whole serial number.
 
 ## Older pages and deploys
 
@@ -343,8 +343,7 @@ their hotend is not known; the ceiling binds first.
 
 ## What the owner must do
 
-Nothing beyond approving this design: no choice is left here. The one owner's choice left in
-the six designs is [Sentry's](2026-12-15-sentry-design.md#the-owners-choice-one-sentry-project-or-two).
+Nothing beyond approving this design: no choice is left here, nor in the other five designs.
 
 ## What this design needs from the others
 

@@ -323,7 +323,7 @@ places or in neither, the true result on the page, and no start after a removal.
 | The state bucket | Id, name, printer connector, the last four characters of its serial number, the model and nozzle last reported, who added it and when, last ending, print stop, when last connected, who last changed its IP address from the page and when. No whole serial number, IP address or access code |
 | The relay's memory | The printer's state, model, nozzle and the last four characters of its serial number. A typed serial number, IP address or access code only while an addition or change passes through to the printer connector |
 | The log bucket in R2 | The printer's own messages whole, and the printer connector's lines about reaching a printer, which name the IP address tried: whole serial numbers and IP addresses, beside the printer's id. No access code: the printer connector replaces it first. Never printed to the service's own log at Railway |
-| Sentry | The printer's id and the names the Onshape group gave, which nothing checks. Never any part of a serial number, an IP address or an access code |
+| Sentry | The printer's id, the last four characters of its serial number, the names the Onshape group gave, which nothing checks, and the printer's fault text. Never a whole serial number, an IP address or an access code |
 | The page | The last four characters of each printer's serial number, in the printers' screen and the printer details. The typed values, in the tab's memory until the printer is added; never in storage, a report or a line. Never an IP address otherwise |
 
 **The log bucket is the one place on the server where a whole serial number or IP address
@@ -380,8 +380,8 @@ that computer and printer are on. No choice is left here.
 history entries. [The catalog](2026-12-15-wider-profile-catalog-design.md): the printer profile
 a model and nozzle select, its plate's size, the printer profiles for download, the rule that
 fills a profile's form. [Other models](2026-12-15-other-bambu-models-design.md): supported, its
-rows' words, its printer connector changes. [Sentry](2026-12-15-sentry-design.md): no part of
-a serial number, request body or frame variable of the routes that add or change a printer.
+rows' words, its printer connector changes. [Sentry](2026-12-15-sentry-design.md): nothing of
+the never list from the routes that add or change a printer, nor their exception messages.
 
 ## Differences from the code as built
 
