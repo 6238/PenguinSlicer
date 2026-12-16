@@ -3053,6 +3053,12 @@ holds how the relay checks and counts them. The token names the connector id and
 - `POST /printer/connector/telemetry`, with the token or without it, is connector telemetry
   ([Connector telemetry and the words in phase 5](#connector-telemetry-and-the-words-in-phase-5)).
 - A sync's `job_progress.stage` that is not a string is ignored like an unknown stage.
+- The start gate divides the connector's stages and is passed once: `waiting_for_printer`,
+  `waiting_for_earlier_print`, `downloading` and `uploading` are taken only before the gate's
+  yes, `starting` and `start_not_shown` only from it on (`Delivery.connector_progress`). A
+  sync whose progress the connector's main loop copied before its job thread asked the gate
+  can reach the relay after the yes, and the connector says `starting` just before it asks;
+  either would otherwise take a delivery job's stage back from Starting to Sending.
 - A body over 65,536 bytes is `413` with `delivery.request_too_large` before anything else
   is looked at; an unknown path is `404 {"error": "not found"}`; an exception that
   escapes is the relay's own `500` with an error report.

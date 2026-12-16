@@ -382,6 +382,13 @@ class Delivery:
         stage = progress.get('stage')
         if not isinstance(stage, str) or stage not in CONNECTOR_STAGES or self.stage in FOLLOWING:
             return
+        # The start gate divides the connector's stages, and is passed once: a stage before it
+        # is taken only before it, `starting` and `start_not_shown` only from it on. A sync
+        # whose progress was copied before the connector asked the gate may be taken after
+        # the gate's yes (the two requests race), and the connector says `starting` just
+        # before it asks; neither may take the stage back to Sending.
+        if (stage in STARTING) != self.gate_passed:
+            return
         extras = {}
         sent, total = _number(progress.get('bytes_sent')), _number(progress.get('bytes_total'))
         fraction = None

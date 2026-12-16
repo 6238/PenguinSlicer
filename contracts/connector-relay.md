@@ -177,7 +177,10 @@ cut: `gcode_state`, `stg_cur`, `mc_print_stage`, `mc_print_sub_stage`, `print_er
 carry `bytes_sent` and `bytes_total` once bytes have moved (`downloading` is first sent
 without them), `starting` carries `start_sent: true` once the start
 command went, and `start_not_shown` carries `start_sent` and `waited_s`. A stage the relay
-does not know, or one that is not a string, is ignored.
+does not know, or one that is not a string, is ignored. So is a stage on the wrong side of
+the start gate, which is passed once: the four stages before it are taken only before the
+gate's yes, `starting` and `start_not_shown` only from it on, since a sync may be built
+before the connector asks the gate and reach the relay after the yes.
 
 The relay keeps of the snapshot only the fields above (but `whole`, `job_progress`, `hold`
 and the printer's report), each text without its control, format and direction characters
