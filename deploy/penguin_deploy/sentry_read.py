@@ -19,10 +19,9 @@ in Pacific time with its weekday and date.
                                error and line of each sender and the release's first summary
                                line read back, for up to `READ_BACK_S`
 
-A log line's kind is read from the attributes only it carries (the contract's kinds name no
-attribute for the kind itself): a repeat line has `fingerprint`, a summary `p50_s`, a slow line
-`direction`, a run line `work` and `event`, a failure a user could act on is a warning with a
-`code`.
+A log line's kind is read from its `kind` attribute, which every sender's log line carries
+(contracts/sentry-events.md, "Common attributes and tags"); a repeat line's `fingerprint` is
+the fault's fingerprint, its parts joined by `|`.
 """
 
 import json
@@ -149,8 +148,8 @@ class Reader:
     # sentry-recent
 
     def last_deploy(self):
-        rows = self.logs(14 * 24 * 60, "work:deploy event:finish outcome:ok", ["timestamp"],
-                         per_page=1)
+        rows = self.logs(14 * 24 * 60, "kind:run work:deploy event:finish outcome:ok",
+                         ["timestamp"], per_page=1)
         return moment(rows[0]["timestamp"]) if rows else None
 
     def recent(self, minutes, now):
@@ -199,7 +198,7 @@ class Reader:
     # sentry-repeating
 
     def repeating(self, hours):
-        rows = self.logs(hours * 60, "has:fingerprint", [
+        rows = self.logs(hours * 60, "kind:repeat", [
             "timestamp", "component", "fingerprint", num("count"), "first_sent"])
         faults = {}
         for row in rows:
@@ -240,8 +239,9 @@ class Reader:
             if work == "slice_job":
                 fields += ["group", num("time_share"), num("memory_share"), "error_code",
                            "orca_reason"]
-            ends = self.logs(minutes, f"work:{work} event:finish", fields)
-            starts = self.logs(minutes, f"work:{work} event:start", ["timestamp", "run"])
+            ends = self.logs(minutes, f"kind:run work:{work} event:finish", fields)
+            starts = self.logs(minutes, f"kind:run work:{work} event:start",
+                               ["timestamp", "run"])
             if work == "slice_job":
                 slice_rows = ends
             count = {o: sum(1 for r in ends if r["outcome"] == o) for o in OUTCOMES}
@@ -278,7 +278,7 @@ class Reader:
 
     def requests(self, hours):
         minutes = hours * 60
-        rows = self.logs(minutes, "has:p50_s", ["type", num("count"), num("max_s"),
+        rows = self.logs(minutes, "kind:summary", ["type", num("count"), num("max_s"),
                                                 num("status_5xx"), num("status_4xx")]
                          + [num(b) for b in BUCKETS], per_page=PAGE)
         totals = {}
@@ -298,7 +298,7 @@ class Reader:
             self.say(f"{name:<16} {t['n']:>9,} {percentile(t['buckets'], 0.5, t['max']):>7.2f}s "
                      f"{percentile(t['buckets'], 0.9, t['max']):>7.2f}s {t['max']:>7.2f}s "
                      f"{share(t['5xx'], t['n']):>6} {share(t['4xx'], t['n']):>6}")
-        slow = self.logs(minutes, "has:direction", [
+        slow = self.logs(minutes, "kind:slow", [
             "timestamp", "type", "route", "method", num("status"), num("duration_s")],
             sort=f"-{num('duration_s')}", per_page=SLOWEST)
         self.say(f"the slowest requests (at most {SLOWEST}): " + ("none" if not slow else ""))
@@ -312,7 +312,7 @@ class Reader:
     # failures
 
     def failures(self, hours):
-        rows = self.logs(hours * 60, "severity:warn has:code",
+        rows = self.logs(hours * 60, "kind:user_failure",
                          ["timestamp", "component", "code", "user_key"])
         groups = {}
         for row in rows:
@@ -396,7 +396,7 @@ class Reader:
         # was sent from the background round, after the walk's requests were answered.
         release = getattr(self, "_release", None)
         if release and "request_summary" not in found:
-            rows = self.logs(60, f"has:p50_s release:{release}", ["timestamp", "type"],
+            rows = self.logs(60, f"kind:summary release:{release}", ["timestamp", "type"],
                              sort="timestamp", per_page=1)
             if rows:
                 found["request_summary"] = json.dumps(rows[0])

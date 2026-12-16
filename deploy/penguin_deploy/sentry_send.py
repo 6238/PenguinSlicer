@@ -206,7 +206,7 @@ class DeployRun:
     def _line(self, event, body, **figures):
         self._last_line = self._clock()
         self.sender.line(body, code_or_event=RUN, subject="deploy", attributes={
-            "event": event, "run": self.run_id, "work": "deploy", **figures})
+            "kind": "run", "event": event, "run": self.run_id, "work": "deploy", **figures})
 
     def start(self, services, commits):
         self.started = self._clock()

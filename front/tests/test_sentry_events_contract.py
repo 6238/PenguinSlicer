@@ -57,6 +57,7 @@ def test_the_kinds_the_builders_send_are_every_kind_the_contract_gives_the_front
     sent = {"error"} if sentry_sent else set()
     sent |= {line["attributes"]["kind"] for line in sentry_lines}
     assert sent == set(EXAMPLE["senders"]["front"]["kinds"])
+    assert EXAMPLE["line_only"] == ["kind"]           # every log line names its kind
     for line in sentry_lines:
         assert line["attributes"]["kind"] in sentry.KINDS
         if line["attributes"]["kind"] == "early_warning":

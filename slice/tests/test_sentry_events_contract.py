@@ -49,7 +49,8 @@ def test_every_name_a_routed_line_or_error_carries_is_the_contracts(tmp_path, se
     assert produced == set(sentry.KINDS)
     allowed_common = set(EXAMPLE["common"])
     for line in sentry_lines:
-        names = set(EXAMPLE["kinds"][line["kind"]]) | allowed_common
+        assert line["attributes"]["kind"] == line["kind"]        # every log line names its kind
+        names = set(EXAMPLE["kinds"][line["kind"]]) | allowed_common | set(EXAMPLE["line_only"])
         if line["kind"] == "run":
             names |= set(EXAMPLE["run_figures"]["slice_job"])
         if line["kind"] == "error":              # an error held, sent as a line

@@ -60,7 +60,7 @@ def test_usage_while_sentry_answers_400_fails_plainly():
 def test_recent_marks_new_reopened_and_reopened_after_deploy_first():
     fake = FakeSentry(project=True)
     fake.plant_line("Deploy finished ok", {"work": "deploy", "event": "finish",
-                                           "outcome": "ok"}, ago=1800)
+                                           "outcome": "ok"}, ago=1800, kind="run")
     fake.plant_issue("Old fault back after the fix", {}, first_ago=86400 * 3, last_ago=600)
     fake.plant_issue("A new fault", {}, first_ago=900, last_ago=900, substatus="new")
     fake.plant_issue("A regressed fault", {}, first_ago=86400 * 9, last_ago=3000,
@@ -116,9 +116,12 @@ def test_repeating_sums_the_repeats_by_fault_and_finds_its_issue():
         fake.plant_line("repeat", {"component": "front",
                                    "fingerprint": "front|log_bucket_unwritable|log_file",
                                    "count": count, "first_sent": "2026-12-16T17:00:00Z"},
-                        ago=ago)
+                        ago=ago, kind="repeat")
     fake.plant_line("repeat", {"component": "slice", "fingerprint": "slice|KeyError|web.py|x|y",
-                               "count": 1, "first_sent": None}, ago=900)
+                               "count": 1, "first_sent": None}, ago=900, kind="repeat")
+    # A held error sent as a line carries a fingerprint of its own: it is no repeat.
+    fake.plant_line("held", {"component": "slice", "fingerprint": "slice|x", "held": True},
+                    ago=800, kind="error")
     status, text = command(["sentry-repeating", "--hours", "24"], fake)
     lines = text.splitlines()
     assert status == 0
@@ -140,11 +143,12 @@ def test_runs_count_each_work_its_open_runs_the_near_limit_slice_jobs_and_failur
                                    "memory_share": 0.2, "group": "g1" if run == "b" else None,
                                    "error_code": "slice.orca_failed" if run == "b" else None,
                                    "orca_reason": "Nothing to print\nmore" if run == "b"
-                                   else None}, ago=600)
+                                   else None}, ago=600, kind="run")
     for run in ("a", "b", "c", "d"):
-        fake.plant_line("start", {"work": "slice_job", "event": "start", "run": run}, ago=700)
+        fake.plant_line("start", {"work": "slice_job", "event": "start", "run": run}, ago=700,
+                        kind="run")
     fake.plant_line("finish", {"work": "deploy", "event": "finish", "run": "r1",
-                               "outcome": "ok", "duration_s": 300.0}, ago=500)
+                               "outcome": "ok", "duration_s": 300.0}, ago=500, kind="run")
     status, text = command(["runs", "--hours", "24"], fake)
     lines = text.splitlines()
     assert status == 0
@@ -162,11 +166,12 @@ def test_requests_by_type_from_the_summaries_then_the_slowest():
                "b_30": 0, "b_inf": 1}
     for ago in (900, 600):
         fake.plant_line("summary", {"type": "page", "count": 10, "p50_s": 0.1, "max_s": 42.0,
-                                    "status_5xx": 1, "status_4xx": 2, **buckets}, ago=ago)
+                                    "status_5xx": 1, "status_4xx": 2, **buckets}, ago=ago,
+                        kind="summary")
     for seconds in (3.0, 9.5):
         fake.plant_line("slow", {"direction": "in", "type": "page", "route": "/api/slices",
                                  "method": "POST", "status": 200, "duration_s": seconds},
-                        ago=300)
+                        ago=300, kind="slow")
     status, text = command(["requests", "--hours", "1"], fake)
     lines = text.splitlines()
     assert status == 0
@@ -194,10 +199,16 @@ def test_failures_group_by_component_and_code_with_users():
     fake = FakeSentry(project=True)
     for user, ago in (("u1", 900), ("u2", 600), ("u1", 300)):
         fake.plant_line("user failure", {"component": "slice", "code": "slice.part_too_large",
-                                         "user_key": user}, ago=ago, level="warn")
-    fake.plant_line("routine", {"component": "slice", "code": "slice.not_ready"}, ago=300)
+                                         "user_key": user}, ago=ago, level="warn",
+                        kind="user_failure")
+    fake.plant_line("routine", {"component": "slice", "code": "slice.not_ready"}, ago=300,
+                    kind="routine")
     fake.plant_line("page failure", {"component": "page", "code": "wizard.part_not_drawable"},
-                    ago=200, level="warn")
+                    ago=200, level="warn", kind="user_failure")
+    # An error held past the day's share, sent as a warning line with its code: no failure a
+    # user could act on.
+    fake.plant_line("held", {"component": "slice", "code": "slice.orca_crashed", "held": True},
+                    ago=250, level="warn", kind="error")
     status, text = command(["failures", "--hours", "1"], fake)
     assert status == 0 and text.splitlines() == [
         "slice  slice.part_too_large: 3, 2 users, first Wed 12-16 11:45 PT, last Wed 12-16 "
@@ -231,7 +242,8 @@ def services_sent(fake, *, planted=""):
         fake.plant_line(f"Test line from the {component} {MARK}", {"component": component,
                                                                   "release": FRONT_RELEASE},
                         ago=0)
-    fake.plant_line("summary", {"type": "page", "p50_s": 0.1, "release": FRONT_RELEASE}, ago=0)
+    fake.plant_line("summary", {"type": "page", "p50_s": 0.1, "release": FRONT_RELEASE}, ago=0,
+                    kind="summary")
 
 
 def test_sentry_test_sends_the_deploys_own_and_reads_back_every_senders_on_the_clock():

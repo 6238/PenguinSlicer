@@ -111,14 +111,15 @@ KINDS = {
                         "connector_name", "model", "field", "held", "count", "since",
                         "reason", "what", "step", "calls_left", "reduced", "codes",
                         "exit_code", "signal", "step_name", "setting", "previous_process",
-                        "jobs", "orca_reason", "failed_stage", "thread")),
+                        "jobs", "orca_reason", "failed_stage", "thread", "limit_s",
+                        "stale_boot", "stale_version", "refreshed_at", "seen_at", "marked")),
     "user_failure": ("warning", ("code", "error_kind", "detail", "error_detail", "route",
                                  "method", "status", "job", "what", "step", "printer",
                                  "printer_name")),
     "slice_accepted": ("info", ("job", "profile_name", "profiles_matching", "override_count",
                                 "plate_id", "submission_id")),
     "container": ("info", ("boot", "process", "memory_limit_mb", "cpus", "stood_down", "cut",
-                           "how")),
+                           "how", "work", "since", "limit_s")),
     "printer_event": ("info", ("printer", "printer_name", "connector", "connector_name",
                                "delivery", "state", "since")),
     "connector": ("warning", ("event", "level", "doing", "exception_class", "frames",
@@ -132,7 +133,8 @@ KINDS = {
                          "b_10", "b_30", "b_inf", "p50_s", "p90_s", "max_s", "status_5xx",
                          "status_4xx", "threads_max")),
     "early_warning": ("warning", ("warning", "share", "limit", "model", "field", "connector",
-                                  "printer", "event", "bytes_today")),
+                                  "printer", "event", "bytes_today", "count", "run", "p90_s",
+                                  "memory_bytes", "duration_s")),
     "repeat": ("info", ("fingerprint", "count", "first_sent")),
 }
 #: The work whose run lines the front server sends, and each one's figures.
@@ -360,11 +362,24 @@ def _reduced(sender, line):
              None, False)]
 
 
+#: The two forms in which `newest.py` writes the restart's times, already in Pacific time:
+#: `HH:MM` on the day it was seen gone, else `Ddd MM-DD HH:MM`.
+PACIFIC_SHOWN = re.compile(r"(?:[A-Z][a-z]{2} \d{2}-\d{2} )?\d{2}:\d{2}")
+
+
+def _shown(value, today):
+    """A restart's time as the line shows it: its own Pacific text when it has one of the
+    two forms `newest.py` writes, else a moment shown in Pacific."""
+    if isinstance(value, str) and PACIFIC_SHOWN.fullmatch(value):
+        return value
+    return _pacific(_moment(value), today)
+
+
 def _restarted(_sender, line):
     seen = _moment(line.get("seen_at"))
-    then = _moment(line.get("refreshed_at"))
     title = fit("Front server restarted without a stop: ",
-                f"not seen from {_pacific(then, seen)} to {_pacific(seen, seen)}",
+                f"not seen from {_shown(line.get('refreshed_at'), seen)} to "
+                f"{_shown(line.get('seen_at'), seen)}",
                 " (front server)")
     return [("error", _fields(line), ["front", "restarted_without_stop"], title, None, False)]
 

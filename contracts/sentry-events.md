@@ -42,6 +42,10 @@ Every error and every log line carries:
 | `serial_end` | The last four characters of a printer's serial number, wherever the line has it |
 | `cut` | `true` when the gate cut a free-text field at 8,192 characters |
 
+Every log line also carries `kind`, the name of its kind in the table below (`line_only` in
+the example); a reader tells one kind from another by it, never by which other attributes a
+line happens to carry. An error carries no `kind`.
+
 An error also carries `incident` (12 lowercase hexadecimal digits, the same id as on the log
 line, [the error report](error-report.md#the-incident-on-the-log-line)) and `title` (under 100
 characters).
@@ -57,18 +61,24 @@ Each kind's attributes, beyond the common ones:
 
 | Kind | Sent as | Attributes |
 |---|---|---|
-| `error` | Error | `code`, `error_kind`, `exception_class`, `exception_message`, `frames` (each `file`, `line`, `function`), `detail`, `error_detail`, `why`, `route`, `method`, `status`, `job`, `run`, `work`, `printer`, `printer_name`, `connector`, `connector_name`, `model`, `field`, `held`, `count`, `since`, `reason`, `what`, `step`, `calls_left`, `reduced`, `codes`, `exit_code`, `signal`, `step_name`, `setting`, `previous_process`, `jobs`, `orca_reason`, `failed_stage`, `thread` |
+| `error` | Error | `code`, `error_kind`, `exception_class`, `exception_message`, `frames` (each `file`, `line`, `function`), `detail`, `error_detail`, `why`, `route`, `method`, `status`, `job`, `run`, `work`, `printer`, `printer_name`, `connector`, `connector_name`, `model`, `field`, `held`, `count`, `since`, `reason`, `what`, `step`, `calls_left`, `reduced`, `codes`, `exit_code`, `signal`, `step_name`, `setting`, `previous_process`, `jobs`, `orca_reason`, `failed_stage`, `thread`, `limit_s` (late or failing background work), `stale_boot`, `stale_version`, `refreshed_at`, `seen_at` (a front server restarted without a stop: the times in Pacific, as the title shows them), `marked` (a lost slice job's mark written) |
 | `user_failure` | Log line, warning | `code`, `error_kind`, `detail`, `error_detail`, `route`, `method`, `status`, `job`, `what`, `step`, `printer`, `printer_name` |
 | `routine` | Log line, info | `code`, `route`, `method`, `status`, `job` |
 | `slice_accepted` | Log line, info | `job`, `profile_name`, `profiles_matching`, `override_count`, `plate_id`, `submission_id` |
-| `container` | Log line, info or warning | `boot`, `process`, `memory_limit_mb`, `cpus`, `stood_down`, `cut`, `how` |
+| `container` | Log line, info or warning | `boot`, `process`, `memory_limit_mb`, `cpus`, `stood_down`, `cut`, `how`, `work`, `since`, `limit_s` (background work recovered) |
 | `printer_event` | Log line, info | `printer`, `printer_name`, `connector`, `connector_name`, `delivery`, `state`, `since` |
 | `connector` | Log line | `event`, `level`, `doing`, `exception_class`, `frames`, `message`, `detail`, `connector`, `connector_name`, `printer`, `printer_name`, `delivery`, `code` |
 | `run` | Log line, info | `event`, `run`, `job`, `work`, `outcome`, `duration_s`, `errors_sent`, `sentry_drops`, `lines_held`, and the work's figures ([Long work](#long-work)) |
 | `slow` | Log line, info | `direction` (`in` or `out`), `type`, `route`, `method`, `status`, `duration_s`, `bytes`, `in_flight`, `threads_in_use` |
 | `summary` | Log line, info | `type`, `count`, the buckets `b_0_1`, `b_0_25`, `b_0_5`, `b_1`, `b_2`, `b_5`, `b_10`, `b_30`, `b_inf`, then `p50_s`, `p90_s`, `max_s`, `status_5xx`, `status_4xx`, `threads_max` |
-| `early_warning` | Log line, warning | `warning`, `share`, `limit`, `model`, `field`, `connector`, `printer`, `event`, `bytes_today` |
-| `repeat` | Log line, info | `fingerprint`, `count`, `first_sent` |
+| `early_warning` | Log line, warning | `warning`, `share`, `limit`, `model`, `field`, `connector`, `printer`, `event`, `bytes_today`, `count`, `run`, `p90_s`, `memory_bytes`, `duration_s` (the figures of the warning that has them) |
+| `repeat` | Log line, info | `fingerprint` (the repeated error's fingerprint, its parts joined by `\|`), `count`, `first_sent` |
+
+The attributes above are those a reader may rely on. The two services' senders treat the
+other fields of the line an error or a line is made from differently: the front server's
+passes every field the gate does not drop, under the line's own name (the design's rule
+"every other field goes"), and the slice service's passes only the attributes named here.
+A reader never relies on a field this contract does not name.
 
 The kinds each sender writes:
 
@@ -96,7 +106,7 @@ The work's figures:
 |---|---|
 | `slice_job` | Start: `part_count`, `instance_count`, `parts_bytes`, `plate_bytes`, `printer_profile`, `nozzle_flow`, `filament`, `process`, `override_count`, `supports`, `ahead`, `time_limit_s`, `memory_ceiling_mb`, `expected_s`, `estimated_peak_mb`. Progress: `stage`, `fraction`, `stage_s`, `elapsed_s`, `memory_kb`, `peak_rss_kb`, `memory_share`. Finish: `cancel_reason`, `error_code`, `error_kind`, `error_detail`, `failed_stage`, `orca_reason`, `orca_sentence`, `exit_code`, `signal`, `waited_s`, `orca_wall_s`, `orca_cpu_s`, `stage_s`, `peak_rss_kb`, `memory_ceiling_mb`, `memory_share`, `time_share`, `memory_note`, `stop_note`, `sliced_bytes`, `file_discarded` |
 | `delivery_job` | Start: `delivery`, `printer`, `printer_name`, `connector`, `connector_name`, `bytes`. Progress: `stage_class`, `bytes`, `share`, `layer`, `percent`, `restored`. Finish, as the relay's `delivery_ended` has them: `ended`, `stopped_by`, `error_code`, `printer_codes`, `to_printer_s` (from the send to the print's start), `printed_s`, `size_bytes` |
-| `sweep` | Finish: the `sweep` line's counts `checked`, `files_expired`, `records_deleted`, `files_deleted`, `failed`, and since the last sweep `unsigned_errors` (counts by code), `slow_lines_held`, `route_faults`, `values_replaced` |
+| `sweep` | Finish: the `sweep` line's counts `checked`, `files_expired`, `records_deleted`, `files_deleted`, `failed`, and since the last sweep `unsigned_errors` (counts by code), `slow_lines_held`, `route_faults`, `values_replaced`; each of these four is left out when it is zero, so a quiet sweep's line is as before |
 | `deploy` | Start: `services`, `commits`. Progress: `step`. Finish: `steps` (each step's outcome and time), `check`, `walk`, `month_errors` (the month's Sentry errors) |
 
 ## Early warnings

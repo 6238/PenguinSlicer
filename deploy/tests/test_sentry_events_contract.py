@@ -58,8 +58,9 @@ def test_each_attribute_the_deploy_writes_is_named_by_the_example():
     written = sent_by_the_deploy()
     common = set(EXAMPLE["common"])
     assert written["error"] <= common | set(EXAMPLE["error_only"]) | set(EXAMPLE["kinds"]["error"])
-    assert written["run"] <= common | set(EXAMPLE["kinds"]["run"]) | set(
-        EXAMPLE["run_figures"]["deploy"])
+    assert written["run"] <= common | set(EXAMPLE["line_only"]) | set(EXAMPLE["kinds"]["run"]) \
+        | set(EXAMPLE["run_figures"]["deploy"])
+    assert "kind" in written["run"]                  # every log line names its kind
     # The test line carries the common attributes alone.
     assert written["_test_line"] <= common
     assert written["_tags"] <= set(EXAMPLE["tags"])
@@ -101,10 +102,25 @@ def names_read():
 
 
 def test_each_attribute_the_read_commands_read_is_named_by_the_example():
-    every = set(EXAMPLE["common"]) | set(EXAMPLE["error_only"])
+    every = set(EXAMPLE["common"]) | set(EXAMPLE["error_only"]) | set(EXAMPLE["line_only"])
     every |= {n for names in EXAMPLE["kinds"].values() for n in names}
     every |= {n for names in EXAMPLE["run_figures"].values() for n in names}
     read = names_read()
     assert read and read <= every, read - every
-    # The readers read each kind they report on.
-    assert {"fingerprint", "p50_s", "direction", "work", "event", "outcome", "code"} <= read
+    # The readers tell each kind they report on by its `kind`, and read its own attributes.
+    assert {"kind", "fingerprint", "b_inf", "duration_s", "work", "event", "outcome",
+            "code"} <= read
+    asked = {term for query in names_read_queries() for term in query.split()
+             if term.startswith("kind:")}
+    assert asked == {"kind:repeat", "kind:run", "kind:summary", "kind:slow",
+                     "kind:user_failure"}
+
+
+def names_read_queries():
+    fake = FakeSentry(project=True)
+    for argv in (["sentry-recent", "--minutes", "60"], ["sentry-repeating", "--hours", "1"],
+                 ["runs", "--hours", "1"], ["requests", "--hours", "1"],
+                 ["failures", "--hours", "1"]):
+        main(argv, environ={"SENTRY_AUTH_TOKEN": "made-up-token"}, out=io.StringIO(),
+             settings=SETTINGS, sentry_opener=fake, now=lambda: fake.now)
+    return [query.get("query", [""])[0] for query in fake.queries]

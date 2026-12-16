@@ -34,8 +34,8 @@ def test_every_title_is_under_a_hundred_characters_with_the_longest_names(
                  user_key="u-1")
     log.write_as("connector", "error", verified=True, connector="c1", kind=LONG,
                  trace=f"penguin_delivery_connector.sync:{LONG}:3", level="error")
-    log.write("front_server_restarted", refreshed_at="2026-11-20T08:00:00.000Z",
-              seen_at="2026-11-27T22:14:05.000Z")
+    log.write("front_server_restarted", refreshed_at="Fri 11-20 00:00",
+              seen_at="Fri 11-27 14:14")          # the longest forms newest.py writes
     log.write("onshape_call", rate_limit_remaining=1)
     log.write("reduced_form", what="buckets")
     log.write("slice_job_lost", job=LONG)
@@ -44,6 +44,20 @@ def test_every_title_is_under_a_hundred_characters_with_the_longest_names(
     for title in _titles(sentry_sent):
         assert len(title) < sentry.TITLE_CHARS, title
         assert title.endswith(")"), title
+
+
+def test_the_restart_is_titled_by_the_pacific_times_the_line_shows_and_never_by_other_text(
+        tmp_path, clock, sentry_sent):
+    _sender, log, _said = routed(tmp_path, clock)
+    log.write("front_server_restarted", refreshed_at="Fri 11-27 11:14", seen_at="14:14")
+    clock.advance(8 * 86400)                       # a new fault again, not a repeat
+    log.write("front_server_restarted", refreshed_at="PLANTED words", seen_at="14:14 or so")
+    shown, other = _titles(sentry_sent)
+    assert shown == ("Front server restarted without a stop: not seen from Fri 11-27 11:14 "
+                     "to 14:14 (front server)")
+    assert other.startswith("Front server restarted without a stop: not seen from an "
+                            "unknown time to an unknown")
+    assert "PLANTED" not in other and "or so" not in other
 
 
 def test_an_unexpected_failure_is_titled_by_its_class_and_top_frames_function(

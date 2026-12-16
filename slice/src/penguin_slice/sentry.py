@@ -84,14 +84,15 @@ KIND_ATTRIBUTES = {
               "route", "method", "status", "job", "run", "work", "printer", "printer_name", "connector",
               "connector_name", "model", "field", "held", "count", "since", "reason", "what", "step", "calls_left",
               "reduced", "codes", "exit_code", "signal", "step_name", "setting", "previous_process", "jobs",
-              "orca_reason", "failed_stage", "thread"),
+              "orca_reason", "failed_stage", "thread", "limit_s", "stale_boot", "stale_version", "refreshed_at",
+              "seen_at", "marked"),
     "user_failure": ("code", "error_kind", "detail", "error_detail", "route", "method", "status", "job", "what",
                      "step", "printer", "printer_name"),
     "routine": ("code", "route", "method", "status", "job"),
-    "container": ("boot", "process", "memory_limit_mb", "cpus", "stood_down", "cut", "how"),
+    "container": ("boot", "process", "memory_limit_mb", "cpus", "stood_down", "cut", "how", "work", "since", "limit_s"),
     "run": ("event", "run", "job", "work", "outcome", "duration_s", "errors_sent", "sentry_drops", "lines_held"),
     "early_warning": ("warning", "share", "limit", "model", "field", "connector", "printer", "event",
-                      "bytes_today"),
+                      "bytes_today", "count", "run", "p90_s", "memory_bytes", "duration_s"),
     "repeat": ("fingerprint", "count", "first_sent"),
 }
 RUN_FIGURES = {"slice_job": (
@@ -973,7 +974,8 @@ class Sender:
                 return None
         if not self.test and not self._within_ceiling(ceiling):
             return None
-        # The body leads with the line's kind, which no attribute names (contracts/sentry-events.md).
+        # Every log line names its kind (contracts/sentry-events.md, `line_only`), and its body leads with it.
+        attributes = dict(attributes, kind=kind)
         body = (output.get("body") if isinstance(output, dict) else None) or \
             f"{kind} {attributes.get('code_or_event')} {attributes.get('subject')}"
         if kind == "run":

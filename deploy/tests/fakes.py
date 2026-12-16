@@ -773,8 +773,12 @@ class FakeSentry:
             "release": release, "extra": dict(extra or {})})
 
     def plant_line(self, body, attributes, *, slug=config.SENTRY_PROJECT, ago=120,
-                   level="info"):
+                   level="info", kind=None):
+        """A log line as a service's sender would have sent it; `kind` its `kind` attribute,
+        which every sender's log line carries (a service's test line carries none)."""
         project_id = self.projects[slug]["id"]
+        if kind is not None:
+            attributes = {**attributes, "kind": kind}
         self.logs.append({"timestamp": self.now - ago, "readable_at": self.now - ago + 61,
                           "project": slug, "project_id": project_id, "id": None,
                           "title": None, "release": attributes.get("release"),
