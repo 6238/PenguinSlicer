@@ -1327,7 +1327,7 @@ class Sender:
                                    "sent": entry["sent"] if standing else now,
                                    "held": False, "once": False}
             self._dirty = True
-            _bounded(faults)
+            _held_to_fault_entries(faults)
         if not standing:
             self.line("early_warning", fields)
 
@@ -1360,7 +1360,7 @@ class Sender:
         "quiet". The record is then held to FAULT_ENTRIES."""
         with self._lock:
             verdict = self._decide(key, source, once=once)
-            _bounded(self._record["faults"])
+            _held_to_fault_entries(self._record["faults"])
             return verdict
 
     def _decide(self, key, source, *, once):
@@ -1589,7 +1589,7 @@ def _parsed_record(data):
     return found
 
 
-def _bounded(faults):
+def _held_to_fault_entries(faults):
     """Let entries go, in place, until at most FAULT_ENTRIES that are not `once` remain: held
     ones first, each kind the one seen least recently first."""
     others = [key for key, entry in faults.items() if not entry.get("once")]
@@ -1619,7 +1619,7 @@ def _merged(one, other):
             mine[moment] = max(values) if values else None
         mine["held"] = bool(mine.get("held")) and bool(theirs.get("held"))
         mine["once"] = bool(mine.get("once")) or bool(theirs.get("once"))
-    _bounded(faults)
+    _held_to_fault_entries(faults)
     out["faults"] = faults
     if one.get("day") == other.get("day"):
         out["errors_today"] = max(one.get("errors_today") or 0, other.get("errors_today") or 0)
