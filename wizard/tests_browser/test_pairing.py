@@ -21,7 +21,9 @@ QUESTION = "Unpair Shop H2S? Nobody in 6238 (Popcorn Penguins) can send to it un
 
 @pytest.fixture
 def printer_server():
-    with FakeFrontServer(DIST, printer=True) as server:
+    # (a front server of stage 1, whose page pairs in the printer details and reads GET /api/printer
+    # as the one printer)
+    with FakeFrontServer(DIST, printer=True, printers_before=True) as server:
         yield server
 
 
