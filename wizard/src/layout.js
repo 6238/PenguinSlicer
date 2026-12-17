@@ -22,6 +22,8 @@ import { turnedOutline } from './geometry/outline.js';
 import { instanceLabels, supportsOn } from './geometry/placement.js';
 import { instanceTurn, layOnFace, rotateVector } from './geometry/turn.js';
 import * as W from './layout-sentences.js';
+import { contextOf, goneSentence, targetLabel } from './plate-target.js';
+import { LAYOUT_SIZES } from './sentences/settings-sentences.js';
 
 const DOWN = [0, 0, -1];
 const SAME_FACE = 1 - 1e-6;
@@ -424,8 +426,17 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     return value;
   }
 
+  // The plate's target gone before a slice (several printers): grey, under the view, until the
+  // target is chosen again or another plate is begun (plate-target.js clears `targetGone`).
+  function targetNote() {
+    const { plate } = store.get();
+    if (!plate.targetGone) return null;
+    const ctx = contextOf(store.get());
+    return { kind: 'info', what: goneSentence(plate.targetGone, targetLabel(plate.target, ctx)), actions: [], instances: [] };
+  }
+
   function shownNotes() {
-    return [notes.slice, shownNote('lay'), shownNote('arrange')].filter(Boolean);
+    return [targetNote(), notes.slice, shownNote('lay'), shownNote('arrange')].filter(Boolean);
   }
 
   // Whether the plate's instances wait for their first check: the stored plate's, from the
@@ -457,7 +468,8 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
 
   function workFigures() {
     const p = printer();
-    return W.FIGURES(p.name, p.max[0] - p.min[0], p.max[1] - p.min[1], p.height, spacingNow());
+    // the sizes only: the printer and the nozzle are in the summary (several printers)
+    return LAYOUT_SIZES(p.max[0] - p.min[0], p.max[1] - p.min[1], p.height, spacingNow());
   }
 
   function workChecked() {
@@ -926,11 +938,28 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       notes.slice = null;
       tell();
     }
+    // another printer type or nozzle: every instance keeps where it was measured from the plate's
+    // centre, and the plate is drawn and checked again (several printers)
+    const from = printerOf(before);
+    const to = printerOf(state);
+    if (loaded && from && to && instances.length) {
+      const dx = (to.min[0] + to.max[0]) / 2 - (from.min[0] + from.max[0]) / 2;
+      const dy = (to.min[1] + to.max[1]) / 2 - (from.min[1] + from.max[1]) / 2;
+      if (dx !== 0 || dy !== 0) track(inTurn(() => centreMove(dx, dy)));
+    }
     if (state.plate.filament !== before.plate.filament || state.plate.profile !== before.plate.profile
       || state.configuration !== before.configuration || state.settingsTable !== before.settingsTable || state.printer !== before.printer) {
       if (instances.length) recheck();
     }
+    if (state.plate.targetGone !== before.plate.targetGone || state.plate.target !== before.plate.target) tell();
   });
+  async function centreMove(dx, dy) {
+    instances = instances.map((i) => ({ ...i, x: i.x + dx, y: i.y + dy }));
+    version += 1;
+    publish();
+    await persist();
+    await recheck();
+  }
   // A part taken off the Parts step (removed, or every part by Remove all parts) is forgotten whatever
   // step the user is on: its instances, their turn, lie and place, in memory and in the stored
   // plate, so that the same part added again arrives as one never seen before. A part still

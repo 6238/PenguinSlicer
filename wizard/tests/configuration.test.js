@@ -232,6 +232,14 @@ test('a filament marked no longer offered keeps its mark', () => {
   assert.equal(gflex.no_longer_offered, true);
 });
 
+test('the printer types for download are kept, none when the configuration names none (unit 2W3)', () => {
+  const body = structuredClone(NEW);
+  delete body.configuration.download_printers;
+  assert.deepEqual(resolveConfiguration(body, ENTRIES, H2S_06).download_printers, []);
+  body.configuration.download_printers = [{ printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' }];
+  assert.deepEqual(resolveConfiguration(body, ENTRIES, H2S_06).download_printers, [{ printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' }]);
+});
+
 test('the table the page uses takes the profile values from the catalog entries, over a table of format 1\'s', () => {
   const view = tableView(TABLE_2, ENTRIES);
   assert.deepEqual(view.settings, TABLE_2.settings);

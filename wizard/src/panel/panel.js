@@ -7,6 +7,7 @@
 import { createPanelLine } from './panel-line.js';
 import { STEPS, heldBy, stepIndex } from './steps.js';
 import { summaryModel } from './summary.js';
+import { contextOf } from '../plate-target.js';
 import { card, confirmation, el, joinedBox, line, message, notification } from './telling.js';
 import { bindTooltips } from './tooltips.js';
 import { MAX_INSTANCES } from '../geometry/constants.js';
@@ -23,6 +24,9 @@ export function whyNotLeave(step, state) {
     if (plate.parts === 0 && arriving === 0) return 'add a part.';
     if (plate.instances + (plate.arrivingInstances ?? 0) > MAX_INSTANCES) return INSTANCES_HELD(MAX_INSTANCES);
   }
+  // the Settings step's word that the parts cannot be sliced for the printer (unit 2W3,
+  // settings-step.js): a change refused for the printer type and nozzle, or no filament that fits
+  if (step === 'settings' && state.settingsHeld) return state.settingsHeld;
   if (step === 'layout') {
     if (plate.instances === 0) return 'there are no instances.';
     if (state.layoutChecking) return CHECKING_HELD;
@@ -137,8 +141,9 @@ export function createPanel(root, { api, clock, store }) {
 
   function drawSummary(state) {
     const box = $('#wiz-summary');
-    const model = state.plate.filament && state.plate.profile ? summaryModel(state.step, state.plate)
-      : summaryModel(state.step, { ...state.plate, filament: '', profile: '' });
+    const ctx = contextOf(state);
+    const model = state.plate.filament && state.plate.profile ? summaryModel(state.step, state.plate, ctx)
+      : summaryModel(state.step, { ...state.plate, filament: '', profile: '' }, ctx);
     box.replaceChildren();
     box.hidden = model === null;
     if (model === null) { if (changeDetails) changeDetails.close(); return; }
@@ -148,6 +153,11 @@ export function createPanel(root, { api, clock, store }) {
     if (state.plate.filament) text.title = model.secondFull;
     second.append(text);
     box.append(second);
+    if (model.third) {
+      const third = el('div', 'sum-line sum-target', model.third);
+      third.title = model.third;
+      box.append(third);
+    }
     if (!model.pill) { if (changeDetails) changeDetails.close(); return; }
     const pill = el('button', 'chip adv chg-chip', model.pill.text);
     pill.type = 'button';
