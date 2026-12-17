@@ -175,6 +175,14 @@ def test_leaving_the_parts_step_stops_the_request_and_its_two_answers_bring_no_p
     assert p.run("return wizard.parts.rows().length;") == 0
 
 
+def until_closed(window):
+    """Waits for the small window's close. A window whose last page closes it at once may be closed
+    before the wait begins (on a busy machine), and Playwright's wait for a close already past never
+    ends: so a window already closed is not waited for (unit 2J2)."""
+    if not window.is_closed():
+        window.wait_for_event("close")
+
+
 def connect_place(page):
     """Where Connect and its sentences sit in the panel: the button's and the sentences' boxes and
     the step area's (the panel's body), in the frame's pixels."""
@@ -206,7 +214,7 @@ def test_the_sign_in_is_checked_at_opening_connect_shown_centred_and_no_click_as
     panel_server.withhold_cookie = False
     with page.expect_popup() as popup:
         button.click()
-    popup.value.wait_for_event("close")
+    until_closed(popup.value)
     p.wait_opened()
     p.wait_heard(2)
     assert p.heard()[1]["messageName"] == "requestSelection"
@@ -253,8 +261,7 @@ def test_the_connect_page_makes_the_trip_in_a_real_small_window_and_opens_the_wi
     p.wait_line("opened", home="connect")
     with page.expect_popup() as popup:
         frame.locator("#connect").click()
-    small = popup.value
-    small.wait_for_event("close")
+    until_closed(popup.value)
     p.wait_opened()
     assert any(r.startswith(f"/signin?window=1&page={connect_id}&return=%2F") for r in panel_server.requests)
     wizard_load = [r for r in panel_server.requests if r.startswith("/?") and f"after={connect_id}" in r]
@@ -273,7 +280,7 @@ def test_a_failed_trip_shows_its_sentences_on_the_connect_page(page, panel_serve
     frame.locator("#connect").wait_for()
     with page.expect_popup() as popup:
         frame.locator("#connect").click()
-    popup.value.wait_for_event("close")
+    until_closed(popup.value)
     frame.locator("#connect-message:not([hidden])").wait_for()
     assert frame.locator("#connect-message").inner_text() == report["message"]
     assert frame.locator("#connect-remedy").inner_text() == report["remedy"]
@@ -299,7 +306,7 @@ def test_an_open_page_refused_shows_connect_in_place_and_goes_on_after_the_trip(
     assert not frame.locator("#stepbar").is_visible()
     with page.expect_popup() as popup:
         button.click()
-    popup.value.wait_for_event("close")
+    until_closed(popup.value)
     frame.locator("#stepbar").wait_for()
     assert not frame.locator("#sign-out").is_visible(), "no Sign out inside Onshape's panel"
 

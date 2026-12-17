@@ -7,13 +7,16 @@ handled are each sent as a page_failed report; leaving the Layout step after a d
 Preview step after the layer preview drew, each sends one drawing summary with no part name; a
 second use of either view is measured afresh.
 
-The Layout view's test is on the real clock, since the view draws on the browser's animation
-frames; every wait is for an event, never a duration."""
+The Layout view's tests of one drag are on the real clock, since the view draws on the browser's
+animation frames; the test of a second use, which compares the two uses' figures, moves the
+page's fake clock a frame at a time, so that no figure is the machine's. Every wait is for an
+event, never a duration."""
 import json
 
 from tests_browser.conftest import Wizard
 from tests_browser.fake_front_server import progress_event, stream, version_event
 from tests_browser.test_layout_step import bracket, drag, open_layout, settle, spacer
+from tests_browser.test_parts_step import choose
 from tests_browser.test_preview_step import open_preview
 from tests_browser.test_result_send import until_drawn
 
@@ -251,16 +254,41 @@ def test_leaving_the_preview_step_stops_the_layer_preview_measuring_its_holds(pa
     assert w.problems == []
 
 
-PAUSE_FRAMES = 120
-HOLD_MS = 1_000
 WALL_STEP_MS = 200
+FRAME_MS = 16
 
 
-def drag_across(w, dx, pause=False):
-    """Drags the first instance `dx` millimetres; with `pause`, the mouse held still halfway for
-    PAUSE_FRAMES of the browser's animation frames, so that the drag's longest interval between
-    frames drawn while moving is that pause (an event counted, never a duration waited)."""
-    w.run("wizard.layoutStep.view().topView(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));")
+def pump(w, condition):
+    """Moves the page's fake clock a frame at a time until `condition` holds (fake time only)."""
+    for _ in range(400):
+        if w.run(f"return Boolean((() => {{ {condition} }})());"):
+            return
+        w.page.clock.run_for(FRAME_MS)
+    raise AssertionError(f"the page never reached, in 400 frames of its clock: {condition}")
+
+
+def layout_on_the_fake_clock(page, server):
+    """The Layout step with the contract's spacer and bracket, on the page's fake clock."""
+    w = Wizard(page, server, width=320)
+    w.run("wizard.settings.setQuick('supports', '0');")
+    w.page.check("#upload-units input[value=mm]")
+    choose(w, spacer(), bracket())
+    pump(w, "return wizard.parts.rows().length === 2 && wizard.parts.rows().every((r) => !r.arriving && r.drawn);")
+    w.page.click("#stepbar li[data-step=layout]")
+    pump(w, "return wizard.store.get().step === 'layout' && wizard.layout.model().instances.length === 2 "
+            "&& wizard.layout.model().instances.every((i) => i.bounds) && wizard.layoutStep.view() && wizard.layoutStep.view().frames() > 0;")
+    return w
+
+
+def drag_on_the_fake_clock(w, dx, jump_ms=0):
+    """Drags the first instance `dx` millimetres, a frame of the page's clock after each move. With
+    `jump_ms`, the clock jumps that far halfway, firing each timer due at most once, as a thread
+    held that long would: one interval between frames drawn while moving, and one gap between the
+    hold meter's beats, of that length; the wall clock is then set back WALL_STEP_MS, as a
+    machine's time keeping steps it, and the hold, measured on a clock that never steps, still
+    counts in full."""
+    w.run("wizard.layoutStep.view().topView();")
+    w.page.clock.run_for(2 * FRAME_MS)
     a = w.run("return wizard.layout.model().instances[0];")
     start = w.run("return wizard.layoutStep.view().plateAt(arg[0], arg[1]);", [a["x"], a["y"]])
     end = w.run("return wizard.layoutStep.view().plateAt(arg[0], arg[1]);", [a["x"] + dx, a["y"]])
@@ -269,43 +297,36 @@ def drag_across(w, dx, pause=False):
     p.mouse.down()
     for k in range(1, steps + 1):
         p.mouse.move(start["x"] + (end["x"] - start["x"]) * k / steps, start["y"] + (end["y"] - start["y"]) * k / steps)
-        if pause and k == steps // 2:
-            w.run("for (let i = 0; i < arg; i += 1) await new Promise((r) => requestAnimationFrame(r));", PAUSE_FRAMES)
+        p.clock.run_for(FRAME_MS)
+        if jump_ms and k == steps // 2:
+            p.clock.fast_forward(jump_ms)
+            p.clock.set_system_time(w.run("return Date.now();") - WALL_STEP_MS)
     p.mouse.up()
-    settle(w)
+    w.run("await wizard.layout.idle();")
+    p.clock.run_for(2 * FRAME_MS)
 
 
 def test_a_second_use_of_the_layout_view_measures_its_figures_afresh(page, front_server):
-    w = open_layout(page, front_server, [spacer(), bracket()])
-    drag_across(w, 30, pause=True)
-    # the first use holds the main thread once, for HOLD_MS of the page's clock (a long task made
-    # on purpose, the stimulus measured, not a wait for something to happen). The wall clock is set
-    # back WALL_STEP_MS during the hold, as a machine's time keeping steps it (one here stepped it
-    # back 104 ms every 30 s): a hold is measured on a clock that never steps, so it still counts
-    # in full.
-    w.run("""
-        const t = performance.now(); const wall = Date.now.bind(Date);
-        Date.now = () => wall() - arg[1];
-        while (performance.now() - t < arg[0]) { /* held */ }
-    """, [HOLD_MS, WALL_STEP_MS])
+    # On the page's fake clock (unit 2J2): on the real clock, the second use's worst frame and
+    # longest hold were the machine's, and a busy machine could make them the first's.
+    w = layout_on_the_fake_clock(page, front_server)
+    drag_on_the_fake_clock(w, 30, jump_ms=JUMP_MS)
     with w.page.expect_response(drawing_answered):
         w.page.click("#stepbar li[data-step=parts]")
     w.until("return wizard.store.get().step === 'parts';")
-    # the Layout step shown again, and one drag with no pause
+    # the Layout step shown again, and one drag with no jump
     w.page.click("#stepbar li[data-step=layout]")
-    w.until("return wizard.store.get().step === 'layout';")
-    settle(w)
-    drag_across(w, -30)
+    pump(w, "return wizard.store.get().step === 'layout' && wizard.layoutStep.view() && wizard.layoutStep.view().frames() > 0;")
+    drag_on_the_fake_clock(w, -30)
     with w.page.expect_response(drawing_answered):
         w.page.click("#stepbar li[data-step=parts]")
     w.until("return wizard.store.get().step === 'parts';")
     [(first, _), (second, _)] = drawing_reports(front_server)
     assert first["view"] == second["view"] == "layout"
-    # a figure carried over from the first use would put the first use's pause in the second's worst
+    # a figure carried over from the first use would put the first use's jump in the second's
+    assert first["fps_worst"] < 1 and first["longest_hold_ms"] >= JUMP_MS, first
     assert second["fps_worst"] > first["fps_worst"], (first, second)
-    # and the first use's hold carried over would be the second's longest
-    assert first["longest_hold_ms"] >= HOLD_MS, first
-    assert second["longest_hold_ms"] < first["longest_hold_ms"], (first, second)
+    assert second["longest_hold_ms"] < JUMP_MS, (first, second)
     assert w.problems == []
 
 
