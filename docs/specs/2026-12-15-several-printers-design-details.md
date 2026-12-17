@@ -1245,47 +1245,44 @@ pairing codes keep their own 10.
 
 ## Differences from the code as built
 
-- `delivery/connector`: `config.py` (one printer to a list), `__main__.py` (`pair` prompts and
-  `--fresh`, discovery at `pair`, `run` pairing when unpaired, `status` per printer, `403`
-  handling), `looking.py` and `observe.py` (per printer), `last_connection.py` (per printer),
-  the run loop (several links, additions off the sync loop), telemetry (`printer`), the model
-  from `model_marks`, no `serial_mark` or address in the sync body, the answer to an ask for
-  a printer's three values.
-- `delivery/relay`: `service.py` (keys, `_live`, records and states, pairing, send, calls, the
-  upgrade, `forget`, `assign`), `telemetry.py`, `outage.py` (address and serial fields dropped
-  from what is kept), `printer_reading.py` and `faults.py` (keyed by model in place of the
-  serial's first three characters), the day's ceiling per printer with `printer_messages_day`,
-  removal at any time with `delivery.printer_removed`, `serial_end` and `nozzles` in the
-  printer record, `update_printer` (additions and removals, a press's `save`) and
-  `printer_values` with its lines, `values_in_hand()` taking passing values only, printer
-  history ids in the save identifier's form, the store's paths; tests `test_relay_one_group_per_connector.py` and `test_relay_two_groups.py`
-  rewritten.
-- `front/`: the routes in `printer.py`, the log's withheld names, the history entries, the
-  guide pages.
-- `wizard/`: `state.js` (`printerStatus` to a list), `printer.js`, `panel/printer-icon.js`,
-  `pairing.js` and `connection-change.js` (moved to the Printers section), `sending.js`,
-  `printing.js`, `panel/send-step.js`, `storage.js` (`target`, `nozzle`, `slices`,
-  `lastPrinter`), the Settings step's Printer and Nozzle menus, the summary's third line, the
-  Layout step's line of figures with the sizes only, the nozzle's lines at Send, the
-  troubleshooting sentences without addresses, the plate-clear line, the printers that are not
-  supported left out of the main screens, the warning of one printer on two printer
-  connectors, the printer's form with its nozzles and its three fetched values.
+Built in stage 2 of [the plan](../plans/2026-12-17-before-other-groups-plan.md) (Thu
+2026-12-17, not yet shipped), in printer delivery, the front server and the wizard, against
+fakes and the simulated printer; each component's `README-details.md` states it as built and
+each unit's build record under `docs/orchestration/before-other-teams/build/` holds its
+choices. Where the code differs from these details:
+
+- The ask for a printer's three values goes to `POST /printer/connector/printer-values`, under
+  every connector route's prefix, not `/api/connector/…` (2A). A connector's `missing` answer
+  ends the fetch at once as `504 delivery.values_no_answer` (2V).
+- The sync body's printers entry flattens the descriptive object into `model`, `found_by` and
+  `found_age_s`; the start's answer reaches the relay on the acknowledgement as `start_answer`
+  (2A). `printer_values_given` is a telemetry event of both halves, not a `note` (2J1).
+- The relay accepts an address with the simulated printer's ports (`host:mqtt,ftps`) from any
+  front server (2J1). A job ended by a removal ends `failed` with `delivery.printer_removed`,
+  and a print stop not yet taken shows on its final report as `lapsed` with
+  `delivery.stop_after_removal` (2R, 2J1).
+- The limits (20 printer connectors, 10 printers, 5 additions waiting, 24 hours, 10 minutes)
+  are constants of `printer_records.py`, not `RelaySettings` (2R).
+- The wizard has no sentence for the case `connector_needs_restart`: `outage-model.js` reads a
+  printer `offline` as `connector_offline`, whatever its case. The case steps of
+  `outage-sentences.js` still name "Change the access code", "Change the IP address" and
+  "Unpair this printer" below them, which the printer details for several printers do not
+  hold.
+- `sending.js` keeps `slices` in memory only, and slicing never uses a kept slice of another
+  printer type ("Choosing an entry whose printer type and nozzle have a live slice uses it").
+  A change of printer type at the Send step moves the instances at once (`layout.js`'s centre
+  move follows the store's plate size). A change to a printer type that lacks the nozzle
+  chosen is held (`pending`, `heldTarget`) with Change settings and Go back (2J2).
+- `REMOVE_CONNECTOR_QUESTION` says "delete it from that computer, since its files hold their
+  access codes" (2W2).
 - **From the text before the mockup rounds** (none of it built): the Layout step's menu of the
   printer choice; `supported` depending on the fitted nozzle selecting a printer type; Nozzle
   not known greyed; "PenguinSlicer cannot send to <name> with the nozzle it now reports.";
   "No printer of this Onshape group can be sent to." with its link Printers; the printer
   details' link Printers; the Printers section with Rename, Change the access code and Change
   the IP address acting at once; `rename_printer`.
-- Contracts: the three above, their examples, `check_to_be_built.py`'s rules for the new examples.
-- The plan's Known future work gains the entry retiring `GET /api/printer`.
-- Documents (the narrative sweep): `delivery/README.md` ("A group has one printer", pairing,
-  the table of what the connector keeps), `wizard/README.md` (the printer-status icon, the
-  printer details, Pairing a printer, the Send step, the troubleshooting sentences),
-  `front/README.md`, `docs/architecture.md` (Printers, Security), the plan's terms (group, "one
-  printer") and its three backlog entries, `docs/guides/how-to-pair-a-printer.md`,
-  `docs/guides/printer-connector.md` (with the new section "Moving the printer connector to
-  another computer", and its guide page rendered again), `docs/guides/session-at-the-h2s.md`,
-  `CLAUDE.md`'s component table and gotchas.
+- The retirement of `GET /api/printer` is the plan's entry
+  [Retiring the shapes kept for pages of before](../plans/penguin-slicer-plan.md#retiring-the-shapes-kept-for-pages-of-before).
 
 ## Adversarial review (folded in)
 

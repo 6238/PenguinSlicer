@@ -354,22 +354,15 @@ For a calibration run sooner, the owner can ask someone with a P1S or A1 to add 
 
 ## Differences from the code as built
 
-- The printer connector warns at pairing for any model but the H2S and refuses nothing. Its
-  merge replaces a list whole and merges a report with the main state like any other; it
-  already empties what it holds at each connection, tracks whether a report with the main
-  state has arrived since, and asks the model question. It asks for a whole report every 10
-  seconds while a delivery job waits on a quiet printer, its connection check and the printer
-  library ask too, and nothing keeps a least gap or asks once a delivery job arrives.
-- Every model gets the upload at the file store's root and the same start; no storage card
-  or start answer is read. The relay sends to any model and compares only the nozzle; the
-  sliced file's summary names no model; every warning names a source's place. There is no
-  family table and no standing. A two-nozzle printer is paired and sent to like an H2S: the
-  relay reads its first external spool and current extruder, which may not feed the nozzle
-  that prints.
-- Printer delivery's guides name only the H2S and call Developer Mode's cost "not yet
-  known"; there is no guide page on getting a Bambu Lab printer ready, and no fault table for
-  the X1, P1 or A1. This work replaces the backlog entry "Other Bambu Lab models"; the entry on
-  two-nozzle printers is
+- Built in stage 2 of [the plan](../plans/2026-12-17-before-other-groups-plan.md) (Thu
+  2026-12-17), not yet shipped, against fakes and the simulated printer: the family table with
+  its standings, one reading for every model, the refusals and the warning at Send, and the
+  two guide pages. Every cell but the H2S's is believed.
+- No fault table for the X1, P1 or A1 is fetched (the plan's decision 7): a fault of those
+  families shows its code with no sentence of Bambu Lab's
+  ([the backlog's entry](../plans/penguin-slicer-plan.md#fault-sentences-for-the-x1-p1-and-a1)).
+- A model no table lists is named in the one form, "Bambu Lab " and the model as the printer
+  reported it. The entry on two-nozzle printers is
   [one nozzle of a two-nozzle printer](../plans/penguin-slicer-plan.md#one-nozzle-of-a-two-nozzle-printer).
 - **From the text before the mockup rounds:** a printer whose reported nozzle
   PenguinSlicer did not slice for was not supported, and a printer whose nozzle is not known was greyed; the
