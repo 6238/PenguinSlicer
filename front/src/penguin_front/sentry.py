@@ -696,6 +696,9 @@ ROUTES = {
         "plate_needs_unreadable": ERROR, "plate_needs_unread": ERROR,
         "slices_entry_unreadable": ERROR, "previous_key_connectors_unlisted": ERROR,
         "connector_py_refused": ERROR, "configuration_invalid": ERROR,
+        # A history entry not written after its save was (configuration_history.py), as
+        # the design's row of the configuration's lines gives it.
+        "configuration_history_failed": ERROR,
         "sliced_sha256_unwritten": ERROR,
         "slice_unknown": NONE,
         "slice_job_lost": Row(_slice_lost, "slice job lost"),

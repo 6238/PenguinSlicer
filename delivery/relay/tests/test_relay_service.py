@@ -2499,10 +2499,8 @@ def test_no_sentence_a_page_can_meet_uses_the_old_words():
     texts += [code.remedy for code in errors.CODES.values()]
     texts += list(deliveries.STAGE_LABELS.values())
     for text in texts:
-        # "the PenguinSlicer team" of the service's words names who runs PenguinSlicer.
-        shown = text.replace('the PenguinSlicer team', '')
         for word in ('student', 'mentor', 'team'):
-            assert word not in shown.lower(), text
+            assert word not in text.lower(), text
         # Nor the words of before the connector's rename (the design of Thu 2026-12-03,
         # "The words a user reads"), held once in contracts' NOT_THE_CONNECTORS_WORDS, nor
         # a kind of network.

@@ -14,6 +14,8 @@ import { boxFile } from './stl.js';
 export { PRINTER_CODES };
 export const EXAMPLES = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'contracts', 'examples');
 export const VERSION = '20261127T221405Z-0000000';
+// The version a front server of before answers with (`before`), sorting before VERSION.
+export const BEFORE_VERSION = '20261120T090000Z-0000000';
 
 export function example(name) {
   return JSON.parse(readFileSync(join(EXAMPLES, name), 'utf8'));
@@ -206,6 +208,22 @@ export function partRecordOf(path, body) {
   return { ...record, sha256: createHash('sha256').update(bodyBytes(body)).digest('hex'), units, warnings: [] };
 }
 
+// The answers of stage 1 of the plan before other Onshape groups (the contract's "To be built: the
+// configuration format 2, its history and the catalog"), from contracts/examples/to-be-built/,
+// which a front server of before (`before`) does not give: it ignores `shape=new` and `format=2`
+// and answers the catalog's two routes as any unknown request.
+function stage1Step(method, path, { before, configurationUnusable }) {
+  if (before) return null;
+  const [route, query] = [path.split('?')[0], new URLSearchParams(path.split('?')[1] ?? '')];
+  if (method === 'GET' && route === '/api/configuration' && query.get('shape') === 'new') {
+    return steps.answer(200, example(`to-be-built/wizard-front/configuration-${configurationUnusable ? 'unusable' : 'new'}.json`));
+  }
+  if (method === 'GET' && route === '/api/settings-table' && query.get('format') === '2') return steps.answer(200, example('to-be-built/settings-table-2.json'));
+  if (method === 'POST' && route === '/api/catalog/entries') return steps.answer(200, example('to-be-built/slice-http/catalog-entries.json'));
+  if (method === 'GET' && route === '/api/catalog/offered') return steps.answer(200, example('to-be-built/slice-http/catalog-offered.json'));
+  return null;
+}
+
 // The default answer to each request of the contract that phase 2 makes, from its examples.
 function defaultStep(method, path, body) {
   const route = path.split('?')[0];
@@ -239,8 +257,17 @@ export class FakeFrontServer {
   // default answer, so that every test through this fake shows the page sends the mark. BELIEVED:
   // the contract's rule, built by the front server's own lane; the joined run shows it. (The origin
   // half of the check is the browser's to send and is not modelled: the page has no say in it.)
-  constructor({ version = VERSION, checksMark = true } = {}) {
-    this.version = version;
+  //
+  // before: a front server of before stage 1 (a deploy's overlap): `shape=new` and `format=2`
+  // ignored, the catalog's routes 404 front.no_such_request, every answer with BEFORE_VERSION
+  // unless `version` is given; `serveAsBefore(on)` turns it on or off mid-test.
+  // configurationUnusable: `GET /api/configuration?shape=new` answers the unusable form
+  // (configuration-unusable.json) in place of configuration-new.json; a field a test may set.
+  constructor({ version, checksMark = true, before = false, configurationUnusable = false } = {}) {
+    this.before = before;
+    this.newerVersion = version ?? VERSION;
+    this.version = version ?? (before ? BEFORE_VERSION : VERSION);
+    this.configurationUnusable = configurationUnusable;
     this.checksMark = checksMark;
     this.requests = [];
     this.scripts = [];            // [{method, path, steps: []}]
@@ -252,6 +279,13 @@ export class FakeFrontServer {
     this.printer.onReport = (id, report) => this.toStreams(id, report);
     this.feeds = new Set();
     this.deliveryFeeds = new Map();
+  }
+
+  // From now on a front server of before (on) or the newer one (off), its version with it.
+  serveAsBefore(on = true) {
+    this.before = on;
+    this.version = on ? BEFORE_VERSION : this.newerVersion;
+    return this;
   }
 
   // ---- the printer (contracts/wizard-front-server.md, "The printer, from phase 5")
@@ -348,7 +382,7 @@ export class FakeFrontServer {
     const printer = this.printer.answer(method, path, headers, body);
     if (printer && printer[0] === 'stream') return this.deliveryStream(printer[1]);
     if (printer) return steps.answer(printer[1], printer[2], printer[3]);
-    return defaultStep(method, path, body);
+    return stage1Step(method, path, this) ?? defaultStep(method, path, body);
   }
 
   receive({ method, path, headers = {}, body, signal }) {

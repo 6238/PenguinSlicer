@@ -25,6 +25,12 @@ EXAMPLE_PARTS = CONTRACTS / "examples" / "parts"          # the files the exampl
 SLICED_FILE_EXAMPLE = CONTRACTS / "examples" / "sliced-file.json"
 
 
+def as_built(doc):
+    """A contract without its sections headed "To be built" (contracts/README.md, "Shapes not
+    yet built"): what the code as built is held to."""
+    return re.sub(r"^## To be built.*?(?=^## |\Z)", "", doc, flags=re.M | re.S)
+
+
 def section(doc, heading):
     """The text under `heading` (a whole heading line) up to the next heading of any level."""
     match = re.search(rf"^{re.escape(heading)}\n(.*?)(?=^#)", doc + "\n#", re.M | re.S)
@@ -119,8 +125,11 @@ class TestPlateConfigurationDocument:
         assert f"`{limits.MAX_PEAK_MB_ENV}`" in model
 
     def test_every_code_named_is_a_code(self):
-        named = set(re.findall(r"`(slice\.[a-z_]+)`", PLATE_CONFIGURATION_DOC))
+        """Every code the contract names as built; a code under "To be built" is not yet one."""
+        named = set(re.findall(r"`(slice\.[a-z_]+)`", as_built(PLATE_CONFIGURATION_DOC)))
         assert named and named <= set(CODES)
+        assert "slice.unknown_filament" not in as_built(PLATE_CONFIGURATION_DOC)
+        assert "slice.unknown_filament" in PLATE_CONFIGURATION_DOC
 
 
 class TestPlateConfigurationExample:
@@ -161,8 +170,8 @@ class TestPlateConfigurationExample:
                 configuration, expected = data, None
             else:
                 continue
-            if "before-phase-2" in path.name:
-                continue
+            if "before-phase-2" in path.name or "to-be-built" in path.relative_to(CONTRACTS).parts:
+                continue  # the form before phase 2, or a shape not yet built (contracts/README.md)
             found.append(path.relative_to(CONTRACTS).as_posix())
             try:
                 parts.read(configuration)

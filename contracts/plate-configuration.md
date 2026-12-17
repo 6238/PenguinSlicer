@@ -707,3 +707,53 @@ which places two instances of [examples/parts/bracket.stl](examples/parts/bracke
 one of [examples/parts/spacer.stl](examples/parts/spacer.stl). Each `stl` names one of
 those files. [Use](../slice/README-details.md#use), in the slice service's details file,
 shows how the phase 2 example is sent with `curl`.
+
+## To be built: the nozzle's flow and the filament's changes
+
+Fixed by [the wider profile catalog](../docs/specs/2026-12-15-wider-profile-catalog-design-details.md#the-plate-configuration)
+and [profiles an Onshape group makes for itself](../docs/specs/2026-12-15-group-profiles-design-details.md#the-plate-configuration-contractsplate-configurationmd),
+and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)). Each row names the
+unit of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#units)
+that builds it. Until then the form built in phase 2 holds. Both fields are optional, with a
+meaning when left out that a plate configuration of before keeps
+([Old and new versions together](#old-and-new-versions-together)). Example:
+[to-be-built/plate-configuration-phase-2.json](examples/to-be-built/plate-configuration-phase-2.json).
+
+| Field | Type | Meaning | Built in |
+|---|---|---|---|
+| `nozzle_flow` | string | Allowed only with `printer`: `"standard"` or `"high_flow"`, the flow of the printer type and nozzle sliced for, the pair (`printer`, `nozzle_flow`) naming one of the catalog's printer types and nozzles. Left out: `"high_flow"`, but `"standard"` when the printer profile's nozzle is 0.2 mm | 1A (the form), 1B (its meaning) |
+| `filament_overrides` | object | Settings replacing values of the filament profile `filament`, under Orca's names, one value string each, already resolved for the plate's nozzle flow: names of the table of settings' `filament_settings`, each value fitting its entry, or a name and value a profile of the built-in default holds (G-Flex PETG's `filament_vendor` `Polymaker`, `filament_id` `PMPE20` and the rest of its 29 values). A `per_variant` value is written for every variant the filament profile lists. Left out: none | 1A (the form), 1C (the check and the build) |
+
+**What changes with them,** when built:
+
+- **Which printer type and nozzle.** The slice service checks that (`printer`, `nozzle_flow`)
+  is a catalog printer type and nozzle (`slice.unknown_printer`, today's message), and that the
+  filament profile and the process both fit it (`slice.profiles_not_offered`, today's message,
+  its `detail` naming which and the flow); a `nozzle_flow` that is neither word is
+  `slice.bad_plate_configuration`. `process` must be Orca print settings of the catalog listing
+  the plate's printer profile, as built: no other name reaches Orca.
+- **The usable area.** The plate's area and height are those of the printer type and nozzle:
+  the main extruder's printable area where Orca gives one, else the printable area (from the
+  A1 mini, 180 × 180 × 180 mm, the smallest, to the H2S, 340 × 320 × 340 mm, the largest of the
+  catalog). The words "on every printer in the catalog as built, x from 0 to 340 and y from 0
+  to 320" and "340 mm on every printer in the catalog as built" of [Coordinates](#coordinates)
+  become "the usable area of the printer type and nozzle".
+- **Only the process profile's and the filament profile's values are ever replaced; Orca's
+  printer profile's never are.** Checks step 3 also checks `filament_overrides`
+  (`slice.bad_filament_overrides`). A name outside `filament_settings` is accepted only with
+  the exact value a profile of the built-in default holds for it, from the slice service's own
+  copy of the built-in default's values; any other is refused, so no typed text reaches Orca.
+- **How the slice service builds the filament.** In the slice job's scratch folder, under a
+  file name of its own, the filament profile's flattened catalog form with each
+  `filament_overrides` value written over it (a list of the profile's variant count for a
+  `per_variant` setting; otherwise the value in the profile's own form, a list of one where it
+  holds a list), by a JSON writer, every other field (`name`, `filament_settings_id`,
+  `compatible_printers` and `inherits` among them) left as the profile's. Orca slices with that
+  file in place of the catalog's.
+- **The summary** keeps the catalog filament profile's `filament_profile` and `material`, and
+  its `filament_id` too unless a profile of the built-in default sets it (G-Flex PETG's
+  `PMPE20`).
+- **The slice job's line** gains `nozzle_flow`.
+
+The new codes, `slice.bad_filament_overrides` and `slice.unknown_filament`, are in
+[the error report's codes to be built](error-report.md#to-be-built-the-codes-of-the-build-before-other-onshape-groups).

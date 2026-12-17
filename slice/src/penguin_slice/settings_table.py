@@ -138,9 +138,10 @@ def _bound(entry, value):
     return text + "%" if entry["number_form"] == "percent" else text
 
 
-def _problem(name, value, table):
-    """(sentence, detail) of why `name` = `value` is refused, or None when it is accepted."""
-    entry = table.entries.get(name)
+def _problem(name, value, entries):
+    """(sentence, detail) of why `name` = `value` is refused against `entries` (by name), or
+    None when it is accepted."""
+    entry = entries.get(name)
     plain = isinstance(name, str) and len(name) <= SHOWN_CHARS and name.isprintable()
     shown_name = name if plain else _shown(name)
     if entry is None:
@@ -187,15 +188,16 @@ def _problem(name, value, table):
     return None
 
 
-def validate_overrides(raw):
-    """A plate configuration's `overrides`, checked against the table: {name: value}, each
-    exactly as sent. Raises OverrideError naming the first problem, every one in its detail."""
+def validate_overrides(raw, entries=None):
+    """A plate configuration's `overrides`, checked against `entries`, an array of setting
+    entries (the table's `settings` when None): {name: value}, each exactly as sent. Raises
+    OverrideError naming the first problem, every one in its detail."""
     if raw is None:
         return {}
     if not isinstance(raw, dict):
         raise OverrideError(NOT_AN_OBJECT_MESSAGE, f"overrides is not an object: {_shown(raw)}")
-    table = load()
-    problems = [p for p in (_problem(name, value, table) for name, value in raw.items()) if p]
+    by_name = load().entries if entries is None else {entry["name"]: entry for entry in entries}
+    problems = [p for p in (_problem(name, value, by_name) for name, value in raw.items()) if p]
     if problems:
         detail = "; ".join(d for _s, d in problems[:DETAIL_PROBLEMS])
         if len(problems) > DETAIL_PROBLEMS:

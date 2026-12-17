@@ -98,7 +98,7 @@ function notAnswered(report) {
 function plainBadAnswer(detail) {
   return {
     code: 'wizard.bad_answer', message: 'Something went wrong inside PenguinSlicer.',
-    remedy: 'Tell the PenguinSlicer team what you were doing when it happened.', retryable: false, detail,
+    remedy: 'Tell PenguinSlicer developers what you were doing when it happened.', retryable: false, detail,
   };
 }
 

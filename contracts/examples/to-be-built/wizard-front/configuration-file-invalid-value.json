@@ -1,0 +1,8 @@
+{
+  "code": "front.configuration_file_invalid",
+  "message": "penguinslicer-6238-2026-12-15.json holds a value PenguinSlicer does not accept, so nothing was put back.",
+  "where": {"why": "value", "path": "filaments.changed[0].profiles.changed[0]", "problem": "Structural of PETG: Nozzle temperature must be at most 350, not 2400."},
+  "remedy": "Choose another file, or put back a save from the History.",
+  "retryable": false,
+  "detail": "The slice service's check refused the file's differences: slice.bad_filament_overrides, filament_overrides: nozzle_temperature 2400 is above the table's max 350."
+}

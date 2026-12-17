@@ -38,10 +38,11 @@ def _check_user_words():
 
 WORDS = _check_user_words()
 KINDS = WORDS.kinds(CONTRACT.read_text())
-#: "team" is never a user's word but in the one phrase the service's words use. Nor are the
-#: printer connector's names of before its rename (the contracts' list
-#: NOT_THE_CONNECTORS_WORDS, held once in check_user_words.py).
-NOT_THE_USERS = re.compile(r"student|mentor|\bteam\b|Onshape|\b(?:"
+#: "team" is never a user's word. Nor are the printer connector's names of before its rename
+#: (the contracts' list NOT_THE_CONNECTORS_WORDS, held once in check_user_words.py). The front
+#: server's own sentences say "your CAD program", never "Onshape", but for the term "Onshape
+#: group", which every sentence a user reads uses for a group.
+NOT_THE_USERS = re.compile(r"student|mentor|\bteam\b|Onshape(?! groups?\b)|\b(?:"
                            + "|".join(WORDS.NOT_THE_CONNECTORS_WORDS) + r")\b", re.IGNORECASE)
 
 
@@ -96,7 +97,7 @@ def assert_readable(code, message, remedy):
     for field, text in (("message", message), ("remedy", remedy)):
         hit = WORDS.NEVER_READ_RE.search(text)
         assert hit is None, f"{code}: the {field} holds {hit and hit.group(0)!r}: {text!r}"
-        assert not NOT_THE_USERS.search(text.replace("the PenguinSlicer team", "")), \
+        assert not NOT_THE_USERS.search(text), \
             f"{code}: the {field} names a word of the inside or of a user: {text!r}"
         assert text.endswith(".") and text[0].isupper(), f"{code}: {text!r} is no sentence"
 
@@ -105,6 +106,8 @@ def assert_readable(code, message, remedy):
     "Start the daemon.", "The PenguinSlicer program has not finished pairing.",
     "Ask at the computer beside the printer.", "PenguinSlicer's printer program 1.0",
     "Check the computer beside it.", "Ask your team.",
+    "Tell the PenguinSlicer team what you were doing when it happened.",
+    "Sign in to Onshape again.",
     "Run the printer connector on a computer next to the printers.",
     "Restart the computer at the printer.", "Keep the laptop near a printer."])
 def test_a_sentence_with_a_word_a_user_never_reads_is_refused(text):
@@ -115,7 +118,8 @@ def test_a_sentence_with_a_word_a_user_never_reads_is_refused(text):
 @pytest.mark.parametrize("text", [
     "Pairing is not finished. The printer connector has not connected yet.",
     "Check the computer running the printer connector.", "Put it beside the plate.",
-    "Ask someone at the printer to resume or cancel the paused print."])
+    "Ask someone at the printer to resume or cancel the paused print.",
+    "Choose one of your own Onshape groups and try again."])
 def test_a_sentence_in_the_printer_connectors_words_is_readable(text):
     assert_readable("front.planted", text, "Try again.")
 

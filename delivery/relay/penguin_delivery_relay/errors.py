@@ -29,7 +29,7 @@ _BEARER_RE = re.compile(r'(Bearer\s+)[^\s\'"]+')
 #: The service's words (contracts/error-report.md, "The service's words"): the two sentences
 #: every component gives for a failure of the service, character for character.
 SERVICE_MESSAGE = 'Something went wrong inside PenguinSlicer.'
-SERVICE_REMEDY = 'Tell the PenguinSlicer team what you were doing when it happened.'
+SERVICE_REMEDY = 'Tell PenguinSlicer developers what you were doing when it happened.'
 
 
 @dataclass(frozen=True)
@@ -47,7 +47,7 @@ class Code:
 CODES = {
     # -- refused before any delivery job exists ------------------------------------------
     'delivery.not_paired': Code(
-        'No printer is paired with this group yet.',
+        'No printer is paired with this Onshape group yet.',
         'Pair a printer in the printer details, then send the print again.', False, 'send'),
     'delivery.connector_never_reported': Code(
         'The printer connector has not connected to PenguinSlicer yet.',
@@ -154,7 +154,7 @@ CODES = {
         'No printer connector is showing that code right now.',
         'Check the code and try again in a moment.', True),
     'delivery.already_paired': Code(
-        'This group already has a printer paired[, {name}].',
+        'This Onshape group already has a printer paired[, {name}].',
         'Unpair[ {name}| it] in the printer details first, then type the new code.', False),
     'delivery.unpair_while_printing': Code(
         '[{name}|The printer] is printing a plate that PenguinSlicer is following, so it '
@@ -164,7 +164,7 @@ CODES = {
     # The sentences are the design's (docs/specs/2026-12-07-printer-unreachable-design.md,
     # "How the messages are written"). No detail names the value or its length.
     'delivery.printer_unknown': Code(
-        'This printer is no longer paired with this group.',
+        'This printer is no longer paired with this Onshape group.',
         'Close the printer details and open them again.', False),
     'delivery.connection_change_unavailable': Code(
         'This printer connector is too old to take changes from this page.',

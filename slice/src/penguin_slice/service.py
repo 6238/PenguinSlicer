@@ -63,7 +63,8 @@ from .plate import (MARGIN_MM, ORIENTATIONS, TOO_CLOSE_SUPPORTS_REMEDY, Shadows,
                     instance_labels, plate_from_printer, quaternion_matrix, turn_matrix, turn_of)
 from .shadow import Triangles, edge_table, near, outline, placed, unplaced
 from .plate_3mf import delivered_file_name
-from .plate_configuration import CheckedPart, PlateConfiguration, run_plate_configuration
+from .plate_configuration import (FORM_ONLY_FIELDS, CheckedPart, PlateConfiguration, form_only_problem,
+                                  run_plate_configuration)
 from .print_config import (ProfileError, choose_profiles, load_catalog, plate_needs, printer_profile, supports_on,
                            validate_overrides)
 from .slicer import DEFAULT_PROFILES, SliceError
@@ -234,9 +235,12 @@ def _refuse_fields(data):
     """Step 1: what is wrong with the fields, in words a user can act on, or None."""
     if not isinstance(data, dict):
         return "it is not a JSON object"
-    unknown = sorted(set(data) - set(PLATE_CONFIGURATION_FIELDS))
+    unknown = sorted(set(data) - set(PLATE_CONFIGURATION_FIELDS) - set(FORM_ONLY_FIELDS))
     if unknown:
         return f"it has fields this plate configuration format does not have: {', '.join(map(str, unknown))[:120]}"
+    problem = form_only_problem(data)
+    if problem:
+        return problem
     for name in ("plate_id", "submission_id"):
         value = data.get(name)
         if not (isinstance(value, str) and ID_RE.fullmatch(value)):

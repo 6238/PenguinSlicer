@@ -641,8 +641,8 @@ service. The wizard's own codes of the service's kind are `wizard.bad_answer` (`
 true), `wizard.plate_configuration_over_size` (false), `wizard.layout_failed`,
 `wizard.preview_failed` and `wizard.preview_unreadable` (each true): each carries exactly
 `SERVICE_WORDS` (`wizard/src/service-words.js`, a module with no imports so that the workers'
-sentence files take it), "Something went wrong inside PenguinSlicer." and "Tell the
-PenguinSlicer team what you were doing when it happened.", what went wrong being in its
+sentence files take it), "Something went wrong inside PenguinSlicer." and "Tell
+PenguinSlicer developers what you were doing when it happened.", what went wrong being in its
 `detail` only. The other component's failures of the service arrive in the same words, which
 the wizard shows as they are. On a slice, a failure of the service (`SERVICE_CODES` and
 `isServiceFailure` in `wizard/src/slicing.js`, the contract's table of kinds; `slice.part_missing`
@@ -663,7 +663,7 @@ while the page was open. A sentence written on a server says "your CAD program" 
 never "Onshape"; only the Onshape integration's name Onshape. The slice service's sentences
 call it "the slicer" and its machine "the server". A failure the user can act on says what to
 change; every failure of the service carries the service's words (`SERVICE_WORDS`: "Something
-went wrong inside PenguinSlicer." and "Tell the PenguinSlicer team what you were doing when it
+went wrong inside PenguinSlicer." and "Tell PenguinSlicer developers what you were doing when it
 happened."), the one sentence that names people to tell
 ([contracts/error-report.md](../contracts/error-report.md), "Two kinds of failure"). Printer
 delivery's sentences say no role word either, which its own test reads.
@@ -721,7 +721,7 @@ successful answer is JSON except the sliced file and the progress streams; the p
 any field it does not know. An answer of the front server that the page cannot read (a body
 that is not JSON where JSON is due, or a failure whose body is not an error report) is the
 wizard's own report `wizard.bad_answer`, a failure of the service in the service's words
-(`SERVICE_WORDS`, "Something went wrong inside PenguinSlicer.", "Tell the PenguinSlicer team
+(`SERVICE_WORDS`, "Something went wrong inside PenguinSlicer.", "Tell PenguinSlicer developers
 what you were doing when it happened."), `retryable` true (the same request may be answered
 readably next time, so the Preview step offers Slice again), its `detail` the path, the status
 and the first `BAD_ANSWER_BODY_CHARS` (200) characters of the body; shown and never retried by
@@ -2748,7 +2748,7 @@ by which the worker's client reports it: [What the wizard reports about itself](
 | Code | When | `message`; `remedy` |
 |---|---|---|
 | `wizard.part_not_drawable` | A file the reader cannot read (shorter than the header, cut off or padded, no triangles, over `MAX_PART_BYTES` or `MAX_PART_TRIANGLES`, a coordinate not a number), or a part with no hull (flat, a line, a point) | "PenguinSlicer could not read this part's shape and did not add it."; "Export the part again as a binary STL and add it again." Not retryable; `detail` says what was wrong |
-| `wizard.layout_failed` | A message about a part never read, a message the worker does not know, an `arrange` or `check` with an instance the slice service would refuse as `slice.bad_plate_configuration` (`x` or `y` not a finite number, `angle` not a whole number from 0 to 359, both or neither of `orientation` and `rotation`, an orientation not one of the six, a `rotation` not four finite numbers of length 1 within 1e-6, a `ref` naming no part of the plate configuration or a part missing from the message's `geometry`), or the geometry's own code failing | A failure of the service, in the service's words: "Something went wrong inside PenguinSlicer."; "Tell the PenguinSlicer team what you were doing when it happened." Retryable (reloading the page may mend it and loses nothing, since the page keeps the plate in the browser's storage, [What the browser keeps](#what-the-browser-keeps)); `detail` names the fault |
+| `wizard.layout_failed` | A message about a part never read, a message the worker does not know, an `arrange` or `check` with an instance the slice service would refuse as `slice.bad_plate_configuration` (`x` or `y` not a finite number, `angle` not a whole number from 0 to 359, both or neither of `orientation` and `rotation`, an orientation not one of the six, a `rotation` not four finite numbers of length 1 within 1e-6, a `ref` naming no part of the plate configuration or a part missing from the message's `geometry`), or the geometry's own code failing | A failure of the service, in the service's words: "Something went wrong inside PenguinSlicer."; "Tell PenguinSlicer developers what you were doing when it happened." Retryable (reloading the page may mend it and loses nothing, since the page keeps the plate in the browser's storage, [What the browser keeps](#what-the-browser-keeps)); `detail` names the fault |
 
 Tests (`wizard/tests/geometry/`, on Node's runner): on the eight real exported parts kept in the
 repository and the two made parts, the faces, patches and the way auto-orient lays each, as the
@@ -3365,7 +3365,7 @@ graphics memory until garbage collection.
 
 | Code | When | Message | Remedy | Retryable |
 |---|---|---|---|---|
-| `wizard.preview_unreadable` | The sliced file is not a zip archive, has no `Metadata/plate_1.gcode`, cannot be inflated, has no layers, has layers but no extrusion to draw, has a layer taller than a box can be, or has a `; Z_HEIGHT:` that is not a number of millimetres from 0 up or a `; LAYER_HEIGHT:` that is not one above 0 (the detail names the line) | The service's words: Something went wrong inside PenguinSlicer. | Tell the PenguinSlicer team what you were doing when it happened. | yes: a new slice may mend it, so the message offers Slice again; the sliced file can still be downloaded |
+| `wizard.preview_unreadable` | The sliced file is not a zip archive, has no `Metadata/plate_1.gcode`, cannot be inflated, has no layers, has layers but no extrusion to draw, has a layer taller than a box can be, or has a `; Z_HEIGHT:` that is not a number of millimetres from 0 up or a `; LAYER_HEIGHT:` that is not one above 0 (the detail names the line) | The service's words: Something went wrong inside PenguinSlicer. | Tell PenguinSlicer developers what you were doing when it happened. | yes: a new slice may mend it, so the message offers Slice again; the sliced file can still be downloaded |
 | `wizard.preview_failed` | The preview's worker fails as a whole, or the drawing code fails, or the page gives an instance no part's corners: a fault of the page's own | The service's words, as above | As above | yes: reloading the page may mend it |
 | `wizard.preview_not_drawable` | The browser gives no WebGL 2 context | This browser cannot draw the layer preview: its 3D drawing is turned off or missing. | Turn on hardware acceleration in the browser's settings, or use a current Chrome; the sliced file can still be downloaded on the Send step. | no |
 

@@ -279,7 +279,7 @@ test('an answer to /api/me the page cannot use is the wizard\'s own report, show
   assert.equal(a.opened.opened, false);
   assert.equal(a.panel.notices.length, 1);
   assert.equal(a.panel.notices[0].what, 'Something went wrong inside PenguinSlicer.');
-  assert.equal(a.panel.notices[0].todo, 'Tell the PenguinSlicer team what you were doing when it happened.');
+  assert.equal(a.panel.notices[0].todo, 'Tell PenguinSlicer developers what you were doing when it happened.');
   assert.equal(b.server.made('GET', '/api/me').length, 1);
 });
 

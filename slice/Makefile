@@ -1,4 +1,4 @@
-.PHONY: install sync install-orca orca-source settings-table test test-parallel test-flakes coverage test-orca test-upstream upgrade-orca image image-check previous-release
+.PHONY: install sync install-orca orca-source settings-table test test-parallel test-flakes coverage test-orca test-orca-locked test-upstream upgrade-orca image image-check previous-release
 
 UV ?= uv
 PYTEST = $(UV) run --project $(CURDIR) pytest
@@ -56,6 +56,23 @@ test-upstream: orca-source
 	$(PYTEST) -v -p no:randomly --durations=0 $(CURDIR)/tests_orca
 
 test-orca: test-upstream
+
+# The real-Orca tests under the real-Orca lock every agent and person on this machine shares
+# (the same path together/Makefile takes: one real Orca at a time), one test at a time, quiet.
+# TESTS names a file or folder, relative to slice/ or absolute; the whole of tests_orca/ by
+# default. pytest runs from the slice service's own environment, not through `uv run`, so the
+# time and memory limits bound pytest itself. Both limits are hang guards, never a check of
+# speed. No dependency on orca-source or install-orca, which may reach the network: Orca and
+# its source must already be in tools/.
+ORCA_LOCK ?= /var/tmp/penguin-locks/real-orca.lock
+ORCA_RUN_LIMIT_S ?= 3600
+ORCA_RUN_AS_BYTES ?= 4294967296
+TESTS ?= tests_orca
+test-orca-locked:
+	mkdir -p $(dir $(ORCA_LOCK))
+	cd $(CURDIR) && flock $(ORCA_LOCK) env MALLOC_ARENA_MAX=2 timeout --kill-after=10 $(ORCA_RUN_LIMIT_S) \
+		prlimit --as=$(ORCA_RUN_AS_BYTES) -- $(CURDIR)/.venv/bin/python -m pytest -q -p no:randomly \
+		-c $(CURDIR)/pyproject.toml --rootdir=$(CURDIR) $(TESTS)
 
 # The slice container's image, built as Railway builds it: the repository's root as the
 # context, slice/Dockerfile as the file. PLATFORM=linux/amd64 builds Railway's architecture on

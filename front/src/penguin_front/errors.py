@@ -19,7 +19,7 @@ purpose (README-details.md, "Error reports").
 #: The service's words (contracts/error-report.md, "The service's words"), character for
 #: character, for every failure of the service.
 SERVICE_MESSAGE = "Something went wrong inside PenguinSlicer."
-SERVICE_REMEDY = "Tell the PenguinSlicer team what you were doing when it happened."
+SERVICE_REMEDY = "Tell PenguinSlicer developers what you were doing when it happened."
 
 USER = "user"
 SERVICE = "service"
@@ -80,8 +80,8 @@ FRONT_REPORTS = {
     },
     "front.group_not_allowed": {
         "status": 403, "retryable": False, "kind": USER,
-        "message": "You are not in that group.",
-        "remedy": "Choose one of your own groups and try again.",
+        "message": "You are not in that Onshape group.",
+        "remedy": "Choose one of your own Onshape groups and try again.",
     },
     "front.configuration_changed": {
         "status": 409, "retryable": False, "kind": USER,

@@ -20,6 +20,41 @@ MODEL_FILE = "plate.3mf"
 PROCESS_FILE = "process.json"
 SLICE_DIR = "slice"
 
+# The plate configuration's fields "to be built" (contracts/plate-configuration.md), accepted by
+# their form only and not yet used: `nozzle_flow`, a companion of `printer`, and
+# `filament_overrides`, an object of strings. Neither changes a slice yet.
+FORM_ONLY_FIELDS = ("nozzle_flow", "filament_overrides")
+NOZZLE_FLOW_WORDS = ("standard", "high_flow")
+
+
+def _short(value):
+    try:
+        return repr(value)[:120]
+    except RecursionError:
+        return "a value nested too deeply"
+
+
+def form_only_problem(data):
+    """What is wrong with the form of `nozzle_flow` and `filament_overrides` in the plate
+    configuration `data` (a dict), in words a user can act on, or None."""
+    if "nozzle_flow" in data:
+        flow = data["nozzle_flow"]
+        if not (isinstance(flow, str) and flow in NOZZLE_FLOW_WORDS):
+            return f'its nozzle_flow is not "standard" or "high_flow" (got {_short(flow)})'
+        if data.get("printer") is None:
+            return "its nozzle_flow is given without a printer"
+    if "filament_overrides" in data:
+        overrides = data["filament_overrides"]
+        if not isinstance(overrides, dict):
+            return f"its filament_overrides are not an object (got {_short(overrides)})"
+        for name, value in overrides.items():
+            if not isinstance(name, str):
+                return f"its filament_overrides have a name that is not text (got {_short(name)})"
+            if not isinstance(value, str):
+                shown = name[:120] if name.isprintable() else _short(name)
+                return f"its filament_overrides give {shown} a value that is not text (got {_short(value)})"
+    return None
+
 
 @dataclass
 class CheckedPart:

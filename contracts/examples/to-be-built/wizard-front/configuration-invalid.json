@@ -1,0 +1,8 @@
+{
+  "code": "front.configuration_invalid",
+  "message": "Something went wrong inside PenguinSlicer.",
+  "where": {"path": "filaments.changed[0].profiles.changed[0].layers"},
+  "remedy": "Tell PenguinSlicer developers what you were doing when it happened.",
+  "retryable": false,
+  "detail": "The configuration breaks rule 9: filaments.changed[0].profiles.changed[0].layers must be thin, medium or thick, not \"fine\"."
+}

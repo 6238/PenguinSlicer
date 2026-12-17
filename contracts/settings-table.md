@@ -148,3 +148,34 @@ are only of the kind Orca gives. The example marks `outer_wall_speed` `per_varia
 High Flow value of 500 to show how such a setting is written; at the pinned Orca 2.4.2 no
 setting is `per_variant` (see `per_variant` above), and the real table gives that profile
 120, the value Orca slices with.
+
+## To be built: format 2
+
+Fixed by [the wider profile catalog](../docs/specs/2026-12-15-wider-profile-catalog-design-details.md#the-table-of-settings-format-2)
+and [profiles an Onshape group makes for itself](../docs/specs/2026-12-15-group-profiles-design-details.md#the-table-of-settings-contractssettings-tablemd-the-wider-catalogs-format-2),
+and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)). Each row names the
+unit of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#units)
+that builds it. Until then the body above holds.
+
+Format 2 is asked for by name: `GET /settings-table?format=2` on the slice service and
+`GET /api/settings-table?format=2` on the front server, passed on as today (signed in, for no
+Onshape group, compressed when accepted). Without `format`, both answer format 1 as above, from
+a copy of today's stored table kept beside the new one
+(`slice/src/penguin_slice/settings/table-format-1.json`), for pages of before, until it is
+retired by the rule for shapes kept for pages of before (7 days of logs without a request).
+Format 2 holds no values of any profile: a profile's values come from the catalog entries
+([the slice service's HTTP interface](slice-http-interface.md#to-be-built-the-wider-catalog-and-profiles)).
+Its example is [settings-table-2.json](examples/to-be-built/settings-table-2.json),
+hand-written: four settings, five filament settings and five printer types and nozzles.
+
+| Name | Shape | Built in |
+|---|---|---|
+| The table, format 2 | `format` `2`; `orca_version` and `settings` as in format 1; `filament_settings`; `catalog` with `printers` only. No `process_values`, and no filament or process list | 1A (the example), 1B (served), 1C (`filament_settings` written) |
+| `filament_settings` | An array of Setting entries, the same fields as `settings`, for the filament settings a profile or a plate may change; `section` is one of Orca's filament pages ("Filament", "Cooling", "Setting Overrides", "Advanced", "Multimaterial"). A filament setting's entry takes one value, which the slice service writes as a list of one, or of the filament profile's variant count when `per_variant` | 1C |
+| `nil_allowed` | Optional on a Setting entry, boolean, left out meaning `false`: the value `"nil"` is accepted and means someone else's value is used | 1C |
+| `nil_label` | With `nil_allowed`: `"printer"` or `"process"`, whose value `"nil"` leaves in place | 1C |
+| `min_exclusive` | Optional on a Setting entry of `settings` or `filament_settings`, boolean, left out meaning `false`: `min` itself is refused | 1C |
+| `follows_nozzle` | Optional on a Setting entry of `settings`, boolean, left out meaning `false`: the setting stays offered on a plate but is never written into a profile's `overrides` (layer height and the line widths at least; the exact list is the slice service's `classification.json`) | 1C |
+| `catalog.printers` | One object for every printer type and nozzle of the catalog, sorted by `name` then `nozzle_flow` (`"standard"` first): `name` (Orca's printer profile), `nozzle_flow` (`"standard"` or `"high_flow"`), `model` (Orca's `printer_model`, "Bambu Lab H2S"), `nozzle_diameter_mm` (number), `usable_area` (the corners, as format 1's `printable_area`: the main extruder's printable area where Orca gives one, else the printable area), `usable_height` (millimetres), `default_process` (Orca's `default_print_profile`), `offered` (boolean: false when the offered list names the pair) | 1B |
+
+The real table is about 150 kB compact and 28 kB compressed.

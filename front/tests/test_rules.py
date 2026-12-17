@@ -129,8 +129,9 @@ def assert_error_report(answer, code, status):
         assert isinstance(report[field], kind), field
     assert report["code"] == code
     assert report["retryable"] is FRONT_REPORTS[code]["retryable"]
-    shown = (report["message"] + report["remedy"]).replace("the PenguinSlicer team", "")
-    assert "Onshape" not in shown
+    shown = report["message"] + report["remedy"]
+    # "Onshape" only in the term "Onshape group" (contracts/error-report.md, "Rules").
+    assert not re.search(r"Onshape(?! groups?\b)", shown)
     assert not re.search(r"student|mentor|team", shown, re.I)
     return report
 

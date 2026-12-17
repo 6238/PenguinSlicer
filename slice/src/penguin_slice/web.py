@@ -67,7 +67,7 @@ from pathlib import Path
 from flask import Flask, Response, g, jsonify, request, send_file
 from werkzeug.exceptions import HTTPException
 
-from . import limits, part_store, settings_table
+from . import catalog_routes, limits, part_store, profile_routes
 from . import sentry as sentry_sender
 from .errors import error_report, frames_of, of_the_service, report_for_code
 from .jobs import FINAL, KEEP_ALIVE, JobPool, QueueFull, RepeatedSubmission, SafeLog, Stopping, exception_text
@@ -530,24 +530,7 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
         gathering holds, and writes no line, so a check every few seconds fills no log."""
         return Response(health, mimetype="application/json")
 
-    @app.get("/settings-table")
-    def settings():
-        """The table of settings whole, gzip-encoded when the request accepts it. It answers
-        for the whole slice service, so the user key is not looked at."""
-        try:
-            table = settings_table.load()
-        except settings_table.TableUnreadable as exc:
-            body = error_report(exc)
-            log({"event": "slice_http_error", "path": request.path, "user_key": _logged(asked_key()),
-                 "error_code": body["code"], "error_detail": body["detail"]})
-            return jsonify(body), 500
-        if request.accept_encodings["gzip"] > 0:
-            answer = Response(table.gzipped, mimetype="application/json")
-            answer.headers["Content-Encoding"] = "gzip"
-        else:
-            answer = Response(table.raw, mimetype="application/json")
-        answer.headers["Vary"] = "Accept-Encoding"
-        return answer
+    # GET /settings-table is catalog_routes', registered below.
 
     @app.get("/log")
     def log_lines():
@@ -649,4 +632,8 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
         # json.dumps, not jsonify: the fields keep the contract's order (jsonify sorts them).
         return Response(json.dumps(result["summary"]), mimetype="application/json")
 
+    # The routes of the catalog and of the profiles, each module adding its own (through the
+    # module, so a test can stand in for either).
+    catalog_routes.register(app, log)
+    profile_routes.register(app, log)
     return app

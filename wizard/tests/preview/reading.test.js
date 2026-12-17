@@ -158,7 +158,7 @@ test('a message the reading does not know, or without bytes, is the page\'s own 
   const badPlate = await prepare({ bytes: slicedOf(LAYERS), plate: { instances: [{ ref: 'x', orientation: '+z', angle: 0, x: 0, y: 0 }], meshes: { a: corners([[0, 0, 0, 1, 0, 0, 0, 1, 0]]) } } });
   assert.equal(badPlate.reply.error.code, PREVIEW_FAILED);
   assert.equal(badPlate.reply.error.message, 'Something went wrong inside PenguinSlicer.');
-  assert.equal(badPlate.reply.error.remedy, 'Tell the PenguinSlicer team what you were doing when it happened.');
+  assert.equal(badPlate.reply.error.remedy, 'Tell PenguinSlicer developers what you were doing when it happened.');
 });
 
 test('the reading\'s own code failing is the page\'s fault, with the error in its detail', async () => {

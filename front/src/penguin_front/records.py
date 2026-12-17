@@ -15,8 +15,15 @@ import json
 #: of the previous version could not read raises a number; a field added with a meaning
 #: when it is left out does not.
 FORMATS = {
-    # A group's configuration document (contracts/configuration.md).
-    "configuration": 1,
+    # A group's configuration document (contracts/configuration.md): format 2, an Onshape
+    # group's differences at `config-2/<group>.json` (contracts/configuration.md, "To be
+    # built: format 2"). Format 1 at `config/<group>.json` is read and written by
+    # configuration.py's own number (`configuration.FORMAT_1`), never by this one.
+    "configuration": 2,
+    # An entry of an Onshape group's configuration history, under `config-history/<group>/`
+    # (contracts/wizard-front-server.md, "To be built: the configuration format 2, its history
+    # and the catalog"; configuration_history.py).
+    "configuration_history": 1,
     # A sliced file's record, beside the sliced file (README-details.md, "The records of a
     # sliced file").
     "sliced_file": 1,

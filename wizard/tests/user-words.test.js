@@ -59,7 +59,7 @@ export const NEVER_READ = [
   /\bslice service\b/i, /\bfront server\b/i, /\brelay\b/i, /\bworker\b/i, /\bAPI\b/, /\/api\//,
   /\bJSON\b/, /\bstatus \d{3}\b/i, /\b(?:slice|front|delivery|wizard)\.[a-z_]+\b/,
   /\bstore\b/i, /\bcache\b/i, /\bstack\b/i, /\bexception\b/i,
-  // role words (the one exception is "the PenguinSlicer team" of the service's words)
+  // role words
   /\bstudents?\b/i, /\bmentors?\b/i, /\badministrators?\b/i, /\bteams?\b/i,
   // the printer connector's one name (the design of Thu 2026-12-03, "The words a user reads"):
   // never the old names, the bare "connector" or the computer placed by its distance from the
@@ -75,13 +75,11 @@ export const NEVER_READ = [
   new RegExp(String.raw`\b(?:computers?|laptops?|PCs?|machines?|connectors?)\s+${PLACING}`
     + String.raw`(?:${DISTANCE}|by|at)\s+${PRINTERS}`, 'i'),
 ];
-const TEAM = 'the PenguinSlicer team';
 const CODE = /^wizard\.[a-z_]+$/;
 
 // The words of `text` that a user must never read.
 export function forbidden(text) {
-  const plain = text.replaceAll(TEAM, '');
-  return NEVER_READ.filter((pattern) => pattern.test(plain)).map((pattern) => plain.match(pattern)[0]);
+  return NEVER_READ.filter((pattern) => pattern.test(text)).map((pattern) => text.match(pattern)[0]);
 }
 
 const SAMPLES = [['Bracket'], [2], [1], [true], [false], [0.5]];
@@ -287,10 +285,11 @@ test('the page How to pair a printer says none of the old words', () => {
 });
 
 // ---- phase 4: only the Onshape integration's sentences name Onshape (the design's "What a user
-// reads when a pick fails"; the plan's rule for every unit)
+// reads when a pick fails"; the plan's rule for every unit), but for the term "Onshape group", which
+// every sentence a user reads uses for a group (contracts/error-report.md, "Rules")
 
 test('no sentence of the wizard\'s own files names Onshape: those that must are the Onshape integration\'s', async () => {
-  const naming = allSentences().filter(([, text]) => /onshape/i.test(text)).map(([where]) => where);
+  const naming = allSentences().filter(([, text]) => /onshape(?! groups?\b)/i.test(text)).map(([where]) => where);
   assert.deepEqual(naming, []);
   const onshape = await import('../../onshape/src/onshape-sentences.js');
   const out = [];

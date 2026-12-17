@@ -1,0 +1,12 @@
+{
+  "differences": {
+    "format": 2,
+    "saved": {"save": "q7m2c9xk4h8d1v6tz3pa", "by": {"name": "Alex Chen"}, "at": "2026-12-15T23:32:04Z"},
+    "filaments": {
+      "changed": [
+        {"id": "dpetg", "name": "Black PETG", "profiles": {"removed": ["dpetgdraft"], "changed": [{"id": "dpetgstruct", "layers": "thick"}]}}
+      ]
+    }
+  },
+  "from_file": {"group": "6238", "entry": "q7m2c9xk4h8d1v6tz3pa"}
+}

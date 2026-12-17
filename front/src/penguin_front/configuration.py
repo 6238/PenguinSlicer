@@ -11,7 +11,7 @@ first rule broken and the path of the field. The answer's `revision` is the stat
 marker of the saved document as it stands, invalid or not.
 
 A write is conditional on `based_on` (the marker it started from, or null for none): the
-document is written in one canonical form (`records.record_bytes`), so that a write
+document is written in one canonical form (`_format_1_bytes`), so that a write
 repeated after its first attempt was written, which then finds `based_on` stale, is
 recognised by the saved bytes being the ones it would write, and answered `200`. Every
 edit writes a `configuration_edited` line with the user's name and each field that changed,
@@ -29,9 +29,12 @@ from .buckets import BucketUnavailable, ConditionFailed, NotFound
 from .context import context
 from .errors import FrontError, error_report
 from .identity import acts_for_group, current_group, signed_in
-from .records import FORMATS, record_bytes
 from .sizes import size_text
 
+#: The one format this module reads and writes, at `config/<group>.json`. Its own number, not
+#: `records.FORMATS["configuration"]`, which is format 2's (the differences): a format 2
+#: document sent here, or stored here, breaks rule 2 as any format this module does not read.
+FORMAT_1 = 1
 #: A saved document larger than this breaks rule 1 (the contract's *proposed* 256 kB).
 MAX_CONFIGURATION_BYTES = 262_144
 DEFAULT_NAME = "PenguinSlicer default"
@@ -111,7 +114,7 @@ def write_configuration():
         # The rules are checked on the document as sent, its own format number included;
         # what is written is its canonical form, which differs from it in no field.
         broken = parse(json.dumps(document).encode())[1]
-        data = record_bytes("configuration", document)
+        data = _format_1_bytes(document)
     else:
         data, broken = None, NOT_AN_OBJECT
     if broken is not None:
@@ -138,6 +141,14 @@ def write_configuration():
     except BucketUnavailable as exc:
         raise FrontError("front.state_bucket_unreachable", f"writing {name}: {exc}")
     return {"revision": revision, "source": "group", "name": identity.group_name(group)}
+
+
+def _format_1_bytes(document):
+    """The canonical bytes of a format 1 document, in `records.record_bytes`'s form (its JSON
+    with `format` first) but with format 1's number: one document always gives the same
+    bytes, so a repeated write is told by comparing them."""
+    return json.dumps({"format": FORMAT_1,
+                       **{k: v for k, v in document.items() if k != "format"}}).encode()
 
 
 def _repeated(bucket, name, data):
@@ -303,7 +314,7 @@ def _check_document(document, report):
     if "format" not in document:
         report(Broken(2, "format", "the field format is missing"))
     elif not _whole(document["format"]) or \
-            not 1 <= document["format"] <= FORMATS["configuration"]:
+            document["format"] != FORMAT_1:
         report(Broken(2, "format", f"format {_shown(document['format'])} is not a "
                                    "format this server reads"))
     _fields(document, "document", "", report)

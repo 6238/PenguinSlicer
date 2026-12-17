@@ -1,0 +1,8 @@
+{
+  "printer": "Bambu Lab A1 0.4 nozzle",
+  "nozzle_flow": "standard",
+  "config_filament_id": "dpetg",
+  "config_profile_id": "dpetgstruct",
+  "plate_overrides": {"wall_loops": "3", "default_acceleration": "15000"},
+  "plate_filament_overrides": {"nozzle_temperature": "250"}
+}

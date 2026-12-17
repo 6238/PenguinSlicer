@@ -1,0 +1,9 @@
+{
+  "code": "slice.bad_filament_overrides",
+  "message": "The filament setting filament_start_gcode cannot be changed here.",
+  "where": {"stage": "checking"},
+  "remedy": "Change that setting to a value it takes, or back to the profile's, and slice again.",
+  "action": "choose_profiles",
+  "retryable": false,
+  "detail": "filament_overrides: filament_start_gcode is not in the table's filament_settings (programmatic)"
+}

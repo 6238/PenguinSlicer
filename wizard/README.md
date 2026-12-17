@@ -398,8 +398,8 @@ folders, memory, a server that needs fixing, what crashed, stopped or started, t
 the parts of the service, codes or the words of the web's plumbing. Those go to the log, for
 whoever runs PenguinSlicer. Where the fault is the service's and not the user's, the wizard
 says exactly what every component says for such a fault, "Something went wrong inside
-PenguinSlicer." and "Tell the PenguinSlicer team what you were doing when it happened.", the
-service's words; they name the PenguinSlicer team and give no means of reaching it, and
+PenguinSlicer." and "Tell PenguinSlicer developers what you were doing when it happened.", the
+service's words; they name PenguinSlicer developers and give no means of reaching them, and
 never offer to try again, which a button does where trying again can help. A test walks every
 sentence the wizard can write and fails on any word of the inside.
 
@@ -469,8 +469,8 @@ can act on (a plate too large to slice, settings the slicer refuses together, a 
 on an edge) says what to change, with no figure of how the service works inside, and says
 "print the rest later" (or "print them later") where a remedy is to print some instances
 another time, as the wizard's own do. A failure of the service, whatever its cause, shows the
-same two sentences: "Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer
-team what you were doing when it happened.", the one place a sentence names people to tell;
+same two sentences: "Something went wrong inside PenguinSlicer." and "Tell PenguinSlicer
+developers what you were doing when it happened.", the one place a sentence names people to tell;
 its own detail goes to the log. They call the slice service "the slicer" and the machine it
 runs on "the server". Printer delivery's sentences follow the same words: none says
 "student", "mentor" or "team", which a test of that component checks.
@@ -1591,8 +1591,8 @@ both sentences are the slice service's and the wizard shows them as they are
 wizard's part is the buttons: the one for the single action the error report names, when
 it names one; **Slice again** when the report says the same plate may succeed unchanged;
 and its own Back to Layout or Back to Parts, whichever step holds the remedy. A failure of
-the service reads "Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer
-team what you were doing when it happened.", with **Slice again** when the same plate may
+the service reads "Something went wrong inside PenguinSlicer." and "Tell PenguinSlicer
+developers what you were doing when it happened.", with **Slice again** when the same plate may
 succeed sent again and no button otherwise, and no Details. Two
 failures carry folded Details, the two about a gap with nothing under it: a part with
 empty layers while supports are off, and the same finding with supports already on, which
@@ -1612,7 +1612,7 @@ is a fault in the part's mesh
 | The sliced file would be larger than 50 MB, the most that is kept for one plate | The slice service's own sentence: that the sliced file would be too large, and the remedy, to remove some instances and print them later. The slice service ends the slice | Back to Parts. Slice again is not offered, because the same plate would give the same file |
 | Too large: the slice passed the most the slice service allows one plate | "This plate is too large to slice.", with no figure of the service's. The remedy is the slice service's: remove some instances or the largest part and print them later; for a single instance, to split or simplify the part | Back to Parts. Slice again is not offered, because the same plate would fail the same way |
 | Orca failed with only a general reason | "The slicer could not slice this plate.", with nothing of Orca's own words, which go to the log | **Slice again**; Back to Layout |
-| Something went wrong inside the slice service: Orca crashed, was stopped or could not start, its sliced file is missing or damaged or could not be saved | The service's words, "Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer team what you were doing when it happened."; what went wrong goes to the log only | **Slice again** when the same plate may succeed sent again (Orca stopped from outside, a sliced file missing or damaged); otherwise no button |
+| Something went wrong inside the slice service: Orca crashed, was stopped or could not start, its sliced file is missing or damaged or could not be saved | The service's words, "Something went wrong inside PenguinSlicer." and "Tell PenguinSlicer developers what you were doing when it happened."; what went wrong goes to the log only | **Slice again** when the same plate may succeed sent again (Orca stopped from outside, a sliced file missing or damaged); otherwise no button |
 | A code the wizard does not know | Whatever the report says | **Slice again**; Back to Layout |
 
 The full list of the slice service's failures and their sentences is in
@@ -2511,7 +2511,7 @@ target has to allow for.
 
 If the worker's own code fails on a plate, which is a defect in the wizard, the
 notification is a failure of the service and says the service's words, "Something went
-wrong inside PenguinSlicer.", with the remedy "Tell the PenguinSlicer team what you were
+wrong inside PenguinSlicer.", with the remedy "Tell PenguinSlicer developers what you were
 doing when it happened.", and the failure reaches the server's log. Reloading the page may
 mend it, and loses nothing, because the parts, the layout and the settings are in the
 browser's storage

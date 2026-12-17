@@ -29,9 +29,9 @@ from secret_guard import NOT_THE_CONNECTORS_WORDS, _check_user_words
 
 DELIVERY = os.path.normpath(os.path.join(os.path.dirname(__file__), '..'))
 EXAMPLES = os.path.normpath(os.path.join(DELIVERY, '..', 'contracts', 'examples'))
-#: "team" is allowed only in the phrase "the PenguinSlicer team" of the service's words
-#: (contracts/error-report.md), which names who runs PenguinSlicer, never a user.
-OLD_WORDS = re.compile(r'student|mentor|(?<!the PenguinSlicer )team|\b(?:'
+#: "team" is refused everywhere: the service's words name PenguinSlicer developers
+#: (contracts/error-report.md).
+OLD_WORDS = re.compile(r'student|mentor|team|\b(?:'
                        + '|'.join(NOT_THE_CONNECTORS_WORDS) + r')\b', re.IGNORECASE)
 #: The code a user or an administrator meets: the two halves, the together run and the
 #: simulated printer, which print to a person's screen by hand.
@@ -168,10 +168,11 @@ def test_the_scan_finds_a_planted_word(tmp_path):
     assert found == ['a mentor', 'ask your Team: ']
 
 
-def test_only_the_penguinslicer_team_is_allowed():
-    assert not OLD_WORDS.search('Tell the PenguinSlicer team what you were doing when it happened.')
+def test_team_is_refused_everywhere():
+    assert OLD_WORDS.search('Tell the PenguinSlicer team what you were doing when it happened.')
     assert OLD_WORDS.search('Tell your team.')
-    assert OLD_WORDS.search('a PenguinSlicer team')
+    assert not OLD_WORDS.search('Tell PenguinSlicer developers what you were doing when it '
+                                'happened.')
 
 
 def test_the_scan_reads_a_module_docstring_that_help_shows(tmp_path):
