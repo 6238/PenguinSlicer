@@ -466,6 +466,17 @@ class _ShopMqtt:
     def disconnect(self):
         pass
 
+    # The model question, answered as the H2S answered it (`get_version`, module `ota`,
+    # `product_name` "Bambu Lab H2S"; the hosted log, Sun 2026-12-13), to `answered`.
+    command_topic = 'device/STANDIN0001/request'
+    answered = None
+
+    def publish(self, topic, payload, qos=0):
+        if self.answered is not None and b'get_version' in payload.encode():
+            self.answered(json_module.dumps({'info': {
+                'command': 'get_version', 'sequence_id': '0',
+                'module': [{'name': 'ota', 'product_name': 'Bambu Lab H2S'}]}}).encode())
+
 
 class ShopLibrary:
     """bambulabs_api.Printer as the connector's PrinterLink meets it, over the stand-in's
@@ -546,6 +557,7 @@ class LinkedPrinter:
         self.link = PrinterLink('127.0.0.1', 'STANDIN0001', 'not-a-code',
                                 printer_factory=lambda *args: self.library,
                                 clock=shop.mono)
+        self.library.mqtt_client.answered = self.link._hear_model
         self.link.connect()
 
     def snapshot(self):
