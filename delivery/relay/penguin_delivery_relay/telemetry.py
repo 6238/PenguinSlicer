@@ -84,6 +84,15 @@ UNKNOWN_LINE_EVERY_S = 60.0
 #: front server's Sentry sender reads").
 NEAR_CEILING_SHARE = 0.8
 
+#: The events that name the printer they concern by its id, `printer`, beside their row's
+#: fields (contracts/connector-relay.md, To be built, "Telemetry"). The relay reads it as it
+#: reads the connector: a field of the line it writes, never one a report may put in another
+#: field's place, and dropped unless it is a printer id.
+PRINTER_EVENTS = frozenset({'printer_probe', 'printer_certificate', 'printer_connecting',
+                            'printer_followed', 'printer_follow_refused',
+                            'connection_change'})
+PRINTER_RE = re.compile(r'p[0-9a-f]{16}')
+
 BOOT_RE = re.compile(r'[0-9a-f]{8}')
 CONNECTOR_RE = re.compile(r'd[0-9a-f]{16}')
 DELIVERY_RE = re.compile(r'j[0-9a-f]{8}')
@@ -372,6 +381,21 @@ def utc_day(seconds):
     return datetime.fromtimestamp(seconds, tz=timezone.utc).strftime('%Y-%m-%d')
 
 
+def utc_stamp(seconds):
+    """A moment as the line `printer_messages_day` names it: `2026-12-18T08:00:03Z`."""
+    return datetime.fromtimestamp(seconds, tz=timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def printer_id(value):
+    """`value` when it is a printer id, else None."""
+    return value if isinstance(value, str) and PRINTER_RE.fullmatch(value) else None
+
+
+def _none_added(group, connector, printer):
+    """No printer is known to be `added`: every message counts under its connector."""
+    return False
+
+
 class BadRequest(ValueError):
     """A body that is not the request's shape: answered `400` with this text."""
 
@@ -476,27 +500,42 @@ class _Key:
 class Intake:
     """The relay's memory of telemetry: keys, counts and the day's figures."""
 
-    def __init__(self, relay):
+    def __init__(self, relay, printer_added=None):
         self._relay = relay
         self._settings = relay.settings
         self._clock = relay.clock
         self._limiter = relay.limiter
         self._lock = threading.Lock()
+        #: Whether a printer id names a printer record `added` for this connector in this
+        #: group: `printer_added(group, connector, printer) -> bool`, read from the relay's
+        #: memory at each printer message. Its messages count toward a day's ceiling of their
+        #: own; any other's count under their connector's key.
+        self.printer_added = printer_added or _none_added
+        #: The moment this relay's counts began: a count of the day it started is counted
+        #: since then, a later day's since that day's start.
+        self._started_at = self._clock.now()
         self._verified = {}                 # connector id -> _Key
         self._unverified = OrderedDict()    # (address, connector, boot) -> _Key, oldest first
         self._day = None
         self._day_counts = {}               # ('connector', id) | ('address', a) | ('relay',) -> n
         self._day_dropped = {}              # the same keys -> reports dropped past the day's
-        #: The ('printer_messages', id) keys whose `printer_messages_near_ceiling` line was
-        #: written this UTC day.
+        #: The printer messages' keys (`_message_key`) whose `printer_messages_near_ceiling`
+        #: line was written this UTC day, and those that reached the day's ceiling.
         self._day_near = set()
+        self._day_capped = set()
+        #: The UTC hour (seconds // 3600) of the last `printer_messages_day` lines, and the
+        #: printer messages' keys that took a message since.
+        self._hour = None
+        self._hour_sent = set()
 
     # -- the day ----------------------------------------------------------------------------
 
     def roll(self, now=None):
-        """At a new UTC day: one `telemetry_day_full` line for each count that dropped
-        reports during the day that ended, and every day's count from zero."""
+        """At a new UTC hour, the hour's `printer_messages_day` lines; at a new UTC day, one
+        `telemetry_day_full` line for each count that dropped reports during the day that
+        ended, and every day's count from zero."""
         now = self._clock.now() if now is None else now
+        self._hour_lines(now)
         today = utc_day(now)
         with self._lock:
             if self._day == today:
@@ -504,10 +543,59 @@ class Intake:
             ended, dropped = self._day, self._day_dropped
             self._day, self._day_counts, self._day_dropped = today, {}, {}
             self._day_near = set()
+            self._day_capped = set()
         for key, count in sorted(dropped.items(), key=lambda item: repr(item[0])):
-            self._relay.log_fields('telemetry_day_full', {
+            fields = {
                 'connector': key[1] if key[0] in ('connector', 'printer_messages') else None,
-                'scope': key[0], 'count': count, 'day': ended})
+                'scope': key[0], 'count': count, 'day': ended}
+            if key[0] == 'printer_messages' and key[3] is not None:
+                fields['printer'] = key[3]
+            self._relay.log_fields('telemetry_day_full', fields)
+
+    # -- the day's ceiling on printer messages, per printer ----------------------------------
+
+    def _message_key(self, group, connector, printer):
+        """The key a printer message counts under: `('printer_messages', connector, group,
+        printer)` for a printer whose record is `added`, else the connector's own,
+        `('printer_messages', connector, group, None)`."""
+        if printer is not None:
+            try:
+                if self.printer_added(group, connector, printer) is True:
+                    return ('printer_messages', connector, group, printer)
+            except Exception:       # noqa: BLE001 - a check that fails counts it as unknown
+                pass
+        return ('printer_messages', connector, group, None)
+
+    def _counted_since(self, now):
+        day_start = (now // 86400) * 86400
+        return utc_stamp(max(self._started_at, day_start))
+
+    def _day_line(self, key, now, *, capped):
+        """One `printer_messages_day` line (contracts/relay-caller.md, To be built). Called
+        with the lock held."""
+        return {'group': key[2], 'connector': key[1], 'printer': key[3],
+                'bytes_today': self._day_counts.get(key, 0),
+                'ceiling': self._settings.telemetry_printer_message_day_bytes,
+                'capped': capped, 'counted_since': self._counted_since(now)}
+
+    def _hour_lines(self, now):
+        """At a new UTC hour: one `printer_messages_day` line for each key that took a
+        printer message in the hour that ended, with the day's count, written before a new
+        day's counts begin."""
+        hour = int(now // 3600)
+        with self._lock:
+            if self._hour is None:
+                self._hour = hour
+                return
+            if hour == self._hour:
+                return
+            self._hour = hour
+            sent, self._hour_sent = self._hour_sent, set()
+            last = (hour * 3600) - 1                 # a moment of the hour that ended
+            lines = [self._day_line(key, last, capped=key in self._day_capped)
+                     for key in sorted(sent, key=lambda k: (k[2], k[1], k[3] or ''))]
+        for fields in lines:
+            self._relay.log_fields('printer_messages_day', fields)
 
     def _day_full(self, keys, caps):
         """Counts one report toward each of `keys`' day; True when any is full (the report
@@ -643,23 +731,41 @@ class Intake:
             if not settings.printer_messages:
                 key.refused += 1
                 continue
-            day, size = ('printer_messages', key.connector), compact_size(entry)
+            printer = printer_id(entry.get('printer'))
+            day = self._message_key(group, key.connector, printer)
+            size = compact_size(entry)
             limit = settings.telemetry_printer_message_day_bytes
+            now = self._clock.now()
+            reached, dropped, near = None, False, False
             with self._lock:
                 if self._day_counts.get(day, 0) + size > limit:
+                    dropped = True
                     self._day_dropped[day] = self._day_dropped.get(day, 0) + 1
-                    continue
-                self._day_counts[day] = today = self._day_counts.get(day, 0) + size
-                near = (today > NEAR_CEILING_SHARE * limit and day not in self._day_near)
-                if near:
-                    self._day_near.add(day)
+                    if day not in self._day_capped:
+                        self._day_capped.add(day)
+                        self._hour_sent.add(day)
+                        reached = self._day_line(day, now, capped=True)
+                else:
+                    self._day_counts[day] = today = self._day_counts.get(day, 0) + size
+                    self._hour_sent.add(day)
+                    near = (today > NEAR_CEILING_SHARE * limit and day not in self._day_near)
+                    if near:
+                        self._day_near.add(day)
+            if reached is not None:
+                # Once, when this key reaches the day's ceiling.
+                self._relay.log_fields('printer_messages_day', reached)
+            if dropped:
+                continue
             if near:
                 self._relay.log('printer_messages_near_ceiling', connector=key.connector,
-                                group=group, bytes_today=today, limit=limit,
+                                group=group, printer=day[3], bytes_today=today, limit=limit,
                                 share=round(today / limit, 4))
-            fields = {'connector': key.connector, 'group': group, 'boot': key.boot, 'seq': seq,
-                      'connector_time': ascii_text(entry.get('at'), MAX_STAMP_CHARS),
-                      'bytes': entry['bytes']}
+            fields = {'connector': key.connector, 'group': group}
+            if printer is not None:
+                fields['printer'] = printer
+            fields.update({'boot': key.boot, 'seq': seq,
+                           'connector_time': ascii_text(entry.get('at'), MAX_STAMP_CHARS),
+                           'bytes': entry['bytes']})
             # How many messages the connector left out as unchanged before this one: written
             # only when a whole number from 1 to 10**12; any other value is left off.
             left_out = _plain_number(entry.get('unchanged_left_out'), True)
@@ -735,6 +841,13 @@ class Intake:
                   **head, 'boot': key.boot, 'n': report['n'],
                   'connector_time': ascii_text(report.get('at'), MAX_STAMP_CHARS),
                   'level': row['level']}
+        if event in PRINTER_EVENTS and 'printer' not in row['fields'] and 'printer' in sent:
+            # The printer the event concerns (contracts/connector-relay.md, To be built): the
+            # relay's own field of the line, kept only as a printer id.
+            sent = {name: value for name, value in sent.items() if name != 'printer'}
+            printer = printer_id((report.get('fields') or {}).get('printer'))
+            if printer is not None:
+                fields['printer'] = printer
         kinds = dict(row['fields'])
         if row['open']:
             # A note's own fields, in the order sent: the first MAX_OWN_FIELDS of a kind
