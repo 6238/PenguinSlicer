@@ -59,7 +59,8 @@ def test_an_accepted_send_stores_the_file_afresh_and_hands_the_relay_its_sliced_
                                     nozzle_diameter_mm=SUMMARY["nozzle_diameter_mm"],
                                     nozzle_flow=SUMMARY["nozzle_flow"],
                                     filament_id=SUMMARY["filament_id"],
-                                    filament_profile=SUMMARY["filament_profile"]))
+                                    filament_profile=SUMMARY["filament_profile"],
+                                    printer_model=SUMMARY["printer_model"]))
     [line] = log.events("sliced_file_sent")
     assert (line["repeat"], line["stored_afresh"]) == (False, True)
 

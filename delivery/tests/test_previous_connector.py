@@ -155,7 +155,12 @@ class Deployed:
 
 @pytest.fixture(scope='module')
 def deployed(tmp_path_factory):
-    shop = Deployed(tmp_path_factory.mktemp('home'))
+    """The day driven, read by the tests below and changed by none of them."""
+    return driven(tmp_path_factory.mktemp('home'))
+
+
+def driven(home):
+    shop = Deployed(home)
     shop.drive(FINE_S)                                    # a second at a time, past the overlap
     shop.fine = list(shop.session.heard)
     # The routes it calls besides the sync and telemetry, as it calls them: the ping (`status`),
@@ -239,11 +244,12 @@ def test_it_does_not_loop(deployed):
     assert deployed.bench.log.events('loop_guard_tripped') == []
 
 
-def test_the_current_code_started_on_its_home_takes_the_printer_up_and_prints(deployed):
+def test_the_current_code_started_on_its_home_takes_the_printer_up_and_prints(tmp_path):
     """The print ends before the restart; the current code, started on the same home (its
     settings file of before, the same token), is given its printer's id by `assign`, ends the
-    going print's job from the printer's own word, and a send goes through."""
-    shop = deployed
+    going print's job from the printer's own word, and a send goes through. (A day of its
+    own: it changes what the tests above read.)"""
+    shop = driven(tmp_path)
     shop.printer.finish()
     config = cfg.load_config(shop.config_path)
     assert config.token == shop.token

@@ -192,6 +192,7 @@ class PlateNeeds:
     nozzle_flow: str | None
     filament_id: str | None = None
     filament_profile: str | None = None
+    printer_model: str | None = None
 
 
 @dataclass(frozen=True)

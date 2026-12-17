@@ -18,9 +18,11 @@ from sliced_helpers import ENDED, GROUP, JOB, SUMMARY, USER, at, queued, write_s
 #: What the plate of the sliced file's contract example needs (contracts/sliced-file.md,
 #: "Summary").
 NEEDS = {"material": "PLA", "nozzle_diameter_mm": 0.4, "nozzle_flow": "high_flow",
-         "filament_id": "GFA00", "filament_profile": "Bambu PLA Basic"}
+         "filament_id": "GFA00", "filament_profile": "Bambu PLA Basic",
+         "printer_model": "Bambu Lab H2S"}
 PLATE = relay_fake.PlateNeeds(material="PLA", nozzle_diameter_mm=0.4, nozzle_flow="high_flow",
-                              filament_id="GFA00", filament_profile="Bambu PLA Basic")
+                              filament_id="GFA00", filament_profile="Bambu PLA Basic",
+                              printer_model="Bambu Lab H2S")
 NONE = relay_fake.PlateNeeds(material=None, nozzle_diameter_mm=None, nozzle_flow=None)
 HOUR = 3600
 
@@ -64,7 +66,8 @@ def test_a_summary_without_them_gives_no_needs(client, relay, bucket):
 
 @pytest.mark.parametrize("field, value", [("material", None), ("nozzle_diameter_mm", None),
                                           ("nozzle_flow", None), ("filament_id", None),
-                                          ("filament_profile", None)])
+                                          ("filament_profile", None),
+                                          ("printer_model", None)])
 def test_a_field_given_as_null_is_none_with_no_line(client, relay, bucket, log, field,
                                                     value):
     needs = sent_needs(client, relay, bucket, **dict(NEEDS, **{field: value}))
@@ -87,6 +90,7 @@ def test_one_field_alone_still_gives_needs_the_others_none(client, relay, bucket
     ("nozzle_flow", {"flow": "standard"}),
     ("filament_id", 99), ("filament_id", "G" * 17), ("filament_id", ["GFA00"]),
     ("filament_profile", "P" * 65), ("filament_profile", True),
+    ("printer_model", "P" * 65), ("printer_model", 7),
 ])
 def test_a_field_of_the_wrong_type_is_passed_as_none_with_a_line(client, relay, bucket, log,
                                                                  field, value):

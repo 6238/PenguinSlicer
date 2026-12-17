@@ -48,6 +48,22 @@ def test_the_models_refusal_comes_before_the_nozzles():
     assert answer.body['code'] == 'delivery.model_cannot_be_sent_to'
 
 
+def test_a_plate_sliced_for_another_printer_type_is_refused_from_its_printer_model():
+    """`PlateNeeds.printer_model`, the sliced file's summary's (contracts/sliced-file.md), which
+    the front server passes on: a plate sliced for a P1S is refused at an H2S."""
+    bench = paired()
+    needs = PlateNeeds(material='PETG', nozzle_diameter_mm=0.6, nozzle_flow='high_flow',
+                       printer_model='Bambu Lab P1S')
+    sliced = dataclasses.replace(sliced_file(), needs=needs)
+    bench.files.add(sliced)
+    answer = bench.relay.send(ALEX, sliced)
+    assert (answer.status, answer.body['code']) == (409, 'delivery.plate_for_another_model')
+    same = dataclasses.replace(sliced_file('6f3c9d20'), needs=dataclasses.replace(
+        needs, printer_model='Bambu Lab H2S'))
+    bench.files.add(same)
+    assert bench.relay.send(ALEX, same).status == 202
+
+
 def test_for_plate_is_refused_for_a_model_that_cannot_be_sent_to():
     bench = paired(model='Bambu Lab Z9 Turbo')
     needs = PlateNeeds(material='PETG', nozzle_diameter_mm=0.6, nozzle_flow='high_flow')

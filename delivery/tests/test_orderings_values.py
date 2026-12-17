@@ -92,7 +92,11 @@ def test_try_again_reaching_an_online_connector_shows_the_values(world):
     assert world.drive(90, lambda: any(path.endswith('/sync')        # back, after its waits
                                        for _m, path in world.link.delivered[made:]))
     again = Fetch(world.relay, printer)
-    assert world.drive(30, lambda: again.answer is not None)   # at its next sync
-    assert again.ended().status == 200, (again.answer, world.link.delivered[-8:])
+    made = len(world.link.delivered)
+    # The ask reaches the connector at its next sync, and its answer the relay: the event the
+    # request's thread waits for (its own end is joined, never raced by the fake clock).
+    assert world.drive(10, lambda: any(path.endswith('/printer-values')
+                                       for _m, path in world.link.delivered[made:]))
+    assert again.ended().status == 200, again.answer
     assert again.answer.body == values()
     nowhere(world, values())
