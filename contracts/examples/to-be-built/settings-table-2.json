@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "orca_version": "2.4.2",
+  "settings": [
+    {"name": "layer_height", "kind": "number", "label": "Layer height", "section": "Quality", "group": "Layer height", "explanation": "Slicing height for each layer. Smaller layer height means more accurate and more printing time.", "unit": "mm", "per_variant": false, "number_form": "decimal", "min": 0, "follows_nozzle": true},
+    {"name": "wall_loops", "kind": "number", "label": "Wall loops", "section": "Strength", "group": "Walls", "explanation": "Number of walls of every layer.", "per_variant": false, "number_form": "integer", "min": 0, "max": 1000},
+    {"name": "sparse_infill_density", "kind": "number", "label": "Sparse infill density", "section": "Strength", "group": "Sparse infill", "explanation": "Density of internal sparse infill, 100% turns all sparse infill into solid infill and internal solid infill pattern will be used.", "unit": "%", "per_variant": false, "number_form": "percent", "min": 0, "max": 100},
+    {"name": "enable_support", "kind": "choice", "label": "Enable support", "section": "Support", "group": "Support", "explanation": "Enable support generation.", "per_variant": false, "choices": [{"value": "0", "label": "Off"}, {"value": "1", "label": "On"}]}
+  ],
+  "filament_settings": [
+    {"name": "filament_diameter", "kind": "number", "label": "Diameter", "section": "Filament", "group": "Basic information", "explanation": "Filament diameter is used to calculate extrusion in gcode, so it is important and should be accurate.", "unit": "mm", "per_variant": false, "number_form": "decimal", "min": 0, "min_exclusive": true},
+    {"name": "filament_flow_ratio", "kind": "number", "label": "Flow ratio", "section": "Filament", "group": "Basic information", "explanation": "The material may have volumetric change after switching between molten and crystalline states. This setting changes all extrusion flow of this filament in G-code proportionally.", "per_variant": true, "number_form": "decimal", "min": 0, "max": 2},
+    {"name": "nozzle_temperature", "kind": "number", "label": "Other layers", "section": "Filament", "group": "Print temperature", "explanation": "Nozzle temperature for layers after the initial one.", "unit": "°C", "per_variant": true, "number_form": "integer", "min": 0, "max": 350},
+    {"name": "fan_max_speed", "kind": "number", "label": "Fan speed", "section": "Cooling", "group": "Part cooling fan", "explanation": "Part cooling fan speed may be increased when auto cooling is enabled.", "unit": "%", "per_variant": false, "number_form": "integer", "min": 0, "max": 100},
+    {"name": "filament_wipe", "kind": "choice", "label": "Wipe while retracting", "section": "Setting Overrides", "group": "Retraction", "explanation": "Move nozzle along the last extrusion path when retracting to clean leaked material on nozzle.", "per_variant": true, "nil_allowed": true, "nil_label": "printer", "choices": [{"value": "0", "label": "Off"}, {"value": "1", "label": "On"}]}
+  ],
+  "catalog": {
+    "printers": [
+      {"name": "Bambu Lab A1 0.4 nozzle", "nozzle_flow": "standard", "model": "Bambu Lab A1", "nozzle_diameter_mm": 0.4, "usable_area": [[0, 0], [256, 0], [256, 256], [0, 256]], "usable_height": 256, "default_process": "0.20mm Standard @BBL A1", "offered": true},
+      {"name": "Bambu Lab H2S 0.4 nozzle", "nozzle_flow": "standard", "model": "Bambu Lab H2S", "nozzle_diameter_mm": 0.4, "usable_area": [[0, 0], [340, 0], [340, 320], [0, 320]], "usable_height": 340, "default_process": "0.20mm Standard @BBL H2S", "offered": true},
+      {"name": "Bambu Lab H2S 0.4 nozzle", "nozzle_flow": "high_flow", "model": "Bambu Lab H2S", "nozzle_diameter_mm": 0.4, "usable_area": [[0, 0], [340, 0], [340, 320], [0, 320]], "usable_height": 340, "default_process": "0.20mm Standard @BBL H2S", "offered": true},
+      {"name": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "high_flow", "model": "Bambu Lab H2S", "nozzle_diameter_mm": 0.6, "usable_area": [[0, 0], [340, 0], [340, 320], [0, 320]], "usable_height": 340, "default_process": "0.30mm Standard @BBL H2S 0.6 nozzle", "offered": true},
+      {"name": "Bambu Lab X1 Carbon 0.4 nozzle", "nozzle_flow": "standard", "model": "Bambu Lab X1 Carbon", "nozzle_diameter_mm": 0.4, "usable_area": [[0, 0], [256, 0], [256, 256], [0, 256]], "usable_height": 250, "default_process": "0.20mm Standard @BBL X1C", "offered": true}
+    ]
+  }
+}

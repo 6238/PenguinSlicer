@@ -1,0 +1,52 @@
+{
+  "entries": [
+    {
+      "entry": "w2n8k4q7x1m5c9v3b6zt",
+      "at": "2026-12-16T18:05:41Z",
+      "by": {"name": "Sam Rivera"},
+      "kind": "save",
+      "put_back": null,
+      "has_document": true,
+      "lines": [
+        {"what": "profile_layers", "how": "changed", "name": "Structural", "filament": "Black PETG", "value": "thick"}
+      ]
+    },
+    {
+      "entry": "f4j7m2x9c5v8b1n6q3wk",
+      "at": "2026-12-16T17:40:12Z",
+      "by": {"name": "Sam Rivera"},
+      "kind": "printers",
+      "put_back": null,
+      "has_document": false,
+      "lines": [
+        {"what": "printer", "how": "added", "name": "Shop H2S", "connector_name": "Shop computer"}
+      ]
+    },
+    {
+      "entry": "q7m2c9xk4h8d1v6tz3pa",
+      "at": "2026-12-15T23:32:04Z",
+      "by": {"name": "Alex Chen"},
+      "kind": "save",
+      "put_back": null,
+      "has_document": true,
+      "lines": [
+        {"what": "filament", "how": "renamed", "name": "Black PETG", "old_name": "PETG"},
+        {"what": "filament", "how": "added", "name": "Orange PETG", "profiles": ["Structural"]},
+        {"what": "filament", "how": "removed", "name": "PLA"},
+        {"what": "profile", "how": "removed", "name": "Draft", "filament": "Black PETG"},
+        {"what": "download_printer", "how": "added", "name": "Bambu Lab X1 Carbon", "printer": "Bambu Lab X1 Carbon 0.4 nozzle", "nozzle_flow": "standard"}
+      ]
+    },
+    {
+      "entry": "default2026121400001",
+      "at": "2026-12-14",
+      "by": {"name": "PenguinSlicer"},
+      "kind": "default",
+      "put_back": null,
+      "has_document": false,
+      "lines": [
+        {"what": "filament", "how": "added", "name": "G-Flex PETG", "profiles": ["Standard"]}
+      ]
+    }
+  ]
+}

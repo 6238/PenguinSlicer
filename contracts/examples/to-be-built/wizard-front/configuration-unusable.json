@@ -1,0 +1,17 @@
+{
+  "configuration": {
+    "format": 2,
+    "upload_units": "mm",
+    "download_printers": [],
+    "filaments": [
+      {"id": "dgflex", "name": "G-Flex PETG", "catalog_filament": "Generic PETG", "profiles": [{"id": "dgflexstd", "name": "Standard", "purpose": "tough parts that bend; Polymaker advises a standard nozzle for the strongest layers", "layers": "medium", "overrides": {"enable_support": "1"}, "filament_overrides": {"filament_id": "PMPE20"}}]},
+      {"id": "dpetg", "name": "PETG", "catalog_filament": "Generic PETG", "profiles": [{"id": "dpetgstruct", "name": "Structural", "purpose": "bearing blocks, brackets and other parts that carry load", "layers": "medium", "overrides": {"enable_support": "1", "wall_loops": "6"}, "filament_overrides": {}}]},
+      {"id": "dpla", "name": "PLA", "catalog_filament": "Generic PLA", "profiles": [{"id": "dplastd", "name": "Standard", "purpose": "everyday parts", "layers": "medium", "overrides": {"enable_support": "1"}, "filament_overrides": {}}]}
+    ]
+  },
+  "differences": null,
+  "default_version": "2026-12-14.1",
+  "name": "6238 (Popcorn Penguins)",
+  "revision": "9e41d07c2b5a8f36",
+  "unusable": {"why": "filaments.added[0].profiles[0].layers must be thin, medium or thick, not \"fine\" (rule 9)"}
+}

@@ -130,3 +130,18 @@ unchanged, so the page's answers that carry it carry the five fields too
 sliced file's details and gives the three fields to the relay with each send, and with each
 ask of the printer's status that names the slice job
 ([the relay and its caller](relay-caller.md)).
+
+## To be built: the printer type sliced for
+
+Fixed by [the wider profile catalog](../docs/specs/2026-12-15-wider-profile-catalog-design-details.md#the-sliced-file)
+and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)); built by unit 1B of
+[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#1b-the-catalog).
+Until then the body above holds.
+
+| Field | Type | Meaning | Built in |
+|---|---|---|---|
+| `printer_model` | string or null | Orca's `printer_model` of the printer profile sliced for, the printer type ("Bambu Lab H2S"), or null when the profile names none. The relay's check of a send to another model reads it | 1B |
+
+`nozzle_flow` is then the flow the plate configuration's `nozzle_flow` chose, since the slice
+service writes `nozzle_volume_type` with that flow for every extruder when it assembles the
+printer profile. Example: [to-be-built/sliced-file.json](examples/to-be-built/sliced-file.json).

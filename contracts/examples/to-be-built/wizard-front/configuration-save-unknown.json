@@ -1,0 +1,7 @@
+{
+  "code": "front.configuration_save_unknown",
+  "message": "That earlier configuration is no longer kept.",
+  "remedy": "Choose a newer save from the History.",
+  "retryable": false,
+  "detail": "No history document for the entry y5c8n1r4t7w2k6p9q3xm of this Onshape group."
+}

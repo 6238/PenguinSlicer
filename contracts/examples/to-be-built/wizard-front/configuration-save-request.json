@@ -1,0 +1,13 @@
+{
+  "differences": {
+    "format": 2,
+    "upload_units": "in",
+    "filaments": {
+      "changed": [
+        {"id": "dpetg", "name": "Black PETG", "profiles": {"changed": [{"id": "dpetgstruct", "layers": "thick"}]}}
+      ]
+    }
+  },
+  "based_on": "c07e19b54a2d8f63",
+  "save": "w2n8k4q7x1m5c9v3b6zt"
+}

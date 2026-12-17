@@ -1,0 +1,36 @@
+{
+  "problems": [
+    {
+      "path": "filaments[0].profiles[2]",
+      "printer": null,
+      "nozzle_flow": null,
+      "setting": "nozzle_temperature",
+      "value": "2400",
+      "limit": "350",
+      "report": {
+        "code": "slice.bad_filament_overrides",
+        "message": "Nozzle temperature must be at most 350, not 2400.",
+        "remedy": "Change that setting to a value it takes, or back to the profile's, and slice again.",
+        "action": "choose_profiles",
+        "retryable": false,
+        "detail": "filament_overrides: nozzle_temperature 2400 is above the table's max 350"
+      }
+    },
+    {
+      "path": "filaments[0].profiles[2]",
+      "printer": "Bambu Lab A1 0.4 nozzle",
+      "nozzle_flow": "standard",
+      "setting": "default_acceleration",
+      "value": "15000",
+      "limit": "12000",
+      "report": {
+        "code": "slice.setting_past_printer_limit",
+        "message": "Normal printing must be at most 12000 on a Bambu Lab A1 with a 0.4 mm nozzle, not 15000.",
+        "remedy": "Change that setting, or choose another printer.",
+        "action": "choose_profiles",
+        "retryable": false,
+        "detail": "overrides: default_acceleration 15000 is above machine_max_acceleration_extruding 12000 of Bambu Lab A1 0.4 nozzle"
+      }
+    }
+  ]
+}

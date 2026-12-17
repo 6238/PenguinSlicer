@@ -458,3 +458,112 @@ two over-size refusals
 [examples/error-report-part-over-size.json](examples/error-report-part-over-size.json) and
 [examples/error-report-plate-configuration-over-size.json](examples/error-report-plate-configuration-over-size.json).
 Each component's tests assert their answers against these files.
+
+## To be built: the wider catalog and profiles
+
+Fixed by [the wider profile catalog](../docs/specs/2026-12-15-wider-profile-catalog-design-details.md#the-contracts-to-be-built)
+and [profiles an Onshape group makes for itself](../docs/specs/2026-12-15-group-profiles-design-details.md#the-slice-services-http-interface-contractsslice-http-interfacemd),
+with `process_names` by decision 6 of
+[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#decisions-made-while-planning),
+and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)). Each row names the
+unit of that plan that builds it. Until then the body above holds. Every request here only
+adds to the interface ([Old and new versions together](#rules-for-every-request)); none needs
+the user key. Their examples are under
+[examples/to-be-built/slice-http/](examples/to-be-built/README.md); the format 2 table's is
+[to-be-built/settings-table-2.json](examples/to-be-built/settings-table-2.json).
+
+| Method | Path | For | Built in |
+|---|---|---|---|
+| `GET` | `/settings-table?format=2` | The [table of settings in format 2](settings-table.md#to-be-built-format-2), compressed when accepted as format 1 is. Without `format` (or with `format=1`), format 1 as above, from the kept copy. Any other `format` is `400 slice.bad_request` | 1B |
+| `POST` | `/catalog/entries` | The catalog's entries for one configuration: its catalog filaments, the table of layers' rows of its printer types and nozzles, their Orca print settings with their values; and, for the front server's conversion of a format 1 configuration, Orca print settings asked by name | 1B |
+| `GET` | `/catalog/offered` | Every offered catalog filament, for Add a filament | 1B |
+| `GET` | `/filament-values?alias=&printer=&nozzle_flow=` | One catalog filament's values for one printer type and nozzle, for advanced settings' Filament tab | 1C |
+| `POST` | `/profiles/check` | The one check of profiles' changes, at a save (no printer) and for the Settings step (one printer type and nozzle) | 1C |
+
+### `POST /catalog/entries`
+
+**Body** ([catalog-entries-request.json](examples/to-be-built/slice-http/catalog-entries-request.json)):
+`{"printers": [{"printer", "nozzle_flow"}], "filaments": [<alias>], "process_names": [<Orca print settings>]}`.
+`printers` and `filaments` are required (either may be empty); `process_names` is optional,
+left out meaning none. Bounds, the route's own and above the configuration's limits: at most as
+many printer types and nozzles as the catalog holds (57 at Orca 2.4.2, the figure the build
+writes), at most 100 aliases, at most 100 names in `process_names`, each name at most 120
+characters; past them, a field not listed or a value of the wrong type is `400
+slice.bad_request`. `process_names` is the front server's own, sent only by its conversion of a
+format 1 configuration; the front server removes it from a page's request before passing that
+on. A name past these bounds is never sent: the conversion reads it as lost.
+
+**Answer** `200` ([catalog-entries.json](examples/to-be-built/slice-http/catalog-entries.json)):
+
+| Field | Meaning |
+|---|---|
+| `format` | `1` |
+| `orca_version` | The catalog's Orca version |
+| `filaments` | For each alias asked that the catalog holds: `alias`, `vendor`, `material`, `offered` (false when the offered list names it), `profiles`, each with `name` (the filament profile) and `fits` as `[{"printer", "nozzle_flow"}]`, a fit carrying `"no_high_flow_form": true` where the filament has no form for that flow |
+| `layers` | For each printer type and nozzle asked that the catalog holds, under its printer profile's name, that printer profile's row of the table of layers: `thin`, `medium`, `thick` (each the name of Orca print settings), `thin_as_medium`, `thick_as_medium` (booleans). The flow chooses nothing: one row serves both flows |
+| `processes` | Each set of Orca print settings the rows name: `name`, `layer_height` (number, millimetres, resolved through `inherits`), `fits` as above, `standard_speeds_on_high_flow` (true when the set holds another speed for the High Flow nozzle, which Orca 2.4.2 does not use) |
+| `named_processes` | For each name of `process_names` the catalog holds, the same fields as `processes`; `[]` when none was asked |
+| `process_values` | For each set of `processes` and `named_processes`, under its name, every setting of `settings` with its value, as format 1's `process_values` |
+| `lost` | `{"printers": [{"printer", "nozzle_flow"}], "filaments": [<alias>], "processes": [<name>]}`: what was asked that the catalog does not hold. G-Flex PETG's own filament profile is in no list a user adds from |
+
+### `GET /catalog/offered`
+
+**Answer** `200` ([catalog-offered.json](examples/to-be-built/slice-http/catalog-offered.json)),
+compressed when accepted: `{"format": 1, "orca_version", "filaments": [...]}`, every offered
+alias sorted by alias, each with `alias`, `vendor`, `material` and `profiles`; each profile
+`name`, `fits` (names of Orca's printer profiles) and `no_high_flow_form` (the names of
+two-flow printer profiles whose High Flow form it lacks, present only when not empty). About
+345 kB compact and 13 kB compressed.
+
+### `GET /filament-values`
+
+**Query:** `alias`, `printer` (Orca's printer profile) and `nozzle_flow`, each required; a
+missing one, or a `nozzle_flow` that is neither word, is `400 slice.bad_request`.
+
+**Answer** `200` ([filament-values.json](examples/to-be-built/slice-http/filament-values.json)):
+`{"format": 1, "orca_version", "alias", "filament_profile", "variants", "values"}`: the filament
+profile of the alias that fits the printer type and nozzle; `variants`, its
+`filament_extruder_variant` list; `values`, every entry of `filament_settings` and the two
+range settings (`nozzle_temperature_range_low`, `nozzle_temperature_range_high`), each a
+string, or, for a `per_variant` setting, a list in the order of `variants`; Orca's default
+where the profile holds none. `404 slice.unknown_filament`
+([unknown-filament.json](examples/to-be-built/slice-http/unknown-filament.json)) for an alias
+the catalog lacks or one with no filament profile for that printer type and nozzle.
+
+### `POST /profiles/check`
+
+**Body** ([profiles-check-request.json](examples/to-be-built/slice-http/profiles-check-request.json)),
+at most 524,288 bytes (512 kB; larger is `413 slice.bad_request`):
+`{"printers": [{"printer", "nozzle_flow"}], "profiles": [{"path", "alias", "overrides", "filament_overrides"}]}`.
+`path` is the profile's place in the configuration (`filaments[0].profiles[2]`), returned as
+it is; `alias` its filament's catalog filament; `overrides` and `filament_overrides` as in a
+profile's entry, a `per_variant` filament value as a string or as the object of
+[the configuration](configuration.md#to-be-built-format-2-an-onshape-groups-differences).
+
+- **For a save** the front server sends only the profiles the save adds or changes, and
+  `printers` empty. The check then holds what is wrong whatever the printer: `filament_overrides`
+  against `filament_settings` (names, the per-flow form, each value within its entry's own
+  bounds) and `overrides` against `settings` (the same, and no name of `follows_nozzle`). Never
+  a printer's limit.
+- **For the Settings step**, one profile (the plate's changes on top) and one printer type and
+  nozzle: the same, and, where the profile's alias fits that printer type and nozzle, each value
+  against that printer profile's limits the check holds (`printer_limits`). An alias that does
+  not fit is skipped there, not refused.
+
+**Answer** `200 {"problems": []}`, or `200 {"problems": [...]}`
+([profiles-check.json](examples/to-be-built/slice-http/profiles-check.json)), at most 50,
+each `{"path", "printer", "nozzle_flow", "setting", "value", "limit", "report"}`: `printer` and
+`nozzle_flow` null for a problem that holds whatever the printer; `setting`, `value` and
+`limit` (strings, `limit` null when none applies) for the page's sentence; `report` an
+[error report](error-report.md) whose code is `slice.bad_overrides`,
+`slice.bad_filament_overrides`, `slice.profiles_not_offered`, `slice.unknown_printer` or
+`slice.setting_past_printer_limit` (only with a printer). It reads no part and starts
+nothing: the same functions the slice path runs.
+
+### The codes to be built
+
+| Code | Status | When | Built in |
+|---|---|---|---|
+| `slice.bad_filament_overrides` | `400` | A plate configuration's `filament_overrides`, or a profile's in `POST /profiles/check`, with a setting not offered, of the wrong form, out of its bounds, past an exclusive bound, `nil` where not allowed, a per-flow object for a plain setting, or a name outside `filament_settings` with a value no profile of the built-in default holds ([bad-filament-overrides.json](examples/to-be-built/slice-http/bad-filament-overrides.json)) | 1C |
+| `slice.unknown_filament` | `404` | `GET /filament-values` for an alias the catalog lacks, or with no filament profile for that printer type and nozzle ([unknown-filament.json](examples/to-be-built/slice-http/unknown-filament.json)) | 1C |
+| `slice.setting_past_printer_limit` | (in a problem of `POST /profiles/check`) | A value past a limit of the printer profile that the check holds, with a printer only ([profiles-check.json](examples/to-be-built/slice-http/profiles-check.json)) | 1C |
