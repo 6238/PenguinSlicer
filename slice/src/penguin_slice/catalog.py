@@ -17,11 +17,13 @@ printer profile is assembled for one printer type and nozzle (`printer`, `nozzle
 file; Orca reads each from a file this process writes once (`profile_path`). An offered list
 that breaks its rules stops the load, so the service does not start.
 """
+import atexit
 import functools
 import gzip
 import hashlib
 import json
 import os
+import shutil
 import tempfile
 import threading
 from pathlib import Path
@@ -171,6 +173,7 @@ def _assembled_file(kind, profile):
         folder = _ASSEMBLED["dir"]
         if folder is None or not folder.is_dir():
             folder = _ASSEMBLED["dir"] = Path(tempfile.mkdtemp(prefix="penguin-slice-profiles-"))
+            atexit.register(shutil.rmtree, folder, True)      # removed when the process ends
         path = folder / f"{kind}-{digest}.json"
         if not path.is_file():
             partial = folder / f".{path.name}.{os.getpid()}.{threading.get_ident()}"

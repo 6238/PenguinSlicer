@@ -3,6 +3,9 @@ details, "What the slice service checks"): `choose_profiles` with `nozzle_flow`,
 profile assembled for the flow, each refusal with its code and the flow in its detail, and the
 summary's `printer_model`. The real checked-in catalog; no Orca run."""
 import json
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -103,6 +106,14 @@ def test_the_assembled_files_are_written_once_and_are_the_catalogs_profiles(cata
     assert first == again
     assert _read(first.filament) == catalog.filament_profile(PETG_H2S)
     assert _read(first.process) == catalog.process_profile(H2S_04_STANDARD)
+
+
+def test_the_folder_of_assembled_files_goes_when_the_process_ends():
+    script = ("from penguin_slice.catalog import load_catalog\n"
+              "print(load_catalog().profile_path('printer', 'Bambu Lab H2S 0.4 nozzle').parent)\n")
+    done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=60, check=True)
+    folder = Path(done.stdout.strip())
+    assert folder.name.startswith("penguin-slice-profiles-") and not folder.exists()
 
 
 def test_an_assembled_file_removed_while_running_is_written_again(catalog):
