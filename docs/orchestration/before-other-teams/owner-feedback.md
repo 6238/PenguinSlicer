@@ -633,3 +633,8 @@ Held until the owner says to act.
   they fit; High Flow is a second value in the same profile, not a profile of its own; a
   user's preset stores differences from its parent. Orca itself does not remove the
   combinatorics.
+- **Asked (owner): could a two-nozzle printer be used on one nozzle only?** An H2D would be
+  treated as a single-nozzle printer and only its first nozzle used. Is it possible to
+  extend the system to do that? (To be answered from the specs' earlier reasons for
+  leaving two-nozzle printers out and from Orca's H2D profiles; not part of the fourth
+  mockup.)
