@@ -644,3 +644,13 @@ Held until the owner says to act.
   printers: an H2D treated as a single-nozzle printer on its right nozzle (the printer's
   main one, not the first in Orca's numbering), with what
   [the brief](one-nozzle-of-two-brief.md) found and what only a real H2D can show.
+
+## 11. On the fourth mockup (owner, from Wed 2026-12-16 late evening; collected, not yet applied)
+
+Accumulated until the owner says to update.
+
+- **The chosen printer and nozzle go at the top of the step, in one consistent place beside
+  the filament and the profile** (the line "PA6-CF · Structural" under "5 parts, 16
+  instances"), not under the Layout view. (Agent's reading: one summary at the top of every
+  step from Settings on, holding the filament, the profile, the printer and the nozzle in
+  the same order and place; the line under the Layout view keeps only the sizes.)
