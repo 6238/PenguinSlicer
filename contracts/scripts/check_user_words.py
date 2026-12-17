@@ -43,6 +43,7 @@ This script checks, with nothing but the standard library:
 
 It prints each fault and exits 1 when there is any, 0 and "ok" otherwise.
 """
+import functools
 import json
 import re
 import sys
@@ -286,12 +287,12 @@ def check(root):
 
     examples = root / "contracts" / "examples"
     for path in sorted(examples.rglob("*.json")):
-        try:
-            document = json.loads(path.read_text())
-        except ValueError:
+        found = _example(path.read_text())
+        if found is None:
             continue
+        found_reports, found_printer_faults = found
         kind_here = kind_to_be_built if (examples / "to-be-built") in path.parents else kind_of
-        for report in reports(document):
+        for report in found_reports:
             code = report["code"]
             where = f"{path.relative_to(root)} ({code})"
             kind = _kind(kind_here, code)
@@ -320,7 +321,7 @@ def check(root):
                     if hit:
                         faults.append(f"{where}: {field} holds {what} {hit.group(0)!r}: "
                                       f"{report[field]!r}")
-        for fault in printer_faults(document):
+        for fault in found_printer_faults:
             where = f"{path.relative_to(root)} (the hint of {fault['code']})"
             for pattern in (NEVER_READ_RE, NOT_THE_CONNECTORS_WORDS_RE, RETIRED_PHRASES_RE,
                             CONTRACTION_RE, GROUP_RE, QUOTED_RE):
@@ -331,6 +332,17 @@ def check(root):
     faults.extend(group_in_sources(root))
     faults.extend(kind_tables(root, kind_of))
     return faults
+
+
+@functools.lru_cache(maxsize=None)
+def _example(text):
+    """An example's error reports and printer faults, or None when it is not JSON; read once a
+    process for each text, as _literals. Only read, never changed."""
+    try:
+        document = json.loads(text)
+    except ValueError:
+        return None
+    return tuple(reports(document)), tuple(printer_faults(document))
 
 
 def _kind(kind_of, code):
@@ -408,12 +420,18 @@ def retired_in_sources(root):
         for path in sorted(base.rglob("*")):
             if path.suffix not in (".py", ".js") or not path.is_file():
                 continue
-            text = path.read_text(encoding="utf-8")
-            for hit in RETIRED_PHRASES_RE.finditer(text):
-                line = text.count("\n", 0, hit.start()) + 1
+            for line, phrase in _retired_hits(path.read_text(encoding="utf-8")):
                 faults.append(f"{path.relative_to(root)}:{line}: holds the retired phrase "
-                              f"{' '.join(hit.group(0).split())!r}")
+                              f"{phrase!r}")
     return faults
+
+
+@functools.lru_cache(maxsize=None)
+def _retired_hits(text):
+    """(line, phrase) of each retired phrase in a source file's text, read once a process for
+    each text, as _literals."""
+    return tuple((text.count("\n", 0, hit.start()) + 1, " ".join(hit.group(0).split()))
+                 for hit in RETIRED_PHRASES_RE.finditer(text))
 
 
 def group_in_sources(root):
@@ -428,9 +446,7 @@ def group_in_sources(root):
             if path.suffix not in (".py", ".js") or not path.is_file():
                 continue
             where = path.relative_to(root).as_posix()
-            text = path.read_text(encoding="utf-8")
-            found = _py_literals(text) if path.suffix == ".py" else _js_literals(text)
-            for line, literal in found:
+            for line, literal in _literals(path.suffix, path.read_text(encoding="utf-8")):
                 if NAME_RE.fullmatch(literal) or not GROUP_RE.search(literal):
                     continue
                 if any(file == where and re.search(pattern, literal)
@@ -439,6 +455,18 @@ def group_in_sources(root):
                 faults.append(f"{where}:{line}: says \"group\" alone (say \"Onshape group\"): "
                               f"{literal[:100]!r}")
     return faults
+
+
+@functools.lru_cache(maxsize=None)
+def _literals(suffix, text):
+    """The string literals of a source file's text, read once a process for each suffix and
+    text: the self-test checks one copy of the tree for each planted fault, and every file but
+    the planted one is the same each time."""
+    return tuple(_py_literals(text) if suffix == ".py" else _js_literals(text))
+
+
+_JS_WORD_RE = re.compile(r"[A-Za-z_$][\w$]*")
+_JS_PLUS_RE = re.compile(r"\s*\+\s*")
 
 
 def _py_literals(text):
@@ -570,8 +598,9 @@ def _js_literals(text):
             if not c.isspace():
                 last = "a" if (c.isalnum() or c in "_$") else c
                 if c.isalpha():
-                    # a keyword before a regular expression literal
-                    word = re.match(r"[A-Za-z_$][\w$]*", text[i:]).group(0)
+                    # a keyword before a regular expression literal (matched in place: a
+                    # slice of the rest of the text for each word made the reader quadratic)
+                    word = _JS_WORD_RE.match(text, i).group(0)
                     last = "(" if word in ("return", "typeof", "case", "of", "in") else "a"
                     i += len(word)
                     continue
@@ -584,7 +613,7 @@ def _js_literals(text):
     while index < len(pieces):
         start, end, line, literal = pieces[index]
         while index + 1 < len(pieces) and \
-                re.fullmatch(r"\s*\+\s*", text[end:pieces[index + 1][0]]):
+                _JS_PLUS_RE.fullmatch(text, end, pieces[index + 1][0]):
             index += 1
             end, literal = pieces[index][1], literal + pieces[index][3]
         found.append((line, literal))
@@ -745,44 +774,78 @@ def _copy(here, folder):
     return copy
 
 
+class _Planting:
+    """The files one case plants in the copy, put back as they were when the case ends, so
+    that each case meets the copy with its own fault alone. One copy serves every case:
+    copying the tree for each case cost more than checking it."""
+
+    def __init__(self, copy):
+        self.copy, self.before, self.made = copy, {}, []
+
+    def write(self, path, text):
+        path = Path(path)
+        if path not in self.before:
+            self.before[path] = path.read_bytes() if path.exists() else None
+        missing = [p for p in path.parents if not p.exists()]
+        self.made.extend(missing)          # deepest first
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        for path, data in self.before.items():
+            if data is None:
+                path.unlink()
+            else:
+                path.write_bytes(data)
+        for folder in self.made:
+            folder.rmdir()
+        return False
+
+
 def self_test():
     """Plant each case alone in a copy of the contracts and the wizard's source; return what
     went wrong."""
     import tempfile
     here = Path(__file__).resolve().parent.parent.parent
     wrong = []
-    for name, path, old, new in _KIND_CASES:
-        with tempfile.TemporaryDirectory() as folder:
-            copy = _copy(here, folder)
-            text = (copy / path).read_text(encoding="utf-8")
-            if text.count(old) != 1:
-                wrong.append(f"{name}: the planting's text is not once in {path}")
-                continue
-            (copy / path).write_text(text.replace(old, new), encoding="utf-8")
-            if not check(copy):
+    with tempfile.TemporaryDirectory() as folder:
+        copy = _copy(here, folder)
+        for name, path, old, new in _KIND_CASES:
+            with _Planting(copy) as planting:
+                text = (copy / path).read_text(encoding="utf-8")
+                if text.count(old) != 1:
+                    wrong.append(f"{name}: the planting's text is not once in {path}")
+                    continue
+                planting.write(copy / path, text.replace(old, new))
+                if not check(copy):
+                    wrong.append(f"{name} was not refused")
+        for name, message, remedy, source, hint, wanted in _CASES:
+            with _Planting(copy) as planting:
+                faults = _plant_case(copy, planting, message, remedy, source, hint)
+            if wanted and not faults:
                 wrong.append(f"{name} was not refused")
-    for name, message, remedy, source, hint, wanted in _CASES:
-        with tempfile.TemporaryDirectory() as folder:
-            copy = _copy(here, folder)
-            planted = copy / "contracts" / "examples" / "wizard-front" / "printer-delivery-unknown.json"
-            report = json.loads(planted.read_text(encoding="utf-8"))
-            report["message"], report["remedy"] = message, remedy
-            planted.write_text(json.dumps(report), encoding="utf-8")
-            if source is not None:
-                code = copy / source[0]
-                code.parent.mkdir(parents=True, exist_ok=True)
-                code.write_text(source[1], encoding="utf-8")
-            if hint is not None:
-                waiting = copy / "contracts" / "examples" / "wizard-front" / "printer-waiting-with-hint.json"
-                document = json.loads(waiting.read_text(encoding="utf-8"))
-                document["printer"]["current"]["printer_fault"]["hint"] = hint
-                waiting.write_text(json.dumps(document), encoding="utf-8")
-            faults = check(copy)
-        if wanted and not faults:
-            wrong.append(f"{name} was not refused")
-        if not wanted and faults:
-            wrong.append(f"{name} was refused: {faults}")
+            if not wanted and faults:
+                wrong.append(f"{name} was refused: {faults}")
     return wrong
+
+
+def _plant_case(copy, planting, message, remedy, source, hint):
+    """Plant one case of _CASES in the copy and return what check() finds there."""
+    planted = copy / "contracts" / "examples" / "wizard-front" / "printer-delivery-unknown.json"
+    report = json.loads(planted.read_text(encoding="utf-8"))
+    report["message"], report["remedy"] = message, remedy
+    planting.write(planted, json.dumps(report))
+    if source is not None:
+        planting.write(copy / source[0], source[1])
+    if hint is not None:
+        waiting = copy / "contracts" / "examples" / "wizard-front" / "printer-waiting-with-hint.json"
+        document = json.loads(waiting.read_text(encoding="utf-8"))
+        document["printer"]["current"]["printer_fault"]["hint"] = hint
+        planting.write(waiting, json.dumps(document))
+    return check(copy)
 
 
 def printer_faults(value):
