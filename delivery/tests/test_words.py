@@ -293,9 +293,12 @@ def test_the_example_files_carry_reports_of_printer_delivery():
 @pytest.mark.parametrize('name, report', list(example_reports()),
                          ids=lambda value: value if isinstance(value, str) else '')
 def test_each_codes_sentences_that_an_example_file_carries_equal_the_files(name, report):
+    # The code's own pair of sentences, or one of its variants (errors.VARIANTS), as
+    # report_for_code gives them: an example may show any variant the code is raised with.
     code = errors.CODES[report['code']]
-    assert template(code.remedy).match(report['remedy']), (name, report['remedy'])
-    assert template(code.message).match(report['message']), (name, report['message'])
+    pairs = [(code.message, code.remedy), *errors.VARIANTS.get(report['code'], {}).values()]
+    assert any(template(message).match(report['message']) and template(remedy).match(report['remedy'])
+               for message, remedy in pairs), (name, report['message'], report['remedy'])
     assert not OLD_WORDS.search(report['message'] + report['remedy'])
 
 
