@@ -91,7 +91,7 @@ class TestTheRoutes:
     def test_profiles_check_answers_its_problems(self, work):  # noqa: F811
         client, _pool, _parts = app_with(work, upload_box=False)
         body = {"printers": [], "profiles": [{"path": "filaments[0].profiles[0]", "alias": "Generic PETG",
-                                              "filament_overrides": {"nozzle_temperature": "2400"}}]}
+                                              "filament_overrides": {"nozzle_temperature": {"standard": "2400"}}}]}
         answer = client.post("/profiles/check", json=body)
         assert answer.status_code == 200
         assert [(p["path"], p["setting"], p["limit"]) for p in answer.get_json()["problems"]] == [
@@ -115,13 +115,14 @@ class TestTheRoutes:
         client, _pool, _parts = app_with(work, upload_box=False)
         buffer = client.application.extensions["penguin_slice_log_buffer"]
         client.post("/profiles/check", json={"printers": [], "profiles": [
-            {"path": "p", "alias": "Generic PETG", "filament_overrides": {"nozzle_temperature": "2399"}}]})
+            {"path": "p", "alias": "Generic PETG", "filament_overrides": {"nozzle_temperature": {"standard": "2399"}}}]})
         values_of(client, alias="Generic PETG", printer=H2S, nozzle_flow="high_flow")
         lines = [line for line in buffer.read(0)["lines"] if line.get("event") in ("profiles_check", "filament_values")]
         assert [(line["event"], line["http_status"]) for line in lines] == [("profiles_check", 200),
                                                                           ("filament_values", 200)]
         assert lines[0]["codes"] == ["slice.bad_filament_overrides"]
-        assert lines[0]["error_detail"] == "filament_overrides: nozzle_temperature 2399 is above the table's max 350"
+        assert lines[0]["error_detail"] == \
+            "filament_overrides (standard): nozzle_temperature 2399 is above the table's max 350"
 
     def test_a_refusal_writes_the_line_of_a_refusal(self, work):  # noqa: F811
         client, _pool, _parts = app_with(work, upload_box=False)

@@ -2076,7 +2076,11 @@ For each profile, whatever the printer:
   cannot change <setting>, which follows the nozzle.", `slice.bad_overrides`);
 - its `filament_overrides` as a plate's but that a `per_variant` setting may take
   `{"standard": …, "high_flow": …}` or either alone ("<setting> must be given for the
-  standard nozzle, the High Flow nozzle or both."; a plain setting given so is refused);
+  standard nozzle, the High Flow nozzle or both."; a plain setting given so is refused), and
+  must take it so when `printers` is empty (a save's check of the profile as stored): a plain
+  string for a `per_variant` setting is refused there with the same sentence
+  (`filament_problems(..., flow_known=False)`), and read as the named nozzle's flow when the
+  Settings step names a printer type and nozzle;
 - its `alias` held by the catalog, else "PenguinSlicer no longer has the filament <alias>."
   (`slice.profiles_not_offered`).
 
