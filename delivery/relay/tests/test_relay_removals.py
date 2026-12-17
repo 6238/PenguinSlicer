@@ -9,7 +9,8 @@ The contract's Relay on the fakes of service_fakes, its connector driven through
 
 import pytest
 
-from service_fakes import ALEX, CONNECTOR, GROUP, IDLE, SAM, Bench, running, sliced_file
+from service_fakes import (ALEX, CONNECTOR, GROUP, IDLE, SAM, Bench, example, running,
+                           same_shape, sliced_file)
 
 
 @pytest.fixture
@@ -95,6 +96,20 @@ def test_a_print_stop_not_yet_taken_ends_after_the_removal(bench):
     remove(bench)
     stop = bench.printer_record()['print_stop']
     assert (stop['state'], stop['after_removal']) == ('lapsed', True)
+    # The sender's page reads it on the delivery job's final report, as the contract's
+    # example shows it (printer-print-stop-after-removal.json).
+    progress = bench.relay.delivery(ALEX, job).body['progress']
+    shown = progress['print_stop']
+    assert (progress['state'], progress['error']['code']) == ('failed', 'delivery.printer_removed')
+    assert (shown['state'], shown['by'], shown['error']['code']) == (
+        'lapsed', {'name': 'Sam Rivera', 'you': False}, 'delivery.stop_after_removal')
+    assert shown['error']['message'] == \
+        'Sam Rivera removed Shop H2S before the stop reached it.'
+    assert shown['error']['remedy'] == "Stop the print on the printer's screen."
+    shown_there = example('to-be-built/wizard-front/printer-print-stop-after-removal.json')
+    same_shape(shown, shown_there['progress']['print_stop'], 'print_stop')
+    assert shown['error']['detail'].startswith(f"print stop {stop['id']} of delivery job {job} "
+                                               'was not taken by connector ')
 
 
 def test_a_removal_written_by_a_relay_that_stopped_is_completed_by_the_next(bench):

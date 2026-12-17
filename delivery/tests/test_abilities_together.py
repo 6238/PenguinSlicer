@@ -6,18 +6,20 @@ Each side lists its abilities in one header on every exchange and uses a new thi
 the other has listed it. A connector of now and the relay each hear the other's list, and the
 code id and build time its User-Agent names reach the printer object.
 A connector that lists none, which stands for a connector started before a deploy of the relay
-(`no_abilities_connector.NoAbilitiesClient`), still pairs and prints, is called out of date in
-the printer object, and is asked for nothing new; its code decides nothing."""
+(`no_abilities_connector.NoAbilitiesClient`), still pairs, lacks `several_printers` and so is
+given no printer and no job, is called out of date in the list of printer connectors, and is
+asked for nothing new; its code decides nothing."""
 
 from penguin_delivery_connector import USER_AGENT, relay_client, user_agent
 from penguin_delivery_connector import abilities as connector_abilities
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector.relay_client import RelayClient
-from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
 from penguin_delivery_relay import abilities
 
+import joined_steps
 from no_abilities_connector import NoAbilitiesClient
-from test_pairing_together import BASE, CONNECTOR, Shop
+from service_fakes import ALEX
+from test_pairing_together import CONNECTOR, Shop
 from together.transport import InProcessSession
 
 
@@ -47,27 +49,12 @@ class AbilitiesShop(Shop):
 
     def start_connector(self):
         self.session = HeardSession(self.relay.connector_app)
-        config = cfg.load_config(self.config_path)
-        client = self.client_class(BASE, token=config.token or None, session=self.session)
-        return RunLoop(config, client, self.printer, clock=self.mono, sleep=self.advance,
-                       log=lambda *a: self.logged.append(' '.join(str(x) for x in a)),
-                       executor=InlineExecutor(),
-                       download_dir=str(self.tmp_path / 'downloads'),
-                       pairing_code_path=self.code_path,
-                       new_code=lambda: next(self.codes))
+        return super().start_connector()
 
-    def print_once(self):
-        """A send printed to its end: the delivery job's id and its record."""
-        answer = self.send()
-        assert answer.status == 202, answer
-        delivery = answer.body['delivery']['id']
-        self.tick(5)                              # the sync hands the job out; it runs
-        assert len(self.printer.started) == 1
-        self.tick(10)
-        self.printer.finish()
-        for _ in range(3):
-            self.tick(10)
-        return delivery, self.relay_bench.record(delivery)
+    def connector_listed(self):
+        """The printer connector as `GET /api/printers` lists it."""
+        connector, = self.relay.printers(ALEX).body['connectors']
+        return connector
 
 
 def test_a_connector_of_this_code_and_the_relay_each_hear_the_others_abilities_and_code(
@@ -90,13 +77,21 @@ def test_a_connector_of_this_code_and_the_relay_each_hear_the_others_abilities_a
         'code_of': 'fd9f31483dc2', 'build_time': '2026-12-05T22:03:11Z', 'outdated': False}
 
 
-def test_a_connector_that_lists_no_abilities_pairs_prints_and_is_called_out_of_date(tmp_path):
-    shop = AbilitiesShop(tmp_path, NoAbilitiesClient).paired()
-    printer = shop.printer_object()
-    assert (printer['state'], printer['pairing']) == ('free', 'complete')
-    delivery, record = shop.print_once()
-    assert record['ended'] == 'done', (record['ended'], record['final_report'])
-    assert shop.printer.started == [f'Gusset_Plate-20261128-1205-{delivery}.gcode.3mf']
+def test_a_connector_that_lists_no_abilities_pairs_is_called_out_of_date_and_given_nothing(
+        tmp_path):
+    """A connector that lists no abilities lacks `several_printers`, the ability that stands
+    for the whole release (the several printers design, "The moment this ships"): it pairs,
+    and its syncs are answered with no job and no addition, so no printer is added to it;
+    the page calls it out of date. (It printed before that release; what a connector of
+    before does against this relay is test_previous_connector.py's.)"""
+    shop = AbilitiesShop(tmp_path, NoAbilitiesClient).connector_paired()
+    answer = shop.relay.add_printer(ALEX, CONNECTOR, 'Shop H2S',
+                                    dict(joined_steps.STAND_IN_VALUES), joined_steps.ADDITION)
+    assert answer.status == 202, answer.body
+    for _ in range(30):
+        shop.tick()
+    assert shop.loop.runs == [] and cfg.load_config(shop.config_path).printers == []
+    assert shop.printer_object()['state'] == 'no_printer'
     # No request carried the header, though every answer listed the relay's abilities.
     assert len(shop.session.sent) > 5
     for path, headers in shop.session.sent:
@@ -105,8 +100,8 @@ def test_a_connector_that_lists_no_abilities_pairs_prints_and_is_called_out_of_d
     for path, listed in shop.session.answered:
         assert listed == abilities.write(abilities.RELAYS), path
     # The relay holds it to none; its code, unpacked here and so not known, decides nothing.
-    assert not shop.relay.connector_can(CONNECTOR, 'printer_messages')
-    assert shop.printer_object()['connector'] == {
+    assert not shop.relay.connector_can(CONNECTOR, 'several_printers')
+    assert shop.connector_listed()['connector'] == {
         'code_of': None, 'build_time': None, 'outdated': True}
     # The connector asks for nothing new: it knows no ability of the relay's.
     assert not any(shop.loop.relay.relay_can(name) for name in abilities.RELAYS)
@@ -142,12 +137,14 @@ def test_a_connector_of_now_with_a_relay_that_lists_none_of_the_three(tmp_path, 
 def test_a_connector_restarted_with_its_abilities_is_no_longer_out_of_date(tmp_path):
     """A connector started before a deploy is out of date only until it is started again: each
     request heard replaces the list the relay keeps."""
-    shop = AbilitiesShop(tmp_path, NoAbilitiesClient).paired()
-    assert shop.printer_object()['connector']['outdated'] is True
+    shop = AbilitiesShop(tmp_path, NoAbilitiesClient).connector_paired()
+    assert shop.connector_listed()['connector']['outdated'] is True
     shop.loop.stop()
     shop.client_class = RelayClient
     shop.loop = shop.start_connector()
     shop.tick()
-    assert shop.relay.connector_can(CONNECTOR, 'printer_messages')
-    assert shop.printer_object()['connector'] == {
+    assert shop.relay.connector_can(CONNECTOR, 'several_printers')
+    assert shop.connector_listed()['connector'] == {
         'code_of': None, 'build_time': None, 'outdated': False}
+    shop.printer_added()                          # and now a printer is added to it
+    assert shop.printer_object()['connector']['outdated'] is False

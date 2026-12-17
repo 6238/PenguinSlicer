@@ -220,15 +220,25 @@ def _watch_the_real_relay(monkeypatch, watch):
     import penguin_delivery_relay
 
     relay_class = penguin_delivery_relay.Relay
-    real_pair, real_issue = relay_class.pair, relay_class.issue_token
+    real_pair, real_issue = relay_class.pair_connector, relay_class.issue_token
     real_path = relay_class.download_path
+    real_add = relay_class.add_printer
 
-    def pair(self, asker, code):
+    def pair_connector(self, asker, code, *args, **kwargs):
         if isinstance(code, str):
             normal = re.sub(r"[^0-9A-Za-z]", "", code).upper()
             for form in (code, normal, f"{normal[:4]}-{normal[4:]}", f"{normal[:4]} {normal[4:]}"):
                 watch.secret(form)
-        return real_pair(self, asker, code)
+        return real_pair(self, asker, code, *args, **kwargs)
+
+    def add_printer(self, asker, connector, name, values, *args, **kwargs):
+        # The three values typed for a printer: in no line and no answer of the front
+        # server, as the stand-in holds them (tests/relay_fake.py).
+        if isinstance(values, dict):
+            for value in values.values():
+                if isinstance(value, str) and value:
+                    watch.secret(value)
+        return real_add(self, asker, connector, name, values, *args, **kwargs)
 
     def issue_token(self, *args, **kwargs):
         token = real_issue(self, *args, **kwargs)
@@ -247,7 +257,8 @@ def _watch_the_real_relay(monkeypatch, watch):
             watch.secret(values["access_code"])
         return real_change(self, asker, printer, values, *args, **kwargs)
 
-    monkeypatch.setattr(relay_class, "pair", pair)
+    monkeypatch.setattr(relay_class, "pair_connector", pair_connector)
+    monkeypatch.setattr(relay_class, "add_printer", add_printer)
     monkeypatch.setattr(relay_class, "issue_token", issue_token)
     monkeypatch.setattr(relay_class, "connection_change", connection_change)
     monkeypatch.setattr(relay_class, "download_path", staticmethod(download_path))

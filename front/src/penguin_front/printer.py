@@ -31,13 +31,11 @@ it but never refusing the status, writing nothing and storing nothing afresh.
 The requests are offered only when the front server has a relay (`relay_package`); without
 one they are `404` `front.no_such_request`, as before phase 5.
 
-With a relay of several printers (`several_printers`: its relay offers every call of
-`SEVERAL_PRINTERS_CALLS`) the front server also offers `GET /api/printers` and the six writes
-and the fetch of a printer's three values, checks each body and id before the relay is called
-(`400` `front.bad_request`), passes a send's `printer` on, keeps `GET /api/printer` for pages
-of before, and answers `POST` and `DELETE /api/printer/pairing` `404`
-`front.no_such_request`. An addition's and a connection change's typed values, and the three
-values fetched, are held for the rest of their request (`_hold`), so that no line of the log
+The front server offers `GET /api/printers` and the six writes and the fetch of a printer's
+three values of several printers, checks each body and id before the relay is called (`400`
+`front.bad_request`), passes a send's `printer` on, keeps `GET /api/printer` for pages of
+before, and answers `POST` and `DELETE /api/printer/pairing` `404` `front.no_such_request`.
+An addition's and a connection change's typed values, and the three values fetched, are held for the rest of their request (`_hold`), so that no line of the log
 and nothing sent to Sentry carries them, a failure's trace included.
 """
 
@@ -67,35 +65,15 @@ _ID_CHARS = 64
 _ANSWERED_BY_THE_RECORD = ("stored", "expired", "failed", "lost")
 
 
-#: The relay's calls of several printers (contracts/relay-caller.md, "To be built: several
-#: printers and other Bambu Lab models"). A relay package whose relay offers them all is a
-#: relay of several printers: the front server then offers their routes and answers the
-#: pairing routes of before `404`. A relay offering them not (printer delivery's relay until
-#: its unit of several printers is merged) is served as before, its pairing routes kept.
-SEVERAL_PRINTERS_CALLS = ("printers", "pair_connector", "rename_connector",
-                          "remove_connector", "add_printer", "update_printer",
-                          "printer_values", "remove_printer")
-
-
-def several_printers(relay_package):
-    """Whether the relay package's relay offers every call of several printers."""
-    return all(callable(getattr(relay_package.Relay, name, None))
-               for name in SEVERAL_PRINTERS_CALLS)
-
-
 def register(app):
     if app.extensions["penguin_front"]["relay"] is None:
         return
     app.add_url_rule("/api/printer", "printer_status", status, methods=["GET"])
-    if several_printers(app.extensions["penguin_front"]["relay_package"]):
-        app.add_url_rule("/api/printer/pairing", "printer_pair", retired, methods=["POST"])
-        app.add_url_rule("/api/printer/pairing", "printer_unpair", retired,
-                         methods=["DELETE"])
-        _register_several(app)
-    else:
-        app.add_url_rule("/api/printer/pairing", "printer_pair", pair, methods=["POST"])
-        app.add_url_rule("/api/printer/pairing", "printer_unpair", unpair,
-                         methods=["DELETE"])
+    # The pairing of one printer, retired with several printers: refused like every printer
+    # request, then `404`.
+    app.add_url_rule("/api/printer/pairing", "printer_pair", retired, methods=["POST"])
+    app.add_url_rule("/api/printer/pairing", "printer_unpair", retired, methods=["DELETE"])
+    _register_several(app)
     app.add_url_rule("/api/printer/deliveries", "printer_send", send, methods=["POST"])
     app.add_url_rule("/api/printer/deliveries/<delivery>", "printer_delivery", delivery,
                      methods=["GET"])
@@ -234,13 +212,16 @@ def _print_from(body):
 # What the plate needs (contracts/relay-caller.md, `send`; contracts/sliced-file.md).
 
 #: The fields of a sliced file's summary that say what the plate needs: the three of the
-#: material and the nozzle, and the filament profile's id and short name (absent from a sliced
-#: file of before they were written, which the relay then compares by material alone).
+#: material and the nozzle, the filament profile's id and short name (absent from a sliced
+#: file of before they were written, which the relay then compares by material alone), and
+#: the printer type sliced for (`printer_model`, which the relay compares with the printer's
+#: model).
 NEEDS_FIELDS = ("material", "nozzle_diameter_mm", "nozzle_flow", "filament_id",
-                "filament_profile")
-#: The most characters of a material, of a filament profile's id and of its name the relay is
-#: given.
+                "filament_profile", "printer_model")
+#: The most characters of a material, of a filament profile's id and of its name, and of the
+#: printer type sliced for, the relay is given.
 MATERIAL_CHARS, FILAMENT_ID_CHARS, FILAMENT_PROFILE_CHARS = 16, 16, 64
+PRINTER_MODEL_CHARS = 64
 #: The flows a plate may need.
 FLOWS = ("standard", "high_flow")
 
@@ -252,6 +233,8 @@ def _readable(field, value):
         return isinstance(value, str) and len(value) <= FILAMENT_ID_CHARS
     if field == "filament_profile":
         return isinstance(value, str) and len(value) <= FILAMENT_PROFILE_CHARS
+    if field == "printer_model":
+        return isinstance(value, str) and len(value) <= PRINTER_MODEL_CHARS
     if field == "nozzle_diameter_mm":
         return isinstance(value, (int, float)) and not isinstance(value, bool) and \
             math.isfinite(value) and value > 0
@@ -315,21 +298,6 @@ def status():
     if plate is None:
         return answered(call("printer", who))
     return answered(call("printer", who, plate))
-
-
-@acts_for_group
-def pair():
-    """`POST /api/printer/pairing`: the code as the page typed it; the relay normalises it.
-    The code is never written in a line."""
-    who = asker()
-    code = _object_with("code")
-    return answered(call("pair", who, code))
-
-
-@acts_for_group
-def unpair():
-    """`DELETE /api/printer/pairing`."""
-    return answered(call("unpair", asker()))
 
 
 @acts_for_group

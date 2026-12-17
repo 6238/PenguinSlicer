@@ -3,9 +3,9 @@ The front server is stopped and started again (a deploy) at every moment of a de
 before each request the connector makes, from the send to the print's end. After each, the print
 goes on, the connector keeps working, nothing is left in an unknown state, and the page that
 followed the delivery job, told `None` at the stop, follows it again on the new relay to its
-end. Each deploy is run with the connector made for this version and again with a client that
-lists no abilities, as a connector started before the relay's deploy does
-(no_abilities_connector.NoAbilitiesClient).
+end. (A connector that lists no abilities lacks `several_printers` and is given no job by this
+relay: what a connector of before does across the deploy of this release is
+test_previous_connector.py's.)
 
 The connector is the real RunLoop and RelayClient, its job's waits ticking the loop as the job
 thread and the loop's thread would interleave (as in link_faults.Shop); the relay is the
@@ -16,13 +16,13 @@ Both clocks are fake and move together. No socket, no thread, no waiting."""
 import pytest
 
 from penguin_delivery_connector import abilities
-from penguin_delivery_connector.config import ConnectorConfig
+from penguin_delivery_connector.config import ConnectorConfig, PrinterSettings
 from penguin_delivery_connector.relay_client import RelayClient
 from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
 
 import connector_fakes
+import joined_steps
 from link_faults import BASE, CountingPrinter, FaultyLink
-from no_abilities_connector import NoAbilitiesClient
 from service_fakes import ALEX, CONNECTOR, GROUP, Bench, sliced_file
 
 #: Long enough for any delivery job here to end: the print is two minutes.
@@ -105,8 +105,15 @@ class DeployShop:
         self.relays = [self.bench]
         self.link = DeployingLink(self)
         self.printer = CountingPrinter(self)
-        self.config = ConnectorConfig(backend_url=BASE, token=self.bench.token, connector_id=CONNECTOR,
-                                   path=str(tmp_path / 'config.toml'))
+        # The settings file of the connector paired and its printer added: the token, the
+        # pairing and the printer under the relay's id.
+        paired_at = self.bench.connector_record()['paired_at']
+        self.config = ConnectorConfig(
+            backend_url=BASE, token=self.bench.token, connector_id=CONNECTOR,
+            pairing={'group': GROUP, 'paired_at': paired_at},
+            printers=[PrinterSettings(printer=self.bench.printer_id, pairing=paired_at,
+                                      **joined_steps.STAND_IN_SETTINGS)],
+            path=str(tmp_path / 'config.toml'))
         self.logged = []
         self._depth = 0
         self.loop = self.new_connector()
@@ -291,30 +298,6 @@ def test_a_deploy_before_any_request_of_a_delivery_leaves_it_whole(tmp_path, how
     # The deploys fell at every stage the delivery job passes through.
     assert {'waiting_for_connector', 'waiting_for_printer', 'downloading', 'uploading',
             'starting', 'printing'} <= stages, stages
-
-
-@pytest.mark.parametrize('how', ['restart', 'stop_first'])
-def test_a_connector_that_lists_no_abilities_keeps_working_through_a_deploy(
-        tmp_path, how, subtests):
-    """The same deploys, before each request of a delivery job, with a connector that lists no
-    abilities, as one started before the relay's deploy does
-    (no_abilities_connector.NoAbilitiesClient): the relay uses nothing new with it, and it is
-    called out of date all along."""
-    clean, delivery = one_delivery(tmp_path / 'clean', client=NoAbilitiesClient)
-    moments = clean.link.counted        # before check_whole, whose own sync is not one
-    # Every request of the delivery listed none (the bench's own pairing sync lists them all).
-    assert len(clean.link.listed) >= moments
-    assert clean.link.listed[-moments:] == [None] * moments
-    check_whole(clean, delivery)
-    assert not clean.relay.connector_can(CONNECTOR, 'printer_messages')
-    assert clean.relay.printer(ALEX).body['printer']['connector']['outdated'] is True
-    for number in range(moments):
-        with subtests.test(deploy_before=number, how=how):
-            shop, delivery = one_delivery(tmp_path / f'{how}-{number}', number, how,
-                                          client=NoAbilitiesClient)
-            assert len(shop.deploys) == 1
-            check_whole(shop, delivery)
-            assert shop.relay.printer(ALEX).body['printer']['connector']['outdated'] is True
 
 
 def test_two_deploys_in_one_delivery_leave_it_whole(tmp_path):

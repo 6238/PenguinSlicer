@@ -4,8 +4,8 @@ connector's story, end to end, read from the log alone.
 The connector's real RelayClient, RunLoop, Telemetry and PrinterLink talk to the contract's
 Relay (`relay.connector_app`) through an in-process session; the printer library underneath
 the link is the fake of connector_fakes, whose connection's steps the test plays in order. A
-connector starts, cannot reach its printer, reaches it, is paired, loses the printer and gets
-it back, receives a delivery job, and fails at the upload with an exception. The test then
+connector starts, is paired, has its printer added, cannot reach it, reaches it, loses it and
+gets it back, receives a delivery job, and fails at the upload with an exception. The test then
 reads only the lines the relay handed its caller's log, as the owner would, and finds in
 them what happened and why. The reports the connector sent are compared, field by field but
 for the times, with the fixture file `scripted-run.json`, which a connector in another
@@ -28,11 +28,14 @@ from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop, _Lines
 from penguin_delivery_connector.telling import Telling
 
 import connector_fakes
-from service_fakes import ALEX, GROUP, Bench, sliced_file
+import joined_steps
+from service_fakes import ALEX, GROUP, H2S_SERIAL, Bench, sliced_file
 from together.transport import InProcessSession
 
 BASE = 'https://relay.test'
 CONNECTOR = 'd3f8a61c09b27e450'
+#: The three values typed for the story's printer (made up).
+VALUES = {'serial': H2S_SERIAL, 'address': '192.168.1.40', 'access_code': '40917253'}
 DATA = b'a sliced file, all of it'
 FIXTURE = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', 'relay', 'tests',
                                         'fixtures', 'telemetry', 'scripted-run.json'))
@@ -69,10 +72,8 @@ class Story:
         os.makedirs(self.home)
         self.config_path = os.path.join(self.home, 'config.toml')
         self.code_path = os.path.join(self.home, 'pairing-code.json')
-        cfg.save_config(cfg.ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR,
-                                         printer_ip='192.168.1.40', printer_serial='01P00A',
-                                         access_code='40917253', printer_name='Shop H2S',
-                                         printer_model='H2S'), path=self.config_path)
+        cfg.save_config(cfg.ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR),
+                        path=self.config_path)
         pairing.save_code(self.code_path, 'B6MQDN77')    # what `pair` wrote
         self.screen = []
         self.mqtt = connector_fakes.FakeMqtt()
@@ -96,19 +97,43 @@ class Story:
         hook = None if printer_messages is None else printer_messages.arrived
         if printer_messages is not None:
             printer_messages.clock = self.mono     # as `run` gives it the connector's clock
-        self.link = pr.PrinterLink('192.168.1.40', '01P00A', '40917253',
-                                   printer_factory=factory, clock=self.mono,
+        # The printer added on the page: its link, made as `run` makes one for a printer
+        # added, connected by the run loop as the addition is written. The fake library does
+        # not answer the model question: the link is given the model, as `run` gives it the
+        # model its settings file holds.
+        self.link = pr.PrinterLink(VALUES['address'], VALUES['serial'], VALUES['access_code'],
+                                   printer_factory=factory, clock=self.mono, model='H2S',
                                    on_printer_message=hook, wall_clock=self.wall.now)
         # What the connector says: every line's text to `screen`, as RunLoop's own default
         # does, and the notes to telemetry.
         self.telling = Telling(None, _Lines(self.screen), self.telemetry, self.wall.now)
         self.link.on_connection = tm.PrinterWatch(self.telling, self.mono,
-                                                  address='192.168.1.40', found_by='typed')
-        self.loop = RunLoop(self.config, self.client, self.link, clock=self.mono,
+                                                  address=VALUES['address'], found_by='typed')
+        self.loop = RunLoop(self.config, self.client, None, clock=self.mono,
                             sleep=self.advance, telling=self.telling,
                             executor=InlineExecutor(), download_dir=self.downloads,
                             pairing_code_path=self.code_path, rand=lambda: 0.0,
-                            telemetry=self.telemetry)
+                            telemetry=self.telemetry,
+                            start_printer=lambda _entry: (self.link, None),
+                            check_addition=joined_steps.APPLIED_CHECK,
+                            addition_executor=InlineExecutor())
+
+    def paired(self):
+        """The code offered (the story's first tick), typed on the page, collected at the
+        next offer."""
+        assert self.relay.pair_connector(ALEX, 'B6MQ-DN77', 'Shop').status == 201
+        self.ticks(31)
+
+    def added(self):
+        """The printer added on the page, handed out, checked and written: its link
+        connects."""
+        assert self.relay.add_printer(ALEX, CONNECTOR, 'Shop H2S', dict(VALUES),
+                                      joined_steps.ADDITION).status == 202
+        for _ in range(10):
+            self.tick()
+            if self.loop.runs:
+                return
+        raise AssertionError('the printer was never added')
 
     def advance(self, seconds):
         self.wall.advance(seconds)
@@ -128,16 +153,16 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
     # The connector starts, as `run` does: its first report, then the printer's connection.
     story.telemetry.note('connector_started', paired=False, previous_run='cut_off',
                          relay_host='relay.test', printer_model='H2S')
-    story.link.connect()
-    story.mqtt.attempt_fails(ConnectionRefusedError(111, 'Connection refused'))
     story.tick()                                  # telemetry at once; the code offered
+    story.ticks(12)                               # telemetry's next request, before pairing
+    story.paired()                                # the next offer collects the token
+    story.added()                                 # the printer's link starts connecting
+    story.mqtt.attempt_fails(ConnectionRefusedError(111, 'Connection refused'))
+    story.tick()
     story.advance(1)
     story.mqtt.attempt_fails(ConnectionRefusedError(111, 'Connection refused'))
     story.advance(2)
     story.mqtt.attempt_connects()
-    story.ticks(12)                               # telemetry's next request, before pairing
-    assert story.relay.pair(ALEX, 'B6MQ-DN77').status == 201
-    story.ticks(30)                               # the next offer collects the token
     story.ticks(12)
     # The printer goes away for a while, and comes back.
     story.advance(600)
@@ -168,7 +193,7 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
     # What the connector said happened on its computer, in the order of its `n`.
     assert [event for component, event, _fields in lines
             if component == 'connector' and event != 'note'] == [
-        'connector_started', 'printer_connecting', 'printer_connect_failed', 'pairing_offered',
+        'connector_started', 'pairing_offered', 'printer_connecting', 'printer_connect_failed',
         'printer_connecting', 'printer_connect_failed', 'printer_connecting',
         'printer_connected', 'printer_connection_lost', 'printer_connecting',
         'printer_connected', 'printer_reconnected', 'job_received', 'fetch_done', 'error',
@@ -180,10 +205,14 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
     by_event = {}
     for component, event, fields in lines:
         by_event.setdefault((component, event), []).append(fields)
-    # Why it could not reach the printer at first: refused, twice, before pairing.
+    # Before pairing, its reports name no Onshape group: its start and its code offered.
+    before = by_event[('connector', 'connector_started')] + \
+        by_event[('connector', 'pairing_offered')]
+    assert [(f['verified'], f['group']) for f in before] == [(False, None), (False, None)]
+    # Why it could not reach the printer added at first: refused, twice.
     refused = by_event[('connector', 'printer_connect_failed')]
     assert [(f['reason'], f['verified'], f['group']) for f in refused] == [
-        ('refused', False, None), ('refused', False, None)]
+        ('refused', True, GROUP), ('refused', True, GROUP)]
     # The previous run was cut off; the connector's computer and its code, here unpacked and
     # so with no code id or build time (a packed one's: test_abilities_together.py).
     started = by_event[('connector', 'connector_started')][0]
@@ -253,10 +282,14 @@ def test_reports_and_printer_messages_made_interleaved_both_arrive_whole_and_a_4
     """The real connector's store and telemetry against the real relay: telemetry reports and
     printer messages made in one interleaved order each arrive whole and in their own order,
     none twice, though the relay answers `429` in the middle (its requests a minute set low
-    for the test) and some messages were heard before the pairing."""
+    for the test). (A printer is added only once its connector is paired, so none of its
+    messages can be heard before the pairing here; the store's holding of those is
+    test_connector_printer_messages.py's.)"""
     story = Story(tmp_path, printer_messages=PrinterMessages(access_code='40917253'),
                   settings=RelaySettings(telemetry_requests_per_minute=2))
-    story.link.connect()
+    story.tick()                                  # the code offered
+    story.paired()
+    story.added()
     story.mqtt.attempt_connects()
     story.mqtt._client.suppress_exceptions = True   # as the link sets it on the real client
     sent = []
@@ -270,12 +303,8 @@ def test_reports_and_printer_messages_made_interleaved_both_arrive_whole_and_a_4
         sent.append(payload)
         story.mqtt.delivers(payload)
 
-    for i in range(5):                            # heard before the pairing: held, not sent
+    for i in range(5):                            # heard together, before a request
         printer_says(i)
-    story.tick()
-    assert [e for c, e, _f in story.bench.log if e == 'printer_message'] == []
-    assert story.relay.pair(ALEX, 'B6MQ-DN77').status == 201
-    story.ticks(31)                               # the next offer collects the token
     for i in range(5, 45):
         printer_says(i)
         story.telemetry.note('computer_slept', slept_s=i)
@@ -329,12 +358,11 @@ def test_across_a_restart_of_the_front_server_no_printer_message_is_lost_or_kept
     story = Story(tmp_path, printer_messages=PrinterMessages(access_code='40917253'))
     session = RestartingSession(story.relay.connector_app)
     story.client._session = session
-    story.link.connect()
+    story.tick()                                  # the code offered
+    story.paired()                                # the next offer collects the token
+    story.added()
     story.mqtt.attempt_connects()
     story.mqtt._client.suppress_exceptions = True   # as the link sets it on the real client
-    story.tick()                                  # the code offered
-    assert story.relay.pair(ALEX, 'B6MQ-DN77').status == 201
-    story.ticks(31)                               # the next offer collects the token
     benches = [story.bench]
     sent = []
     carried = 0
@@ -374,12 +402,11 @@ def test_the_relays_filter_reaches_the_connector_and_its_count_reaches_the_log(t
     makes the real connector leave out a message changed only in a temperature, and the
     count of it is on the next `printer_message` line."""
     story = Story(tmp_path, printer_messages=PrinterMessages(access_code='40917253'))
-    story.link.connect()
+    story.tick()
+    story.paired()                                # paired, and told yes with the filter
+    story.added()
     story.mqtt.attempt_connects()
     story.mqtt._client.suppress_exceptions = True
-    story.tick()
-    assert story.relay.pair(ALEX, 'B6MQ-DN77').status == 201
-    story.ticks(31)                               # paired, and told yes with the filter
     for temper, state in ((20.0, 'FINISH'), (21.0, 'FINISH'), (22.0, 'FINISH'),
                           (22.0, 'IDLE')):
         story.mqtt.delivers(json.dumps({'print': {'command': 'push_status',

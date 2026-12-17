@@ -23,21 +23,21 @@ AGENT = "penguincam-printer/1.1.0"
 
 
 def paired(tmp_path, clock, key, *pairs):
-    """Each (group, connector, printer's name) paired, its token collected, through a relay made
-    as the front server makes it, with `key` its current key."""
+    """Each (group, connector, the printer connector's name) paired, its token collected,
+    through a relay made as the front server makes it, with `key` its current key."""
     settings = Settings.from_environ(environ(tmp_path, PENGUIN_RELAY_SECRET_KEY=key))
     relay, _made = make_relay(real, settings=settings,
                               bucket=FolderBucket(tmp_path / "state", clock), clock=clock,
                               log=Lines())
     for number, (group, connector, name) in enumerate(pairs):
         code = f"B6MQDN7{number}"
-        offer = {"code": code, "connector": connector, "printer_name": name, "printer_model": "H2S"}
+        offer = {"code": code, "connector": connector}
         relay.offer(offer, AGENT)
         asker = real.Asker(user_key=f"user-{number}", user_name=f"User {number}", group=group)
-        assert relay.pair(asker, code).status == 201
-        token, _connector, _group, _why = relay.offer(offer, AGENT)
-        assert token
-        secret_watch.current.secret(token)
+        assert relay.pair_connector(asker, code, name).status == 201
+        answer, _connector, _group, _why = relay.offer(offer, AGENT)
+        assert answer
+        secret_watch.current.secret(answer["token"])
 
 
 def listed(tmp_path, clock, **settings):
@@ -54,20 +54,20 @@ def log_lines(tmp_path):
 
 def test_after_a_replacement_it_lists_each_connector_whose_token_is_under_the_previous_key(
         tmp_path, clock):
-    paired(tmp_path, clock, OLD_KEY, ("group-a", "d" + "a" * 16, "Shop H2S"),
-           ("group-b", "d" + "b" * 16, "Lab X1"))
+    paired(tmp_path, clock, OLD_KEY, ("group-a", "d" + "a" * 16, "Shop"),
+           ("group-b", "d" + "b" * 16, "Lab"))
     # A connector paired after the replacement holds a token under the new key.
-    paired(tmp_path, clock, NEW_KEY, ("group-c", "d" + "c" * 16, "Annex P1S"))
+    paired(tmp_path, clock, NEW_KEY, ("group-c", "d" + "c" * 16, "Annex"))
     status, said, errors = listed(tmp_path, clock, PENGUIN_RELAY_SECRET_KEY=NEW_KEY,
                                   PENGUIN_RELAY_SECRET_KEY_PREVIOUS=OLD_KEY)
     assert status == 0, errors
     lines = said.splitlines()
     assert lines[0] == "2 connectors still to be given a new token:"
     assert sorted(lines[1:3]) == [
-        f"  group group-a  connector d{'a' * 16}  printer Shop H2S",
-        f"  group group-b  connector d{'b' * 16}  printer Lab X1"]
+        f"  Onshape group group-a  printer connector d{'a' * 16}  named Shop",
+        f"  Onshape group group-b  printer connector d{'b' * 16}  named Lab"]
     assert "next sync" in lines[3] and "paired again" in lines[3]
-    assert "Annex P1S" not in said
+    assert "Annex" not in said
     # The keys are in no line, on the screen or in the log.
     everything = said + errors + json.dumps(log_lines(tmp_path))
     assert OLD_KEY not in everything and NEW_KEY not in everything
@@ -108,22 +108,21 @@ def ended(app, standin):
     shut(app, standin)
 
 
-IDLE = {"state": "idle", "file": "", "percent": None, "remaining_min": None, "layer": 0,
-        "layers": 0, "error": None,
-        "printer": {"model": "H2S", "name": "Shop H2S", "serial": "01P00A"}}
+#: A sync of a printer connector of this version that holds no printer yet.
+IDLE = {"connection_changes": [], "checking": [], "printers": []}
 
 
 def test_a_connector_given_its_new_token_at_its_sync_leaves_the_list(tmp_path, clock, standin):
     connector_id = "d" + "a" * 16
-    headers = {"User-Agent": AGENT}
+    headers = {"User-Agent": AGENT,
+               "X-PenguinSlicer-Abilities": ",".join(sorted(real.abilities.RELAYS))}
     # Paired under the old key, through the front server, as an administrator pairs it.
     before = front_server_with_keys(tmp_path, clock, standin, PENGUIN_RELAY_SECRET_KEY=OLD_KEY)
     page, connector = before.test_client(), before.test_client()
     sign_in(page)
-    offer = {"code": "B6MQ-DN77", "connector": connector_id, "printer_name": "Shop H2S",
-             "printer_model": "H2S"}
+    offer = {"code": "B6MQ-DN77", "connector": connector_id}
     assert connector.post("/printer/connector/pair", json=offer, headers=headers).status_code == 404
-    assert page.post("/api/printer/pairing", json={"code": "b6mq-dn77"},
+    assert page.post("/api/printer/connectors", json={"code": "b6mq-dn77", "name": "Shop"},
                      headers=DEV_GROUP).status_code == 201
     old_token = connector.post("/printer/connector/pair", json=offer, headers=headers).get_json()["token"]
     secret_watch.current.secret(old_token)

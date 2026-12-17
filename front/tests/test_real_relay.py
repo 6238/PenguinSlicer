@@ -21,6 +21,7 @@ import pytest
 
 import penguin_delivery_relay as real
 import secret_watch
+from penguin_delivery_relay import abilities as real_abilities
 from front_fakes import BACKSTOP_S, FakeClock
 from front_helpers import DEV_GROUP, KEY, Lines, environ, shut, sign_in
 from penguin_delivery_relay.testing import store_tests
@@ -36,15 +37,38 @@ from penguin_front.server import serve, stop_server
 from penguin_front.settings import Settings
 from sliced_helpers import EXAMPLES, ENDED_AT, FILE, GROUP, JOB, SUMMARY, USER, Failing, done
 
-AGENT = {"User-Agent": "penguincam-printer/1.1.0"}
+#: A connector of this version: it lists every ability the relay lists, `several_printers`
+#: among them (a connector without it is answered with the word that it must restart).
+AGENT = {"User-Agent": "penguincam-printer/1.1.0",
+         "X-PenguinSlicer-Abilities": ",".join(sorted(real_abilities.RELAYS))}
 #: The idle status a connector syncs with, as the connector's printer link reads one.
 IDLE = {"state": "idle", "file": "", "percent": None, "remaining_min": None, "layer": 0,
-        "layers": 0, "error": None,
-        "printer": {"model": "H2S", "name": "Shop H2S", "serial": "01P00A"}}
+        "layers": 0, "error": None, "model": "H2S", "found_by": "typed", "found_age_s": None}
 CODE = "B6MQ-DN77"
 CONNECTOR = "d3f8a61c09b27e450"
 INSTANCE = "shop-pc-4182-1732816300"
 DESCRIPTION = "3 instances of Bracket"
+#: The page's addition of the connector's printer: its id and the three values typed (made up).
+ADDITION = "c00000000000000a1"
+VALUES = {"serial": "0930000A0000001", "address": "192.168.1.40", "access_code": "73915820"}
+
+
+def printers_body(snapshot, printer, changes=()):
+    """A sync body of a connector of several printers: `hold`, `boot` and `os` at the top,
+    the snapshot as the one printer's entry (`printers` empty while it holds none), its
+    descriptive `printer` read as `model`, `found_by` and `found_age_s`, and `changes` its
+    `connection_changes`."""
+    entry = dict(snapshot)
+    body = {"connection_changes": list(changes), "checking": []}
+    for key in ("hold", "boot", "os"):
+        if key in entry:
+            body[key] = entry.pop(key)
+    named = entry.pop("printer", None)
+    if isinstance(named, dict):
+        entry.update({key: named[key] for key in ("model", "found_by", "found_age_s")
+                      if key in named})
+    body["printers"] = [dict(entry, printer=printer)] if printer else []
+    return body
 
 
 def running(file, percent, *, state="running"):
@@ -62,14 +86,15 @@ class Connector:
         self.connector = connector
         self.code = code
         self.token = None
+        #: The id of the printer it holds, once added.
+        self.printer = None
 
     def _json(self, answer):
         return answer.get_json() if hasattr(answer, "get_json") else answer.json()
 
     def offer(self):
         answer = self.http.post("/printer/connector/pair", json={
-            "code": self.code, "connector": self.connector, "printer_name": "Shop H2S",
-            "printer_model": "H2S"}, headers=AGENT)
+            "code": self.code, "connector": self.connector}, headers=AGENT)
         if answer.status_code == 200:
             self.token = self._json(answer)["token"]
         return answer
@@ -77,13 +102,20 @@ class Connector:
     def headers(self):
         return dict(AGENT, Authorization=f"Bearer {self.token}")
 
-    def sync(self, snapshot=IDLE, progress=None, hold=False):
-        body = dict(snapshot)
+    def sync(self, snapshot=IDLE, progress=None, hold=False, changes=()):
+        entry = dict(snapshot)
         if progress is not None:
-            body["job_progress"] = progress
+            entry["job_progress"] = progress
         if hold:
-            body["hold"] = True
-        return self.http.post("/printer/connector/sync", json=body, headers=self.headers())
+            entry["hold"] = True
+        return self.http.post("/printer/connector/sync",
+                              json=printers_body(entry, self.printer, changes),
+                              headers=self.headers())
+
+    def job(self, snapshot=IDLE):
+        """A sync, and the one delivery job its answer hands out, or None."""
+        jobs = self._json(self.sync(snapshot))["jobs"]
+        return jobs[0] if jobs else None
 
     def start(self, job):
         return self.http.post(f"/printer/connector/jobs/{job}/start", json={"instance": INSTANCE},
@@ -192,14 +224,24 @@ def test_the_rate_limits_a_joined_run_raises_are_the_real_relays_own_counts(tmp_
 
 
 def paired(client, connector):
-    """The development identity's group paired with the connector, its token collected and its
-    first sync made."""
+    """The development identity's Onshape group paired with the printer connector Shop, its
+    token collected and its first sync made; then its printer Shop H2S added on the page,
+    checked by the connector and listed at its next sync."""
     assert connector.offer().status_code == 404      # now on offer, no record yet
-    answer = page(client, "POST", "/api/printer/pairing", json={"code": CODE.lower()})
+    answer = page(client, "POST", "/api/printer/connectors",
+                  json={"code": CODE.lower(), "name": "Shop"})
     assert answer.status_code == 201, answer.get_json()
-    assert answer.get_json()["printer"]["pairing"] == "awaiting_connector"
+    assert answer.get_json() == {"connector": connector.connector}
     assert connector.offer().status_code == 200
     assert connector.sync().status_code == 200
+    added = page(client, "POST", "/api/printer/printers", json={
+        "connector": connector.connector, "name": "Shop H2S", "values": dict(VALUES),
+        "addition": ADDITION})
+    assert added.status_code == 202, added.get_json()
+    connector.printer = added.get_json()["printer"]
+    applied = {"id": ADDITION, "printer": connector.printer, "results": {"add": "applied"},
+               "existing": None}
+    assert connector.sync(changes=[applied]).status_code == 200
 
 
 def test_a_walk_from_pairing_to_a_finished_print_through_the_front_server(
@@ -215,7 +257,7 @@ def test_a_walk_from_pairing_to_a_finished_print_through_the_front_server(
     assert delivery["slice"] == JOB
     record = json.loads(bucket.get(f"printer/deliveries/{GROUP}/{delivery['id']}.json")[0])
     assert (record["description"], record["size_bytes"]) == (DESCRIPTION, len(FILE))
-    job = connector.sync().get_json()["job"]
+    job = connector.job()
     assert job["id"] == delivery["id"] and job["sha256"] == hashlib.sha256(FILE).hexdigest()
     fetched = connector.http.get(job["download_path"])
     assert fetched.status_code == 200 and fetched.data == FILE
@@ -267,11 +309,14 @@ def test_a_send_naming_the_external_spool_reaches_the_real_relay_with_the_plates
 
 
 def test_a_user_of_another_group_cannot_take_a_paired_connector_by_its_id(
-        app, client, connector, clock):
-    """A connector id belongs to one group (delivery/README-details.md), through the front
-    server's cookie and routing: a signed-in user of another group who knows a paired
-    connector's id offers a pairing code of her own under it and types it into her own group.
-    Neither pairs anything: her group has no printer, and the first group's is still its own."""
+        app, client, connector, clock, bucket):
+    """Through the front server's cookie and routing: a signed-in user of another Onshape
+    group who knows a paired connector's id offers a pairing code of her own under it and
+    types it into her own group. A connector's records are its Onshape group's (the several
+    printers design, rule 9: a record in another Onshape group stays), so she pairs a printer
+    connector of her own group only: her token names her group, her group has no printer,
+    and the first group's printer connector, printer and deliveries are still its own, none
+    handed to her even when her sync names its printer's id."""
     paired(client, connector)
     other = app.test_client()
     other.set_cookie(COOKIE_NAME, CookieKey(KEY).seal(Identity(
@@ -279,15 +324,22 @@ def test_a_user_of_another_group_cannot_take_a_paired_connector_by_its_id(
     other_group = {"X-PenguinSlicer-Group": "other-group", "X-PenguinSlicer-Wizard": "1"}
     hers = Connector(app.test_client(), connector=CONNECTOR, code="X4KZ-9QW2")
     assert hers.offer().status_code == 404
-    typed = other.post("/api/printer/pairing", json={"code": "x4kz 9qw2"}, headers=other_group)
-    assert (typed.status_code, typed.get_json()["code"]) == (404, "delivery.pairing_code_unknown")
-    again = hers.offer()
-    assert again.status_code == 404 and "token" not in again.get_json()
+    typed = other.post("/api/printer/connectors", json={"code": "x4kz 9qw2", "name": "Hers"},
+                       headers=other_group)
+    assert typed.status_code == 201, typed.get_json()
+    assert hers.offer().status_code == 200
+    relay = app.extensions["penguin_front"]["relay"]
+    assert relay.read_token(hers.token) == (CONNECTOR, "other-group")
     theirs = other.get("/api/printer", headers=other_group).get_json()["printer"]
     assert theirs["state"] == "no_printer"
     ours = page(client, "GET", "/api/printer").get_json()["printer"]
-    assert (ours["state"], ours["pairing"]) == ("free", "complete")
-    assert ours["name"] == "Shop H2S"
+    assert (ours["state"], ours["pairing"], ours["name"]) == ("free", "complete", "Shop H2S")
+    stored(bucket)
+    sent = page(client, "POST", "/api/printer/deliveries", json={"slice": JOB})
+    assert sent.status_code == 202, sent.get_json()
+    hers.printer = connector.printer                 # she names the first group's printer
+    assert hers.sync().get_json()["jobs"] == []
+    assert connector.job()["id"] == sent.get_json()["delivery"]["id"]
 
 
 def test_a_paired_connectors_printer_messages_reach_the_log_through_the_real_relay(
@@ -297,9 +349,7 @@ def test_a_paired_connectors_printer_messages_reach_the_log_through_the_real_rel
     paired connector may send: the real relay answers with its mark and hands each message
     to the log as sent, and told at the sync to send them."""
     paired(client, connector)
-    abilities = {"X-PenguinSlicer-Abilities": "printer_messages"}
-    synced = connector.http.post("/printer/connector/sync", json=IDLE,
-                                 headers={**connector.headers(), **abilities})
+    synced = connector.sync()
     assert synced.get_json()["printer_messages"] is True
     body = json.loads((EXAMPLES / "connector-relay" / "telemetry-printer-messages.json")
                       .read_text(encoding="utf-8"))
@@ -310,7 +360,7 @@ def test_a_paired_connectors_printer_messages_reach_the_log_through_the_real_rel
                                   "message": large} for n in (4, 5, 6)]
     assert 750_000 < len(json.dumps(body)) <= 1_048_576
     answer = connector.http.post("/printer/connector/telemetry", json=body,
-                                 headers={**connector.headers(), **abilities})
+                                 headers=connector.headers())
     assert answer.status_code == 200, answer.get_json()
     assert answer.get_json()["printer_messages_through"] == 6
     kept = log.events("printer_message")
@@ -325,7 +375,7 @@ def test_a_paired_connectors_printer_messages_reach_the_log_through_the_real_rel
     assert kept[3]["message"] == large              # not cut, and `token` kept as sent
     # The same request again is taken once: nothing is kept twice.
     again = connector.http.post("/printer/connector/telemetry", json=body,
-                                headers={**connector.headers(), **abilities})
+                                headers=connector.headers())
     assert again.get_json()["printer_messages_through"] == 6
     assert len(log.events("printer_message")) == 6
 
@@ -340,7 +390,7 @@ def test_a_cancel_of_a_job_the_real_relays_connector_holds_is_202_then_cancelled
     stored(bucket)
     delivery = page(client, "POST", "/api/printer/deliveries",
                     json={"slice": JOB}).get_json()["delivery"]
-    job = connector.sync().get_json()["job"]
+    job = connector.job()
     assert job["id"] == delivery["id"]
     answer = page(client, "POST", f"/api/printer/deliveries/{job['id']}/cancel")
     assert answer.status_code == 202, answer.get_json()
@@ -383,7 +433,7 @@ def test_after_a_restart_a_running_prints_status_is_not_known_until_the_connecto
     paired(client, connector)
     stored(bucket)
     delivery = page(client, "POST", "/api/printer/deliveries", json={"slice": JOB}).get_json()
-    job = connector.sync().get_json()["job"]
+    job = connector.job()
     assert connector.http.get(job["download_path"]).status_code == 200
     assert connector.start(job["id"]).get_json()["start"] is True
     assert connector.ack(job["id"]).status_code == 200
@@ -410,15 +460,11 @@ class StoppingConnector(Connector):
     """A connector of this version: it lists `print_stop` and names the print it watches."""
     WATCH = "w91c3e07a5b2d84f6"
 
-    def headers(self):
-        return dict(super().headers(), **{
-            "X-PenguinSlicer-Abilities": "fault_codes,print_stop,printer_messages"})
-
-    def sync(self, snapshot=IDLE, progress=None, hold=False, job=None):
+    def sync(self, snapshot=IDLE, progress=None, hold=False, job=None, changes=()):
         watching = None if snapshot.get("state") != "running" else {"id": self.WATCH,
                                                                      "job": job}
         return super().sync(dict(snapshot, watching=watching, print_stops_sent=[]),
-                            progress, hold)
+                            progress, hold, changes)
 
 
 def test_a_print_stop_survives_the_application_built_again_on_the_same_state(
@@ -444,7 +490,7 @@ def test_a_print_stop_survives_the_application_built_again_on_the_same_state(
     paired(client, connector)
     stored(bucket)
     page(client, "POST", "/api/printer/deliveries", json={"slice": JOB})
-    job = connector.sync().get_json()["job"]
+    job = connector.job()
     assert connector.http.get(job["download_path"]).status_code == 200
     assert connector.start(job["id"]).get_json()["start"] is True
     assert connector.ack(job["id"]).status_code == 200
@@ -459,7 +505,8 @@ def test_a_print_stop_survives_the_application_built_again_on_the_same_state(
     again, after = started()
     try:
         connector.http = again.test_client()
-        given = connector.sync(running(file, 41), job=job["id"]).get_json()["print_stop"]
+        given, = connector.sync(running(file, 41), job=job["id"]).get_json()["print_stops"]
+        assert given["printer"] == connector.printer
         assert (given["watch"], given["job"]) == (StoppingConnector.WATCH, job["id"])
         current = page(after, "GET", "/api/printer").get_json()["printer"]["current"]
         assert current["print_stop"]["state"] in ("asked", "given")
@@ -499,7 +546,7 @@ def test_the_watch_knows_every_code_token_and_download_address_of_the_real_relay
     paired(client, connector)
     stored(bucket)
     assert page(client, "POST", "/api/printer/deliveries", json={"slice": JOB}).status_code == 202
-    job = connector.sync().get_json()["job"]
+    job = connector.job()
     watched = _no_secret_written.secrets
     download = job["download_path"].rsplit("/", 1)[1]
     assert {connector.token, CODE.replace("-", ""), download} <= watched
@@ -541,17 +588,37 @@ def run_with_real_relay(tmp_path, clock, use, **extra):
     return [json.loads(line) for line in stdout.getvalue().splitlines()], result
 
 
-def collected_token(relay, connector, group, user, code=CODE):
-    """A connector of `group` paired and holding its token, through the relay's own calls."""
-    offer = {"code": code, "connector": connector, "printer_name": "Shop H2S",
-             "printer_model": "H2S"}
+def collected_token(relay, connector, group, user, code=CODE, *, http=None):
+    """A printer connector of `group` paired and holding its token, through the relay's own
+    calls; with `http` (a test client of the front server's application), its printer added
+    and listed too, the connector's syncs played through it."""
+    offer = {"code": code, "connector": connector}
     relay.offer(offer, AGENT["User-Agent"])
     asker = real.Asker(user_key=user, user_name=f"User {user}", group=group)
-    assert relay.pair(asker, offer["code"]).status == 201
-    token, _connector, _group, _why = relay.offer(offer, AGENT["User-Agent"])
-    assert token
+    assert relay.pair_connector(asker, offer["code"], "Shop").status == 201
+    answer, _connector, _group, _why = relay.offer(offer, AGENT["User-Agent"])
+    assert answer
+    token = answer["token"]
     secret_watch.current.secret(token)
+    if http is not None:
+        played = Connector(http, connector=connector)
+        played.token = token
+        assert played.sync().status_code == 200
+        added = relay.add_printer(asker, connector, "Shop H2S", dict(VALUES), ADDITION)
+        assert added.status == 202, added.body
+        played.printer = added.body["printer"]
+        assert played.sync(changes=[{"id": ADDITION, "printer": played.printer,
+                                     "results": {"add": "applied"},
+                                     "existing": None}]).status_code == 200
+        return token, played.printer
     return token
+
+
+def stopping_answer(status, body):
+    """Is this the answer a held sync gets at the stop: 200, nothing handed out, `holds` and
+    `stopping` true?"""
+    return (status == 200 and body["jobs"] == [] and body["connection_changes"] == []
+            and body["holds"] is True and body["stopping"] is True)
 
 
 def held(relay):
@@ -578,7 +645,8 @@ def test_a_held_sync_is_answered_at_a_stop_before_the_front_server_ends(tmp_path
 
         def sync():
             with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S) as http:
-                answer = http.post("/printer/connector/sync", json=dict(IDLE, hold=True),
+                answer = http.post("/printer/connector/sync",
+                                   json=printers_body(dict(IDLE, hold=True), None),
                                    headers=dict(AGENT, Authorization=f"Bearer {token}"))
                 answers.append((answer.status_code, answer.json()))
 
@@ -590,7 +658,7 @@ def test_a_held_sync_is_answered_at_a_stop_before_the_front_server_ends(tmp_path
     lines, result = run_with_real_relay(tmp_path, clock, use)
     threads[0].join(BACKSTOP_S)
     assert result == [0]
-    assert answers == [(200, {"job": None, "holds": True, "stopping": True})]
+    assert [stopping_answer(status, body) for status, body in answers] == [True]
     events = [line["event"] for line in lines]
     assert events.index("relay_stopped") < events.index("stop")
     assert "stop_connector_answers_cut" not in events
@@ -677,7 +745,8 @@ def test_a_connectors_fetch_of_a_large_sliced_file_in_flight_at_the_stop_finishe
 
     def use(port, app, _server):
         relay = app.extensions["penguin_front"]["relay"]
-        token = collected_token(relay, CONNECTOR, "dev-group", USER)
+        token, printer = collected_token(relay, CONNECTOR, "dev-group", USER,
+                                         http=app.test_client())
         real_stop = relay.stop
 
         def stop():
@@ -687,13 +756,14 @@ def test_a_connectors_fetch_of_a_large_sliced_file_in_flight_at_the_stop_finishe
         relay.stop = stop
         connector = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S,
                               headers=dict(AGENT, Authorization=f"Bearer {token}"))
-        assert connector.post("/printer/connector/sync", json=IDLE).status_code == 200
+        body = printers_body(IDLE, printer)
+        assert connector.post("/printer/connector/sync", json=body).status_code == 200
         with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S,
                           cookies={COOKIE_NAME: cookie(clock, USER)}) as page_client:
             sent = page_client.post("/api/printer/deliveries", json={"slice": JOB},
                                     headers=DEV_GROUP)
             assert sent.status_code == 202, sent.json()
-        job = connector.post("/printer/connector/sync", json=IDLE).json()["job"]
+        job, = connector.post("/printer/connector/sync", json=body).json()["jobs"]
 
         def fetch():
             try:
@@ -872,6 +942,12 @@ def test_fifty_held_syncs_beside_forty_progress_streams_leave_short_requests_ans
 
     def use(port, app, _server):
         relay = app.extensions["penguin_front"]["relay"]
+        # A front server serving for a while, its start's overlap over: during the overlap
+        # (another front server's relay may still write the store) the relay reads each Onshape
+        # group's records again at every need and every round, which on this clock, which
+        # otherwise never moves, would last the whole test and make it fifty groups' reads
+        # long (the cause of its one failure under load, unit 2J1's record).
+        clock.advance(relay.settings.overlap_s + 1)
         began, count = threading.Condition(), [0]
         real_begin = relay.hold_begin
 
@@ -890,7 +966,8 @@ def test_fifty_held_syncs_beside_forty_progress_streams_leave_short_requests_ans
             def sync(token=token):
                 with httpx.Client(base_url=f"http://127.0.0.1:{port}",
                                   timeout=HELD_SYNC_BACKSTOP_S) as http:
-                    answer = http.post("/printer/connector/sync", json=dict(IDLE, hold=True),
+                    answer = http.post("/printer/connector/sync",
+                                       json=printers_body(dict(IDLE, hold=True), None),
                                        headers=dict(AGENT, Authorization=f"Bearer {token}"))
                     held_answers.append((answer.status_code, answer.json()))
             held_threads.append(threading.Thread(target=sync, daemon=True))
@@ -922,5 +999,5 @@ def test_fifty_held_syncs_beside_forty_progress_streams_leave_short_requests_ans
     assert result == [0]
     assert short_answers == [200] * SHORT
     # At the stop, every held sync was answered at once, and the answers were sent.
-    assert held_answers == [(200, {"job": None, "holds": True, "stopping": True})] * HELD
+    assert [stopping_answer(status, body) for status, body in held_answers] == [True] * HELD
     assert "stop_connector_answers_cut" not in [line["event"] for line in lines]

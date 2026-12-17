@@ -7,9 +7,9 @@ stand-in printer, and follow it to the end of its print.
 Everything runs in this one process: the contract's Relay behind the stand-in caller
 (together/caller.py, served by werkzeug on 127.0.0.1 and a port the system picks, or called
 in-process), the connector's real run loop on its own thread, the stand-in printer, and a page
-that does what the wizard does: type the connector's pairing code, ask for the printer's
-status, send the sliced file and follow the delivery job to its end. Every change it sees
-is printed. The exit status is 0 when the stand-in printer received the very bytes of the
+that does what the wizard does: type the connector's pairing code, add the printer, ask for
+the printer's status, send the sliced file and follow the delivery job to its end. Every
+change it sees is printed. The exit status is 0 when the stand-in printer received the very bytes of the
 sliced file, started it once and the delivery job ended `done`, 1 otherwise.
 
 The relay, the connector and the caller share one clock. By hand it is RealTime, which runs
@@ -37,17 +37,25 @@ from werkzeug.serving import make_server
 
 from penguin_delivery_connector.config import ConnectorConfig
 from penguin_delivery_connector.relay_client import RelayClient
-from penguin_delivery_connector.run_loop import RunLoop
+from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
 
 from together.caller import SLICE, StandInCaller
 from together.relay_server import SAMPLE, QuietRequestHandler
-from together.stand_in import StandInPrinter
+from together.stand_in import IDENTITY, StandInPrinter
 from together.transport import InProcessSession
 
 #: An obviously fake pairing code, valid in the relay's alphabet, as `pair` would write it.
 PAIRING_CODE = 'DEM0C0DE'
 #: The run's connector id, as `pair` would make it: `d` and sixteen hexadecimal digits.
 CONNECTOR_ID = 'd70ae7e2000000001'
+#: What the page names the printer connector and the stand-in printer, the three values it
+#: types for the printer (made up: the stand-in's serial, a loopback address and an access
+#: code of the printer's form), and its addition id.
+CONNECTOR_NAME = 'This computer'
+PRINTER_NAME = 'Stand-in printer'
+PRINTER_VALUES = {'serial': IDENTITY['serial'], 'address': '127.0.0.1',
+                  'access_code': 'not-a-code'}
+ADDITION = 'c00000000000000d1'
 
 #: How long, in real seconds, a thread of the run has to end once it is asked to stop. A
 #: ceiling: each ends in a fraction of a second, and one still running past it fails the
@@ -301,15 +309,19 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
     if printer is None:
         printer = StandInPrinter(on_change=lambda text: say('printer', text))
     config = ConnectorConfig(backend_url=base_url, pairing_code=PAIRING_CODE,
-                          connector_id=CONNECTOR_ID, printer_name='Stand-in printer',
-                          printer_model='Stand-in', path=os.path.join(scratch, 'config.toml'))
+                             connector_id=CONNECTOR_ID, path=os.path.join(scratch, 'config.toml'))
     # The loop's own sleep, a wait on its `stopping` event of the run's clock: `loop.stop()`
-    # ends every wait of the loop and of its job thread at once.
+    # ends every wait of the loop and of its job thread at once. The printer is the one the
+    # page adds; the stand-in sits at the PrinterLink seam, with no certificate to read, so
+    # the addition's check answers as the real one does for a printer that is there.
     loop = RunLoop(config, WatchedRelayClient(base_url, session=connector_session, say=say),
-                   printer, clock=clock, stopping=clock.event(),
+                   None, clock=clock, stopping=clock.event(),
                    executor=TakingPart(clock),
                    log=lambda *parts: say('connector', *parts),
-                   download_dir=scratch, save_token=lambda token, path: None)
+                   download_dir=scratch, save_token=lambda token, path: None,
+                   start_printer=lambda _entry: (printer, None),
+                   check_addition=lambda *_values: 'applied',
+                   addition_executor=InlineExecutor())
 
     def run_connector():
         try:
@@ -340,8 +352,22 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
     def typed():
         """Type the connector's code until the relay knows it (its first offer is in)."""
         while clock() < deadline:
-            answer = ask('post', '/api/printer/pairing', json={'code': PAIRING_CODE})
-            say('page', f"pairing answered {answer.get('printer', {}).get('pairing') or answer.get('code')}")
+            answer = ask('post', '/api/printer/connectors',
+                         json={'code': PAIRING_CODE, 'name': CONNECTOR_NAME})
+            say('page', f"pairing answered {answer.get('connector') or answer.get('code')}")
+            if 'connector' in answer:
+                return True
+            clock.sleep(RETYPE_SECONDS)
+        return False
+
+    def added():
+        """Add the stand-in printer until the relay takes the addition (the printer connector
+        has synced since its pairing)."""
+        while clock() < deadline:
+            answer = ask('post', '/api/printer/printers', json={
+                'connector': CONNECTOR_ID, 'name': PRINTER_NAME,
+                'values': dict(PRINTER_VALUES), 'addition': ADDITION})
+            say('page', f"addition answered {answer.get('printer') or answer.get('code')}")
             if 'printer' in answer:
                 return True
             clock.sleep(RETYPE_SECONDS)
@@ -355,6 +381,9 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
         clock.sleep(POLL_SECONDS)                 # the connector offers its code
         if not typed():
             say('page', 'the pairing code was never taken')
+            return 1
+        if not added():
+            say('page', 'the printer was never added')
             return 1
         if watch('printer', '/api/printer', lambda a: a.get('printer', {}).get('state')
                  == 'free', describe_printer) is None:

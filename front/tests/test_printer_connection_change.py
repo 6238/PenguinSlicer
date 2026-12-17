@@ -161,10 +161,6 @@ def test_the_access_code_is_in_no_line_and_no_answer(client, relay, log):
 
 # -- through printer delivery's real relay --------------------------------------------------------
 
-CODE = "B6MQ-DN77"
-CONNECTOR = "d3f8a61c09b27e450"
-AGENT = {"User-Agent": "penguinslicer-connector/fd9f31483dc2",
-         "X-PenguinSlicer-Abilities": ",".join(sorted(real.abilities.RELAYS))}
 UNREACHABLE = {"state": "unreachable", "file": "", "percent": None, "remaining_min": None,
                "layer": 0, "layers": 0, "error": None, "boot": "b71c0e2a", "os": "Windows",
                "printer": {"model": "H2S", "name": None, "serial": "01P00A00004F2A",
@@ -194,20 +190,14 @@ def test_a_change_through_the_real_relay_holds_no_access_code_in_any_line(real_a
     and the printer object says so: the real relay's lines, written through the front
     server's log, and every answer to the page hold no access code. Only the sync answer to
     the connector carries it."""
+    from test_real_relay import Connector, paired
+
     application, lines = real_app
     page = application.test_client()
     sign_in(page)
-    connector = application.test_client()
-    offer = {"code": CODE, "connector": CONNECTOR, "printer_name": "Shop H2S",
-             "printer_model": "H2S"}
-    assert connector.post("/printer/connector/pair", json=offer, headers=AGENT).status_code == 404
-    assert page.post("/api/printer/pairing", json={"code": CODE},
-                     headers=DEV_GROUP).status_code == 201
-    token = connector.post("/printer/connector/pair", json=offer,
-                           headers=AGENT).get_json()["token"]
-    headers = dict(AGENT, Authorization=f"Bearer {token}")
-    assert connector.post("/printer/connector/sync", json=UNREACHABLE,
-                          headers=headers).status_code == 200
+    connector = Connector(application.test_client())
+    paired(page, connector)
+    assert connector.sync(UNREACHABLE).status_code == 200
     printer = page.get("/api/printer", headers=DEV_GROUP).get_json()["printer"]
     assert printer["outage"]["case"] == "access_code_rejected"
     code = made_up_code()
@@ -216,13 +206,11 @@ def test_a_change_through_the_real_relay_holds_no_access_code_in_any_line(real_a
     assert answer.status_code == 202, answer.get_json()
     change = answer.get_json()["printer"]["connection_change"]
     assert change["state"] == "sending"
-    given = connector.post("/printer/connector/sync", json=UNREACHABLE,
-                           headers=headers).get_json()["connection_change"]
-    assert given["values"] == {"access_code": code}
-    reported = dict(UNREACHABLE, connection_change={
-        "id": change["id"], "results": {"access_code": "rejected"}, "other_serial_end": None})
-    assert connector.post("/printer/connector/sync", json=reported,
-                          headers=headers).status_code == 200
+    given, = connector.sync(UNREACHABLE).get_json()["connection_changes"]
+    assert (given["printer"], given["values"]) == (connector.printer, {"access_code": code})
+    reported = {"id": change["id"], "printer": connector.printer,
+                "results": {"access_code": "rejected"}, "existing": None}
+    assert connector.sync(UNREACHABLE, changes=[reported]).status_code == 200
     printer = page.get("/api/printer", headers=DEV_GROUP).get_json()["printer"]
     assert (printer["connection_change"]["state"],
             printer["connection_change"]["results"]) == ("done", {"access_code": "rejected"})

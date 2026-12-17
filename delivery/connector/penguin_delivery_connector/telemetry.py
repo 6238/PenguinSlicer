@@ -122,16 +122,20 @@ EVENTS = {
     'printer_followed': ('info', False, ('from', 'to', 'found_by')),
     'printer_follow_refused': ('warning', False, ('address', 'found_by', 'other_serial_end')),
     'connection_change': ('info', False, ('change_id', 'value', 'result')),
+    # The answer for a printer's three values (contracts/connector-relay.md, "The three
+    # values"): the ask and, beside it, the printer; never a value.
+    'printer_values_given': ('info', False, ('ask',)),
     'error': ('error', True, ('doing', 'kind', 'message', 'where', 'trace', 'delivery')),
     'note': ('info', True, ('kind',)),
 }
 
 #: The printer events that name the printer by its id, `printer`, beside their row's fields
-#: (contracts/connector-relay.md, To be built, "Telemetry"); the relay reads it from these six
-#: (its own `PRINTER_EVENTS`). A note names it as one of its own fields.
+#: (contracts/connector-relay.md, To be built, "Telemetry", and the answer for a printer's
+#: three values); the relay reads it from these seven (its own `PRINTER_EVENTS`). A note
+#: names it as one of its own fields.
 PRINTER_EVENTS = frozenset({'printer_probe', 'printer_certificate', 'printer_connecting',
                             'printer_followed', 'printer_follow_refused',
-                            'connection_change'})
+                            'connection_change', 'printer_values_given'})
 _PRINTER_ID = re.compile(r'p[0-9a-f]{16}')
 
 #: The event of a line of the log file with no event of its own (telling.py): its `kind`, a

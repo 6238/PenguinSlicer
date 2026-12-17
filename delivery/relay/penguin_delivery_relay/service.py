@@ -1859,11 +1859,16 @@ class Relay:
         if isinstance(stopped_by, dict) and stopped_by.get('kind') == 'user':
             report['stopped_by'] = {'kind': 'user', 'name': stopped_by.get('name'),
                                     'you': stopped_by.get('user_key') == asker.user_key}
-        if report.get('state') in dl.FINAL:
-            return report
         self._group(asker.group)
         with self._lock:
             delivery = self._deliveries.get(delivery_id)
+        if report.get('state') in dl.FINAL:
+            lapsed = (delivery.record.get('print_stop_after_removal')
+                      if delivery is not None else None)
+            if isinstance(lapsed, dict) and isinstance(lapsed.get('stop'), dict):
+                report['print_stop'] = self._print_stop_shown(lapsed['stop'], asker,
+                                                              removal=lapsed)
+            return report
         printer_id = delivery.printer_id if delivery is not None else None
         record = self._printer_record(asker.group, printer_id) or {}
         stop = copy.deepcopy(record.get('print_stop'))
@@ -2142,15 +2147,26 @@ class Relay:
         return (isinstance(stop, dict) and delivery_id is not None
                 and (stop.get('print') == delivery_id or stop.get('job') == delivery_id))
 
-    def _print_stop_shown(self, stop, asker):
+    def _print_stop_shown(self, stop, asker, removal=None):
         """The page's `print_stop`: its state, who asked (`you` by user key), when, and with
-        `lapsed` or `not_stopped` the error report that says why it did not stop the print."""
+        `lapsed` or `not_stopped` the error report that says why it did not stop the print.
+        `removal`: the removal of its printer that lapsed it before the connector took it
+        (`{"remover", "name", "connector", "printer", "removed_at"}`), then
+        `delivery.stop_after_removal`."""
         asked_by = stop.get('asked_by') or {}
         state = stop.get('state')
         what = (f'delivery job {stop["job"]}' if stop.get('job')
                 else f'the print watched as {stop.get("watch")}')
         error = None
-        if state == 'lapsed':
+        if state == 'lapsed' and removal is not None:
+            remover = removal.get('remover')
+            error = errors.report_for_code(
+                'delivery.stop_after_removal', remover=remover,
+                name=removal.get('name') if remover else None,
+                detail=f'print stop {stop.get("id")} of {what} was not taken by connector '
+                       f'{removal.get("connector")} before printer {removal.get("printer")} '
+                       f'was removed at {removal.get("removed_at")}')
+        elif state == 'lapsed':
             given = (f'was given at {stop["given_at"]}' if stop.get('given_at')
                      else 'was never given to the connector')
             error = errors.report_for_code(
@@ -4100,11 +4116,18 @@ class Relay:
         with self._lock:
             live = [d for d in self._deliveries.values()
                     if d.group == group_id and d.printer_id == printer_id and d.ended is None]
+        printer = self._printer_record(group_id, printer_id) or {}
+        stop = printer.get('print_stop')
         for delivery in live:
             facts = self.engine.facts(delivery.id) or {}
             how = []
+            # A print stop of this job not yet taken by the connector: shown on the job's
+            # final report as `lapsed` with `delivery.stop_after_removal`.
+            untaken = (copy.deepcopy(stop) if isinstance(stop, dict)
+                       and stop.get('state') in ('asked', 'given')
+                       and self._names(stop, delivery.id) else None)
 
-            def change(record, facts=facts, how=how):
+            def change(record, facts=facts, how=how, untaken=untaken):
                 how.clear()
                 if record.get('ended') is not None or record.get('printer_removed'):
                     how.append(record.get('printer_removed'))
@@ -4118,6 +4141,12 @@ class Relay:
                 else:
                     detail = 'starting'
                 record['printer_removed'] = detail
+                if untaken is not None:
+                    record['print_stop_after_removal'] = {
+                        'stop': dict(untaken, state='lapsed', after_removal=True),
+                        'remover': remover.get('name'), 'name': name,
+                        'connector': printer.get('connector'), 'printer': printer_id,
+                        'removed_at': printer.get('removed_at')}
                 how.append(detail)
                 return record
 

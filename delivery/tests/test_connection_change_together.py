@@ -135,7 +135,8 @@ class ChangeShop:
                                         settings=outage_module.OutageSettings()),
             clock=self.mono, wall=self.bench.clock.now,
             save_settings=lambda c: cfg.save_config(c, path=self.config_path),
-            connector_id=CONNECTOR, os_name='Linux', login=self.door.login)
+            connector_id=CONNECTOR, os_name='Linux', login=self.door.login,
+            printer_id=lambda: config.printers[0].printer or None)
         self.loop = RunLoop(config, client, self.printer, clock=self.mono, sleep=self.advance,
                             log=self._log, executor=InlineExecutor(),
                             download_dir=str(self.tmp_path / 'downloads'), telling=telling,
@@ -146,9 +147,17 @@ class ChangeShop:
         self.logged.append(' '.join(str(part) for part in parts))
 
     def paired(self):
-        """The group paired through the relay's own steps, then the connector started with
-        the token it collected."""
+        """The printer connector paired and its printer added through the relay's own steps,
+        the settings file holding the printer under the relay's id and the pairing, then the
+        connector started with the token it collected."""
         self.bench.paired()
+        config = cfg.load_config(self.config_path)
+        paired_at = self.bench.connector_record()['paired_at']
+        config.pairing = {'group': self.bench.connector_record()['group'],
+                          'paired_at': paired_at}
+        config.printers[0].printer = self.bench.printer_id
+        config.printers[0].pairing = paired_at
+        cfg.save_config(config, path=self.config_path)
         self.start_connector()
         self.tick()
         return self
@@ -177,10 +186,8 @@ class ChangeShop:
     ({'address': NEW_IP}, {}, {'address': 'applied'}, 'done'),
     ({'address': OTHER_IP}, {}, {'address': 'address_other_serial'}, 'done'),
     ({'address': EMPTY_IP}, {}, {'address': 'address_silent'}, 'done'),
-    (None, {'serial': OTHER_SERIAL}, {'access_code': 'not_this_printer'}, 'done'),
 ], ids=['access code applied', 'access code rejected', 'access code pending',
-        'address applied', 'another serial number at the address', 'nothing at the address',
-        'another printer'])
+        'address applied', 'another serial number at the address', 'nothing at the address'])
 def test_each_result_reaches_the_printer_object(tmp_path, values, shop_kwargs, results, state):
     shop = ChangeShop(tmp_path, **shop_kwargs).paired()
     values = values or {'access_code': made_up_code()}
@@ -198,15 +205,18 @@ def test_each_result_reaches_the_printer_object(tmp_path, values, shop_kwargs, r
         assert saved.access_code == values['access_code']
     else:
         assert saved.access_code == 'OLDCODE1'
+    # The printer object never holds the printer's IP address (the several printers design:
+    # no address is kept on the server); the connector's settings file does.
+    assert shop.printer_object()['address'] is None
     if results == {'address': 'applied'}:
         printer = shop.printer_object()
-        assert (saved.printer_ip, printer['address']) == (NEW_IP, NEW_IP)
+        assert saved.printer_ip == NEW_IP
         assert printer['address_source']['found_by'] == 'entered'
         assert printer['address_source']['by'] == {'name': ALEX.user_name, 'you': True}
         assert shop.printer_object(SAM)['address_source']['by'] == {
             'name': ALEX.user_name, 'you': False}
     elif 'address' in results:
-        assert (saved.printer_ip, shop.printer_object()['address']) == (PRINTER_IP, PRINTER_IP)
+        assert saved.printer_ip == PRINTER_IP
     if results.get('address') == 'address_other_serial':
         assert change['other_serial_end'] == OTHER_SERIAL[-4:]
     if results == {'access_code': 'pending'}:

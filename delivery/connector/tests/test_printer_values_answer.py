@@ -82,9 +82,10 @@ class TestTheAnswer(SeveralCase):
         loop = self.make()
         self.ask(loop, (ASK, P1))
         reports = [r for r in self.telemetry.pending()]
-        given = [r for r in reports if r['fields'].get('kind') == 'printer_values_given']
-        assert given and given[0]['fields'] == {'kind': 'printer_values_given',
-                                                'printer': P1, 'ask': ASK}
+        # The event of the contract's (connector-relay.md, "The three values"), with the
+        # printer's id beside its row's field, as the six printer events carry it.
+        given = [r for r in reports if r['event'] == 'printer_values_given']
+        assert given and given[0]['fields'] == {'printer': P1, 'ask': ASK}
         text = '\n'.join(self.logged) + json.dumps(reports)
         for value in (SERIAL1, '192.168.1.41', 'code0001'):
             assert value not in text, value

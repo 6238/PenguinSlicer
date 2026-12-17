@@ -239,6 +239,13 @@ def test_the_simulated_printers_ports_travel_in_the_address_from_a_front_server_
         '127.0.0.1', 18883, 1990)
 
 
+@pytest.mark.parametrize('ports', ['1,2,3', 'a,b', '0,990', '8883,70000', '-1,2'])
+def test_an_address_whose_ports_are_not_two_ports_is_not_taken(ports):
+    """`pair --printer-ports` refused these before the ports moved into the address."""
+    assert additions_module.read(addition(address=f"127.0.0.1:{ports}"),
+                                ports_allowed=True) is None
+
+
 def test_a_hosted_front_servers_address_with_ports_uses_the_printers_own():
     printers = FakePrinters()
     taken, *_ = make(check=printers, hosted=True)
