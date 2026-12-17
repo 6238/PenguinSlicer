@@ -47,6 +47,8 @@ from .service import code_from_agent, trace_text
 #: The largest request body the relay reads on every route but telemetry, which reads its
 #: own limits (telemetry.py).
 MAX_REQUEST_BYTES = 65_536
+#: The largest body of the connector's answer for a printer's three values.
+MAX_PRINTER_VALUES_BYTES = 1_024
 #: The most characters of a failure code a connector's acknowledgement may carry.
 MAX_CODE_CHARS = 80
 #: The most characters of the name a connector's acknowledgement gives its file on the printer.
@@ -347,6 +349,14 @@ def make_connector_app(relay):
             return unavailable('sync', error, connector=connector, group=group)
         if change is not None:
             answer['connection_change'] = change
+        # `values_asked`: the asks for a printer's three values (printer_values), left out
+        # when there is none.
+        asked = relay.values_asked(printer)
+        if asked:
+            answer['values_asked'] = asked
+        # `printers` (the connector's printers, each with its family's facts from
+        # `relay.sync_printers`, which calls model_families.printer_family) is a shape to be
+        # built: unit 2R adds it to this answer with the printers' ids.
         if g.get('new_token'):
             answer['token'] = g.new_token
         return jsonify(answer)
@@ -383,6 +393,13 @@ def make_connector_app(relay):
         code = body.get('code')[:MAX_CODE_CHARS] if isinstance(body.get('code'), str) \
             else None
         detail = reason_text(body.get('detail'), MAX_DETAIL_CHARS)
+        # The printer's answer to the start, as the connector heard it: a refusal it names
+        # (model_families.start_refusal) ends the delivery job with its own code.
+        start_answer = body.get('start_answer')
+        refused = relay.start_answered(start_answer if isinstance(start_answer, dict) else None)
+        if refused is not None:
+            ok, code = False, refused
+            reason = reason or refused
         found, _number = relay.engine.finish_job(printer, job_id, ok=ok, reason=reason,
                                                error_code=code, detail=detail,
                                                fields=body.get('fields'))
@@ -440,6 +457,29 @@ def make_connector_app(relay):
                                 'delivery.start_without_instance',
                                 detail=f'instance {instance!r:.80}')}), 400
         return jsonify({'start': outcome == 'start', 'outcome': outcome})
+
+    @app.route('/printer/connector/printer-values', methods=['POST'])
+    def printer_values():
+        """The connector's answer to an ask for a printer's three values
+        (contracts/connector-relay.md, To be built): handed to printer_values.answer, `204`
+        when an ask this relay holds took it, `404 {"error": "unknown ask"}` otherwise. Its
+        body is never written to a line."""
+        if (request.content_length or 0) > MAX_PRINTER_VALUES_BYTES:
+            line('printer_values', 413, bytes=request.content_length,
+                 code='delivery.request_too_large')
+            report = report_for_code('delivery.request_too_large',
+                                     detail=f'{request.content_length} bytes; at most '
+                                            f'{MAX_PRINTER_VALUES_BYTES} are read')
+            return jsonify({'error': 'request too large', 'error_report': report}), 413
+        connector, group, refusal = gate('printer_values', 'connector',
+                                         settings.connector_requests_per_minute)
+        if refusal is not None:
+            return refusal
+        taken = relay.answer_printer_values((group, connector), json_object())
+        line('printer_values', 204 if taken else 404, connector=connector, group=group)
+        if not taken:
+            return jsonify({'error': 'unknown ask'}), 404
+        return Response(status=204)
 
     @app.route('/printer/connector/telemetry', methods=['POST'])
     def telemetry():

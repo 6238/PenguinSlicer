@@ -105,8 +105,8 @@ def test_each_refusal():
                               (ALEX_ELSEWHERE, printer(bench)['id'])):
         answer = bench.relay.connection_change(asker, printer_id, {'address': '192.168.1.57'})
         assert (answer.status, answer.body['code']) == (404, 'delivery.printer_unknown')
-        assert answer.body['message'] == 'This printer is no longer paired with this Onshape group.'
-        assert answer.body['remedy'] == 'Close the printer details and open them again.'
+        assert answer.body['message'] == 'This printer is no longer in this Onshape group.'
+        assert answer.body['remedy'] == 'Choose another printer.'
         assert answer.body['retryable'] is False
     # 422: an access code that cannot be one; an address that is no IP address or host name.
     for bad in ('abc', 'a' * 33, 'ab cd', 'abcé', 'abc\n'):

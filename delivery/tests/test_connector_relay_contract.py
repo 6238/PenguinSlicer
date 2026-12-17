@@ -345,8 +345,15 @@ def generic(path):
     return re.sub(r'<[^>]+>', '<>', path)
 
 
+#: A route a "To be built" section names in bold (the connector's answer for a printer's
+#: three values, landed by unit 2A of the build before other Onshape groups ahead of its use).
+TO_BE_BUILT_ROUTE = re.compile(r'\*\*`(GET|POST) (/printer/\S+)`\*\*')
+
+
 def test_every_route_the_contract_lists_is_served_and_no_other():
-    listed = {(method, generic(path)) for method, path in ROUTE_HEADING.findall(contract_text())}
+    text = contract_text()
+    listed = {(method, generic(path)) for method, path in ROUTE_HEADING.findall(text)}
+    listed |= {(method, generic(path)) for method, path in TO_BE_BUILT_ROUTE.findall(text)}
     app = Bench().relay.connector_app
     served = {(method, generic(rule.rule)) for rule in app.url_map.iter_rules()
               if rule.endpoint != 'static'

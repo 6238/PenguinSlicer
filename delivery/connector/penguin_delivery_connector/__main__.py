@@ -46,7 +46,7 @@ from penguin_delivery_connector.pairing import (  # noqa: F401  (named here as b
 )
 from penguin_delivery_connector.log_file import LogFile
 from penguin_delivery_connector.telling import Telling
-from penguin_delivery_connector.printer import PrinterLink, discover
+from penguin_delivery_connector.printer import WHOLE_REPORT_SECONDS, PrinterLink, discover
 from penguin_delivery_connector.printer_messages import PrinterMessages
 from penguin_delivery_connector.relay_client import (ChallengeDetected, RelayClient, RelayError,
                                                   TokenRejected, Unpaired)
@@ -668,7 +668,8 @@ def _run_logged(args, *, telling, download_dir, clock, sleep, wall, boot):
     printer = PrinterLink(config.printer_ip, config.printer_serial, config.access_code,
                           log=lambda line: telling.note('printer_library', line, said=line),
                           ports=config.printer_ports(), clock=clock,
-                          on_printer_message=printer_messages.arrived, wall_clock=wall)
+                          on_printer_message=printer_messages.arrived, wall_clock=wall,
+                          whole_report_seconds=args.whole_report_seconds)
     relay = RelayClient(config.backend_url, token=config.token or None)
     telemetry = _make_telemetry(config, relay, args, clock=clock, wall=wall, boot=boot,
                                 download_dir=download_dir)
@@ -941,6 +942,9 @@ def build_parser(prog=None):
             ('--start-poll-seconds', _seconds_above_zero, START_POLL_SECONDS),
             # the first wait after a request that failed, growing at each failure after it
             ('--retry-seconds', _seconds_above_zero, FIRST_WAIT_S),
+            # the least gap between two requests for the printer's whole report, until
+            # PenguinSlicer names the printer's family (printer.WHOLE_REPORT_SECONDS)
+            ('--whole-report-seconds', _seconds_above_zero, WHOLE_REPORT_SECONDS),
             # A printer that cannot be connected to (outage.py): how often the network is
             # looked at, when the printer is searched for, how long a login may stay without
             # a status, how often the file of the last connection is written again, and how

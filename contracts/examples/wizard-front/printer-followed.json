@@ -28,6 +28,8 @@
       "other_serial_end": null
     },
     "last_ending": null,
-    "printer_notice": null
+    "printer_notice": null,
+    "model_standing": "seen",
+    "printer_warnings": []
   }
 }

@@ -164,8 +164,8 @@ CODES = {
     # The sentences are the design's (docs/specs/2026-12-07-printer-unreachable-design.md,
     # "How the messages are written"). No detail names the value or its length.
     'delivery.printer_unknown': Code(
-        'This printer is no longer paired with this Onshape group.',
-        'Close the printer details and open them again.', False),
+        'This printer is no longer in this Onshape group.',
+        'Choose another printer.', False),
     'delivery.connection_change_unavailable': Code(
         'This printer connector is too old to take changes from this page.',
         'Restart it on its computer, then enter the change again.', False),
@@ -179,6 +179,82 @@ CODES = {
         'enter it again.', False),
     # A failure of the service: the service's words (contracts/error-report.md).
     'delivery.request_too_large': Code(SERVICE_MESSAGE, SERVICE_REMEDY, False),
+    # -- several printers (docs/specs/2026-12-15-several-printers-design-details.md, "When
+    # things fail"), landed as data by unit 2A; 2R raises them. A code with several
+    # sentences names the default here and the others in VARIANTS.
+    'delivery.connector_name_taken': Code(
+        '[Another printer connector of this Onshape group is named {name}.|Another printer '
+        'connector of this Onshape group has that name.]',
+        'Choose another name.', False),
+    'delivery.printer_name_taken': Code(
+        '[Another printer of this Onshape group is named {name}.|Another printer of this '
+        'Onshape group has that name.]',
+        'Choose another name.', False),
+    'delivery.name_invalid': Code(
+        'A name has 1 to 40 characters.', 'Type a shorter name.', False),
+    'delivery.serial_invalid': Code(
+        'A serial number has 8 to 32 letters and digits.',
+        'Copy it again from the printer\'s screen.', False),
+    'delivery.connector_unknown': Code(
+        'This printer connector is no longer in this Onshape group.',
+        'Look at the list of printers again.', False),
+    'delivery.connector_offline': Code(
+        'The printer connector[ {name}] is offline.',
+        'Start it, then press Add printer again.', True),
+    'delivery.nozzles_invalid': Code(
+        'A printer has at least one nozzle, each of a size and flow PenguinSlicer slices '
+        'for.',
+        'Look at the list of nozzles again.', False),
+    'delivery.values_no_answer': Code(
+        '[{name} did not answer.|The printer connector did not answer.]',
+        'Try again in a moment.', True),
+    'delivery.printer_removed': Code(
+        '[{remover} removed {name}|This printer was removed] before the print started.',
+        'Choose another printer, then send again.', False),
+    'delivery.stop_after_removal': Code(
+        '[{remover} removed {name}|This printer was removed] before the stop reached it.',
+        'Stop the print on the printer\'s screen.', False),
+    'delivery.printer_was_removed': Code(
+        '[{remover} removed {name}.|This printer was removed.]',
+        'Choose another printer, then send.', False),
+    'delivery.too_many_printers': Code(
+        'The printer connector[ {name}] already serves 10 printers.',
+        'Remove one before adding another.', False),
+    'delivery.too_many_connectors': Code(
+        'This Onshape group already has 20 printer connectors.',
+        'Remove one before pairing another.', False),
+    'delivery.printer_not_named': Code(
+        'This Onshape group has several printers, and this page did not say which.',
+        'Reload the page to choose a printer.', False),
+    'delivery.connector_needs_restart': Code(
+        'The print did not start, because the printer connector needs a restart to take '
+        'PenguinSlicer\'s update.',
+        'Send it again once it has restarted.', False),
+    # -- other Bambu Lab models (docs/specs/2026-12-15-other-bambu-models-design.md, "The
+    # words for the printer's models"), landed as data by unit 2A; 2M raises them.
+    'delivery.model_cannot_be_sent_to': Code(
+        '[{name}|This printer] has not told PenguinSlicer which Bambu Lab model it is.',
+        'Choose another printer.', False),
+    'delivery.plate_for_another_model': Code(
+        '[These parts were sliced for a {plate_model}, and {name} is a {model}.|These parts '
+        'were sliced for another printer type.]',
+        '[Slice them again for {name}, then send.|Slice them again for this printer, then '
+        'send.]', False),
+    'delivery.storage_card_missing': Code(
+        '[{name}|The printer] has no storage card in it.',
+        'Put a microSD card in the printer, then send again.', False),
+    'delivery.storage_card_problem': Code(
+        '[{name}|The printer] reports a problem with its storage card.',
+        'Check the card in the printer, then send again.', False),
+    'delivery.start_refused_unverified': Code(
+        '[{name}|The printer] refused to start the print. It answered that it could not '
+        'verify where the command came from.',
+        'Check that LAN Only Mode and Developer Mode are on, then send again.', False,
+        'starting'),
+    'delivery.signed_commands_possible': Code(
+        '[{name}|This printer] may not take commands from PenguinSlicer.',
+        'If the print does not start, check that LAN Only Mode and Developer Mode are on.',
+        False),
     # -- a delivery job that ended before the print started -----------------------------
     'delivery.job_not_picked_up': Code(
         'The printer connector did not pick up the print in time.',
@@ -277,6 +353,46 @@ CODES = {
         'started.',
         'Check the printer to see whether the part printed, and send it again only if it '
         'did not.', False, 'printing'),
+}
+
+#: The codes whose sentence depends on which rule or case it is: `variant` -> (message,
+#: remedy), each filled as the code's own. The code's own sentence in CODES is the first.
+#: `report_for_code(code, variant=...)` picks one; a variant not listed gives the code's own.
+VARIANTS = {
+    'delivery.name_invalid': {
+        'too_long': ('A name has 1 to 40 characters.', 'Type a shorter name.'),
+        'empty': ('A name cannot be empty.', 'Type a name.'),
+        'character': ('A name cannot hold that character.',
+                      'Type the name again without it.'),
+    },
+    'delivery.printer_removed': {
+        'not_started': (CODES['delivery.printer_removed'].message,
+                        CODES['delivery.printer_removed'].remedy),
+        'starting': ('[{remover} removed {name}|This printer was removed] as the print was '
+                     'starting.',
+                     'Check the printer\'s screen to see whether it started.'),
+        'printing': ('[{remover} removed {name}, and PenguinSlicer|This printer was removed, '
+                     'and PenguinSlicer] no longer follows this print.',
+                     'Check the printer\'s screen to see how it ends.'),
+    },
+    'delivery.printer_was_removed': {
+        'send': (CODES['delivery.printer_was_removed'].message,
+                 CODES['delivery.printer_was_removed'].remedy),
+        'list': (CODES['delivery.printer_was_removed'].message,
+                 'Look at the list of printers again.'),
+    },
+    'delivery.model_cannot_be_sent_to': {
+        'model_not_known': (CODES['delivery.model_cannot_be_sent_to'].message,
+                            CODES['delivery.model_cannot_be_sent_to'].remedy),
+        'model_disagrees': ('PenguinSlicer cannot tell which Bambu Lab model [{name}|this '
+                            'printer] is.', 'Choose another printer.'),
+        'two_nozzles': ('PenguinSlicer cannot slice for or send to a printer with two nozzles '
+                        'yet.', 'Choose another printer.'),
+        'slicing_only': ('PenguinSlicer cannot send to [a {model}|this printer] yet.',
+                         'Choose another printer.'),
+        'not_in_catalog': ('PenguinSlicer does not slice for [a {model}|this printer] yet.',
+                           'Choose another printer.'),
+    },
 }
 
 
@@ -453,20 +569,23 @@ def fill(message, values):
     return _OPTIONAL_RE.sub(choose, message).format_map(values)
 
 
-def report_for_code(code, *, detail='', **fields):
+def report_for_code(code, *, detail='', variant=None, **fields):
     """The error report for `code`. An unknown code (from a newer connector, say) is reported
-    truthfully as `delivery.job_failed` with the code it came with kept in `detail`."""
+    truthfully as `delivery.job_failed` with the code it came with kept in `detail`. For a
+    code of VARIANTS, `variant` picks its sentence (the code's own when not listed)."""
     definition = CODES.get(code)
     if definition is None:
         detail = f'code {code!r} from the connector; {detail}' if code else detail
         code, definition = FALLBACK, CODES[FALLBACK]
+    message, remedy = VARIANTS.get(code, {}).get(variant, (definition.message,
+                                                           definition.remedy))
     values = {k: v for k, v in fields.items() if v is not None}
     if not isinstance(detail, str):
         detail = reason_text(detail, MAX_DETAIL_CHARS) or ''
     report = {
         'code': code,
-        'message': fill(definition.message, values),
-        'remedy': fill(definition.remedy, values),
+        'message': fill(message, values),
+        'remedy': fill(remedy, values),
         'retryable': definition.retryable,
         # Cut before the redaction runs, so a huge text costs nothing; cut again after.
         'detail': capped(redact(detail[:MAX_DETAIL_CHARS * 2])),

@@ -25,11 +25,30 @@
 #                        their place; read what it prints before the file is committed
 #   make fault-tables    takes the printers' fault tables from Orca's repository at the tag
 #                        in relay/pyproject.toml (orca-fault-tables) over HTTPS; commit them
+#   make previous-connector COMMIT=<commit>
+#                        the printer connector's package as it was at that commit, copied
+#                        from git (never the working tree) into tests/previous_connector/ as
+#                        test data, importable as `previous_connector`; commit what it writes
 
 .PHONY: install test test-parallel test-repeat slowest coverage test-properties test-sim \
         test-upstream upgrade-printer-library test-together together test-uv \
         hardware-smoke printer-messages scenario-from-log \
-        fault-tables
+        fault-tables previous-connector
+
+# The printer connector as released, for the test of it against a newer relay: the package at
+# COMMIT, taken with `git archive`, its own absolute imports turned from
+# `penguin_delivery_connector` to `previous_connector` (the only change made to it), so that it
+# imports beside the current package. Its COMMIT file names where it came from.
+PREVIOUS := $(CURDIR)/tests/previous_connector
+previous-connector:
+	@test -n "$(COMMIT)" || { echo "usage: make previous-connector COMMIT=<commit>"; exit 2; }
+	git -C $(CURDIR) cat-file -e "$(COMMIT)^{commit}"
+	rm -rf $(PREVIOUS)
+	mkdir -p $(PREVIOUS)
+	git -C $(CURDIR)/.. archive "$(COMMIT)" -- delivery/connector/penguin_delivery_connector \
+		| tar -x -C $(PREVIOUS) --strip-components=3
+	find $(PREVIOUS) -name '*.py' -exec sed -i 's/\bpenguin_delivery_connector\b/previous_connector/g' {} +
+	git -C $(CURDIR) rev-parse "$(COMMIT)^{commit}" > $(PREVIOUS)/COMMIT
 
 UV := uv run --project $(CURDIR)
 FAST := -m "not threads and not simulator and not properties and not uv"
