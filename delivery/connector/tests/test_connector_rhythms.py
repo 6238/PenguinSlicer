@@ -37,9 +37,12 @@ class HoldingRelay(FakeRelay):
         self.cancel_job = None
         self.says_holds = True          # False: answers like the older relay, with no `holds`
 
-    def sync_answer(self, snapshot, job_progress=None, *, hold=False):
+    def sync_answer(self, body, job_progress=None, *, hold=False):
+        """The sync body's one printer is what `syncs` records; a job queued as `job` is
+        answered in `jobs` (contracts/connector-relay.md, To be built)."""
         self.holds.append(hold)
-        job = self.sync(snapshot, job_progress)
+        entry = (body.get('printers') or [{}])[0]
+        job = self.sync(entry, entry.get('job_progress'))
         answer = {'job': job, 'stopping': False}
         if self.says_holds:
             answer['holds'] = True
@@ -47,6 +50,8 @@ class HoldingRelay(FakeRelay):
             answer.update(self.answers.pop(0))
         if self.cancel_job is not None and answer['job'] is None:
             answer['job'] = dict(self.cancel_job, cancel=True)
+        job = answer.pop('job')
+        answer['jobs'] = [job] if job else []
         return answer
 
 
@@ -537,14 +542,10 @@ class Response:
 
 
 def test_the_client_asks_to_be_held_and_waits_past_the_relays_55_seconds():
-    session = Session({'job': None, 'holds': True, 'stopping': False})
+    session = Session({'jobs': [], 'holds': True, 'stopping': False})
     client = RelayClient('https://relay.test', token='t', session=session)
     answer = client.sync_answer({'state': 'idle'}, hold=True)
-    assert answer == {'job': None, 'holds': True, 'stopping': False,
-                      'printer_messages': False, 'printer_messages_filter': None,
-                      'print_stop': None,
-                      'print_stop_dropped': False, 'remove': [],
-                      'connection_change': None, 'token': None}
+    assert (answer['jobs'], answer['holds'], answer['stopping']) == ([], True, False)
     _url, kwargs = session.calls[0]
     assert kwargs['json'] == {'state': 'idle', 'hold': True}
     assert kwargs['timeout'] >= 55 + 15

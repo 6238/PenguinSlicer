@@ -74,7 +74,8 @@ class TestStagesAndProgress(FlowTestCase):
         self.relay.sync_job = dict(JOB)
         loop.tick()
         seen = []
-        original = loop._stage
+        run = loop.runs[0]                  # the printer's run, whose job reports its stage
+        original = run._stage
 
         def stage(job_id, name, **fields):
             original(job_id, name, **fields)
@@ -82,7 +83,7 @@ class TestStagesAndProgress(FlowTestCase):
             loop.tick()                     # the tick thread syncs while the job runs
             seen.append(self.relay.progress[-1])
 
-        loop._stage = stage
+        run._stage = stage
         executor.release()
         stages = [p['stage'] for p in seen if p]
         self.assertEqual(stages[0], 'downloading')

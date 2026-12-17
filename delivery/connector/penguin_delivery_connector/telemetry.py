@@ -81,27 +81,22 @@ EVENTS = {
     'connector_stopping': ('info', True, ('why', 'ran_s')),
     'connector_unpaired': ('warning', True, ()),
     'pairing_offered': ('info', True, ('code_valid_s',)),
-    # Each printer event names the printer's id (`printer`), the several printers design.
-    'printer_connecting': ('info', True, ('printer', 'attempt', 'printer_address',
-                                          'found_by')),
-    'printer_connected': ('info', True, ('printer', 'attempt', 'took_ms', 'tls_version')),
+    'printer_connecting': ('info', True, ('attempt', 'printer_address', 'found_by')),
+    'printer_connected': ('info', True, ('attempt', 'took_ms', 'tls_version')),
     'printer_connect_failed': ('warning', True,
-                               ('printer', 'attempt', 'reason', 'took_ms', 'next_try_s',
-                                'detail')),
+                               ('attempt', 'reason', 'took_ms', 'next_try_s', 'detail')),
     'printer_connection_lost': ('warning', True,
-                                ('printer', 'connected_s', 'reason', 'last_document_age_s',
-                                 'detail')),
-    'printer_reconnected': ('info', True, ('printer', 'out_of_reach_s', 'attempts')),
+                                ('connected_s', 'reason', 'last_document_age_s', 'detail')),
+    'printer_reconnected': ('info', True, ('out_of_reach_s', 'attempts')),
     'relay_unreachable': ('warning', True, ('for_s', 'failures', 'last_reason', 'detail')),
     'computer_slept': ('info', True, ('slept_s',)),
     'connector_late': ('warning', True, ('asked_s', 'took_s', 'doing')),
     'reports_dropped': ('warning', True, ('count', 'why', 'since')),
     'printer_messages_dropped': ('warning', True, ('count', 'bytes', 'reason')),
-    'printer_report_cut': ('warning', True, ('printer', 'bytes')),
+    'printer_report_cut': ('warning', True, ('bytes',)),
     'connection_checked': ('warning', True,
-                           ('printer', 'step', 'outcome', 'reason', 'took_ms', 'system',
-                            'command')),
-    'job_received': ('info', False, ('delivery', 'printer', 'size_bytes')),
+                           ('step', 'outcome', 'reason', 'took_ms', 'system', 'command')),
+    'job_received': ('info', False, ('delivery', 'size_bytes')),
     'fetch_done': ('info', False, ('delivery', 'took_ms', 'bytes', 'attempts')),
     'fetch_failed': ('warning', False, ('delivery', 'attempt', 'reason', 'detail')),
     'upload_done': ('info', False, ('delivery', 'took_ms', 'bytes', 'attempts', 'tls_version')),
@@ -117,24 +112,27 @@ EVENTS = {
     'file_removed': ('info', False, ('delivery', 'outcome', 'detail')),
     # A printer that cannot be connected to (outage.py, looking.py, connection_change.py).
     'printer_probe': ('info', False,
-                      ('printer', 'case', 'tries', 'last_reason', 'status_port',
-                       'status_port_ms',
+                      ('case', 'tries', 'last_reason', 'status_port', 'status_port_ms',
                        'file_port', 'file_port_ms', 'ping', 'ping_ms', 'device',
                        'device_digest_now', 'device_digest_then', 'address_now',
                        'address_then', 'same_network', 'same_router', 'router_digest_now',
                        'router_digest_then', 'other_serial_end', 'search_addresses',
                        'search_found', 'search_ms')),
-    'printer_certificate': ('info', False, ('printer', 'port', 'serial_end', 'issuer',
-                                            'key_digest')),
-    'printer_followed': ('info', False, ('printer', 'from', 'to', 'found_by')),
-    'printer_follow_refused': ('warning', False, ('printer', 'address', 'found_by',
-                                                  'other_serial_end')),
-    'connection_change': ('info', False, ('printer', 'change_id', 'value', 'result')),
-    # The answer for a printer's three values: the ask and the printer, never a value.
-    'printer_values_given': ('info', False, ('printer', 'ask')),
+    'printer_certificate': ('info', False, ('port', 'serial_end', 'issuer', 'key_digest')),
+    'printer_followed': ('info', False, ('from', 'to', 'found_by')),
+    'printer_follow_refused': ('warning', False, ('address', 'found_by', 'other_serial_end')),
+    'connection_change': ('info', False, ('change_id', 'value', 'result')),
     'error': ('error', True, ('doing', 'kind', 'message', 'where', 'trace', 'delivery')),
     'note': ('info', True, ('kind',)),
 }
+
+#: The printer events that name the printer by its id, `printer`, beside their row's fields
+#: (contracts/connector-relay.md, To be built, "Telemetry"); the relay reads it from these six
+#: (its own `PRINTER_EVENTS`). A note names it as one of its own fields.
+PRINTER_EVENTS = frozenset({'printer_probe', 'printer_certificate', 'printer_connecting',
+                            'printer_followed', 'printer_follow_refused',
+                            'connection_change'})
+_PRINTER_ID = re.compile(r'p[0-9a-f]{16}')
 
 #: The event of a line of the log file with no event of its own (telling.py): its `kind`, a
 #: word, and the line's own fields, cleaned as every field is.
@@ -470,6 +468,10 @@ class Telemetry:
                    and isinstance(value, (str, int, float, bool))]
             names = tuple(names) + tuple(own[:MAX_NOTE_FIELDS])
         kept = {}
+        printer = fields.get('printer')
+        if event in PRINTER_EVENTS and isinstance(printer, str) and _PRINTER_ID.fullmatch(
+                printer):
+            kept['printer'] = printer
         for name in names:
             value = fields.get(name)
             if value is None:
@@ -742,7 +744,7 @@ class PrinterTelling:
         self.telling.say(text)
 
     def note(self, kind, text, /, **fields):
-        if fields.get('printer') is None:
+        if fields.get('printer') is None and self.printer_id:
             fields['printer'] = self.printer_id
         self.telling.note(kind, text, **fields)
 

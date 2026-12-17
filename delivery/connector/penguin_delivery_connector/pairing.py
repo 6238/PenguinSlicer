@@ -23,6 +23,17 @@ import re
 import secrets
 import zlib
 
+# The run lock's system calls: `fcntl` where the system has it, else Windows' `msvcrt`.
+# Imported here, never inside a function (entry.py imports every module before a command).
+try:
+    import fcntl
+except ImportError:                         # Windows
+    fcntl = None
+try:
+    import msvcrt
+except ImportError:                         # every system but Windows
+    msvcrt = None
+
 # Crockford base32 without I, L, O and U. Deliberately duplicated from the relay's
 # penguin_delivery_relay/relay.py: the relay is not installed beside the connector, which never
 # imports it. A test in delivery/tests pins the two literals together, so a change to one is
@@ -192,10 +203,7 @@ class RunLock:
 
 
 def _lock(handle):
-    try:
-        import fcntl
-    except ImportError:                     # Windows
-        import msvcrt
+    if fcntl is None:                       # Windows
         handle.seek(0)
         msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
         return
@@ -203,10 +211,7 @@ def _lock(handle):
 
 
 def _unlock(handle):
-    try:
-        import fcntl
-    except ImportError:                     # Windows
-        import msvcrt
+    if fcntl is None:                       # Windows
         handle.seek(0)
         msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
         return

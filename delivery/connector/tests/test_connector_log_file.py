@@ -208,7 +208,7 @@ class TestOnlyRunWritesIt(PairTestCase):
         return os.path.join(self.dir, 'logs')
 
     def test_pair_and_status_write_no_log_file(self):
-        self.assertEqual(self.run_pair(['10.0.0.42', '01P00A', '12345678']), 0)
+        self.assertEqual(self.run_pair(), 0)
         args = main_mod.build_parser().parse_args(['status', '--config', self.path])
         with mock.patch.object(main_mod, 'PrinterLink', FakePrinterLink), \
              mock.patch.object(main_mod, 'RelayClient',

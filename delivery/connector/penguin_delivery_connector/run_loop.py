@@ -585,7 +585,8 @@ class RunLoop:
             add_secret=self._add_secret, on_added=self._added,
             token=lambda: self.writer.config.token,
             ports_allowed=not str(config.backend_url or '').lower().startswith('https://'))
-        self._additions_synced = None
+        self._additions_synced = self.additions.news()
+        self._foreign_synced = self._foreign.version
         self.clean_download_dir()
         #: One PrinterRun for each printer held, in the settings file's order.
         self.runs = []
@@ -1042,7 +1043,7 @@ class RunLoop:
         not held."""
         return (any(run.news_changed() for run in list(self.runs))
                 or self.additions.news() != self._additions_synced
-                or self._foreign.version != getattr(self, '_foreign_synced', None))
+                or self._foreign.version != self._foreign_synced)
 
     def _sync_due(self, states, state_changed):
         """Is a sync due now? 'held' when an idle connector's held sync is to be posted.
@@ -1180,8 +1181,10 @@ class RunLoop:
         job = self.relay.sync(first, progress)
         return {'jobs': [job] if job else [], 'holds': False, 'stopping': False}
 
-    def _post_sync(self, body, sent, *, hold=False):
-        """One sync and its answer, on the loop's thread or on the held sync's."""
+    def _post_sync(self, body, sent=None, *, hold=False):
+        """One sync and its answer, on the loop's thread or on the held sync's. `sent` is what
+        the body carried (`_body`); None, a test's body, carried nothing to mark heard."""
+        sent = sent or {'progress': {}, 'changes': [], 'additions': []}
         sent_token = self.relay.token
         try:
             answer = self._ask_relay(body, hold)
@@ -1279,10 +1282,11 @@ class RunLoop:
             mine = [s for s in stops if self.run_for(s.get('printer')) is run]
             run._on_print_stop(mine[0] if mine else None)
         self._take_changes(answer.get('connection_changes') or [], sent)
-        for item in answer.get('remove') or []:
-            run = self.run_for(item.get('printer'))
-            if run is not None:
-                run.named_files.given([item['file']])
+        remove = answer.get('remove') or []
+        for run in list(self.runs):
+            # Each printer is given the whole list the relay names for it now.
+            run.named_files.given([item['file'] for item in remove
+                                   if self.run_for(item.get('printer')) is run])
         for ask in answer.get('values_asked') or []:
             if ask['ask'] not in self._asked and ask not in self._asks:
                 self._asks.append(ask)
@@ -1593,6 +1597,23 @@ class RunLoop:
             self.sleep(self.tick_seconds)
             if look is not None:
                 self.loop_watch.after(look, self.tick_seconds, self._doing())
+
+
+def _first_printers(name):
+    """A property of the connector that is its first printer's attribute (the shorthand of a
+    connector with one printer, the suites'), read and set."""
+    def get(self):
+        return getattr(self._first_run(), name)
+
+    def put(self, value):
+        setattr(self._first_run(), name, value)
+    return property(get, put)
+
+
+for _name in ('printer', 'hold', 'running_job_id', 'job_progress', 'looking', 'executor',
+              '_hand_lock', 'sighting', 'cancel_requested', 'start_record_path',
+              '_stage'):
+    setattr(RunLoop, _name, _first_printers(_name))
 
 
 class PrinterRun:

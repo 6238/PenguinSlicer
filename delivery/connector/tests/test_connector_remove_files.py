@@ -24,8 +24,8 @@ from penguin_delivery_connector import printer as pr
 from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_connector import start_record
 from penguin_delivery_connector.config import ConnectorConfig
-from penguin_delivery_connector.relay_client import (DownloadCorrupt, RelayClient, RelayError,
-                                                     read_remove)
+from penguin_delivery_connector.relay_client import (MAX_REMOVE, DownloadCorrupt, RelayClient,
+                                                     RelayError, read_remove)
 
 from connector_fakes import IDLE, JOB, SUFFIXED, FakeClock, FakePrinter, FakeRelay, running
 from test_connector_relay_client import FakeResponse, FakeSession
@@ -49,15 +49,18 @@ class RemovingRelay(FakeRelay):
     def relay_can(self, ability):
         return ability in self.relays_abilities
 
-    def sync_answer(self, snapshot, progress=None, *, hold=False):
-        self.bodies.append(dict(snapshot))
+    def sync_answer(self, body, progress=None, *, hold=False):
+        """`bodies` keeps the one printer's entry of each sync body; the names to remove are
+        answered for no printer named (the connector's only one)."""
+        self.bodies.append(dict((body.get('printers') or [{}])[0]))
         job, self.sync_job = self.sync_job, None
-        return {'job': job, 'holds': False, 'stopping': False, 'printer_messages': False,
-                'print_stop': None, 'print_stop_dropped': False, 'token': None,
-                'remove': read_remove(self.remove)}
+        return {'jobs': [job] if job else [], 'holds': False, 'stopping': False,
+                'printer_messages': False, 'token': None,
+                'remove': read_remove([{'printer': None, 'file': name}
+                                       for name in self.remove])}
 
     def ack(self, job_id, ok, error=None, *, code=None, detail=None, fields=None,
-            printer_file=None):
+            printer_file=None, start_answer=None):
         self.ack_printer_files.append(printer_file)
         return super().ack(job_id, ok, error, code=code, detail=detail, fields=fields)
 
@@ -388,11 +391,17 @@ class TestTheRelayClient(unittest.TestCase):
         session = FakeSession(*responses)
         return RelayClient('https://example.test', token='t', session=session), session
 
-    def test_the_sync_answer_reads_the_first_twenty_texts_of_remove(self):
-        names = [f'p{i}-j5b20e7c4.gcode.3mf' for i in range(25)]
-        for given_, read in (([*names[:3], 7, None], names[:3]), (names, names[:20]),
+    def test_the_sync_answer_reads_each_printers_file_names_of_remove(self):
+        """Each entry `{"printer", "file"}` (several printers); a text or an entry whose file
+        is not one is none, and at most MAX_REMOVE are read."""
+        printer = 'p2179899153f1b1a3'
+        names = [{'printer': printer, 'file': f'p{i}-j5b20e7c4.gcode.3mf'}
+                 for i in range(MAX_REMOVE + 5)]
+        for given_, read in (([*names[:3], 7, None, 'p-j5b20e7c4.gcode.3mf',
+                               {'printer': printer, 'file': 7}], names[:3]),
+                             (names, names[:MAX_REMOVE]),
                              ('p-j5b20e7c4.gcode.3mf', []), (None, [])):
-            payload = {'job': None, 'holds': True, 'stopping': False, 'remove': given_}
+            payload = {'jobs': [], 'holds': True, 'stopping': False, 'remove': given_}
             client, _ = self.client(FakeResponse(200, payload))
             assert client.sync_answer({'state': 'idle'})['remove'] == read
 

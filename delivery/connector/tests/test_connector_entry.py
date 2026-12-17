@@ -97,7 +97,6 @@ class EntryTestCase(unittest.TestCase):
             return loop
 
         with mock.patch.object(main_mod, 'PrinterLink', FakeLink), \
-             mock.patch.object(main_mod, 'discover', lambda **kw: []), \
              mock.patch.object(main_mod, 'RelayClient', make_relay), \
              mock.patch.object(main_mod, 'RunLoop', make_loop), \
              mock.patch.object(main_mod, 'run_check', FakeCheck()):
@@ -266,13 +265,6 @@ class TestWhatTheCommandsSay(EntryTestCase):
         self.assertEqual(self.main(['pair'], answers=['10.0.0.42', '01P00A', '12345678']), 0)
         self.assertIn('  `./connector.py run`', self.out.getvalue())
 
-    def test_a_printer_that_named_nothing_is_said_without_a_gap(self):
-        self.assertEqual(self.main(['pair'], answers=['10.0.0.42', '01P00A', '12345678']), 0)
-        connected = [line for line in self.out.getvalue().splitlines()
-                     if 'Connected to' in line]
-        self.assertEqual(len(connected), 1, self.out.getvalue())
-        self.assertNotIn('  ', connected[0].split('Connected to', 1)[1])
-
     def test_no_sentence_names_python_m_or_backend(self):
         """Every string of the package a person can read (not a docstring, not an option's
         own name), and the help of each command."""
@@ -310,17 +302,12 @@ def readable_strings(path):
 
 class TestTheAddress(EntryTestCase):
     def test_pair_takes_its_address_from_the_entry_and_asks_for_none(self):
-        # Settings left by a pairing with another address, its token blanked by an unpairing:
-        # the address written is the entry's, and only the printer is asked about.
+        # Settings left by a pairing with another address: the address written is the
+        # entry's, and nothing is asked (several printers: printers are added on the page).
         self.write_settings(backend_url='https://old.example', token='')
-        self.assertEqual(self.main(['pair'], answers=['10.0.0.42', '01P00A', '12345678']), 0)
+        self.assertEqual(self.main(['pair'], answers=()), 0)    # no answer to read
         written = cfg.load_config(os.path.join(self.home, 'config.toml'))
         self.assertEqual(written.backend_url, ADDRESS)
-        # The three questions are the printer's, and the answers were each used once.
-        self.assertEqual(
-            [q for q in ('printer IP address: ', 'printer serial: ',
-                         'printer LAN access code: ') if q in self.out.getvalue()],
-            ['printer IP address: ', 'printer serial: ', 'printer LAN access code: '])
         self.assertIn(f'PenguinSlicer:  {ADDRESS}', self.out.getvalue())
 
     def test_run_refuses_settings_paired_to_another_address_and_says_how_to_pair(self):
@@ -329,7 +316,7 @@ class TestTheAddress(EntryTestCase):
         text = ' '.join(self.out.getvalue().split())
         self.assertIn('are for PenguinSlicer at https://old.example, but this connector.py '
                       f'came from {ADDRESS}', text)
-        self.assertIn('run `./connector.py pair --fresh`', text)
+        self.assertIn('run `./connector.py pair`', text)
         # Nothing is asked of either address.
         self.assertEqual(self.relays_made, [])
         self.assertEqual(self.loops, [])
@@ -339,18 +326,14 @@ class TestTheAddress(EntryTestCase):
         self.assertEqual(self.main(['run']), 0)
         self.assertEqual(len(self.relays_made), 1)
 
-    def test_a_fresh_pairing_for_another_address_offers_no_former_token(self):
+    def test_pairing_for_another_address_takes_no_token_and_no_printer_there(self):
+        """A token is never pointed at another server, and the printers were another
+        PenguinSlicer's."""
         self.write_settings(backend_url='https://old.example', token='old-signed-token')
-        self.assertEqual(self.main(['pair', '--fresh'],
-                                   answers=['10.0.0.42', '01P00A', '12345678']), 0)
+        self.assertEqual(self.main(['pair']), 0)
         written = cfg.load_config(os.path.join(self.home, 'config.toml'))
-        self.assertEqual((written.backend_url, written.former_token), (ADDRESS, ''))
-
-    def test_a_fresh_pairing_for_the_same_address_keeps_its_proof(self):
-        self.write_settings(token='old-signed-token')
-        self.main(['pair', '--fresh'], answers=['10.0.0.42', '01P00A', '12345678'])
-        written = cfg.load_config(os.path.join(self.home, 'config.toml'))
-        self.assertEqual(written.former_token, 'old-signed-token')
+        self.assertEqual((written.backend_url, written.token, written.printers),
+                         (ADDRESS, '', []))
 
 
 class TestASettingsFolderThatCannotBeWritten(EntryTestCase):

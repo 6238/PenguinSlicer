@@ -164,14 +164,13 @@ def test_the_incident_minute_by_minute(tmp_path):
     assert two_twenty['last_try_took_s'] == 5
     assert two_twenty['ports'] == {'status_port': 'silent', 'file_port': 'silent'}
     assert two_twenty['ping'] == 'silent' and two_twenty['device'] == 'none'
-    assert two_twenty['computer'] == {'address_now': '192.168.1.23',
-                                      'address_then': '192.168.1.23',
-                                      'same_network': True, 'same_router': True}
+    # The computer's addresses stay on it (several printers: no address in the sync body).
+    assert two_twenty['computer'] == {'same_network': True, 'same_router': True}
     assert two_twenty['search']['addresses'] == 254 and not two_twenty['search']['found']
     search_ended = at(14, 20) - two_twenty['search']['age_s']
     assert at(14, 18) <= search_ended < at(14, 19)              # "Searched ... at 2:18 pm"
-    assert example_1['printer']['address'] == '192.168.1.40'
-    assert example_1['printer']['found_by'] == 'typed'
+    assert '192.168.1.40' not in str(example_1)
+    assert example_1['found_by'] == 'typed'
     # Worked example 2: back on its network, rejecting the access code.
     back = outage.report()
     assert back['ports'] == {'status_port': 'open', 'file_port': 'open'}
