@@ -1,0 +1,29 @@
+{
+  "kind": "penguinslicer_configuration",
+  "format": 1,
+  "group": "6238",
+  "group_name": "6238 (Popcorn Penguins)",
+  "entry": "q7m2c9xk4h8d1v6tz3pa",
+  "at": "2026-12-15T23:32:04Z",
+  "by": {"name": "Alex Chen"},
+  "default_version": "2026-12-14.1",
+  "differences": {
+    "format": 2,
+    "saved": {"save": "q7m2c9xk4h8d1v6tz3pa", "by": {"name": "Alex Chen"}, "at": "2026-12-15T23:32:04Z"},
+    "filaments": {
+      "added": [],
+      "removed": [],
+      "changed": [
+        {
+          "id": "dpetg",
+          "name": "Black PETG",
+          "profiles": {
+            "added": [],
+            "removed": ["dpetgdraft"],
+            "changed": [{"id": "dpetgstruct", "layers": "thick"}]
+          }
+        }
+      ]
+    }
+  }
+}

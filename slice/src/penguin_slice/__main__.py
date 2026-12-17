@@ -78,6 +78,14 @@ STOP_END_S = 8
 # of 5 s, and 5 s for one late or failed gathering and the round trips.
 GATHER_BOUND_S = 10
 TIMER = threading.Timer       # the bound's timer; the fast suite replaces it
+# How long a wait of serve's main thread on its events lasts before it wakes and waits again
+# (*proposed*). A stop's signal that arrives in the instant before the wait blocks is handled by
+# Python's C-level handler, but the handler that puts STOP runs only when the main thread next
+# runs Python code, and a lock's wait the signal did not interrupt never wakes for it: an
+# unbounded wait could then never end (seen as two tests of test_serve_stop.py hanging on a busy
+# machine). Bounded, the wait wakes, the handler runs, and the next wait finds STOP: a stop
+# taken at most this late, never lost.
+SIGNAL_CHECK_S = 0.2
 MONOTONIC = time.monotonic    # what is left of STOP_END_S is read on it
 # A message of the web server's own (werkzeug's), as a log line carries it, at most (*proposed*).
 HTTP_SERVER_MESSAGE_CHARS = 2000
@@ -157,6 +165,16 @@ def _on_signals(handler):
             signal.signal(sig, old)
 
 
+def _next(events):
+    """The next item of `events`, waiting in waits of at most SIGNAL_CHECK_S, so that a signal's
+    handler pending behind a wait runs at the next wake."""
+    while True:
+        try:
+            return events.get(timeout=SIGNAL_CHECK_S)
+        except queue.Empty:
+            continue
+
+
 def run_until_stopped(pool, events, log, before_stopped=lambda _seconds: None, stop_bound_s=None,
                       flush=lambda _seconds: None):
     """Wait for the first STOP in `events` (a queue.SimpleQueue, which a signal handler may
@@ -172,7 +190,7 @@ def run_until_stopped(pool, events, log, before_stopped=lambda _seconds: None, s
     is given STOP_ANSWERS_S. After `slice_service_stopped`, `flush(seconds)` (the Sentry
     sender's one flush) is given at most sentry.SENTRY_FLUSH_S; with `stop_bound_s` that
     second is taken out of STOP_END_S, before `before_stopped`'s share."""
-    while events.get() != STOP:
+    while _next(events) != STOP:
         pass
     ended = pool.stop()
     drained = pool.drained()
@@ -189,7 +207,7 @@ def run_until_stopped(pool, events, log, before_stopped=lambda _seconds: None, s
             deadline.daemon = True
             deadline.start()
         try:
-            got = events.get()
+            got = _next(events)
         finally:
             if deadline is not None:
                 deadline.cancel()
@@ -251,7 +269,7 @@ def wait_until_gathered(buffer, events, log):
     try:
         buffer.when_gathered(lambda: events.put(GATHERED))
         while True:
-            got = events.get()
+            got = _next(events)
             if got == GATHERED:
                 if buffer.gathered():
                     return "gathered"

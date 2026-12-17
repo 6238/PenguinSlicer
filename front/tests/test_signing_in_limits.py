@@ -142,7 +142,7 @@ def test_in_the_reduced_form_a_sign_in_answers_at_once_and_a_cookie_still_works(
         # A failure of the service: the service's two sentences, on the failed page.
         for sentence in ("PenguinSlicer could not sign you in with Onshape.",
                          "Something went wrong inside PenguinSlicer.",
-                         "Tell the PenguinSlicer team what you were doing when it happened."):
+                         "Tell PenguinSlicer developers what you were doing when it happened."):
             assert sentence in text, sentence
     assert onshape.approvals == [] and onshape.exchanges == []
     lines = [l for l in log.events("error") if l["code"] == "front.sign_in_unavailable"]

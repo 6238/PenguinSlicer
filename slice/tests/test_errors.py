@@ -15,7 +15,8 @@ import pytest
 
 from helpers import (CONTRACTS, FAILSAFE_S, FIXTURES, Parts, bounded, box_stl, install_fake_orca, kill_fake,
                      part_entry, phase_2, submit, upload)
-from penguin_slice import limits, plate_configuration as plate_configuration_module, service as service_module, slicer
+from penguin_slice import limits, plate_configuration as plate_configuration_module, profile_check
+from penguin_slice import service as service_module, slicer
 from penguin_slice.errors import error_report
 from penguin_slice.errors import CODES
 from penguin_slice.jobs import JobFailure, JobPool, QueueFull
@@ -329,7 +330,7 @@ TWO = [{"ref": "box", "orientation": "+z", "angle": 0, "x": 50.0, "y": 50.0},
 SPACED = [dict(TWO[0]), dict(TWO[1], x=80.0)]
 # A failure of the service: the user reads the service's words, and the slice service's own
 # sentence (an Expected's `message` for these codes) leads its detail, for the log.
-SERVICE_REMEDY = "Tell the PenguinSlicer team what you were doing when it happened."
+SERVICE_REMEDY = "Tell PenguinSlicer developers what you were doing when it happened."
 SERVICE_MESSAGE = "Something went wrong inside PenguinSlicer."
 # Written out, not imported, so a change to the remedies fails a test.
 TOO_CLOSE_REMEDY = ("Spread the instances out (or press Arrange), or remove some and print them later; then "
@@ -381,6 +382,25 @@ EXPECTED = {
         "Wall loops (Strength, Walls) must be a whole number, not '5.5'.", "checking", False, "choose_profiles",
         "Change that setting to a value it takes, or back to the profile's, and slice again.",
         "override 'wall_loops' is '5.5', not of the form integer"),
+    "slice.bad_filament_overrides": Expected(
+        lambda s: profile_check.plate_filament_overrides({"fan_max_speed": "50", "filament_start_gcode": "G28"}),
+        "The filament setting filament_start_gcode cannot be changed here.", "checking", False, "choose_profiles",
+        "Change that setting to a value it takes, or back to the profile's, and slice again.",
+        "filament_overrides: filament_start_gcode is not in the table's filament_settings (programmatic)"),
+    "slice.unknown_filament": Expected(
+        lambda s: s.web()[0].get("/filament-values?alias=Northwind+PETG&printer=Bambu+Lab+H2S+0.6+nozzle"
+                                 "&nozzle_flow=high_flow").get_json(),
+        "PenguinSlicer does not have the filament Northwind PETG for this printer.", "checking", False, None,
+        "Choose a filament from the list.",
+        "no filament profile of the alias Northwind PETG fits Bambu Lab H2S 0.6 nozzle high_flow"),
+    "slice.setting_past_printer_limit": Expected(
+        lambda s: s.web()[0].post("/profiles/check", json={
+            "printers": [{"printer": "Bambu Lab H2S 0.4 nozzle", "nozzle_flow": "high_flow"}],
+            "profiles": [{"path": "filaments[0].profiles[0]", "alias": "Bambu PLA Basic",
+                          "overrides": {"default_acceleration": "25000"}}]}).get_json()["problems"][0]["report"],
+        "Normal printing must be at most 20000 on a Bambu Lab H2S with a 0.4 mm nozzle, not 25000.", "checking",
+        False, "choose_profiles", "Change that setting, or choose another printer.",
+        "overrides: default_acceleration 25000 is above machine_max_acceleration_extruding 20000"),
     "slice.profile_unreadable": Expected(
         profile_unreadable, "The slicer could not read its settings for this printer.", "checking", False,
         None, SERVICE_REMEDY, "JSONDecodeError"),
@@ -662,11 +682,10 @@ def test_no_report_says_new_plate_and_printing_another_time_is_later(code, tmp_p
 @pytest.mark.parametrize("code", list(EXPECTED))
 def test_no_report_names_a_role_or_the_server_by_an_old_or_internal_name(code, tmp_path, monkeypatch):
     """The plan's standing requirement "Words": no sentence a user sees says student, mentor or
-    team, but for "the PenguinSlicer team" of the service's words; and none calls the slice
-    service "the print server" or by its internal name, since the wizard shows every sentence as
-    it is. "The slicer" and "the server" are the words."""
+    team; and none calls the slice service "the print server" or by its internal name, since the
+    wizard shows every sentence as it is. "The slicer" and "the server" are the words."""
     _exc, report = produce(code, tmp_path, monkeypatch)
-    words = (report["message"] + " " + report["remedy"]).replace("the PenguinSlicer team", "")
+    words = report["message"] + " " + report["remedy"]
     assert not re.search(r"student|mentor|\bteam|print server|slice service|ask an? ", words, re.I), words
     assert "`" not in words and "upgrade-orca" not in words          # no command of the code's
 
@@ -1225,12 +1244,16 @@ def test_a_wide_brim_passes_the_placement_check_and_orca_refuses_it(tmp_path, mo
 
 def test_a_table_of_settings_that_cannot_be_read(tmp_path, monkeypatch):
     """The server's own table damaged on disk: a plate with settings is refused with the
-    server's failure, and the route that serves the table answers 500 with the same report."""
-    from penguin_slice import settings_table
+    server's failure, and the route that serves the table answers 500 with the same report
+    (format 1 from its kept copy, here damaged too)."""
+    from penguin_slice import catalog_routes, settings_table
     broken = tmp_path / "table.json"
     broken.write_text("{not a table")
     monkeypatch.setattr(settings_table, "TABLE_PATH", broken)
+    monkeypatch.setattr(settings_table, "FORMAT_1_PATH", broken)
     settings_table.load.cache_clear()
+    settings_table.load_format_1.cache_clear()
+    catalog_routes.served.cache_clear()
     try:
         scene = Scene(tmp_path, monkeypatch)
         with pytest.raises(settings_table.TableUnreadable) as caught:
@@ -1252,6 +1275,8 @@ def test_a_table_of_settings_that_cannot_be_read(tmp_path, monkeypatch):
         assert str(broken) in logs[-1]["error_detail"] and "JSONDecodeError" in logs[-1]["error_detail"]
     finally:
         settings_table.load.cache_clear()
+        settings_table.load_format_1.cache_clear()
+        catalog_routes.served.cache_clear()
 
 
 PAIR_MEETS = "Box #1 and Box #2 are too close together: the slicer found that their paths would meet"

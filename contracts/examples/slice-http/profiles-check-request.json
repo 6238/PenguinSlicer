@@ -1,0 +1,11 @@
+{
+  "printers": [{"printer": "Bambu Lab A1 0.4 nozzle", "nozzle_flow": "standard"}],
+  "profiles": [
+    {
+      "path": "filaments[0].profiles[2]",
+      "alias": "Generic PETG",
+      "overrides": {"enable_support": "1", "default_acceleration": "15000"},
+      "filament_overrides": {"nozzle_temperature": "2400", "fan_max_speed": "50"}
+    }
+  ]
+}

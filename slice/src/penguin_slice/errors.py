@@ -21,6 +21,7 @@ from .jobs import GENERIC_FAILURE, SERVICE_MESSAGE, SERVICE_REMEDY, JobFailure, 
 from .mesh import MeshError
 from .plate import TOO_CLOSE_REMEDY
 from .print_config import ProfileError
+from .profile_check import FilamentOverrideError, UnknownFilament
 from .service import PlateConfigurationRefused
 from .settings_table import OverrideError, TableUnreadable
 from .slicer import UNSTARTABLE_MESSAGE, SliceCancelled, SliceError
@@ -57,6 +58,12 @@ CODES = {
                                    "Choose a filament and print settings from the lists and slice again."),
     "slice.bad_overrides": ("checking", False, "choose_profiles",
                             "Change that setting to a value it takes, or back to the profile's, and slice again."),
+    "slice.bad_filament_overrides": ("checking", False, "choose_profiles",
+                                     "Change that setting to a value it takes, or back to the profile's, and slice "
+                                     "again."),
+    "slice.unknown_filament": ("checking", False, None, "Choose a filament from the list."),
+    "slice.setting_past_printer_limit": ("checking", False, "choose_profiles",
+                                         "Change that setting, or choose another printer."),
     "slice.profile_unreadable": ("checking", False, None, SERVICE_REMEDY),
     # With missing_parts (service.parts_missing, its own remedy) the user can act on it; without,
     # an instance names a part its plate configuration does not list: a failure of the service.
@@ -135,7 +142,8 @@ CODES = {
 ORCA_SENTENCE_CODES = ("slice.empty_layers", "slice.empty_layers_with_supports")
 
 # The slice service's own exceptions: each carries message, details, error_code and where.
-_OWN = (PlateConfigurationRefused, MeshError, ProfileError, OverrideError, TableUnreadable, SliceError, SliceCancelled)
+_OWN = (PlateConfigurationRefused, MeshError, ProfileError, OverrideError, TableUnreadable, SliceError, SliceCancelled,
+        FilamentOverrideError, UnknownFilament)
 
 
 # The most frames frames_of keeps: the innermost, where the failure happened.

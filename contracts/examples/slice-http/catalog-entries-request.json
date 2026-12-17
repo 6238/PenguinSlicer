@@ -1,0 +1,8 @@
+{
+  "printers": [
+    {"printer": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "high_flow"},
+    {"printer": "Bambu Lab H2S 0.2 nozzle", "nozzle_flow": "standard"}
+  ],
+  "filaments": ["Generic PETG", "Northwind PETG Matte"],
+  "process_names": ["0.24mm Balanced Quality @BBL H2S 0.6 nozzle", "0.21mm Made Up @BBL H2S 0.6 nozzle"]
+}

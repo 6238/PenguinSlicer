@@ -26,7 +26,7 @@ HEADERS = {USER_KEY_HEADER: USER_KEY}
 # A failure of the service (contracts/error-report.md): the user reads these, and the slice
 # service's own sentence leads the detail.
 SERVICE_MESSAGE = "Something went wrong inside PenguinSlicer."
-SERVICE_REMEDY = "Tell the PenguinSlicer team what you were doing when it happened."
+SERVICE_REMEDY = "Tell PenguinSlicer developers what you were doing when it happened."
 NOT_READ = "This plate configuration could not be read: "
 TOO_LARGE_TO_READ = NOT_READ + "it is larger than 1,048,576 bytes.\n"
 
@@ -323,8 +323,8 @@ class TestSubmit:
         assert summary.get_json() == {"file": "Box-20261009-1432.gcode.3mf", "instances": 1, "print_time_s": 600.0,
                                       "filament_m": 1.5, "filament_g": 4.5, "layer_count": 42, "warnings": [],
                                       "part_warnings": [], "material": "PETG", "nozzle_diameter_mm": 0.6,
-                                      "nozzle_flow": "high_flow", "filament_id": "GFG99",
-                                      "filament_profile": "Generic PETG"}
+                                      "nozzle_flow": "high_flow", "printer_model": "Bambu Lab H2S",
+                                      "filament_id": "GFG99", "filament_profile": "Generic PETG"}
         from penguin_slice.service import SUMMARY_FIELDS
         assert list(json.loads(summary.data)) == list(SUMMARY_FIELDS)              # the contract's order
         assert [e["state"] for e in logs] == ["queued", "running", "done"]
@@ -1571,7 +1571,7 @@ class TestSettingsTable:
     caller: it answers for the whole slice service, so the user key is not looked at."""
 
     def test_the_table_whole_without_a_user_key(self, work):
-        from penguin_slice.settings_table import TABLE_PATH
+        from penguin_slice.settings_table import FORMAT_1_PATH as TABLE_PATH     # format 1, for pages of before
         client, _pool, _logs = app_with(work, upload_box=False)
         answer = client.get("/settings-table")
         assert answer.status_code == 200
@@ -1583,7 +1583,7 @@ class TestSettingsTable:
     @pytest.mark.parametrize("accept", ["gzip", "gzip, deflate, br", "br;q=1.0, gzip;q=0.8", "*"])
     def test_compressed_when_the_request_accepts_it(self, work, accept):
         import gzip
-        from penguin_slice.settings_table import TABLE_PATH
+        from penguin_slice.settings_table import FORMAT_1_PATH as TABLE_PATH
         client, _pool, _logs = app_with(work, upload_box=False)
         answer = client.get("/settings-table", headers={"Accept-Encoding": accept})
         assert answer.status_code == 200 and answer.headers["Content-Encoding"] == "gzip"
@@ -1592,7 +1592,7 @@ class TestSettingsTable:
 
     @pytest.mark.parametrize("accept", ["identity", "gzip;q=0", "deflate", "br"])
     def test_plain_when_the_request_does_not_accept_gzip(self, work, accept):
-        from penguin_slice.settings_table import TABLE_PATH
+        from penguin_slice.settings_table import FORMAT_1_PATH as TABLE_PATH
         client, _pool, _logs = app_with(work, upload_box=False)
         answer = client.get("/settings-table", headers={"Accept-Encoding": accept})
         assert "Content-Encoding" not in answer.headers and answer.data == TABLE_PATH.read_bytes()

@@ -15,6 +15,7 @@ not the slice service's; where the contract has an example, the answer is the ex
 import gzip
 import json
 import secrets
+import socket
 import struct
 import threading
 from dataclasses import dataclass, field
@@ -22,11 +23,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from flask import Flask, Response, request
-from werkzeug.exceptions import HTTPException
+from werkzeug.exceptions import HTTPException, NotFound
 
 from front_fakes import Announcer, FakeClock, LoopbackServer
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
+#: The flows of a nozzle (contracts/plate-configuration.md, `nozzle_flow`).
+NOZZLE_FLOWS = ("standard", "high_flow")
 
 #: The slice service's limits (contracts/plate-configuration.md, "Limits"): a part of at most
 #: 7.5 MB of 1,048,576 bytes, a plate configuration of at most 1 MB.
@@ -39,7 +42,7 @@ PLACES = 5
 GATHER_BOUND_S = 10
 #: The service's words (contracts/error-report.md, "The service's words").
 SERVICE_MESSAGE = "Something went wrong inside PenguinSlicer."
-SERVICE_REMEDY = "Tell the PenguinSlicer team what you were doing when it happened."
+SERVICE_REMEDY = "Tell PenguinSlicer developers what you were doing when it happened."
 FINAL_STATES = ("done", "failed", "cancelled")
 ID_CHARACTERS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
 INCH_MM = 25.4
@@ -145,6 +148,17 @@ class SliceStandIn:
         self.log_capacity = 10_000
         self.log_page = 1_000
         self.settings_table = (EXAMPLES / "settings-table.json").read_bytes()
+        # The wider catalog and profiles (contracts/slice-http-interface.md, "The wider catalog
+        # and profiles"), answered from its examples.
+        self.settings_table_2 = (EXAMPLES / "settings-table-2.json").read_bytes()
+        #: True: a slice service of before the wider catalog, which offers none of its routes
+        #: (`404 slice.bad_request`) and serves format 1 of the table whatever `format` says.
+        self.before = False
+        #: Aliases `GET /filament-values` answers `404 slice.unknown_filament`.
+        self.unknown_filaments = set()
+        #: How `POST /profiles/check` answers: "yes" (no problem), "refused" (the example's
+        #: problems) or "unreachable" (the connection cut with no answer).
+        self.profiles_check = "yes"
         self._lock = threading.RLock()
         self._stop_lock = threading.Lock()
         self._next_answers = []
@@ -416,6 +430,14 @@ class SliceStandIn:
         app.add_url_rule("/settings-table", "settings_table", standin._settings_table,
                          methods=["GET"])
         app.add_url_rule("/log", "log", standin._log, methods=["GET"])
+        app.add_url_rule("/catalog/entries", "catalog_entries", standin._catalog_entries,
+                         methods=["POST"])
+        app.add_url_rule("/catalog/offered", "catalog_offered", standin._catalog_offered,
+                         methods=["GET"])
+        app.add_url_rule("/filament-values", "filament_values", standin._filament_values,
+                         methods=["GET"])
+        app.add_url_rule("/profiles/check", "profiles_check", standin._profiles_check,
+                         methods=["POST"])
         return app
 
     # Parts.
@@ -623,10 +645,63 @@ class SliceStandIn:
     # The table of settings and the log.
 
     def _settings_table(self):
-        if "gzip" in request.headers.get("Accept-Encoding", ""):
-            return Response(gzip.compress(self.settings_table), 200,
-                            headers={"Content-Encoding": "gzip"}, mimetype="application/json")
-        return Response(self.settings_table, 200, mimetype="application/json")
+        # A slice service of before reads no `format` and serves format 1 whatever it says.
+        wanted = None if self.before else request.args.get("format")
+        if wanted not in (None, "1", "2"):
+            raise Refusal(400, _service(
+                "slice.bad_request", "The slicer was asked for a table of settings in a "
+                "format it does not have.", f"GET /settings-table with format {wanted[:40]!r}"))
+        return _compressed(self.settings_table_2 if wanted == "2" else self.settings_table)
+
+    # The wider catalog and profiles: each a route a slice service of before does not offer.
+
+    def _offered(self):
+        if self.before:
+            raise NotFound()
+
+    def _catalog_entries(self):
+        self._offered()
+        body = _json_object(request.get_data())
+        if body is None or not isinstance(body.get("printers"), list) \
+                or not isinstance(body.get("filaments"), list):
+            raise Refusal(400, _service(
+                "slice.bad_request", "The slicer was asked for catalog entries in a form it "
+                "does not read.", "POST /catalog/entries without printers and filaments"))
+        return _compressed((EXAMPLES / "slice-http" / "catalog-entries.json").read_bytes())
+
+    def _catalog_offered(self):
+        self._offered()
+        return _compressed((EXAMPLES / "slice-http" / "catalog-offered.json").read_bytes())
+
+    def _filament_values(self):
+        self._offered()
+        asked = {name: request.args.get(name) for name in ("alias", "printer", "nozzle_flow")}
+        if not all(asked.values()) or asked["nozzle_flow"] not in NOZZLE_FLOWS:
+            raise Refusal(400, _service(
+                "slice.bad_request", "The slicer was asked for a filament's values without "
+                "the filament, the printer or the nozzle.", f"GET /filament-values with {asked}"))
+        if asked["alias"] in self.unknown_filaments:
+            raise Refusal(404, example("slice-http/unknown-filament.json"))
+        return _compressed((EXAMPLES / "slice-http" / "filament-values.json").read_bytes())
+
+    def _profiles_check(self):
+        self._offered()
+        if self.profiles_check == "unreachable":
+            # The connection cut before any answer, as a slice service that went away: the
+            # caller's transport fails (its `SliceUnreachable`). The response made after the
+            # cut is never sent.
+            request.environ["werkzeug.socket"].shutdown(socket.SHUT_RDWR)
+            return Response(b"", 200)
+        body = _json_object(request.get_data())
+        if body is None or not isinstance(body.get("printers"), list) \
+                or not isinstance(body.get("profiles"), list):
+            raise Refusal(400, _service(
+                "slice.bad_request", "The slicer was asked to check profiles in a form it "
+                "does not read.", "POST /profiles/check without printers and profiles"))
+        if self.profiles_check == "refused":
+            return _compressed((EXAMPLES / "slice-http" / "profiles-check.json")
+                               .read_bytes())
+        return Response(json.dumps({"problems": []}), 200, mimetype="application/json")
 
     def _log(self):
         # As the slice service's route: left out it is 0; any run of ASCII digits is taken,
@@ -657,6 +732,24 @@ class SliceStandIn:
                 name="standin-exit").start())
         self.changes.announce()
         return response
+
+
+def _compressed(body):
+    """`body`, JSON bytes, as the slice service answers its tables: compressed when the request
+    accepts it."""
+    if "gzip" in request.headers.get("Accept-Encoding", ""):
+        return Response(gzip.compress(body), 200, headers={"Content-Encoding": "gzip"},
+                        mimetype="application/json")
+    return Response(body, 200, mimetype="application/json")
+
+
+def _json_object(raw):
+    """The JSON object the bytes `raw` hold, or None."""
+    try:
+        value = json.loads(raw)
+    except (ValueError, RecursionError):
+        return None
+    return value if isinstance(value, dict) else None
 
 
 def _measure(body, units):

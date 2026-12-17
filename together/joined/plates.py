@@ -29,8 +29,48 @@ def first_profile(configuration):
     return configuration["filaments"][0]["profiles"][0]
 
 
+#: The printer type and nozzle the page of stage 1 slices for (the plan's decision 3).
+TARGET = {"printer": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "high_flow"}
+
+
+def entries_request(configuration, target=TARGET):
+    """The page's `POST /api/catalog/entries` body for a merged configuration (format 2)."""
+    aliases = list(dict.fromkeys(f["catalog_filament"] for f in configuration["filaments"]))
+    return {"printers": [dict(target)], "filaments": aliases}
+
+
+def resolved_profile(configuration, entries, filament_name, profile_name, target=TARGET):
+    """A profile of a merged configuration (format 2) worked out for the printer type and
+    nozzle as the page works it out (wizard/src/configuration.js, resolveConfiguration): the
+    process from the entries' row of layers, the catalog filament's profile that fits (one with
+    a form of its own for the flow first), the filament changes written for the flow, and the
+    configuration's ids."""
+    filament = next(f for f in configuration["filaments"] if f["name"] == filament_name)
+    profile = next(p for p in filament["profiles"] if p["name"] == profile_name)
+    catalog = next(f for f in entries["filaments"] if f["alias"] == filament["catalog_filament"])
+
+    def fitting(own):
+        return next((p["name"] for p in catalog["profiles"] for fit in p["fits"]
+                     if (fit["printer"], fit["nozzle_flow"]) == (target["printer"], target["nozzle_flow"])
+                     and bool(fit.get("no_high_flow_form")) != own), None)
+    changes = {}
+    for name, value in profile["filament_overrides"].items():
+        if isinstance(value, dict):
+            if target["nozzle_flow"] in value:
+                changes[name] = value[target["nozzle_flow"]]
+        else:
+            changes[name] = value
+    return {"printer": target["printer"], "nozzle_flow": target["nozzle_flow"],
+            "filament": fitting(True) or fitting(False),
+            "process": entries["layers"][target["printer"]][profile["layers"]],
+            "overrides": dict(profile["overrides"]), "filament_overrides": changes,
+            "config_filament_id": filament["id"], "config_profile_id": profile["id"]}
+
+
 def plate(placed, profile, *, plate_id=None, submission_id=None, overrides=None):
-    """The plate configuration of `placed` (Placed, …) sliced with `profile`."""
+    """The plate configuration of `placed` (Placed, …) sliced with `profile`: a profile of a
+    format 1 configuration, or one `resolved_profile` worked out, whose nozzle, filament
+    changes and configuration ids it carries as the page's submit does."""
     merged = dict(profile.get("overrides") or {})
     merged.update(overrides or {})
     configuration = {
@@ -45,8 +85,15 @@ def plate(placed, profile, *, plate_id=None, submission_id=None, overrides=None)
         "process": profile["process"],
         "local_time": local_time(),
     }
+    if profile.get("nozzle_flow"):
+        configuration["nozzle_flow"] = profile["nozzle_flow"]
     if merged:
         configuration["overrides"] = merged
+    if profile.get("filament_overrides"):
+        configuration["filament_overrides"] = dict(profile["filament_overrides"])
+    for name in ("config_filament_id", "config_profile_id"):
+        if profile.get(name):
+            configuration[name] = profile[name]
     return configuration
 
 

@@ -124,6 +124,10 @@ def faults_in(path, data):
     if b"\0" in data[:BINARY_PROBE]:
         return faults
     text = data.decode("utf-8", errors="replace")
+    # A file whose text never holds the old name has no fault in its lines: it is neither
+    # parsed nor read line by line, which is nearly all the check's time on the tree.
+    if not OLD_NAME_RE.search(text):
+        return faults
     flags = pythons_own(text) if path.endswith(".py") else {}
     for number, line in enumerate(text.splitlines(), 1):
         if OLD_NAME_RE.search(without_pythons_own(line, flags.get(number, ()))):

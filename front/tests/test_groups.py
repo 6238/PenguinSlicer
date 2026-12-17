@@ -14,7 +14,7 @@ from penguin_front.app import create_app
 from penguin_front.cookie import COOKIE_NAME, CookieKey, Identity
 from penguin_front.settings import Settings
 from penguin_front.identity import acts_for_group, current_group, signed_in
-from test_rules import BUILT, offered
+from test_rules import BUILT, offered, stage_1_requests
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "wizard-front"
 #: The requests that act for a group (README-details.md, "Groups and the current group"),
@@ -26,6 +26,11 @@ ACTS_FOR_GROUP = {
     ("GET", "/api/slices/<slice>/file"),
     # Phase 4: a pick into a part.
     ("POST", "/api/onshape/parts"),
+    # Before other Onshape groups, stage 1: the file's preview and the Settings step's check,
+    # the history's three requests and one catalog filament's values.
+    ("POST", "/api/configuration/file-preview"), ("POST", "/api/profiles/check"),
+    ("GET", "/api/configuration/history"), ("GET", "/api/configuration/history/<entry>"),
+    ("GET", "/api/configuration/history/<entry>/file"), ("GET", "/api/filament-values"),
 }
 #: The printer's requests (phase 5), every one of which acts for a group; offered only with
 #: a relay.
@@ -243,6 +248,17 @@ def marked(app):
             for method in rule.methods - {"HEAD", "OPTIONS"}
             if getattr(app.view_functions[rule.endpoint], "penguin_acts_for_group", False)
             and not rule.rule.startswith("/api/test-")}
+
+
+def test_the_requests_of_stage_1_acting_for_a_group_are_those_their_rows_say_are_checked():
+    # The rows of the contract's table of stage 1: a row whose Onshape group is "checked" acts
+    # for one, a row saying "none" does not.
+    rows = stage_1_requests()
+    assert ACTS_FOR_GROUP & set(rows) == {
+        request for request in rows if rows[request].startswith("checked")}
+    assert {request for request in rows if rows[request] == "none"} == {
+        ("GET", "/api/settings-table"), ("POST", "/api/catalog/entries"),
+        ("GET", "/api/catalog/offered")}
 
 
 def test_the_requests_marked_as_acting_for_a_group_are_the_details_files_built_so_far(

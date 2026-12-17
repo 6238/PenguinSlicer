@@ -19,7 +19,7 @@ purpose (README-details.md, "Error reports").
 #: The service's words (contracts/error-report.md, "The service's words"), character for
 #: character, for every failure of the service.
 SERVICE_MESSAGE = "Something went wrong inside PenguinSlicer."
-SERVICE_REMEDY = "Tell the PenguinSlicer team what you were doing when it happened."
+SERVICE_REMEDY = "Tell PenguinSlicer developers what you were doing when it happened."
 
 USER = "user"
 SERVICE = "service"
@@ -80,8 +80,8 @@ FRONT_REPORTS = {
     },
     "front.group_not_allowed": {
         "status": 403, "retryable": False, "kind": USER,
-        "message": "You are not in that group.",
-        "remedy": "Choose one of your own groups and try again.",
+        "message": "You are not in that Onshape group.",
+        "remedy": "Choose one of your own Onshape groups and try again.",
     },
     "front.configuration_changed": {
         "status": 409, "retryable": False, "kind": USER,
@@ -90,10 +90,18 @@ FRONT_REPORTS = {
         "remedy": "Reload the configuration and make the change again.",
     },
     "front.configuration_invalid": {
+        # A failure of the service: every case a screen can cause is prevented there, so one
+        # that still arrives is the service's; the rule and the path go to the detail and
+        # `where.path` (configuration.py).
+        "status": 422, "retryable": False, "kind": SERVICE,
+        "own": "The configuration breaks a rule, so it was not saved.",
+    },
+    "front.configuration_file_invalid": {
+        # A file chosen for Put back from a file: the message names the file
+        # (configuration.file_message); this is its frame.
         "status": 422, "retryable": False, "kind": USER,
-        # The message names the first rule broken; this is its frame (configuration.py).
-        "message": "The configuration was not saved, because it breaks a rule.",
-        "remedy": "Correct the configuration and save it again.",
+        "message": "The file is not a PenguinSlicer configuration, so nothing was put back.",
+        "remedy": "Choose another file, or put back a save from the History.",
     },
     "front.slice_unreachable": {
         "status": 503, "retryable": True, "kind": SERVICE,
@@ -118,6 +126,13 @@ FRONT_REPORTS = {
         "status": 404, "retryable": False, "kind": USER,
         "message": "PenguinSlicer has no record of this slice.",
         "remedy": "Slice the plate again.",
+    },
+    "front.configuration_save_unknown": {
+        # A history entry with no kept document, for Put back or Download
+        # (history_routes.py).
+        "status": 404, "retryable": False, "kind": USER,
+        "message": "That earlier configuration is no longer kept.",
+        "remedy": "Choose a newer save from the History.",
     },
     "front.sliced_file_not_ready": {
         "status": 409, "retryable": False, "kind": SERVICE,

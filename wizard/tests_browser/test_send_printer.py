@@ -20,6 +20,7 @@ from tests_browser.test_printer_icon import example
 from tests_browser.test_result_send import JOB, sliced_stream
 from tests_browser.test_preview_step import open_preview, until_drawn
 
+# The plate's filament is where a new plate starts, the built-in default's PETG.
 CLEAR = "Check that the plate is clear and PETG is loaded. Send starts the print at once."
 
 

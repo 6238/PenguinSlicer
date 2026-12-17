@@ -437,6 +437,9 @@ class SliceResult:
     cpu_s: float | None = None          # Orca's processor time, user and system
     memory_note: str | None = None      # set when Orca's peak passed the ceiling and it finished first
     stop_note: str | None = None        # set when a stop reached Orca after its sliced file was complete
+    # What the plate needs of the printer (print_config.plate_needs), read from the profiles Orca
+    # was given while they are still there; set by plate_configuration.run_plate_configuration.
+    plate_needs: dict | None = None
 
     def summary(self):
         return {"print_time_s": self.print_time_s, "filament_m": self.filament_m,

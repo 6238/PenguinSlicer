@@ -13,7 +13,10 @@ from helpers import SLICE_ROOT
 PACKAGE = SLICE_ROOT / "src" / "penguin_slice"
 ALLOWED = set(sys.stdlib_module_names) | {"numpy", "shapely", "penguin_slice"}
 WEB_ALLOWED = ALLOWED | {"flask", "werkzeug"}         # werkzeug: Flask's own HTTP layer (its errors, its server)
-WEB_FILES = {PACKAGE / "web.py", PACKAGE / "__main__.py"}     # the HTTP interface, and serve, which runs it
+# The HTTP interface: web.py and the two route modules create_app registers (catalog_routes,
+# profile_routes, from stage 1 before other Onshape groups).
+HTTP_FILES = {PACKAGE / "web.py", PACKAGE / "catalog_routes.py", PACKAGE / "profile_routes.py"}
+WEB_FILES = HTTP_FILES | {PACKAGE / "__main__.py"}     # the HTTP interface, and serve, which runs it
 SCRIPTS = sorted((SLICE_ROOT / "scripts").glob("*.py"))
 SOURCES = sorted(PACKAGE.rglob("*.py")) + SCRIPTS
 SCRIPT_MODULES = {p.stem for p in SCRIPTS}          # a script may import another script beside it
@@ -37,8 +40,8 @@ def test_imports_stay_inside_the_slice_service(path):
 
 
 def test_only_the_http_interface_imports_flask():
-    importers = sorted(p.name for p in SOURCES if "flask" in set(imported_roots(p)))
-    assert importers == ["web.py"]
+    importers = {p.name for p in SOURCES if "flask" in set(imported_roots(p))}
+    assert "web.py" in importers and importers <= {p.name for p in HTTP_FILES}
 
 
 def test_the_package_does_not_shadow_a_builtin():

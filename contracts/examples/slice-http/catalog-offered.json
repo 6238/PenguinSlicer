@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "orca_version": "2.4.2",
+  "filaments": [
+    {
+      "alias": "Bambu PETG HF",
+      "vendor": "Bambu Lab",
+      "material": "PETG",
+      "profiles": [
+        {"name": "Bambu PETG HF @BBL H2S", "fits": ["Bambu Lab H2S 0.2 nozzle", "Bambu Lab H2S 0.4 nozzle", "Bambu Lab H2S 0.6 nozzle", "Bambu Lab H2S 0.8 nozzle"]},
+        {"name": "Bambu PETG HF @BBL A1", "fits": ["Bambu Lab A1 0.4 nozzle", "Bambu Lab A1 0.6 nozzle"]}
+      ]
+    },
+    {
+      "alias": "Generic PETG",
+      "vendor": "Generic",
+      "material": "PETG",
+      "profiles": [
+        {"name": "Generic PETG @BBL H2S", "fits": ["Bambu Lab H2S 0.4 nozzle", "Bambu Lab H2S 0.6 nozzle", "Bambu Lab H2S 0.8 nozzle"]},
+        {"name": "Generic PETG @BBL X1C", "fits": ["Bambu Lab X1 Carbon 0.4 nozzle", "Bambu Lab X1 Carbon 0.6 nozzle"], "no_high_flow_form": ["Bambu Lab X1 Carbon 0.4 nozzle", "Bambu Lab X1 Carbon 0.6 nozzle"]}
+      ]
+    },
+    {
+      "alias": "Generic PLA",
+      "vendor": "Generic",
+      "material": "PLA",
+      "profiles": [
+        {"name": "Generic PLA @BBL H2S", "fits": ["Bambu Lab H2S 0.4 nozzle", "Bambu Lab H2S 0.6 nozzle", "Bambu Lab H2S 0.8 nozzle"]}
+      ]
+    },
+    {
+      "alias": "Polymaker PolyLite PLA",
+      "vendor": "Polymaker",
+      "material": "PLA",
+      "profiles": [
+        {"name": "Polymaker PolyLite PLA @BBL A1", "fits": ["Bambu Lab A1 0.4 nozzle"]}
+      ]
+    }
+  ]
+}

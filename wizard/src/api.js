@@ -10,16 +10,18 @@
 // the transport seam and the time only through the clock seam.
 import { ATTEMPT_TIMEOUT_S, ONSHAPE_TRIES, RETRY_TOTAL_S, ROW_SLOW_S, UPLOAD_ATTEMPT_TIMEOUT_S } from './page-constants.js';
 import {
-  SPENDS_NO_CALL, createRetryBoard, isQuietRetry, retryWaitS, spendsOnshapeCall, windowOpensAt,
+  SPENDS_NO_CALL, createRetryBoard, isOlderServersRefusal, isQuietRetry, retryWaitS, spendsOnshapeCall, windowOpensAt,
 } from './retry.js';
+import { isNewer } from './reloading.js';
 import { badAnswer } from './sentences.js';
 
 // The refusal that sends the page on the sign-in trip (signing-in.js).
 const NOT_SIGNED_IN = 'front.not_signed_in';
 // The refusal of the current group, which makes the page take the first of the user's groups (groups.js).
 const GROUP_NOT_ALLOWED = 'front.group_not_allowed';
-// The requests that act for no group (the contract's "Group: none").
-const NO_GROUP = new Set(['/api/me', '/api/settings-table', '/api/signout', '/api/onshape/lines']);
+// The requests that act for no group (the contract's "Group: none"; the catalog's two
+// pass-throughs are "none" in its table of the requests of stage 1).
+const NO_GROUP = new Set(['/api/me', '/api/settings-table', '/api/signout', '/api/onshape/lines', '/api/catalog/entries', '/api/catalog/offered']);
 const CHANGING = new Set(['POST', 'PUT', 'DELETE']);
 // The page's own polling of the printer (phase 5): a 429 delivery.rate_limited to one of these is
 // asked again once its Retry-After has passed, shown nowhere, never counted toward RETRY_TOTAL_S and
@@ -56,7 +58,7 @@ export function retryAfterS(value, nowMs) {
 // quietly, and a large one (a sliced file of up to 50 MB) arriving slowly is read to its end.
 // A progress stream (expect 'stream') is handed over once its headers arrive: the attempt's time
 // covers only those, and its caller's signal goes on ending it while the caller reads it.
-async function attemptOnce({ transport, clock, method, path, headers, body, timeoutS, expect, tellVersion, stop, keepalive = false }) {
+async function attemptOnce({ transport, clock, method, path, headers, body, timeoutS, expect, tellVersion, stop, keepalive = false, pageVersion = null }) {
   const controller = new AbortController();
   const stopIt = () => controller.abort();
   if (stop) stop.addEventListener('abort', stopIt, { once: true });
@@ -115,7 +117,9 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
     if (!isErrorReport(content)) {
       return { answer: { ok: false, status: answer.status, report: badAnswer(path, answer.status, text) } };
     }
-    if (isQuietRetry(content, path)) {
+    // a refusal by a front server older than the page of what only the page's own release takes,
+    // during a deploy's overlap: retried quietly until the page's own front server answers
+    if (isQuietRetry(content, path) || (isOlderServersRefusal(method, path, content) && isNewer(pageVersion, version))) {
       return { retry: true, reached: true, retryAfterS: retryAfterS(answer.header('Retry-After'), clock.now()), status: answer.status, report: content };
     }
     if (isRateLimitedPoll(method, path, content)) {
@@ -228,6 +232,7 @@ export function createApi({ transport, clock, version, currentGroup = () => null
         tellVersion: (v) => { for (const listener of versionListeners) listener(v); },
         stop: signal,
         keepalive,
+        pageVersion: version,
       });
     };
     const STOPPED = { ok: false, stopped: true };

@@ -643,6 +643,11 @@ ROUTES = {
     "slice_service_answers_cut": _container_warning,
     "running_record_unreadable": _container_warning,
     "slice_repeat": _nothing,
+    # The profiles' routes (profile_routes.py): a check's problems and a catalog filament's
+    # values are answers a user acts on, never the service's failure; a refusal of another form
+    # writes its own line.
+    "profiles_check": _nothing,
+    "filament_values": _nothing,
     "sentry_test": _nothing,          # sentry-test's own line, built by send_test and never logged
 }
 

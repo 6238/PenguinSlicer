@@ -35,9 +35,15 @@ found by `--event error`, `--incident` and `--code`. The reports:
   ninety days, so the count starts at the oldest day the log holds, which it names;
 - `panel` (phase 4): the story of each page in Onshape's panel, by its page id
   (`report_panel`): `make -C front log ARGS="--report panel --since 2h"`;
-- `sends`: one line for each of the relay's `send` lines, with the plate's filament profile,
-  the filament source preselected, the one sent, whether it was changed and the answer, then
-  the count of sends and of changed ones (`report_sends`).
+- `sends`: one line for each of the relay's `send` lines, with the configuration's filament
+  and profile (`filament_name` and `profile_name` of the slice job's line of the same slice,
+  read from `SLICE_LINES_BEFORE` before the span, else "name not known"), the plate's filament
+  profile, the filament source preselected, the one sent, whether it was changed and the
+  answer, then the count of sends and of changed ones (`report_sends`);
+- `kept-routes`: for each route kept for pages of before (`kept_routes.KEPT`), its requests
+  (the front server's `kept_route_request` lines): how many, the last, by status, the users
+  and the page versions, or "no request", so that a shape is retired only after 7 days with
+  none (`report_kept_routes`: `make -C front log ARGS="--report kept-routes --since 7d"`).
 
 Statuses: 0 read, 1 the log bucket could not be read, 2 a setting or an argument refused.
 """
@@ -51,7 +57,9 @@ from zoneinfo import ZoneInfo
 
 from . import token_keys, walk_identity
 from .buckets import BucketUnavailable, FolderBucket
+from .kept_routes import KEPT
 from .r2 import R2Bucket
+from .sliced import SLICED_FILE_KEPT_S
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 #: Keys given outright (the tests' fake of R2 is reached so); without all four, the keys are
@@ -60,7 +68,13 @@ READER_SETTINGS = ("PENGUIN_LOG_READER_ENDPOINT", "PENGUIN_LOG_READER_ACCESS_KEY
                    "PENGUIN_LOG_READER_SECRET_ACCESS_KEY", "PENGUIN_LOG_READER_BUCKET")
 #: The hosted log bucket (deploy/settings.toml), read when no other is named.
 LOG_BUCKET = "penguinslicer-log"
-REPORTS = ("active", "groups", "hours", "onshape", "panel", "sends", "slicing")
+REPORTS = ("active", "groups", "hours", "kept-routes", "onshape", "panel", "sends",
+           "slicing")
+#: How long before the span the report `sends` reads the slice job's lines: a sliced file's
+#: life, the longest a send can come after its slice.
+SLICE_LINES_BEFORE = timedelta(seconds=SLICED_FILE_KEPT_S)
+#: The report `sends` says this for a name the slice job's line does not give.
+NAME_NOT_KNOWN = "name not known"
 #: A log file's name: the UTC moment it was written, then a random part.
 FILE_NAME = re.compile(r"(\d{4})/(\d{2})/(\d{2})/(\d{2})(\d{2})(\d{2})-[0-9a-f]{8}\.jsonl")
 #: A file holds what was gathered up to about a minute before its name's moment, and a
@@ -304,7 +318,7 @@ def _number(value):
 #: The reports of who uses the service and how, from which the test identity's lines (the
 #: walk after each deploy, walk_identity.py) are left out, so that the owner's figures count
 #: users alone. Every line is still printed without `--report`, and `--user` finds them.
-WHO_USES = ("active", "groups", "hours", "sends")
+WHO_USES = ("active", "groups", "hours", "kept-routes", "sends")
 
 #: The report `sends` reads places as the contract writes them, counting from 0; the line under
 #: its heading says so, since users count slots from 1.
@@ -334,13 +348,38 @@ def _plate_profile(needs, names):
     return material if isinstance(material, str) and material.strip() else "-"
 
 
-def report_sends(lines, names=None):
+def slices_named(lines):
+    """{slice job: (filament name, profile name)} from the slice job's lines that name them:
+    any line whose `slice` or `job` is the slice job and that holds `filament_name` (the front
+    server writes the configuration's names there, never the page's), the first such line of
+    a slice job taken. A name the line does not give as text is `NAME_NOT_KNOWN`."""
+    named = {}
+    for _moment, line in lines:
+        if not isinstance(line.get("filament_name"), str):
+            continue
+        names = tuple(line[field] if isinstance(line.get(field), str) else NAME_NOT_KNOWN
+                      for field in ("filament_name", "profile_name"))
+        for field in ("slice", "job"):
+            if isinstance(line.get(field), str):
+                named.setdefault(line[field], names)
+    return named
+
+
+def _configuration_names(line, slices):
+    filament, profile = slices.get(line.get("slice"), (NAME_NOT_KNOWN, NAME_NOT_KNOWN))
+    return f"filament {filament}  profile {profile}"
+
+
+def report_sends(lines, names=None, slices=None):
     """One line a send, from the relay's lines `send` (contracts/relay-caller.md, "The line of
-    a send"): the time, the plate's filament profile, the place preselected, the place sent,
-    whether it was changed and how the send was answered; then the count of sends and of
-    changed ones, and of those whose choice is not known when there is one. A send refused for the rate of requests reached no rule and is left out."""
+    a send"): the time, the configuration's filament and profile (from `slices`, as
+    `slices_named` gives them), the plate's filament profile, the place preselected, the place
+    sent, whether it was changed and how the send was answered; then the count of sends and of
+    changed ones, and of those whose choice is not known when there is one. A send refused for
+    the rate of requests reached no rule and is left out."""
     if names is None:
         from penguin_delivery_relay import FILAMENT_PROFILE_NAMES as names
+    slices = slices if slices is not None else slices_named(lines)
     out, counts, changed, not_known = [], Counter(), 0, 0
     for moment, line in lines:
         if line.get("component") != "relay" or line.get("event") != "send" \
@@ -359,11 +398,12 @@ def report_sends(lines, names=None):
             # The relay could not work out the choice (`send_choice_failed`): the six fields
             # are null, so the send was neither changed nor as preselected.
             not_known += 1
-            out.append(f"{pacific(moment)}  {_plate_profile(line.get('needs'), names)}  "
-                       f"choice not known  {said}")
+            out.append(f"{pacific(moment)}  {_configuration_names(line, slices)}  "
+                       f"{_plate_profile(line.get('needs'), names)}  choice not known  {said}")
             continue
         changed += line["changed"] is True
-        out.append(f"{pacific(moment)}  {_plate_profile(line.get('needs'), names)}  "
+        out.append(f"{pacific(moment)}  {_configuration_names(line, slices)}  "
+                   f"{_plate_profile(line.get('needs'), names)}  "
                    f"preselected {_place_text(line.get('preselected'))}  "
                    f"sent {_place_text(line.get('print_from'))}  "
                    f"{'changed' if line['changed'] is True else 'as preselected'}  {said}")
@@ -374,6 +414,39 @@ def report_sends(lines, names=None):
             f"{total} {_plural(total, 'send')} ({counts['accepted']} accepted, "
             f"{counts['refused']} refused, {counts['repeated']} repeated), {changed} changed"
             + (f", {not_known} with the choice not known" if not_known else "")]
+
+
+def report_kept_routes(lines):
+    """For each route kept for pages of before (`kept_routes.KEPT`, then any other route a
+    `kept_route_request` line names, by its name), one line: how many requests, the last, the
+    count by status, how many users and which page versions; or "no request"."""
+    held = defaultdict(list)
+    for moment, line in lines:
+        if line.get("component", "front") == "front" \
+                and line.get("event") == "kept_route_request" \
+                and isinstance(line.get("route"), str):
+            held[line["route"]].append((moment, line))
+    labels = {kept.name: kept.label for kept in KEPT}
+    out = []
+    for route in [*labels, *sorted(set(held) - set(labels))]:
+        label = labels.get(route, route)
+        requests = held.get(route)
+        if not requests:
+            out.append(f"{label}: no request")
+            continue
+        last = max(moment for moment, _line in requests)
+        statuses = Counter(str(line.get("status", "?")) for _moment, line in requests)
+        users = {line["user_key"] for _moment, line in requests
+                 if isinstance(line.get("user_key"), str)}
+        versions = sorted({line["page_version"] for _moment, line in requests
+                           if isinstance(line.get("page_version"), str)})
+        out.append(f"{label}: {len(requests)} {_plural(len(requests), 'request')}, the last "
+                   f"{pacific(last)}; statuses "
+                   + ", ".join(f"{status} {count}" for status, count in sorted(statuses.items()))
+                   + f"; {len(users)} {_plural(len(users), 'user')}; "
+                   + (f"page versions {', '.join(versions)}" if versions
+                      else "no page version"))
+    return out
 
 
 def without_test_identity(lines):
@@ -618,9 +691,19 @@ def main(argv, *, environ, stdout, stderr, clock):
         print(f"{COMMAND}: {exc}", file=stderr)
         return 2
     unreadable = Counter()
+    slices = None
     try:
-        lines = [(moment, line) for moment, line in read_lines(bucket, since, until, unreadable)
-                 if matches(line, args)]
+        if args.report == "sends":
+            # The slice job's lines that name a send's filament and profile, read whatever the
+            # filters, from as long before the span as a sliced file lives.
+            read = list(read_lines(bucket, since - SLICE_LINES_BEFORE, until, unreadable))
+            slices = slices_named(read)
+            lines = [(moment, line) for moment, line in read
+                     if moment >= since and matches(line, args)]
+        else:
+            lines = [(moment, line) for moment, line in read_lines(bucket, since, until,
+                                                                   unreadable)
+                     if matches(line, args)]
         oldest = oldest_held(bucket) if args.report == "onshape" else None
     except BucketUnavailable as exc:
         print(f"{COMMAND}: the log bucket could not be read: {exc}", file=stderr)
@@ -647,7 +730,9 @@ def main(argv, *, environ, stdout, stderr, clock):
                 print(f"({walked} lines of the test identity, the walk after each deploy, "
                       "left out)", file=stdout)
         made = {"active": report_active, "groups": report_groups, "hours": report_hours,
-                "panel": report_panel, "sends": report_sends, "slicing": report_slicing}
+                "kept-routes": report_kept_routes, "panel": report_panel,
+                "sends": lambda held: report_sends(held, slices=slices),
+                "slicing": report_slicing}
         result = report_onshape(lines, oldest) if args.report == "onshape" \
             else made[args.report](lines)
         for text in result:

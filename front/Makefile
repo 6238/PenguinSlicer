@@ -1,5 +1,5 @@
 .PHONY: install test test-parallel coverage onshape-calibration test-r2 test-hosted log image \
-	image-check image-check-local measure-hosted
+	image-check image-check-local measure-hosted profile-to-default
 
 UV ?= uv
 # Parallel test workers: this machine's rules allow two.
@@ -72,6 +72,13 @@ test-hosted:
 # `python -m penguin_front log --help`.
 log:
 	$(PYTHON) -m penguin_front log $(ARGS)
+
+# The copy command, outside every suite: a profile an Onshape group made, copied into the
+# built-in default and its contract example, ARGS="--group <id> --filament <name> --profile
+# <name>" (and --state-dir <folder> or the R2 settings; --slice-url <address>). Read the
+# profile's name and purpose first: a user typed them.
+profile-to-default:
+	$(PYTHON) -m penguin_front profile-to-default $(ARGS)
 
 # The front server's image, built as Railway builds it: the repository's root as its context.
 IMAGE ?= penguin-front:local

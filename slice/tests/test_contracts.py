@@ -25,6 +25,12 @@ EXAMPLE_PARTS = CONTRACTS / "examples" / "parts"          # the files the exampl
 SLICED_FILE_EXAMPLE = CONTRACTS / "examples" / "sliced-file.json"
 
 
+def as_built(doc):
+    """A contract without its sections headed "To be built" (contracts/README.md, "Shapes not
+    yet built"): what the code as built is held to."""
+    return re.sub(r"^## To be built.*?(?=^## |\Z)", "", doc, flags=re.M | re.S)
+
+
 def section(doc, heading):
     """The text under `heading` (a whole heading line) up to the next heading of any level."""
     match = re.search(rf"^{re.escape(heading)}\n(.*?)(?=^#)", doc + "\n#", re.M | re.S)
@@ -119,15 +125,17 @@ class TestPlateConfigurationDocument:
         assert f"`{limits.MAX_PEAK_MB_ENV}`" in model
 
     def test_every_code_named_is_a_code(self):
-        named = set(re.findall(r"`(slice\.[a-z_]+)`", PLATE_CONFIGURATION_DOC))
+        """Every code the contract names as built; a code under "To be built" is not yet one."""
+        named = set(re.findall(r"`(slice\.[a-z_]+)`", as_built(PLATE_CONFIGURATION_DOC)))
         assert named and named <= set(CODES)
+        assert {"slice.bad_filament_overrides", "slice.unknown_filament"} <= named
 
 
 class TestPlateConfigurationExample:
     def test_example_is_a_plate_configuration_the_service_accepts(self, tmp_path):
         configuration = example_parts(tmp_path).read(phase_2_of_the_example())
         assert [c["ref"] for c in configuration.instances] == ["bracket", "bracket", "spacer"]
-        assert configuration.profiles.printer.name == "Bambu_Lab_H2S_0.4_nozzle.json"
+        assert json.loads(configuration.profiles.printer.read_text())["name"] == "Bambu Lab H2S 0.4 nozzle"
         assert configuration.overrides == {"sparse_infill_density": "20%", "wall_loops": "3", "enable_support": "0",
                                            "brim_type": "auto_brim"}
         assert configuration.delivered_name == "Bracket_plus1-20261009-1432.gcode.3mf"
@@ -158,11 +166,17 @@ class TestPlateConfigurationExample:
             if isinstance(data, dict) and "plate_configuration" in data:
                 configuration, expected = data["plate_configuration"], data["expected"].get("code")
             elif isinstance(data, dict) and {"parts", "instances"} <= set(data) and isinstance(data["parts"], dict):
-                configuration, expected = data, None
+                # A page's submit (wizard-front/slice-submit.json) carries the configuration's
+                # two ids, which the front server removes before passing the plate configuration
+                # on (contracts/wizard-front-server.md, "Submitting a plate, with the
+                # configuration's ids").
+                configuration = {k: v for k, v in data.items()
+                                 if k not in ("config_filament_id", "config_profile_id")}
+                expected = None
             else:
                 continue
-            if "before-phase-2" in path.name:
-                continue
+            if "before-phase-2" in path.name or "to-be-built" in path.relative_to(CONTRACTS).parts:
+                continue  # the form before phase 2, or a shape not yet built (contracts/README.md)
             found.append(path.relative_to(CONTRACTS).as_posix())
             try:
                 parts.read(configuration)
@@ -190,6 +204,7 @@ class TestSlicedFile:
     def test_example_matches_the_summary_the_code_writes(self, sliced):
         example = json.loads(SLICED_FILE_EXAMPLE.read_text())
         assert list(example) == list(sliced.summary)
+        assert example["printer_model"] == sliced.summary["printer_model"] == "Bambu Lab H2S"
         assert example["file"] == sliced.summary["file"] == sliced.path.name
         assert example["instances"] == sliced.summary["instances"]
         for key in ("print_time_s", "filament_m", "filament_g"):

@@ -101,7 +101,7 @@ GENERIC_FAILURE = "The slicer failed unexpectedly."
 # The service's words (contracts/error-report.md): the one message and remedy a user reads for
 # every failure of the service, whose own sentence goes to the detail instead (errors.py).
 SERVICE_MESSAGE = "Something went wrong inside PenguinSlicer."
-SERVICE_REMEDY = "Tell the PenguinSlicer team what you were doing when it happened."
+SERVICE_REMEDY = "Tell PenguinSlicer developers what you were doing when it happened."
 # Every stage a slice job reports, in order, with its words for a user. Orca's own
 # stages are slicer.ORCA_STAGES' values.
 STAGES = {

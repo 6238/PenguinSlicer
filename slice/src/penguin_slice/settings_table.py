@@ -8,6 +8,12 @@ offered, each of the last two with its reason. What the table holds is exactly w
 configuration may set: each override is Orca's own name with a string value as Orca writes it,
 checked against its entry before Orca runs. Anything else refuses the plate configuration with
 slice.bad_overrides, whose sentence and detail name the setting and say why.
+
+The table is served in two formats. Format 1, for pages of before, is the copy of the stored
+table kept as it was (settings/table-format-1.json), served byte for byte (`load_format_1`).
+Format 2 is made from the stored table and the profile catalog (catalog_routes.py): the
+settings without the Orca default each may carry (`default`), the filament settings, and the
+catalog's printer types and nozzles.
 """
 import functools
 import gzip
@@ -18,6 +24,7 @@ from pathlib import Path
 
 PKG = Path(__file__).resolve().parent
 TABLE_PATH = PKG / "settings" / "table.json"
+FORMAT_1_PATH = PKG / "settings" / "table-format-1.json"
 CLASSIFICATION_PATH = PKG / "settings" / "classification.json"
 PROFILE_DIR = PKG / "profiles"
 
@@ -86,17 +93,30 @@ class Table:
         return gzip.compress(self.raw, mtime=0)
 
 
+def _read_table(path, shape=()):
+    """The table at `path`: its bytes, its data and its settings by name. Raises TableUnreadable
+    when it cannot be read, or lacks `settings` or a field of `shape`."""
+    try:
+        raw = path.read_bytes()
+        data = json.loads(raw)
+        entries = {entry["name"]: entry for entry in data["settings"]}
+        for field in shape:
+            data[field]       # noqa: B018 - the shape a table has
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise TableUnreadable(f"{path}: {type(exc).__name__}: {exc}"[:500]) from None
+    return Table(raw, data, entries)
+
+
 @functools.lru_cache(maxsize=1)
 def load():
     """The checked-in table, read once per process: it changes only with the Orca version."""
-    try:
-        raw = TABLE_PATH.read_bytes()
-        data = json.loads(raw)
-        entries = {entry["name"]: entry for entry in data["settings"]}
-        data["process_values"], data["catalog"]       # noqa: B018 - the shape a table has
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise TableUnreadable(f"{TABLE_PATH}: {type(exc).__name__}: {exc}"[:500]) from None
-    return Table(raw, data, entries)
+    return _read_table(TABLE_PATH)
+
+
+@functools.lru_cache(maxsize=1)
+def load_format_1():
+    """The table in format 1 as it was kept for pages of before, read once per process."""
+    return _read_table(FORMAT_1_PATH, ("process_values", "catalog"))
 
 
 @functools.lru_cache(maxsize=1)
@@ -138,9 +158,10 @@ def _bound(entry, value):
     return text + "%" if entry["number_form"] == "percent" else text
 
 
-def _problem(name, value, table):
-    """(sentence, detail) of why `name` = `value` is refused, or None when it is accepted."""
-    entry = table.entries.get(name)
+def _problem(name, value, entries):
+    """(sentence, detail) of why `name` = `value` is refused against `entries` (by name), or
+    None when it is accepted."""
+    entry = entries.get(name)
     plain = isinstance(name, str) and len(name) <= SHOWN_CHARS and name.isprintable()
     shown_name = name if plain else _shown(name)
     if entry is None:
@@ -187,15 +208,16 @@ def _problem(name, value, table):
     return None
 
 
-def validate_overrides(raw):
-    """A plate configuration's `overrides`, checked against the table: {name: value}, each
-    exactly as sent. Raises OverrideError naming the first problem, every one in its detail."""
+def validate_overrides(raw, entries=None):
+    """A plate configuration's `overrides`, checked against `entries`, an array of setting
+    entries (the table's `settings` when None): {name: value}, each exactly as sent. Raises
+    OverrideError naming the first problem, every one in its detail."""
     if raw is None:
         return {}
     if not isinstance(raw, dict):
         raise OverrideError(NOT_AN_OBJECT_MESSAGE, f"overrides is not an object: {_shown(raw)}")
-    table = load()
-    problems = [p for p in (_problem(name, value, table) for name, value in raw.items()) if p]
+    by_name = load().entries if entries is None else {entry["name"]: entry for entry in entries}
+    problems = [p for p in (_problem(name, value, by_name) for name, value in raw.items()) if p]
     if problems:
         detail = "; ".join(d for _s, d in problems[:DETAIL_PROBLEMS])
         if len(problems) > DETAIL_PROBLEMS:

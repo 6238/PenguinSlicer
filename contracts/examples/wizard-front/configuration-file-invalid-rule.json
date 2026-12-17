@@ -1,0 +1,8 @@
+{
+  "code": "front.configuration_file_invalid",
+  "message": "penguinslicer-6238-2026-12-15.json is not a PenguinSlicer configuration, so nothing was put back.",
+  "where": {"why": "rule", "path": "filaments.added[0].colour"},
+  "remedy": "Choose another file, or put back a save from the History.",
+  "retryable": false,
+  "detail": "The file's differences break rule 11: filaments.added[0].colour is not a field of format 2."
+}

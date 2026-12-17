@@ -1040,7 +1040,7 @@ class TestOrcaExits:
     def test_an_orca_that_cannot_load_is_not_the_plates_fault(self, tmp_path, monkeypatch, plate):
         _exc, report = failure(tmp_path, monkeypatch, plate, "exit_127")
         assert (report["code"], report["message"], report["remedy"]) == (
-            "slice.orca_unstartable", SERVICE_MESSAGE, "Tell the PenguinSlicer team what you were doing when it happened.")
+            "slice.orca_unstartable", SERVICE_MESSAGE, "Tell PenguinSlicer developers what you were doing when it happened.")
         assert report["detail"].startswith("The slicer could not be started.\n")
         assert "error while loading shared libraries" in report["detail"]
 

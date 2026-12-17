@@ -1,0 +1,53 @@
+{
+  "configuration": {
+    "format": 2,
+    "upload_units": "in",
+    "download_printers": [
+      {"printer": "Bambu Lab X1 Carbon 0.4 nozzle", "nozzle_flow": "standard"}
+    ],
+    "filaments": [
+      {
+        "id": "dpetg",
+        "name": "Black PETG",
+        "catalog_filament": "Generic PETG",
+        "profiles": [
+          {"id": "dpetgstruct", "name": "Structural", "purpose": "bearing blocks, brackets and other parts that carry load", "layers": "thick", "overrides": {"enable_support": "1", "wall_loops": "6", "sparse_infill_density": "40%", "sparse_infill_pattern": "gyroid", "top_shell_layers": "5", "bottom_shell_layers": "5", "support_top_z_distance": "0.24", "support_object_xy_distance": "0.5"}, "filament_overrides": {"fan_max_speed": "50"}},
+          {"id": "dpetgpulley", "name": "Pulley", "purpose": "pulleys, gears and sprockets, where the teeth must be true", "layers": "thin", "overrides": {"enable_support": "1", "wall_loops": "4", "sparse_infill_density": "40%", "sparse_infill_pattern": "gyroid", "top_shell_layers": "5", "bottom_shell_layers": "5", "wall_sequence": "inner-outer-inner wall", "precise_outer_wall": "0", "outer_wall_speed": "60", "support_object_xy_distance": "0.5"}, "filament_overrides": {}},
+          {"id": "dpetgmount", "name": "Mount", "purpose": "camera and electronics mounts, stiff, with room for inserts", "layers": "medium", "overrides": {"enable_support": "1", "wall_loops": "4", "sparse_infill_density": "35%", "sparse_infill_pattern": "gyroid", "bottom_shell_layers": "5", "support_top_z_distance": "0.24", "support_object_xy_distance": "0.5"}, "filament_overrides": {}},
+          {"id": "m4x7b2qe", "name": "Low fan", "purpose": "tall thin parts that warp with the fan high", "layers": "thick", "overrides": {"enable_support": "1"}, "filament_overrides": {"fan_max_speed": "50"}}
+        ]
+      },
+      {
+        "id": "dgflex",
+        "name": "G-Flex PETG",
+        "catalog_filament": "Generic PETG",
+        "profiles": [
+          {"id": "dgflexstd", "name": "Standard", "purpose": "tough parts that bend; Polymaker advises a standard nozzle for the strongest layers", "layers": "medium", "overrides": {"enable_support": "1", "wall_loops": "6", "sparse_infill_density": "40%", "sparse_infill_pattern": "gyroid", "top_shell_layers": "5", "bottom_shell_layers": "5", "support_top_z_distance": "0.24", "support_object_xy_distance": "0.5"}, "filament_overrides": {"nozzle_temperature": {"standard": "230", "high_flow": "245"}, "nozzle_temperature_initial_layer": {"standard": "230", "high_flow": "245"}, "nozzle_temperature_range_high": "240", "filament_flow_ratio": {"standard": "1", "high_flow": "0.95"}, "filament_retraction_length": {"standard": "1", "high_flow": "0.4"}, "filament_wipe": {"standard": "nil", "high_flow": "1"}, "fan_min_speed": "10", "overhang_fan_speed": "100", "additional_cooling_fan_speed": "50", "slow_down_layer_time": "4", "filament_density": "1.25", "temperature_vitrification": "90", "supertack_plate_temp": "60", "supertack_plate_temp_initial_layer": "60", "filament_prime_volume": "50", "filament_tower_ironing_area": "8", "filament_velocity_adaptation_factor": "0.5", "hole_coef_2": "-0.0042", "hole_coef_3": "0.2006", "hole_limit_min": "0.09", "hole_limit_max": "0.2", "counter_coef_2": "0.0058", "counter_coef_3": "0.0107", "counter_limit_min": "0.01", "counter_limit_max": "0.15", "impact_strength_z": "10.6", "filament_cost": "24.99", "filament_vendor": "Polymaker", "filament_id": "PMPE20"}}
+        ]
+      },
+      {
+        "id": "k3v9q2ma",
+        "name": "Orange PETG",
+        "catalog_filament": "Generic PETG",
+        "profiles": [
+          {"id": "r8t2w5nc", "name": "Structural", "purpose": "strong brackets and plates", "layers": "medium", "overrides": {"wall_loops": "4", "sparse_infill_density": "40%", "sparse_infill_pattern": "gyroid"}, "filament_overrides": {"nozzle_temperature": {"high_flow": "250"}}}
+        ]
+      }
+    ]
+  },
+  "differences": {
+    "format": 2,
+    "saved": {"save": "q7m2c9xk4h8d1v6tz3pa", "by": {"name": "Alex Chen"}, "at": "2026-12-15T23:32:04Z"},
+    "upload_units": "in",
+    "download_printers": [{"printer": "Bambu Lab X1 Carbon 0.4 nozzle", "nozzle_flow": "standard"}],
+    "filaments": {
+      "added": [{"id": "k3v9q2ma", "name": "Orange PETG", "catalog_filament": "Generic PETG", "profiles": [{"id": "r8t2w5nc", "name": "Structural", "purpose": "strong brackets and plates", "layers": "medium", "overrides": {"wall_loops": "4", "sparse_infill_density": "40%", "sparse_infill_pattern": "gyroid"}, "filament_overrides": {"nozzle_temperature": {"high_flow": "250"}}}]}],
+      "removed": ["dpla"],
+      "changed": [{"id": "dpetg", "name": "Black PETG", "profiles": {"added": [{"id": "m4x7b2qe", "name": "Low fan", "purpose": "tall thin parts that warp with the fan high", "layers": "thick", "overrides": {"enable_support": "1"}, "filament_overrides": {"fan_max_speed": "50"}}], "removed": ["dpetgdraft"], "changed": [{"id": "dpetgstruct", "layers": "thick", "filament_overrides": {"fan_max_speed": "50"}}, {"id": "dpetgmount", "overrides": {"sparse_infill_density": "35%", "top_shell_layers": null}}]}}]
+    }
+  },
+  "default_version": "2026-12-14.1",
+  "name": "6238 (Popcorn Penguins)",
+  "revision": "c07e19b54a2d8f63",
+  "unusable": null
+}

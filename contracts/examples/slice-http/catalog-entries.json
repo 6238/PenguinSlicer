@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "orca_version": "2.4.2",
+  "filaments": [
+    {
+      "alias": "Generic PETG",
+      "vendor": "Generic",
+      "material": "PETG",
+      "offered": true,
+      "profiles": [
+        {
+          "name": "Generic PETG @BBL H2S",
+          "fits": [
+            {"printer": "Bambu Lab H2S 0.4 nozzle", "nozzle_flow": "standard"},
+            {"printer": "Bambu Lab H2S 0.4 nozzle", "nozzle_flow": "high_flow"},
+            {"printer": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "standard"},
+            {"printer": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "high_flow"},
+            {"printer": "Bambu Lab H2S 0.8 nozzle", "nozzle_flow": "standard"},
+            {"printer": "Bambu Lab H2S 0.8 nozzle", "nozzle_flow": "high_flow"}
+          ]
+        },
+        {
+          "name": "Generic PETG @BBL X1C",
+          "fits": [
+            {"printer": "Bambu Lab X1 Carbon 0.4 nozzle", "nozzle_flow": "standard"},
+            {"printer": "Bambu Lab X1 Carbon 0.4 nozzle", "nozzle_flow": "high_flow", "no_high_flow_form": true}
+          ]
+        }
+      ]
+    }
+  ],
+  "layers": {
+    "Bambu Lab H2S 0.2 nozzle": {
+      "thin": "0.10mm Standard @BBL H2S 0.2 nozzle",
+      "medium": "0.10mm Standard @BBL H2S 0.2 nozzle",
+      "thick": "0.12mm Balanced Quality @BBL H2S 0.2 nozzle",
+      "thin_as_medium": true,
+      "thick_as_medium": false
+    },
+    "Bambu Lab H2S 0.6 nozzle": {
+      "thin": "0.18mm Balanced Quality @BBL H2S 0.6 nozzle",
+      "medium": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle",
+      "thick": "0.30mm Standard @BBL H2S 0.6 nozzle",
+      "thin_as_medium": false,
+      "thick_as_medium": false
+    }
+  },
+  "processes": [
+    {"name": "0.10mm Standard @BBL H2S 0.2 nozzle", "layer_height": 0.1, "fits": [{"printer": "Bambu Lab H2S 0.2 nozzle", "nozzle_flow": "standard"}], "standard_speeds_on_high_flow": false},
+    {"name": "0.12mm Balanced Quality @BBL H2S 0.2 nozzle", "layer_height": 0.12, "fits": [{"printer": "Bambu Lab H2S 0.2 nozzle", "nozzle_flow": "standard"}], "standard_speeds_on_high_flow": false},
+    {"name": "0.18mm Balanced Quality @BBL H2S 0.6 nozzle", "layer_height": 0.18, "fits": [{"printer": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "standard"}, {"printer": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "high_flow"}], "standard_speeds_on_high_flow": false},
+    {"name": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle", "layer_height": 0.24, "fits": [{"printer": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "standard"}, {"printer": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "high_flow"}], "standard_speeds_on_high_flow": false},
+    {"name": "0.30mm Standard @BBL H2S 0.6 nozzle", "layer_height": 0.3, "fits": [{"printer": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "standard"}, {"printer": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "high_flow"}], "standard_speeds_on_high_flow": true}
+  ],
+  "named_processes": [
+    {"name": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle", "layer_height": 0.24, "fits": [{"printer": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "standard"}, {"printer": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "high_flow"}], "standard_speeds_on_high_flow": false}
+  ],
+  "process_values": {
+    "0.10mm Standard @BBL H2S 0.2 nozzle": {"layer_height": "0.1", "wall_loops": "2", "sparse_infill_density": "15%", "enable_support": "0"},
+    "0.12mm Balanced Quality @BBL H2S 0.2 nozzle": {"layer_height": "0.12", "wall_loops": "2", "sparse_infill_density": "15%", "enable_support": "0"},
+    "0.18mm Balanced Quality @BBL H2S 0.6 nozzle": {"layer_height": "0.18", "wall_loops": "2", "sparse_infill_density": "15%", "enable_support": "0"},
+    "0.24mm Balanced Quality @BBL H2S 0.6 nozzle": {"layer_height": "0.24", "wall_loops": "2", "sparse_infill_density": "15%", "enable_support": "0"},
+    "0.30mm Standard @BBL H2S 0.6 nozzle": {"layer_height": "0.3", "wall_loops": "2", "sparse_infill_density": "15%", "enable_support": "0"}
+  },
+  "lost": {"printers": [], "filaments": ["Northwind PETG Matte"], "processes": ["0.21mm Made Up @BBL H2S 0.6 nozzle"]}
+}

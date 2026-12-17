@@ -1,4 +1,4 @@
-.PHONY: install sync install-orca orca-source settings-table test test-parallel test-flakes coverage test-orca test-upstream upgrade-orca image image-check previous-release
+.PHONY: install sync install-orca orca-source settings-table test test-parallel test-flakes coverage test-orca test-orca-locked catalog-calibration test-upstream upgrade-orca image image-check previous-release
 
 UV ?= uv
 PYTEST = $(UV) run --project $(CURDIR) pytest
@@ -24,10 +24,12 @@ orca-source:
 settings-table: orca-source
 	$(UV) run --project $(CURDIR) python $(CURDIR)/scripts/make_settings_table.py
 
-# The fast suite: no Orca, no network, no waiting. Random order on every run
-# (pytest-randomly prints the seed; rerun one order with `--randomly-seed=<seed>`).
+# The fast suite: no Orca, no network, no waiting. Random order on every run (rerun one order
+# with `--randomly-seed=<seed>`). Quiet (-q), so a passing run stays under a hundred lines; the
+# seed is printed here, since -q hides pytest-randomly's own header.
 test:
-	$(PYTEST) $(CURDIR)/tests
+	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
+	$(PYTEST) -q -p randomly --randomly-seed=$$seed $(CURDIR)/tests
 
 # The fast suite on WORKERS worker processes.
 test-parallel:
@@ -56,6 +58,34 @@ test-upstream: orca-source
 	$(PYTEST) -v -p no:randomly --durations=0 $(CURDIR)/tests_orca
 
 test-orca: test-upstream
+
+# The real-Orca tests under the real-Orca lock every agent and person on this machine shares
+# (the same path together/Makefile takes: one real Orca at a time), one test at a time, quiet.
+# TESTS names a file or folder, relative to slice/ or absolute; the whole of tests_orca/ by
+# default. pytest runs from the slice service's own environment, not through `uv run`, so the
+# time and memory limits bound pytest itself. Both limits are hang guards, never a check of
+# speed. No dependency on orca-source or install-orca, which may reach the network: Orca and
+# its source must already be in tools/.
+ORCA_LOCK ?= /var/tmp/penguin-locks/real-orca.lock
+ORCA_RUN_LIMIT_S ?= 3600
+ORCA_RUN_AS_BYTES ?= 4294967296
+TESTS ?= tests_orca
+test-orca-locked:
+	mkdir -p $(dir $(ORCA_LOCK))
+	cd $(CURDIR) && flock $(ORCA_LOCK) env MALLOC_ARENA_MAX=2 timeout --kill-after=10 $(ORCA_RUN_LIMIT_S) \
+		prlimit --as=$(ORCA_RUN_AS_BYTES) -- $(CURDIR)/.venv/bin/python -m pytest -q -p no:randomly \
+		-c $(CURDIR)/pyproject.toml --rootdir=$(CURDIR) $(TESTS)
+
+# The one-off slice per printer type and nozzle (scripts/catalog_calibration.py): a calibration
+# run of the catalog against the real Orca, never part of a suite, run by the agent who builds a
+# catalog, under the same lock and limits as test-orca-locked. It writes its record under
+# docs/orchestration/catalog/records/ (OUT names another file).
+OUT ?=
+catalog-calibration:
+	mkdir -p $(dir $(ORCA_LOCK))
+	cd $(CURDIR) && flock $(ORCA_LOCK) env MALLOC_ARENA_MAX=2 timeout --kill-after=10 $(ORCA_RUN_LIMIT_S) \
+		prlimit --as=$(ORCA_RUN_AS_BYTES) -- $(CURDIR)/.venv/bin/python $(CURDIR)/scripts/catalog_calibration.py \
+		$(if $(OUT),--out $(OUT))
 
 # The slice container's image, built as Railway builds it: the repository's root as the
 # context, slice/Dockerfile as the file. PLATFORM=linux/amd64 builds Railway's architecture on

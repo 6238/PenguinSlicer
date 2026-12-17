@@ -9,7 +9,7 @@ in any other shape (a bare exception, an exit code, a log line only) is a bug.
 |---|---|---|---|
 | `code` | string | yes | A stable name for this failure, `component.what`, for example `slice.empty_layers`. Tests and support refer to it. It never changes once released. A user never reads it. |
 | `message` | string | yes | What happened, in one sentence a user understands. No codes, no jargon, nothing of the inside of the service ([What a user never reads](#what-a-user-never-reads)). For a failure of the service, exactly [the service's words](#the-services-words). |
-| `where` | object | no | What the failure is about, when known. Any of `part` (name), `instance` (name), `other_instance` (the second instance's name, for a failure about two instances, such as two too close together), `height_mm`, `stage`, `missing_parts` (from phase 2, on a plate configuration naming parts the part store does not hold: one object for each missing part, as the plate configuration's contract defines it). |
+| `where` | object | no | What the failure is about, when known. Any of `part` (name), `instance` (name), `other_instance` (the second instance's name, for a failure about two instances, such as two too close together), `height_mm`, `stage`, `missing_parts` (from phase 2, on a plate configuration naming parts the part store does not hold: one object for each missing part, as the plate configuration's contract defines it), and, for `front.configuration_invalid` and `front.configuration_file_invalid` only, `path` (the place in a configuration a rule or the check refused, `filaments.changed[0].profiles.changed[0].layers`), `why` (`"rule"` or `"value"`) and `problem` (the line "<profile> of <filament>: <the check's sentence>"). |
 | `remedy` | string | yes | What to do next, in one sentence. For a failure of the service, exactly [the service's words](#the-services-words). |
 | `action` | string | no | The name of the single action that fixes it, when one exists, for example `enable_supports`. A user interface may offer it as a button. |
 | `retryable` | boolean | yes | Whether the same request may succeed if sent again unchanged. |
@@ -52,9 +52,9 @@ for character:
 | Field | Words |
 |---|---|
 | `message` | Something went wrong inside PenguinSlicer. |
-| `remedy` | Tell the PenguinSlicer team what you were doing when it happened. |
+| `remedy` | Tell PenguinSlicer developers what you were doing when it happened. |
 
-They name the PenguinSlicer team and give no means of reaching it: no address, page or
+They name PenguinSlicer developers and give no means of reaching them: no address, page or
 link. They never offer to try again, nor hint at it, since for many of these failures trying
 again cannot help; they say the failure was PenguinSlicer's, and they name no component
 and never blame the user. A user interface offers to try again only where it can: for a failure of the service
@@ -87,7 +87,7 @@ go to the `detail`, and so to the log, for whoever runs PenguinSlicer:
   "the computer running the printer connector", never "the computer the printer
   connector runs on";
 - asking an administrator ("Ask an administrator to …"): an administrator is every user of
-  a group, so the reader is told directly what to do ("Restart the printer connector").
+  an Onshape group, so the reader is told directly what to do ("Restart the printer connector").
 
 A sentence may still say "the slicer" for what slices a plate and "the server" for
 PenguinSlicer's end of the connection, as in a busy slicer or a server being slow, where
@@ -135,6 +135,9 @@ figure of the inside, its words are given here.
 | `slice.unknown_printer` | Can act on | |
 | `slice.profiles_not_offered` | Can act on | |
 | `slice.bad_overrides` | Can act on | For a setting the table of settings does not hold, the sentence is "The setting <its label, or its name when it has none> cannot be changed here." and the reason (programmatic, not offered, a filament or printer setting) goes to the `detail`; a value that does not fit keeps its sentence |
+| `slice.bad_filament_overrides` | Can act on | "The filament setting <name> cannot be changed here." for a setting not offered (the reason in the `detail`), or a value's sentence as for `slice.bad_overrides`, naming the setting by Orca's full label where it has one ("Nozzle temperature must be at most 350, not 2400."); its remedy and `action` are `slice.bad_overrides`' |
+| `slice.unknown_filament` | Can act on | "PenguinSlicer does not have the filament <alias> for this printer." / "Choose a filament from the list." |
+| `slice.setting_past_printer_limit` | Can act on | Only in a problem of the slice service's check for one printer type and nozzle: "<setting> must be at most <limit> on a <model> with a <d> mm nozzle, not <value>." / "Change that setting, or choose another printer." |
 | `slice.profile_unreadable` | The service's | |
 | `slice.part_missing` | Can act on, with `where.missing_parts`; the service's, without | With `missing_parts` the page sends the parts again and the user sees nothing; the `message` is "2 of this plate's parts must be sent again." (or "One of this plate's parts must be sent again."), which says nothing of where the parts were kept |
 | `slice.bad_units` | The service's | The page always sends the units |
@@ -168,7 +171,10 @@ codes a user can act on; an upload's failure of the service gets the service's w
 | `front.not_signed_in`, `front.sign_in_refused`, `front.sign_in_failed`, `front.sign_in_limited` | Can act on | |
 | `front.onshape_unreachable` | Can act on | Onshape's, not PenguinSlicer's: the user waits |
 | `front.sign_in_renewing` | Can act on | From phase 4: a quiet retry first; the user waits |
-| `front.group_not_allowed`, `front.configuration_changed`, `front.configuration_invalid` | Can act on | |
+| `front.group_not_allowed`, `front.configuration_changed` | Can act on | |
+| `front.configuration_invalid` | The service's | Every case a screen can cause is prevented there, so one that still arrives is a failure of the service; the rule and the path go to the `detail` and `where.path` |
+| `front.configuration_save_unknown` | Can act on | "That earlier configuration is no longer kept." / "Choose a newer save from the History." |
+| `front.configuration_file_invalid` | Can act on | "<file name> is not a PenguinSlicer configuration, so nothing was put back." (`where.why` `"rule"`) or "<file name> holds a value PenguinSlicer does not accept, so nothing was put back." (`where.why` `"value"`, with `where.problem`), each with "Choose another file, or put back a save from the History." |
 | `front.not_from_wizard` | The service's | |
 | `front.sign_in_unavailable` | The service's | The reduced form: signing in not set up |
 | `front.slice_unknown`, `front.sliced_file_expired` | Can act on | Slice again |
@@ -212,7 +218,7 @@ Among them, the codes of what the plate needs against the printer and of the fil
 source: `delivery.nozzle_mismatch`, `delivery.filament_source_gone`,
 `delivery.filament_source_empty`, `delivery.filament_source_unnamable` and
 `delivery.filament_source_empty_at_start`; the sentences of those a page meets, and when each
-is met, are in [the page's contract](wizard-front-server.md#the-printers-status-and-the-send-request).
+is met, are in [the page's contract](wizard-front-server.md#get-apiprinter--the-printers-status).
 Among them too, the four codes of a connection change, each answered to
 `POST /api/printer/connection-change`
 ([the page's contract](wizard-front-server.md#a-printer-that-cannot-be-connected-to)):
@@ -328,6 +334,12 @@ itself, by these codes, so each is never renamed once released
   slice."; rewording them, and a check that refuses the word, wait in
   [the backlog](../docs/plans/penguin-slicer-plan.md#plate-in-the-users-words). A new
   sentence does not say it.
+- **"Onshape group", never "group" alone.** The users who share a configuration and a printer
+  are an Onshape group in every sentence a user reads ("No printer is paired with this
+  Onshape group yet.").
+- **A name stands as it is, never in quotation marks.** A printer's, a printer connector's or
+  a part's name is written plainly ("Unpair Shop H2S in the printer details first"), with no
+  straight or typographic quotation marks around it or any other words.
 - **A first meeting with a term explains it.** A sentence a user may read before ever
   setting up a printer connector says what one is, or sits beside a link that does ("How to
   pair a printer").
@@ -383,10 +395,14 @@ itself, by these codes, so each is never renamed once released
   "PenguinSlicer's printer program", or the computer placed by its distance from the
   printer, as the rule above lists the words), when any
   example's `message`, `remedy` or hint holds a retired phrase (the script's
-  `RETIRED_PHRASES`: "the computer the printer connector runs on", asking an administrator)
-  or a contraction, and when the code that writes a user's sentences (the script's
-  `SENTENCE_SOURCES`) holds a retired phrase. Contractions are checked in the examples only,
-  since Orca's and the printers' own words, quoted in the code, hold them.
+  `RETIRED_PHRASES`: "the computer the printer connector runs on", asking an administrator,
+  "the PenguinSlicer team"), a contraction, "group" or "groups" not right after "Onshape ",
+  or words in quotation marks, and when the code that writes a user's sentences (the
+  script's `SENTENCE_SOURCES`) holds a retired phrase, or a string literal there that is not
+  a name says "group" alone, but for the exceptions the script's `GROUP_ALLOWED` names, each
+  with its reason (a detail, a log line, a header's name). Contractions and quotation marks
+  are checked in the examples only, since Orca's and the printers' own words, quoted in the
+  code, hold them.
   Printer delivery's fast suite runs the script's check over the repository's examples,
   and over a copy with one such word planted; the front server's runs its `--self-test`,
   which plants each retired phrase and a contraction and checks that each is refused.

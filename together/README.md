@@ -18,24 +18,27 @@ make -C together test TESTS=tests/test_browser_printer.py   # part of the suite,
 make -C together connector-dependencies   # the wheels of the connector's pinned dependencies again, after a pin changed (install runs it)
 ```
 
-The eleven tests took 21 to 23 s by pytest's own figure on an aarch64 Linux machine of 8
-processors (Fri 2026-12-04, three runs in a row; 22.1 s on Sat 2026-12-05, the print test
-then also waiting for its file's removal from the simulated printer), its slowest tests the browser's two printer
-walks, about 4 s and 3.5 s, then the connector's story, about 2.5 s, and the test of
-`connector.py` with `uv`, about 2.2 s with its front server's two starts. With the intervals of the run before (a second's printer step, a fifth of a
-second's holds and polls) it took 43.5 s, the slowest tests 13.7, 12.0 and 6.9 s; the suite of
-96 tests before that took about 1,060 s.
+The fifteen tests took 35.15 s by pytest's own figure on a quiet aarch64 Linux machine of 8
+processors (Thu 2026-12-17, after stage 1 of
+[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#1j-joins)),
+no test over its target of 10 s and the slowest 4.81 s; the guard's run before it, `10 passed`.
+The walks with the real Orca, `make -C together test-orca`, took 13.48 s for their four tests
+that day. Earlier figures, for comparison: the eleven tests of Fri 2026-12-04 took 21 to 23 s,
+the slowest the browser's two printer walks, about 4 s and 3.5 s; with the intervals of the run
+before them (a second's printer step, a fifth of a second's holds and polls) the suite took
+43.5 s, the slowest tests 13.7, 12.0 and 6.9 s; the suite of 96 tests before that took about
+1,060 s.
 
 ## What the run holds
 
 | Test | What only real processes show |
 |---|---|
-| `test_walk.py`, upload to download over HTTP | the front server's whole HTTP interface to the slice service agrees, once |
+| `test_walk.py`, upload to download over HTTP | the front server's whole HTTP interface to the slice service agrees, once, on the routes the page reads since stage 1: the table of settings in format 2 (`format=2`), the configuration with `shape=new` (the built-in default merged, `revision` null) and the catalog's entries for it, asked with no Onshape group as the page asks them. It works G-Flex PETG · Standard out as the page does (`joined/plates.py`, `entries_request` and `resolved_profile`: Generic PETG's filament profile for the H2S's 0.6 mm High Flow nozzle, the Orca print settings the row of layers names, G-Flex's filament changes written for the flow) and slices it: the sliced file's summary names `filament_id` PMPE20 with the filament profile "Generic PETG", so the changes reached the slice service's own filament profile, and the front server's `slice_submitted` line names G-Flex PETG, Standard, `dgflex` and `dgflexstd` from the merged configuration |
 | `test_restarts.py`, a slice cut off by a crash | a slice service killed mid-slice; the page submits again and slices |
 | `test_restarts.py`, a stop drains | a slice service stopped as a deploy stops it ends the waiting slice, refuses new ones and finishes the running one before it exits |
 | `test_restarts.py`, collected at start | a slice that ended while the front server was down is collected by the next one, its end time crossing the seam in a form the front server takes |
 | `test_log.py`, the last lines at a stop | a stopping slice service exits only once the front server has gathered its last lines, each once |
-| `test_browser_walk.py` | the wizard's build in Chromium over the real servers: parts, layout, slice, the layer preview of the stand-in's file, Download's bytes, and the page's report in the log |
+| `test_browser_walk.py` | the wizard's build in Chromium over the real servers: parts, layout, slice, the layer preview of the stand-in's file, Download's bytes, and the page's report in the log. Since stage 1 it also holds what the page read through the real front server: the table of settings in format 2, with the Orca print settings' values from the catalog's entries passed through from the real slice service (format 2 holds none of its own), and the built-in default's three filaments by their ids |
 | `test_browser_sign_in.py` | an open page following a slice signs in again by the trip when the front server restarts with a new cookie key, and comes back to the same slice job |
 | `test_browser_onshape_sign_in.py` (phase 3) | with the development identity off and the sign-in sent to a stand-in for Onshape on loopback (`joined/onshape.py`, standard library only): Chromium follows the real redirects across two origins, keeps the trip's own cookie by its real path and attributes, and the page opens signed in as the Onshape user; the page's Sign out lands on the signed-out page with nothing sent to Onshape; a refused trip ends on the front server's failed sign-in page, not the wizard's. It found the page's trip, started by a request answered not signed in while signing out, cutting the leaving short and signing the user straight back in (fixed in the wizard, Sat 2026-12-05) |
 | `test_browser_onshape_panel.py` (phase 4) | the page in Onshape's panel: the wizard's build in Chromium inside the fake Onshape's page (`onshape/fake/`, served on another port: another origin, the same site), over the real front server signing in and calling Onshape's interface through the stand-in (`joined/onshape.py`, which also answers a pick's calls from the files of `contracts/examples/onshape-interface/`). The front server's Connect page runs the real small script; a real second window makes the trip and its last page tells a real opener; the page loads again as the wizard; a real message crosses from the fake Onshape's page into the frame and back; a click becomes a part on the Parts step with its name and units; then the front server's log folder holds the panel's story, read by the story command, with no token, code, cookie or secret in any line. Its first run found the stand-in's units: the example spacer is in millimetres, and read as inches it was refused as too large |
@@ -102,7 +105,7 @@ once found, is held by the front server's fast suite with the real signal and no
 
 **A target for each test, reported, never failed.** No test passes or fails by how long it
 took: on a busy machine every test is slower, and failing one for it would be a false failure.
-A test that takes longer than `TEST_TARGET_S` (10 s, over twice the slowest test's 4 s, in
+A test that takes longer than `TEST_TARGET_S` (10 s, over twice the slowest test's 4.81 s, in
 `tests/conftest.py`), its own servers' start-ups included, still passes, and the run names it
 in one line at the end as a finding, not a failure. Confirm a finding on a quiet machine, with
 `make -C together test` and nothing else running; if the test is over the target there too, it
@@ -138,7 +141,13 @@ wizard's built page, never by importing their code.
   (`wizard/dist/`) for the browser tests and the shared front server.
 - **The page** (`joined/page.py`) drives the front server's routes over HTTP as the wizard
   does: the trip that signs in, the current group, the page's version and the wizard's mark
-  on each request, and the progress stream read as the browser reads it.
+  on each request, and the progress stream read as the browser reads it. It reads the
+  configuration both ways: with `shape=new`, the table in format 2 and the catalog's entries,
+  as the page of stage 1 reads them (`test_walk.py`), and in format 1, as a page of before
+  reads it, for the tests whose point is elsewhere (the restarts, the log, the connector's
+  story) and for the walk over HTTP with the real Orca, which slices the format 1
+  configuration's first profile. The deploy command's walk reads the configuration in format 1
+  with its own code.
 - **The wizard** (`joined/browser.py`) is the real one, in Chromium through Playwright for
   Python, headless, drawing in software. A test acts as a user does and reads the wizard's
   state only to know when a step has settled.

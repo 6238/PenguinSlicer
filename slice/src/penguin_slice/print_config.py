@@ -2,22 +2,22 @@
 overrides written over the process profile.
 
 A plate configuration names its printer, filament and process by Orca's own profile names
-(profiles/catalog/index.json lists them). A plate configuration with no printer prints with the
-default set in profiles/. A printer name the catalog does not know fails closed: no
-fallback. A filament or process the catalog does not know, or that does not fit the
-printer, is refused. Its overrides are checked against the table of settings
+(catalog.py holds the catalog), and the printer type and nozzle by `printer` and its
+`nozzle_flow`. A plate configuration with no printer prints with the default set in
+profiles/. A printer type and nozzle the catalog does not hold fails closed: no fallback. A
+filament or process the catalog does not know, or that does not fit the printer type and
+nozzle, is refused. Its overrides are checked against the table of settings
 (settings_table.validate_overrides) and replace values of the process profile only.
 """
-import functools
 import json
 import math
 from pathlib import Path
 
+from .catalog import CATALOG_DIR, Catalog, load_catalog  # noqa: F401 - the catalog, as the service reads it
 from .settings_table import OverrideError, per_variant, validate_overrides  # noqa: F401 - the plate's checks
 from .slicer import DEFAULT_PROFILES, PROFILE_DIR, SliceProfiles
 
 PKG = Path(__file__).resolve().parent      # the penguin_slice package directory
-CATALOG_DIR = PKG / 'profiles' / 'catalog'
 
 UNKNOWN_PRINTER_MESSAGE = "The printer '{name}' is not one the slicer knows."
 CHOOSE_PROFILES_MESSAGE = "This plate's filament or print settings cannot be used with this printer."
@@ -33,47 +33,6 @@ def _shown(value, quoted=True):
     except RecursionError:
         return "a value nested too deeply"
     return text if len(text) <= SHOWN_CHARS else text[:SHOWN_CHARS] + "..."
-
-
-# Catalog kind -> index.json list name.
-_LISTS = {'printer': 'printers', 'filament': 'filaments', 'process': 'processes'}
-
-
-class Catalog:
-    """profiles/catalog/index.json, by kind and name."""
-
-    def __init__(self, directory, index):
-        self.directory = Path(directory)
-        self.orca_version = index.get('orca_version')
-        self._entries = {kind: {e['name']: e for e in index.get(list_name, [])}
-                         for kind, list_name in _LISTS.items()}
-
-    @classmethod
-    def load(cls, directory=CATALOG_DIR):
-        with open(Path(directory) / 'index.json', encoding='utf-8') as fh:
-            return cls(directory, json.load(fh))
-
-    def printer_names(self):
-        return list(self._entries['printer'])
-
-    def filament_names(self):
-        return list(self._entries['filament'])
-
-    def has_printer(self, name):
-        return isinstance(name, str) and name in self._entries['printer']
-
-    def profile_path(self, kind, name):
-        return self.directory / self._entries[kind][name]['file']
-
-    def compatible(self, kind, name, printer):
-        entry = self._entries[kind].get(name) if isinstance(name, str) else None
-        return entry is not None and printer in entry.get('compatible_printers', [])
-
-
-@functools.lru_cache(maxsize=1)
-def load_catalog():
-    """The catalog, read once per process: it is committed and changes only with a release."""
-    return Catalog.load()
 
 
 class ProfileError(ValueError):
@@ -102,22 +61,33 @@ def default_names():
     return tuple(_profile_name(PROFILE_DIR / f'{kind}.json') for kind in ('printer', 'filament', 'process'))
 
 
-def choose_profiles(printer, filament, process, catalog=None):
+def choose_profiles(printer, filament, process, catalog=None, nozzle_flow=None):
     """The three files for a slice. `printer` None is the default set, whose filament and
-    process may be left out (None) or named. Raises ProfileError otherwise."""
-    not_offered = f"filament {_shown(filament)} or process {_shown(process)} is not offered"
+    process may be left out (None) or named. Otherwise (`printer`, `nozzle_flow`) is a printer
+    type and nozzle of the catalog, `nozzle_flow` None meaning High Flow, but standard for a
+    0.2 mm nozzle; the filament and process must fit it. Raises ProfileError otherwise."""
     if printer is None:
+        not_offered = f"filament {_shown(filament)} or process {_shown(process)} is not offered"
         _printer, default_filament, default_process = default_names()
         if filament not in (None, default_filament) or process not in (None, default_process):
             raise ProfileError(CHOOSE_PROFILES_MESSAGE, not_offered + " with the default set")
         return DEFAULT_PROFILES
     catalog = catalog or load_catalog()
+    unknown = UNKNOWN_PRINTER_MESSAGE.format(name=_shown(printer, quoted=False))
     if not catalog.has_printer(printer):
-        raise ProfileError(UNKNOWN_PRINTER_MESSAGE.format(name=_shown(printer, quoted=False)), f"printer {_shown(printer)} is not in the catalog",
+        raise ProfileError(unknown, f"printer {_shown(printer)} is not in the catalog",
                            error_code="slice.unknown_printer")
-    if not (catalog.compatible('filament', filament, printer) and catalog.compatible('process', process, printer)):
-        raise ProfileError(CHOOSE_PROFILES_MESSAGE, f"{not_offered} for printer {_shown(printer)}")
-    return SliceProfiles(catalog.profile_path('printer', printer), catalog.profile_path('filament', filament),
+    flow = nozzle_flow or catalog.default_flow(printer)
+    if not catalog.has_pair(printer, flow):
+        raise ProfileError(unknown, f"printer {_shown(printer)} with nozzle_flow {flow!r} is not in the catalog",
+                           error_code="slice.unknown_printer")
+    unfit = [f"{kind} {_shown(name)}" for kind, name, held in (
+        ("filament", filament, catalog.has_filament(filament)), ("process", process, catalog.has_process(process)))
+        if not (held and catalog.fits(name, printer, flow))]
+    if unfit:
+        raise ProfileError(CHOOSE_PROFILES_MESSAGE, f"{' and '.join(unfit)} not offered for printer "
+                                                    f"{_shown(printer)} with nozzle_flow {flow!r}")
+    return SliceProfiles(catalog.profile_path('printer', printer, flow), catalog.profile_path('filament', filament),
                          catalog.profile_path('process', process))
 
 
@@ -184,30 +154,38 @@ def _profile_id(value):
 
 def filament_profile_names(directory=CATALOG_DIR):
     """Each filament profile id of the catalog (Orca's `filament_id`, the id a printer reports
-    for a spool) with its profile's short name, sorted by id. Raises ValueError when one id
-    has two names."""
+    for a spool) with its profile's short name, sorted by id, from the catalog's files of its
+    catalog filaments (each a shared part and each profile's own settings). Raises ValueError
+    when one id has two names."""
     names = {}
     for path in sorted((Path(directory) / 'filament').glob('*.json')):
-        profile = _profile(path)
-        key, name = _profile_id(profile.get('filament_id')), short_profile_name(profile.get('name'))
-        if key is None or name is None:
-            continue
-        if names.setdefault(key, name) != name:
-            raise ValueError(f'filament id {key} names both {names[key]!r} and {name!r}')
+        data = _profile(path)
+        for profile in data.get('profiles', {}).values():
+            profile = {**data.get('shared', {}), **profile.get('settings', {})}
+            key, name = _profile_id(profile.get('filament_id')), short_profile_name(profile.get('name'))
+            if key is None or name is None:
+                continue
+            if names.setdefault(key, name) != name:
+                raise ValueError(f'filament id {key} names both {names[key]!r} and {name!r}')
     return dict(sorted(names.items()))
+
+
+def _text(value):
+    return value if isinstance(value, str) and value.strip() else None
 
 
 def plate_needs(profiles):
     """What the plate needs of the printer, for the sliced file's summary: the filament
-    profile's material, id and short name, and the printer profile's nozzle diameter and
-    flow, each as the profile's own value gives it. Each is None when missing or unreadable,
-    never a failure: the sliced file is still good."""
+    profile's material, id and short name, and the printer profile's nozzle diameter, flow
+    and printer type (Orca's `printer_model`), each as the profile's own value gives it. Each
+    is None when missing or unreadable, never a failure: the sliced file is still good."""
     material = _first(profiles.filament, 'filament_type')
     flow = _first(profiles.printer, 'nozzle_volume_type')
     filament = _profile(profiles.filament)
     return {'material': material if isinstance(material, str) and material else None,
             'nozzle_diameter_mm': _diameter(_first(profiles.printer, 'nozzle_diameter')),
             'nozzle_flow': NOZZLE_FLOWS.get(flow) if isinstance(flow, str) else None,
+            'printer_model': _text(_profile(profiles.printer).get('printer_model')),
             'filament_id': _profile_id(filament.get('filament_id')),
             'filament_profile': short_profile_name(filament.get('name'))}
 

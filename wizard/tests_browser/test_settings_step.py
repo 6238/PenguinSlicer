@@ -11,23 +11,20 @@ from pathlib import Path
 
 import pytest
 
-from tests_browser.fake_front_server import example
+from tests_browser.fake_front_server import example, new_answer, settings_table_2
 from tests_browser.test_panel import no_sideways_scroll
 
 REAL_TABLE = Path(__file__).resolve().parents[2] / "slice" / "src" / "penguin_slice" / "settings" / "table.json"
 HAND = example("configuration-hand-written.json")
 
 
-def configuration(body=HAND, name="6238 (Popcorn Penguins)"):
-    return (200, {"configuration": body, "source": "group", "name": name, "revision": "r1"})
-
-
 @pytest.fixture
 def settings_page(front_server, wizard):
     """The page opened at a width on the Settings step, with the hand-written configuration unless
-    another is given, and the contract's example table unless another is given."""
+    another is given (as the configuration's new form answers it, fake_front_server.new_answer),
+    and the fake's table unless another is given."""
     def open_at(width=320, config=HAND, table=None):
-        front_server.script("GET", "/api/configuration", configuration(config), configuration(config), configuration(config))
+        front_server.configuration_new = new_answer(config)
         if table is not None:
             front_server.script("GET", "/api/settings-table", (200, table), (200, table), (200, table))
         w = wizard(width)
@@ -55,15 +52,16 @@ def width(w, px):
 
 # ---- the Filament and Profile menus
 
-def test_the_filament_menu_shows_the_chosen_filaments_colour_and_the_profiles_their_purposes(settings_page):
+def test_the_filament_menu_lists_the_filaments_by_name_with_no_colour_and_the_profiles_their_purposes(settings_page):
+    # the configuration's new form holds no colour, so no swatch is drawn
     w = settings_page()
     page = w.page
     assert page.locator("#p-filament option").all_inner_texts() == ["Black PETG", "Orange PETG", "PETG-CF"]
-    assert page.locator(".filament-swatch").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(32, 32, 32)"
+    assert page.locator(".filament-swatch").is_hidden()
     assert page.locator("#p-profile option").all_inner_texts() == ["Structural", "Draft"]
     assert page.locator("#p-profile option").first.get_attribute("title") == "For strong brackets and plates"
     page.select_option("#p-filament", "Orange PETG")
-    assert page.locator(".filament-swatch").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(232, 116, 42)"
+    assert page.locator(".filament-swatch").is_hidden()
     assert w.problems == []
 
 
@@ -214,10 +212,16 @@ NOT_OFFERED = {"sparse_infill_rotate_template", "solid_infill_rotate_template", 
 
 
 def real_table():
-    """The slice service's real table, as it is once the four text settings are not offered."""
-    table = json.loads(REAL_TABLE.read_text(encoding="utf-8"))
-    table["settings"] = [s for s in table["settings"] if s["name"] not in NOT_OFFERED]
-    return table
+    """The slice service's real table as it serves it in format 2 (the stored table's settings and
+    filament settings without Orca's default, with the catalog's printers; here the fake's), as it
+    is once the four text settings are not offered."""
+    stored = json.loads(REAL_TABLE.read_text(encoding="utf-8"))
+
+    def served(entries):
+        return [{k: v for k, v in entry.items() if k != "default"} for entry in entries
+                if entry["name"] not in NOT_OFFERED]
+    return dict(settings_table_2(), orca_version=stored["orca_version"], settings=served(stored["settings"]),
+                filament_settings=served(stored["filament_settings"]))
 
 
 def test_advanced_settings_draw_every_setting_of_the_real_table_334_and_none_of_the_four_not_offered(settings_page):

@@ -14,16 +14,22 @@ This script checks, with nothing but the standard library:
 2. every error report among the contract's examples (any JSON object holding `code`,
    `message` and `remedy`, at any depth, in contracts/examples/) whose code is of the
    service's kind carries exactly the service's words, and every other one holds none of
-   the words below, which are the unambiguous words of "What a user never reads";
+   the words below, which are the unambiguous words of "What a user never reads"; an example
+   under contracts/examples/to-be-built/ takes its code's kind from the subsection headed "To
+   be built" of "Every code and its kind" where it has a row there, every other example and
+   table only from the rows as built;
 3. no such error report's message or remedy holds a word of before the connector's rename
    (NOT_THE_CONNECTORS_WORDS below), nor places the printer connector's computer by its
    distance from the printer ("beside", "next to", "near", "close to", "by" or "at" the
    printer or printers);
 4. no printer's fault among the examples whose PenguinSlicer `hint` holds a word of 2 or 3;
 5. no such message, remedy or hint holds a retired phrase (RETIRED_PHRASES: "the computer
-   the printer connector runs on", asking an, your or the administrator) or a contraction ("can't",
-   "isn't", "it's"), and no Python or JavaScript file of the code that writes a user's
-   sentences (SENTENCE_SOURCES) holds a retired phrase;
+   the printer connector runs on", asking an, your or the administrator, "the PenguinSlicer
+   team"), a contraction ("can't", "isn't", "it's"), "group" or "groups" not right after
+   "Onshape " (GROUP_RE) or words in quotation marks (QUOTED_RE), and no Python or JavaScript
+   file of the code that writes a user's sentences (SENTENCE_SOURCES) holds a retired phrase
+   or a string literal, not a name (NAME_RE), that says "group" alone, but for the exceptions
+   GROUP_ALLOWED names with their reasons;
 6. every code of the slice service's table (slice/src/penguin_slice/errors.py: CODES, with
    SERVICE_CODES its codes of the service's kind) and of the wizard's (SERVICE_CODES in
    wizard/src/slicing.js, the codes whose sentences are the service's words) has the kind
@@ -37,6 +43,7 @@ This script checks, with nothing but the standard library:
 
 It prints each fault and exits 1 when there is any, 0 and "ok" otherwise.
 """
+import functools
 import json
 import re
 import sys
@@ -81,14 +88,17 @@ NOT_THE_CONNECTORS_WORDS_RE = re.compile(
     r"\b(?:" + "|".join(NOT_THE_CONNECTORS_WORDS) + r")\b", re.IGNORECASE)
 
 # Phrases retired from every sentence a user reads (error-report.md, "Rules"): the
-# computer's old name, and asking an administrator, who is every user of a group. Each is
-# a list of words, matched case ignored across spaces, line breaks and the joins of a string
-# split over lines in Python or JavaScript ('... the printer ' '"connector ...').
+# computer's old name, asking an administrator, who is every user of an Onshape group, and
+# "the PenguinSlicer team" of the service's words of before (they name PenguinSlicer
+# developers). Each is a list of words, matched case ignored across spaces, line breaks and
+# the joins of a string split over lines in Python or JavaScript ('... the printer '
+# '"connector ...').
 RETIRED_PHRASES = [
     "the computer the printer connector runs on",
     "ask an administrator",
     "ask your administrator",
     "ask the administrator",
+    "the PenguinSlicer team",
 ]
 # The joins between two words of a phrase: space, or the end of one string and the start of the
 # next, which may carry Python's prefix (`'Ask an ' f'administrator'`): the prefix only where a
@@ -114,6 +124,95 @@ SENTENCE_SOURCES = [
     "delivery/relay/penguin_delivery_relay", "delivery/connector/penguin_delivery_connector",
 ]
 
+# "Onshape group", never "group" alone, in every sentence a user reads (error-report.md,
+# "Rules"): the word "group" or "groups", any case, not right after "Onshape ".
+GROUP_RE = re.compile(r"(?<!Onshape\s)\bgroups?\b", re.IGNORECASE)
+
+# A name in quotation marks, in a message, remedy or hint (error-report.md, "Rules"): a sentence
+# names a printer, a printer connector or a part as it is, never in quotation marks. Straight
+# double quotes and typographic double or single quotes; a straight single quote is an
+# apostrophe too often to be read as one.
+QUOTED_RE = re.compile(r'"[^"\n]+"|“[^”\n]+”|‘[^’\n]+’')
+
+# A string literal of the sentence modules that is a name, not a sentence: lower case letters,
+# figures and the marks of keys, codes, events, paths and CSS classes, with no space
+# ('group', 'front.group_not_allowed', '/api/groups', 'group-details'). The "group" rule
+# reads every other literal.
+NAME_RE = re.compile(r"[a-z0-9_.\-/:#?=&{}*]*")
+
+# The string literals of the sentence modules that say "group" alone and are not a sentence a
+# user reads: (file, pattern searched in the literal, the reason). Each entry is one file and
+# one phrase; nothing else in that file is let through.
+_DETAIL = "an error report's detail, which only the log reads"
+_LOG = "a log line's field, which only the log reads"
+_OPERATOR = "a command's output for whoever runs PenguinSlicer, not a user"
+_HEADER = "the name of the HTTP header that carries the Onshape group's id"
+_GROUP_NAME = "the name of a made-up Onshape group, shown as a group's own name is"
+GROUP_ALLOWED = [
+    ("wizard/src/api.js", r"^X-PenguinSlicer-Group$", _HEADER),
+    ("wizard/src/configuration.js", r"^groups is not a list of at least one group$",
+     "why GET /api/me's answer cannot be read: the detail of wizard.bad_answer"),
+    ("wizard/src/configuration.js", r"^groups\[\{\}\] has no string id and name$",
+     "why GET /api/me's answer cannot be read: the detail of wizard.bad_answer"),
+    ("wizard/src/signing-in.js", r"#group-pop:not\(\[hidden\]\)",
+     "a CSS selector naming the element #group-pop"),
+    ("front/src/penguin_front/groups_again.py", r"^GET /api/me: reading the groups again: ",
+     _DETAIL),
+    ("front/src/penguin_front/identity.py", r"^Development Group$",
+     _GROUP_NAME + " (the development identity's)"),
+    ("front/src/penguin_front/identity.py", r"^X-PenguinSlicer-Group$", _HEADER),
+    ("front/src/penguin_front/identity.py", r"^the query names more than one group$",
+     "the `why` of a `refused` line: " + _LOG),
+    ("front/src/penguin_front/identity.py", r"^the header and the query name different groups$",
+     "the `why` of a `refused` line: " + _LOG),
+    ("front/src/penguin_front/identity.py", r"^no group named$",
+     "the `why` of a `refused` line: " + _LOG),
+    ("front/src/penguin_front/identity.py", r"^a group the cookie does not list$",
+     "the `why` of a `refused` line: " + _LOG),
+    ("front/src/penguin_front/log_reading.py", r"^No user or group did anything in this time\.$",
+     _OPERATOR + " (the log's report)"),
+    ("front/src/penguin_front/log_reading.py", r"^\{\}  \{\} users, \{\} groups$",
+     _OPERATOR + " (the log's report)"),
+    ("front/src/penguin_front/log_reading.py", r"^    groups: \{\}$",
+     _OPERATOR + " (the log's report)"),
+    ("front/src/penguin_front/log_reading.py", r"^\(no group\)$",
+     _OPERATOR + " (the log's report)"),
+    ("front/src/penguin_front/printer.py", r"^no delivery job \{\} in group \{\}$", _DETAIL),
+    ("front/src/penguin_front/printer.py",
+     r"^no sliced file of slice \{\} for this user in group \{\}$", _DETAIL),
+    ("front/src/penguin_front/printer.py",
+     r"^a slice job of this user submitted under another group$", _DETAIL),
+    ("front/src/penguin_front/renewing.py", r"^  group \{\}  connector \{\}  printer \{\}$",
+     _OPERATOR + " (previous-key-connectors)"),
+    ("front/src/penguin_front/walk_identity.py", r"^The deploy walk's own group \(made up\)$",
+     _GROUP_NAME + " (the deploy walk's)"),
+    ("slice/src/penguin_slice/slicer.py",
+     r"^a user whose group \(gid \{\}\) the slice service is not a member of$",
+     "a Unix group of the slice container's users, in the slice service's start check"),
+    ("delivery/relay/penguin_delivery_relay/service.py",
+     r"^the first round reads every group's records; the next tries again$",
+     "the `why` of a `records_unread` line: " + _LOG),
+    ("delivery/relay/penguin_delivery_relay/service.py",
+     r"^printer \{\} is not the id of group \{\}'s paired printer$", _DETAIL),
+    ("delivery/relay/penguin_delivery_relay/service.py", r"^; the group has none$", _DETAIL),
+    ("delivery/relay/penguin_delivery_relay/service.py",
+     r"^print stop of \{\} asked in group \{\}; \{\}$", _DETAIL),
+    ("delivery/relay/penguin_delivery_relay/service.py",
+     r"^its connector was paired with another group$",
+     "the `why` of a `pairing_ended` line: " + _LOG),
+    ("delivery/relay/penguin_delivery_relay/service.py",
+     r"^connector \{\} is paired with another group, whose delivery job \{\} has not ended$",
+     _DETAIL),
+    ("delivery/relay/penguin_delivery_relay/service.py",
+     r"^group \{\} has a paired-printer record naming connector \{\}$", _DETAIL),
+    ("delivery/relay/penguin_delivery_relay/service.py",
+     r"^delivery job \{\} of group \{\} has not ended \(stage \{\}\)$", _DETAIL),
+    ("delivery/relay/penguin_delivery_relay/service.py",
+     r"^group \{\} has no paired-printer record$", _DETAIL),
+    ("delivery/relay/penguin_delivery_relay/service.py",
+     r"^delivery job \{\} of this group has not ended$", _DETAIL),
+]
+
 CODE_RE = re.compile(r"`((?:slice|front|delivery|wizard|onshape)\.[a-z_]+)`")
 
 
@@ -126,10 +225,16 @@ def section(text, heading):
     return rest[: stop.start()] if stop else rest
 
 
-def kinds(text):
-    """Code -> 'service' or 'user', from the tables of "Every code and its kind"."""
-    found = {}
+def kinds(text, to_be_built=False):
+    """Code -> 'service' or 'user', from the tables of "Every code and its kind". The rows of
+    its subsections headed "To be built" are kinds not yet built: read only with
+    `to_be_built`, for the examples under contracts/examples/to-be-built/, where they stand
+    over the as-built rows (a code whose kind a build changes)."""
+    found, later, inside = {}, {}, False
     for line in section(text, "## Every code and its kind").splitlines():
+        if line.startswith("### "):
+            inside = line.startswith("### To be built")
+            continue
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) < 2 or not CODE_RE.search(cells[0]):
             continue
@@ -141,8 +246,8 @@ def kinds(text):
         else:
             continue
         for code in CODE_RE.findall(cells[0]):
-            found[code] = value
-    return found
+            (later if inside else found)[code] = value
+    return {**found, **later} if to_be_built else found
 
 
 def service_words(text):
@@ -169,6 +274,7 @@ def check(root):
     faults = []
     text = (root / "contracts" / "error-report.md").read_text()
     kind_of = kinds(text)
+    kind_to_be_built = kinds(text, to_be_built=True)
     words = service_words(text)
     if set(words) != {"message", "remedy"}:
         faults.append("error-report.md: the service's words table lacks message or remedy")
@@ -181,14 +287,15 @@ def check(root):
 
     examples = root / "contracts" / "examples"
     for path in sorted(examples.rglob("*.json")):
-        try:
-            document = json.loads(path.read_text())
-        except ValueError:
+        found = _example(path.read_text())
+        if found is None:
             continue
-        for report in reports(document):
+        found_reports, found_printer_faults = found
+        kind_here = kind_to_be_built if (examples / "to-be-built") in path.parents else kind_of
+        for report in found_reports:
             code = report["code"]
             where = f"{path.relative_to(root)} ({code})"
-            kind = _kind(kind_of, code)
+            kind = _kind(kind_here, code)
             if kind is None:
                 faults.append(f"{where}: the code has no kind in error-report.md")
                 continue
@@ -207,21 +314,35 @@ def check(root):
                     faults.append(f"{where}: {field} holds the old words {hit.group(0)!r}: "
                                   f"{report[field]!r}")
                 for pattern, what in ((RETIRED_PHRASES_RE, "the retired phrase"),
-                                      (CONTRACTION_RE, "the contraction")):
+                                      (CONTRACTION_RE, "the contraction"),
+                                      (GROUP_RE, "(not \"Onshape group\") the word"),
+                                      (QUOTED_RE, "a name in quotation marks")):
                     hit = pattern.search(report[field])
                     if hit:
                         faults.append(f"{where}: {field} holds {what} {hit.group(0)!r}: "
                                       f"{report[field]!r}")
-        for fault in printer_faults(document):
+        for fault in found_printer_faults:
             where = f"{path.relative_to(root)} (the hint of {fault['code']})"
             for pattern in (NEVER_READ_RE, NOT_THE_CONNECTORS_WORDS_RE, RETIRED_PHRASES_RE,
-                            CONTRACTION_RE):
+                            CONTRACTION_RE, GROUP_RE, QUOTED_RE):
                 hit = pattern.search(fault["hint"])
                 if hit:
                     faults.append(f"{where}: holds {hit.group(0)!r}: {fault['hint']!r}")
     faults.extend(retired_in_sources(root))
+    faults.extend(group_in_sources(root))
     faults.extend(kind_tables(root, kind_of))
     return faults
+
+
+@functools.lru_cache(maxsize=None)
+def _example(text):
+    """An example's error reports and printer faults, or None when it is not JSON; read once a
+    process for each text, as _literals. Only read, never changed."""
+    try:
+        document = json.loads(text)
+    except ValueError:
+        return None
+    return tuple(reports(document)), tuple(printer_faults(document))
 
 
 def _kind(kind_of, code):
@@ -299,12 +420,205 @@ def retired_in_sources(root):
         for path in sorted(base.rglob("*")):
             if path.suffix not in (".py", ".js") or not path.is_file():
                 continue
-            text = path.read_text(encoding="utf-8")
-            for hit in RETIRED_PHRASES_RE.finditer(text):
-                line = text.count("\n", 0, hit.start()) + 1
+            for line, phrase in _retired_hits(path.read_text(encoding="utf-8")):
                 faults.append(f"{path.relative_to(root)}:{line}: holds the retired phrase "
-                              f"{' '.join(hit.group(0).split())!r}")
+                              f"{phrase!r}")
     return faults
+
+
+@functools.lru_cache(maxsize=None)
+def _retired_hits(text):
+    """(line, phrase) of each retired phrase in a source file's text, read once a process for
+    each text, as _literals."""
+    return tuple((text.count("\n", 0, hit.start()) + 1, " ".join(hit.group(0).split()))
+                 for hit in RETIRED_PHRASES_RE.finditer(text))
+
+
+def group_in_sources(root):
+    """Each string literal of the code that writes a user's sentences saying "group" alone,
+    but a name (NAME_RE) and the exceptions of GROUP_ALLOWED."""
+    faults = []
+    for folder in SENTENCE_SOURCES:
+        base = root / folder
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*")):
+            if path.suffix not in (".py", ".js") or not path.is_file():
+                continue
+            where = path.relative_to(root).as_posix()
+            for line, literal in _literals(path.suffix, path.read_text(encoding="utf-8")):
+                if NAME_RE.fullmatch(literal) or not GROUP_RE.search(literal):
+                    continue
+                if any(file == where and re.search(pattern, literal)
+                       for file, pattern, _reason in GROUP_ALLOWED):
+                    continue
+                faults.append(f"{where}:{line}: says \"group\" alone (say \"Onshape group\"): "
+                              f"{literal[:100]!r}")
+    return faults
+
+
+@functools.lru_cache(maxsize=None)
+def _literals(suffix, text):
+    """The string literals of a source file's text, read once a process for each suffix and
+    text: the self-test checks one copy of the tree for each planted fault, and every file but
+    the planted one is the same each time."""
+    return tuple(_py_literals(text) if suffix == ".py" else _js_literals(text))
+
+
+_JS_WORD_RE = re.compile(r"[A-Za-z_$][\w$]*")
+_JS_PLUS_RE = re.compile(r"\s*\+\s*")
+
+
+def _py_literals(text):
+    """(line, text) of each string literal of a Python module but its docstrings: an f-string
+    with each of its fields as "{}", strings joined by + as one."""
+    import ast
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return []
+    found = []
+
+    def joined(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return node.value
+        if isinstance(node, ast.JoinedStr):
+            return "".join(part.value if isinstance(part, ast.Constant) else "{}"
+                           for part in node.values)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            left, right = joined(node.left), joined(node.right)
+            if left is not None and right is not None:
+                return left + right
+        return None
+
+    def visit(node):
+        body = getattr(node, "body", None)
+        skip = None
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) \
+                and body and isinstance(body[0], ast.Expr):
+            skip = body[0]
+        for child in ast.iter_child_nodes(node):
+            if child is skip:
+                continue
+            literal = joined(child)
+            if literal is not None:
+                found.append((child.lineno, literal))
+                if isinstance(child, ast.JoinedStr):
+                    for part in child.values:
+                        if isinstance(part, ast.FormattedValue):
+                            visit(part)
+                continue
+            visit(child)
+
+    visit(tree)
+    return found
+
+
+def _js_literals(text):
+    """(line, text) of each string literal of a JavaScript module: a template literal with each
+    `${...}` as "{}" (the literals inside it read too), strings joined by + as one. Comments and
+    regular expression literals are passed over."""
+    found = []
+    pieces = []          # (start, end, line, text) of each top-level literal, for the joins
+
+    def line_at(index):
+        return text.count("\n", 0, index) + 1
+
+    def quoted(i, quote):
+        out, i = [], i + 1
+        while i < len(text) and text[i] != quote:
+            if text[i] == "\\":
+                out.append(text[i + 1:i + 2])
+                i += 2
+                continue
+            if text[i] == "\n":
+                break
+            out.append(text[i])
+            i += 1
+        return "".join(out), i + 1
+
+    def template(i):
+        out, i = [], i + 1
+        while i < len(text) and text[i] != "`":
+            if text[i] == "\\":
+                out.append(text[i + 1:i + 2])
+                i += 2
+            elif text.startswith("${", i):
+                out.append("{}")
+                i = code(i + 2, "}")
+            else:
+                out.append(text[i])
+                i += 1
+        return "".join(out), i + 1
+
+    def code(i, closing, top=False):
+        depth, last = 0, ""
+        while i < len(text):
+            c = text[i]
+            if text.startswith("//", i):
+                i = text.find("\n", i)
+                i = len(text) if i < 0 else i
+                continue
+            if text.startswith("/*", i):
+                i = text.find("*/", i + 2)
+                i = len(text) if i < 0 else i + 2
+                continue
+            if c in "'\"`":
+                start = i
+                literal, i = quoted(i, c) if c != "`" else template(i)
+                if top:
+                    pieces.append((start, i, line_at(start), literal))
+                else:
+                    found.append((line_at(start), literal))
+                last = "a"
+                continue
+            if c == "/" and (not last or last in "(,=:[!&|?{};+-*%<>~^"):
+                i += 1
+                in_class = False
+                while i < len(text) and text[i] != "\n":
+                    if text[i] == "\\":
+                        i += 2
+                        continue
+                    if text[i] == "[":
+                        in_class = True
+                    elif text[i] == "]":
+                        in_class = False
+                    elif text[i] == "/" and not in_class:
+                        break
+                    i += 1
+                i += 1
+                last = "a"
+                continue
+            if closing and depth == 0 and c == closing:
+                return i + 1
+            if c in "{([":
+                depth += 1
+            elif c in "})]":
+                depth -= 1
+            if not c.isspace():
+                last = "a" if (c.isalnum() or c in "_$") else c
+                if c.isalpha():
+                    # a keyword before a regular expression literal (matched in place: a
+                    # slice of the rest of the text for each word made the reader quadratic)
+                    word = _JS_WORD_RE.match(text, i).group(0)
+                    last = "(" if word in ("return", "typeof", "case", "of", "in") else "a"
+                    i += len(word)
+                    continue
+            i += 1
+        return i
+
+    code(0, None, top=True)
+    # Literals joined by + only (whitespace and one +) are one sentence.
+    index = 0
+    while index < len(pieces):
+        start, end, line, literal = pieces[index]
+        while index + 1 < len(pieces) and \
+                _JS_PLUS_RE.fullmatch(text, end, pieces[index + 1][0]):
+            index += 1
+            end, literal = pieces[index][1], literal + pieces[index][3]
+        found.append((line, literal))
+        index += 1
+    return found
 
 
 #: The two tables of kinds held to the contract's (check 6).
@@ -315,6 +629,7 @@ _WIZARD_TABLE = "wizard/src/slicing.js"
 _FRONT = "front/src/penguin_front/planted.py"
 _RELAY = "delivery/relay/penguin_delivery_relay/planted.py"
 _CONNECTOR = "delivery/connector/penguin_delivery_connector/planted.py"
+_WIZARD_PLANTED = "wizard/src/planted.js"
 #: A sentence that passes every rule, for a case that plants its fault elsewhere.
 _FINE = ("Cannot reach the printer.", "Look at the printer's screen.")
 #: The self-test's plantings: (name, the example's message, its remedy, a source file
@@ -327,7 +642,55 @@ _CASES = [
     ("asking your administrator", "The printer connector is out of date.",
      "Ask your administrator to restart it.", None, None, True),
     ("asking the administrator", "The printer connector is out of date.",
-     "Ask the administrator of your group.", None, None, True),
+     "Ask the administrator of your Onshape group.", None, None, True),
+    ("the PenguinSlicer team", "Something failed.",
+     "Tell the PenguinSlicer team what you were doing when it happened.", None, None, True),
+    ("the PenguinSlicer team in the code", *_FINE,
+     (_FRONT, "REMEDY = ('Tell the PenguinSlicer '\n          'team what happened.')\n"), None,
+     True),
+    ("a group alone in a message", "No printer is paired with this group yet.",
+     "Pair a printer in the printer details.", None, None, True),
+    ("groups alone in a remedy", "You are not in that Onshape group.",
+     "Choose one of your own Groups and try again.", None, None, True),
+    ("a group alone in a printer fault's hint", *_FINE, None,
+     "Ask someone in your group to clear the fault.", True),
+    ("a group alone in the relay's sentences", *_FINE,
+     (_RELAY, "MESSAGE = 'This group already has a printer paired.'\n"), None, True),
+    ("a group alone in an f-string of the front server's", *_FINE,
+     (_FRONT, "MESSAGE = f'{name} is not in this group.'\n"), None, True),
+    ("a group alone in the wizard's sentences", *_FINE,
+     (_WIZARD_PLANTED, "export const PAIRED = (n) => `Everyone in your group can send to ${n}.`;\n"),
+     None, True),
+    ("a group alone in a string the wizard concatenates", *_FINE,
+     (_WIZARD_PLANTED, "// your Onshape group\nexport const X = 'Ask your ' + 'group.';\n"),
+     None, True),
+    ("Onshape groups, and group as a name, a comment or a docstring", "You are not in that "
+     "Onshape group.", "Choose one of your own Onshape groups and try again.",
+     (_FRONT, '"""Each group\'s configuration."""\n'
+              "def f(group):\n"
+              "    # the group of the request\n"
+              "    return {'group': group, 'groups': [], 'code': 'front.group_not_allowed'}\n"),
+     None, False),
+    ("a group as a name or a comment in the wizard", *_FINE,
+     (_WIZARD_PLANTED, "// the group of the page\nconst a = store.get().group;\n"
+                       "export const B = { group: 'group', at: '/api/groups' };\n"
+                       "const c = `${a}/group`; /* a group */\n"
+                       "export const D = 'Everyone in your Onshape group can send to it.';\n"),
+     None, False),
+    ("a group alone in a file of the allow list, in a phrase it does not name", *_FINE,
+     ("front/src/penguin_front/identity.py",
+      "GROUP_HEADER = 'X-PenguinSlicer-Group'\nMESSAGE = 'Choose a group.'\n"), None, True),
+    ("a phrase of the allow list in its own file", *_FINE,
+     ("front/src/penguin_front/identity.py",
+      "GROUP_HEADER = 'X-PenguinSlicer-Group'\nWHY = 'no group named'\n"), None, False),
+    ("a phrase of the allow list in another file", *_FINE,
+     (_FRONT, "WHY = 'no group named'\n"), None, True),
+    ("a printer's name in quotation marks", 'Cannot reach "Shop H2S".',
+     "Look at the printer's screen.", None, None, True),
+    ("a name in typographic quotation marks", *_FINE[:1],
+     "Unpair “Shop H2S” in the printer details first.", None, None, True),
+    ("a name in typographic single quotation marks", "Cannot reach ‘Shop H2S’.",
+     "Look at the printer’s screen.", None, None, True),
     ("a contraction", "Can't reach the printer.", "Look at the printer's screen.", None, None,
      True),
     ("a contraction with a curly apostrophe", "It’s not responding.",
@@ -371,13 +734,23 @@ _CASES = [
      "connector is running, but the printer is not responding to it.",
      "Check that the computer running the printer connector is on and online, and look at "
      "the printer's screen.",
-     (_FRONT, "TEXT = 'The administrator of the group pairs the printer.'\n"
+     (_FRONT, "TEXT = 'The administrator of the Onshape group pairs the printer.'\n"
               "MORE = ('Every user is an ' f'administrator of {group}.')\n"), None, False),
 ]
 
 
-#: The kind tables' plantings: (name, the file, the text replaced, its replacement). Each moves
-#: one code to the other kind in a table that must agree with the contract.
+#: A subsection "To be built" of "Every code and its kind", planted: `front.configuration_changed`
+#: (as built, a code the user can act on) changed to the service's kind, and `front.planted_later`,
+#: a code with a kind only there.
+_PLANTED_TO_BE_BUILT_KINDS = (
+    "contracts/error-report.md", "\n## Actions\n",
+    "\n### To be built: a planted build\n\n| Code | Kind | Note | Built in |\n|---|---|---|---|\n"
+    "| `front.configuration_changed` | The service's | planted | 9Z |\n"
+    "| `front.planted_later` | Can act on | planted | 9Z |\n\n## Actions\n")
+
+#: The kind tables' plantings: (name, the file, the text replaced, its replacement), or (name,
+#: [(the file, the text replaced or None for a new file, its replacement or content), ...]).
+#: Each moves one code to the other kind in a table that must agree with the contract.
 _KIND_CASES = [
     ("a slice service code of the service's kind left out of SERVICE_CODES",
      _SLICE_ERRORS, '"slice.unexpected",\n)', ")"),
@@ -387,6 +760,19 @@ _KIND_CASES = [
      _WIZARD_TABLE, "'wizard.layout_failed', ", ""),
     ("a wizard code the user can act on put in the wizard's table",
      _WIZARD_TABLE, "'wizard.bad_answer', ", "'wizard.bad_answer', 'wizard.part_over_size', "),
+    # A kind "To be built" holds for the examples under to-be-built/ only. No contract has a
+    # "To be built" section while every shape is built, so these plant one, with its example.
+    ("an example to be built of a code whose kind to be built is the service's, without its words",
+     [_PLANTED_TO_BE_BUILT_KINDS,
+      ("contracts/examples/to-be-built/wizard-front/planted-configuration-changed.json", None,
+       '{"code": "front.configuration_changed", "message": "The configuration was not saved.", '
+       '"remedy": "Read it again and save again.", "retryable": false, "detail": ""}')]),
+    ("an as-built example of a code that has a kind only to be built",
+     [_PLANTED_TO_BE_BUILT_KINDS,
+      ("contracts/examples/wizard-front/configuration-written.json", '"source": "group"',
+       '"source": "group", "error": {"code": "front.planted_later", "message": "That earlier '
+       'configuration is no longer kept.", "remedy": "Choose a newer save from the History.", '
+       '"retryable": false, "detail": ""}')]),
 ]
 
 
@@ -402,44 +788,85 @@ def _copy(here, folder):
     return copy
 
 
+class _Planting:
+    """The files one case plants in the copy, put back as they were when the case ends, so
+    that each case meets the copy with its own fault alone. One copy serves every case:
+    copying the tree for each case cost more than checking it."""
+
+    def __init__(self, copy):
+        self.copy, self.before, self.made = copy, {}, []
+
+    def write(self, path, text):
+        path = Path(path)
+        if path not in self.before:
+            self.before[path] = path.read_bytes() if path.exists() else None
+        missing = [p for p in path.parents if not p.exists()]
+        self.made.extend(missing)          # deepest first
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        for path, data in self.before.items():
+            if data is None:
+                path.unlink()
+            else:
+                path.write_bytes(data)
+        for folder in self.made:
+            folder.rmdir()
+        return False
+
+
 def self_test():
     """Plant each case alone in a copy of the contracts and the wizard's source; return what
     went wrong."""
     import tempfile
     here = Path(__file__).resolve().parent.parent.parent
     wrong = []
-    for name, path, old, new in _KIND_CASES:
-        with tempfile.TemporaryDirectory() as folder:
-            copy = _copy(here, folder)
-            text = (copy / path).read_text(encoding="utf-8")
-            if text.count(old) != 1:
-                wrong.append(f"{name}: the planting's text is not once in {path}")
-                continue
-            (copy / path).write_text(text.replace(old, new), encoding="utf-8")
-            if not check(copy):
+    with tempfile.TemporaryDirectory() as folder:
+        copy = _copy(here, folder)
+        for name, *case in _KIND_CASES:
+            plantings = case[0] if len(case) == 1 else [tuple(case)]
+            with _Planting(copy) as planting:
+                planted = True
+                for path, old, new in plantings:
+                    if old is None:
+                        planting.write(copy / path, new)
+                        continue
+                    text = (copy / path).read_text(encoding="utf-8")
+                    if text.count(old) != 1:
+                        wrong.append(f"{name}: the planting's text is not once in {path}")
+                        planted = False
+                        break
+                    planting.write(copy / path, text.replace(old, new))
+                if planted and not check(copy):
+                    wrong.append(f"{name} was not refused")
+        for name, message, remedy, source, hint, wanted in _CASES:
+            with _Planting(copy) as planting:
+                faults = _plant_case(copy, planting, message, remedy, source, hint)
+            if wanted and not faults:
                 wrong.append(f"{name} was not refused")
-    for name, message, remedy, source, hint, wanted in _CASES:
-        with tempfile.TemporaryDirectory() as folder:
-            copy = _copy(here, folder)
-            planted = copy / "contracts" / "examples" / "wizard-front" / "printer-delivery-unknown.json"
-            report = json.loads(planted.read_text(encoding="utf-8"))
-            report["message"], report["remedy"] = message, remedy
-            planted.write_text(json.dumps(report), encoding="utf-8")
-            if source is not None:
-                code = copy / source[0]
-                code.parent.mkdir(parents=True)
-                code.write_text(source[1], encoding="utf-8")
-            if hint is not None:
-                waiting = copy / "contracts" / "examples" / "wizard-front" / "printer-waiting-with-hint.json"
-                document = json.loads(waiting.read_text(encoding="utf-8"))
-                document["printer"]["current"]["printer_fault"]["hint"] = hint
-                waiting.write_text(json.dumps(document), encoding="utf-8")
-            faults = check(copy)
-        if wanted and not faults:
-            wrong.append(f"{name} was not refused")
-        if not wanted and faults:
-            wrong.append(f"{name} was refused: {faults}")
+            if not wanted and faults:
+                wrong.append(f"{name} was refused: {faults}")
     return wrong
+
+
+def _plant_case(copy, planting, message, remedy, source, hint):
+    """Plant one case of _CASES in the copy and return what check() finds there."""
+    planted = copy / "contracts" / "examples" / "wizard-front" / "printer-delivery-unknown.json"
+    report = json.loads(planted.read_text(encoding="utf-8"))
+    report["message"], report["remedy"] = message, remedy
+    planting.write(planted, json.dumps(report))
+    if source is not None:
+        planting.write(copy / source[0], source[1])
+    if hint is not None:
+        waiting = copy / "contracts" / "examples" / "wizard-front" / "printer-waiting-with-hint.json"
+        document = json.loads(waiting.read_text(encoding="utf-8"))
+        document["printer"]["current"]["printer_fault"]["hint"] = hint
+        planting.write(waiting, json.dumps(document))
+    return check(copy)
 
 
 def printer_faults(value):

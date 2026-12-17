@@ -289,6 +289,10 @@ def send_line(time, status=202, *, filament_id="GFG99", preselected=None, print_
                 changed=preselected != print_from, **fields)
 
 
+#: The configuration's filament and profile of a send whose slice job's line is not read.
+NAMES = "filament name not known  profile name not known"
+
+
 def test_the_report_of_sends_prints_one_line_a_send_and_the_two_counts(tmp_path):
     folder = tmp_path / "log"
     write(folder, "2026-12-05T20:01:00Z",
@@ -318,14 +322,16 @@ def test_the_report_of_sends_prints_one_line_a_send_and_the_two_counts(tmp_path)
     assert out[1:] == [
         "Places count from 0, as the printer's report does: ams unit 0 slot 1 is the slot "
         "users call slot 2.",
-        "Sat 12-05 16:40:00.000 PT  Generic PETG  preselected ams unit 0 slot 1  "
+        # No slice job's line names these sends' slice: the names are not known (the names
+        # read from it are test_log_reading_sends_names.py's).
+        f"Sat 12-05 16:40:00.000 PT  {NAMES}  Generic PETG  preselected ams unit 0 slot 1  "
         "sent ams unit 0 slot 0  changed  accepted",
-        "Sat 12-05 16:41:00.000 PT  Generic PETG  preselected ams unit 0 slot 1  "
+        f"Sat 12-05 16:41:00.000 PT  {NAMES}  Generic PETG  preselected ams unit 0 slot 1  "
         "sent ams unit 0 slot 0  changed  repeated",
-        "Sat 12-05 16:42:00.000 PT  XYZ01  preselected external spool  "
+        f"Sat 12-05 16:42:00.000 PT  {NAMES}  XYZ01  preselected external spool  "
         "sent external spool  as preselected  refused delivery.job_in_flight",
-        "Sat 12-05 16:43:00.000 PT  PETG  preselected none  sent none  as preselected  "
-        "accepted",
+        f"Sat 12-05 16:43:00.000 PT  {NAMES}  PETG  preselected none  sent none  "
+        "as preselected  accepted",
         "Sat 12-05 16:45:00.000 PT  (written before the line held the choice)  accepted",
         "5 sends (3 accepted, 1 refused, 1 repeated), 2 changed"]
 
@@ -343,9 +349,9 @@ def test_a_send_whose_choice_could_not_be_worked_out_reads_not_known(tmp_path):
     _status, out, _err = run(folder, "--report", "sends", "--since", "2h",
                              "--until", "2026-12-06T00:50:00Z")
     assert out[2:] == [
-        "Sat 12-05 16:40:00.000 PT  Generic PETG  preselected ams unit 0 slot 1  "
+        f"Sat 12-05 16:40:00.000 PT  {NAMES}  Generic PETG  preselected ams unit 0 slot 1  "
         "sent ams unit 0 slot 0  changed  accepted",
-        "Sat 12-05 16:41:00.000 PT  -  choice not known  accepted",
+        f"Sat 12-05 16:41:00.000 PT  {NAMES}  -  choice not known  accepted",
         "2 sends (2 accepted, 0 refused, 0 repeated), 1 changed, 1 with the choice not known"]
 
 

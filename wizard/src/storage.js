@@ -9,7 +9,10 @@
 //   plates/<plate_id>                      a plate: its user and group, its parts (each part's
 //                                          sha256, units, name, record and whether its bytes are
 //                                          saved), its instances, its settings (filament and
-//                                          profile by name, every change), its slice, its step,
+//                                          profile by name, with the configuration's ids beside
+//                                          them, config_filament_id and config_profile_id, once a
+//                                          configuration of the new form named them; every
+//                                          change), its slice, its step,
 //                                          whether advanced settings is open, and the time last used
 //   part-bytes/<plate_id>/<sha256>.<units> one part's bytes, exactly as they arrived
 //   seen_endings                           the printer's last endings this user has been shown

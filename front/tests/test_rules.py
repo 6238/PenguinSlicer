@@ -37,7 +37,26 @@ BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/
          ("GET", "/favicon.ico"), ("GET", "/robots.txt"),
          # Phase 4: a pick into a part, the page's lines and the small scripts.
          ("POST", "/api/onshape/parts"), ("POST", "/api/onshape/lines"),
-         ("GET", "/open/<file>")}
+         ("GET", "/open/<file>"),
+         # Stage 1 of the plan before other Onshape groups: the file's preview, the Settings
+         # step's check, the history's three requests, the catalog's pass-throughs and one
+         # catalog filament's values.
+         ("POST", "/api/configuration/file-preview"), ("POST", "/api/profiles/check"),
+         ("GET", "/api/configuration/history"), ("GET", "/api/configuration/history/<entry>"),
+         ("GET", "/api/configuration/history/<entry>/file"),
+         ("POST", "/api/catalog/entries"), ("GET", "/api/catalog/offered"),
+         ("GET", "/api/filament-values")}
+#: The stage 1 rows of the contract's table, every one built.
+BUILT_STAGE_1 = {("POST", "/api/configuration/file-preview"), ("POST", "/api/profiles/check"),
+                 ("GET", "/api/configuration/history"),
+                 ("GET", "/api/configuration/history/<entry>"),
+                 ("GET", "/api/configuration/history/<entry>/file"),
+                 ("POST", "/api/catalog/entries"), ("GET", "/api/catalog/offered"),
+                 ("GET", "/api/filament-values")}
+#: The requests of stage 1 that are new shapes of requests built before it (`shape=new`, the
+#: format 2 save, `format=2`), rows of the stage's own table and of the table at a glance.
+NEW_SHAPES = {("GET", "/api/configuration"), ("PUT", "/api/configuration"),
+              ("GET", "/api/settings-table")}
 #: The phase 4 rows of the contract's table, every one built.
 BUILT_PHASE_4 = {("POST", "/api/onshape/parts"), ("POST", "/api/onshape/lines"),
                  ("GET", "/open/<file>")}
@@ -129,8 +148,9 @@ def assert_error_report(answer, code, status):
         assert isinstance(report[field], kind), field
     assert report["code"] == code
     assert report["retryable"] is FRONT_REPORTS[code]["retryable"]
-    shown = (report["message"] + report["remedy"]).replace("the PenguinSlicer team", "")
-    assert "Onshape" not in shown
+    shown = report["message"] + report["remedy"]
+    # "Onshape" only in the term "Onshape group" (contracts/error-report.md, "Rules").
+    assert not re.search(r"Onshape(?! groups?\b)", shown)
     assert not re.search(r"student|mentor|team", shown, re.I)
     return report
 
@@ -142,9 +162,10 @@ def test_the_contracts_table_is_read_whole():
     # 30 since the print stop was built (PR-11).
     # 31 since the health route was built (phase 3); 32 with the report of the joints;
     # 33 with the guide pages; 36 with phase 4's three; 37 with the connection change; 39 with
-    # the wizard's mark and the file for crawlers.
-    assert len(table) == 39 and table[("GET", "/api/me")] == "2"
+    # the wizard's mark and the file for crawlers; 47 with stage 1's eight.
+    assert len(table) == 47 and table[("GET", "/api/me")] == "2"
     assert {request for request, phase in table.items() if phase == "4"} == BUILT_PHASE_4
+    assert {request for request, phase in table.items() if phase == "stage 1"} == BUILT_STAGE_1
     assert table[("GET", "/health")] == table[("GET", "/health/joints")] == "3"
     assert table[("POST", "/api/printer/print-stop")] == "5"
     assert table[("GET", "/connector.py")] == table[("GET", "/connector/<wheel>")] == "5"
@@ -175,7 +196,31 @@ def test_the_requests_offered_are_every_phase_2_request_and_the_built_phase_3_on
     rows = contract_requests()
     phase_2 = {request for request, phase in rows.items() if phase.startswith("2")}
     assert BUILT_PHASE_3 <= {request for request, phase in rows.items() if "3" in phase}
-    assert offered(application) == BUILT == phase_2 | BUILT_PHASE_3 | BUILT_PHASE_4
+    # Every request of stage 1 is a row of the stage's own table, and nothing else is offered.
+    assert BUILT_STAGE_1 | NEW_SHAPES == set(stage_1_requests())
+    assert offered(application) == BUILT == \
+        phase_2 | BUILT_PHASE_3 | BUILT_PHASE_4 | BUILT_STAGE_1
+
+
+def stage_1_requests():
+    """The rows of the contract's "The requests of format 2, the history and the catalog", as
+    {(method, path): its "Onshape group" cell}, the path without its query."""
+    text = CONTRACT.read_text().split("### The requests of format 2, the history and the catalog",
+                                      1)[1].split("\n### ", 1)[0]
+    rows = re.findall(r"^\| `([A-Z]+)` \| `([^`?]+)(?:\?[^`]*)?` \| [^|]+ \| ([^|]+) \|",
+                      text, re.M)
+    return {(method, path): group.strip() for method, path, group in rows}
+
+
+def test_the_requests_of_stage_1_are_read_from_their_table():
+    rows = stage_1_requests()
+    assert rows[("GET", "/api/configuration/history/<entry>/file")] == "checked"
+    assert rows[("GET", "/api/catalog/offered")] == "none"
+    assert ("GET", "/api/filament-values") in rows and ("GET", "/api/configuration") in rows
+    # The stage's rows whose method and path a phase row of the table at a glance holds are
+    # the new shapes.
+    phases = contract_requests()
+    assert {request for request in rows if phases[request] != "stage 1"} == NEW_SHAPES
 
 
 @pytest.mark.parametrize("method, path", [

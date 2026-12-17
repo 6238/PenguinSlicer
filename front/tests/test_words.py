@@ -4,13 +4,12 @@ never reads"; README-details.md, "Error reports").
 
 The walk is exhaustive by construction: the front server's own reports are made only by
 `errors.error_report` from the table `FRONT_REPORTS`; the only `message` given in place of a
-code's own is the configuration's broken rule, every sentence of which is walked below from
-the configuration's tests' cases; and the two reports the front server writes in the slice
+code's own is a configuration file's refusal, which names the file, each walked below; and
+the two reports the front server writes in the slice
 service's name (a part and a plate configuration over their limits) are walked by
 themselves. A test below fails if a module starts giving its own `message`."""
 
 import importlib.util
-import json
 import re
 from pathlib import Path
 
@@ -19,7 +18,6 @@ import pytest
 from penguin_front import configuration, parts, slices
 from penguin_front.errors import (FRONT_REPORTS, ONSHAPE_REPORTS, SERVICE, SERVICE_MESSAGE,
                                   SERVICE_REMEDY, USER, error_report)
-from test_configuration import INVALID
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "contracts" / "error-report.md"
@@ -37,11 +35,14 @@ def _check_user_words():
 
 
 WORDS = _check_user_words()
+#: The kind of each code as built: the tables of "Every code and its kind" outside its
+#: subsections headed "To be built".
 KINDS = WORDS.kinds(CONTRACT.read_text())
-#: "team" is never a user's word but in the one phrase the service's words use. Nor are the
-#: printer connector's names of before its rename (the contracts' list
-#: NOT_THE_CONNECTORS_WORDS, held once in check_user_words.py).
-NOT_THE_USERS = re.compile(r"student|mentor|\bteam\b|Onshape|\b(?:"
+#: "team" is never a user's word. Nor are the printer connector's names of before its rename
+#: (the contracts' list NOT_THE_CONNECTORS_WORDS, held once in check_user_words.py). The front
+#: server's own sentences say "your CAD program", never "Onshape", but for the term "Onshape
+#: group", which every sentence a user reads uses for a group.
+NOT_THE_USERS = re.compile(r"student|mentor|\bteam\b|Onshape(?! groups?\b)|\b(?:"
                            + "|".join(WORDS.NOT_THE_CONNECTORS_WORDS) + r")\b", re.IGNORECASE)
 
 
@@ -96,7 +97,7 @@ def assert_readable(code, message, remedy):
     for field, text in (("message", message), ("remedy", remedy)):
         hit = WORDS.NEVER_READ_RE.search(text)
         assert hit is None, f"{code}: the {field} holds {hit and hit.group(0)!r}: {text!r}"
-        assert not NOT_THE_USERS.search(text.replace("the PenguinSlicer team", "")), \
+        assert not NOT_THE_USERS.search(text), \
             f"{code}: the {field} names a word of the inside or of a user: {text!r}"
         assert text.endswith(".") and text[0].isupper(), f"{code}: {text!r} is no sentence"
 
@@ -105,6 +106,8 @@ def assert_readable(code, message, remedy):
     "Start the daemon.", "The PenguinSlicer program has not finished pairing.",
     "Ask at the computer beside the printer.", "PenguinSlicer's printer program 1.0",
     "Check the computer beside it.", "Ask your team.",
+    "Tell the PenguinSlicer team what you were doing when it happened.",
+    "Sign in to Onshape again.",
     "Run the printer connector on a computer next to the printers.",
     "Restart the computer at the printer.", "Keep the laptop near a printer."])
 def test_a_sentence_with_a_word_a_user_never_reads_is_refused(text):
@@ -115,7 +118,8 @@ def test_a_sentence_with_a_word_a_user_never_reads_is_refused(text):
 @pytest.mark.parametrize("text", [
     "Pairing is not finished. The printer connector has not connected yet.",
     "Check the computer running the printer connector.", "Put it beside the plate.",
-    "Ask someone at the printer to resume or cancel the paused print."])
+    "Ask someone at the printer to resume or cancel the paused print.",
+    "Choose one of your own Onshape groups and try again."])
 def test_a_sentence_in_the_printer_connectors_words_is_readable(text):
     assert_readable("front.planted", text, "Try again.")
 
@@ -192,22 +196,20 @@ def test_a_failure_of_the_service_takes_no_message_of_its_own():
         error_report("front.bad_request", "d", message="A sentence of its own.")
 
 
-@pytest.mark.parametrize("rule, where, document", INVALID,
-                         ids=[f"rule{c[0]}-{c[1] or 'document'}" for c in INVALID])
-def test_every_sentence_of_a_broken_rule_of_the_configuration_is_readable(rule, where,
-                                                                         document):
-    raw = document if isinstance(document, bytes) else json.dumps(document).encode()
-    _, broken = configuration.parse(raw)
-    report = error_report("front.configuration_invalid", "d",
-                          message=configuration._broken_message(broken))
-    assert_readable("front.configuration_invalid", report["message"], report["remedy"])
+@pytest.mark.parametrize("why", ["rule", "value"])
+def test_each_sentence_of_a_file_refused_names_the_file_and_is_readable(why):
+    # The only `message` given in place of a code's own: a file put back, by its name.
+    # A file's name may begin in lower case; the sentence is read here with one that does not.
+    message = configuration.file_message("Penguinslicer-6238-2026-12-15.json", why)
+    report = error_report("front.configuration_file_invalid", "d", message=message)
+    assert report["message"].startswith("Penguinslicer-6238-2026-12-15.json ")
+    assert_readable("front.configuration_file_invalid", report["message"], report["remedy"])
 
 
-def test_the_configuration_over_its_size_names_its_limit_in_kilobytes_of_1024_bytes():
+def test_the_configuration_over_its_size_is_a_failure_of_the_service_naming_256_kb():
     report = configuration.over_size(300_000)
-    assert report["message"] == "The configuration was not saved, because it is larger " \
-                                "than 256 kB."
-    assert_readable(report["code"], report["message"], report["remedy"])
+    assert (report["message"], report["remedy"]) == (SERVICE_MESSAGE, SERVICE_REMEDY)
+    assert "larger than 256 kB" in report["detail"]
 
 
 def test_the_reports_the_front_server_writes_in_the_slice_services_name_hold_to_the_rule():

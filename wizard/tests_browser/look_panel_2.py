@@ -28,7 +28,7 @@ OUT = WIZARD.parent / "docs" / "orchestration" / "phase-2-feedback" / "look" / "
 WIDTHS = [320, 680]
 HEIGHT = 760
 SERVICE = {"message": "Something went wrong inside PenguinSlicer.",
-           "remedy": "Tell the PenguinSlicer team what you were doing when it happened."}
+           "remedy": "Tell PenguinSlicer developers what you were doing when it happened."}
 STATES = [
     ("slicing-late", "The slicing card far past the seconds expected: the time taken only, no time left, nothing late (item 15)"),
     ("slicing-news", "The slicing card with no news: the time taken and, in amber, \"no news since\" (item 15)"),

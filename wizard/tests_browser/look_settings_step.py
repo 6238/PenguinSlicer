@@ -9,9 +9,9 @@ in pairs to docs/orchestration/phase-2/look/wizard-5a/, with index.html, which s
 by side.
 
 Not a test: a person looks at the pairs. So that each pair differs only where the look differs,
-the built page is given a configuration and a table of settings made from the mockup's own sample
-(its filament, its profiles and their values, its settings with their sections, setting groups,
-labels and ranges), read from the mockup's page, and it is put in each state by the user's own
+the built page is given a configuration, catalog entries and a table of settings made from the
+mockup's own sample (its filament, its profiles and their values, its settings with their sections,
+setting groups, labels and ranges), read from the mockup's page, and it is put in each state by the user's own
 moves. Each step waits on an event, never on a duration.
 
 Usage: make -C wizard look-settings-step (builds first).
@@ -36,6 +36,8 @@ OUT = WIZARD.parent / "docs" / "orchestration" / "phase-2" / "look" / "wizard-5a
 WIDTHS = [320, 480, 520, 680]
 HEIGHT = 760
 PRINTER = "Bambu Lab H2S 0.6 nozzle"
+FLOW = "high_flow"
+PROCESS = "Mockup sample @mockup"
 STATES = [
     ("step", "The Settings step with no change: Filament, Profile, the four quick changes, Advanced settings"),
     ("changed", "Two quick changes: the caution under the Profile menu and the changes box"),
@@ -142,16 +144,31 @@ def table_and_configuration(sample):
             return text + "%" if s["unit"] == "%" else text
         return str(v)
 
-    process = {f"{p['id']} @mockup": {k: written(k, p["values"][k]) for k in kinds} for p in sample["profiles"]}
-    table = {"format": 1, "orca_version": "2.4.2", "settings": settings, "process_values": process,
-             "catalog": {"printers": [example("settings-table.json")["catalog"]["printers"][0]],
-                         "filaments": [{"name": "Generic PETG @BBL H2S", "printers": [PRINTER]}],
-                         "processes": [{"name": n, "printers": [PRINTER]} for n in process]}}
-    configuration = {"format": 1, "printer": PRINTER, "upload_units": "in", "filaments": [
-        {"name": sample["filament"], "colour": "#2f6f8f", "profiles": [
-            {"name": p["name"], "purpose": p["about"], "printer": PRINTER, "filament": "Generic PETG @BBL H2S",
-             "process": f"{p['id']} @mockup"} for p in sample["profiles"]]}]}
-    return table, configuration
+    # The page of stage 1 reads the configuration's new form: a profile names its Layers, the row of
+    # layers names the Orca print settings, and the profile's own `overrides` lie over them. So the
+    # one Orca print settings every Layers names here holds the mockup's first profile's values, and
+    # each profile's overrides are where its own values differ from those: every profile shows the
+    # mockup's values exactly.
+    values = [{k: written(k, p["values"][k]) for k in kinds} for p in sample["profiles"]]
+    table = {"format": 2, "orca_version": "2.4.2", "settings": settings, "filament_settings": [],
+             "catalog": {"printers": [p for p in example("settings-table-2.json")["catalog"]["printers"]
+                                      if p["name"] == PRINTER and p["nozzle_flow"] == FLOW]}}
+    entries = {"format": 1, "orca_version": "2.4.2",
+               "filaments": [{"alias": "Generic PETG", "vendor": "Generic", "material": "PETG", "offered": True,
+                              "profiles": [{"name": "Generic PETG @BBL H2S", "fits": [{"printer": PRINTER, "nozzle_flow": FLOW}]}]}],
+               "layers": {PRINTER: {"thin": PROCESS, "medium": PROCESS, "thick": PROCESS}},
+               "processes": [{"name": PROCESS, "printers": [PRINTER], "layer_height": float(values[0]["layer_height"])}],
+               "process_values": {PROCESS: values[0]},
+               "lost": {"printers": [], "filaments": []}}
+    configuration = {
+        "configuration": {"format": 2, "upload_units": "in", "download_printers": [], "filaments": [
+            {"id": "mpetg", "name": sample["filament"], "catalog_filament": "Generic PETG", "profiles": [
+                {"id": f"m{i}", "name": p["name"], "purpose": p["about"], "layers": "medium",
+                 "overrides": {k: v for k, v in mine.items() if v != values[0][k]}, "filament_overrides": {}}
+                for i, (p, mine) in enumerate(zip(sample["profiles"], values), start=1)]}]},
+        "differences": None, "default_version": example("configuration-default-2.json")["default_version"],
+        "name": "6238 (Popcorn Penguins)", "revision": "r1", "unusable": None}
+    return table, entries, configuration
 
 
 def run(page, body, arg=None):
@@ -167,10 +184,17 @@ def until(page, condition, arg=None):
     raise RuntimeError(f"the page never reached: {condition}")
 
 
-def wizard_pictures(browser, server, width, table, configuration):
-    answer = (200, {"configuration": configuration, "source": "group", "name": "6238 (Popcorn Penguins)", "revision": "r1"})
-    server.script("GET", "/api/configuration", answer)
+def asked(server, method, route):
+    return len([1 for m, path, _ in server.bodies if m == method and path.split("?")[0] == route])
+
+
+def wizard_pictures(browser, server, width, table, entries, configuration):
+    # The shape=new answer of every read (the page reads at every step move); the table and the
+    # entries, read once a page, scripted once a page and checked so below.
+    server.configuration_new = configuration
     server.script("GET", "/api/settings-table", (200, table))
+    server.script("POST", "/api/catalog/entries", (200, entries))
+    reads = (asked(server, "GET", "/api/settings-table"), asked(server, "POST", "/api/catalog/entries"))
     page = browser.new_page(viewport={"width": width, "height": HEIGHT})
     page.add_init_script("Math.random = () => 0.5;")
     page.clock.install(time=START)
@@ -205,6 +229,10 @@ def wizard_pictures(browser, server, width, table, configuration):
     shoot(page, f"{width}-reset-all-wizard.png")
     page.keyboard.press("Escape")
     page.close()
+    now = (asked(server, "GET", "/api/settings-table"), asked(server, "POST", "/api/catalog/entries"))
+    if now != (reads[0] + 1, reads[1] + 1):
+        raise RuntimeError(f"the page read the table and the entries {now[0] - reads[0]} and {now[1] - reads[1]} times, "
+                           "not once each: a read past the first had the fake's own answer, so the pictures are not the mockup's sample")
 
 
 def write_index():
@@ -234,10 +262,10 @@ def main():
     with sync_playwright() as playwright, FakeFrontServer(DIST) as server:
         browser = playwright.chromium.launch(headless=True)
         try:
-            table, configuration = table_and_configuration(mockup_sample(browser))
+            table, entries, configuration = table_and_configuration(mockup_sample(browser))
             for width in WIDTHS:
                 mockup_pictures(browser, width)
-                wizard_pictures(browser, server, width, table, configuration)
+                wizard_pictures(browser, server, width, table, entries, configuration)
                 print(f"look-settings-step: {width} px done")
         finally:
             browser.close()

@@ -16,8 +16,8 @@ WORK_KEPT = "Your parts, layout and settings are kept in this browser."
 
 
 def configuration_named(name):
-    from tests_browser.fake_front_server import example
-    return (200, {"configuration": example("configuration-default.json"), "source": "group", "name": name, "revision": 1})
+    from tests_browser.fake_front_server import built_in_default_answer
+    return (200, {**built_in_default_answer(name), "revision": "r1"})
 
 
 def test_a_trip_that_comes_back_still_not_signed_in_shows_its_message_in_place_of_the_step_and_does_not_leave_again(page, front_server):
@@ -115,7 +115,7 @@ def test_the_group_details_open_from_the_name_close_three_ways_and_a_change_with
     assert w.run("return wizard.store.get().group;") == ME["groups"][1]["id"]
     assert w.run("return wizard.storage.plate().parts.length;") == 0
     assert name.inner_text() == "FRC 1678"
-    configuration = [h for (m, p, h) in front_server.request_headers if p == "/api/configuration"][-1]
+    configuration = [h for (m, p, h) in front_server.request_headers if p.split("?")[0] == "/api/configuration"][-1]
     assert configuration["x-penguinslicer-group"] == ME["groups"][1]["id"]
     assert w.page.locator("#notices .notice").count() == 0
     assert w.problems == []

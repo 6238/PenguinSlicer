@@ -14,9 +14,11 @@ its own address, and never makes a request to another site.
 The phases are those of [the plan](../docs/plans/penguin-slicer-plan.md): **phase 2**, one
 machine, the development identity, no Onshape and no printer; **phase 3**, hosted, with
 Onshape sign-in; **phase 4**, inside Onshape's panel; **phase 5**, the printer. Each request
-below says which phase builds it. A section headed "To be built" would fix shapes that no
-component builds yet ([shapes not yet built](README.md#shapes-not-yet-built)); there is none
-today, and everything here describes the code as built. What is marked phase 4 is built
+below says which phase builds it, or **stage 1**, stage 1 of
+[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
+whose requests are in
+[The configuration format 2, its history and the catalog](#the-configuration-format-2-its-history-and-the-catalog).
+Everything here describes the code as built. What is marked phase 4 is built
 with phase 4, in the pull request that brings
 [the Onshape integration and the front server](onshape-front-server.md).
 
@@ -47,6 +49,7 @@ This file refers to the data contracts by file and does not restate them:
 - [Left open by the guides](#left-open-by-the-guides)
 - [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
 - [The last print's ending and the printer's state](#the-last-prints-ending-and-the-printers-state)
+- [The configuration format 2, its history and the catalog](#the-configuration-format-2-its-history-and-the-catalog)
 
 ## The requests at a glance
 
@@ -63,9 +66,17 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `POST` | `/api/signout` | End the sign-in, outside Onshape | 3 |
 | `GET` | `/signed-out` | The plain page after signing out | 3 |
 | `GET` | `/api/me` | The signed-in user and their groups | 2 |
-| `GET` | `/api/configuration` | The current group's configuration | 2 |
-| `PUT` | `/api/configuration` | Write the current group's configuration | 2 |
-| `GET` | `/api/settings-table` | The table of settings, with the profile catalog's names | 2 |
+| `GET` | `/api/configuration` | The current group's configuration; with `?shape=new` (stage 1), the merged configuration and its differences | 2 |
+| `PUT` | `/api/configuration` | Save the current group's configuration: from stage 1, its differences in format 2 | 2 |
+| `GET` | `/api/configuration/history` | The history's entries, newest first | stage 1 |
+| `GET` | `/api/configuration/history/<entry>` | One save's differences, for Put back | stage 1 |
+| `GET` | `/api/configuration/history/<entry>/file` | The configuration file of an entry, for Download | stage 1 |
+| `POST` | `/api/configuration/file-preview` | What a file chosen for Put back from a file holds | stage 1 |
+| `POST` | `/api/profiles/check` | The slice service's check of one profile with the plate's changes | stage 1 |
+| `GET` | `/api/settings-table` | The table of settings, with the profile catalog's names; with `?format=2` (stage 1), format 2 | 2 |
+| `GET` | `/api/filament-values` | One catalog filament's values, passed through from the slice service | stage 1 |
+| `POST` | `/api/catalog/entries` | The catalog's entries for a configuration, passed through | stage 1 |
+| `GET` | `/api/catalog/offered` | The offered catalog filaments, passed through | stage 1 |
 | `POST` | `/api/parts` | Upload one part to be checked and kept | 2 |
 | `POST` | `/api/slices` | Submit a plate configuration | 2 |
 | `GET` | `/api/slices/<slice>` | What became of a slice job; also the fallback for its progress | 2 |
@@ -204,6 +215,10 @@ Inside Onshape's panel, from phase 4, the current group is chosen and sent in th
 and the same refusal holds; one request only, `GET /api/me` naming the document's company,
 makes the front server read the user's groups again
 ([Inside Onshape's panel](#inside-onshapes-panel)).
+
+A request that acts for no group is never refused for an `X-PenguinSlicer-Group` header sent
+with it: the header is ignored, but by the page's reports about itself, which write a group the
+cookie lists into their line.
 
 ### The wizard's mark and the origin
 
@@ -346,10 +361,10 @@ code's sentences and does not retry an unknown code by itself). It is **forbidde
 - make an optional request field required, or require a header or a field the previous page
   does not send. This is why the page sends the wizard's mark and the current group from
   phase 2, before phase 3 enforces them;
-- serve a data contract in a format number the requesting page cannot read. A change that
-  raises a format number (of the configuration or the table of settings) is served only to a
-  page whose `X-PenguinSlicer-Page` names a version that reads it; an older page is answered in
-  the format it reads;
+- serve a data contract in a format number the requesting page cannot read. A raised format
+  (of the configuration or the table of settings) is served only to a page that asks for it
+  (`shape=new`, `format=2`); a page states what it reads, the server keeps no table of
+  versions, and a page that does not ask is answered in the format it reads;
 - stop reading a cookie the previous front server set.
 
 On its side the page fetches every file of its own code when it loads and nothing later by
@@ -767,7 +782,7 @@ the company 4; the sign-in checked at opening Sun 2026-12-06.
 
 **For:** the current group's configuration, whole and always usable, when a page opens (and so
 after every sign-in) and when the user presses the reload glyph
-([Reading it and writing it](../front/README.md#reading-it-and-writing-it)).
+([Reading it](../front/README.md#reading-it)).
 
 **Answers.** `200`:
 
@@ -783,36 +798,26 @@ file is left untouched and the front server writes to the log what is wrong
 ([When a document is invalid](configuration.md#when-a-document-is-invalid)). The wizard has no
 screen for it.
 
-**Signed in:** yes. **Group:** yes. **Repeat:** safe. **Phase:** 2.
+**Signed in:** yes. **Group:** yes. **Repeat:** safe. **Phase:** 2. This is the answer
+to a read without `shape=new`, a page of before's; with it, the answer is
+[`GET /api/configuration?shape=new`](#get-apiconfigurationshapenew).
 
 ### `PUT /api/configuration` — write it
 
-**For:** the configuration's edit screens, which are in no phase yet. Built in phase 2, with
-nothing in the wizard using it, to prove the conditional write early.
+**For:** the configuration's edit screens. Built in phase 2 with a whole format 1 document in
+its body, which no page sent; from stage 1 it takes only the differences in format 2
+([`PUT /api/configuration`, format 2](#put-apiconfiguration-format-2)), and a format 1 body
+is refused (`422` `front.configuration_invalid`, by rule 2), so `config/<group>.json` is never
+written again.
 
-**Request.**
+The phase 2 body was
+[examples/wizard-front/configuration-write-request.json](examples/wizard-front/configuration-write-request.json),
+`{"based_on": "<revision from the read>", "configuration": { "format": 1, "...": "..." }}`,
+and its `200` answer
+[examples/wizard-front/configuration-written.json](examples/wizard-front/configuration-written.json);
+the wizard's fakes still answer with it.
 
-```json
-{"based_on": "<revision from the read>", "configuration": { "format": 1, "...": "..." }}
-```
-
-`based_on` is the `revision` the edit started from, `null` for a group that had none. See
-[examples/wizard-front/configuration-write-request.json](examples/wizard-front/configuration-write-request.json).
-
-**Answers.**
-
-| Status | When | Body |
-|---|---|---|
-| `200` | Written | `{"revision": "<new>", "source": "group", "name": "<the group's name>"}` |
-| `409` | The saved document is no longer `based_on`: someone else changed it | `front.configuration_changed`. Nothing is written and nothing is merged |
-| `422` | The document is invalid by [the configuration's rules](configuration.md#when-a-document-is-invalid) | `front.configuration_invalid`, whose sentence names the first rule broken |
-
-The `200` answer: [examples/wizard-front/configuration-written.json](examples/wizard-front/configuration-written.json).
-
-**Signed in:** yes. **Group:** yes. **Mark:** yes. **Repeat:** a write repeated because its
-answer was lost finds `based_on` stale, since its own first attempt changed the document. The
-front server recognises it: when the condition fails and the saved document is byte for byte
-the one this request carries, the answer is `200` with the current `revision`. **Phase:** 2.
+**Signed in:** yes. **Group:** yes. **Mark:** yes. **Phase:** 2, format 2 from stage 1.
 
 ## The table of settings
 
@@ -833,7 +838,9 @@ It is a few hundred kilobytes and is sent compressed when the browser accepts it
 `front.slice_unreachable` when the slice service does not answer.
 
 **Signed in:** yes. **Group:** none: the table is the slice service's, the same for every
-group. **Repeat:** safe. **Phase:** 2.
+group. **Repeat:** safe. **Phase:** 2. That is format 1, for a page of before; with
+`?format=2` the answer is [format 2](settings-table.md#format-2), passed through the same way
+([The configuration format 2, its history and the catalog](#the-configuration-format-2-its-history-and-the-catalog)).
 
 ## Parts
 
@@ -2213,9 +2220,9 @@ Each is an [error report](error-report.md). The sentences are the front server's
 "your CAD program", never "Onshape", since a sentence written on a server cannot know whether
 the page is inside Onshape. Each code is of one of the error report's two kinds
 ([Every code and its kind](error-report.md#every-code-and-its-kind)): a failure of the
-service (`front.bad_request`, `front.no_such_request`, `front.not_from_wizard`,
-`front.sliced_file_not_ready`, `front.slice_unreachable`, `front.state_bucket_unreachable`,
-`front.too_many_reports`, `front.unexpected`) carries the service's words and says what went
+service (`front.bad_request`, `front.configuration_invalid`, `front.no_such_request`,
+`front.not_from_wizard`, `front.sliced_file_not_ready`, `front.slice_unreachable`,
+`front.state_bucket_unreachable`, `front.too_many_reports`, `front.unexpected`) carries the service's words and says what went
 wrong only in its `detail`. "Quiet retry" is defined under
 [Retrying](#retrying-and-why-every-request-is-safe-to-repeat).
 
@@ -2231,15 +2238,17 @@ wrong only in its `detail`. "Quiet retry" is defined under
 | `front.group_not_allowed` | `403` | A request that acts for a group names none, or one the cookie does not list | false | Takes the first group and says so |
 | `front.not_from_wizard` | `403` | A changing request without the wizard's mark, or from another address | false | Nothing, in honest use |
 | `front.configuration_changed` | `409` | A write whose `based_on` is no longer the saved document | false | Reload and edit again |
-| `front.configuration_invalid` | `422` | A write of a document that breaks the configuration's rules | false | Shown |
+| `front.configuration_invalid` | `422` | A failure of the service, since every case a screen can cause is prevented there: a save whose differences break rules 1 to 12 or a limit, or that the slice service's check refuses; `where.path` | false | Shown as a failure of the service, the `detail` under Details |
+| `front.configuration_save_unknown` | `404` | Put back of an entry with no kept document. "That earlier configuration is no longer kept." / "Choose a newer save from the History." | false | Shown |
+| `front.configuration_file_invalid` | `422` | A save with `from_file`, or the file's preview, whose differences break a rule or a limit (`where.why` `"rule"`) or hold a value the slice service's check refuses (`where.why` `"value"`, `where.problem`) | false | Shown with the file's name |
 | `front.slice_unknown` | `404` | No such slice job for this user, or another user's; on a send, also one the user submitted under another group than the current one | false | As [Asking about a slice job](#asking-about-a-slice-job) says |
 | `front.sliced_file_not_ready` | `409` | The sliced file of a slice job not yet finished or not yet stored | false | A fault of the page; shown |
 | `front.sliced_file_expired` | `410` | The sliced file is past both its two hours, or has gone from the state bucket | false | The expired message, with Slice again |
 | `front.sliced_file_too_large` | (in a report) | A sliced file over 50 MB reached the front server, which refuses to store it; it arrives as the `error` of a `failed` progress report | false | The failure, with no Slice again |
 | `front.delivery_unknown` | `404` | No such delivery job for this user: not known, sent by another user, or of another group, the three alike | false | Asks `GET /api/printer/mine` ([The codes of the printer requests](#the-codes-of-the-printer-requests)) |
-| `front.slice_unreachable` | `503` | The slice service did not answer | true | Quiet retry |
+| `front.slice_unreachable` | `503` | The slice service did not answer, also at a save's check, at the conversion of a read and at every pass-through | true | Quiet retry |
 | `front.state_bucket_unreachable` | `503` | Reading or writing the state bucket failed | true | Quiet retry |
-| `front.too_many_requests` | `429` | The user uploads parts or submits plate configurations faster than the front server allows | true | Quiet retry, after `Retry-After` |
+| `front.too_many_requests` | `429` | The user uploads parts, submits plate configurations or saves the configuration (past 20 saves a minute) faster than the front server allows | true | Quiet retry, after `Retry-After` |
 | `front.too_many_streams` | `429` | The user already holds four progress streams | true | Open |
 | `front.too_many_reports` | `429` | The page sends reports about itself faster than allowed | false | Drops the report |
 | `front.bad_request` | `400` | A request of the wrong form: no `Content-Length` on a part, a body that is not JSON where JSON is required | false | A fault of the page; shown |
@@ -2600,3 +2609,225 @@ example below is answered at the time its `ended_age_s` gives.
 | [printer-free-notice.json](examples/wizard-front/printer-free-notice.json) | Free with a printer notice (`07FF-2000-0002-0004`), no last ending |
 | [printer-free-not-followed.json](examples/wizard-front/printer-free-not-followed.json) | Free; the last ending is a delivery job whose following a user stopped |
 | [report-failure-last-ending-badge.json](examples/wizard-front/report-failure-last-ending-badge.json), [report-failure-last-ending-seen.json](examples/wizard-front/report-failure-last-ending-seen.json) | The page's two lines |
+
+## The configuration format 2, its history and the catalog
+
+The requests of stage 1 of
+[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
+as [editing an Onshape group's configuration](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#reading-and-saving),
+[profiles an Onshape group makes for itself](../docs/specs/2026-12-15-group-profiles-design-details.md#the-wizard-and-the-front-server-contractswizard-front-servermd)
+and [the wider profile catalog](../docs/specs/2026-12-15-wider-profile-catalog-design-details.md#the-contracts-to-be-built)
+fixed them. Every request below is signed in; "Onshape group checked" means
+[the current group](#the-current-group)'s check. Their examples are in
+[examples/wizard-front/](examples/wizard-front/README.md). The configuration's shapes (format 2,
+the differences, the merged configuration, the configuration file) are
+[the configuration's](configuration.md#format-2-an-onshape-groups-differences). Every route of
+this section shipped in stage 1, before any page calls it, so a page of a later stage never
+meets a front server without the routes it calls.
+
+### The requests of format 2, the history and the catalog
+
+| Method | Path | For | Onshape group | Repeat |
+|---|---|---|---|---|
+| `GET` | `/api/configuration?shape=new` | The merged configuration and its differences | checked | safe |
+| `PUT` | `/api/configuration` | A save of the differences, with its id (format 2 body) | checked, the area's | the save's id |
+| `GET` | `/api/configuration/history` | The history's entries, newest first | checked | safe |
+| `GET` | `/api/configuration/history/<entry>` | One save's differences, for Put back | checked | safe |
+| `GET` | `/api/configuration/history/<entry>/file` | The configuration file of an entry, for Download | checked | safe |
+| `POST` | `/api/configuration/file-preview` | What a file chosen for Put back from a file holds, checked as its save would be, written nowhere | checked | safe |
+| `POST` | `/api/profiles/check` | The slice service's check of one profile with the plate's changes, for one printer type and nozzle (the Settings step) | checked | safe |
+| `GET` | `/api/filament-values?alias=&printer=&nozzle_flow=` | One catalog filament's values, passed through from the slice service | checked | safe |
+| `GET` | `/api/settings-table?format=2` | The table of settings in format 2, passed through | none | safe |
+| `POST` | `/api/catalog/entries` | The catalog's entries for a configuration, passed through without `process_names` | none | safe |
+| `GET` | `/api/catalog/offered` | The offered catalog filaments, passed through | none | safe |
+
+`POST /api/configuration/file-preview` and `POST /api/profiles/check` are counted with the
+page's reads, not its saves. Every pass-through is compressed when the request accepts it, and
+answers `503 front.slice_unreachable` when the slice service does not answer, as
+`GET /api/settings-table` does. Each pass-through passes the slice service's answer on
+unchanged ([the slice service's HTTP interface](slice-http-interface.md#the-wider-catalog-and-profiles)).
+
+### `GET /api/configuration?shape=new`
+
+**Answer** `200` ([configuration-new.json](examples/wizard-front/configuration-new.json)):
+
+| Field | Meaning |
+|---|---|
+| `configuration` | The merged configuration: the built-in default with the Onshape group's differences, each entry from `dropped` marked `no_longer_offered`, filaments sorted by name after case folding |
+| `differences` | The stored differences, or the ones just converted from format 1, or `null` when the Onshape group has none or they are unusable |
+| `default_version` | The built-in default's version |
+| `name` | The Onshape group's name, always: the header's "Config: " name, never "PenguinSlicer default" |
+| `revision` | The marker of the stored differences (`config-2/<group>.json`), or `null` when there are none |
+| `unusable` | `null`, or `{"why": <the reason, for a person writing by hand>}` when the stored differences break a rule; `configuration` is then the built-in default alone ([configuration-unusable.json](examples/wizard-front/configuration-unusable.json)) |
+
+Who saved last is `differences.saved`; no history read is made. The first read of an Onshape
+group that has a format 1 document and no differences converts it and writes the differences
+(`if_absent`; a lost race reads the winner's). It writes nothing while the slice service cannot
+be reached, and answers `503 front.slice_unreachable`, which the page retries. A format 1
+document that is invalid gives `unusable` from the format 1 rule broken and writes nothing. The
+converted differences always pass the rules a read holds them to, by the stated rules of
+[the configuration](configuration.md#format-2-an-onshape-groups-differences) ("Format 1 turned
+into differences"), so a converted document never reads as unusable. A save sent before any
+read converts first the same way, and so meets the converted revision. Stored differences
+whose merged configuration holds no filament, or a filament with no profile, break rule 4 and
+are unusable.
+
+**Without `shape=new`** (a page of before): exactly the body above as built, on
+`config/<group>.json` or today's built-in default, and `config-2/` is never read.
+
+**Older answers.** The page reads `X-PenguinSlicer-Version` on every answer to this read: an
+answer in format 1 to a `shape=new` read, from a front server older than the page, is retried
+quietly; an answer from a front server older than one the page has already heard from is
+ignored, so a filament a newer release adds never comes and goes during a deploy's overlap.
+Two refusals from a front server older than the page are retried quietly too, by the one retry
+policy, until the page's own front server answers: `404 front.no_such_request` to
+`POST /api/catalog/entries` (a route it lacks), and `400 slice.bad_plate_configuration` to
+`POST /api/slices` (it passes the submit's `config_filament_id` and `config_profile_id` to the
+slice service of now, which refuses them). From a front server as new as the page, each is
+shown as before.
+
+### `PUT /api/configuration`, format 2
+
+**Request** ([configuration-save-request.json](examples/wizard-front/configuration-save-request.json)):
+`{"differences": <format 2>, "based_on": <revision or null>, "save": <the save's id>}`, and
+optionally `put_back` (an entry's id, only with Put back) or `from_file` (only with Put back
+from a file, never both;
+[configuration-save-from-file-request.json](examples/wizard-front/configuration-save-from-file-request.json)):
+`{"file_name", "group", "group_name", "entry", "at", "by": {"name"}}`, copied from the file.
+`save` is required: 20 characters of `[a-z0-9]`, made by the page once for each press of Save
+and sent unchanged with every try of it. `file_name`, `group_name` and `by.name` are 1 to 120
+characters after trimming, none a control, format or direction character; every other field of
+`from_file` of the configuration file's own form. A `save`, a `put_back` or a `from_file` that
+breaks its form, or a field not listed, is `400 front.bad_request` before any read. A body
+holding `configuration` (format 1, as a page of before would send) is `422
+front.configuration_invalid` by rule 2: no page writes it. The page edits the `differences` it
+read, by id, applying the user's one change; it never computes differences from a built-in
+default, which no route returns. The front server writes `saved` over whatever the page sent.
+`based_on` `null` writes with `if_absent`, otherwise `if_marker`. `config/<group>.json` is
+never written.
+
+**Answers.**
+
+| Status | When | Body |
+|---|---|---|
+| `200` | Written, after the conditional write and the history entry | `{"revision", "name"}` ([configuration-saved.json](examples/wizard-front/configuration-saved.json)) |
+| `200` | A repeat: the stored document's `saved.save` is this `save`; the entry is written if missing | `{"revision", "name"}`, the stored revision |
+| `200` | A repeat after another user's save: the entry `config-history/<group>/<save>.json` exists while the stored document has moved on. The page then reads the configuration | `{"revision", "name", "repeated": true}` ([configuration-save-repeated.json](examples/wizard-front/configuration-save-repeated.json)) |
+| `400` | `save`, `put_back` or `from_file` of the wrong form | `front.bad_request` |
+| `409` | `based_on` is stale and it is no repeat | `front.configuration_changed`, as built. The page reads again and composes its message from the newer document's `saved` |
+| `422` | The differences break a rule (1 to 12), their merged configuration holds no filament or a filament with no profile (rule 4, at every save, a Put back's too), or a limit (20 filaments, 20 profiles of a filament, on the merged configuration, at a save that adds an entry), or the slice service's check refuses a profile | `front.configuration_invalid`, a failure of the service with `where.path` ([configuration-invalid.json](examples/wizard-front/configuration-invalid.json)); with `from_file`, `front.configuration_file_invalid` instead |
+| `429` | Past 20 saves a minute by one user (printer entries not counted) | `front.too_many_requests`, with `Retry-After` |
+| `503` | The slice service's check cannot be made (unreachable, or a slice service of before answering `404`) | `front.slice_unreachable`; nothing written |
+
+**The slice service's check at a save.** Before writing, when the merged configuration adds or
+changes (by profile `id`, compared by value with the merged configuration it replaces) a
+profile's `overrides` or `filament_overrides`, the front server sends those profiles to
+`POST /profiles/check` with `printers` empty, so a save is never refused for a printer's or a
+nozzle's limit. A new profile whose two maps are empty is not sent, nor a change of `layers`,
+a rename or a removal. A save with `put_back` is never sent to the check and never refused by
+the limits of 20. A save with `from_file` is a save like any other.
+
+**The configuration's line** `configuration_edited` carries the history's lines in place of
+leaf paths, and with `from_file` also `from_file_group` and `from_file_entry`, its lines
+without `file_name`: neither a file's contents nor its name reach the log.
+
+### The history
+
+**Storage** in the state bucket, kind `configuration_history`, format 1, under
+`config-history/<group>/`: `<entry>.json`, the head (`format`, `entry`, `at`, `user`
+`{"id", "name"}`, `kind` `"save"` or `"printers"`, `revision`, `based_on` and
+`default_version` for a save, `put_back` or `null`, `from_file` `{"group", "entry"}` or absent,
+`lines`, at most 50 then `{"what": "more", "count": n}`; at most 16 kB);
+`<entry>.document.json`, the differences as saved, for every save; `<entry>.unusable`, an
+unusable stored document's bytes (at most 256 kB), copied on the save that replaced it. Written
+after the conditional write: the document, then the head. Heads beyond the newest 100 (by `at`)
+are deleted with their files. A failure to write the entry is the line
+`configuration_history_failed` and does not fail the save.
+
+**An entry's id** is 20 characters of `[a-z0-9]`: a save's is its `save`; a printer entry's is
+made by the relay, from a cryptographic generator. **PenguinSlicer's entries** are worked out
+at each read from the built-in default's `changes`, never stored: their id is `default`, the
+item's date as `YYYYMMDD` and its place in `changes` from 1 as five digits
+(`default2026121400001`), their `at` the date alone, `by` `{"name": "PenguinSlicer"}`, `kind`
+`"default"`; shown to an Onshape group only where the change reached its merged configuration
+and only when dated after its oldest kept head; placed before that day's heads; never offered
+for Put back and not counted among the 100.
+
+**The history's line**, the one shape for every entry and for the built-in default's `changes`:
+`{"what", "how", "name", "id"?, "old_name"?, "filament"?, "profiles"?, "printer"?,
+"nozzle_flow"?, "value"?, "file_name"?, "connector_name"?, "nozzle"?}`. `what` is one of
+`filament`, `profile`, `profile_layers`, `profile_purpose`, `profile_settings`,
+`download_printer`, `unusable_replaced`, `put_back`, `put_back_file`, `replaced_from_file`,
+`section`, `printer`, `printer_connector`, `nozzle`, `more`; `how` one of `added`, `removed`,
+`renamed`, `changed`. A change no row covers is `section` `changed` with the section's name;
+the page shows a `what` it does not know as "Changed <section>.". `id` is held by the built-in
+default's `changes` only.
+
+**`GET /api/configuration/history`** ([configuration-history.json](examples/wizard-front/configuration-history.json)):
+`{"entries": [{"entry", "at", "by": {"name"}, "kind", "put_back", "has_document", "lines"}]}`,
+newest first, every kept entry and PenguinSlicer's entries; it reads heads only. The example
+shows the shape only: its PenguinSlicer entry of 2026-12-14 sits below a first head of
+2026-12-15, which the rule above does not show.
+
+**`GET /api/configuration/history/<entry>`** ([configuration-history-entry.json](examples/wizard-front/configuration-history-entry.json)):
+`{"entry", "differences"}`. An `<entry>` not of the id's form is `400 front.bad_request` before
+any read; one the Onshape group has no document for is `404 front.configuration_save_unknown`
+([configuration-save-unknown.json](examples/wizard-front/configuration-save-unknown.json)).
+
+**`GET /api/configuration/history/<entry>/file`**: the [configuration file](configuration.md#format-2-an-onshape-groups-differences)
+([configuration-file.json](examples/configuration-file.json)) of the configuration
+as it was after that entry (the differences of the newest save at or before it; for an entry
+with none kept, empty differences), with `Content-Disposition: attachment;
+filename="penguinslicer-<group id>-<YYYY-MM-DD of the entry, Pacific>.json"`. Every entry the
+history lists has one, PenguinSlicer's and printer entries included. It holds no printer field.
+
+### `POST /api/configuration/file-preview`
+
+**Body** ([configuration-file-preview-request.json](examples/wizard-front/configuration-file-preview-request.json)):
+`{"differences", "from_file": {"group", "entry"}}`. It runs the same rules, limits and slice
+service's check as a save with `from_file`, merges over the built-in default as it is now and
+writes nothing. **Answer** `200 {"filaments": [<names, sorted>], "profiles": <count>}`
+([configuration-file-preview.json](examples/wizard-front/configuration-file-preview.json)),
+worked out from the differences alone, or the save's own refusal.
+
+**A file refused,** by the preview or by its save, is `422 front.configuration_file_invalid`,
+a code a user can act on, its `where.why` `"rule"` for the rules and limits
+([configuration-file-invalid-rule.json](examples/wizard-front/configuration-file-invalid-rule.json))
+or `"value"` for the slice service's check, with `where.problem` the line "<profile> of
+<filament>: <the check's sentence>"
+([configuration-file-invalid-value.json](examples/wizard-front/configuration-file-invalid-value.json)).
+A file of another Onshape group is refused in nothing: its save writes the line
+`replaced_from_file`, a file of the current Onshape group `put_back_file`.
+
+### `POST /api/profiles/check`
+
+**Body** ([profiles-check-request.json](examples/wizard-front/profiles-check-request.json)):
+`{"printer", "nozzle_flow", "config_filament_id", "config_profile_id", "plate_overrides",
+"plate_filament_overrides"}`. The front server takes the profile from the Onshape group's merged
+configuration by its ids, puts the plate's changes on top and asks `POST /profiles/check` for
+that one printer type and nozzle. **Answer** `200 {"problems": [...]}` as the slice service gave
+them ([the slice service's example](examples/slice-http/profiles-check.json)); an
+unknown id is `400 front.bad_request`; `503 front.slice_unreachable`.
+
+### Submitting a plate, with the configuration's ids
+
+`POST /api/slices` takes two optional fields beside the plate configuration,
+`config_filament_id` and `config_profile_id`, the ids of the configuration's filament and
+profile the plate uses ([slice-submit.json](examples/wizard-front/slice-submit.json)).
+The front server removes both before passing the plate configuration to the slice service, and
+writes into the slice job's line `layers`, `process`, `config_filament_id`, `filament_name`,
+`config_profile_id` and `profile_name` from the Onshape group's merged configuration, never from
+the page's text: an id it does not find writes "name not known". A submit without them is
+accepted.
+
+### A format the page asks for
+
+A raised format is served only to a page that asks for it (`shape=new`, `format=2`), as
+[A page loaded before a deploy](#a-page-loaded-before-a-deploy) says; a page states what it
+reads, and the server keeps no table of versions.
+
+### The codes of format 2, the history and the catalog
+
+`front.configuration_invalid` (now a failure of the service), `front.configuration_save_unknown`
+and `front.configuration_file_invalid`, with the new cases of `front.too_many_requests` and
+`front.slice_unreachable`, are in [The front server's error reports](#the-front-servers-error-reports).

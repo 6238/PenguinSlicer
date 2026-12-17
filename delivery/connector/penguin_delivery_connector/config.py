@@ -22,7 +22,7 @@ DEFAULT_CONFIG_PATH = paths.ConnectorHome(paths.default_home()).config
 #: The connector has no address of PenguinSlicer of its own: `connector.py` gives the one it
 #: was downloaded from, and this sentence says so when there is none.
 NO_ADDRESS = ("there is no address of PenguinSlicer: download connector.py again from the "
-              "address your group opens PenguinSlicer at, and start it from there")
+              "address your Onshape group opens PenguinSlicer at, and start it from there")
 
 # Fields written to the file, in this order. `path` is where the file lives, not part of
 # it, and `pairing_code` is never written (see ConnectorConfig).

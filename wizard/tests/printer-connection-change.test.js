@@ -215,7 +215,7 @@ async function resendRefused(script) {
 
 test('a change sent again and refused: the refusal\'s two sentences under the field', async () => {
   for (const [code, text] of [
-    ['delivery.printer_unknown', 'This printer is no longer paired with this group. Close the printer details and open them again.'],
+    ['delivery.printer_unknown', 'This printer is no longer paired with this Onshape group. Close the printer details and open them again.'],
     ['delivery.connection_change_unavailable', 'This printer connector is too old to take changes from this page. Restart it on its computer, then enter the change again.'],
   ]) {
     const t = await resendRefused((server) => server.refuseChange(code));
@@ -305,7 +305,7 @@ test('each refusal of Save: its sentences under the field, and the field keeps w
     ['delivery.access_code_invalid', 'access_code', 'That is not an access code. Read the access code on the printer\'s screen under Settings, then LAN Only, and enter it again.'],
     ['delivery.address_invalid', 'address', 'That is not an IP address. Read the IP address on the printer\'s screen under Settings, then LAN Only, and enter it again.'],
     ['delivery.connection_change_unavailable', 'access_code', 'This printer connector is too old to take changes from this page. Restart it on its computer, then enter the change again.'],
-    ['delivery.printer_unknown', 'address', 'This printer is no longer paired with this group. Close the printer details and open them again.'],
+    ['delivery.printer_unknown', 'address', 'This printer is no longer paired with this Onshape group. Close the printer details and open them again.'],
   ];
   for (const [code, key, said] of cases) {
     const t = await setUp();

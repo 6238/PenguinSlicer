@@ -15,6 +15,13 @@ page's following of a print's progress underneath them, and joined with the real
 relay and connector against a simulated printer on one machine; none of it has met a real printer.
 One item of phase 5 is not built: the Layout step's line of figures still names the printer
 profile, not the paired printer.
+Of stage 1 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
+the page reads the configuration in its new form, built on Thu 2026-12-17 and joined with the
+real servers: a
+filament list sorted by name with no colour, the header always naming the group, and
+the configuration read again whenever the user moves between steps or comes back to the page.
+The page still slices for one printer, the H2S with its 0.6 mm High Flow nozzle
+([What is to be built, by phase](#what-is-to-be-built-by-phase)).
 What waits for the real printer, and for later phases, is listed in
 [What is to be built, by phase](#what-is-to-be-built-by-phase).
 This guide is its design: what a user sees and does at
@@ -118,13 +125,18 @@ The plan's terms hold here. The ones this guide leans on, each in a sentence:
 - A **group** is the users who share one configuration and one printer: one Onshape company
   or classroom, or a user alone who belongs to none. The **current group** is the one
   group, of those a user belongs to, that the user is working in now. Most users belong to
-  one group and never meet the word.
-- The **configuration** is the current group's shared settings: its filaments, each with a
-  colour and its own profiles; the printer's Orca profile, which gives the plate's size and
-  height; and whether uploaded files are read in inches or millimetres.
-- A **profile** is one of Orca's named bundles of settings. The wizard offers the
-  profiles the configuration lists for a filament, each under the group's own name, such
-  as "Structural". A **change** is one setting set differently from the profile.
+  one group and never meet the word. Every sentence a user reads calls it an "Onshape group"
+  ("your Onshape group"), never a group alone.
+- The **configuration** is the current group's shared settings: PenguinSlicer's built-in
+  default with the group's own differences laid over it. It holds the filaments, each made
+  from a filament of Orca's catalog and holding its own profiles, and whether uploaded files are
+  read in inches or millimetres. It names no printer: the page works each profile out for the
+  printer it slices for, which until a later stage of that plan lets a group list its printers
+  is always the H2S with its 0.6 mm High Flow nozzle.
+- A **profile** is a filament's named way of printing, such as "Structural", under the
+  group's own name: a choice of Layers (Thin, Medium or Thick), each of which names one set of
+  Orca print settings for the printer in Orca's catalog, with any settings the group changed. A
+  **change** is one setting set differently from the profile.
   **Advanced settings** is the view of every setting a user may change, opened from the
   Settings step, and is called so in every sentence a user reads.
 - A **plate configuration** is the description of what to slice: the parts, where each
@@ -398,8 +410,8 @@ folders, memory, a server that needs fixing, what crashed, stopped or started, t
 the parts of the service, codes or the words of the web's plumbing. Those go to the log, for
 whoever runs PenguinSlicer. Where the fault is the service's and not the user's, the wizard
 says exactly what every component says for such a fault, "Something went wrong inside
-PenguinSlicer." and "Tell the PenguinSlicer team what you were doing when it happened.", the
-service's words; they name the PenguinSlicer team and give no means of reaching it, and
+PenguinSlicer." and "Tell PenguinSlicer developers what you were doing when it happened.", the
+service's words; they name PenguinSlicer developers and give no means of reaching them, and
 never offer to try again, which a button does where trying again can help. A test walks every
 sentence the wizard can write and fails on any word of the inside.
 
@@ -469,8 +481,8 @@ can act on (a plate too large to slice, settings the slicer refuses together, a 
 on an edge) says what to change, with no figure of how the service works inside, and says
 "print the rest later" (or "print them later") where a remedy is to print some instances
 another time, as the wizard's own do. A failure of the service, whatever its cause, shows the
-same two sentences: "Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer
-team what you were doing when it happened.", the one place a sentence names people to tell;
+same two sentences: "Something went wrong inside PenguinSlicer." and "Tell PenguinSlicer
+developers what you were doing when it happened.", the one place a sentence names people to tell;
 its own detail goes to the log. They call the slice service "the slicer" and the machine it
 runs on "the server". Printer delivery's sentences follow the same words: none says
 "student", "mentor" or "team", which a test of that component checks.
@@ -748,23 +760,34 @@ costs one call to Onshape, out of a yearly allowance, so when the user turns out
 be in the company the browser remembers it for a day and does not name that company
 again until then.
 
-**The configuration is always one the wizard can use.** A group that has saved no
-configuration gets the built-in default, so a new group can slice without setting
-anything up. Every profile of the built-in default slices with supports on. A saved configuration that cannot be read is never the wizard's to handle:
-the front server serves the default in its place, leaves the saved file untouched and
-writes an error to its log
-([the front server's guide](../front/README.md#the-configuration)). The wizard has no
-screen for the case. Its header names the configuration in use, so when the default is
-served the header names the default (of this kind: "Config: PenguinSlicer default") and
-not the group, which is how someone who wrote a configuration by hand sees that it was
-not taken.
+**The configuration is always one the wizard can use.** A group that has changed nothing
+gets the built-in default, so a new group can slice without setting anything up. Every
+profile of the built-in default slices with supports on. Differences a group saved that
+cannot be used are never the wizard's to handle: the front server serves the built-in
+default alone in their place, leaves the saved file untouched and writes an error to its log
+([the front server's guide](../front/README.md#the-configuration)). The header always names
+the group ("Config: 6238 (Popcorn Penguins)"), whatever the configuration holds. In this
+first stage the wizard says nothing of differences it could not use; the screens for editing
+the configuration, which come later, are where that is shown.
 
-**The reload glyph** reads the configuration again from the front server, for a user who
-has been told that a filament or a profile was added. If the chosen filament or profile is
-gone from the new configuration, the first one takes its place and a notification says
-which. The configuration cannot be edited from the wizard: its edit screens are a feature
-of their own, in no phase yet, and until they exist a group uses the built-in default or
-a document written by hand.
+**When the configuration is read again.** The page reads the configuration again whenever
+the user moves between steps, when the user comes back to the page from another tab or
+window, when the Filament or Profile menu opens (at most once a second), and from the reload
+glyph. So a change another user of the group makes reaches the page without a reload. A read
+that finds the configuration unchanged changes nothing. If the chosen filament or profile is
+gone from the new configuration, another takes its place and a notification in amber says
+which, in the wizard's own words: "PETG-CF is no longer in the configuration." or "Draft is
+no longer offered for PETG.", then "The parts now use PETG · Structural." A filament or
+profile the group renamed keeps the user's choice and changes, since the page follows it by
+an identifier the configuration keeps, not by its name. The configuration cannot be edited
+from the wizard yet: its editing screens come in the next stages of
+[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
+and until then a group uses the built-in default or a document written by hand.
+
+**During a deploy,** when an older and a newer front server both answer for a short while,
+the page ignores a configuration from a front server older than one it has already heard
+from, so a filament the newer release adds never comes and goes; an answer the page cannot
+read yet, from a front server older than the page, is asked again quietly.
 
 ### A user in several groups, outside Onshape
 
@@ -996,14 +1019,19 @@ again more coarsely by itself is for phase 4's design.
 The step is for the common case, which must stay short: most prints use one filament and
 one of a few profiles. It has two menus, four quick changes and one button.
 
-**Filament and Profile.** The Filament menu offers the configuration's filaments, each
-with its colour beside its name, so that two filaments of one material (a red PLA and a
-green PLA) can be told apart. The Profile menu offers the chosen filament's own profiles,
+**Filament and Profile.** The Filament menu offers the configuration's filaments by name,
+in alphabetical order with capitals and small letters counted alike, as every list of
+filaments is; a filament has no colour, so two filaments of one material are told apart by
+their names. The Profile menu offers the chosen filament's own profiles,
 under the group's own names (the built-in default's PETG offers "Structural", "Pulley",
 "Mount" and "Draft");
 Orca's own profile names are not names a group would choose and say nothing of what a
 profile is for. A profile's purpose is its option's tooltip, not a line under the menu.
-Picking another filament picks that filament's first profile. There is no printer row:
+Picking another filament picks that filament's first profile. A new plate starts on PETG ·
+Structural while the configuration offers it, whatever its place in the list: listing the
+filaments by name puts G-Flex PETG first, and the start did not move with it. If PETG or its
+Structural profile is gone, or cannot be printed on the printer, the start is PETG's first
+profile that can, or else the first filament by name that can. There is no printer row:
 the printer-status icon already names the printer.
 
 **One column.** The step's menus are one column at every width, each below the one before:
@@ -1031,10 +1059,6 @@ recommendation of an item the owner has still to confirm
 ([A quick change whose value is not on its menu](#a-quick-change-whose-value-is-not-on-its-menu)).
 A quick change's tooltip names its setting in advanced settings ("Sparse infill density in
 advanced settings").
-
-The Filament menu shows the chosen filament's colour as a small square beside its name,
-inside the menu's box; whether the open list shows each filament's colour depends on the
-browser, since a browser draws its own open menus, and Chrome on a Mac shows none.
 
 **Changing the filament or the profile clears every change,** because a change is a
 departure from one profile and means nothing against another. From the first change until
@@ -1073,9 +1097,12 @@ explanation, kind, range and choices) is taken from Orca's source each time an O
 version is integrated, never written by hand. The slice service supplies it, since the
 slice service alone holds Orca's profiles and settings for the Orca version it runs,
 and the front server passes it to the wizard, which asks for it when the page opens,
-since the Layout step takes the plate's size and height from it and the plate summary and
-the changes box take each profile's values from it
+since the Layout step takes the plate's size and height from it
 ([the front server's guide](../front/README.md#the-list-of-settings-and-the-profile-catalogs-names)).
+A profile's own values, which the plate summary, the changes box and advanced settings show
+beside a change, are the settings the profile sets itself, and for every other setting those
+of the Orca print settings its Layers name for the printer, which the slice service gives the
+page from Orca's catalog when the page works the profiles out for that printer.
 So the table changes with the Orca version, and the wizard draws each setting from its
 kind and not from a design made by hand for each setting. Which settings count as
 programmatic is the slice service's list, and the wizard shows exactly what the slice
@@ -1591,8 +1618,8 @@ both sentences are the slice service's and the wizard shows them as they are
 wizard's part is the buttons: the one for the single action the error report names, when
 it names one; **Slice again** when the report says the same plate may succeed unchanged;
 and its own Back to Layout or Back to Parts, whichever step holds the remedy. A failure of
-the service reads "Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer
-team what you were doing when it happened.", with **Slice again** when the same plate may
+the service reads "Something went wrong inside PenguinSlicer." and "Tell PenguinSlicer
+developers what you were doing when it happened.", with **Slice again** when the same plate may
 succeed sent again and no button otherwise, and no Details. Two
 failures carry folded Details, the two about a gap with nothing under it: a part with
 empty layers while supports are off, and the same finding with supports already on, which
@@ -1612,7 +1639,7 @@ is a fault in the part's mesh
 | The sliced file would be larger than 50 MB, the most that is kept for one plate | The slice service's own sentence: that the sliced file would be too large, and the remedy, to remove some instances and print them later. The slice service ends the slice | Back to Parts. Slice again is not offered, because the same plate would give the same file |
 | Too large: the slice passed the most the slice service allows one plate | "This plate is too large to slice.", with no figure of the service's. The remedy is the slice service's: remove some instances or the largest part and print them later; for a single instance, to split or simplify the part | Back to Parts. Slice again is not offered, because the same plate would fail the same way |
 | Orca failed with only a general reason | "The slicer could not slice this plate.", with nothing of Orca's own words, which go to the log | **Slice again**; Back to Layout |
-| Something went wrong inside the slice service: Orca crashed, was stopped or could not start, its sliced file is missing or damaged or could not be saved | The service's words, "Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer team what you were doing when it happened."; what went wrong goes to the log only | **Slice again** when the same plate may succeed sent again (Orca stopped from outside, a sliced file missing or damaged); otherwise no button |
+| Something went wrong inside the slice service: Orca crashed, was stopped or could not start, its sliced file is missing or damaged or could not be saved | The service's words, "Something went wrong inside PenguinSlicer." and "Tell PenguinSlicer developers what you were doing when it happened."; what went wrong goes to the log only | **Slice again** when the same plate may succeed sent again (Orca stopped from outside, a sliced file missing or damaged); otherwise no button |
 | A code the wizard does not know | Whatever the report says | **Slice again**; Back to Layout |
 
 The full list of the slice service's failures and their sentences is in
@@ -2399,7 +2426,7 @@ storage, up to a full plate for each tab, and it is accepted. What a stored plat
 |---|---|
 | The parts: each part's file exactly as it arrived, with its name, its units and its hash (the SHA-256 hash of its bytes, by which the slice service knows the part) | The plate is dropped, or the user removes the part |
 | The layout: where each instance sits and how it is turned | The plate is dropped |
-| The chosen settings: the filament, the profile and every change | The same |
+| The chosen settings: the filament, the profile and every change. The filament and the profile are kept by name and by the identifier the configuration gives each, so a filament or profile the group renames stays chosen | The same |
 | Which slice is the plate's, and when the page submitted it | The same |
 | The step the user is on | The same |
 | The group the plate was made in, and the user it belongs to | The same |
@@ -2511,7 +2538,7 @@ target has to allow for.
 
 If the worker's own code fails on a plate, which is a defect in the wizard, the
 notification is a failure of the service and says the service's words, "Something went
-wrong inside PenguinSlicer.", with the remedy "Tell the PenguinSlicer team what you were
+wrong inside PenguinSlicer.", with the remedy "Tell PenguinSlicer developers what you were
 doing when it happened.", and the failure reaches the server's log. Reloading the page may
 mend it, and loses nothing, because the parts, the layout and the settings are in the
 browser's storage
@@ -2770,13 +2797,20 @@ written in full. In words:
   others; a way to make the trip to Onshape and come back to the same step; outside
   Onshape, a way to sign out. The front server reads a user's groups again itself, so
   the wizard never asks for that.
-- **The current group's configuration,** whole and always usable, with the name of the
-  configuration in use, on opening and when the reload glyph is pressed. Where a saved
-  configuration cannot be read the front server serves the default in its place.
+- **The current group's configuration,** whole and always usable: the built-in default with
+  the group's differences laid over it, with the group's name and a mark that tells the page
+  whether anything changed since its last read, each time the page reads it. Where the saved
+  differences cannot be used the front server serves the built-in default alone in their
+  place.
+- **Orca's catalog for that configuration,** for the printer the page slices for: for each
+  filament of the configuration, the filament profile that fits the printer, the Orca print
+  settings each Layers names, and their values, so that the page can work each profile out
+  for the printer. It is passed through from the slice service, and acts for no group.
 - **To take one part,** check it and answer with its hash, its measurements and any
   warnings, or with the reason it cannot be used.
-- **To take a plate configuration,** with the plate it belongs to and the value the page
-  made for this submission, and answer with the slice it started, or for a repeat with
+- **To take a plate configuration,** with the plate it belongs to, the value the page
+  made for this submission and the identifiers of the configuration's filament and profile,
+  which the front server writes into its log, and answer with the slice it started, or for a repeat with
   the first attempt's slice; or with the list of parts it no longer has; or that there
   is no room to wait; or that the slice service is stopping.
 - **To report a slice's progress** as it happens, over a connection the page can drop and
@@ -2788,9 +2822,10 @@ written in full. In words:
 - **The sliced file and its summary,** for as long as the sliced file is kept, with the
   moment at which the front server will refuse it as expired. A sliced file is at most
   50 MB.
-- **The table of settings,** as the slice service supplies it, with the profile catalog's
-  names and each printer's plate, when the page opens.
-- **Its version on every answer,** so an older page knows to reload.
+- **The table of settings,** as the slice service supplies it, with each printer and nozzle
+  of the catalog and its plate, when the page opens.
+- **Its version on every answer,** so an older page knows to reload, and a page knows a
+  configuration from an older front server during a deploy.
 - **To take the wizard's reports about itself,** of failures in the browser and of how
   fast it draws, and write each to the log
   ([What the wizard reports about itself](#what-the-wizard-reports-about-itself)).
@@ -3217,7 +3252,7 @@ row, which belongs to an item that is still open.
 | Screen or state | Where it is described |
 |---|---|
 | A sign-in that could not be made, the page after Sign out, and the Connect button inside Onshape's panel | [Signing in](#signing-in), [To be confirmed inside Onshape, in phase 4](#to-be-confirmed-inside-onshape-in-phase-4) |
-| The header naming the default configuration, and a filament or profile gone when the configuration is read again | [The current group](#the-current-group) |
+| The header naming the group's configuration, and a filament or profile gone when the configuration is read again | [The current group](#the-current-group) |
 | For a user in several groups outside Onshape: the group details, changing the current group, and a group the user no longer belongs to | [A user in several groups, outside Onshape](#a-user-in-several-groups-outside-onshape) |
 | The switch that says how STL files are read, and the Remove all parts button | [The Parts step](#the-parts-step) |
 | The slicing card without a Cancel button | [Slicing](#slicing) |
@@ -3371,7 +3406,8 @@ stand-in for Orca. Pictures of the slicing card and of each failure beside the
 mockup's, at four widths, are kept with the build records.
 
 The Settings step and advanced settings are built: the Filament and
-Profile menus with the filament's colour, in one column at most 480 px wide, the four quick
+Profile menus (with no filament colour since stage 1 of the plan before other Onshape
+groups), in one column at most 480 px wide, the four quick
 changes with the owner's values and a value off a menu's list as its top entry, the caution
 and the changes box, and advanced settings drawn from the table of settings with its
 accordion and its rail, its three levels and its pinned section heading, its controls on one
@@ -3635,12 +3671,48 @@ name, is known only once it is recorded. The page on how to pair a printer is
 written ([How to pair a printer](../docs/guides/how-to-pair-a-printer.md)) from the guides as built,
 and has not been tried at a real printer; its links lead to it on GitHub.
 
+Of stage 1 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
+which ships the configuration's new form and Orca's wider catalog before any screen to edit
+them, the page's reading of the configuration is built (Thu 2026-12-17), tested against
+stand-ins for the front server and joined with the real front server and slice service.
+What a user sees that changed:
+
+- **Filaments are listed by name,** capitals and small letters counted alike, and the
+  Filament menu shows no colour, since the configuration no longer holds one.
+- **A new plate still starts on PETG · Structural,** as it did before, though G-Flex PETG now
+  comes first in the list.
+- **The header always names the group** ("Config: 6238 (Popcorn Penguins)"), never
+  "PenguinSlicer default".
+- **The configuration is read again** at every move between steps, when the user comes back
+  to the page, when the Filament or Profile menu opens (at most once a second) and from the
+  reload glyph; a filament or profile that went says so, ending "The parts now use PETG ·
+  Structural."
+- **The page still slices only for the H2S with its 0.6 mm High Flow nozzle.** Slicing for the
+  group's own printers waits for the printers list, which the next stage brings; feeding the
+  one paired printer in now would change which nozzle is sliced for before the Send step can
+  wait for a nozzle swap.
+- **G-Flex PETG is sliced as Orca's Generic PETG with 29 settings of G-Flex's own over it.**
+  The file the printer runs is the same as before but for the lines that name profiles, and
+  the summary names "Generic PETG" as the filament profile, with G-Flex's own filament
+  identifier, so the printer still matches the spool. That every built-in profile slices to the same file was
+  seen on the real Orca, against the code of before, on Thu 2026-12-17.
+- **A plate sliced by the page of before shows as changed** after the deploy and is sliced
+  again, since what the page sends for it now carries the nozzle and the filament's own
+  settings.
+
+What stays believed: that every group's saved configuration, turned into the new form, slices
+as before is shown only by the slices made after the deploy. Not built yet: telling the user
+when the configuration names a filament Orca's catalog no longer has (such a profile cannot
+be sliced, and the Preview step says the filament or profile is not one the configuration
+offers), and any screen for differences the front server could not use.
+
 | Phase | What of the wizard is built |
 |---|---|
 | 2, one machine | The page opened directly in a browser, signed in by the front server's development identity through the page's own sign-in trip. The stored work tied to its user, every stored plate cleared for a different user. The panel, the header naming the configuration in use, and all five steps: parts from binary STL files, with the switch that says how they are read, and Remove all parts; the Settings step and advanced settings; the Layout step with laying on a face, auto-orient, Arrange and the placement check; the Preview step with slicing, every slice failure and the layer preview; the Send step with Download as its one button. The workers. The browser's storage with a plate for each tab, sending each part once, coming back, progress streams, retrying, and reloading for a new version. The wizard's reports about itself. The mark on every request that changes something (checked by the front server from phase 3) |
 | 3, hosted | Signing in with Onshape by the page's own trip, Sign out, choosing a group for a user in several, and the message in place of the step for a page that comes back from a trip still not signed in. A trip that fails at Onshape ends on the front server's plain page, not the wizard's |
 | 4, inside Onshape | The page in Onshape's panel, with parts picked in Onshape and their units, its storage kept apart from a tab's, the Connect button with its small window and the sign-in that follows Onshape's, and the group that follows the document. After the first use in real Onshape (Sun 2026-12-06), built against the fakes: the one policy for retrying with Try now and Stop, three tries for a request that costs a call to Onshape, the sign-in checked when the panel opens, Connect centred in place of a step, a repeat click that costs nothing, and an arriving row that says it is waiting |
 | 5, the real printer | The printer-status icon and the printer details; pairing and unpairing; Send, the print card (also for a print the user did not send), Cancel sending, Stop following; the card of the last print on the Send step and the last-print note elsewhere; the estimate of a print's time left; coming back to the Send step. Not built: the paired printer's name on the Layout step's line of figures |
+| Before other Onshape groups, stage 1 | The configuration read in its new form and worked out from Orca's catalog for the H2S with its 0.6 mm High Flow nozzle, read again at every step move, on coming back to the page and when a menu opens; filaments by name with no colour; a new plate on PETG · Structural; the header always naming the group; the choice kept through a rename |
 
 ## What is undecided or unmeasured
 
@@ -3851,13 +3923,14 @@ what the page does.
 
 #### A configuration that names a profile the catalog has lost
 
-A configuration names Orca's profiles by Orca's names, and those names belong to the
-Orca version the slice service runs. Who notices a configuration that names a profile
-that version no longer has, and what a user of that group then sees, is open until Orca
-is first upgraded, the only time a name can be lost. As built, nothing checks for it: such
-a group's slices would fail with the slice service's sentence that the profile is not
-accepted ([When a slice fails](#when-a-slice-fails)). The item is the front server's
-and the slice service's
+Each filament of a configuration is made from a filament of Orca's catalog, named by Orca's
+name, and those names belong to the Orca version the slice service runs. Who notices a configuration that
+names one that version no longer has, and what a user of that group then sees, is open until
+Orca is first upgraded, the only time a name can be lost. As built, the page tells nobody: a
+profile of such a filament cannot be worked out for the printer, so the Preview step says the
+filament or profile is not one the configuration offers and sends nothing. The line the page
+is to write to the server's log when it first meets a lost name is designed and not built.
+The item is the front server's and the slice service's
 ([A configuration that names a profile the catalog has lost](../front/README.md#a-configuration-that-names-a-profile-the-catalog-has-lost)).
 
 #### The limit on wrong pairing codes

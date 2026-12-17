@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Configuration area: three navigation concepts</title>
+<style>
+  html { background: #1a1714; color: #f1ebdf; font: 400 16px/24px "IBM Plex Sans", system-ui, sans-serif; }
+  body { margin: 24px 0 96px 48px; }
+  .measure { max-width: 46rem; }
+  h1 { font-size: 28px; line-height: 36px; margin: 0 0 12px; font-weight: 600; }
+  h2 { font-size: 22px; line-height: 36px; margin: 72px 0 12px; font-weight: 600; }
+  h3 { font-size: 16px; margin: 24px 0 0; font-weight: 600; }
+  p { margin: 0 0 12px; }
+  ul { margin: 0 0 12px; padding-left: 24px; }
+  li { margin-bottom: 12px; }
+  .muted { color: #a89e8b; }
+  code { font: 400 14px "IBM Plex Mono", ui-monospace, monospace; background: #332b23; border: 1px solid #4a3f33; border-radius: 4px; padding: 0 4px; }
+  table { border-collapse: collapse; margin: 12px 0 24px; }
+  th { font: 600 12px/24px "IBM Plex Mono", ui-monospace, monospace; text-transform: uppercase; letter-spacing: .04em; text-align: left; border-bottom: 2px solid #4a3f33; padding: 6px 24px 6px 0; }
+  td { vertical-align: top; padding: 6px 24px 6px 0; border-bottom: 1px solid #332b23; }
+  .strip { display: flex; gap: 24px; align-items: flex-start; overflow-x: auto; padding: 12px 0 24px; margin-right: 24px; }
+  .shot { flex: none; }
+  .shot .cap { font: 400 12px/24px "IBM Plex Mono", ui-monospace, monospace; color: #a89e8b; text-transform: uppercase; letter-spacing: .04em; }
+
+  /* ---- the panel, in the wizard's light look ---- */
+  .panel { background: #f6f7f9; color: #1f2328; font: 400 14px/20px system-ui, -apple-system, "Segoe UI", sans-serif; border-radius: 6px; overflow: hidden; position: relative; height: 500px; }
+  .w320 { width: 320px; } .w640 { width: 640px; }
+  .panel * { box-sizing: border-box; }
+  .top { background: #fff; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; }
+  .top b { font-size: 15px; }
+  .pill { font-size: 12px; background: #eef0f3; border: 1px solid #d5d9df; border-radius: 12px; padding: 1px 9px; color: #444; }
+  .pill i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #1a7f37; margin-right: 5px; }
+  .band { background: #e0f2fe; border-top: 1px solid #b6def8; border-bottom: 1px solid #b6def8; padding: 6px 14px 8px; }
+  .capline { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: #3b5876; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .line { display: flex; align-items: center; gap: 6px; height: 30px; white-space: nowrap; }
+  .line .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 15px; color: #0b2a4a; }
+  .ctl { font: inherit; font-weight: 600; font-size: 15px; color: #0b2a4a; background: #fff; border: 1px solid #9cc8ea; border-radius: 6px; padding: 3px 9px; cursor: default; flex: none; }
+  .ctl.plain { background: none; border-color: transparent; color: #1d63d8; padding-left: 0; }
+  .close { font: inherit; font-size: 13px; background: #fff; border: 1px solid #9cc8ea; border-radius: 6px; padding: 3px 10px; flex: none; }
+  .sep { color: #6b88a5; }
+  .body { padding: 12px 14px; }
+  .grp { font-weight: 600; margin: 10px 0 6px; }
+  .grp:first-child { margin-top: 0; }
+  .row { background: #fff; border: 1px solid #d5d9df; border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+  .row small { display: block; color: #57606a; font-size: 12px; }
+  .row .chev { color: #57606a; font-size: 16px; }
+  .row.open { display: block; border-color: #2f7df6; box-shadow: 0 0 0 1px #2f7df6; }
+  .row.open .head { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 8px; }
+  .fld { margin-bottom: 8px; }
+  .fld label { display: block; font-size: 12px; color: #57606a; }
+  .fld .in { background: #fff; border: 1px solid #c4c9d0; border-radius: 5px; padding: 5px 8px; }
+  .acts { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+  .btn { border: 1px solid #c4c9d0; background: #fff; border-radius: 6px; padding: 5px 12px; font-size: 13px; }
+  .btn.pri { background: #2f7df6; border-color: #2f7df6; color: #fff; font-weight: 600; }
+  .lnk { color: #cf222e; font-size: 13px; margin-left: auto; }
+  .menu { position: absolute; left: 14px; top: 98px; width: 200px; background: #fff; border: 1px solid #c4c9d0; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 4px; z-index: 2; }
+  .menu div { padding: 7px 10px; border-radius: 5px; }
+  .menu .on { background: #e7f0fe; font-weight: 600; }
+  .cols { display: flex; height: 100%; }
+  .rail { width: 150px; flex: none; background: #fff; border-right: 1px solid #d5d9df; padding: 10px 8px; }
+  .rail div { padding: 7px 10px; border-radius: 6px; color: #444; }
+  .rail .on { background: #2f7df6; color: #fff; font-weight: 600; }
+  .cols .main { flex: 1; min-width: 0; }
+  .title { font-weight: 600; font-size: 15px; margin-bottom: 10px; }
+  .title .back { color: #1d63d8; margin-right: 6px; }
+  /* concept B */
+  .cfgline { background: #fff; display: flex; justify-content: space-between; align-items: center; padding: 0 14px 8px; font-size: 13px; color: #444; }
+  .cfgline span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .secrow { background: #e0f2fe; border-top: 1px solid #b6def8; border-bottom: 1px solid #b6def8; display: flex; align-items: center; gap: 8px; padding: 8px 14px; white-space: nowrap; }
+  .ic { width: 28px; height: 28px; border-radius: 50%; background: #fff; border: 1px solid #9cc8ea; color: #3b5876; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; flex: none; }
+  .ic.on { background: #2f7df6; border-color: #2f7df6; color: #fff; }
+  .seclabel { font-weight: 600; color: #0b2a4a; margin-right: 4px; }
+  .tabs { display: flex; gap: 4px; }
+  .tab { padding: 4px 10px; border-radius: 6px; color: #3b5876; }
+  .tab.on { background: #2f7df6; color: #fff; font-weight: 600; }
+  .split { display: flex; gap: 12px; }
+  .split > div { flex: 1; min-width: 0; }
+</style>
+</head>
+<body>
+<div class="measure">
+  <h1>Configuration area: three navigation concepts</h1>
+  <p class="muted">For the owner to react to. Pictures only: nothing here clicks. Each concept is drawn in the same four states: a section at 320 px, the section switcher open, an opened profile at 320 px, and the opened profile at 640 px.</p>
+
+  <h2 style="margin-top:36px">What the navigation has to do</h2>
+  <p>A person in the configuration area needs to know three facts and be able to change each one:</p>
+  <table>
+    <tr><th>Fact</th><th>How often it changes</th><th>The move</th></tr>
+    <tr><td>This is configuration, for this Onshape group</td><td>Once a visit</td><td>Close</td></tr>
+    <tr><td>Which section (Printers, Filaments, Profiles, Uploaded files, History)</td><td>A few times a visit</td><td>Switch section</td></tr>
+    <tr><td>Which item, if one is open (a printer, a filament, a profile)</td><td>Often</td><td>Go back to the list</td></tr>
+  </table>
+  <p>The second mockup said each fact several times with several kinds of control: a heading, a breadcrumb, pills, a return button and a title. All three concepts below follow one rule instead: <b>each fact is said once, and the place that says it is the control that changes it.</b> All navigation is at the top. Save, revert, add and remove stay with what they act on. Nothing navigates from the foot of a screen.</p>
+  <p>The concepts differ in where the three facts sit, and in whether an item is a screen at all.</p>
+</div>
+
+<div class="measure">
+  <h2>A. One line</h2>
+  <p>The configuration band is two short rows. A small caption says the first fact. Under it, one line holds the other two: the section, which opens the list of sections, and the way out. When an item is open the same line reads back-to-section, then the item's name. The item's name on the line is the screen's title. From 480 px the sections stand down the left side, and the line then holds only what the side list cannot say.</p>
+  <ul>
+    <li><b>Gains:</b> the smallest header (two rows under "PenguinSlicer"); one place to look; a long name is cut with "…", never wrapped.</li>
+    <li><b>Gives up:</b> the other sections are one press away, not in view, at 320 px.</li>
+  </ul>
+</div>
+<div class="strip" id="A"></div>
+
+<div class="measure">
+  <h2>B. The wizard's own shape</h2>
+  <p>Configuration is drawn as a second mode of the same panel, row for row. Where the wizard says "Config: 6238 (Popcorn Penguins)" with a gear, configuration says "Configuration: 6238 (Popcorn Penguins)" with Close in the gear's place: the control that opened it closes it. Where the wizard has its row of steps with only the current one named, configuration has its row of sections with only the current one named. An opened item is named by the first line of the content, with one arrow back. From 480 px every section's name fits in the row.</p>
+  <ul>
+    <li><b>Gains:</b> nothing new to learn, since the header works as the wizard's does; every section is one press away and in view at every width.</li>
+    <li><b>Gives up:</b> three header rows, not two; at 320 px the other sections are pictures until pressed or hovered; the item's name sits in the content, not in the header.</li>
+  </ul>
+</div>
+<div class="strip" id="B"></div>
+
+<div class="measure">
+  <h2>C. One level only</h2>
+  <p>This removes the second level, the thing that made depth a problem. An item never becomes a screen: it opens in place, in its list, and its Save and Remove sit inside it. The header is concept A's line with nothing ever on it but the section and Close, so there is no back at all. From 640 px the list stays on the left and the opened item sits to its right.</p>
+  <ul>
+    <li><b>Gains:</b> the simplest model: sections, and nothing below them; the list stays in view around the open item.</li>
+    <li><b>Gives up:</b> a long item makes a long page. A profile with its print settings and filament values is the longest thing in configuration, and at 320 px the user scrolls a long way inside one row of a list. Leaving with unsaved changes has more cases, since another row can be opened while one is being edited.</li>
+  </ul>
+</div>
+<div class="strip" id="C"></div>
+
+<div class="measure">
+  <h2>Recommendation</h2>
+  <p>Concept A. It is the only one that keeps the header to two rows at 320 px and names an opened item in the header, and it uses the left side at wider widths as the owner suggested. Concept B is the fallback if seeing every section at all times matters more than a row of height. Concept C reads well in these pictures but is the riskiest: the profile editor is long, and that is the screen people will spend the most time in.</p>
+  <h3>The same in every concept</h3>
+  <ul>
+    <li>An item is always named the same way: its name, then what it belongs to in brackets, "Pulley (PETG)".</li>
+    <li>A task such as adding a printer connector opens in its section the way an item does, and is named the same way.</li>
+    <li>"Uploaded files" keeps the content it had before this round.</li>
+    <li>The button reads "Close", since the header already says "Configuration".</li>
+  </ul>
+</div>
+
+<script>
+(function () {
+  var top = '<div class="top"><b>PenguinSlicer</b><span class="pill"><i></i>Free</span></div>';
+  var caption = '<div class="capline">Configuration · 6238 (Popcorn Penguins)</div>';
+  function rows(openPulley) {
+    function r(n, s) { return '<div class="row"><div><b>' + n + '</b><small>' + s + '</small></div><span class="chev">›</span></div>'; }
+    var pulley = openPulley
+      ? '<div class="row open"><div class="head"><span>Pulley</span><span class="chev">⌄</span></div>' + fields() + '</div>'
+      : r('Pulley', 'For a 0.6 mm High Flow nozzle');
+    return '<div class="grp">PETG</div>' + r('Structural', 'For a 0.6 mm High Flow nozzle') + pulley +
+      r('Draft', 'For a 0.6 mm High Flow nozzle') +
+      '<div class="grp">TPU</div>' + r('Grip', 'For the nozzle named TPU') + r('Bumper', 'For the nozzle named TPU');
+  }
+  function fields() {
+    return '<div class="fld"><label>Name</label><div class="in">Pulley</div></div>' +
+      '<div class="fld"><label>Filament</label><div class="in">PETG</div></div>' +
+      '<div class="fld"><label>Nozzle</label><div class="in">0.6 mm High Flow</div></div>' +
+      '<div class="fld"><label>Print settings</label><div class="in">0.16 mm Fine, 4 walls</div></div>' +
+      '<div class="acts"><span class="btn pri">Save</span><span class="btn">Revert</span><span class="lnk">Remove</span></div>';
+  }
+  var rail = '<div class="rail"><div>Printers</div><div>Filaments</div><div class="on">Profiles</div><div>Uploaded files</div><div>History</div></div>';
+  var menu = '<div class="menu"><div>Printers</div><div>Filaments</div><div class="on">Profiles ✓</div><div>Uploaded files</div><div>History</div></div>';
+  function shot(cap, width, html) {
+    return '<div class="shot"><div class="cap">' + cap + '</div><div class="panel w' + width + '">' + html + '</div></div>';
+  }
+  function bandA(line) { return '<div class="band">' + caption + '<div class="line">' + line + '</div></div>'; }
+  var closeBtn = '<span class="close">Close</span>';
+  var lineSection = '<span class="ctl">Profiles ▾</span><span class="grow"></span>' + closeBtn;
+  var lineItem = '<span class="ctl plain">‹ Profiles</span><span class="sep">·</span><span class="grow">Pulley (PETG)</span>' + closeBtn;
+
+  document.getElementById('A').innerHTML =
+    shot('A · a section · 320', 320, top + bandA(lineSection) + '<div class="body">' + rows() + '</div>') +
+    shot('A · switching section · 320', 320, top + bandA(lineSection) + menu + '<div class="body">' + rows() + '</div>') +
+    shot('A · a profile open · 320', 320, top + bandA(lineItem) + '<div class="body">' + fields() + '</div>') +
+    shot('A · a profile open · 640', 640, top +
+      bandA('<span class="ctl plain">‹</span><span class="grow">Pulley (PETG)</span>' + closeBtn) +
+      '<div class="cols">' + rail + '<div class="main"><div class="body">' + fields() + '</div></div></div>');
+
+  var cfg = '<div class="cfgline"><span>Configuration: 6238 (Popcorn Penguins)</span>' + closeBtn + '</div>';
+  function secrow(wide) {
+    if (wide) return '<div class="secrow"><div class="tabs"><span class="tab">Printers</span><span class="tab">Filaments</span><span class="tab on">Profiles</span><span class="tab">Uploaded files</span><span class="tab">History</span></div></div>';
+    return '<div class="secrow"><span class="ic">▣</span><span class="ic">◎</span><span class="ic on">☰</span><span class="seclabel">Profiles</span><span class="ic">⇪</span><span class="ic">◷</span></div>';
+  }
+  var titleItem = '<div class="title"><span class="back">‹</span>Pulley (PETG)</div>';
+  document.getElementById('B').innerHTML =
+    shot('B · a section · 320', 320, top + cfg + secrow() + '<div class="body">' + rows() + '</div>') +
+    shot('B · switching section · 320', 320, top + cfg +
+      '<div class="secrow"><span class="ic">▣</span><span class="ic on">◎</span><span class="seclabel">Filaments</span><span class="ic">☰</span><span class="ic">⇪</span><span class="ic">◷</span></div>' +
+      '<div class="body"><p style="color:#57606a;margin:0 0 8px">One press on a picture switches. The name moves to the pressed section.</p>' +
+      '<div class="row"><div><b>PETG</b><small>3 profiles</small></div><span class="chev">›</span></div>' +
+      '<div class="row"><div><b>TPU</b><small>2 profiles</small></div><span class="chev">›</span></div>' +
+      '<div class="row"><div><b>PA6-CF</b><small>2 profiles</small></div><span class="chev">›</span></div></div>') +
+    shot('B · a profile open · 320', 320, top + cfg + secrow() + '<div class="body">' + titleItem + fields() + '</div>') +
+    shot('B · a profile open · 640', 640, top + cfg + secrow(true) + '<div class="body">' + titleItem + fields() + '</div>');
+
+  document.getElementById('C').innerHTML =
+    shot('C · a section · 320', 320, top + bandA(lineSection) + '<div class="body">' + rows() + '</div>') +
+    shot('C · switching section · 320', 320, top + bandA(lineSection) + menu + '<div class="body">' + rows() + '</div>') +
+    shot('C · a profile open · 320', 320, top + bandA(lineSection) + '<div class="body">' + rows(true) + '</div>') +
+    shot('C · a profile open · 640', 640, top + bandA(lineSection) +
+      '<div class="body"><div class="split"><div>' + rows() + '</div><div><div class="row open"><div class="head"><span>Pulley</span></div>' + fields() + '</div></div></div></div>');
+})();
+</script>
+</body>
+</html>

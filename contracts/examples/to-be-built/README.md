@@ -10,8 +10,9 @@ leaves the example here; the second moves it as it stands and deletes it.
 
 Every shape of
 [the plan for printer delivery after the first prints](../../../docs/plans/2026-12-04-printer-after-first-prints-plan.md#the-pull-requests),
-of [the build plan for a printer that cannot be connected to](../../../docs/plans/2026-12-08-printer-unreachable-plan.md)
-and of [the build plan for the last print's ending](../../../docs/plans/2026-12-08-last-print-ending-plan.md)
+of [the build plan for a printer that cannot be connected to](../../../docs/plans/2026-12-08-printer-unreachable-plan.md),
+of [the build plan for the last print's ending](../../../docs/plans/2026-12-08-last-print-ending-plan.md)
+and of stage 1 of [the plan before other Onshape groups](../../../docs/plans/2026-12-17-before-other-groups-plan.md#units)
 is built, so the folder holds no example today; the next design that fixes a shape before
 it is built puts its example here.
 

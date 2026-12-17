@@ -1,0 +1,8 @@
+{
+  "code": "slice.unknown_filament",
+  "message": "PenguinSlicer does not have the filament Northwind PETG Matte for this printer.",
+  "where": {"stage": "checking"},
+  "remedy": "Choose a filament from the list.",
+  "retryable": false,
+  "detail": "filament-values: no filament profile of the alias Northwind PETG Matte fits Bambu Lab H2S 0.6 nozzle high_flow; the catalog does not hold the alias"
+}

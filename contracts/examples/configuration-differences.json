@@ -1,0 +1,51 @@
+{
+  "format": 2,
+  "saved": {"save": "q7m2c9xk4h8d1v6tz3pa", "by": {"name": "Alex Chen"}, "at": "2026-12-15T23:32:04Z"},
+  "upload_units": "in",
+  "download_printers": [
+    {"printer": "Bambu Lab X1 Carbon 0.4 nozzle", "nozzle_flow": "standard"}
+  ],
+  "filaments": {
+    "added": [
+      {
+        "id": "k3v9q2ma",
+        "name": "Orange PETG",
+        "catalog_filament": "Generic PETG",
+        "profiles": [
+          {
+            "id": "r8t2w5nc",
+            "name": "Structural",
+            "purpose": "strong brackets and plates",
+            "layers": "medium",
+            "overrides": {"wall_loops": "4", "sparse_infill_density": "40%", "sparse_infill_pattern": "gyroid"},
+            "filament_overrides": {"nozzle_temperature": {"high_flow": "250"}}
+          }
+        ]
+      }
+    ],
+    "removed": ["dpla"],
+    "changed": [
+      {
+        "id": "dpetg",
+        "name": "Black PETG",
+        "profiles": {
+          "added": [
+            {
+              "id": "m4x7b2qe",
+              "name": "Low fan",
+              "purpose": "tall thin parts that warp with the fan high",
+              "layers": "thick",
+              "overrides": {"enable_support": "1"},
+              "filament_overrides": {"fan_max_speed": "50"}
+            }
+          ],
+          "removed": ["dpetgdraft"],
+          "changed": [
+            {"id": "dpetgstruct", "layers": "thick", "filament_overrides": {"fan_max_speed": "50"}},
+            {"id": "dpetgmount", "overrides": {"sparse_infill_density": "35%", "top_shell_layers": null}}
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -20,7 +20,7 @@ WIZARD = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WIZARD))
 
 from tests_browser.conftest import DIST, Wizard  # noqa: E402
-from tests_browser.fake_front_server import FakeFrontServer, example  # noqa: E402
+from tests_browser.fake_front_server import FakeFrontServer, example, new_answer  # noqa: E402
 from tests_browser.test_parts_step import box_stl  # noqa: E402
 
 OUT = WIZARD.parent / "docs" / "orchestration" / "phase-2-feedback" / "look" / "panel-1"
@@ -98,9 +98,7 @@ def parts_pictures(browser, server, width):
 
 def settings_pictures(browser, server, width):
     table = real_table()
-    config = example("configuration-default.json")
-    answer = (200, {"configuration": config, "source": "group", "name": "6238 (Popcorn Penguins)", "revision": "r1"})
-    server.script("GET", "/api/configuration", answer, answer, answer)
+    server.configuration_new = new_answer(example("configuration-default.json"))
     server.script("GET", "/api/settings-table", (200, table), (200, table), (200, table))
     page = new_page(browser)
     w = Wizard(page, server, width=width, height=HEIGHT)

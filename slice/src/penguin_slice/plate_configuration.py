@@ -9,16 +9,55 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import limits, settings_table
+from . import filament_build, limits, settings_table
+from .catalog import CatalogError, process_values
 from .mesh import contact_area_mm2, first_layer_section, read_binary_stl
 from .plate import turn_matrix, turn_of
 from .plate_3mf import check_plate_names, write_plate_3mf
-from .print_config import NOZZLE_FLOWS, printer_profile, write_process_with_overrides
+from .print_config import NOZZLE_FLOWS, plate_needs, printer_profile, write_process_with_overrides
 from .slicer import SCRATCH_UNWRITABLE_MESSAGE, SliceError, SliceProfiles, plate_object_names, slice_plate
 
 MODEL_FILE = "plate.3mf"
 PROCESS_FILE = "process.json"
 SLICE_DIR = "slice"
+
+# The plate configuration's fields of "The nozzle's flow and the filament's changes"
+# (contracts/plate-configuration.md), checked here by their form (form_only_problem):
+# `nozzle_flow`, a companion of `printer`, and `filament_overrides`, an object of strings.
+# `nozzle_flow` chooses the printer type and nozzle (print_config.choose_profiles, which the
+# service calls with it); `filament_overrides`, checked against the table's filament settings
+# (profile_check.plate_filament_overrides), are written into the slice job's own filament
+# profile (filament_build) in run_plate_configuration.
+NOZZLE_FLOW_WORDS = ("standard", "high_flow")
+
+
+def _short(value):
+    try:
+        return repr(value)[:120]
+    except RecursionError:
+        return "a value nested too deeply"
+
+
+def form_only_problem(data):
+    """What is wrong with the form of `nozzle_flow` and `filament_overrides` in the plate
+    configuration `data` (a dict), in words a user can act on, or None."""
+    if "nozzle_flow" in data:
+        flow = data["nozzle_flow"]
+        if not (isinstance(flow, str) and flow in NOZZLE_FLOW_WORDS):
+            return f'its nozzle_flow is not "standard" or "high_flow" (got {_short(flow)})'
+        if data.get("printer") is None:
+            return "its nozzle_flow is given without a printer"
+    if "filament_overrides" in data:
+        overrides = data["filament_overrides"]
+        if not isinstance(overrides, dict):
+            return f"its filament_overrides are not an object (got {_short(overrides)})"
+        for name, value in overrides.items():
+            if not isinstance(name, str):
+                return f"its filament_overrides have a name that is not text (got {_short(name)})"
+            if not isinstance(value, str):
+                shown = name[:120] if name.isprintable() else _short(name)
+                return f"its filament_overrides give {shown} a value that is not text (got {_short(value)})"
+    return None
 
 
 @dataclass
@@ -62,6 +101,9 @@ class PlateConfiguration:
     plate_id: str | None = None
     submission_id: str | None = None
     stored: dict = field(default_factory=dict)     # ref -> its part_store.StoredPart
+    # The checked filament changes (profile_check.plate_filament_overrides), written over the
+    # filament profile into the slice job's own file; empty: Orca reads the catalog's file.
+    filament_overrides: dict = field(default_factory=dict)
 
     def triangles(self):
         return sum(self.parts[instance['ref']].triangles for instance in self.instances)
@@ -174,8 +216,13 @@ def _name_the_changed_settings(exc, configuration):
     process = _process_values(configuration)
     table = settings_table.load()               # read already: the overrides were checked against it
     # What Orca slices with when nothing replaces it (Orca's default for a setting the
-    # profile file leaves out), by the table of settings; the profile file for the rest.
-    process = {**process, **table.data["process_values"].get(process.get("name"), {})}
+    # profile file leaves out), as the catalog worked it out at start; the profile file for
+    # the rest (the default set's process, which the catalog does not hold).
+    try:
+        worked_out = process_values().get(process.get("name"), {})
+    except (CatalogError, settings_table.TableUnreadable):
+        worked_out = {}
+    process = {**process, **worked_out}
     changed = [table.entries.get(name, {"label": name})["label"]
                for name, value in configuration.overrides.items() if not _same_value(process.get(name), value)]
     if not changed:
@@ -270,11 +317,13 @@ def run_plate_configuration(configuration, scratch, stop=None, on_progress=None)
         names = write_plate_3mf(model, configuration.instances, parts, stop=stop)
         process = write_process_with_overrides(configuration.profiles.process, configuration.overrides,
                                                scratch / PROCESS_FILE)
+        profiles = filament_build.profiles_with_filament(
+            SliceProfiles(configuration.profiles.printer, configuration.profiles.filament, process),
+            configuration.filament_overrides, scratch)
     except OSError as exc:
         # A full disk, or a scratch folder that cannot be written.
         raise SliceError(SCRATCH_UNWRITABLE_MESSAGE, f"{type(exc).__name__}: {exc}",
                          error_code="slice.scratch_unwritable") from None
-    profiles = SliceProfiles(configuration.profiles.printer, configuration.profiles.filament, process)
     try:
         result = slice_plate(model, profiles, scratch / SLICE_DIR, stop=stop, on_progress=on_progress,
                              memory_ceiling_mb=configuration.memory_ceiling_mb,
@@ -289,6 +338,7 @@ def run_plate_configuration(configuration, scratch, stop=None, on_progress=None)
     except SliceError as exc:
         _fit_to_plate(exc, configuration)
         raise
+    result.plate_needs = plate_needs(profiles)         # read while the slice job's own files are there
     return result
 
 

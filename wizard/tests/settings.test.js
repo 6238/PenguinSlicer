@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import {
   QUICK, createSettings, formatValue, profileValues, quickMenu, readInput, sameValue, sectionsOf,
 } from '../src/settings.js';
+import { DEFAULT_TARGET, resolveConfiguration } from '../src/configuration.js';
 import { plateConfiguration } from '../src/plate-configuration.js';
 import * as sentences from '../src/sentences.js';
 import { createStore } from '../src/state.js';
@@ -94,6 +95,45 @@ test('a profile the configuration read again no longer has clears the changes, w
   assert.deepEqual(page.settings.changes(), []);
   await page.storage.written();
   assert.deepEqual(stored(page).changes, {});
+});
+
+// The configuration's new form, worked out for the printer type and nozzle (configuration.js):
+// each filament and profile has an id, which the plate keeps beside the names.
+const RESOLVED = resolveConfiguration(example('wizard-front/configuration-new.json'),
+  example('slice-http/catalog-entries.json'), DEFAULT_TARGET);
+
+test('picking a filament or a profile keeps the configuration\'s ids beside the names, in the store and the stored plate', async () => {
+  const page = await openPage(undefined, { configuration: RESOLVED });
+  page.settings.chooseFilament('Orange PETG');
+  await page.storage.written();
+  assert.deepEqual([page.store.get().plate.filamentId, page.store.get().plate.profileId], ['k3v9q2ma', 'r8t2w5nc']);
+  assert.deepEqual([stored(page).filament, stored(page).profile, stored(page).config_filament_id, stored(page).config_profile_id],
+    ['Orange PETG', 'Structural', 'k3v9q2ma', 'r8t2w5nc']);
+  page.settings.chooseFilament('Black PETG');
+  page.settings.chooseProfile('Mount');
+  await page.storage.written();
+  assert.deepEqual([stored(page).config_filament_id, stored(page).config_profile_id], ['dpetg', 'dpetgmount']);
+  assert.deepEqual([page.store.get().plate.filamentId, page.store.get().plate.profileId], ['dpetg', 'dpetgmount']);
+});
+
+test('a filament or profile renamed in the configuration read again is the same one: the changes stay', async () => {
+  const page = await openPage(undefined, { configuration: RESOLVED, filament: 'Black PETG', profile: 'Mount' });
+  page.store.set({ plate: { filamentId: 'dpetg', profileId: 'dpetgmount' } });
+  page.settings.setQuick('walls', '6');
+  page.store.set({ plate: { filament: 'Dark PETG', filamentFull: 'Dark PETG', profile: 'Camera mount' } });   // the same ids
+  await settle();
+  assert.deepEqual(page.settings.changes(), [{ name: 'wall_loops', value: '6' }]);
+  page.store.set({ plate: { filament: 'Dark PETG', profile: 'Pulley', profileId: 'dpetgpulley' } });       // another profile
+  await settle();
+  assert.deepEqual(page.settings.changes(), []);
+});
+
+test('ids that arrive for the names the plate already had are no move: a plate stored before the ids keeps its changes', async () => {
+  const page = await openPage(undefined, { configuration: RESOLVED, filament: 'Black PETG', profile: 'Mount' });
+  page.settings.setQuick('walls', '6');
+  page.store.set({ plate: { filamentId: 'dpetg', profileId: 'dpetgmount' } });
+  await settle();
+  assert.deepEqual(page.settings.changes(), [{ name: 'wall_loops', value: '6' }]);
 });
 
 test('the caution counts the changes, singular and plural, and says nothing without one', async () => {

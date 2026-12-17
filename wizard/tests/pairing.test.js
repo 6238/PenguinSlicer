@@ -138,7 +138,7 @@ test('the group already has a printer: the sentence in red under the field, and 
   server.setPrinter(file('printer-free.json'));
   const before = asks(server);
   await pairing.pair('b6mq dn77');
-  assert.equal(pairing.model().error, 'This group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code.');
+  assert.equal(pairing.model().error, 'This Onshape group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code.');
   await clock.advance(0);
   assert.equal(asks(server), before + 1);
   assert.equal(store.get().printerStatus.printer.state, 'free');
@@ -214,7 +214,7 @@ test('a 201 whose printer the page cannot read, with no printer in the status af
   server.script('POST', PAIRING, steps.answer(201, { nothing: true }));
   assert.deepEqual(await pairing.pair('b6mq dn77'), { ok: false });
   assert.deepEqual(notices, []);
-  assert.equal(pairing.model().error, 'Something went wrong inside PenguinSlicer. Tell the PenguinSlicer team what you were doing when it happened.');
+  assert.equal(pairing.model().error, 'Something went wrong inside PenguinSlicer. Tell PenguinSlicer developers what you were doing when it happened.');
 });
 
 test('a pairing whose success rests on the status, the group changed while the status was asked, takes nothing of it: no notification', async () => {
@@ -240,11 +240,11 @@ test('a pairing whose success rests on the status, the group changed while the s
   }
 });
 
-test('a group of no known name is named "your group" in the notification', async () => {
+test('a group of no known name is named "your Onshape group" in the notification', async () => {
   const { store, notices, pairing } = await setUp();
   store.set({ groups: [] });
   await pairing.pair('b6mq dn77');
-  assert.equal(notices[0].what, 'Paired with Shop H2S. Everyone in your group can now send to it.');
+  assert.equal(notices[0].what, 'Paired with Shop H2S. Everyone in your Onshape group can now send to it.');
 });
 
 // ---- unpairing

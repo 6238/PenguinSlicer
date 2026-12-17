@@ -59,6 +59,7 @@ nozzle's diameter and flow, it reads from the summary.
 | `material` | string or null | What the plate needs: the filament profile's `filament_type[0]`, as written (`PETG`). |
 | `nozzle_diameter_mm` | number or null | What the plate needs: the printer profile's `nozzle_diameter[0]` as a number (`0.6`), read from a number or a text that is wholly a positive number. |
 | `nozzle_flow` | `"standard"`, `"high_flow"` or null | What the plate needs: from the printer profile's own `nozzle_volume_type[0]`, `Standard` is `"standard"` and `High Flow` is `"high_flow"`; any other value is null. |
+| `printer_model` | string or null | Orca's `printer_model` of the printer profile sliced for, the printer type ("Bambu Lab H2S"), or null when the profile names none ([The printer type sliced for](#the-printer-type-sliced-for)). |
 | `filament_id` | string or null | The filament profile the plate was sliced for: its `filament_id` (`GFG99`), the id a Bambu printer reports for a spool set to that profile (its `tray_info_idx`). |
 | `filament_profile` | string or null | That filament profile's `name` without the printer it is for, from ` @` on (`Generic PETG @BBL H2S` is `Generic PETG`). |
 
@@ -123,10 +124,19 @@ H2S with a 0.4 mm nozzle and PLA Basic, it needs `"PLA"`, `0.4` and `"high_flow"
 filament profile is `"GFA00"`, `"Bambu PLA Basic"`.
 
 **What the plate needs, at the relay.** The front server passes the summary to the page
-unchanged, so the page's answers that carry it carry the five fields too
+unchanged, so the page's answers that carry it carry the five fields and `printer_model` too
 ([wizard-front/slice-done.json](examples/wizard-front/slice-done.json),
 [slice-summary.json](examples/wizard-front/slice-summary.json) and
 [slice-events.txt](examples/wizard-front/slice-events.txt)). It keeps the summary with the
 sliced file's details and gives the three fields to the relay with each send, and with each
 ask of the printer's status that names the slice job
 ([the relay and its caller](relay-caller.md)).
+
+## The printer type sliced for
+
+`printer_model` names the printer type the plate was sliced for, as the printer profile
+gives it ([the wider profile catalog](../docs/specs/2026-12-15-wider-profile-catalog-design-details.md#the-sliced-file)),
+for the relay's check of a send to another model, which does not read it yet. `nozzle_flow` is the flow the plate
+configuration's `nozzle_flow` chose, since the slice service writes `nozzle_volume_type`
+with that flow for every extruder when it assembles the printer profile. Its example is
+[examples/sliced-file.json](examples/sliced-file.json), `"Bambu Lab H2S"`.

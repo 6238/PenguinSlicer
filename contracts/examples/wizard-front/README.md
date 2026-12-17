@@ -163,6 +163,22 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [report-failure-last-ending-badge.json](report-failure-last-ending-badge.json) | The body of `POST /api/reports/failure` when the page first draws an ending's badge (`last_ending_badge_shown`) | 5 |
 | [report-failure-last-ending-seen.json](report-failure-last-ending-seen.json) | The body of `POST /api/reports/failure` when the user has seen an ending (`last_ending_seen`) | 5 |
 | [report-failure-source-chosen.json](report-failure-source-chosen.json) | The body of `POST /api/reports/failure` when the user picks a filament source other than the preselected one (`source_chosen`): the AMS's unit 0, slot 2 preselected (as in `printer-free-for-plate.json`), its slot 1 picked | 5 |
+| [configuration-new.json](configuration-new.json) | The answer to `GET /api/configuration?shape=new` for the differences of [configuration-differences.json](../configuration-differences.json) | stage 1 |
+| [configuration-unusable.json](configuration-unusable.json) | The same read for unusable stored differences | stage 1 |
+| [configuration-save-request.json](configuration-save-request.json) | The body of `PUT /api/configuration`, format 2 | stage 1 |
+| [configuration-save-from-file-request.json](configuration-save-from-file-request.json) | The same with `from_file` | stage 1 |
+| [configuration-saved.json](configuration-saved.json) | Its `200` answer | stage 1 |
+| [configuration-save-repeated.json](configuration-save-repeated.json) | Its `200` answer to a repeat after another user's save | stage 1 |
+| [configuration-invalid.json](configuration-invalid.json) | `front.configuration_invalid`, a failure of the service | stage 1 |
+| [configuration-file-invalid-rule.json](configuration-file-invalid-rule.json) | `front.configuration_file_invalid` with `why` `"rule"` | stage 1 |
+| [configuration-file-invalid-value.json](configuration-file-invalid-value.json) | `front.configuration_file_invalid` with `why` `"value"` | stage 1 |
+| [configuration-file-preview-request.json](configuration-file-preview-request.json) | The body of `POST /api/configuration/file-preview` | stage 1 |
+| [configuration-file-preview.json](configuration-file-preview.json) | Its answer | stage 1 |
+| [configuration-history.json](configuration-history.json) | The answer to `GET /api/configuration/history` | stage 1 |
+| [configuration-history-entry.json](configuration-history-entry.json) | The answer to `GET /api/configuration/history/<entry>` | stage 1 |
+| [configuration-save-unknown.json](configuration-save-unknown.json) | `front.configuration_save_unknown` | stage 1 |
+| [profiles-check-request.json](profiles-check-request.json) | The body of `POST /api/profiles/check` | stage 1 |
+| [slice-submit.json](slice-submit.json) | A submit with `config_filament_id` and `config_profile_id` | stage 1 |
 
 The printer objects written before a printer that cannot be connected to was built carry its
 nine fields as the relay gives them for a printer connector that names no address and no

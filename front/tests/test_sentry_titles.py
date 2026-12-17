@@ -9,6 +9,9 @@ from penguin_front import errors, sentry
 from sentry_helpers import routed
 
 LONG = "x" * 300
+#: The two codes a user can act on that are longer than every code titled: a user's code is
+#: sent as a line, untitled (contracts/error-report.md, "Every code and its kind").
+UNTITLED = {"front.configuration_file_invalid", "front.configuration_save_unknown"}
 
 
 def _titles(sent):
@@ -19,7 +22,10 @@ def test_every_title_is_under_a_hundred_characters_with_the_longest_names(
         tmp_path, clock, sentry_sent):
     sender, log, _said = routed(tmp_path, clock)
     sender.hosted = True
-    codes = [*errors.FRONT_REPORTS, *errors.ONSHAPE_REPORTS, "delivery.request_too_large"]
+    # Every code, but the two long codes a user can act on, which are sent as lines, untitled.
+    assert all(errors.FRONT_REPORTS[code]["kind"] == errors.USER for code in UNTITLED)
+    codes = [code for code in [*errors.FRONT_REPORTS, *errors.ONSHAPE_REPORTS]
+             if code not in UNTITLED] + ["delivery.request_too_large"]
     longest_code = max(codes, key=len)
     longest_event = max((event for events in sentry.ROUTES.values() for event in events),
                         key=len)

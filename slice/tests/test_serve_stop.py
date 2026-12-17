@@ -372,12 +372,20 @@ def test_an_answer_still_being_written_past_the_bound_is_cut_and_logged(tmp_path
         return real(host, port, slow, **kwargs)
     monkeypatch.setattr(cli, "make_server", holding)
 
+    asking = []
+
     def drive(client, log, returned):
         releases.append(returned)
-        threading.Thread(target=client.request, args=("GET", "/settings-table"), daemon=True).start()
+        asking.append(threading.Thread(target=client.request, args=("GET", "/settings-table"), daemon=True))
+        asking[0].start()
         assert held.wait(FAILSAFE_S)
         os.kill(os.getpid(), signal.SIGTERM)
     code, log, failure = serve_with(tmp_path, monkeypatch, drive)
+    # The held answer is written once serve has returned: wait for it within this test, or its
+    # access line reaches werkzeug's logger during the next test (seen once in 40 runs on a busy
+    # machine, as test_the_output_is_json_lines_only_with_no_access_lines failing).
+    asking[0].join(FAILSAFE_S)
+    assert not asking[0].is_alive(), "the held request never ended"
     assert failure is None, failure
     assert code == 0
     cut = log.wait_for(event("slice_service_answers_cut"))

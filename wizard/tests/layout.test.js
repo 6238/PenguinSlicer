@@ -1730,7 +1730,7 @@ test('a worker that has failed as a whole ends in its notification, never a froz
   const notice = page.panel.notices.find((n) => n.key === 'layout:wizard.layout_failed');
   assert.ok(notice);
   assert.equal(notice.what, 'Something went wrong inside PenguinSlicer.');           // the service's words
-  assert.equal(notice.todo, 'Tell the PenguinSlicer team what you were doing when it happened.');
+  assert.equal(notice.todo, 'Tell PenguinSlicer developers what you were doing when it happened.');
 });
 
 // ---- the same face down for every instance of a part (the owner's review, item 30): a lay on a

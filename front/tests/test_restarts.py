@@ -25,8 +25,10 @@ from test_streams import Reader
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
 BRACKET = (EXAMPLES / "parts" / "bracket.stl").read_bytes()
-CONFIGURATION = json.loads((EXAMPLES / "wizard-front" / "configuration-write-request.json")
-                           .read_text())["configuration"]
+#: A save of an Onshape group's differences (format 2) that the slice service's check is never
+#: asked about: a rename and a change of layers.
+SAVE_REQUEST = json.loads((EXAMPLES / "wizard-front" /
+                           "configuration-save-request.json").read_text())
 USER, GROUP = "dev-user", "dev-group"
 PLATE = {"plate_id": "plate-1", "submission_id": "submission-1", "parts": {}}
 
@@ -205,12 +207,13 @@ def test_a_finished_slice_is_served_after_a_restart_and_not_fetched_again(restar
 def test_an_edited_configuration_is_read_after_a_restart(restarts):
     first = signed_in_client(restarts.start())
     written = first.put("/api/configuration", headers=DEV_GROUP,
-                        data=json.dumps({"based_on": None, "configuration": CONFIGURATION}))
+                        data=json.dumps(dict(SAVE_REQUEST, based_on=None)))
     assert written.status_code == 200
     restarts.stop(first.application)
     second = client_with_cookie_of(restarts.start(), first)
-    read = second.get("/api/configuration", headers=DEV_GROUP).get_json()
-    assert read["configuration"] == CONFIGURATION
+    read = second.get("/api/configuration?shape=new", headers=DEV_GROUP).get_json()
+    assert {k: v for k, v in read["differences"].items() if k != "saved"} == \
+        SAVE_REQUEST["differences"]
     assert read["revision"] == written.get_json()["revision"]
 
 

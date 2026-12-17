@@ -65,17 +65,17 @@ class TestChooseProfiles:
         assert caught.value.details == f"printer {printer!r} is not in the catalog"
         assert isinstance(caught.value, ValueError)      # as the original refusal was
 
-    @pytest.mark.parametrize("filament, process", [
-        ("No Such Filament", STANDARD),                               # not in the catalog
-        (PLA, "0.24mm Balanced Quality @BBL H2S 0.6 nozzle"),         # in the catalog, not for this printer
-        (None, STANDARD), (PLA, None), (["list"], STANDARD),
+    @pytest.mark.parametrize("filament, process, which", [
+        ("No Such Filament", STANDARD, "filament 'No Such Filament'"),     # not in the catalog
+        (PLA, "0.24mm Balanced Quality @BBL H2S 0.6 nozzle",                # in the catalog, not for this printer
+         "process '0.24mm Balanced Quality @BBL H2S 0.6 nozzle'"),
+        (None, STANDARD, "filament None"), (PLA, None, "process None"), (["list"], STANDARD, "filament ['list']"),
     ])
-    def test_filament_or_process_that_does_not_fit_is_refused(self, catalog, filament, process):
+    def test_filament_or_process_that_does_not_fit_is_refused(self, catalog, filament, process, which):
         with pytest.raises(ProfileError) as caught:
             choose_profiles(P4, filament, process, catalog)
         assert caught.value.message == CHOOSE_PROFILES_MESSAGE
-        assert caught.value.details == (f"filament {filament!r} or process {process!r} is not offered "
-                                        f"for printer {P4!r}")
+        assert caught.value.details == f"{which} not offered for printer {P4!r} with nozzle_flow 'high_flow'"
 
     def test_catalog_is_read_once_per_process(self):
         load_catalog.cache_clear()
@@ -96,11 +96,15 @@ class TestChooseProfiles:
 
     def test_every_catalog_entry_has_its_file(self, catalog):
         index = json.loads((print_config.CATALOG_DIR / "index.json").read_text())
-        for list_name in ("printers", "filaments", "processes"):
+        for list_name, key, field in (("printers", "name", None), ("aliases", "alias", "alias"),
+                                      ("processes", "name", "name")):
             assert index[list_name], list_name
             for entry in index[list_name]:
                 data = json.loads((print_config.CATALOG_DIR / entry["file"]).read_text())
-                assert data["name"] == entry["name"]
+                if field is None:
+                    assert entry[key] in data["profiles"] and data["model"] == entry["model"]
+                else:
+                    assert data[field] == entry[key]
 
 
 class TestOverrides:
@@ -152,13 +156,17 @@ _GONE = object()
 class TestPlateNeeds:
     def test_the_default_profiles(self):
         assert plate_needs(DEFAULT_PROFILES) == {"material": "PETG", "nozzle_diameter_mm": 0.6,
-                                                 "nozzle_flow": "high_flow", "filament_id": "GFG99",
-                                                 "filament_profile": "Generic PETG"}
+                                                 "nozzle_flow": "high_flow", "printer_model": "Bambu Lab H2S",
+                                                 "filament_id": "GFG99", "filament_profile": "Generic PETG"}
 
     def test_the_0_4_mm_printer(self, catalog):
         assert plate_needs(choose_profiles(P4, PLA, STANDARD, catalog)) == \
             {"material": "PLA", "nozzle_diameter_mm": 0.4, "nozzle_flow": "high_flow",
-             "filament_id": "GFA00", "filament_profile": "Bambu PLA Basic"}
+             "printer_model": "Bambu Lab H2S", "filament_id": "GFA00", "filament_profile": "Bambu PLA Basic"}
+
+    @pytest.mark.parametrize("value", [_GONE, "", "  ", None, ["Bambu Lab H2S"], 7])
+    def test_an_unreadable_printer_model_reads_null(self, tmp_path, value):
+        assert plate_needs(_profiles_with(tmp_path, printer={"printer_model": value}))["printer_model"] is None
 
     @pytest.mark.parametrize("value", [_GONE, "", "  ", None, ["GFG99"], 60])
     def test_an_unreadable_filament_id_reads_null(self, tmp_path, value):
@@ -196,7 +204,7 @@ class TestPlateNeeds:
         (tmp_path / "filament.json").write_text("[]")
         profiles = SliceProfiles(tmp_path / "printer.json", tmp_path / "filament.json", DEFAULT_PROFILES.process)
         assert plate_needs(profiles) == {"material": None, "nozzle_diameter_mm": None, "nozzle_flow": None,
-                                         "filament_id": None, "filament_profile": None}
+                                         "printer_model": None, "filament_id": None, "filament_profile": None}
 
     def test_the_contracts_table_of_filament_profile_names_is_the_catalogs(self):
         """The table the relay names a printer's spool by (contracts/sliced-file.md, "Filament
@@ -213,15 +221,24 @@ class TestPlateNeeds:
         filled = {}
         for name in catalog.filament_names():
             if "PETG" in name.upper() and any(f in name.upper() for f in ("-CF", "-GF", " CF", " GF")):
-                filled[name] = json.loads(catalog.profile_path("filament", name).read_text())["filament_type"][0]
-        assert filled == {"Bambu PETG-CF @BBL H2S": "PETG-CF", "Generic PETG-CF @BBL H2S": "PETG-CF"}
+                filled[name] = catalog.filament_profile(name)["filament_type"][0]
+        assert "Bambu PETG-CF @BBL H2S" in filled and "Generic PETG-CF @BBL H2S" in filled
+        assert {name: material for name, material in filled.items() if material == "PETG"} == {}
 
     def test_one_id_with_two_names_is_refused(self, tmp_path):
         (tmp_path / "filament").mkdir()
         for i, name in enumerate(["A PETG @BBL H2S", "B PETG @BBL H2S"]):
-            (tmp_path / "filament" / f"{i}.json").write_text(json.dumps({"filament_id": "GFX01", "name": name}))
+            (tmp_path / "filament" / f"{i}.json").write_text(json.dumps(
+                {"shared": {"filament_id": "GFX01"}, "profiles": {name: {"fits": [], "settings": {"name": name}}}}))
         with pytest.raises(ValueError):
             print_config.filament_profile_names(tmp_path)
+
+    def test_one_id_of_several_profiles_of_one_catalog_filament_is_one_name(self, tmp_path):
+        (tmp_path / "filament").mkdir()
+        (tmp_path / "filament" / "a.json").write_text(json.dumps(
+            {"shared": {"filament_id": "GFX01"},
+             "profiles": {n: {"fits": [], "settings": {"name": n}} for n in ("A PETG @BBL H2S", "A PETG @BBL A1")}}))
+        assert print_config.filament_profile_names(tmp_path) == {"GFX01": "A PETG"}
 
     def test_every_catalog_printer_has_a_nozzle_diameter_and_a_volume_type_and_every_filament_a_type(self, catalog):
         for name in catalog.printer_names():

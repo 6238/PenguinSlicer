@@ -669,3 +669,55 @@ def test_on_the_ipv6_any_address_serve_answers_ipv4_and_ipv6():
         server.shutdown()
         server.server_close()
     assert seen[0] in ("127.0.0.1", "::ffff:127.0.0.1") and seen[1] == "::1"
+
+
+class SignalAtTheWait:
+    """`events` as serve's main thread meets it when a stop's signal arrives in the instant
+    before its wait blocks: Python's C-level handler has run, but the handler that puts STOP
+    runs only when the main thread next runs Python, and a lock's wait the signal did not
+    interrupt never wakes for it. Found as two tests of test_serve_stop.py hanging on a busy
+    machine. A wait with no bound is refused here (it would hang); a bounded wait wakes, the
+    pending handler runs (`pending` put), and the next wait finds STOP. `timeouts` holds the
+    bound of every wait."""
+
+    def __init__(self, *pending):
+        self.pending, self.timeouts, self.queue = list(pending), [], queue.SimpleQueue()
+
+    def put(self, item):
+        self.queue.put(item)
+
+    def get(self, block=True, timeout=None):
+        assert block and timeout is not None, "an unbounded wait on events: a stop's signal can be lost"
+        self.timeouts.append(timeout)
+        try:
+            return self.queue.get_nowait()
+        except queue.Empty:
+            if self.pending:
+                self.queue.put(self.pending.pop(0))      # the handler, run as the wait wakes
+            raise
+
+
+class TestAStopsSignalIsNeverLost:
+    """Every wait of serve's main thread on its events is bounded by SIGNAL_CHECK_S, so a stop
+    whose signal came just before the wait is taken at the next wake, never lost."""
+
+    def test_the_first_stop_ends_the_wait_for_it(self):
+        events = SignalAtTheWait(STOP)
+        assert run_until_stopped(FakePool(drained=True), events, [].append) == "drained"
+        assert events.timeouts == [cli.SIGNAL_CHECK_S] * 2 and 0 < cli.SIGNAL_CHECK_S <= 0.5
+
+    def test_a_second_stop_ends_the_wait_for_the_drain(self, monkeypatch):
+        monkeypatch.setattr(cli, "TIMER", BoundTimer)
+        events = SignalAtTheWait(STOP)
+        events.put(STOP)
+        pool = FakePool()
+        assert run_until_stopped(pool, events, [].append) == "second_stop"
+        assert "shutdown" in pool.calls
+
+    def test_a_second_stop_ends_the_wait_for_the_lines_to_be_gathered(self, monkeypatch):
+        BoundTimer.reset()
+        monkeypatch.setattr(cli, "TIMER", BoundTimer)
+        buffer = TestGatheredBeforeItExits.buffer_with(2)
+        logs = []
+        assert cli.wait_until_gathered(buffer, SignalAtTheWait(STOP), logs.append) == "second_stop"
+        assert logs[-1]["how"] == "second_stop" and BoundTimer.made[0].cancelled

@@ -11,8 +11,8 @@ millimetres by its units first, and tested against the largest printer of the pr
 catalog (largest_plate). A part that passes is kept in the part store (part_store.py) with
 what the checks found. An upload carries no part name, so its sentences say "This part".
 
-**A plate configuration** (contracts/plate-configuration.md, "To be built": the phase 2
-form) is checked by read_plate_configuration in a fixed order, refused at the first failure,
+**A plate configuration** (contracts/plate-configuration.md, "The form built in phase
+2", with "The nozzle's flow and the filament's changes") is checked by read_plate_configuration in a fixed order, refused at the first failure,
 before anything reaches Orca:
 
 1. the fields of the plate configuration, every part and every instance, and no field that
@@ -54,7 +54,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import limits
+from . import limits, profile_check
 from . import plate as placement_rules
 from .mesh import (MeshError, health_warnings, orientation_footprints, read_binary_stl, read_mesh, read_triangles,
                    turned_footprint)
@@ -63,7 +63,7 @@ from .plate import (MARGIN_MM, ORIENTATIONS, TOO_CLOSE_SUPPORTS_REMEDY, Shadows,
                     instance_labels, plate_from_printer, quaternion_matrix, turn_matrix, turn_of)
 from .shadow import Triangles, edge_table, near, outline, placed, unplaced
 from .plate_3mf import delivered_file_name
-from .plate_configuration import CheckedPart, PlateConfiguration, run_plate_configuration
+from .plate_configuration import CheckedPart, PlateConfiguration, form_only_problem, run_plate_configuration
 from .print_config import (ProfileError, choose_profiles, load_catalog, plate_needs, printer_profile, supports_on,
                            validate_overrides)
 from .slicer import DEFAULT_PROFILES, SliceError
@@ -71,13 +71,13 @@ from .slicer import DEFAULT_PROFILES, SliceError
 # The plate configuration's fields, as contracts/plate-configuration.md lists them in "Fields
 # in phase 2", "A part in phase 2" and "An instance in phase 2". tests/test_contracts.py
 # compares these with the document's tables.
-PLATE_CONFIGURATION_FIELDS = ("plate_id", "submission_id", "parts", "instances", "printer", "filament", "process",
-                              "overrides", "local_time")
+PLATE_CONFIGURATION_FIELDS = ("plate_id", "submission_id", "parts", "instances", "printer", "nozzle_flow", "filament",
+                              "process", "overrides", "filament_overrides", "local_time")
 PART_FIELDS = ("name", "sha256", "units")
 INSTANCE_FIELDS = ("ref", "orientation", "rotation", "angle", "x", "y")
 # The sliced file's summary, as contracts/sliced-file.md lists it.
 SUMMARY_FIELDS = ("file", "instances", "print_time_s", "filament_m", "filament_g", "layer_count", "warnings",
-                  "part_warnings", "material", "nozzle_diameter_mm", "nozzle_flow", "filament_id",
+                  "part_warnings", "material", "nozzle_diameter_mm", "nozzle_flow", "printer_model", "filament_id",
                   "filament_profile")
 
 PART_KEY_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}\Z')        # \Z: no trailing newline, unlike $
@@ -237,6 +237,9 @@ def _refuse_fields(data):
     unknown = sorted(set(data) - set(PLATE_CONFIGURATION_FIELDS))
     if unknown:
         return f"it has fields this plate configuration format does not have: {', '.join(map(str, unknown))[:120]}"
+    problem = form_only_problem(data)
+    if problem:
+        return problem
     for name in ("plate_id", "submission_id"):
         value = data.get(name)
         if not (isinstance(value, str) and ID_RE.fullmatch(value)):
@@ -554,7 +557,8 @@ def _normalised(instance):
 def read_plate_configuration(data, find, environ=None):
     """The PlateConfiguration for a plate configuration's JSON value in its phase 2 form.
     `find(sha256, units)` is the part store's entry under the request's user key, or None.
-    Raises PlateConfigurationRefused, MeshError, ProfileError or OverrideError."""
+    Raises PlateConfigurationRefused, MeshError, ProfileError, OverrideError or
+    profile_check.FilamentOverrideError."""
     problem = _refuse_fields(data)
     if problem:
         raise PlateConfigurationRefused(BAD_CONFIGURATION_MESSAGE.format(problem=problem), problem)
@@ -571,9 +575,10 @@ def read_plate_configuration(data, find, environ=None):
     instances = [_normalised(c) for c in instances]
     filament, process = data.get("filament"), data.get("process")
     overrides = validate_overrides(data.get("overrides"))
+    filament_overrides = profile_check.plate_filament_overrides(data.get("filament_overrides"))
 
     def choose():
-        profiles = choose_profiles(data.get("printer"), filament, process)
+        profiles = choose_profiles(data.get("printer"), filament, process, nozzle_flow=data.get("nozzle_flow"))
         supports = supports_on(profiles, overrides)
         return profiles, supports, plate_from_printer(printer_profile(profiles), supports)
     profiles, supports, plate = _server_profiles(choose)
@@ -619,7 +624,7 @@ def read_plate_configuration(data, find, environ=None):
                               delivered_name=delivered_file_name([e.name for e in entries.values()],
                                                                  data.get("local_time")),
                               plate_id=data["plate_id"], submission_id=data["submission_id"],
-                              stored={ref: found[ref] for ref in used})
+                              stored={ref: found[ref] for ref in used}, filament_overrides=filament_overrides)
 
 
 def _unwritable(exc):
@@ -706,7 +711,8 @@ def slice_plate_configuration(configuration, out_dir, *, stop=None, on_progress=
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     summary = {"file": configuration.delivered_name, "instances": len(configuration.instances), **result.summary(),
-               "part_warnings": configuration.part_warnings(), **plate_needs(configuration.profiles)}
+               "part_warnings": configuration.part_warnings(),
+               **(result.plate_needs if result.plate_needs is not None else plate_needs(configuration.profiles))}
     return SlicedFile(path=final, summary=summary, peak_rss_kb=result.peak_rss_kb, wall_s=result.wall_s,
                       cpu_s=result.cpu_s,
                       memory_note=result.memory_note, stop_note=result.stop_note)

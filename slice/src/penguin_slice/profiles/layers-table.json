@@ -1,0 +1,257 @@
+{
+ "orca_version": "2.4.2",
+ "rows": {
+  "Bambu Lab A1 0.2 nozzle": {
+   "medium": "0.10mm Standard @BBL A1 0.2 nozzle",
+   "thick": "0.12mm Draft @BBL A1 0.2 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.08mm Optimal @BBL A1 0.2 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab A1 0.4 nozzle": {
+   "medium": "0.20mm Standard @BBL A1",
+   "thick": "0.24mm Draft @BBL A1",
+   "thick_as_medium": false,
+   "thin": "0.16mm Optimal @BBL A1",
+   "thin_as_medium": false
+  },
+  "Bambu Lab A1 0.6 nozzle": {
+   "medium": "0.30mm Standard @BBL A1 0.6 nozzle",
+   "thick": "0.36mm Draft @BBL A1 0.6 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.24mm Optimal @BBL A1 0.6 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab A1 0.8 nozzle": {
+   "medium": "0.40mm Standard @BBL A1 0.8 nozzle",
+   "thick": "0.48mm Draft @BBL A1 0.8 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.32mm Optimal @BBL A1 0.8 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab A1 mini 0.2 nozzle": {
+   "medium": "0.10mm Standard @BBL A1M 0.2 nozzle",
+   "thick": "0.12mm Draft @BBL A1M 0.2 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.08mm Optimal @BBL A1M 0.2 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab A1 mini 0.4 nozzle": {
+   "medium": "0.20mm Standard @BBL A1M",
+   "thick": "0.24mm Draft @BBL A1M",
+   "thick_as_medium": false,
+   "thin": "0.16mm Optimal @BBL A1M",
+   "thin_as_medium": false
+  },
+  "Bambu Lab A1 mini 0.6 nozzle": {
+   "medium": "0.30mm Standard @BBL A1M 0.6 nozzle",
+   "thick": "0.36mm Draft @BBL A1M 0.6 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.24mm Optimal @BBL A1M 0.6 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab A1 mini 0.8 nozzle": {
+   "medium": "0.40mm Standard @BBL A1M 0.8 nozzle",
+   "thick": "0.48mm Draft @BBL A1M 0.8 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.32mm Optimal @BBL A1M 0.8 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab H2S 0.2 nozzle": {
+   "medium": "0.10mm Standard @BBL H2S 0.2 nozzle",
+   "thick": "0.12mm Balanced Quality @BBL H2S 0.2 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.10mm Standard @BBL H2S 0.2 nozzle",
+   "thin_as_medium": true
+  },
+  "Bambu Lab H2S 0.4 nozzle": {
+   "medium": "0.20mm Standard @BBL H2S",
+   "thick": "0.24mm Standard @BBL H2S",
+   "thick_as_medium": false,
+   "thin": "0.16mm Standard @BBL H2S",
+   "thin_as_medium": false
+  },
+  "Bambu Lab H2S 0.6 nozzle": {
+   "medium": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle",
+   "thick": "0.30mm Standard @BBL H2S 0.6 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.18mm Balanced Quality @BBL H2S 0.6 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab H2S 0.8 nozzle": {
+   "medium": "0.32mm Balanced Quality @BBL H2S 0.8 nozzle",
+   "thick": "0.40mm Standard @BBL H2S 0.8 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.24mm Balanced Quality @BBL H2S 0.8 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab P1P 0.2 nozzle": {
+   "medium": "0.10mm Standard @BBL P1P 0.2 nozzle",
+   "thick": "0.12mm Draft @BBL P1P 0.2 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.08mm Optimal @BBL P1P 0.2 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab P1P 0.4 nozzle": {
+   "medium": "0.20mm Standard @BBL P1P",
+   "thick": "0.24mm Draft @BBL P1P",
+   "thick_as_medium": false,
+   "thin": "0.16mm Optimal @BBL P1P",
+   "thin_as_medium": false
+  },
+  "Bambu Lab P1P 0.6 nozzle": {
+   "medium": "0.30mm Standard @BBL P1P 0.6 nozzle",
+   "thick": "0.36mm Draft @BBL P1P 0.6 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.24mm Optimal @BBL P1P 0.6 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab P1P 0.8 nozzle": {
+   "medium": "0.40mm Standard @BBL P1P 0.8 nozzle",
+   "thick": "0.48mm Draft @BBL P1P 0.8 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.32mm Optimal @BBL P1P 0.8 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab P1S 0.2 nozzle": {
+   "medium": "0.10mm Standard @BBL X1C 0.2 nozzle",
+   "thick": "0.12mm Standard @BBL X1C 0.2 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.08mm Standard @BBL X1C 0.2 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab P1S 0.4 nozzle": {
+   "medium": "0.20mm Standard @BBL X1C",
+   "thick": "0.24mm Draft @BBL X1C",
+   "thick_as_medium": false,
+   "thin": "0.16mm Optimal @BBL X1C",
+   "thin_as_medium": false
+  },
+  "Bambu Lab P1S 0.6 nozzle": {
+   "medium": "0.30mm Standard @BBL X1C 0.6 nozzle",
+   "thick": "0.36mm Standard @BBL X1C 0.6 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.24mm Standard @BBL X1C 0.6 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab P1S 0.8 nozzle": {
+   "medium": "0.40mm Standard @BBL X1C 0.8 nozzle",
+   "thick": "0.48mm Standard @BBL X1C 0.8 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.32mm Standard @BBL X1C 0.8 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab P2S 0.2 nozzle": {
+   "medium": "0.10mm Standard @BBL P2S 0.2 nozzle",
+   "thick": "0.12mm Balanced Quality @BBL P2S 0.2 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.10mm Standard @BBL P2S 0.2 nozzle",
+   "thin_as_medium": true
+  },
+  "Bambu Lab P2S 0.4 nozzle": {
+   "medium": "0.20mm Standard @BBL P2S",
+   "thick": "0.24mm Standard @BBL P2S",
+   "thick_as_medium": false,
+   "thin": "0.16mm Standard @BBL P2S",
+   "thin_as_medium": false
+  },
+  "Bambu Lab P2S 0.6 nozzle": {
+   "medium": "0.24mm Balanced Quality @BBL P2S 0.6 nozzle",
+   "thick": "0.30mm Standard @BBL P2S 0.6 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.18mm Balanced Quality @BBL P2S 0.6 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab P2S 0.8 nozzle": {
+   "medium": "0.32mm Balanced Quality @BBL P2S 0.8 nozzle",
+   "thick": "0.40mm Standard @BBL P2S 0.8 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.24mm Balanced Quality @BBL P2S 0.8 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab X1 0.2 nozzle": {
+   "medium": "0.10mm Standard @BBL X1C 0.2 nozzle",
+   "thick": "0.12mm Standard @BBL X1C 0.2 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.08mm Standard @BBL X1C 0.2 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab X1 0.4 nozzle": {
+   "medium": "0.20mm Standard @BBL X1C",
+   "thick": "0.24mm Draft @BBL X1C",
+   "thick_as_medium": false,
+   "thin": "0.16mm Optimal @BBL X1C",
+   "thin_as_medium": false
+  },
+  "Bambu Lab X1 0.6 nozzle": {
+   "medium": "0.30mm Standard @BBL X1 0.6 nozzle",
+   "thick": "0.36mm Standard @BBL X1C 0.6 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.24mm Standard @BBL X1C 0.6 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab X1 0.8 nozzle": {
+   "medium": "0.40mm Standard @BBL X1 0.8 nozzle",
+   "thick": "0.48mm Standard @BBL X1C 0.8 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.32mm Standard @BBL X1C 0.8 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab X1 Carbon 0.2 nozzle": {
+   "medium": "0.10mm Standard @BBL X1C 0.2 nozzle",
+   "thick": "0.12mm Standard @BBL X1C 0.2 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.08mm Standard @BBL X1C 0.2 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab X1 Carbon 0.4 nozzle": {
+   "medium": "0.20mm Standard @BBL X1C",
+   "thick": "0.24mm Draft @BBL X1C",
+   "thick_as_medium": false,
+   "thin": "0.16mm Optimal @BBL X1C",
+   "thin_as_medium": false
+  },
+  "Bambu Lab X1 Carbon 0.6 nozzle": {
+   "medium": "0.30mm Standard @BBL X1C 0.6 nozzle",
+   "thick": "0.36mm Standard @BBL X1C 0.6 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.24mm Standard @BBL X1C 0.6 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab X1 Carbon 0.8 nozzle": {
+   "medium": "0.40mm Standard @BBL X1C 0.8 nozzle",
+   "thick": "0.48mm Standard @BBL X1C 0.8 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.32mm Standard @BBL X1C 0.8 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab X1E 0.2 nozzle": {
+   "medium": "0.10mm Standard @BBL X1C 0.2 nozzle",
+   "thick": "0.12mm Standard @BBL X1C 0.2 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.08mm Standard @BBL X1C 0.2 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab X1E 0.4 nozzle": {
+   "medium": "0.20mm Standard @BBL X1C",
+   "thick": "0.24mm Draft @BBL X1C",
+   "thick_as_medium": false,
+   "thin": "0.16mm Optimal @BBL X1C",
+   "thin_as_medium": false
+  },
+  "Bambu Lab X1E 0.6 nozzle": {
+   "medium": "0.30mm Standard @BBL X1C 0.6 nozzle",
+   "thick": "0.36mm Standard @BBL X1C 0.6 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.24mm Standard @BBL X1C 0.6 nozzle",
+   "thin_as_medium": false
+  },
+  "Bambu Lab X1E 0.8 nozzle": {
+   "medium": "0.40mm Standard @BBL X1C 0.8 nozzle",
+   "thick": "0.48mm Standard @BBL X1C 0.8 nozzle",
+   "thick_as_medium": false,
+   "thin": "0.32mm Standard @BBL X1C 0.8 nozzle",
+   "thin_as_medium": false
+  }
+ }
+}

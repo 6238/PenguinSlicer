@@ -180,6 +180,23 @@ export function sectionsOf(table) {
   return [...sections.values()].map((s) => ({ section: s.section, groups: [...s.groups.values()] }));
 }
 
+// The stored plate's record of a choice: the names, and the configuration's ids beside them
+// (null where the configuration names none).
+function storedChoice(filament, profile) {
+  return { filament: filament.name, profile: profile.name, config_filament_id: filament.id ?? null, config_profile_id: profile.id ?? null };
+}
+
+const known = (id) => typeof id === 'string' && id.length > 0;
+
+// Whether the plate's filament or profile moved to another one: by the configuration's ids where
+// both sides have them, so that a rename is no move; by name otherwise, so that ids arriving for
+// the names a plate stored before the ids already had are no move either.
+function movedChoice(now, was) {
+  const filamentMoved = known(now.filamentId) && known(was.filamentId) ? now.filamentId !== was.filamentId : now.filament !== was.filament;
+  const profileMoved = known(now.profileId) && known(was.profileId) ? now.profileId !== was.profileId : now.profile !== was.profile;
+  return filamentMoved || profileMoved;
+}
+
 // createSettings({store, storage}):
 //   store    the panel's store: the configuration, the table, the chosen filament and profile
 //   storage  the storage module, holding the tab's plate
@@ -196,13 +213,19 @@ export function createSettings({ store, storage }) {
     if (byName.table !== t) byName = { table: t, map: new Map((t && Array.isArray(t.settings) ? t.settings : []).map((s) => [s.name, s])) };
     return byName.map.get(name) ?? null;
   }
+  // The chosen filament and profile of the configuration: by the plate's ids first, then by name.
   function chosenFilament() {
     const { configuration, plate } = store.get();
-    return configuration ? configuration.filaments.find((f) => f.name === plate.filament) ?? null : null;
+    if (!configuration) return null;
+    return (known(plate.filamentId) ? configuration.filaments.find((f) => f.id === plate.filamentId) : null)
+      ?? configuration.filaments.find((f) => f.name === plate.filament) ?? null;
   }
   function configProfile() {
     const filament = chosenFilament();
-    return filament ? filament.profiles.find((p) => p.name === store.get().plate.profile) ?? null : null;
+    if (!filament) return null;
+    const { plate } = store.get();
+    return (known(plate.profileId) ? filament.profiles.find((p) => p.id === plate.profileId) : null)
+      ?? filament.profiles.find((p) => p.name === plate.profile) ?? null;
   }
   const profileValue = (name) => profileValues(table(), configProfile())[name];
   const value = (name) => (Object.hasOwn(changes, name) ? changes[name] : profileValue(name));
@@ -294,7 +317,7 @@ export function createSettings({ store, storage }) {
   store.subscribe((state, before) => {
     const now = state.plate;
     const was = before.plate;
-    const moved = now.filament !== was.filament || now.profile !== was.profile;
+    const moved = movedChoice(now, was);
     // the filament or the profile changed from one the plate had: every change goes
     if (moved && was.filament !== null && state.plateId
         && (Object.keys(changes).length || Object.keys(storedChanges()).length)) {
@@ -331,17 +354,19 @@ export function createSettings({ store, storage }) {
       const { configuration, plate } = store.get();
       const filament = configuration && configuration.filaments.find((f) => f.name === name);
       if (!filament || name === plate.filament) return;
+      const profile = filament.profiles[0];
       changes = {};
-      write({ filament: filament.name, profile: filament.profiles[0].name });
-      store.set({ plate: { filament: filament.name, filamentFull: filament.name, profile: filament.profiles[0].name, changes: [] } });
+      write(storedChoice(filament, profile));
+      store.set({ plate: { filament: filament.name, filamentFull: filament.name, profile: profile.name, filamentId: filament.id ?? null, profileId: profile.id ?? null, changes: [] } });
       tell();
     },
     chooseProfile(name) {
       const filament = chosenFilament();
-      if (!filament || !filament.profiles.some((p) => p.name === name) || name === store.get().plate.profile) return;
+      const profile = filament ? filament.profiles.find((p) => p.name === name) : null;
+      if (!profile || name === store.get().plate.profile) return;
       changes = {};
-      write({ filament: filament.name, profile: name });
-      store.set({ plate: { profile: name, changes: [] } });
+      write(storedChoice(filament, profile));
+      store.set({ plate: { profile: name, filamentId: filament.id ?? null, profileId: profile.id ?? null, changes: [] } });
       tell();
     },
 
