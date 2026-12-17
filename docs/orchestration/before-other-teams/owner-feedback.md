@@ -564,3 +564,7 @@ nothing on it is repeated below it.
   at the right, the printer's included; a nozzle is added and the access code changed in
   place on the printer's form, so nothing opens below an item. The last two differ from the
   configuration spec, where the printers' screen has no Save.)
+- **Go (owner): "Let's go with what you have designed here"**, the third drawing of
+  concept A, and update the prototype to show it all together. Everything in this section
+  is applied to the mockup by [the third round's brief](mockup-round-3-brief.md). The specs
+  are still not changed.
