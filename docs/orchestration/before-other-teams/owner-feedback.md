@@ -689,3 +689,10 @@ reference for the look of the new screens, as the print wizard mockup is for the
   - **Download should work inside Onshape,** since sliced files are downloaded there
     already. Upload must be tested during the build; the owner knows no reason it would
     not work.
+
+## 12. Go for building (owner, Thu 2026-12-17 about 00:30 PT)
+
+- **Once the specs are complete (the two review rounds done), implement and ship all of
+  it,** without waiting for the owner to read the specs again. Use sub-agents and
+  workflows as appropriate, with the usual rule for models (not Fable for implementation
+  work). The owner is away overnight; work through the night.
