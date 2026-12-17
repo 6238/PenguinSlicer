@@ -699,6 +699,8 @@ ROUTES = {
         # A history entry not written after its save was (configuration_history.py), as
         # the design's row of the configuration's lines gives it.
         "configuration_history_failed": ERROR,
+        # A request to a route kept for pages of before (kept_routes.py), counted in the log.
+        "kept_route_request": NONE,
         "sliced_sha256_unwritten": ERROR,
         "slice_unknown": NONE,
         "slice_job_lost": Row(_slice_lost, "slice job lost"),
