@@ -12,6 +12,7 @@ import pytest
 from penguin_slice.catalog import Catalog
 from penguin_slice.print_config import (CHOOSE_PROFILES_MESSAGE, UNKNOWN_PRINTER_MESSAGE, ProfileError,
                                         choose_profiles, plate_needs)
+from test_service import base, plate_configuration  # noqa: F401 - a fixture
 
 H2S_02, H2S_04, H2S_06 = "Bambu Lab H2S 0.2 nozzle", "Bambu Lab H2S 0.4 nozzle", "Bambu Lab H2S 0.6 nozzle"
 A1_04 = "Bambu Lab A1 0.4 nozzle"
@@ -106,6 +107,14 @@ def test_the_assembled_files_are_written_once_and_are_the_catalogs_profiles(cata
     assert first == again
     assert _read(first.filament) == catalog.filament_profile(PETG_H2S)
     assert _read(first.process) == catalog.process_profile(H2S_04_STANDARD)
+
+
+@pytest.mark.parametrize("flow", ["standard", "high_flow"])
+def test_the_slice_jobs_line_names_the_flow_chosen(base, flow):  # noqa: F811
+    """The plate configuration's `nozzle_flow` reaches the slice job's line, so a slice's
+    printer type and nozzle are read from the log."""
+    job = base.read(plate_configuration(printer=H2S_04, filament=PETG_H2S, process=H2S_04_STANDARD, nozzle_flow=flow))
+    assert (job.describe()["printer_profile"], job.describe()["nozzle_flow"]) == (H2S_04, flow)
 
 
 def test_the_folder_of_assembled_files_goes_when_the_process_ends():
