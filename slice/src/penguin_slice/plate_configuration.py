@@ -9,12 +9,12 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import limits, settings_table
+from . import filament_build, limits, settings_table
 from .catalog import CatalogError, process_values
 from .mesh import contact_area_mm2, first_layer_section, read_binary_stl
 from .plate import turn_matrix, turn_of
 from .plate_3mf import check_plate_names, write_plate_3mf
-from .print_config import NOZZLE_FLOWS, printer_profile, write_process_with_overrides
+from .print_config import NOZZLE_FLOWS, plate_needs, printer_profile, write_process_with_overrides
 from .slicer import SCRATCH_UNWRITABLE_MESSAGE, SliceError, SliceProfiles, plate_object_names, slice_plate
 
 MODEL_FILE = "plate.3mf"
@@ -24,7 +24,9 @@ SLICE_DIR = "slice"
 # The plate configuration's fields "to be built" (contracts/plate-configuration.md), checked here
 # by their form: `nozzle_flow`, a companion of `printer`, and `filament_overrides`, an object of
 # strings. `nozzle_flow` chooses the printer type and nozzle (print_config.choose_profiles, which
-# the service calls with it); `filament_overrides` changes no slice yet.
+# the service calls with it); `filament_overrides`, checked against the table's filament settings
+# (profile_check.plate_filament_overrides), are written into the slice job's own filament
+# profile (filament_build) in run_plate_configuration.
 FORM_ONLY_FIELDS = ("nozzle_flow", "filament_overrides")
 NOZZLE_FLOW_WORDS = ("standard", "high_flow")
 
@@ -99,6 +101,9 @@ class PlateConfiguration:
     plate_id: str | None = None
     submission_id: str | None = None
     stored: dict = field(default_factory=dict)     # ref -> its part_store.StoredPart
+    # The checked filament changes (profile_check.plate_filament_overrides), written over the
+    # filament profile into the slice job's own file; empty: Orca reads the catalog's file.
+    filament_overrides: dict = field(default_factory=dict)
 
     def triangles(self):
         return sum(self.parts[instance['ref']].triangles for instance in self.instances)
@@ -312,11 +317,13 @@ def run_plate_configuration(configuration, scratch, stop=None, on_progress=None)
         names = write_plate_3mf(model, configuration.instances, parts, stop=stop)
         process = write_process_with_overrides(configuration.profiles.process, configuration.overrides,
                                                scratch / PROCESS_FILE)
+        profiles = filament_build.profiles_with_filament(
+            SliceProfiles(configuration.profiles.printer, configuration.profiles.filament, process),
+            configuration.filament_overrides, scratch)
     except OSError as exc:
         # A full disk, or a scratch folder that cannot be written.
         raise SliceError(SCRATCH_UNWRITABLE_MESSAGE, f"{type(exc).__name__}: {exc}",
                          error_code="slice.scratch_unwritable") from None
-    profiles = SliceProfiles(configuration.profiles.printer, configuration.profiles.filament, process)
     try:
         result = slice_plate(model, profiles, scratch / SLICE_DIR, stop=stop, on_progress=on_progress,
                              memory_ceiling_mb=configuration.memory_ceiling_mb,
@@ -331,6 +338,7 @@ def run_plate_configuration(configuration, scratch, stop=None, on_progress=None)
     except SliceError as exc:
         _fit_to_plate(exc, configuration)
         raise
+    result.plate_needs = plate_needs(profiles)         # read while the slice job's own files are there
     return result
 
 

@@ -13,12 +13,11 @@ from make_settings_table import (TableError, build_table, read_filament_options,
                                  read_filament_variant_options, read_override_keys)
 
 SOURCE = FIXTURES / "orca_source"
-CATALOG = FIXTURES / "settings_catalog"
 CLASSIFICATION = SOURCE / "classification.json"
 
 
-def table(source=SOURCE, catalog=CATALOG, classification=CLASSIFICATION, **kw):
-    return build_table(source, catalog, classification, **kw)
+def table(source=SOURCE, classification=CLASSIFICATION):
+    return build_table(source, classification)
 
 
 def filament(name, built=None):
@@ -145,18 +144,12 @@ class TestTheProcessSettingsGainTheirDefaultAndFollowsNozzle:
 
 
 class TestTheStoredFormat2:
-    def test_without_the_parts_of_format_1_no_catalog_is_read(self, tmp_path):
-        built = table(catalog=tmp_path / "no-catalog", format_1_parts=False)
+    def test_the_stored_table_holds_only_its_settings_and_reads_no_catalog(self):
+        built = table()
         assert list(built) == ["format", "orca_version", "settings", "filament_settings"]
         assert (built["format"], built["orca_version"]) == (2, "9.9.9")
         template = next(e for e in built["settings"] if e["name"] == "template_text")
         assert template["max_length"] == 1          # the default's length, never less than one
-
-    def test_with_them_the_table_is_format_1_with_the_filament_settings_added(self):
-        built = table()
-        assert list(built) == ["format", "orca_version", "settings", "filament_settings", "process_values",
-                               "catalog"]
-        assert built["format"] == 1
 
 
 class TestTheFilamentRefusals:

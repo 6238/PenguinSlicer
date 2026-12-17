@@ -21,13 +21,14 @@ profile or a plate may replace (`filament_settings`). It is made, never written 
   programmatic or as not offered, each of the last two with its reason; only parameters
   enter the table. It also holds the process settings that follow the nozzle
   (`follows_nozzle`, never in a profile's changes) and the bounds PenguinSlicer adds to
-  filament settings (`filament.bounds`), each with its reason;
-- the profile catalog (src/penguin_slice/profiles/catalog/), while the table keeps the parts
-  of format 1 (FORMAT_1_PARTS_KEPT): each process profile's value of each setting, and the
-  catalog's names.
+  filament settings (`filament.bounds`), each with its reason.
 
-Every entry carries `default`, Orca's default of the setting as Orca writes it in a profile,
-from which the slice service works out a profile's value of a setting the profile leaves out.
+The table is stored in format 2 and reads no profile catalog: the slice service works out each
+set of Orca print settings' values at its start (catalog.process_values), and serves format 1
+from the copy kept for pages of before (settings/table-format-1.json). Every entry carries
+`default`, Orca's default of the setting as Orca writes it in a profile, from which the slice
+service works out a profile's value of a setting the profile leaves out (but where the default
+is a named constant of a header not read, as for `layer_height`).
 
 The source is read as data: nothing of Orca's code is copied into PenguinSlicer (Orca is
 AGPL, PenguinSlicer MIT). A setting classified nowhere, a classified setting this Orca does
@@ -46,19 +47,11 @@ from pathlib import Path
 SLICE_ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = SLICE_ROOT / "src" / "penguin_slice"
 SOURCE_DIR = SLICE_ROOT / "tools" / "orca-source"
-CATALOG_DIR = PACKAGE / "profiles" / "catalog"
 CLASSIFICATION = PACKAGE / "settings" / "classification.json"
 TABLE = PACKAGE / "settings" / "table.json"
 
-FORMAT = 1
-# The stored table's own format, once it no longer keeps the parts of format 1.
+# The stored table's own format (contracts/settings-table.md, "How it is stored").
 STORED_FORMAT = 2
-# Whether the stored table still keeps `process_values` and `catalog`, format 1's parts, and
-# its `format` 1. They go once the slice service works out the process values at its start and
-# serves format 1 from settings/table-format-1.json (unit 1B of the plan before other Onshape
-# groups); until then the slice service serves this file as format 1, with
-# `filament_settings` and each entry's `default` added, fields a page of before ignores.
-FORMAT_1_PARTS_KEPT = True
 # The three files of Orca's source the table is read from, relative to the source's root.
 SOURCE_FILES = {
     "options": "src/libslic3r/Preset.cpp",
@@ -544,25 +537,6 @@ def _entry(definition, page, group, per_variant, filament=False):
     return entry
 
 
-def _variant_of(printer):
-    """The extruder variant a printer profile uses, as a process profile names it."""
-    def first(key):
-        value = printer.get(key, "")
-        return value[0] if isinstance(value, list) and value else value
-    return f"{first('extruder_type')} {first('nozzle_volume_type')}".strip()
-
-
-def _corners(area, name):
-    try:
-        return [[_plain(float(v)) for v in corner.split("x")] for corner in area]
-    except (AttributeError, ValueError):
-        raise TableError(f"printer {name}: cannot read its printable_area {area!r}") from None
-
-
-def _plain(value):
-    return int(value) if value == int(value) else value
-
-
 def _parameters(options, classes, definitions, pages, variants, enum_keys, what, filament=False):
     """The entries of the parameters of `options`, in the order of Orca's `pages`, each with
     its `default`."""
@@ -633,11 +607,10 @@ def _add_bounds(entries, bounds, path):
             entry["max"] = bound["max"]
 
 
-def build_table(source_dir=SOURCE_DIR, catalog_dir=CATALOG_DIR, classification=CLASSIFICATION,
-                format_1_parts=FORMAT_1_PARTS_KEPT):
-    """The table of settings, as a dict in the contract's shape: as stored in format 2, or,
-    with `format_1_parts`, in format 1 with `filament_settings` and the defaults added."""
-    source_dir, catalog_dir = Path(source_dir), Path(catalog_dir)
+def build_table(source_dir=SOURCE_DIR, classification=CLASSIFICATION):
+    """The table of settings, as a dict in the shape it is stored in (format 2): `settings` and
+    `filament_settings`, each entry with Orca's default."""
+    source_dir = Path(source_dir)
     texts = {key: _read(source_dir / rel) for key, rel in SOURCE_FILES.items()}
     data = _json(classification)
     options = read_process_options(texts["options"])
@@ -671,52 +644,11 @@ def build_table(source_dir=SOURCE_DIR, catalog_dir=CATALOG_DIR, classification=C
                                     filament=True)
     _add_bounds(filament_settings, data.get("filament", {}).get("bounds", {}), classification)
 
-    if not format_1_parts:
-        for entry in settings:
-            if entry["kind"] == "text":
-                entry["max_length"] = max(1, len(entry["default"]))
-        return {"format": STORED_FORMAT, "orca_version": data.get("orca_version"), "settings": settings,
-                "filament_settings": filament_settings}
-
-    index = _json(catalog_dir / "index.json")
-    printers = {e["name"]: _json(catalog_dir / e["file"]) for e in index.get("printers", [])}
-    process_values = {}
-    for item in index.get("processes", []):
-        profile = _json(catalog_dir / item["file"])
-        printer = printers.get((item.get("compatible_printers") or [None])[0], {})
-        values = {}
-        for entry in settings:
-            name = entry["name"]
-            value = profile.get(name)
-            if value is None:
-                value = default_value(definitions[name], enum_keys)
-            elif isinstance(value, list) and entry["per_variant"]:
-                variant = _variant_of(printer)
-                listed = profile.get("print_extruder_variant", [])
-                if variant not in listed:
-                    raise TableError(f"process {item['name']}: its printer's extruder variant {variant!r} is not one "
-                                     f"of its print_extruder_variant {listed!r}")
-                value = value[listed.index(variant)]
-            elif isinstance(value, list):
-                value = value[0] if value else ""       # Orca reads the first value of a list it holds once
-            values[name] = str(value)
-        process_values[item["name"]] = values
     for entry in settings:
         if entry["kind"] == "text":
-            longest = max((len(values[entry["name"]]) for values in process_values.values()), default=0)
-            entry["max_length"] = max(1, longest)
-
-    catalog = {
-        "printers": [{"name": name, "printable_area": _corners(p.get("printable_area"), name),
-                      "printable_height": _plain(float(p.get("printable_height", 0)))}
-                     for name, p in printers.items()],
-        "filaments": [{"name": e["name"], "printers": list(e.get("compatible_printers", []))}
-                      for e in index.get("filaments", [])],
-        "processes": [{"name": e["name"], "printers": list(e.get("compatible_printers", []))}
-                      for e in index.get("processes", [])],
-    }
-    return {"format": FORMAT, "orca_version": index.get("orca_version"), "settings": settings,
-            "filament_settings": filament_settings, "process_values": process_values, "catalog": catalog}
+            entry["max_length"] = max(1, len(entry.get("default", "")))
+    return {"format": STORED_FORMAT, "orca_version": data.get("orca_version"), "settings": settings,
+            "filament_settings": filament_settings}
 
 
 def dumps(table):
@@ -726,13 +658,12 @@ def dumps(table):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--source", default=str(SOURCE_DIR), help="Orca's source for the pinned version")
-    parser.add_argument("--catalog", default=str(CATALOG_DIR))
     parser.add_argument("--classification", default=str(CLASSIFICATION))
     parser.add_argument("--out", default=str(TABLE))
     parser.add_argument("--check", action="store_true", help="compare with --out instead of writing it")
     args = parser.parse_args(argv)
     try:
-        text = dumps(build_table(args.source, args.catalog, args.classification))
+        text = dumps(build_table(args.source, args.classification))
     except TableError as exc:
         print(f"make-settings-table: {exc}", file=sys.stderr)
         return 1

@@ -54,7 +54,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import limits
+from . import limits, profile_check
 from . import plate as placement_rules
 from .mesh import (MeshError, health_warnings, orientation_footprints, read_binary_stl, read_mesh, read_triangles,
                    turned_footprint)
@@ -558,7 +558,8 @@ def _normalised(instance):
 def read_plate_configuration(data, find, environ=None):
     """The PlateConfiguration for a plate configuration's JSON value in its phase 2 form.
     `find(sha256, units)` is the part store's entry under the request's user key, or None.
-    Raises PlateConfigurationRefused, MeshError, ProfileError or OverrideError."""
+    Raises PlateConfigurationRefused, MeshError, ProfileError, OverrideError or
+    profile_check.FilamentOverrideError."""
     problem = _refuse_fields(data)
     if problem:
         raise PlateConfigurationRefused(BAD_CONFIGURATION_MESSAGE.format(problem=problem), problem)
@@ -575,6 +576,7 @@ def read_plate_configuration(data, find, environ=None):
     instances = [_normalised(c) for c in instances]
     filament, process = data.get("filament"), data.get("process")
     overrides = validate_overrides(data.get("overrides"))
+    filament_overrides = profile_check.plate_filament_overrides(data.get("filament_overrides"))
 
     def choose():
         profiles = choose_profiles(data.get("printer"), filament, process, nozzle_flow=data.get("nozzle_flow"))
@@ -623,7 +625,7 @@ def read_plate_configuration(data, find, environ=None):
                               delivered_name=delivered_file_name([e.name for e in entries.values()],
                                                                  data.get("local_time")),
                               plate_id=data["plate_id"], submission_id=data["submission_id"],
-                              stored={ref: found[ref] for ref in used})
+                              stored={ref: found[ref] for ref in used}, filament_overrides=filament_overrides)
 
 
 def _unwritable(exc):
@@ -710,7 +712,8 @@ def slice_plate_configuration(configuration, out_dir, *, stop=None, on_progress=
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     summary = {"file": configuration.delivered_name, "instances": len(configuration.instances), **result.summary(),
-               "part_warnings": configuration.part_warnings(), **plate_needs(configuration.profiles)}
+               "part_warnings": configuration.part_warnings(),
+               **(result.plate_needs if result.plate_needs is not None else plate_needs(configuration.profiles))}
     return SlicedFile(path=final, summary=summary, peak_rss_kb=result.peak_rss_kb, wall_s=result.wall_s,
                       cpu_s=result.cpu_s,
                       memory_note=result.memory_note, stop_note=result.stop_note)

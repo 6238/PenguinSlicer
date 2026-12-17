@@ -350,36 +350,32 @@ def _read(path):
 
 
 def printer_profile(printer, nozzle_flow, catalog=None):
-    """The printer profile `printer` as a dict, when the catalog holds it with `nozzle_flow`,
-    else None. A flow is the printer's when its extruder variants name it; a 0.2 mm nozzle is
-    standard only."""
+    """The printer profile `printer` assembled for `nozzle_flow` as a dict, when the catalog
+    holds that printer type and nozzle (catalog.Catalog.has_pair: its flows come from the
+    variant list, a 0.2 mm nozzle standard only), else None."""
     catalog = catalog or load_catalog()
-    if not catalog.has_printer(printer) or nozzle_flow not in FLOWS:
+    if nozzle_flow not in FLOWS or not catalog.has_pair(printer, nozzle_flow):
         return None
-    profile = _read(catalog.profile_path("printer", printer))
-    variants = profile.get("printer_extruder_variant") or []
-    if not any(isinstance(v, str) and v.endswith(" " + FLOW_VARIANT_WORDS[nozzle_flow]) for v in variants):
-        return None
-    if nozzle_flow == "high_flow" and str(_first(profile.get("nozzle_diameter"))) == "0.2":
-        return None
-    return profile
+    return catalog.printer_profile(printer, nozzle_flow)
 
 
 def catalog_has(alias, catalog=None):
-    """Whether the catalog holds any filament profile of the catalog filament `alias`."""
+    """Whether the catalog holds the catalog filament `alias`."""
     catalog = catalog or load_catalog()
-    return any(short_profile_name(name) == alias for name in catalog.filament_names())
+    return catalog.alias(alias) is not None
 
 
 def catalog_filament(alias, printer, nozzle_flow, catalog=None):
     """The filament profile of the catalog filament `alias` that fits the printer type and
-    nozzle (`printer`, `nozzle_flow`): (its name, its file), or None."""
+    nozzle (`printer`, `nozzle_flow`), by the catalog's fits: (its name, the profile as a
+    dict), or None."""
     catalog = catalog or load_catalog()
-    if printer_profile(printer, nozzle_flow, catalog) is None:
+    data = catalog.alias(alias)
+    if data is None or printer_profile(printer, nozzle_flow, catalog) is None:
         return None
-    for name in catalog.filament_names():
-        if short_profile_name(name) == alias and catalog.compatible("filament", name, printer):
-            return name, catalog.profile_path("filament", name)
+    for name in sorted(data["profiles"]):
+        if catalog.fits(name, printer, nozzle_flow):
+            return name, catalog.filament_profile(name)
     return None
 
 
@@ -499,8 +495,7 @@ def filament_values(alias, printer, nozzle_flow, catalog=None):
             "the alias has no filament profile for that printer type and nozzle"
         raise UnknownFilament(alias, f"filament-values: no filament profile of the alias {_shown(alias, False)} fits "
                                      f"{_shown(printer, False)} {_shown(nozzle_flow, False)}; {why}")
-    name, path = found
-    profile = _read(path)
+    name, profile = found
     variants = [v for v in (profile.get("filament_extruder_variant") or []) if isinstance(v, str)]
     count = max(1, len(variants))
     values = {}
