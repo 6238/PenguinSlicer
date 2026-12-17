@@ -191,6 +191,20 @@ def test_a_printer_of_the_catalog_becomes_the_printer_type_for_download(printer,
         [{"printer": printer, "nozzle_flow": flow}]
 
 
+def test_a_set_two_words_of_the_row_name_becomes_medium():
+    # The H2S's 0.2 mm row names one set as Thin and Medium (thin_as_medium), as the real
+    # table of layers does for the H2S and P2S 0.2 mm nozzles: Medium is preferred.
+    small = "Bambu Lab H2S 0.2 nozzle"
+    row = ENTRIES["layers"][small]
+    assert row["thin"] == row["medium"] != row["thick"]
+    table = copy.deepcopy(TABLE)
+    table["catalog"]["printers"].append(
+        {**TABLE["catalog"]["printers"][1], "name": small, "nozzle_diameter_mm": 0.2,
+         "nozzle_flow": "standard"})
+    result = convert(one_profile(row["medium"], printer=small), table=table)
+    assert result["filaments"]["added"][0]["profiles"][0]["layers"] == "medium"
+
+
 def test_a_top_level_note_and_the_colours_are_dropped_and_the_result_is_valid():
     document = dict(copy.deepcopy(HAND_WRITTEN))
     result = convert(document)

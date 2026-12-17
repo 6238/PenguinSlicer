@@ -208,6 +208,64 @@ def test_a_save_breaking_a_rule_is_a_failure_of_the_service_with_its_path(client
     assert not (tmp_path / "state" / "config-2").exists()
 
 
+def put(client, differences):
+    return client.put("/api/configuration", headers=GROUP,
+                      json={"differences": differences, "based_on": None, "save": SAVE})
+
+
+# Rule 4's "no filament, a filament with no profile", held on the merged configuration at
+# every save and preview (the review of the whole of stage 1, finding 2): the screens prevent
+# both, a request made by hand or a file must not leave the Onshape group with a
+# configuration the page refuses.
+
+def test_a_save_removing_every_filament_is_refused_by_rule_4_and_writes_nothing(
+        client, tmp_path):
+    answer = put(client, {"format": 2,
+                          "filaments": {"removed": ["dpetg", "dpla", "dgflex"]}})
+    assert answer.status_code == 422
+    report = answer.get_json()
+    assert (report["code"], report["where"]) == ("front.configuration_invalid",
+                                                 {"path": "filaments"})
+    assert report["detail"].endswith(
+        "rule 4, at filaments: the configuration holds no filament")
+    assert not (tmp_path / "state" / "config-2").exists()
+
+
+def test_a_save_removing_every_profile_of_a_filament_is_refused_by_rule_4_with_its_path(
+        client, tmp_path):
+    answer = put(client, {"format": 2, "filaments": {"changed": [
+        {"id": "dpetg", "name": "Black PETG"},
+        {"id": "dpla", "profiles": {"removed": ["dplastd"]}}]}})
+    assert answer.status_code == 422
+    report = answer.get_json()
+    assert report["where"] == {"path": "filaments.changed[1].profiles"}
+    assert report["detail"].endswith(
+        'rule 4, at filaments.changed[1].profiles: the filament "PLA" holds no profile')
+    assert not (tmp_path / "state" / "config-2").exists()
+
+
+def test_a_preview_of_a_file_leaving_no_filament_is_refused_as_the_files(client):
+    answer = client.post("/api/configuration/file-preview", headers=GROUP, json={
+        "differences": {"format": 2, "filaments": {"removed": ["dpetg", "dpla", "dgflex"]}},
+        "from_file": {"group": "6238", "entry": SAVE}})
+    assert answer.status_code == 422
+    report = answer.get_json()
+    assert report["code"] == "front.configuration_file_invalid"
+    assert report["where"] == {"why": "rule", "path": "filaments"}
+
+
+def test_stored_differences_leaving_no_filament_read_as_unusable(client, tmp_path):
+    stored = tmp_path / "state" / "config-2" / "dev-group.json"
+    stored.parent.mkdir(parents=True)
+    stored.write_text(json.dumps({"format": 2, "filaments": {
+        "removed": ["dpetg", "dpla", "dgflex"]}}))
+    answer = client.get("/api/configuration?shape=new", headers=GROUP).get_json()
+    assert answer["unusable"] == {"why": "the configuration holds no filament (rule 4)"}
+    assert answer["differences"] is None
+    assert [f["id"] for f in answer["configuration"]["filaments"]] == \
+        ["dgflex", "dpetg", "dpla"]
+
+
 def test_a_format_1_document_sent_as_a_page_of_before_would_is_refused_by_rule_2(
         client, tmp_path):
     hand_written = json.loads((EXAMPLES / "configuration-hand-written.json")

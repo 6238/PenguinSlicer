@@ -44,8 +44,8 @@ from .answers import json_body
 from .buckets import BucketUnavailable, ConditionFailed, NotFound
 from .configuration_formats import (FLOWS, ID, MAX_CONFIGURATION_BYTES, NOT_AN_OBJECT,
                                     NOT_JSON, SAVE_ID, TOO_LARGE, Broken, catalog_request,
-                                    differences_of, key_shown, loads, parse_differences,
-                                    value_shown, whole)
+                                    conversion, key_shown, loads, merged_problem,
+                                    parse_differences, value_shown, whole)
 from .configuration_merge import DEFAULT_2, MAPS, merged, sort_key
 from .context import context
 from .errors import FrontError, error_report
@@ -183,6 +183,9 @@ def _stored(bucket, group):
     except BucketUnavailable as exc:
         raise FrontError("front.state_bucket_unreachable", f"reading {name}: {exc}")
     differences, broken = parse_differences(raw)
+    if broken is None:
+        # Rule 4's no filament, or a filament with no profile, is the merged configuration's.
+        broken = merged_problem(merged(DEFAULT_2, differences))
     if broken is not None:
         return Stored(revision=revision, broken=broken, unusable=raw)
     return Stored(differences=differences, revision=revision)
@@ -226,15 +229,16 @@ def _read_new(identity, group):
 def current(ctx, group):
     """The Onshape group's stored configuration in format 2, turning a format 1 document into
     differences first and writing them (`if_absent`) when there are none yet."""
-    return current_in(ctx["state_bucket"], ctx["slice"], group)
+    return current_in(ctx["state_bucket"], ctx["slice"], group, log=ctx["log"])
 
 
-def current_in(bucket, client, group):
-    """`current`, for the state bucket `bucket` and the slice service's client `client`."""
+def current_in(bucket, client, group, log=None):
+    """`current`, for the state bucket `bucket` and the slice service's client `client`. A
+    conversion that left entries out writes `configuration_converted_left_out` in `log`."""
     stored = _stored(bucket, group)
     if stored.format_1 is None:
         return stored
-    differences = _convert(client, stored.format_1)
+    differences, left_out = _convert(client, stored.format_1)
     try:
         revision = bucket.put(differences_name(group),
                               record_bytes("configuration", differences), if_absent=True)
@@ -244,13 +248,17 @@ def current_in(bucket, client, group):
     except BucketUnavailable as exc:
         raise FrontError("front.state_bucket_unreachable",
                          f"writing {differences_name(group)}: {exc}")
+    if left_out and log is not None:
+        log.write("configuration_converted_left_out", group=group, revision=revision,
+                  left_out=left_out)
     return Stored(differences=json.loads(record_bytes("configuration", differences)),
                   revision=revision)
 
 
 def _convert(client, document):
-    """Format 1 `document` turned into differences, asking the slice service (`client`) for
-    the format 2 table and the catalog entries (the plan's decision 6)."""
+    """(format 1 `document` turned into differences, what it left out), asking the slice
+    service (`client`) for the format 2 table and the catalog entries (the plan's decision
+    6)."""
     try:
         table = settings_table_2(client)
         entries = catalog_entries(client, catalog_request(document, table))
@@ -258,8 +266,8 @@ def _convert(client, document):
         raise FrontError("front.slice_unreachable",
                          f"turning the format 1 configuration into differences: {exc}") \
             from None
-    return differences_of(document, default=DEFAULT_2, default_1=DEFAULT_1, table=table,
-                          entries=entries)
+    return conversion(document, default=DEFAULT_2, default_1=DEFAULT_1, table=table,
+                      entries=entries)
 
 
 # Saving.
@@ -365,7 +373,7 @@ class Save:
 
     def run(self, differences):
         differences = checked(differences, self.from_file)
-        stored = _stored_for_write(self.bucket, self.group)
+        stored = _stored_for_write(self.ctx, self.group)
         repeat = self.repeat(stored)
         if repeat is not None:
             return repeat
@@ -374,6 +382,7 @@ class Save:
                              f"{self.name} is no longer the revision the save was based on")
         old = merged(DEFAULT_2, stored.differences)
         new = merged(DEFAULT_2, differences)
+        whole_enough(differences, new, self.from_file)
         if self.put_back is None:
             within_limits(differences, old, new, self.from_file)
             check_with_slice_service(self.ctx, differences, old, new, self.from_file)
@@ -385,7 +394,7 @@ class Save:
                                        **({"if_absent": True} if self.based_on is None
                                           else {"if_marker": self.based_on}))
         except ConditionFailed:
-            repeat = self.repeat(_stored_for_write(self.bucket, self.group))
+            repeat = self.repeat(_stored_for_write(self.ctx, self.group))
             if repeat is not None:
                 return repeat
             raise FrontError("front.configuration_changed",
@@ -469,14 +478,13 @@ class Save:
         return at if isinstance(at, str) else None
 
 
-def _stored_for_write(bucket, group):
+def _stored_for_write(ctx, group):
     """The stored configuration a save replaces: format 2's, or, with none, a format 1
     document that breaks a rule (its bytes copied into the history). A usable format 1
-    document is not turned into differences here: the page's read did it."""
-    stored = _stored(bucket, group)
-    if stored.format_1 is not None:
-        return Stored()
-    return stored
+    document is turned into differences here as at a read (`current`), so a save sent before
+    any read never skips the conversion: it then meets the converted revision, `409` for a
+    save based on none."""
+    return current(ctx, group)
 
 
 def checked(differences, from_file):
@@ -524,6 +532,15 @@ def _paths(differences):
                 profiles[item["id"], profile["id"]] = \
                     f"filaments.changed[{index}].profiles.{which}[{place}]"
     return filaments, profiles
+
+
+def whole_enough(differences, new, from_file):
+    """Rule 4's no filament and a filament with no profile, held on the merged configuration
+    `new` at every save, a Put back's too, and at a file's preview: the page takes neither,
+    and the merge brings back no entry of the built-in default's own."""
+    broken = merged_problem(new, _paths(differences)[0])
+    if broken is not None:
+        refuse(broken, from_file)
 
 
 def within_limits(differences, old, new, from_file):
@@ -621,9 +638,10 @@ def file_preview():
                  "file_name": "The file"}
     ctx = context()
     differences = checked(body["differences"], from_file)
-    stored = _stored_for_write(ctx["state_bucket"], group)
+    stored = _stored_for_write(ctx, group)
     old = merged(DEFAULT_2, stored.differences)
     new = merged(DEFAULT_2, differences)
+    whole_enough(differences, new, from_file)
     within_limits(differences, old, new, from_file)
     check_with_slice_service(ctx, differences, old, new, from_file)
     return {"filaments": sorted((f["name"] for f in new["filaments"]), key=sort_key),

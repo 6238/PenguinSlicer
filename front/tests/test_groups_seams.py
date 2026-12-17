@@ -109,7 +109,8 @@ def test_the_catalog_and_history_routes_modules_are_registered(tmp_path, clock, 
 
 # Sentry.
 
-@pytest.mark.parametrize("event", ["configuration_history_failed", "configuration_invalid"])
+@pytest.mark.parametrize("event", ["configuration_history_failed", "configuration_invalid",
+                                   "configuration_converted_left_out"])
 def test_a_configuration_line_the_front_server_cannot_do_without_is_an_error(
         tmp_path, clock, sentry_sent, sentry_lines, event):
     _sender, log, _said = routed(tmp_path, clock)

@@ -2727,8 +2727,9 @@ one count as none.
 `config-2/<group id>.json`, or `null`) and `unusable`. `configuration.current` reads, in
 order: `config-2/<group id>.json` held to the rules; else a valid `config/<group id>.json`
 turned into differences and written ([The conversion of format 1](#the-conversion-of-format-1));
-else no differences. Stored differences that break a rule, or a format 1 document that does,
-are **unusable**: the answer is the built-in default alone with `unusable`
+else no differences. Stored differences that break a rule (rule 4's no filament or a filament
+with no profile held on their merged configuration, `configuration_formats.merged_problem`),
+or a format 1 document that does, are **unusable**: the answer is the built-in default alone with `unusable`
 `{"why": "<the reason> (rule N)"}` (`why_unusable`), the stored file is left as it is, and
 the line `configuration_invalid` (`group`, `user_key`, `rule`, `path`, `why`, `revision`) is
 written. A document over 262,144 bytes is not read (rule 1). A state bucket that fails is `503`
@@ -2738,11 +2739,13 @@ written. A document over 262,144 bytes is not read (rule 1). A state bucket that
 
 At the first `shape=new` read of an Onshape group with a valid `config/<group id>.json` and no
 `config-2/<group id>.json`, the front server turns the document into differences
-(`configuration_formats.differences_of`) and writes them at once with `if_absent`. A lost race
+(`configuration_formats.conversion`) and writes them at once with `if_absent`. A lost race
 reads the winner's differences. Nothing is written back to `config/`, no history entry is
-written, and nothing converts back. **The conversion writes no log line of its own:** the
-written `config-2/<group id>.json` is its record (a line would need its own row in
-`sentry.ROUTES`).
+written, and nothing converts back. The written `config-2/<group id>.json` is its record; its
+one line, `configuration_converted_left_out` (`group`, `revision`, `left_out`, each item
+`{"filament", "profile", "why"}`, `profile` null for a whole filament), is written only when
+it left something out, an error to Sentry. A save sent before any read converts the same way
+([Saving](#saving), step 2).
 
 **What it asks the slice service** (`configuration._convert`): `GET /settings-table?format=2`
 for the catalog's printers, then `POST /catalog/entries` with the one printer type and nozzle
@@ -2785,6 +2788,28 @@ while building:
   different name becomes a changed `name`) and is never `added`; a profile added under it
   carries `dgflexstd`'s `filament_overrides`, so it slices as before.
 
+**Its result is always valid** (`conversion_problem`: `parse_differences` on the bytes stored,
+the 262,144-byte limit with it, and `merged_problem` on the merged configuration). Format 1
+asks less than format 2, so where a valid format 1 document would give differences that break
+a rule, these rules apply, in order, and the stored document never reads as unusable later:
+
+- a split filament's later names take the next number free among every filament name of the
+  document and the split names given before ("A" split beside a filament "A 2" gives "A 3"),
+  the name cut so that it and its number fit in 40 characters;
+- a catalog filament longer than 80 characters (a profile's `filament` before `" @"`) is cut
+  to 80, and reads as lost where the catalog has no such name;
+- a profile whose `filament` names no catalog filament (empty, or beginning `" @"`) is left
+  out (`why` "its filament profile names no catalog filament"), and a filament left with no
+  profile with it;
+- then, while the result still breaks a rule (above all its size: each converted profile
+  gains the values its set carries), the last added filament, else the last changed one, is
+  left out (`why` "the converted configuration broke rule N: …").
+
+`front/tests/test_configuration_conversion_valid.py` feeds the conversion 300 documents
+generated from format 1's rules on fixed seeds, with the extremes of each, and the largest
+documents with heavy sets, asserting each result passes; and shows a read after converting the
+review's shapes never answering `unusable`.
+
 **Proven, and believed.** Today's default file converts to no differences, and every built-in
 default profile, converted, slices to G-code equal to `main`'s but for the lines naming
 profiles on the H2S with the 0.6 mm High Flow nozzle (the slice service's real-Orca
@@ -2816,17 +2841,21 @@ Then, in order (`configuration.Save`):
 1. The differences are held to the rules (`checked`), the page's `saved` set aside; a rule
    broken is `422` `front.configuration_invalid` (`where.path`), or with `from_file`
    `front.configuration_file_invalid`.
-2. The stored configuration the save replaces is read: the stored differences, or an unusable
-   one (its bytes kept for the history's copy), or, over a usable format 1 document with no
-   `config-2/` yet (a page that saved before reading), none, merged against the built-in
-   default alone with `based_on` null.
+2. The stored configuration the save replaces is read as a read reads it
+   (`configuration.current`): the stored differences, or an unusable one (its bytes kept for
+   the history's copy), or none; a usable format 1 document with no `config-2/` yet (a save
+   sent before any read, by hand) is converted and written first, so the save then meets the
+   converted revision, `409` for `based_on` null, and the conversion is never skipped.
 3. **A repeat** is answered before anything else: the stored document's `saved.save` equal to
    `save` is `200` with its revision (the history's entry written if missing, with the save's
    own lines only, since the configuration it replaced is no longer known); a history entry of
    that id while the stored document has moved on is `200` with the current revision and
    `"repeated": true`.
 4. A stale `based_on` is `409` `front.configuration_changed`.
-5. Unless `put_back`: the limits of 20 filaments and 20 profiles of one filament, held on the
+5. Rule 4's no filament and a filament with no profile, held on the merged configuration at
+   every save, a Put back's too, and at a file's preview (`whole_enough`; `422` with the path
+   `filaments`, or the filament's differences path and `.profiles`). Then, unless
+   `put_back`: the limits of 20 filaments and 20 profiles of one filament, held on the
    merged configuration at a save that adds an entry (`within_limits`; rule 4 at the path
    `filaments.added`, or the filament's differences path and `.profiles`); then **the slice
    service's check** (`check_with_slice_service`): every profile whose `overrides` or
@@ -3675,7 +3704,7 @@ with no row, saying "give the event a row in `sentry.ROUTES`". The rows:
 | `slice_job_lost` | The slice job's finish line (`run`, `outcome` `lost`, `waited_s`, `duration_s`), and an error `Slice job lost with its slice service process (front server)`, fingerprint `[front, slice_job_lost]`, with `jobs` |
 | `sliced_file_lost` | Error `Sliced file lost before it was stored (front server)`, no finish line (the slice service sent the slice job's) |
 | `log_bucket_unwritable`, `log_lines_dropped`, `log_files_failed`, `slice_log_unavailable` (the slice service not answering) | Error `<Log not written, Log lines dropped, Log files or Slice service not answering> failed: <event> (front server)` |
-| `slice_log_cursor_unwritten`, `slice_log_cursor_unreadable`, `slice_log_lines_dropped`, `slice_log_lines_unreadable`, `relay_start_failed`, `relay_stop_failed`, `loop_failed`, `following_failed`, `slice_use_failed`, `slice_record_unwritten`, `sliced_file_expire_failed`, `abandoned_writes_failed`, `newest_record_unwritten`, `newest_record_unread`, `newest_record_unrefreshed`, `record_unreadable`, `plate_needs_unreadable`, `plate_needs_unread`, `slices_entry_unreadable`, `previous_key_connectors_unlisted`, `connector_py_refused`, `configuration_invalid`, `configuration_history_failed`, `sliced_sha256_unwritten` | Error `Background work failed: <event> (front server)`, fingerprint `[front, <event>, <subject>]` |
+| `slice_log_cursor_unwritten`, `slice_log_cursor_unreadable`, `slice_log_lines_dropped`, `slice_log_lines_unreadable`, `relay_start_failed`, `relay_stop_failed`, `loop_failed`, `following_failed`, `slice_use_failed`, `slice_record_unwritten`, `sliced_file_expire_failed`, `abandoned_writes_failed`, `newest_record_unwritten`, `newest_record_unread`, `newest_record_unrefreshed`, `record_unreadable`, `plate_needs_unreadable`, `plate_needs_unread`, `slices_entry_unreadable`, `previous_key_connectors_unlisted`, `connector_py_refused`, `configuration_invalid`, `configuration_history_failed`, `configuration_converted_left_out`, `sliced_sha256_unwritten` | Error `Background work failed: <event> (front server)`, fingerprint `[front, <event>, <subject>]` |
 | `unexpected_exit`, `thread_failed` (the excepthooks, below) | An unexpected failure, as `front.unexpected`'s |
 | `loop_guard_tripped` | Error `Loop guard tripped: <where> (front server)`, fingerprint `[front, loop_guard_tripped, <where>]` |
 | `onshape_call` whose `rate_limit_remaining` is under `ONSHAPE_LEFT_ALERT` (250) | One error a Pacific year, `Onshape's allowance nearly spent: <n> calls left (front server)`, fingerprint `[front, onshape_allowance, <year>]`, kept `once` |

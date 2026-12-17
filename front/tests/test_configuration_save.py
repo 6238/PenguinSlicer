@@ -137,6 +137,71 @@ def test_a_stale_based_on_is_front_configuration_changed_and_nothing_is_written(
     assert save(client, LAYERS, first, D).status_code == 200
 
 
+def another_save_first(monkeypatch, tmp_path, winner_save):
+    """Make the next write of the differences meet another save written just before it: the
+    two saves crossed (both read before either wrote), or two front servers answered one save
+    each during a deploy's overlap. Only the conditional write tells them apart. Gives the
+    winner's bytes."""
+    from penguin_front import buckets
+    from penguin_front.records import record_bytes
+
+    real_put = buckets.FolderBucket.put
+    winner = record_bytes("configuration", dict(LAYERS, saved={
+        "save": winner_save, "by": {"name": "Another User"}, "at": "2026-12-17T10:00:00Z"}))
+    crossed = []
+
+    def put(bucket, name, data, **condition):
+        if name == str(STORED.relative_to("state")) and not crossed:
+            crossed.append(condition)
+            real_put(bucket, name, winner)
+        return real_put(bucket, name, data, **condition)
+
+    monkeypatch.setattr(buckets.FolderBucket, "put", put)
+    return winner, crossed
+
+
+@pytest.mark.parametrize("first", [True, False], ids=["if_absent", "if_marker"])
+def test_another_save_written_between_the_read_and_the_write_wins_and_this_one_is_409(
+        client, tmp_path, recorded, monkeypatch, first):
+    based_on = None if first else save(client, RENAME, None, A).get_json()["revision"]
+    recorded.clear()
+    winner, crossed = another_save_first(monkeypatch, tmp_path, B)
+    answer = save(client, SETTING, based_on, C)
+    assert crossed == [{"if_absent": True} if first else {"if_marker": based_on}]
+    assert (answer.status_code, answer.get_json()["code"]) == \
+        (409, "front.configuration_changed")
+    assert (tmp_path / STORED).read_bytes() == winner and recorded == []
+
+
+def test_a_save_whose_first_try_another_front_server_wrote_is_answered_as_its_repeat(
+        client, tmp_path, recorded, monkeypatch):
+    winner, _ = another_save_first(monkeypatch, tmp_path, A)
+    answer = save(client, LAYERS, None, A)
+    assert answer.status_code == 200
+    assert (tmp_path / STORED).read_bytes() == winner
+    # The entry it lacked is written for the stored document, the repeat's own.
+    assert [(call["entry"], call["revision"]) for call in recorded] == \
+        [(A, answer.get_json()["revision"])]
+
+
+def test_a_save_before_any_read_converts_the_format_1_document_and_is_409(
+        client, tmp_path, recorded, standin):
+    # A page always reads first; a request made by hand that saves before any read must not
+    # skip the conversion for good (the review of the whole of stage 1, finding 9).
+    hand_written = (EXAMPLES / "configuration-hand-written.json").read_bytes()
+    (tmp_path / "state" / "config").mkdir(parents=True)
+    (tmp_path / "state" / "config" / "dev-group.json").write_bytes(hand_written)
+    answer = save(client, RENAME, None, A)
+    assert (answer.status_code, answer.get_json()["code"]) == \
+        (409, "front.configuration_changed")
+    converted = stored(tmp_path)
+    assert "saved" not in converted and converted["upload_units"] == "in"
+    read = client.get("/api/configuration?shape=new", headers=GROUP).get_json()
+    assert read["differences"] == converted
+    assert save(client, RENAME, read["revision"], B).status_code == 200
+    assert recorded and recorded[-1]["entry"] == B
+
+
 def test_a_repeat_of_the_stored_save_answers_its_revision_and_writes_its_entry_if_missing(
         client, tmp_path, recorded):
     first = save(client, RENAME, None, A).get_json()
@@ -309,6 +374,21 @@ def test_a_problem_found_by_the_check_is_refused_with_its_path_and_nothing_is_wr
     assert report["code"] == "front.configuration_invalid"
     assert report["where"] == {"path": "filaments[0].profiles[2]"}
     assert "slice.bad_filament_overrides" in report["detail"]
+    assert not (tmp_path / STORED).exists() and recorded == []
+
+
+def test_a_plain_value_for_a_per_flow_filament_setting_goes_to_the_check_with_no_printer(
+        client, standin, tmp_path, recorded):
+    # The front server reads no table of settings: the form "a plain string for a per_variant
+    # setting" is the slice service's check's to refuse (slice/tests/test_profile_check.py), so
+    # the save sends that profile, as stored, with no printer, and a problem is its 422.
+    standin.profiles_check = "refused"
+    plain = {"format": 2, "filaments": {"changed": [{"id": "dpetg", "profiles": {"changed": [
+        {"id": "dpetgstruct", "filament_overrides": {"nozzle_temperature": "240"}}]}}]}}
+    assert save(client, plain, None).status_code == 422
+    [asked] = checks(standin)
+    assert asked["printers"] == []
+    assert asked["profiles"][0]["filament_overrides"] == {"nozzle_temperature": "240"}
     assert not (tmp_path / STORED).exists() and recorded == []
 
 

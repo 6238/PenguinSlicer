@@ -1053,8 +1053,17 @@ own, so every profile slices as it did. Filaments and profiles equal to the buil
 default of the old form are no differences, so they follow the built-in default from then on. G-Flex PETG,
 which had a filament profile of its own, becomes the built-in default's G-Flex PETG whatever
 its name was. While the slice service cannot be reached nothing is written, and the page
-tries again by itself. The conversion writes no log line of its own: the stored differences
-are its record.
+tries again by itself. The stored differences are the conversion's record.
+
+The old form asks less of a document than the new one, so the conversion holds what it writes
+to every rule a save is held to, and where an old document that was valid would break one, it
+follows a stated rule rather than store something that later reads as unusable: a filament
+split in two takes the next free number for its second name, a filament name too long is cut,
+a profile whose filament names no filament at all is left out, and, if the result is still
+too large, whole filaments are left out from the last. Anything left out is written in the log
+as an error, so the owner hears of it. A save sent before any read converts first in the same
+way. And no save may leave an Onshape group with no filament, or a filament with no profile:
+the page takes neither, so the front server refuses both.
 
 Every profile of the built-in default was converted this way and sliced with the real Orca
 before and after: the G-code is the same but for the lines that name the profiles. One thing
