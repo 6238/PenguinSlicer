@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "group": "61a9c0d2e4b7f80012345678",
+  "printer": "p9b2e5d1c07a4f368",
+  "addition": "c7f3a1e09d4b2c685",
+  "connector": "d3f8a61c09b27e450",
+  "name": "Old H2S",
+  "state": "ended",
+  "removed_by": {"user_key": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Sam Rivera"},
+  "removed_at": "2026-12-18T10:02:44Z",
+  "why": "removed",
+  "result": "applied"
+}

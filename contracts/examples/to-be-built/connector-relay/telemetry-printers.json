@@ -1,0 +1,17 @@
+{
+  "connector": "d3f8a61c09b27e450",
+  "boot": "b71c0e2a",
+  "platform": {"os": "Windows", "os_version": "10.0.19045", "machine": "AMD64", "runtime": "CPython 3.12.7"},
+  "reports": [
+    {"n": 18, "at": "2026-12-18T09:12:40.512Z", "event": "printer_connecting", "level": "info",
+     "fields": {"printer": "p8e04c6a1d93b257f", "address": "192.168.1.41", "attempt": 4}}
+  ],
+  "printer_messages": [
+    {"seq": 1, "at": "2026-12-18T09:12:41.204Z", "bytes": 161, "printer": "p2179899153f1b1a3",
+     "message": {"print": {"command": "push_status", "msg": 1, "sequence_id": "2041",
+                           "gcode_state": "RUNNING", "mc_percent": 12, "layer_num": 6,
+                           "total_layer_num": 48}}},
+    {"seq": 2, "at": "2026-12-18T09:12:41.733Z", "bytes": 15, "printer": "p8e04c6a1d93b257f",
+     "raw_base64": "ABP/cHVzaF9zdGF0dXM/"}
+  ]
+}

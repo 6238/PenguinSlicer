@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "group": "61a9c0d2e4b7f80012345678",
+  "connector": "d3f8a61c09b27e450",
+  "name": "Shop",
+  "state": "paired",
+  "revision": 4,
+  "paired_by": {"user_key": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Alex Chen"},
+  "paired_at": "2026-12-18T09:12:04Z",
+  "code_hash": null,
+  "token_collected_at": "2026-12-18T09:12:10Z",
+  "token_key": "0123456789abcdef",
+  "silent_since": null,
+  "connector_os": "Windows",
+  "upgraded_printer": "p2179899153f1b1a3",
+  "renamed_by": {"user_key": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Alex Chen"},
+  "renamed_at": "2026-12-18T09:20:31Z",
+  "history_due": null
+}
