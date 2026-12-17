@@ -6,9 +6,10 @@ and unusable copies under `config-history/<group>/`, retention of 100, the line
 entries shown only where they reached the Onshape group, the printer entries' writer, and the
 three history routes.
 
-The merged configurations are built in the test (`merged_of`): the merge itself is unit 1F's,
-and the history route's one call to it (`history_routes.current_configuration`) is stood in
-for here."""
+The merged configurations of the entries' own tests are built in the test (`merged_of`), and
+most route tests stand in for the route's one call to the merge
+(`history_routes.current_configuration`); the tests under "The route over the Onshape group's
+real differences" run it whole, over stored differences and unit 1F's real merge."""
 
 import copy
 import json
@@ -643,50 +644,70 @@ def test_the_history_answers_the_state_bucket_unreachable(client, monkeypatch):
         assert answer.get_json()["code"] == "front.state_bucket_unreachable"
 
 
-# The route's one call to unit 1F's merge, with a stand-in for it of the details' proposed
-# form, `configuration_merge.merged(default, differences)`.
+# The route over the Onshape group's real differences and unit 1F's real merge
+# (`history_routes.current_configuration`, no stand-in): PenguinSlicer's entry adding G-Flex
+# PETG is shown only where G-Flex PETG is in the group's merged configuration.
+
+#: Differences that hold to the rules and remove G-Flex PETG from the Onshape group.
+NO_GFLEX = {"format": 2, "filaments": {"removed": ["dgflex"]}}
+
 
 @pytest.fixture
-def merge_standin(monkeypatch):
-    """A stand-in for 1F's `configuration_merge`, keeping each call; `refuse` makes it raise
-    `ValueError`, as for differences that break a rule."""
-    import types
-
-    calls, module = [], types.ModuleType("penguin_front.configuration_merge")
-    module.refuse = False
-
-    def merged(default, differences):
-        calls.append(differences)
-        if module.refuse and differences != {"format": 2}:
-            raise ValueError("rule 11")
-        return {"merged_over": default["default_version"], "differences": differences}
-
-    module.merged, module.calls = merged, calls
-    monkeypatch.setitem(__import__("sys").modules, "penguin_front.configuration_merge", module)
-    monkeypatch.setattr(penguin_front, "configuration_merge", module, raising=False)
-    return module
+def real_client(tmp_path, clock, log):
+    client = front(tmp_path, clock, log).test_client()
+    sign_in(client)
+    state = client.application.extensions["penguin_front"]["state_bucket"]
+    # A head older than the built-in default's element, so the element can be shown.
+    clock.advance(at("2026-12-13T10:00:00+00:00") - clock.now())
+    history.record_printers(state, log, group=GROUP, user=USER, entry=PRINTER_ENTRY,
+                            lines=PRINTER_LINES[:1])
+    return client
 
 
-def test_the_merged_configuration_of_a_group_with_no_differences(tmp_path, clock, log,
-                                                                 merge_standin):
+def store_differences(tmp_path, document):
+    path = tmp_path / "state" / "config-2" / f"{GROUP}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(document if isinstance(document, bytes) else json.dumps(document).encode())
+
+
+def entries_shown(client):
+    answer = get(client, "")
+    assert answer.status_code == 200, answer.get_data(as_text=True)
+    return [entry["entry"] for entry in answer.get_json()["entries"]]
+
+
+def test_penguinslicers_entry_is_shown_over_the_real_merge_of_no_differences(real_client):
+    assert entries_shown(real_client) == ["default2026121400001", PRINTER_ENTRY]
+
+
+def test_penguinslicers_entry_is_hidden_where_the_groups_real_differences_removed_it(
+        real_client, tmp_path):
+    store_differences(tmp_path, NO_GFLEX)
+    assert entries_shown(real_client) == [PRINTER_ENTRY]
+
+
+@pytest.mark.parametrize("broken", [
+    # Rule 4 broken beside a removal of G-Flex PETG: the merge would drop it if it were used.
+    {**NO_GFLEX, "upload_units": "furlongs"},
+    # Rule 3: an added filament with no profiles, on which the merge itself fails.
+    {"format": 2, "filaments": {"added": [{"id": "x"}]}},
+    b"not JSON", {**NO_GFLEX, "format": 3}],
+    ids=["rule-4", "rule-3", "not-json", "newer-format"])
+def test_differences_that_break_a_rule_count_as_none(real_client, tmp_path, broken):
+    store_differences(tmp_path, broken)
+    assert entries_shown(real_client) == ["default2026121400001", PRINTER_ENTRY]
+
+
+def test_the_merged_configuration_is_the_real_merge_of_the_stored_differences(
+        tmp_path, clock, log):
+    from penguin_front.configuration_merge import DEFAULT_2, merged
+
     app = front(tmp_path, clock, log)
     with app.app_context():
+        assert history_routes.current_configuration(GROUP) == (None, merged(DEFAULT_2, None))
+        store_differences(tmp_path, NO_GFLEX)
         assert history_routes.current_configuration(GROUP) == (
-            None, {"merged_over": "2026-12-14.1", "differences": {"format": 2}})
-
-
-def test_the_merged_configuration_of_a_groups_stored_differences(tmp_path, clock, log,
-                                                                 merge_standin):
-    app = front(tmp_path, clock, log)
-    stored_differences = tmp_path / "state" / "config-2" / f"{GROUP}.json"
-    stored_differences.parent.mkdir(parents=True)
-    stored_differences.write_text(json.dumps(DIFFERENCES))
-    with app.app_context():
-        assert history_routes.current_configuration(GROUP) == (
-            DIFFERENCES, {"merged_over": "2026-12-14.1", "differences": DIFFERENCES})
-        merge_standin.refuse = True  # differences that break a rule: the default alone
-        assert history_routes.current_configuration(GROUP) == (
-            None, {"merged_over": "2026-12-14.1", "differences": {"format": 2}})
+            NO_GFLEX, merged(DEFAULT_2, NO_GFLEX))
 
 
 # The configuration file, for Download.

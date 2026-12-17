@@ -2,8 +2,7 @@
 (docs/plans/2026-12-17-before-other-groups-plan.md, "1A Contracts, seams and the words"):
 the formats of `records.FORMATS` with today's format 1 read unchanged (its write retired by
 unit 1F); the three functions of `configuration_history`, with their signatures, filled by 1H;
-the two routes
-modules registered through `app.py`'s one tuple; and the Sentry row of
+the two routes modules registered through `app.py`'s one tuple; and the Sentry row of
 `configuration_history_failed`."""
 
 import inspect
@@ -63,7 +62,7 @@ def test_todays_read_serves_the_default_for_a_stored_format_2_document(client, t
     assert answer.status_code == 200 and answer.get_json()["source"] == "default"
 
 
-# The history's three functions: their signatures, and that they do nothing yet.
+# The history's three functions: their signatures, and what they return.
 
 SAVE = {"group": "dev-group", "entry": "a" * 20, "user": {"id": "u-1", "name": "A User"},
         "revision": "r2", "based_on": "r1", "default_version": "2026-12-14.1",

@@ -351,6 +351,36 @@ def test_the_first_read_converts_and_writes_the_differences_once(client, tmp_pat
     assert [line for line in log.lines if line["event"].startswith("configuration")] == []
 
 
+def test_a_read_after_a_restart_reads_the_written_differences_and_converts_no_more(
+        app, client, tmp_path, clock, standin, log):
+    # A front server restarted (the plan's "Stage boundaries", stage 1): the conversion is
+    # written once, `if_absent`, and the next front server over the same state bucket reads
+    # it, never asking the slice service to convert again.
+    from penguin_front import buckets
+
+    conditions = []
+    real_put = buckets.FolderBucket.put
+
+    def put(bucket, name, data, **condition):
+        conditions.append((name, condition))
+        return real_put(bucket, name, data, **condition)
+
+    place(tmp_path, HAND_WRITTEN)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(buckets.FolderBucket, "put", put)
+        first = read_new(client).get_json()
+    assert conditions == [("config-2/dev-group.json", {"if_absent": True})]
+    shut(app, standin)
+    restarted = front(tmp_path, clock, Lines(), PENGUIN_SLICE_URL=standin.url)
+    try:
+        again = restarted.test_client()
+        sign_in(again)
+        assert read_new(again).get_json() == first
+    finally:
+        shut(restarted, standin)
+    assert len(asked_entries(standin)) == 1
+
+
 def test_while_the_slice_service_is_unreachable_the_read_writes_nothing(client, tmp_path,
                                                                         standin):
     place(tmp_path, HAND_WRITTEN)
