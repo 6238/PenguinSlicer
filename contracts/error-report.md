@@ -9,7 +9,7 @@ in any other shape (a bare exception, an exit code, a log line only) is a bug.
 |---|---|---|---|
 | `code` | string | yes | A stable name for this failure, `component.what`, for example `slice.empty_layers`. Tests and support refer to it. It never changes once released. A user never reads it. |
 | `message` | string | yes | What happened, in one sentence a user understands. No codes, no jargon, nothing of the inside of the service ([What a user never reads](#what-a-user-never-reads)). For a failure of the service, exactly [the service's words](#the-services-words). |
-| `where` | object | no | What the failure is about, when known. Any of `part` (name), `instance` (name), `other_instance` (the second instance's name, for a failure about two instances, such as two too close together), `height_mm`, `stage`, `missing_parts` (from phase 2, on a plate configuration naming parts the part store does not hold: one object for each missing part, as the plate configuration's contract defines it). |
+| `where` | object | no | What the failure is about, when known. Any of `part` (name), `instance` (name), `other_instance` (the second instance's name, for a failure about two instances, such as two too close together), `height_mm`, `stage`, `missing_parts` (from phase 2, on a plate configuration naming parts the part store does not hold: one object for each missing part, as the plate configuration's contract defines it), and, for `front.configuration_invalid` and `front.configuration_file_invalid` only, `path` (the place in a configuration a rule or the check refused, `filaments.changed[0].profiles.changed[0].layers`), `why` (`"rule"` or `"value"`) and `problem` (the line "<profile> of <filament>: <the check's sentence>"). |
 | `remedy` | string | yes | What to do next, in one sentence. For a failure of the service, exactly [the service's words](#the-services-words). |
 | `action` | string | no | The name of the single action that fixes it, when one exists, for example `enable_supports`. A user interface may offer it as a button. |
 | `retryable` | boolean | yes | Whether the same request may succeed if sent again unchanged. |
@@ -171,7 +171,10 @@ codes a user can act on; an upload's failure of the service gets the service's w
 | `front.not_signed_in`, `front.sign_in_refused`, `front.sign_in_failed`, `front.sign_in_limited` | Can act on | |
 | `front.onshape_unreachable` | Can act on | Onshape's, not PenguinSlicer's: the user waits |
 | `front.sign_in_renewing` | Can act on | From phase 4: a quiet retry first; the user waits |
-| `front.group_not_allowed`, `front.configuration_changed`, `front.configuration_invalid` | Can act on | |
+| `front.group_not_allowed`, `front.configuration_changed` | Can act on | |
+| `front.configuration_invalid` | The service's | Every case a screen can cause is prevented there, so one that still arrives is a failure of the service; the rule and the path go to the `detail` and `where.path` |
+| `front.configuration_save_unknown` | Can act on | "That earlier configuration is no longer kept." / "Choose a newer save from the History." |
+| `front.configuration_file_invalid` | Can act on | "<file name> is not a PenguinSlicer configuration, so nothing was put back." (`where.why` `"rule"`) or "<file name> holds a value PenguinSlicer does not accept, so nothing was put back." (`where.why` `"value"`, with `where.problem`), each with "Choose another file, or put back a save from the History." |
 | `front.not_from_wizard` | The service's | |
 | `front.sign_in_unavailable` | The service's | The reduced form: signing in not set up |
 | `front.slice_unknown`, `front.sliced_file_expired` | Can act on | Slice again |
@@ -215,7 +218,7 @@ Among them, the codes of what the plate needs against the printer and of the fil
 source: `delivery.nozzle_mismatch`, `delivery.filament_source_gone`,
 `delivery.filament_source_empty`, `delivery.filament_source_unnamable` and
 `delivery.filament_source_empty_at_start`; the sentences of those a page meets, and when each
-is met, are in [the page's contract](wizard-front-server.md#the-printers-status-and-the-send-request).
+is met, are in [the page's contract](wizard-front-server.md#get-apiprinter--the-printers-status).
 Among them too, the four codes of a connection change, each answered to
 `POST /api/printer/connection-change`
 ([the page's contract](wizard-front-server.md#a-printer-that-cannot-be-connected-to)):
@@ -251,28 +254,6 @@ layout's worker, `wizard.preview_failed` for the layer preview's).
 
 `wizard.geometry`, `wizard.parts` and `wizard.settings` are not codes: they are names the
 running wizard exports for its tests.
-
-### To be built: the codes of the build before other Onshape groups
-
-Fixed by the specs of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#units)
-and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)); each row names the
-unit that builds it. Until then the tables above hold: `check_user_words.py` reads these rows
-only for the examples under [examples/to-be-built/](examples/to-be-built/README.md), where they
-stand over the rows above. The unit that builds a code moves its row into its component's
-table.
-
-| Code | Kind | Note | Built in |
-|---|---|---|---|
-| `slice.bad_filament_overrides` | Can act on | "The filament setting <name> cannot be changed here." for a setting not offered (the reason in the `detail`), or a value's sentence as for `slice.bad_overrides`; its remedy and `action` are `slice.bad_overrides`' | 1C |
-| `slice.unknown_filament` | Can act on | "PenguinSlicer does not have the filament <alias> for this printer." / "Choose a filament from the list." | 1C |
-| `slice.setting_past_printer_limit` | Can act on | Only in a problem of the slice service's check for one printer type and nozzle: "<setting> must be at most <limit> on a <model> with a <d> mm nozzle, not <value>." / "Change that setting, or choose another printer." | 1C |
-| `front.configuration_invalid` | The service's | Changed from "Can act on": every case a screen can cause is prevented there, so one that still arrives is a failure of the service; the rule and the path go to the `detail` and `where.path` | 1F |
-| `front.configuration_save_unknown` | Can act on | "That earlier configuration is no longer kept." / "Choose a newer save from the History." | 1H |
-| `front.configuration_file_invalid` | Can act on | "<file name> is not a PenguinSlicer configuration, so nothing was put back." (`where.why` `"rule"`) or "<file name> holds a value PenguinSlicer does not accept, so nothing was put back." (`where.why` `"value"`, with `where.problem`), each with "Choose another file, or put back a save from the History." | 1F |
-
-The error report's `where` gains, for these codes only, `path` (the place in a configuration a
-rule or the check refused, `filaments.changed[0].profiles.changed[0].layers`), `why` (`"rule"`
-or `"value"`) and `problem` (the line "<profile> of <filament>: <the check's sentence>").
 
 ## Actions
 

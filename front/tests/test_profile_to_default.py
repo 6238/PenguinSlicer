@@ -17,8 +17,8 @@ from penguin_front.configuration_merge import (DEFAULT_2, DEFAULT_2_BYTES, defau
                                                merged)
 from penguin_front.profile_to_default import Refused, copy_profile
 
-TO_BE_BUILT = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "to-be-built"
-ENTRIES = json.loads((TO_BE_BUILT / "slice-http" / "catalog-entries.json").read_text())
+EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
+ENTRIES = json.loads((EXAMPLES /"slice-http" / "catalog-entries.json").read_text())
 GROUP = {"X-PenguinSlicer-Group": "dev-group"}
 TODAY = "2026-12-17"
 LOW_FAN = {"id": "m4x7b2qe", "name": "Low fan", "purpose": "tall thin parts that warp",

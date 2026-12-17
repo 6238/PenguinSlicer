@@ -106,8 +106,11 @@ route and its start and load lines, written by the image's build from the commit
 command gives it ([The slice container](#the-slice-container)), and the stop's own bound,
 under which a stop at a deploy ends before Railway's draining time and does not wait for its
 lines to be gathered ([Asked to stop](#asked-to-stop), step 6, and [Settings](#settings)).
-One series of measurements was made on the slice container on Railway; the figures it
-sets are not yet set ([To be built](#phase-3-hosted-on-railway)).
+One series of measurements was made on the slice container on Railway on Sat 2026-12-05,
+eleven plates up to 2,562 MB and 29.8 s ([Measuring on the slice container](#measuring-on-the-slice-container));
+it keeps the memory ceiling at 6,000 MB, the time limit at 240 s and the places at one and
+four, and leaves a plate between 2,600 MB and the ceiling to measure
+([To be built](#phase-3-hosted-on-railway)).
 
 **Errors and long work in Sentry** (of [the Sentry plan](../docs/plans/2026-12-16-sentry-plan.md),
 built Wed 2026-12-16, from [the design](../docs/specs/2026-12-15-sentry-design.md) and
@@ -120,10 +123,35 @@ the slice job's start figures, its progress line every `PENGUIN_SLICE_SENTRY_PRO
 its finish figures (`stage_s`, `failed_stage`, `exit_code`, `signal`, `orca_sentence`,
 `memory_share`, `time_share`; [The slice job's lines for Sentry](#the-slice-jobs-lines-for-sentry));
 and the four settings ([Settings](#settings)). Tested in the fast suite against the fake
-sender and a fake ingest on loopback. **Nothing has been sent to real Sentry yet:** the
-calibration run ([the plan](../docs/plans/2026-12-16-sentry-plan.md#the-calibration-run)) has
-not happened, so every statement here about what real Sentry does with what the sender sends
-is believed until it does.
+sender and a fake ingest on loopback, and tried against the real Sentry on Wed 2026-12-16
+in the calibration run ([the plan](../docs/plans/2026-12-16-sentry-plan.md#the-calibration-run),
+[the record](../docs/orchestration/sentry/records/2026-12-16-calibration.md)): step 3 sent
+`python -m penguin_slice sentry-test`'s error and line from the slice container and read
+both back, and step 4 (`make -C deploy sentry-workfolder-check`) killed the slice service
+process at Railway, found its marker still in `/work` when it served again, and saw the
+error "Slice service restarted without a stop". What real Sentry does beyond what that run
+read is believed.
+
+**Stage 1 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)**
+(built Thu 2026-12-17 by its units 1A, 1B, 1C and 1J, tested in the fast suite and, where
+named, with the real Orca under the real-Orca lock; not yet deployed; the build records are
+[1A](../docs/orchestration/before-other-teams/build/1A.md),
+[1B](../docs/orchestration/before-other-teams/build/1B.md),
+[1C](../docs/orchestration/before-other-teams/build/1C.md) and
+[1J](../docs/orchestration/before-other-teams/build/1J.md)): the wider profile catalog
+(every single-nozzle Bambu Lab printer type, its flows, the grouped files and `index.json`,
+the offered list, the table of layers, the catalog loaded once at start, `nozzle_flow` and
+`printer_model`; [Profiles](#profiles)); the one-off slice per printer type and nozzle
+([The one-off slice](#the-one-off-slice-per-printer-type-and-nozzle)); the stored table of
+settings in format 2 with the filament settings, `default`, `follows_nozzle` and the format 1
+copy kept ([The table of settings](#the-table-of-settings)); a plate's `filament_overrides`
+checked and written into the slice job's own filament profile, the one check of a profile's
+changes with `PRINTER_LIMITS`, and the four new routes
+([Filament settings and the one check](#filament-settings-and-the-one-check)); the three
+new codes ([Error codes](#error-codes)); and the start's figures with the whole catalog
+([The start with the whole catalog](#the-start-with-the-whole-catalog)). The words of the
+service's failures, "Tell PenguinSlicer developers what you were doing when it happened.",
+changed in the same stage (1A).
 
 **Not built or not known:**
 
@@ -137,9 +165,15 @@ is believed until it does.
 - Not measured: the disk held by the part store and by finished slice jobs, which keep
   their sliced file until the front server has stored it, or for two hours when nothing
   collects it; how many slices a host can run at once. Every measurement is
-  from aarch64 Linux machines: almost all from one with 4 CPUs, and nine plates of the
-  memory model's fit from another. Orca's processor time is now logged with every slice
-  and measured by the measuring command, but has not been measured on the slice container.
+  from aarch64 Linux machines (almost all from one with 4 CPUs, and nine plates of the
+  memory model's fit from another) but the eleven plates measured on the slice container
+  at Railway on Sat 2026-12-05, with Orca's processor time
+  ([Measuring on the slice container](#measuring-on-the-slice-container)); no plate between
+  2,600 MB and the hosted ceiling has been measured anywhere. The slice service's start and
+  memory with the whole profile catalog are measured on an aarch64 Linux machine only, not at
+  Railway ([The start with the whole catalog](#the-start-with-the-whole-catalog)).
+- The built-in default's profiles are refused by Orca on the H2S's 0.8 mm nozzle, an open
+  finding no check holds ([Filament settings and the one check](#filament-settings-and-the-one-check)).
 
 **What the phases still need from it** is in [To be built](#to-be-built), by phase. No
 sentence of its error reports names a role or "the print server" (see "Plain words" under
@@ -215,7 +249,7 @@ past such an item; where the work cannot wait, the line says which reading to bu
 - A **progress stream** is the connection of server-sent events on which a slice job is
   followed: as built, `GET /slices/<job>/events`.
 - The **table of settings** describes every setting a plate configuration may replace,
-  with the profile catalog's names ([its contract](../contracts/settings-table.md)).
+  with, in format 2, the catalog's printer types and nozzles ([its contract](../contracts/settings-table.md)).
 - The **state bucket** is the store where the front server keeps what must outlast a
   restart, the sliced files among it; the **log bucket** holds the log as files. The slice
   service holds no credential for either.
@@ -270,20 +304,23 @@ These are decided and explained elsewhere; the slice service is built to fit the
   the slice service's lines every 5 seconds (on one machine a stopping slice service waits
   for them to be fetched before it exits, at most 10 s; hosted it does not, and its last
   lines stay in Railway's own log view), and writes them, with every other component's, into one file
-  each minute, adding the group; every line carries the component that wrote it. See
+  each minute, adding the Onshape group; every line carries the component that wrote it. See
   [the architecture, Reading what happened](../docs/architecture.md#reading-what-happened)
   and [the front server's guide](../front/README.md#the-log). [D182, D183, D184, D191, D196]
-- **Measured before users rely on it.** Every measurement so far is from aarch64 Linux
-  and from plates under 2,600 MB. Plates of rising weight up to the hosted ceiling's
-  starting figure of 6,000 MB are sliced on the slice container before users rely on it,
-  and set the memory ceiling, the time limit and the estimates. See
+- **Measured before users rely on it.** Every measurement so far is from plates under
+  2,600 MB: on aarch64 Linux, and eleven plates on the slice container at Railway (Sat
+  2026-12-05). Plates of rising weight up to the hosted ceiling's starting figure of
+  6,000 MB are sliced on the slice container before users rely on it, and set the memory
+  ceiling, the time limit and the estimates. See
   [the architecture, To confirm before building on it](../docs/architecture.md#to-confirm-before-building-on-it). [D350]
 
 ### Phase 2: one machine
 
 Nothing is left to build in phase 2. Its eighteen items are built, and each is described in
 the body of this file, where [Where it stands](#where-it-stands) says which section holds
-it.
+it. Nothing is left to build of stage 1 of
+[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)
+either: every item is in the body, as [Where it stands](#where-it-stands) lists.
 
 ### Phase 3: hosted on Railway
 
@@ -304,12 +341,17 @@ the two counts of places, and the memory and time models' constants, refitted wi
 `scripts/measure_plate.py --fit` (the fast suite's tests of the models follow the new
 constants). The series reached 2,562 MB at most, so a plate between that and the ceiling is
 still to be measured, with plates heavier than the series has. Until then the hosted service
-runs at 6,000 MB, 240 s, one running and four waiting. [D44, D46, D47, D48, D49, D50, D350]
+runs at 6,000 MB, 240 s, one running and four waiting, which the series supports: the
+slowest plate took 29.8 s, an eighth of the limit; the container's limit at Railway is
+8,000,000,000 bytes, above the 6,902 MB the ceiling needs; Orca used at most 3.7 of the
+8 processors, but two Orcas at the ceiling would not fit that limit
+([the slice-image record](../docs/orchestration/phase-3/records/slice-image.md#what-the-figures-say-proposed-for-the-orchestrator-no-limit-was-changed)).
+[D44, D46, D47, D48, D49, D50, D350]
 
-**The front server reaching it.** The slice service answered over its private name on
-both address families from inside its own container; that the front server reaches it at
-`<the slice service's name>.railway.internal:8640` is seen once both run in one
-environment.
+The front server reaches the slice service at
+`penguinslicer-slice.railway.internal:8640` in `production`, seen at every deploy since Sat
+2026-12-05 by the deploy check's report of the joints, which hears the slice service's
+version over the private network.
 
 ## Use
 
@@ -619,7 +661,11 @@ printer work (`cf0afac`), before phase 3 changed the progress stream's quiet lin
 | `GET /slices/<job>/file` | The sliced file of a done slice job, and nothing else |
 | `GET /slices/<job>/summary` | The sliced file's summary ([sliced-file.md](../contracts/sliced-file.md), "Summary") as a JSON body |
 | `DELETE /slices/<job>/file` | The front server has stored the sliced file: `{"job", "file": "deleted"}`, the slice service's copy deleted at once and the record kept until it expires (see "Remembered for two hours" under [Progress, cancellation and cleanup](#progress-cancellation-and-cleanup)) |
-| `GET /settings-table` | The table of settings whole, `gzip`-encoded when the request accepts it; the user key is not looked at (see [The table of settings](#the-table-of-settings)) |
+| `GET /settings-table` | The table of settings whole in format 1, the kept copy; `?format=2` the format 2 table; `gzip`-encoded when the request accepts it; any other format `400 slice.bad_request`; the user key is not looked at (see [The table of settings](#the-table-of-settings)) |
+| `POST /catalog/entries` | Stage 1: the catalog's entries for one configuration's printer types and nozzles, catalog filaments and named Orca print settings; the user key is not looked at (see [The catalog's routes](#the-catalogs-routes)) |
+| `GET /catalog/offered` | Stage 1: every offered catalog filament, `gzip`-encoded when accepted; the user key is not looked at (see [The catalog's routes](#the-catalogs-routes)) |
+| `POST /profiles/check` | Stage 1: the one check of profiles' changes, `{"problems": [...]}`; the user key is not looked at (see [Filament settings and the one check](#filament-settings-and-the-one-check)) |
+| `GET /filament-values?alias=&printer=&nozzle_flow=` | Stage 1: one catalog filament's values on one printer type and nozzle; the user key is not looked at (see [Filament settings and the one check](#filament-settings-and-the-one-check)) |
 | `GET /log?after=<n>` | `{process, lines, dropped, more}`, the log lines after the line numbered `n`; the user key is not looked at (see "The log the front server collects" under [Progress, cancellation and cleanup](#progress-cancellation-and-cleanup)) |
 | `GET /health` | Phase 3: `{"version": ...}` at once, the slice service's version (`limits.release_version`, `PENGUIN_VERSION`) or `null`, for Railway's health check; the user key is not looked at (below) |
 
@@ -633,7 +679,7 @@ answers 200. Tests: `tests/test_web.py` `TestHealth` (the contract's example wit
 version set; `null` unset and empty; an answer while the pool and the log buffer are locked
 and the slice service stops, with no line; another method refused `405`).
 
-**The user key.** Every one of these requests but `GET /slices`, `GET /settings-table`, `GET /log` and `GET /health` carries the user key in the header
+**The user key.** Every one of these requests but `GET /slices`, `GET /settings-table`, `GET /log`, `GET /health` and the four routes of stage 1 (`POST /catalog/entries`, `GET /catalog/offered`, `POST /profiles/check`, `GET /filament-values`), each the same for every user, carries the user key in the header
 `X-Penguin-User-Key` (`web.USER_KEY_HEADER`). One without it, or with an empty one, is
 refused with `slice.no_user_key` (HTTP 400; [the contract's example](../contracts/examples/slice-http/no-user-key.json)),
 whose detail names the method, the path and whether the header was missing or empty. The
@@ -788,7 +834,19 @@ takes the plate configuration as a JSON body with the fields `plate_id`, `submis
 `parts` (each `name`, `sha256`, `units`), `instances` (each with `orientation` or
 `rotation`), `printer`, `filament`, `process`, `overrides` and `local_time`, and no files
 (`service.PLATE_CONFIGURATION_FIELDS`, `PART_FIELDS`, `INSTANCE_FIELDS`). Slicing again
-uploads nothing.
+uploads nothing. Since stage 1 it also takes two optional fields
+([the plate configuration's contract](../contracts/plate-configuration.md#the-nozzles-flow-and-the-filaments-changes)),
+accepted beside those by `plate_configuration.FORM_ONLY_FIELDS` and their form checked in
+step 1 by `plate_configuration.form_only_problem` (`slice.bad_plate_configuration`):
+`nozzle_flow`, `"standard"` or `"high_flow"` (`NOZZLE_FLOW_WORDS`), only beside a
+`printer`, which with it names the printer type and nozzle (`print_config.choose_profiles`,
+[Profiles](#profiles)); and `filament_overrides`, an object of texts, checked in step 3
+against the table's filament settings (`profile_check.plate_filament_overrides`,
+`slice.bad_filament_overrides` at its first problem) and kept on the `PlateConfiguration`
+(`filament_overrides`, empty by default), from which the slice job writes its own filament
+profile ([Filament settings and the one check](#filament-settings-and-the-one-check)). A
+plate configuration of before, with neither, slices as it did
+(`tests/test_previous_release.py`).
 
 - A body whose Content-Length is over `MAX_PLATE_CONFIGURATION_BYTES` (1,048,576 bytes; the
   guide's figure, chosen without a measurement) is refused with
@@ -1334,13 +1392,118 @@ flattened from the BBL vendor tree inside the installed Orca:
 
 A Bambu Lab H2S with the 0.6 mm High Flow hardened steel nozzle, Generic PETG and the
 Textured PEI Plate. The nozzle variant and the plate are in no vendor profile, so the
-flattening script writes `nozzle_volume_type` and `curr_bed_type` into every printer
-profile itself; without them Orca's command line falls back to the Standard nozzle and
-the smooth plate, silently.
+flattening script writes `nozzle_volume_type` and `curr_bed_type` into the default set's
+printer profile, and the catalog writes them into every printer profile it assembles
+(below); without them Orca's command line falls back to the Standard nozzle and the smooth
+plate, silently.
 
-**What the plate needs.** `print_config.plate_needs(profiles)` reads the summary's five
-fields of what the plate needs ([the sliced file](../contracts/sliced-file.md#summary)) from
-the profiles the plate was sliced with: `material` is the filament profile's
+### The profile catalog
+
+Built in stage 1 ([Offer profiles: the profile catalog](README.md#offer-profiles-the-profile-catalog);
+[the wider profile catalog's details](../docs/specs/2026-12-15-wider-profile-catalog-design-details.md)).
+`scripts/flatten_orca_profiles.py` builds it from the installed Orca's BBL tree and filament
+library (`build_catalog`), and `src/penguin_slice/catalog.py` reads it.
+
+**What the build takes.** Every instantiable machine profile of the BBL tree but those of
+`TWO_NOZZLE_MODELS` (Bambu Lab H2D, H2D Pro, X2D; skipped with the reason "a model with two
+nozzles"), each with its flows: a flow is in when "<main extruder's type> <flow>" (the main
+extruder is `master_extruder_id`) is in its `printer_extruder_variant`, but a 0.2 mm nozzle is
+standard only (`catalog.STANDARD_ONLY_MM`, within `DIAMETER_TOLERANCE_MM` 0.01; Orca's
+`Plater.cpp` at v2.4.2, read on the web, believed). Every instantiable filament profile and
+set of Orca print settings whose `compatible_printers` names one of them, with its **fits**,
+the pairs (`printer`, `nozzle_flow`) it may be sliced with: a filament profile fits each flow
+of each machine profile it names, marked `no_high_flow_form` where its
+`filament_extruder_variant` lacks the High Flow string; a set of Orca print settings fits a
+flow only where its `print_extruder_variant` holds that flow's string. The names of left-out
+machines are dropped from `compatible_printers`; every left-out profile is listed in the
+index's `skipped` (`kind`, `name`, `reason`).
+
+**As built from Orca 2.4.2** (Thu 2026-12-17): 9 printer types, 36 printer profiles, 57
+printer types and nozzles, 234 catalog filaments (233 of Orca's and the own G-Flex one) with
+1,468 filament profiles (1 own), 150 sets of Orca print settings; skipped: 12 printer
+profiles, 530 filament profiles, 48 sets. 394 files, 6,699,557 bytes; the largest
+`index.json`, 175,244 bytes (its `skipped` list), then `printer/Bambu_Lab_X1E.json`, 103,594,
+and `filament/Bambu_PC.json`, 69,797; `layers-table.json` 8,634 bytes.
+
+**How it is stored** (`profiles/catalog/`). Grouped files, JSON indented by one with sorted
+keys: one per printer type in `printer/` (`format`, `model`, `shared`, `profiles`: each
+printer profile's name to its own settings), one per catalog filament in `filament/` (the
+part of a filament profile's name before " @", `catalog.alias_of`: `format`, `alias`,
+`vendor`, `material`, `shared`, `profiles`: each name to its `fits` and `settings`), and one
+flattened file per set of Orca print settings in `process/` (indented by four, as before).
+`index.json`: `format` 1, `orca_version`, `printers` (`name`, `model`, `nozzle_diameter_mm`,
+`nozzle_flows`, `usable_area` as corners, `usable_height`, `default_process`, `file`),
+`aliases` (`alias`, `file`), `processes` (`name`, `layer_height`, `fits`,
+`standard_speeds_on_high_flow`, `file`) and `skipped`. `standard_speeds_on_high_flow` marks a
+set holding two different values for the standard and High Flow variants of a setting whose
+name ends in "speed", which Orca 2.4.2 slices at the first (the H2S's 5 of 16 sets, the P2S's
+8; see "Found with the real Orca" under [The table of settings](#the-table-of-settings)).
+
+**How it is read.** `catalog.load_catalog()` reads every file, the offered list and the table
+of layers once per process (`Catalog.load`, cached), when `catalog_routes.register` runs at
+the start; a file that cannot be read, or an offered list that breaks its rules, raises
+`catalog.CatalogError` and the slice service does not start. A printer profile is assembled
+for one printer type and nozzle (`Catalog.printer_profile(name, flow)`: its type's `shared`
+settings, its own, `nozzle_volume_type` written for every extruder as the flow's word,
+`FLOW_VARIANT_WORDS`, and the plate, `curr_bed_type` `BED_TYPE` "Textured PEI Plate" and
+`default_bed_type` `BED_TYPE_ENUM` "4"), and a filament profile from its catalog filament's
+file (`shared` with its own `settings`). Orca reads each from a file this process writes
+once (`Catalog.profile_path`, `_assembled_file`): into a folder of its own made with
+`tempfile.mkdtemp` (`penguin-slice-profiles-*`), named by its content's hash, written again
+if removed, the folder removed when the process ends. A set of Orca print settings is read
+from its catalog file. So `slicer.SliceProfiles` stays three paths and nothing downstream
+changed.
+
+**Which printer type and nozzle.** `print_config.choose_profiles(printer, filament, process,
+catalog=None, nozzle_flow=None)`: `printer` `None` is the default set (which may name only its
+own filament and process). Otherwise (`printer`, `nozzle_flow`) must be a pair of the catalog
+(`Catalog.has_pair`), `nozzle_flow` `None` meaning `Catalog.default_flow`: High Flow, but
+standard for a 0.2 mm nozzle, which is what a plate configuration of before slices for. A
+printer the catalog lacks is `slice.unknown_printer` with the sentence "The printer '…' is
+not one the slicer knows." and the detail "printer '…' is not in the catalog"; a pair it
+lacks the same sentence with "printer '…' with nozzle_flow '…' is not in the catalog". A
+filament profile or set of Orca print settings that the catalog lacks or that does not fit
+the pair (`Catalog.fits`) is `slice.profiles_not_offered` ("This plate's filament or print
+settings cannot be used with this printer."), its detail naming which: "filament '…' and
+process '…' not offered for printer '…' with nozzle_flow '…'". The slice job's log line
+carries `printer_profile` and `nozzle_flow`. Tests: `tests/test_print_config_flows.py`.
+
+**The offered list** (`profiles/offered.json`): `format` 1, `not_offered` and `removed`,
+each a list of entries naming one of three kinds by their fields (`catalog.OFFERED_KINDS`:
+a printer type and nozzle by `printer` and `nozzle_flow`, a catalog filament by `alias`, a
+set of Orca print settings by `process`) with a `reason`. `catalog.offered_problems`, run by
+the build and at every load, refuses a field not listed, a `format` other than 1, an empty
+reason (a missing `reason` reads as empty), a name the catalog (before `removed`) does not
+hold, an entry twice, and an entry in both lists. The build leaves `removed` entries out of
+the catalog. An entry of `not_offered` is answered `offered: false` and left out of
+`GET /catalog/offered` and of the table of layers' candidates. As built: `not_offered`
+holds `{"alias": "Polymaker G-Flex PETG", "reason": "kept for pages of before only"}`;
+`removed` is empty. Tests: `tests/test_offered_list.py` (on the made-up tree
+`tests/catalog_tree.py`).
+
+**The table of layers** (`profiles/layers-table.json`, `catalog.LAYERS`): `{"orca_version",
+"rows"}`, one row for each printer profile, `{"thin", "medium", "thick", "thin_as_medium",
+"thick_as_medium"}`, written by the build's `layers_table` by
+[the profiles design's rule](../docs/specs/2026-12-15-group-profiles-design-details.md#the-table-of-layers);
+the rule itself is not changed. As built (36 rows): the four H2S rows equal the design's.
+Rows whose Medium is not Orca's `default_print_profile`: the A1's 0.6 mm nozzle (its default
+"0.30mm Strength @BBL A1 0.6 nozzle" is no candidate; Medium is "0.30mm Standard @BBL A1 0.6
+nozzle", the candidate at its height) and, by the rule of three, the H2S's and the P2S's 0.6
+and 0.8 mm nozzles. Rows with a word as Medium: Thin on the H2S's and the P2S's 0.2 mm
+nozzles. Every row's three sets fit every flow of their printer profile. Tests:
+`tests/test_layers_table_rule.py` (the rule on the made-up tree), `tests/test_layers_table.py`
+(the file); with the real Orca, `tests_orca/test_layers_rows_slice.py` slices the sample part
+with each row's three sets on one nozzle of each printer type.
+
+**What the plate needs.** `print_config.plate_needs(profiles)` reads the summary's six
+fields of what the plate needs ([the sliced file](../contracts/sliced-file.md#summary),
+[the printer type sliced for](../contracts/sliced-file.md#the-printer-type-sliced-for)) from
+the profiles Orca was given, read in `plate_configuration.run_plate_configuration` before the
+scratch folder is removed (`SliceResult.plate_needs`; the service falls back to the chosen
+profiles only for a result that has none), so a plate with filament changes reads its
+`filament_id` from the slice job's own filament profile: `printer_model` is the printer
+profile's `printer_model` text (`service.SUMMARY_FIELDS` holds it after `nozzle_flow`);
+`material` is the filament profile's
 `filament_type[0]` as written; `filament_id` its `filament_id` (`GFG99`), a non-blank text;
 `filament_profile` its `name` cut before ` @` (`PROFILE_PRINTER_PART`: `Generic PETG @BBL
 H2S` is `Generic PETG`; printer delivery compares materials only, so
@@ -1351,33 +1514,86 @@ PETG-CF say `PETG-CF`, and the catalog holds no glass-filled PETG); `nozzle_diam
 `nozzle_flow` the printer profile's `nozzle_volume_type[0]` through `NOZZLE_FLOWS`
 (`Standard` is `standard`, `High Flow` is `high_flow`). A file that does not read, a key
 missing, a value that is not a non-empty list, or any other value gives `null`, never a
-failure. Since the flattening script writes `nozzle_volume_type`, every printer of the
-catalog reads `high_flow` today: "high flow" means the profile's High Flow variant was
-selected, a value the flattening script writes, not one Orca chose.
+failure. Since the catalog writes `nozzle_volume_type` for the flow sliced for, the flow
+reads back the plate configuration's `nozzle_flow` (or its default): "high flow" means the
+profile's High Flow variant was selected, a value the slice service writes, not one Orca
+chose. `printer_model`, as a non-blank text, or `null`.
 `test_every_catalog_printer_has_a_nozzle_diameter_and_a_volume_type_and_every_filament_a_type`
-holds that the catalog gives all three for every printer and filament. A sliced file the
+holds that the catalog gives all three for every printer and filament. With the real Orca,
+`tests_orca/test_catalog_nozzles.py` slices the H2S's 0.4 mm standard nozzle and the A1's
+0.4 mm nozzle and holds the summary's diameter, flow and model. A sliced file the
 pinned Orca wrote for the H2S 0.6 mm printer (read on Sat 2026-12-05) agrees: its
 `Metadata/slice_info.config` names the nozzle `nozzle_diameter="0.6"` with
 `volume_type="High Flow"`, and its `Metadata/project_settings.config` lists exactly one
 filament, so the start command's mapping of one entry fits.
 
-`profiles/catalog/` holds every Bambu Lab H2S printer and every filament and process that
-names one, flattened the same way, and every own filament profile, with `index.json`
-listing which printers each fits (4 printers, 137 filaments of which one is own, 16
-processes). These are the names a plate configuration may use. Orca's command line does
-not resolve `inherits` and the desktop app exports only differences, so both are
+**Building it again.** Orca's command line does not resolve `inherits` and the desktop app
+exports only differences, so the default set, the catalog and the table of layers are
 regenerated after an Orca upgrade (`make upgrade-orca` does it) and after an own filament
-profile is added or changed:
+profile or the offered list is changed:
 
 ```
 uv run --project slice python slice/scripts/flatten_orca_profiles.py
 uv run --project slice python slice/scripts/flatten_orca_profiles.py --audit-only   # resolved values and their sources
 uv run --project slice python slice/scripts/write_filament_profile_names.py   # the contract's table of filament profile names
+make -C slice catalog-calibration   # the one-off slice of every printer type and nozzle, under the real-Orca lock
 ```
 
-Then `make settings-table` and copy `contracts/examples/filament-profile-names.json` over
-the relay's `delivery/relay/penguin_delivery_relay/filament_profile_names.json`; the slice
-service's and printer delivery's fast suites fail until both are done.
+Then copy `contracts/examples/filament-profile-names.json` (the catalog's 233 ids and
+`PMPE20`) over the relay's `delivery/relay/penguin_delivery_relay/filament_profile_names.json`;
+the slice service's and printer delivery's fast suites fail until both are done. The table
+of settings reads nothing of the catalog, so `make settings-table` is needed only when the
+Orca version moves. Tests of the build: `tests/test_catalog_build.py` and
+`tests/test_flatten_orca_profiles.py` on the made-up tree `tests/catalog_tree.py`;
+`tests_orca/test_orca.py`'s catalog check holds the checked-in grouped files and the table of
+layers to what the build writes from the installed Orca.
+
+### The one-off slice per printer type and nozzle
+
+A calibration run of the catalog against the real Orca, never part of a suite, run by the
+agent who builds a catalog: `make -C slice catalog-calibration [OUT=<record>]`
+(`scripts/catalog_calibration.py`), under the real-Orca lock and the limits of
+`make test-orca-locked` ([Tests](#tests)). For each printer type and nozzle it slices the
+sample part through the HTTP interface with the printer profile's `default_process` and the
+filament profile of `Generic PLA High Speed` that fits it, and records the verdict: done with
+the summary's nozzle diameter and flow (a summary naming another nozzle is a failure), or the
+failure's code and sentence. It then slices `Generic PLA` on `Bambu Lab P1S 0.4 nozzle` High
+Flow, a filament with no form for that nozzle, and records whether Orca sliced with its
+standard values (`STANDARD_VALUES`, read from the sliced file's project settings). The
+record, under `docs/orchestration/catalog/records/`, holds each pair, the verdict and the
+sentence only: no time, memory, path, host or user name; an agent who did not make it reads
+it for those before it is committed. A pair that fails goes into `offered.json`'s
+`not_offered` with the record's words. Run on Thu 2026-12-17
+([the record](../docs/orchestration/catalog/records/2026-12-17-one-off-slice.md)): 57 of 57
+slice, each summary naming its nozzle, flow and printer type; Generic PLA on the P1S's
+0.4 mm High Flow nozzle sliced with its standard values (`nozzle_temperature` 220,
+`nozzle_temperature_initial_layer` 220, `filament_flow_ratio` 0.98,
+`filament_max_volumetric_speed` 12), so `not_offered` gained nothing and the
+`no_high_flow_form` fits stay. Tests: `tests/test_catalog_calibration.py` (the script with a
+fake slice service). The streamed reports' keep-alive comment (`: keep-alive`) is skipped by
+the script and by the real-Orca helper `through_the_http_interface`, since under load a slice
+says nothing new for long enough that the stream sends one.
+
+### The start with the whole catalog
+
+Measured on an aarch64 Linux machine with 8 CPUs, three starts of
+`python -m penguin_slice serve` until `GET /health` answered, then the cached routes asked.
+Unit 1B (Thu 2026-12-17, the catalog alone): 0.32 s, 0.37 s and 0.32 s, `VmHWM` 81,020 kB,
+81,052 kB and 81,028 kB (79 MB); the catalog's load and every answer worked out at start
+take about 0.25 s of it. Unit 1J (the same day, the merged stage with the filament settings,
+on a quiet machine, the format 2 table, the offered list and the built-in default's entries
+asked): 1.01 s, 0.30 s and 0.28 s, `VmHWM` 81,064 kB, 80,992 kB and 80,988 kB. The gate:
+`VmHWM` under 3,000 MB (half the slice container's 6,000 MB ceiling) and a start under 150 s
+(half Railway's health check wait, `deploy/settings.toml` `health_timeout_s` 300), met by
+far. `tests/test_catalog_memory.py` holds the loaded process under 3,000 MB and the catalog
+loaded once however many requests ask, and reports the load's time as a test property, never
+failing on it. Not seen at Railway: the deploy check's health step and the slice service's
+`slice_service_started` and `slice_service_load` lines after the stage 1 deploy show it
+([Unmeasured](README.md#unmeasured)). Sizes served: the format 2 table 196,070 bytes, the
+offered answer 277,945 bytes (10,165 gzipped), the entries answer for the built-in default
+40,484 bytes.
+
+### Own filament profiles and the built-in default's profiles
 
 **Own filament profiles.** An own filament profile is a filament profile PenguinSlicer
 writes itself: an Orca filament profile of the catalog, its parent, with some settings
@@ -1397,8 +1613,8 @@ never read by the running service, with exactly five fields:
 that folder; `None`, the default of the function, gives none, so a test that builds a
 catalog from a made-up tree gives its own folder or none) writes each into the catalog as
 its parent's flattened profile with `settings`, `name` and `compatible_printers` written
-over it, and lists it in `index.json` beside the Orca filament profiles, in name order. The
-build stops with a `ValueError` naming the file, the profile and the fault
+over it, as a catalog filament of its own (its alias, the name before " @") listed in
+`index.json`'s `aliases` beside Orca's, in name order. The build stops with a `ValueError` naming the file, the profile and the fault
 (`own_filament_profile`) on:
 
 - a file that is not JSON, or not a JSON object;
@@ -1431,7 +1647,14 @@ The one own filament profile is `Polymaker G-Flex PETG @BBL H2S`
 (`Polymaker_G-Flex_PETG__BBL_H2S.json`): parent `Generic PETG @BBL H2S`, fitting the
 H2S 0.4 and 0.6 mm nozzles, with the 29 replaced settings of
 [the design](../docs/specs/2026-12-13-g-flex-petg-filament-design.md#the-g-flex-filament-profile),
-id `PMPE20`. Its flow limit, `fan_max_speed` and `slow_down_min_speed` stay the parent's.
+id `PMPE20`. Its flow limit, `fan_max_speed` and `slow_down_min_speed` stay the parent's. Its
+catalog filament, "Polymaker G-Flex PETG", fits only the H2S's 0.4 and 0.6 mm High Flow
+nozzles and is listed in `offered.json`'s `not_offered` ("kept for pages of before only"):
+a plate configuration of before names it and slices on it
+(`tests/test_previous_release.py::test_a_g_flex_plate_of_before_slices_on_its_own_filament_profile`),
+and it goes in the release after the retirement of those shapes
+([the plan's Known future work](../docs/plans/penguin-slicer-plan.md#known-future-work),
+"Retiring the shapes kept for pages of before").
 `tests/test_flatten_orca_profiles.py` builds a catalog with an own filament profile on the
 made-up tree, plants each refusal, and holds every own filament profile checked in to its
 parent's catalog file with the own file written over it, derived from the files with no value
@@ -1441,12 +1664,44 @@ the built-in default's G-Flex PETG profile slices a file whose hottest nozzle te
 245 °C and whose settings block records 245 °C for the first layer
 (`nozzle_temperature_initial_layer`) and for the other layers (`nozzle_temperature`).
 
+**G-Flex PETG in the built-in default** (the configuration's format 2,
+[the profiles design](../docs/specs/2026-12-15-group-profiles-design-details.md#g-flex-petg-as-an-entry-of-the-built-in-default)):
+the catalog filament Generic PETG with G-Flex's 29 values as the profile's
+`filament_overrides`, resolved for the flow by the page; the plate's own filament profile
+then carries `filament_id` `PMPE20`. `tests_orca/test_filament_changes.py::test_gflex_as_the_entry_slices_as_its_own_filament_profile`
+holds that it and the own filament profile give G-code equal but for the lines that name the
+filament profile (and Orca's time line). The summary then reads `filament_id` `PMPE20`,
+`material` `PETG` and `filament_profile` "Generic PETG", where a plate of before, on the own
+filament profile, reads "Polymaker G-Flex PETG". The relay matches a spool by `filament_id`,
+so a send is unchanged; the `send` line's plate filament profile and the front server's
+report `sends` read "Generic PETG" for such a plate.
+
+**The comparison with `main`, Thu 2026-12-17** (unit 1J, the real Orca 2.4.2 under the
+real-Orca lock): every built-in default profile on the H2S's 0.6 mm High Flow nozzle with the
+sample part, sliced by `main`'s slice service as format 1 names it and by stage 1 as
+converted (the row of layers' set, the catalog filament's profile, the `overrides` and the
+`filament_overrides` resolved for the flow, as
+`tests_orca/test_converted_default_profiles_slice_as_before.py` builds it), the G-code
+compared without the lines that name profiles or a date (that test's `NAMING`):
+
+| Profile | G-code | Summary |
+|---|---|---|
+| PETG · Structural | equal | `printer_model` added |
+| PETG · Pulley | equal | `printer_model` added |
+| PETG · Mount | equal | `printer_model` added |
+| PETG · Draft | equal | `printer_model` added |
+| PLA · Standard | equal | `printer_model` added |
+| G-Flex PETG · Standard | equal | `printer_model` added; `filament_profile` "Generic PETG" where `main` says "Polymaker G-Flex PETG" (the same `filament_id` `PMPE20`, `material` `PETG`) |
+
 **The configurations' profiles against the catalog.** The front server checks a
 configuration's form only; the Orca names and the overrides of its profiles are this
 service's to check ([the configuration](../contracts/configuration.md#when-a-document-is-invalid)).
-`tests/test_configuration_profiles.py` holds the contracts' configuration examples to them:
+`tests/test_configuration_profiles.py` holds the contracts' format 1 configuration examples to them:
 every profile's three names pass `choose_profiles` and its overrides pass
-`validate_overrides`; and every profile of the built-in default slices with supports on
+`validate_overrides`; `tests/test_default_profiles_meet_the_check.py` holds every profile of
+the built-in default to the one check ([Filament settings and the one check](#filament-settings-and-the-one-check))
+on every printer type and nozzle its catalog filament fits (57 for each of Generic PETG and
+Generic PLA), with no problem; and every profile of the built-in default slices with supports on
 (`supports_on`), of an automatic `support_type`, with neither `support_on_build_plate_only`
 nor `support_critical_regions_only` turned on, the owner's condition of Sat 2026-12-05,
 with a test that plants each of those faults and sees it found.
@@ -1478,12 +1733,18 @@ Built in phase 2
 [Taking a new Orca version](README.md#taking-a-new-orca-version);
 [the table of settings](../contracts/settings-table.md),
 [Settings in phase 2](../contracts/plate-configuration.md#settings-in-phase-2), passed on by
-the front server's [request for it](../contracts/wizard-front-server.md#the-table-of-settings)).
-The table, `src/penguin_slice/settings/table.json`, is generated, never written by hand, and
-checked in: `format` 1, `orca_version` `2.4.2`, 334 settings, none of the kind `text`, the
-values of the 16 process profiles of the catalog and the catalog's names (4 printers, 137
-filaments, 16 processes); 374,754 bytes, 34,024 compressed (made again on Mon 2026-12-14 with
-`make settings-table` once the G-Flex filament profile joined the catalog).
+the front server's [request for it](../contracts/wizard-front-server.md#the-table-of-settings));
+format 2, the filament settings, `default` and `follows_nozzle` built in stage 1
+([the table's format 2](../contracts/settings-table.md#format-2)). The stored table,
+`src/penguin_slice/settings/table.json`, is generated, never written by hand, and checked in:
+`format` 2, `orca_version` `2.4.2` (from `classification.json`), `settings` (334, none of the
+kind `text`) and `filament_settings` (101), and nothing else: no process values and no
+catalog, which the slice service works out at its start (`catalog.process_values`,
+[The profile catalog](#the-profile-catalog)); 223,487 bytes. Beside it,
+`settings/table-format-1.json` is a byte-for-byte copy of the table as it was before stage 1
+(`format` 1, the 16 H2S process profiles' values and the H2S catalog's names; 374,754 bytes),
+kept for pages of before (`settings_table.load_format_1`, `FORMAT_1_PATH`) until the
+retirement of those shapes.
 
 **The source.** `SHA_SOURCE` in `scripts/install-orca.sh`, beside `ORCA_VERSION`, pins the
 SHA-256 of GitHub's archive of the version's tag
@@ -1529,18 +1790,46 @@ the order Orca shows them, which is the table's order. Orca's type gives the kin
 `coFloat` a number in `decimal` form, `coInt` `integer`, `coPercent` `percent`,
 `coFloatOrPercent` `decimal_or_percent`, `coBool` a choice of `"0"` and `"1"` labelled
 "Off" and "On", `coEnum` a choice, `coString` a text; a list type is the same kind for a
-setting kept for each variant and is refused otherwise. `process_values` holds, for each
-process profile of the catalog, each setting's own value in the profile, or Orca's default
-written as Orca writes it (a number as an ostream writes it, six significant digits; a
-percentage with its `%`; on and off as `"0"` and `"1"`) when the profile holds none. A
-profile's list for a setting Orca keeps once gives its first value: Orca reads only that
-(see "Found with the real Orca" below). For a `per_variant` setting it would give the value
-of the profile's printer's variant (`extruder_type` and `nozzle_volume_type`, "Direct Drive
-High Flow", found in the profile's `print_extruder_variant`). A text setting's
-`max_length` is the length of its longest value among the process values, and never less
-than 1. `catalog` is `profiles/catalog/index.json`'s three lists in its order, each
-printer with its `printable_area` (its corners, from the profile's `"<x>x<y>"` strings) and
-`printable_height`. The generator stops with a message naming the setting or the file
+setting kept for each variant and is refused otherwise. Every entry carries `default`,
+Orca's default written as Orca writes it in a profile (a number as an ostream writes it, six
+significant digits; a percentage with its `%`; on and off as `"0"` and `"1"`), but where that
+default is a named constant of a header not fetched (`layer_height`, `reduce_crossing_wall`,
+`raft_layers`): those take theirs from the kept format 1 copy's process values
+(`catalog.setting_defaults`). A text setting's `max_length` is its default's length, and never
+less than 1. The settings that follow the nozzle carry `follows_nozzle` true
+(`classification.json`'s `follows_nozzle`, 13 with their reasons: `layer_height`, the eleven
+`*line_width`, since Orca computes a percentage over the nozzle's diameter so a width in mm
+fits one nozzle, and `infill_combination_max_layer_height`, which its explanation bounds by
+the nozzle's diameter; no built-in default profile changes one).
+
+**The filament settings** (stage 1; [the classification](../docs/specs/2026-12-15-group-profiles-design-details.md#which-filament-settings-are-offered-the-classification)).
+From `Preset.cpp` the generator also reads `s_Preset_filament_options` and
+`filament_options_with_variant`; from `PrintConfig.cpp` `filament_extruder_override_keys`
+(the 16 retraction overrides Orca makes in a loop take the printer setting's definition and
+are nullable); from `Tab.cpp` `TabFilament::build` with `add_filament_overrides_page` inlined
+where it is called. A filament list setting takes its element type as its kind (`coEnums`
+too). `classification.json`'s `filament` object: `programmatic` (3:
+`filament_start_gcode`, `filament_end_gcode`, `filament_change_extrusion_role_gcode`),
+`not_offered` (22, each with its reason: the text settings, the two temperature-range
+settings that only feed Orca's warnings and the page's note, and those on no page),
+`parameters` (101, the table's `filament_settings`) and `bounds` (21 added bounds, each no
+looser than Orca's and with its reason: `filament_diameter` least value 1, since Orca's own
+`validate` refuses below 1, seen with 0.01 and 0.99; `filament_flow_ratio` above 0,
+`min_exclusive`; `filament_max_volumetric_speed` above 0). A filament entry also carries
+`full_label` where Orca's differs from the label ("Nozzle temperature" where the label is
+"Other layers"), `nil_allowed` and `nil_label` (only on the "Setting Overrides" page: its
+Retraction group leaves the printer's value, `nil_label` `printer`, its Ironing group the
+print settings', `process`; the other nullable settings, `filament_flow_ratio`,
+`filament_adaptive_volumetric_speed`, `long_retractions_when_ec`,
+`retraction_distances_when_ec`, take no `nil`, since Orca shows no "use another's value" box
+for them), and `min_exclusive`. The generator also stops on a filament setting classified
+nowhere, twice, or not Orca's; a filament text setting offered; one on no page; a name that
+is a parameter of one list and a setting of the other (`compatible_printers`,
+`compatible_printers_condition` and `inherits` are in both lists and are refused only as a
+parameter of either); an added bound looser than Orca's or without a reason;
+`follows_nozzle` naming a non-parameter or without a reason; a nullable setting on an
+overrides group it does not know; and a choice whose default is none of its values. It
+reads nothing of the profile catalog. For the process settings, the generator stops with a message naming the setting or the file
 (`TableError`) when the source is missing, when a process setting is classified nowhere,
 classified twice, or classified but not one of this Orca's, when a programmatic or not
 offered setting has no reason, and when a parameter has no definition, is on no page, has
@@ -1571,15 +1860,33 @@ angles). The kind `text` stays in the generator and the checks for a setting a l
 adds. The agent taking a new Orca version classifies every new setting before the
 work is finished.
 
-**The route.** [`GET /settings-table`](../contracts/slice-http-interface.md#get-settings-table)
-answers the checked-in file's bytes whole as `application/json`, with `Content-Encoding:
-gzip` (compressed once per process, `settings_table.Table.gzipped`) when the request's
-`Accept-Encoding` allows `gzip` with a quality above 0 (or `*`), and `Vary:
-Accept-Encoding`. It answers for the whole slice service, so the user key is not looked at.
-The table is read once per process (`settings_table.load`); one that is missing or not a
+**The route.** [`GET /settings-table`](../contracts/slice-http-interface.md#get-settings-table),
+in `catalog_routes.py` (moved there from `web.py` in stage 1, since Flask answers the first
+route registered for a path): with no `format` or `format=1`, the kept copy's bytes whole
+(`settings_table.load_format_1`); with `format=2`
+([the contract](../contracts/slice-http-interface.md#the-wider-catalog-and-profiles)), the
+format 2 table (`catalog.format_2_table`: the stored `settings` and `filament_settings`
+without their `default`, and `catalog.printers`, every printer type and nozzle sorted by name
+then flow, standard first, each with `name`, `nozzle_flow`, `model`, `nozzle_diameter_mm`,
+`usable_area`, `usable_height`, `default_process` and `offered`), made compact once per
+process at the start (`catalog_routes.served`); any other format `400 slice.bad_request`
+("The table of settings has no format …"). Each is `application/json`, with
+`Content-Encoding: gzip` (compressed once per process) when the request's `Accept-Encoding`
+allows `gzip` with a quality above 0 (or `*`), and `Vary: Accept-Encoding`. It answers for
+the whole slice service, so the user key is not looked at. A table that is missing or not a
 table answers 500 with `slice.profile_unreadable` ("The slicer could not read its table of
-settings."), logged. The front server passes it to the wizard unchanged and keeps no copy
+settings."), logged; the slice service still starts then, and the catalog's routes answer
+the same 500. The front server passes the table to the wizard unchanged and keeps no copy
 from one start to the next.
+
+**The process values** (`catalog.process_values`, worked out once per process at the start):
+for every set of Orca print settings of the catalog (150) and every setting of the table,
+the set's own value (a list's first: Orca 2.4.2 reads a setting held for each variant as one
+value, and no table setting is `per_variant` at 2.4.2, `print_options_with_variant` holding
+none), else Orca's default (`catalog.setting_defaults`: the entry's `default`, else the kept
+format 1 copy's); a setting a set leaves out with no default known raises `CatalogError`
+and stops the start. They are answered by `POST /catalog/entries` for the sets a
+configuration can use, and read by `plate_configuration._name_the_changed_settings`.
 
 ### Settings a plate configuration may replace
 
@@ -1653,25 +1960,28 @@ two values, one for each extruder variant (the 0.30 mm Standard profile for the 
 nozzle has `outer_wall_speed` `["120", "500"]`), but Orca 2.4.2 keeps those settings once
 (`coFloat`) and reads the first value of the list, the standard nozzle's: sliced on the
 default printer, whose nozzle is the High Flow one, that profile prints its outer wall at
-120 mm/s, not 500. The table gives 120, what Orca slices with. Five of the 16 process
-profiles hold such lists with different values (the five "Standard" profiles of 0.16, 0.20,
-0.24, 0.30 and 0.40 mm). The upstream check slices two profiles
-and finds every one of the 334 process values, and nine overrides of every kind, in the
-settings Orca writes into the sliced file (`Metadata/project_settings.config`).
+120 mm/s, not 500. The process values give 120, what Orca slices with. Five of the H2S's 16
+sets hold such lists with different values (the five "Standard" sets of 0.16, 0.20, 0.24,
+0.30 and 0.40 mm), and eight of the P2S's; the catalog marks each such set
+`standard_speeds_on_high_flow`. The upstream check slices two profiles
+and finds every one of the 334 process values worked out at the start
+(`test_orca_slices_with_the_tables_values_and_the_overrides`), and nine overrides of every
+kind, in the settings Orca writes into the sliced file (`Metadata/project_settings.config`).
 
 **Tests.** `tests/test_make_settings_table.py` runs the generator on
-`tests/fixtures/orca_source/` (three short files written by hand in the form of Orca's,
-with a classification) and `tests/fixtures/settings_catalog/`: every reader, every kind and
-form, the order, the process values (own, default, a list's first, a variant's), the
-catalog, and each refusal named. `tests/test_fetch_orca_source.py` fetches a made-up
+`tests/fixtures/orca_source/` (short files written by hand in the form of Orca's, with a
+classification): every reader, every kind and form, the order, the defaults, and each
+refusal named; `tests/test_make_settings_table_filament.py` the filament settings, their
+classification, bounds, `nil` and each refusal. `tests/test_fetch_orca_source.py` fetches a made-up
 archive: verified, idempotent, a stamp with another checksum fetched again, cached, a wrong
 checksum, a missing file or a failed move keeping nothing new, no member outside its folder
 written. `tests/test_settings_table.py` holds the checked-in
-table to its contract (each entry's fields for its kind, every process profile in
-`process_values` with every setting, each profile's own value accepted, nothing
-programmatic and no filament or printer setting, the catalog's names, the contract's
+table to its contract (each entry's fields for its kind, the values worked out for every set
+of the catalog (150) with every setting, each set's own value accepted, nothing
+programmatic and no filament or printer setting among `settings`, the contract's
 example of the same shape) and produces every acceptance and refusal, with `per_variant`
-on a table that says a setting is. `tests/test_web.py` (`TestSettingsTable`: whole, gzip
+on a table that says a setting is; `tests/test_settings_table_formats.py` holds format 1 equal
+to the kept copy and format 2 to its contract. `tests/test_web.py` (`TestSettingsTable`: whole, gzip
 or not by `Accept-Encoding`, no user key needed, what it answers is what is accepted),
 `tests/test_plate_configuration.py` (one setting of each kind and form reaching the
 process file Orca is given), `tests/test_service.py` (supports through the overrides and
@@ -1683,6 +1993,204 @@ unreadable, a wide brim 5 mm apart ending `slice.orca_too_close` with the fake O
 classified nowhere; `test_the_checked_in_table_is_what_the_generator_makes` fails when the
 table differs from what the generator makes; and Orca slices with the table's values and
 the overrides as above.
+
+## Filament settings and the one check
+
+Built in stage 1 ([Accept settings](README.md#accept-settings),
+[Check an Onshape group's profiles](README.md#check-an-onshape-groups-profiles);
+[the plate configuration's flow and filament changes](../contracts/plate-configuration.md#the-nozzles-flow-and-the-filaments-changes),
+[the HTTP interface's wider catalog and profiles](../contracts/slice-http-interface.md#the-wider-catalog-and-profiles);
+[the profiles design's details](../docs/specs/2026-12-15-group-profiles-design-details.md)).
+`profile_check.py` holds the one check, `filament_build.py` the slice job's own filament
+profile, and `catalog_routes.py` and `profile_routes.py` the four routes, each registered by
+`web.create_app` after its own routes (`register(app, log)`), each answering for the whole
+slice service without the user key, as `GET /settings-table` does.
+
+### A plate's filament changes
+
+A plate configuration's `filament_overrides` (`{name: value}`, each a text, the values
+resolved for the plate's nozzle by the page) are checked by
+`profile_check.plate_filament_overrides` in step 3, after the `overrides`, and refused at
+their first problem with `slice.bad_filament_overrides` (HTTP 422, action
+`choose_profiles`; [the contract's example](../contracts/examples/slice-http/bad-filament-overrides.json)),
+every problem in the detail (at most `settings_table.DETAIL_PROBLEMS`, 20, then how many
+more). The checks (`filament_problems`):
+
+- a name of the table's `filament_settings`, or, outside them, a name with the exact value a
+  profile of the built-in default holds for it (`default_profile_values.json`, the slice
+  service's own copy of the built-in default's values for the 14 names outside
+  `filament_settings`, G-Flex PETG's, held equal to
+  [the built-in default's example](../contracts/examples/configuration-default-2.json) by
+  `tests/test_default_profile_values.py`), so no typed text reaches Orca; any other name
+  "The filament setting <name> cannot be changed here.";
+- each value fits its entry: a text ("<setting> must be given as text, not <value>."), a
+  choice of its values, a number of its form within its least and greatest values ("must be
+  at least", "must be at most", "must be more than" for `min_exclusive`), `nil` only with
+  `nil_allowed` ("<setting> needs a value of its own here."), the setting named by its
+  `full_label` where it has one;
+- a plate never gives one value for each flow ("<setting> takes one value for every nozzle,
+  not one for each kind of nozzle.").
+
+`service.read_plate_configuration` keeps the checked changes on the `PlateConfiguration`
+(`filament_overrides`). `plate_configuration.run_plate_configuration` then writes the slice
+job's own filament profile into its scratch folder beside its process file
+(`filament_build.profiles_with_filament`, `write_filament`: `FILAMENT_FILE`, `filament.json`,
+a name of the module's own, written by a JSON writer), the catalog's filament profile with
+each change written over it: a `per_variant` setting's value repeated for the profile's
+variants, so Orca slices the one value on every nozzle; any other in the profile's own form,
+a list of one where the profile holds a list or nothing, a text where it holds a text
+(`filament_id`, `SCALAR_NAMES`). Every other field, `name`, `filament_settings_id`,
+`compatible_printers` and `inherits` among them, stays the profile's, so the sliced file
+names the catalog's filament profile. With no changes Orca is given the catalog's file. The
+summary's plate needs are read from the file Orca was given ([Profiles](#profiles)). Tests:
+`tests/test_filament_overrides_slice.py` (through the HTTP interface with the fake Orca:
+G-Flex PETG's changes as the page sends them give the summary `filament_id` `PMPE20` over
+Generic PETG; a change past the table refuses the plate configuration; the file Orca is
+given, with and without changes), `tests/test_filament_build.py`,
+`tests/test_filament_hostile.py`, `tests/test_filament_settings.py`; with the real Orca,
+`tests_orca/test_filament_changes.py::test_filament_changes_reach_the_sliced_file`
+(`nozzle_temperature` 240 after the first layer, the part fan at most 128 of 255 for
+`fan_max_speed` 50; the G-code's settings block holds the values of the variant sliced for
+only).
+
+### The one check of profiles' changes
+
+[`POST /profiles/check`](../contracts/slice-http-interface.md#the-wider-catalog-and-profiles)
+(`profile_routes.check_profiles`, `profile_check.check_profiles`;
+[the request](../contracts/examples/slice-http/profiles-check-request.json),
+[the answer](../contracts/examples/slice-http/profiles-check.json)): a body of `printers`
+(each `{printer, nozzle_flow}`; empty at a save) and `profiles` (each `path`, `alias`,
+`overrides`, `filament_overrides`). A body over `MAX_CHECK_BYTES` (524,288 bytes, 512 kB,
+*proposed* figure of the contract) is `413 slice.bad_request` ("The profiles the slicer was
+asked to check are too large to read."), refused from its Content-Length before it is read
+or once read past the limit; one that is not JSON or not of that form
+(`profile_check.body_problem`) is `400 slice.bad_request` ("The slicer could not read the
+profiles it was asked to check."). Otherwise `200 {"problems": [...]}`, at most
+`MAX_PROBLEMS` (50, *proposed*), each `path`, `printer`, `nozzle_flow`, `setting`, `value`,
+`limit` and `report` (an error report whose `where.stage` is `checking`, as every slice
+service report carries; `printer` and `nozzle_flow` null when it holds whatever the printer).
+For each profile, whatever the printer:
+
+- its `overrides` as a plate's (`validate_overrides`, `slice.bad_overrides`, a value past the
+  table's bound with that bound as `limit`), and none that follows the nozzle ("A profile
+  cannot change <setting>, which follows the nozzle.", `slice.bad_overrides`);
+- its `filament_overrides` as a plate's but that a `per_variant` setting may take
+  `{"standard": …, "high_flow": …}` or either alone ("<setting> must be given for the
+  standard nozzle, the High Flow nozzle or both."; a plain setting given so is refused);
+- its `alias` held by the catalog, else "PenguinSlicer no longer has the filament <alias>."
+  (`slice.profiles_not_offered`).
+
+Then for each printer type and nozzle: one the catalog lacks is "The printer <name> is not
+one the slicer knows." (`slice.unknown_printer`); one the profile's catalog filament does not
+fit (`catalog_filament`) is passed over there, not refused; otherwise each override is held
+to the printer profile's limits (`PRINTER_LIMITS`, the key's first value):
+`machine_max_acceleration_extruding` over `default_acceleration` and the seven extrusion
+accelerations (`outer_wall_acceleration`, `inner_wall_acceleration`,
+`top_surface_acceleration`, `initial_layer_acceleration`, `bridge_acceleration`,
+`sparse_infill_acceleration`, `internal_solid_infill_acceleration`), and `max_layer_height`
+over `layer_height`: `slice.setting_past_printer_limit`, "<setting> must be at most <limit>
+on a <model> with a <d> mm nozzle, not <value>." ("Layer height must be at most 0.14 on a
+Bambu Lab H2S with a 0.2 mm nozzle, not 0.2."), remedy "Change that setting, or choose
+another printer.". A value written as a percentage is not compared. Why these two and no
+more (with the real Orca on Thu 2026-12-17, `tests_orca/test_filament_changes.py`): an
+acceleration of 30000 on the H2S (limit 20000) is written into the G-code unchanged
+(`M204 S30000`); a 0.2 mm layer on the 0.2 mm nozzle (limit 0.14) is refused (-51, "Too
+small line width"), while a 0.36 mm layer on the 0.4 mm nozzle (limit 0.28) slices without a
+word; speeds of 1500 mm/s never reach the G-code (the volumetric limit slows them first), so
+no speed limit is held, and no bed temperature limit, since none has a source; travel
+accelerations are not held. Also seen: `filament_diameter` below 1 is refused by Orca's own
+`validate` (0.01 and 0.99), and `filament_max_volumetric_speed` 0.01 slices.
+
+A 200 writes the line `profiles_check` (`bytes`, `profiles`, the first ten `printers`, the
+count of `problems`, their `codes`, and the first one's `error_code` and `error_detail`;
+never a value a caller sent beyond that detail); a refusal writes the HTTP interface's
+`slice_http_refused`. `profiles_check` and `filament_values` are rows of `sentry.ROUTES`
+that send nothing. Tests: `tests/test_profile_check.py` (every problem, at a save and for one
+printer type and nozzle, the limits, a percentage not held, an alias that does not fit
+passed over, a lost catalog filament, an unknown printer type or flow, at most fifty, each
+form refused, the contract's examples), `tests/test_default_profiles_meet_the_check.py`
+(every built-in default profile on each of the 57 printer types and nozzles its catalog
+filament fits, no problem; an acceleration of 30000 planted gives 50 problems).
+
+**The H2S's 0.8 mm nozzle, an open finding.** With the real Orca on Thu 2026-12-17
+(`tests_orca/test_filament_changes.py::test_each_built_in_default_profile_on_the_02_and_08_nozzles`,
+the three sets of Orca print settings there taken by layer height, not the table of layers),
+every built-in default profile slices on the H2S's 0.2 mm nozzle and is refused on its
+0.8 mm nozzle: each turns supports on (`enable_support` `"1"`), and Orca refuses with -51,
+"Organic support tree tip diameter must not be smaller than support material extrusion
+width."; the same Orca print settings slice with supports off. No key of the printer profile
+bounds it, so `PRINTER_LIMITS` cannot hold it. No page chooses that nozzle in stage 1. Once
+one can (stage 2), such a slice ends as `slice.bad_overrides` through Orca's -51
+(`slicer.ORCA_RETURN_CODES`), and `plate_configuration._name_the_changed_settings` adds to
+`slicer.SETTINGS_REFUSED_MESSAGE`, "The slicer cannot use these print settings together on
+this printer.", the sentence `SETTINGS_CHANGED_MESSAGE` naming by label the overrides whose
+values differ from the set's process values: for PLA · Standard, whose one override is
+`enable_support`, "This plate changes Enable support from the profile.", remedy
+`SETTING_BACK_REMEDY`, "Put that setting back to the profile's value, and slice again."; for
+the others up to `CHANGED_SETTINGS_NAMED` (5) labels and "and N more", remedy
+`SETTINGS_BACK_REMEDY`, "Put one of those settings back to the profile's value, and slice
+again."; action `choose_profiles`; Orca's reason in the detail and the log's `orca_reason`.
+The built-in default's profiles need supports that hold on that nozzle, or the built-in
+default must say which nozzles each profile is for
+([the plan's Known future work](../docs/plans/penguin-slicer-plan.md#known-future-work),
+"Profiles for the real printer").
+
+### One catalog filament's values
+
+[`GET /filament-values?alias=&printer=&nozzle_flow=`](../contracts/slice-http-interface.md#the-wider-catalog-and-profiles)
+(`profile_routes.filament_values`, `profile_check.filament_values`;
+[its example](../contracts/examples/slice-http/filament-values.json)): the filament profile
+of the catalog filament `alias` that fits the printer type and nozzle exactly
+(`profile_check.catalog_filament`: by `Catalog.fits`, the first by name, assembled as a
+dict), its `variants` (`filament_extruder_variant`) and its value of every filament setting
+(a list in the order of `variants` for a `per_variant` setting; the table's `default` where
+the profile holds none) and of the two range settings
+(`RANGE_SETTINGS`, `nozzle_temperature_range_low` and `_high`, which the page's note on a
+typed temperature reads; left out where the profile holds none, which no catalog filament
+profile of the current catalog does). A missing field or a `nozzle_flow` that is neither word
+is `400 slice.bad_request` ("The slicer was not told which filament and printer to give the
+values of."); an alias the catalog lacks, or one with no filament profile for that printer
+type and nozzle, is `404 slice.unknown_filament` ("PenguinSlicer does not have the filament
+<alias> for this printer.", remedy "Choose a filament from the list.";
+[the contract's example](../contracts/examples/slice-http/unknown-filament.json)). A 200
+writes `filament_values` (`alias`, `printer`, `nozzle_flow`, `filament_profile`). Tests:
+`tests/test_filament_values.py`.
+
+### The catalog's routes
+
+[`POST /catalog/entries`](../contracts/slice-http-interface.md#the-wider-catalog-and-profiles)
+(`catalog_routes.entries`, `catalog.entries_answer`;
+[the request](../contracts/examples/slice-http/catalog-entries-request.json),
+[the answer](../contracts/examples/slice-http/catalog-entries.json)): a body of `printers`
+(each `{printer, nozzle_flow}`, at most the catalog's count of printer types and nozzles, 57,
+read from it), `filaments` (at most `MAX_ENTRIES_FILAMENTS`, 100) and optionally
+`process_names` (at most `MAX_ENTRIES_PROCESS_NAMES`, 100), each name at most
+`MAX_ENTRIES_NAME_CHARS`, 120 characters. A body that is not that, with another field, or
+with a `nozzle_flow` that is neither word (a closed vocabulary, not a lost name), is
+`400 slice.bad_request` ("The catalog's entries could not be read from this request: …").
+The answer: `format` 1, `orca_version`; `filaments` in the order asked, each with `alias`,
+`vendor`, `material`, `offered` (false for an entry of `not_offered`: G-Flex PETG's own
+catalog filament, held for pages of before) and `profiles` sorted by name, each `name` and
+`fits`; `layers`, keyed by printer profile, the row of the table of layers of each printer
+type and nozzle held; `processes`, every set those rows name, sorted, each `name`,
+`layer_height`, `fits` and `standard_speeds_on_high_flow`; `named_processes`, the same for
+each of `process_names` the catalog holds (the front server's own field, for the conversion
+of a format 1 configuration; the front server removes it from the page's request);
+`process_values` for both; and `lost`, the `printers`, `filaments` and `processes` asked that
+the catalog does not hold. A name asked twice is answered once.
+
+[`GET /catalog/offered`](../contracts/slice-http-interface.md#the-wider-catalog-and-profiles)
+(`catalog.offered_answer`, [its example](../contracts/examples/slice-http/catalog-offered.json)):
+every offered catalog filament, sorted by alias, each `alias`, `vendor`, `material` and
+`profiles` (sorted by name, each `fits` as the printer profiles it fits at any flow and, only
+when any, `no_high_flow_form`, the printer profiles whose High Flow form it lacks), made once
+per process at the start, compact and gzipped (277,945 bytes, 10,165 gzipped).
+
+Each route writes the HTTP interface's lines of a refusal or a failure as `web.create_app`'s
+routes do. Tests: `tests/test_catalog_routes.py` (each answer in its example's shape, the lost
+names, the rows and their values, a name asked twice, the bounds and each shape refused,
+G-Flex PETG's own catalog filament held but in no list a user adds from, compressed when
+accepted, the answers made once), `tests/test_stage_1_seams.py` (the route modules).
 
 ## Sample part
 
@@ -3335,8 +3843,13 @@ slice job as it was; the race of two attempts at once.
 | `shadow.py` | An instance's shadow for the spacing rule: a part's outline and anchors seen from above, and its triangles for whether a point lies in it |
 | `plate_3mf.py` | The plate written as a 3MF for Orca, the sliced file's name, the name guard |
 | `plate_configuration.py` | One checked plate configuration and its description for the log; the slice job's work on it (the plate 3MF, the Orca run, the name guard) |
-| `print_config.py` | The profile catalog, the profile choice, the overrides written over the process profile and whether supports are on |
-| `settings_table.py` | The table of settings (`settings/table.json`, with `settings/classification.json`) and the check of the overrides against it |
+| `print_config.py` | The profile choice for a printer type and nozzle, the plate needs, the table of filament profile names, the overrides written over the process profile and whether supports are on |
+| `catalog.py` | The profile catalog loaded once: its grouped files, the offered list and its rules, the table of layers, a printer profile assembled for a flow, the process values worked out at start, and the answers of the catalog's routes |
+| `catalog_routes.py` | `GET /settings-table` in formats 1 and 2, `POST /catalog/entries`, `GET /catalog/offered` |
+| `profile_check.py` | The one check of profiles' changes and a plate's filament changes, `PRINTER_LIMITS`, one catalog filament's values |
+| `profile_routes.py` | `POST /profiles/check`, `GET /filament-values` |
+| `filament_build.py` | The slice job's own filament profile with the plate's filament changes |
+| `settings_table.py` | The table of settings (`settings/table.json`, with `settings/classification.json`; the kept format 1 copy `settings/table-format-1.json`) and the check of the overrides against it |
 | `slicer.py` | Everything that runs Orca or reads what it writes |
 | `jobs.py` | The job queue: the places, progress reports with the count ahead, ending early and its reason, the replacement and the repeat, expiry, the stop, the log lines of the slice jobs |
 | `log_buffer.py` | The log lines kept for the front server to collect, numbered, with their time and component |
@@ -3362,7 +3875,7 @@ is a failure the user can act on or a failure of the service, as the contract's 
 `slice.unexpected`; and `slice.part_missing` when it has no `missing_parts`
 (`errors.of_the_service`). For each of them `errors._report` gives the service's words,
 `jobs.SERVICE_MESSAGE` ("Something went wrong inside PenguinSlicer.") and
-`jobs.SERVICE_REMEDY` ("Tell the PenguinSlicer team what you were doing when it
+`jobs.SERVICE_REMEDY` ("Tell PenguinSlicer developers what you were doing when it
 happened."), and no `action`, and moves the slice service's own sentence, the one given in
 the table below, to the head of the `detail`, before the evidence, so the log still tells
 every failure apart (`jobs._default_error`, the fallback when an error report cannot be
@@ -3387,13 +3900,13 @@ is what `slice.orca_killed` gives but for the evidence after the detail's first 
 | `slice.bad_plate_configuration` | checking | The plate configuration is not JSON (or nested too deeply to read), is a multipart body, has a field that is not listed, or a part or instance lacks a field or has a bad value (no `plate_id` or `submission_id` of 1 to 64 letters, digits, `-` or `_`; a part without a `sha256` of 64 lowercase hexadecimal characters or without `units` `"mm"` or `"in"`; an instance with both or neither of `orientation` and `rotation`, or a `rotation` that is not 4 finite numbers of length 1 within 1e-6; a part `name` over 200 characters; a `printer`, `filament` or `process` name over 200 characters) (HTTP 400); or the body is over `MAX_PLATE_CONFIGURATION_BYTES` (HTTP 413, refused before it is read). No sentence, detail or log line grows with what a caller sends: a value it shows is cut to 120 characters, and a bug's own words to 2,000. |
 | `slice.too_many_instances` | checking | More than `MAX_INSTANCES` instances. |
 | `slice.too_many_parts` | checking | The instances use more than `MAX_PARTS` different parts. |
-| `slice.unknown_printer` | checking | The printer is not in the catalog. |
-| `slice.profiles_not_offered` | checking | The filament or process is not in the catalog, does not fit the printer, or is not the default set's. |
-| `slice.bad_overrides` | checking | `overrides` is not an object, or names a setting the table of settings does not hold (programmatic, not offered, a filament or printer setting, a misspelling), or gives a value that does not fit its entry (see [Settings a plate configuration may replace](#settings-a-plate-configuration-may-replace)); the sentence names the first, the detail every one. Also Orca's return code -51, settings the table accepts that Orca refuses before it slices (a first layer higher than the nozzle is wide, for one): "The slicer cannot use these print settings together on this printer.", then "This plate changes First layer height and Sparse infill density from the profile." naming by their labels the settings whose values differ from what the process profile slices with (the table of settings' `process_values` for that profile, which holds Orca's default where the profile file holds none, then the profile file; the same number written otherwise, "0.240" for "0.24", is no change; `plate_configuration._same_value`; tests: `tests/test_errors.py` `TestSettingsOrcaRefuses`, exactly five named and a value in other words) (at most `plate_configuration.CHANGED_SETTINGS_NAMED`, 5, *proposed*, then "and N more"), with the remedy "Put that setting back to the profile's value, and slice again." (or "one of those settings"; with none changed, "Choose other print settings, and slice again."); `action` `choose_profiles`, so the wizard offers Back to Settings. Orca's own reason, which its debug log alone holds ("got error when validate: Layer height cannot exceed nozzle diameter.", `slicer.LOG_VALIDATE_RE`), goes into the detail ("orca validate error: ...") and the log's `orca_reason`, never into the sentence: the contract lets Orca's words reach a user on the two failures about a gap only. |
-| `slice.bad_filament_overrides` | checking | A plate's `filament_overrides`, or a profile's in `POST /profiles/check`, names a setting outside the table's `filament_settings` with a value no profile of the built-in default holds, or gives a value that does not fit its entry (`profile_check.py`; unit 1C of the plan before other Onshape groups, its build record holds the rest until the stage's documents unit writes it here). |
-| `slice.unknown_filament` | checking | `GET /filament-values` for a catalog filament the catalog lacks, or with no filament profile for that printer type and nozzle (HTTP 404). |
-| `slice.setting_past_printer_limit` | checking | Only in a problem of `POST /profiles/check` for one printer type and nozzle: a value past a limit of the printer profile the check holds (`profile_check.PRINTER_LIMITS`). |
-| `slice.profile_unreadable` | checking | A profile file of the server's own (the catalog, a printer or process profile) is missing or not a profile; or its table of settings is ("The slicer could not read its table of settings.", HTTP 500 at `GET /settings-table`). |
+| `slice.unknown_printer` | checking | The printer, or the printer type and nozzle it names with `nozzle_flow`, is not in the catalog: "The printer '…' is not one the slicer knows.", the detail "printer '…' is not in the catalog" or "printer '…' with nozzle_flow '…' is not in the catalog". In a problem of `POST /profiles/check`, "The printer … is not one the slicer knows." without the quotation marks. |
+| `slice.profiles_not_offered` | checking | The filament or process is not in the catalog, does not fit the printer type and nozzle (the detail names which: "filament '…' and process '…' not offered for printer '…' with nozzle_flow '…'"), or is not the default set's. In a problem of `POST /profiles/check`, a catalog filament the catalog no longer holds: "PenguinSlicer no longer has the filament …". |
+| `slice.bad_overrides` | checking | `overrides` is not an object, or names a setting the table of settings does not hold (programmatic, not offered, a filament or printer setting, a misspelling), or gives a value that does not fit its entry (see [Settings a plate configuration may replace](#settings-a-plate-configuration-may-replace)); the sentence names the first, the detail every one. Also Orca's return code -51, settings the table accepts that Orca refuses before it slices (a first layer higher than the nozzle is wide, for one): "The slicer cannot use these print settings together on this printer.", then "This plate changes First layer height and Sparse infill density from the profile." naming by their labels the settings whose values differ from what the process profile slices with (the process values worked out at the start for that set, `catalog.process_values`, which hold Orca's default where the profile file holds none, then the profile file for the default set's; the same number written otherwise, "0.240" for "0.24", is no change; `plate_configuration._same_value`; tests: `tests/test_errors.py` `TestSettingsOrcaRefuses`, exactly five named and a value in other words) (at most `plate_configuration.CHANGED_SETTINGS_NAMED`, 5, *proposed*, then "and N more"), with the remedy "Put that setting back to the profile's value, and slice again." (or "one of those settings"; with none changed, "Choose other print settings, and slice again."); `action` `choose_profiles`, so the wizard offers Back to Settings. Orca's own reason, which its debug log alone holds ("got error when validate: Layer height cannot exceed nozzle diameter.", `slicer.LOG_VALIDATE_RE`), goes into the detail ("orca validate error: ...") and the log's `orca_reason`, never into the sentence: the contract lets Orca's words reach a user on the two failures about a gap only. |
+| `slice.bad_filament_overrides` | checking | A plate's `filament_overrides` (HTTP 422, action `choose_profiles`, refused at the first problem, every one in the detail), or a profile's in a problem of `POST /profiles/check`, names a setting outside the table's `filament_settings` with a value no profile of the built-in default holds ("The filament setting … cannot be changed here."), gives a value that does not fit its entry, `nil` where it is not allowed, or, in a plate, one value for each flow (see [A plate's filament changes](#a-plates-filament-changes)). The remedy: "Change that setting to a value it takes, or back to the profile's, and slice again." |
+| `slice.unknown_filament` | checking | `GET /filament-values` for a catalog filament the catalog lacks, or with no filament profile for that printer type and nozzle (HTTP 404): "PenguinSlicer does not have the filament … for this printer.", remedy "Choose a filament from the list.". |
+| `slice.setting_past_printer_limit` | checking | Only in a problem of `POST /profiles/check` for one printer type and nozzle: a value past a limit of the printer profile the check holds (`profile_check.PRINTER_LIMITS`): "<setting> must be at most <limit> on a <model> with a <d> mm nozzle, not <value>.", remedy "Change that setting, or choose another printer.", action `choose_profiles` (see [The one check of profiles' changes](#the-one-check-of-profiles-changes)). |
+| `slice.profile_unreadable` | checking | A profile file of the server's own (the catalog, a printer or process profile) is missing or not a profile; or its table of settings is ("The slicer could not read its table of settings.", HTTP 500 at `GET /settings-table`, `POST /catalog/entries` and `GET /catalog/offered`). |
 | `slice.part_missing` | checking | Parts the plate configuration names are not in the part store under the request's user key, their `sha256` and their `units` (HTTP 422): one report lists every one in `where.missing_parts` (`key`, `sha256`, `units`, in the order of `parts`), "2 of this plate's parts must be sent again.", with `action` `refresh_parts`, the remedy "Add the parts again and slice again." and the hashes and units in the detail. Also, without `missing_parts`, a failure of the service: an instance names a part the plate configuration does not list; or a part's file goes away after the checks, before the plate is written. |
 | `slice.bad_units` | checking | An upload whose `units` is missing or is neither `mm` nor `in` (HTTP 400). |
 | `slice.part_unreadable` | checking | An uploaded part is empty, is not an STL (an image, a zip or 3MF, a gzip, text such as an HTML or JSON error page), is cut off or padded, has no triangles, or has coordinates that are not finite (HTTP 422). |
@@ -3433,7 +3946,7 @@ is what `slice.orca_killed` gives but for the evidence after the detail's first 
 | `slice.unknown_job` | fetching | The HTTP interface does not know the slice job (never, or expired, or accepted by another slice service process), or it is another user key's (answered exactly alike, and logged as a refusal). |
 | `slice.not_ready` | fetching | The sliced file or summary of a slice job that has not finished, or `DELETE /slices/<job>/file` on one (HTTP 409). |
 | `slice.file_gone` | fetching | The sliced file of a done slice job is no longer on the disk, or was deleted by `DELETE /slices/<job>/file` once the front server stored it (HTTP 410), for the file and the summary alike. |
-| `slice.bad_request` | fetching | The HTTP interface does not offer that path (404) or that method on it (405), or an upload has no Content-Length (400), or an upload's body ends before its Content-Length (400, "This part did not arrive whole." leading the detail). An upload without a Content-Length has its own sentence (`web.NO_LENGTH_MESSAGE`) leading the detail, a fault of the front server's. |
+| `slice.bad_request` | fetching | The HTTP interface does not offer that path (404) or that method on it (405), or an upload has no Content-Length (400), or an upload's body ends before its Content-Length (400, "This part did not arrive whole." leading the detail); or, since stage 1, `GET /settings-table` with a format other than 1 or 2, a body of `POST /catalog/entries` or `POST /profiles/check` that is not of its form, or `GET /filament-values` without its three fields (400), or a body of `POST /profiles/check` over 512 kB (413). An upload without a Content-Length has its own sentence (`web.NO_LENGTH_MESSAGE`) leading the detail, a fault of the front server's. |
 | `slice.unexpected` | slicing | Anything else: a bug in the slice service; the detail keeps the traceback. |
 
 **Print the rest later.** Built in phase 2, worded as the owner's phase 2 review (items 1
@@ -3455,8 +3968,8 @@ remedies say "later"
 
 **Plain words.** The plan's standing requirement "Words", built in
 the final fixes of phase 2, since the wizard shows every sentence as it is. No sentence or
-remedy names a role ("student", "mentor", "team", but for "the PenguinSlicer team" of the
-service's words), sends the user to a person, calls the slice service "the print server" or
+remedy names a role ("student", "mentor", "team"; the service's words name "PenguinSlicer
+developers"), sends the user to a person other than those, calls the slice service "the print server" or
 by its own name, or quotes a command of the code's: the slice service is "the slicer"
 ([When things go wrong](README.md#when-things-go-wrong)). Where no change to the plate can
 help, the failure is one of the service and the user reads the service's words (see "Two
@@ -3535,9 +4048,14 @@ Then look at:
   it from `settings`, or write it in the new form. A name or a `filament_id` of an Orca
   filament profile means the new Orca ships the profile: delete the own file when Orca's
   values are acceptable (the name is the same, so every saved document keeps working);
-  keeping the own values needs a new name, and a saved group configuration naming the old
-  one then gets the built-in default until its document is edited. Then write the table of
-  filament profile names and the relay's copy again.
+  keeping the own values needs a new name, and the old one is then lost to an Onshape
+  group's configuration that names it (named in `POST /catalog/entries`' `lost`). Then write
+  the table of filament profile names and the relay's copy again.
+- `git diff -- slice/src/penguin_slice/profiles/layers-table.json` and the offered list: rows
+  of the table of layers that changed, and an offered list the new catalog breaks (the build
+  and the start stop naming the entry). Then run `make catalog-calibration` and put each
+  printer type and nozzle that no longer slices into `not_offered`
+  ([The one-off slice per printer type and nozzle](#the-one-off-slice-per-printer-type-and-nozzle)).
 - The upstream check's output. A failing test names the assumption that broke: a command
   line option, a return code or the wording `slicer.py` reads (`ORCA_RETURN_CODES`,
   `EMPTY_LAYER_RE`, `OBJECT_RE`, `OUT_OF_MEMORY_RE`, `ORCA_OUTPUT_REASONS`), a progress
@@ -3599,7 +4117,9 @@ only, and the reviewers read them without running them):
 | `make coverage` | Branch coverage of the package under the fast suite; fails under 100%. |
 | `make test-upstream` | The upstream check: the tests that run the real Orca (`tests_orca/`), one at a time, with each test's time, after `make orca-source`. `make test-orca` is the same. |
 | `make orca-source` | Fetches and verifies the pinned Orca's source into `tools/orca-source/` (see [The table of settings](#the-table-of-settings)). |
-| `make settings-table` | Regenerates `src/penguin_slice/settings/table.json` from that source and the profile catalog. |
+| `make test-orca-locked [TESTS=<path relative to slice/>]` | The real-Orca suite (`tests_orca/`, or the paths named), one test at a time, under the real-Orca lock (`flock` on `/var/tmp/penguin-locks/real-orca.lock`, `ORCA_LOCK`), pytest from `slice/.venv` under `timeout` (`ORCA_RUN_LIMIT_S`, 3600 s) and `prlimit --as` (`ORCA_RUN_AS_BYTES`, 4 GiB), with `MALLOC_ARENA_MAX=2`; it reaches nothing outside the machine and does not run `orca-source`. The way an agent runs the real Orca. Stage 1's whole run, Thu 2026-12-17: 188 passed in 210.80 s. |
+| `make catalog-calibration [OUT=<record>]` | The one-off slice of every printer type and nozzle, under the same lock and limits; never part of a suite (see [The one-off slice per printer type and nozzle](#the-one-off-slice-per-printer-type-and-nozzle)). |
+| `make settings-table` | Regenerates `src/penguin_slice/settings/table.json` from that source and `settings/classification.json`; it reads nothing of the profile catalog. |
 | `make image` | Builds the slice container's image with docker (`IMAGE`, `penguin-slice:local`; `PLATFORM=linux/amd64` for Railway's architecture on another machine). See [The slice container](#the-slice-container). |
 | `make image-check` | Builds the image and runs its checks with docker: it answers, with its version, Orca is confined, the real Orca slices as its own user, it stops on SIGTERM. Not part of the fast suite. Without docker, the same checks run on Railway from `railway ssh` ([The slice container's checks](#the-slice-containers-checks)). |
 | `make previous-release` | Copies the contract's examples of the HTTP interface the front server sends and reads (all but `health.json`) into `tests/fixtures/previous-release/` (see [Two versions side by side at a deploy](#two-versions-side-by-side-at-a-deploy)). |

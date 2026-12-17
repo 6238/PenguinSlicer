@@ -384,16 +384,15 @@ Nothing beyond approving this design: no choice is left here.
 
 ## Differences from the code as built
 
-- Advanced settings has no tabs and no Save as profile. A profile names one set of Orca print
-  settings and one filament profile; no Layers exists, and no table of layers.
-- The table of settings, its classification and the plate configuration cover the Orca print
-  settings only ("Only the process profile's values are ever replaced").
-- The configuration holds no filament changes, no save is checked and the page writes none.
-  The plan's backlog entry keeps its second half once this is built.
-- **G-Flex PETG** is an own filament profile built into the profile catalog at a release,
-  fitting the H2S's 0.4 and 0.6 mm nozzles only. It becomes the built-in default's profile
-  above; the own filament profiles leave in the release after the one that stops serving pages
-  of before.
+- Built in stage 1 of [the plan](../plans/2026-12-17-before-other-groups-plan.md) (Thu
+  2026-12-17), under the screens: profiles with Layers and the table of layers, the filament
+  settings and their classification, the configuration's filament changes, the one check at a
+  save and at the slice, and G-Flex PETG as the built-in default's profile over Generic PETG.
+  What remains: advanced settings has no tabs and no Save as profile, and the page writes no
+  profile. The plan's backlog entry keeps its second half once this is built.
+- **G-Flex PETG's own filament profile** stays in the profile catalog for pages of before,
+  fitting the H2S's 0.4 and 0.6 mm nozzles only; the own filament profiles leave in the
+  release after the one that stops serving pages of before.
 - **From the text before the mockup rounds:** a profile's Orca print settings chosen for each
   printer type, the menu "Automatic: …", the Profiles section with one Save per change, the
   per-flow fields only for the Onshape group's flows, "Set the standard nozzle's in Profiles."

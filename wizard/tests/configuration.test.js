@@ -86,10 +86,10 @@ test('an answer to /api/settings-table the page cannot use is named', () => {
 
 // ---- the configuration's new form (stage 1 of the plan before other Onshape groups)
 
-const NEW = example('to-be-built/wizard-front/configuration-new.json');
-const UNUSABLE = example('to-be-built/wizard-front/configuration-unusable.json');
-const TABLE_2 = example('to-be-built/settings-table-2.json');
-const ENTRIES = example('to-be-built/slice-http/catalog-entries.json');
+const NEW = example('wizard-front/configuration-new.json');
+const UNUSABLE = example('wizard-front/configuration-unusable.json');
+const TABLE_2 = example('settings-table-2.json');
+const ENTRIES = example('slice-http/catalog-entries.json');
 const H2S_06 = { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' };
 
 test('the page slices for the built-in default\'s printer type and nozzle, the H2S with its 0.6 mm High Flow nozzle', () => {

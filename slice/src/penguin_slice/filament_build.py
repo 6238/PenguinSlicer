@@ -1,5 +1,5 @@
 """A slice job's own filament profile: the catalog's filament profile with a plate's checked
-`filament_overrides` written over it (contracts/plate-configuration.md, "To be built": how the
+`filament_overrides` written over it (contracts/plate-configuration.md, "The nozzle's flow and the filament's changes": how the
 slice service builds the filament).
 
 The file is written in the slice job's scratch folder under a name of this module's own

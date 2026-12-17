@@ -141,7 +141,8 @@ def test_a_submission_writes_a_line_with_the_user_key_the_group_and_the_slice_jo
     assert line == {"event": "slice_submitted", "user_key": "dev-user", "group": "dev-group",
                     "slice": job, "plate_id": PLATE["plate_id"],
                     "submission_id": PLATE["submission_id"], "state": "queued",
-                    "repeat": False, "process": PLATE["process"], "filament_overrides": 0,
+                    "repeat": False, "process": PLATE["process"],
+                    "filament_overrides": len(PLATE["filament_overrides"]),
                     # The configuration's ids and names (test_slices_configuration_ids.py):
                     # none sent, as by a page of before.
                     "config_filament_id": None, "filament_name": "name not known",

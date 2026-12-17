@@ -1,5 +1,5 @@
-"""The catalog's pass-throughs (contracts/wizard-front-server.md, "To be built: the
-configuration format 2, its history and the catalog", "The requests to be built"):
+"""The catalog's pass-throughs (contracts/wizard-front-server.md, "The configuration
+format 2, its history and the catalog", "The requests of format 2, the history and the catalog"):
 `GET /api/settings-table?format=2`, `POST /api/catalog/entries`, `GET /api/catalog/offered`
 and `GET /api/filament-values`, each passing the slice service's answer on unchanged, gzip or
 plain, signed in, for no Onshape group or with its check as its row says, and
@@ -14,9 +14,9 @@ import pytest
 
 from front_helpers import DEV_GROUP, Lines, front, sign_in
 from penguin_front.catalog_routes import MAX_ENTRIES_REQUEST_BYTES
-from slice_standin import EXAMPLES, TO_BE_BUILT
+from slice_standin import EXAMPLES
 
-ENTRIES_REQUEST = (TO_BE_BUILT / "slice-http" / "catalog-entries-request.json").read_bytes()
+ENTRIES_REQUEST = (EXAMPLES / "slice-http" / "catalog-entries-request.json").read_bytes()
 #: The page's request: the example without `process_names`, as the page sends it.
 PAGE_ENTRIES = json.dumps({key: value for key, value in json.loads(ENTRIES_REQUEST).items()
                            if key != "process_names"}).encode()
@@ -26,15 +26,15 @@ VALUES = {"alias": "Generic PETG", "printer": "Bambu Lab H2S 0.6 nozzle",
 #: example it answers, the page's body, the page's headers).
 ROUTES = {
     "table": ("GET", "/api/settings-table?format=2", "/settings-table",
-              TO_BE_BUILT / "settings-table-2.json", None, {}),
+              EXAMPLES / "settings-table-2.json", None, {}),
     "entries": ("POST", "/api/catalog/entries", "/catalog/entries",
-                TO_BE_BUILT / "slice-http" / "catalog-entries.json", PAGE_ENTRIES,
+                EXAMPLES / "slice-http" / "catalog-entries.json", PAGE_ENTRIES,
                 {"Content-Type": "application/json"}),
     "offered": ("GET", "/api/catalog/offered", "/catalog/offered",
-                TO_BE_BUILT / "slice-http" / "catalog-offered.json", None, {}),
+                EXAMPLES / "slice-http" / "catalog-offered.json", None, {}),
     "values": ("GET", "/api/filament-values?alias=Generic+PETG&printer=Bambu+Lab+H2S+0.6+nozzle"
                "&nozzle_flow=high_flow", "/filament-values",
-               TO_BE_BUILT / "slice-http" / "filament-values.json", None, DEV_GROUP),
+               EXAMPLES / "slice-http" / "filament-values.json", None, DEV_GROUP),
 }
 
 
@@ -131,7 +131,7 @@ def test_a_slice_service_of_before_has_its_refusal_passed_with_its_status(client
 def test_the_tables_format_is_passed_on_as_the_page_asked(client, standin, path, query):
     answer = client.get(path)
     assert answer.status_code == 200
-    expected = (TO_BE_BUILT / "settings-table-2.json") if query == "format=2" \
+    expected = (EXAMPLES / "settings-table-2.json") if query == "format=2" \
         else (EXAMPLES / "settings-table.json")
     assert answer.data == expected.read_bytes()
     assert asked(standin, "table")[0].query == query
@@ -254,7 +254,7 @@ def test_an_unknown_filament_is_the_slice_services_report_passed_with_its_status
                         headers=DEV_GROUP)
     assert answer.status_code == 404
     assert answer.get_json() == json.loads(
-        (TO_BE_BUILT / "slice-http" / "unknown-filament.json").read_bytes())
+        (EXAMPLES / "slice-http" / "unknown-filament.json").read_bytes())
     assert asked(standin, "values")[0].query.startswith("alias=Northwind")
 
 

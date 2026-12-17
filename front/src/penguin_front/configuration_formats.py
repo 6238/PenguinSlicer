@@ -1,7 +1,7 @@
 """The configuration's format 2, an Onshape group's differences from the built-in default: its
 rules, and format 1 turned into differences (docs/specs/2026-12-15-editing-a-groups-
 configuration-design-details.md, "An Onshape group's differences, format 2"; contracts/
-configuration.md, "To be built: format 2, an Onshape group's differences").
+configuration.md, "Format 2, an Onshape group's differences").
 
 **The rules** (`parse_differences`). Rules 1 to 4 and 6 hold as for format 1, rule 3 over the
 fields of format 2 (a field missing; a field not listed is rule 11's); rule 5 is format 1's
@@ -475,7 +475,7 @@ def default_problem(document):
 # Format 1 turned into differences.
 
 #: The bounds of `POST /catalog/entries`' `process_names` (contracts/slice-http-interface.md,
-#: "To be built"): a name past them is never sent and reads as lost.
+#: "The wider catalog and profiles"): a name past them is never sent and reads as lost.
 MAX_PROCESS_NAMES = 100
 MAX_PROCESS_NAME_CHARS = 120
 #: Own filament profiles the slice service writes itself, each with the built-in default's

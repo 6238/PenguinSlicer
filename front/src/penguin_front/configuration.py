@@ -1,7 +1,7 @@
 """An Onshape group's configuration: `GET` and `PUT /api/configuration`,
 `POST /api/configuration/file-preview` and `POST /api/profiles/check` (README-details.md, "The
 configuration"; contracts/configuration.md; contracts/wizard-front-server.md, "The
-configuration" and "To be built: the configuration format 2, its history and the catalog").
+configuration" and "The configuration format 2, its history and the catalog").
 
 **Two forms in the state bucket.**
 

@@ -1,6 +1,6 @@
 """Format 1 turned into differences (docs/specs/2026-12-15-editing-a-groups-configuration-
-design-details.md, "Format 1 turned into differences"; contracts/configuration.md, "To be
-built: format 2"; the plan's decision 6: the conversion asks the slice service).
+design-details.md, "Format 1 turned into differences"; contracts/configuration.md, "Format
+2, an Onshape group's differences"; the plan's decision 6: the conversion asks the slice service).
 
 The pure conversion (`differences_of`) is tested on answers built here from the contract's
 examples; the read that runs it (`GET /api/configuration?shape=new`) against the stand-in for
@@ -20,11 +20,10 @@ from penguin_front.configuration_formats import (catalog_request, derived_id,
 from penguin_front.configuration_merge import DEFAULT_2, merged
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
-TO_BE_BUILT = EXAMPLES / "to-be-built"
 DEFAULT_1 = json.loads((EXAMPLES / "configuration-default.json").read_text())
 HAND_WRITTEN = json.loads((EXAMPLES / "configuration-hand-written.json").read_text())
-TABLE = json.loads((TO_BE_BUILT / "settings-table-2.json").read_text())
-ENTRIES = json.loads((TO_BE_BUILT / "slice-http" / "catalog-entries.json").read_text())
+TABLE = json.loads((EXAMPLES / "settings-table-2.json").read_text())
+ENTRIES = json.loads((EXAMPLES / "slice-http" / "catalog-entries.json").read_text())
 GROUP = {"X-PenguinSlicer-Group": "dev-group"}
 H2S_06 = "Bambu Lab H2S 0.6 nozzle"
 THIN, MEDIUM, THICK = (f"0.18mm Balanced Quality @BBL H2S 0.6 nozzle",

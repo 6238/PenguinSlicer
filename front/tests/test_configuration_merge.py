@@ -1,7 +1,7 @@
 """The merge of the built-in default with an Onshape group's differences
 (docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md, "An Onshape group's
-differences, format 2", "Merging" and "Names in one place"; contracts/configuration.md, "To
-be built: format 2"). Pure functions: each test builds its default and differences."""
+differences, format 2", "Merging" and "Names in one place"; contracts/configuration.md, "Format
+2, an Onshape group's differences"). Pure functions: each test builds its default and differences."""
 
 import copy
 import json
@@ -12,9 +12,9 @@ import pytest
 from penguin_front import configuration_merge
 from penguin_front.configuration_merge import DEFAULT_2, merged
 
-TO_BE_BUILT = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "to-be-built"
-DIFFERENCES = json.loads((TO_BE_BUILT / "configuration-differences.json").read_text())
-NEW = json.loads((TO_BE_BUILT / "wizard-front" / "configuration-new.json").read_text())
+EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
+DIFFERENCES = json.loads((EXAMPLES / "configuration-differences.json").read_text())
+NEW = json.loads((EXAMPLES / "wizard-front" / "configuration-new.json").read_text())
 
 
 def profile(id, name, layers="medium", **extra):

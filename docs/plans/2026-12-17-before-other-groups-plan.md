@@ -41,6 +41,14 @@ Kept current by the orchestrator at each stage's end. Nothing has shipped yet.
   Onshape's panel during the build, though you asked for that, since no agent reaches real
   Onshape; a line
   records its first real use (decision 8).
+- **What stage 1 changes that you can see.** A new plate still starts on PETG · Structural.
+  Filaments are listed by name. G-Flex PETG now slices as Generic PETG with G-Flex's 29
+  changes: same G-code, but the sliced file's summary and the sends report read "Generic
+  PETG" where they read "Polymaker G-Flex PETG"; its filament id is unchanged, so sends are
+  unaffected. Every built-in default profile is refused by Orca on the H2S's 0.8 mm nozzle
+  (supports on), which no page can choose before stage 2; there a user would see the slice
+  refused at the Preview step ("The slicer cannot use these print settings together on this
+  printer."). [The backlog entry](penguin-slicer-plan.md#profiles-for-the-real-printer).
 - **Shipped:** stage 1 (under the screens): not yet. Stage 2 (several printers, other models):
   not yet. Stage 3 (filaments, profiles, History): not yet.
 - **What you must do after stage 2:** get your printer back, as the section "After the update:

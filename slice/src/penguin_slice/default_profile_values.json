@@ -1,5 +1,5 @@
 {
-    "about": "The slice service's own copy of the values the built-in default's profiles hold for filament settings the page does not offer (names outside the table's filament_settings), each name with every value a profile of the built-in default gives it. A plate's or a profile's filament_overrides may name such a setting only with one of these values (profile_check.py), so no typed text reaches Orca. Copied from contracts/examples/to-be-built/configuration-default-2.json, the built-in default in format 2, and held equal to it by tests/test_default_profile_values.py; change the two together.",
+    "about": "The slice service's own copy of the values the built-in default's profiles hold for filament settings the page does not offer (names outside the table's filament_settings), each name with every value a profile of the built-in default gives it. A plate's or a profile's filament_overrides may name such a setting only with one of these values (profile_check.py), so no typed text reaches Orca. Copied from contracts/examples/configuration-default-2.json, the built-in default in format 2, and held equal to it by tests/test_default_profile_values.py; change the two together.",
     "default_version": "2026-12-14.1",
     "values": {
         "counter_coef_2": ["0.0058"],

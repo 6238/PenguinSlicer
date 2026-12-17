@@ -99,8 +99,8 @@ test('a profile the configuration read again no longer has clears the changes, w
 
 // The configuration's new form, worked out for the printer type and nozzle (configuration.js):
 // each filament and profile has an id, which the plate keeps beside the names.
-const RESOLVED = resolveConfiguration(example('to-be-built/wizard-front/configuration-new.json'),
-  example('to-be-built/slice-http/catalog-entries.json'), DEFAULT_TARGET);
+const RESOLVED = resolveConfiguration(example('wizard-front/configuration-new.json'),
+  example('slice-http/catalog-entries.json'), DEFAULT_TARGET);
 
 test('picking a filament or a profile keeps the configuration\'s ids beside the names, in the store and the stored plate', async () => {
   const page = await openPage(undefined, { configuration: RESOLVED });

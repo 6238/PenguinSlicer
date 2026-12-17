@@ -333,20 +333,15 @@ type and nozzle (57 on 2.4.2), with its record.
 
 ## Differences from the code as built
 
-- The catalog build takes the H2S's four printer profiles forced to High Flow, skips filaments
-  with no High Flow form and writes a file per profile; it gains every single-nozzle model's
-  printer profiles, with each flow, the grouped files, the table of layers, the one-off
-  slice and the offered list. The own filament profile of G-Flex PETG is not offered from the
-  first release, is counted nowhere, and leaves the catalog as the
+- Built in stage 1 of [the plan](../plans/2026-12-17-before-other-groups-plan.md) (Thu
+  2026-12-17): the catalog of every single-nozzle model with each flow, the grouped files,
+  the table of layers, the one-off slice, the offered list, the process values worked out at
+  start, the flow in the plate configuration and the model in the summary, printer
+  delivery's 0.2 mm rule, and the guides, details and contracts. The own filament profile of
+  G-Flex PETG is kept for pages of before and leaves the catalog as the
   [Onshape group profiles design](2026-12-15-group-profiles-design.md#differences-from-the-code-as-built)
-  says.
-- The table of settings stores the values of every set of Orca print settings and reaches the page
-  whole; the slice service works them out, and the page reads its Onshape group's part.
-- A plate configuration gains the flow, the fit check the flow, and the sliced file's summary
-  the model. Printer delivery stops comparing the flow for 0.2 mm.
-- Nothing compares a configuration with the catalog; the page marks lost catalog entries.
-- The guides, details, contracts and backlog entries that say the catalog is the H2S only
-  change with it; the details list each.
+  says. What remains: the page slices only for the H2S's 0.6 mm High Flow nozzle, has no
+  printer or nozzle to choose, and does not mark lost catalog entries.
 - **From the text before the mockup rounds:** a printer selecting what it is sliced for from
   the nozzle it reports; a profile's Orca print settings chosen for each printer type and the rule
   that filled them, with its grey fallback line; the list of Orca print settings this design

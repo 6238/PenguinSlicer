@@ -1,6 +1,6 @@
 """An Onshape group's configuration history (docs/specs/2026-12-15-editing-a-groups-
-configuration-design-details.md, "The history"; contracts/wizard-front-server.md, "To be built:
-the configuration format 2, its history and the catalog", "The history"): the heads, documents
+configuration-design-details.md, "The history"; contracts/wizard-front-server.md, "The
+configuration format 2, its history and the catalog", "The history"): the heads, documents
 and unusable copies under `config-history/<group>/`, retention of 100, the line
 `configuration_history_failed`, the lines between two merged configurations, PenguinSlicer's
 entries shown only where they reached the Onshape group, the printer entries' writer, and the
@@ -25,7 +25,7 @@ from penguin_front import history_routes
 from penguin_front.buckets import BucketUnavailable, FolderBucket
 
 ROOT = Path(__file__).resolve().parents[2]
-TO_BE_BUILT = ROOT / "contracts" / "examples" / "to-be-built"
+EXAMPLES = ROOT / "contracts" / "examples"
 DEFAULT = json.loads(Path(penguin_front.__file__).with_name("default_configuration_2.json")
                      .read_text())
 GROUP = "dev-group"
@@ -332,7 +332,7 @@ def test_the_examples_lines_in_the_examples_order():
                                "nozzle_flow": "standard"}])
     petg = next(f for f in new["filaments"] if f["id"] == "dpetg")
     petg["profiles"] = [p for p in petg["profiles"] if p["id"] != "dpetgdraft"]
-    example = json.loads((TO_BE_BUILT / "wizard-front" / "configuration-history.json")
+    example = json.loads((EXAMPLES / "wizard-front" / "configuration-history.json")
                          .read_text())
     assert history.lines_between(old, new) == example["entries"][2]["lines"]
 
@@ -549,7 +549,7 @@ def test_the_history_newest_first_with_the_built_in_defaults_entry(client, state
         (SAVE, "save", True, {"name": "Development User"}),
         ("default2026121400001", "default", False, {"name": "PenguinSlicer"}),
         (first, "printers", False, {"name": "Development User"})]
-    example = json.loads((TO_BE_BUILT / "wizard-front" / "configuration-history.json")
+    example = json.loads((EXAMPLES / "wizard-front" / "configuration-history.json")
                          .read_text())
     assert [set(e) for e in entries[:4]] == [set(e) for e in example["entries"]]
     assert entries[1]["lines"] == example["entries"][1]["lines"]
@@ -593,7 +593,7 @@ def test_an_entry_with_no_document_is_404_configuration_save_unknown(client, sta
     for entry in (PRINTER_ENTRY, "y5c8n1r4t7w2k6p9q3xm", "default2026121400001"):
         answer = get(client, f"/{entry}")
         assert answer.status_code == 404
-        example = json.loads((TO_BE_BUILT / "wizard-front" / "configuration-save-unknown.json")
+        example = json.loads((EXAMPLES / "wizard-front" / "configuration-save-unknown.json")
                              .read_text())
         assert answer.get_json() == {
             **example,
@@ -732,7 +732,7 @@ def test_a_saves_file_holds_its_differences_as_saved(client, state, log, clock):
                     "group_name": "Development Group", "entry": SAVE,
                     "at": "2026-12-15T23:32:04Z", "by": {"name": "Development User"},
                     "default_version": "2026-12-14.1", "differences": DIFFERENCES}
-    example = json.loads((TO_BE_BUILT / "configuration-file.json").read_text())
+    example = json.loads((EXAMPLES / "configuration-file.json").read_text())
     assert set(body) == set(example) == FILE_FIELDS
 
 

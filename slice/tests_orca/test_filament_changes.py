@@ -22,7 +22,7 @@ from penguin_slice.print_config import load_catalog, plate_needs, write_process_
 from penguin_slice.slicer import SAMPLE_STL, SliceError, SliceProfiles, slice_plate
 from test_orca import gcode_settings, one_instance_plate
 
-DEFAULT_2 = json.loads((CONTRACTS / "examples" / "to-be-built" / "configuration-default-2.json").read_text())
+DEFAULT_2 = json.loads((CONTRACTS / "examples" /"configuration-default-2.json").read_text())
 H2S_06, PETG, PETG_SET = "Bambu Lab H2S 0.6 nozzle", "Generic PETG @BBL H2S", "0.24mm Balanced Quality @BBL H2S 0.6 nozzle"
 G_FLEX_OWN = "Polymaker G-Flex PETG @BBL H2S"
 LATER_TEMPERATURE = re.compile(r"^M104 S(\d+)", re.MULTILINE)

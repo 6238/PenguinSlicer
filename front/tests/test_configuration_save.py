@@ -16,11 +16,11 @@ from front_helpers import Lines, front, shut, sign_in
 from penguin_front import configuration, configuration_history
 from penguin_front.configuration_merge import DEFAULT_2
 
-TO_BE_BUILT = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "to-be-built"
-SAVE_REQUEST = json.loads((TO_BE_BUILT / "wizard-front" / "configuration-save-request.json")
+EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
+SAVE_REQUEST = json.loads((EXAMPLES / "wizard-front" / "configuration-save-request.json")
                           .read_text())
-SAVED = json.loads((TO_BE_BUILT / "wizard-front" / "configuration-saved.json").read_text())
-REPEATED = json.loads((TO_BE_BUILT / "wizard-front" / "configuration-save-repeated.json")
+SAVED = json.loads((EXAMPLES / "wizard-front" / "configuration-saved.json").read_text())
+REPEATED = json.loads((EXAMPLES / "wizard-front" / "configuration-save-repeated.json")
                       .read_text())
 GROUP = {"X-PenguinSlicer-Group": "dev-group"}
 STORED = Path("state") / "config-2" / "dev-group.json"

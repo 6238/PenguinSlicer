@@ -1,5 +1,5 @@
-"""The configuration history's routes (contracts/wizard-front-server.md, "To be built: the
-configuration format 2, its history and the catalog", "The history"):
+"""The configuration history's routes (contracts/wizard-front-server.md, "The configuration
+format 2, its history and the catalog", "The history"):
 `GET /api/configuration/history`, `GET /api/configuration/history/<entry>` and
 `GET /api/configuration/history/<entry>/file`, registered through `app.py`'s one tuple of
 routes modules. Each is signed in, checks the Onshape group, and is safe to repeat.
@@ -25,7 +25,7 @@ from .errors import FrontError
 from .identity import acts_for_group, current_group, signed_in
 from .records import UnreadableRecord, read_record
 
-#: The built-in default, format 2 (contracts/configuration.md, "To be built"), whose
+#: The built-in default, format 2 (contracts/configuration.md, "Format 2"), whose
 #: `changes` give PenguinSlicer's entries.
 DEFAULT_BYTES = Path(__file__).with_name("default_configuration_2.json").read_bytes()
 #: The characters an Onshape group's id keeps in the file's name; any other is a `-`.

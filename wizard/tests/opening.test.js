@@ -23,7 +23,7 @@ import {
 import { FakeLocks, FakeRecords, FakeTab } from './fakes/storage.js';
 
 const ME = example('wizard-front/me.json');
-const NEW = example('to-be-built/wizard-front/configuration-new.json');
+const NEW = example('wizard-front/configuration-new.json');
 const FIRST_GROUP = ME.groups[0].id;
 const GROUP_NAME = ME.groups[0].name;
 const TABLE_2 = settingsTable2();

@@ -5,7 +5,10 @@ against it, which wait for a second release: it serves the real wizard on one ma
 beside the slice service, and the joined suite drives the two together in a browser. Its
 half of phase 5 is built too: it runs printer delivery's relay in its own process, joined
 on one machine with the real connector, a simulated printer and the wizard in a browser, and
-never yet at a real printer. Every other sentence of this guide describes the design, and the section
+never yet at a real printer. The first stage of the work before other Onshape groups use
+PenguinSlicer is built too: the configuration as an Onshape group's differences from the
+built-in default, its history, and the catalog passed to the page. Every other sentence of
+this guide describes the design, and the section
 [What is built in which phase](#what-is-built-in-which-phase) says which phase of
 [the plan](../docs/plans/penguin-slicer-plan.md) builds each piece of it and what is built.
 This
@@ -973,73 +976,170 @@ What follows for a user and for privacy:
 
 ### What it holds
 
-A group's **configuration** is the settings everyone in the group shares. It is one
-document for each group, kept in the state bucket, and it holds:
+An Onshape group's **configuration** is the settings everyone in the Onshape group shares.
+Every Onshape group starts from the **built-in default**, which PenguinSlicer ships and
+changes from release to release, and what the Onshape group keeps is only its
+**differences** from it: what it added, removed or changed. The front server puts the two
+together each time a page reads the configuration, so a filament or a profile PenguinSlicer
+adds or improves reaches every Onshape group that did not change it, and an Onshape group's
+own changes stay its own. The configuration holds:
 
-- **The group's filaments.** Each has a **colour**, shown where the user chooses a
-  filament so that two filaments of one material (a red PLA and a green PLA) can be
-  told apart. That colour is never used in the layer preview, which draws every plate
-  in the same four fixed colours.
-- **The profiles the wizard offers for each filament.** Each filament has its own list,
-  not one list for all. A profile is what a user picks on the Settings step, and the
-  configuration holds for it **the three Orca profile names that go into a plate
-  configuration** (Orca's printer profile, its filament profile and its process
-  profile), any settings that replace Orca's own, and **the group's own name and
-  purpose** for it. The Settings step offers profiles by the group's names (such as
-  "Structural") and shows the purpose as a tooltip, because Orca's names are not names a
-  group would choose and say nothing of what a profile is for. The plate's size and
-  height, for the Layout step and for slicing, come from the printer profile named.
-  Which physical printer is the group's is recorded elsewhere, by pairing. Nothing
-  checks that the two agree, so a group that names the wrong printer profile sees a
-  plate of the wrong size.
+- **The filaments.** Each has a name and the **catalog filament** it prints with (the
+  slice service's catalog names every filament it can slice). There is no colour and no
+  order: every list of filaments is sorted by name, capital and small letters treated
+  alike.
+- **The profiles of each filament.** A profile is what a user picks on the Settings step:
+  a name and a purpose of the Onshape group's own (such as "Structural", with a purpose
+  shown as a tooltip), its **Layers**, Thin, Medium or Thick, and the settings it changes
+  from Orca's own, for printing and for the filament. A profile names no printer type, no
+  nozzle and no set of Orca print settings: the Layers word, the printer type and the
+  nozzle choose those, so one profile works on every printer.
+- **The printer types for download,** for an Onshape group that slices for a printer it has
+  not paired, at most one for each printer type.
 - **The units of uploaded files:** whether a part uploaded as a file, which carries no
   units, is read in inches or millimetres.
+- **Who saved last, and when,** written by the front server.
 - **No secret.** No token, key or pairing code is ever in it.
 
-Its exact fields are in [the configuration's contract](../contracts/configuration.md),
-with an example that explains every field.
+Each filament and profile carries an identifier that never changes, so a rename keeps it,
+the comparison of two saves follows it, and PenguinSlicer's own items can never be confused
+with an Onshape group's. Its exact fields are in
+[the configuration's contract](../contracts/configuration.md#format-2-an-onshape-groups-differences),
+with examples.
 
-### Reading it and writing it
+### Reading it
 
-The front server gives a group's configuration whenever the wizard asks, always for the
-current group: when a page opens, and so after every sign-in, and when the user presses
-the reload glyph in the wizard's header.
+The front server gives an Onshape group's configuration whenever the wizard asks, always
+for the current Onshape group: when a page opens, and so after every sign-in, and when the
+user presses the reload glyph in the wizard's header. With it come the differences as
+stored, the built-in default's version (so the page knows the configuration changed even
+when the Onshape group saved nothing), the Onshape group's name and a marker of the saved
+version.
 
-**The front server never gives the wizard a configuration it cannot use.** A group with
-no saved document gets the **built-in default**, which names the profiles of the Bambu
-Lab H2S, the Popcorn Penguins' printer, so a new group can slice without setting
-anything up. For PETG it offers four profiles, one for each kind of part a robot is made
-of: load-bearing parts such as bearing blocks, pulleys and gears, camera and electronics
-mounts, and a quick draft to check a shape with the least filament; for PLA it offers one
-everyday profile; and for Polymaker's G-Flex PETG, a tough PETG that bends, it offers one
-profile with the settings of PETG's load-bearing one, whose description says that
-Polymaker advises a standard nozzle for the strongest layers. PETG stays first, so a plate
-sliced with no choice made is unchanged. Every profile in it slices with supports on, and it reads uploaded
-files in millimetres, the units most STL files are written in
+**The front server never gives the wizard a configuration it cannot use.** An Onshape group
+with no differences gets the built-in default alone, which names the profiles of the Bambu
+Lab H2S with its 0.6 mm High Flow nozzle, the Popcorn Penguins' printer, so a new Onshape
+group can slice without setting anything up. For PETG it offers four profiles, one for each
+kind of part a robot is made of: load-bearing parts such as bearing blocks, pulleys and
+gears, camera and electronics mounts, and a quick draft to check a shape with the least
+filament; for PLA it offers one everyday profile; and for Polymaker's G-Flex PETG, a tough
+PETG that bends, it offers one profile with the settings of PETG's load-bearing one, printed
+with the catalog filament Generic PETG and G-Flex's own filament changes, whose description
+says that Polymaker advises a standard nozzle for the strongest layers. A new plate starts
+on PETG's load-bearing profile. Every profile in it slices with supports on, and it reads
+uploaded files in millimetres, the units most STL files are written in
 ([the research behind the PETG profiles](../docs/research/2026-12-05-print-profiles-for-robot-parts.md)).
-A group whose saved document is invalid (damaged, or of a format the front
-server does not know) gets the built-in default in its place as well. The saved file is
-left untouched, so a hand-written document is never lost to a typing mistake, and the
-front server writes an error to the log naming the group and what is wrong.
+An Onshape group whose stored differences break a rule (damaged, edited by hand, or of a
+format the front server does not know) gets the built-in default in their place, with a
+plain sentence saying why they could not be used. The stored file is left untouched, so a
+hand-written document is never lost to a typing mistake, and the front server writes an
+error to the log naming the Onshape group and what is wrong.
 
-With every configuration the front server gives the name of the configuration in use:
-the group's name, or that it is the default. The wizard's header shows that name, which
-is how someone who wrote a document by hand sees that it was not taken
-([the wizard's guide](../wizard/README.md#the-current-group)). The wizard has no screen
-for an invalid configuration and needs none.
+**Pages loaded before a deploy** read the configuration in its old form, one whole document
+per Onshape group. The front server keeps answering them exactly as before, from the old
+document, which it never writes again; a page states which form it reads, so the front
+server keeps no table of versions.
 
-**Writing.** The document is read whole and written whole. With no finer grain than
-that, two users editing at once could each save over the other without knowing. So a
-write is conditional: the front server remembers which version of the document an edit
-started from, and the state bucket accepts the write only if the document is still that
-version. The first of two simultaneous edits is saved. The second user is told that the
-configuration was changed by someone else and to reload; their edit is not saved and
-nothing is merged. That costs the second user their edit, which is acceptable for a
-document a small group changes rarely, and it needs nothing but the conditional write
-the object store already offers.
+### The move to the new form
 
-Every edit writes a log line with the user's name and what changed. An edit replaces
-the document, and nothing else ever deletes it.
+An Onshape group may hold its configuration in the old form, one whole document, which only
+the owner can place, by hand. The first time a page of now reads the configuration of an
+Onshape group that has such a document, the front server turns it into differences once and
+stores them beside it, written only if nothing is stored there yet, so two front servers at a
+deploy never both write it. To do so it asks the slice service for the catalog's printers and
+for the settings each of the document's Orca print settings holds, and works out the nearest
+Layers word for each profile, keeping every value that differs as a change of the profile's
+own, so every profile slices as it did. Filaments and profiles equal to the built-in
+default of the old form are no differences, so they follow the built-in default from then on. G-Flex PETG,
+which had a filament profile of its own, becomes the built-in default's G-Flex PETG whatever
+its name was. While the slice service cannot be reached nothing is written, and the page
+tries again by itself. The conversion writes no log line of its own: the stored differences
+are its record.
+
+Every profile of the built-in default was converted this way and sliced with the real Orca
+before and after: the G-code is the same but for the lines that name the profiles. One thing
+the owner sees changed: a G-Flex PETG plate's filament profile now reads "Generic PETG" where
+it read "Polymaker G-Flex PETG". The filament id the printer matches a spool by is the same,
+so sends are unaffected. Whether the owner's own Onshape group has an old document at all is
+not yet known; until production shows it, the first real conversion is believed, not seen.
+
+**Rolling back.** The old document is never written by this release or any later one, and
+the new one is stored apart, so going back to the release before costs nothing: the old
+front server reads the old document, untouched. A wrong conversion is put right by shipping
+the corrected conversion and then deleting the converted differences of the Onshape groups it
+touched, so the next read converts again from the old document. Before an Onshape group's
+first save that loses nothing; once pages can save, it loses the saves made since the
+conversion.
+
+### Saving it
+
+The page sends the Onshape group's differences with the one change the user made, the
+version it read, and an identifier it made once for that press of Save. The front server
+checks them against the configuration's rules, writes who saved and when, and writes them
+only if the stored version is still the one the page read. The first of two simultaneous
+saves is kept; the second user is told that another user saved first, and the page shows
+what changed. A save sent again after a dropped connection is recognised by its identifier
+and answered as done, whether or not another user saved in between, so it never counts
+twice.
+
+Before a save that adds or changes the settings of a profile, the front server asks the
+slice service to check them, without any printer: only names, forms and the bounds of the
+list of settings, never a printer's or a nozzle's limit, which the Settings step checks where
+the printer and nozzle are known. A save that only renames, removes or changes the Layers
+needs no check, so adding a filament works while the slice service is down. Every refusal a
+screen could cause is prevented on the screen, so a refusal that still reaches a save is a
+failure of the service. Putting back an earlier save is never checked again and never held
+to the limits, since it restores what was once accepted.
+
+**Limits:** 20 filaments, 20 profiles of one filament, 10 printer types for download, 256 kB
+for the stored differences, and 20 saves a minute by one user.
+
+**Putting back a file.** A configuration downloaded from the history can be put back from a
+file, of this Onshape group or another's. The page first asks the front server what the
+file holds: it checks the file by the same rules, limits and check as a save, writes
+nothing, and answers the names of its filaments and its count of profiles, from which the
+page asks the user to confirm. A file that breaks a rule, or holds a value PenguinSlicer
+does not accept, is refused with a sentence naming the file. The file's name and contents
+never reach the log.
+
+**The Settings step's check.** For a plate, the page asks the front server to check the
+chosen profile with the plate's own changes on the plate's printer type and nozzle. The front
+server takes the profile from the configuration it holds, never from the page, and passes the
+slice service's answer back.
+
+Every save writes a log line with the user's name and what changed, line by line.
+
+### The configuration's history
+
+Every save is an **entry** of the Onshape group's history, and so, once several printers are
+built, is each change of its printers. An entry keeps who saved and when, the lines saying what
+changed ("Changed the layers of Structural of PETG to Thin."), and, for a save, the
+differences as saved, so any earlier save can be put back or downloaded. The front server
+keeps the newest 100 entries of each Onshape group, at most 50 lines each, a few kilobytes as
+a rule and about 27 MB for an Onshape group at the very worst. An entry is written after the
+save itself: if writing it fails, the save still stands, and the failure is an error in the
+log; sending the save again writes the missing entry.
+
+**PenguinSlicer's own entries** say what PenguinSlicer changed in the built-in default. They
+are worked out at each reading from the built-in default's own record of its changes, and an
+Onshape group sees one only where the change reached it: an added profile it has, a removed
+one it no longer has, a changed one whose field the Onshape group did not change itself, and
+only changes made after its first save.
+
+**Download** gives any entry's configuration as a file named for the Onshape group and the
+entry's date, holding the differences and where they came from, and nothing of the printers.
+
+### Copying a profile into the built-in default
+
+When an Onshape group makes a profile worth shipping to everyone, PenguinSlicer developers
+copy it into the built-in default with one command: it reads the profile from that Onshape
+group's configuration, gives it a new identifier of the built-in default's, places it under
+the built-in default's filament of the same name, or as a new filament, and records the
+change, naming no Onshape group and no person. It refuses, writing nothing, when the
+built-in default already has a profile or a filament of that name, or when the catalog no
+longer offers its filament. Whoever runs it reads the profile's name and purpose first,
+because a user typed them and they will reach every Onshape group. The change then ships
+through a pull request like any other.
 
 ### The list of settings and the profile catalog's names
 
@@ -1048,33 +1148,34 @@ profiles and settings for the Orca version it runs.
 
 - **The list of settings** for the wizard's advanced settings: every setting the slice
   service accepts, with Orca's own label, group and explanation for it, its kind and
-  permitted values, and each profile's own value
-  ([the wizard's guide](../wizard/README.md#advanced-settings)).
-- **The profile catalog's names:** the names of the Orca profiles the slice service can
-  slice with.
+  permitted values, the filament settings beside the print settings, and which settings
+  follow the nozzle ([the wizard's guide](../wizard/README.md#advanced-settings)). Pages of
+  now read its new form, about 196 kB before compression; pages loaded before a deploy still
+  get the old form, which carried the catalog's names and each set of Orca print settings'
+  values.
+- **The catalog:** for a printer type and nozzle, the printer profile, the Orca print
+  settings each Layers word names and their values, and the filament profile of each catalog
+  filament; the list of printer types and catalog filaments PenguinSlicer offers; and a
+  catalog filament's own values on a printer type and nozzle.
 
-The slice service supplies both
+The slice service supplies all of it
 ([its guide](../slice/README.md#where-the-wizard-gets-the-list-of-settings-and-the-profile-catalogs-names)).
-The front server asks it for them and passes them to the wizard on request. It keeps no
-copy from one start to the next, so both always match the slice service that is
-running.
+The front server passes each to the wizard on request, unchanged and compressed when the
+browser accepts it, after checking that the user is signed in (and, for a catalog filament's
+values, that the user is in the Onshape group named). It keeps no copy from one start to the
+next, so all of it always matches the slice service that is running. The catalog's answers
+belong to no Onshape group; an Onshape group named with them is ignored.
 
-The front server does not compare a group's configuration with the catalog's names.
-Whether something should, and what, is open; see
+**Routes kept for pages of before.** The old form of the configuration and of the list of
+settings is kept only for pages loaded before a deploy. Each request for an old form is
+written to the log, and one command counts them per form over any span. The first release
+after a week with no such request retires that form; PenguinSlicer's own check after each
+deploy asks for both old forms, so it moves to the new ones first.
+
+The front server does not compare an Onshape group's configuration with the catalog. A
+filament the catalog has lost is the slice service's to report; whether anything more
+should notice, and what, is open; see
 [A configuration that names a profile the catalog has lost](#a-configuration-that-names-a-profile-the-catalog-has-lost).
-
-### The fixed set, until the edit screens exist
-
-The screens for editing a configuration are a feature of their own, in no phase yet.
-Until they exist every group gets the built-in default, unless the owner writes a
-document by hand for that group and places it in the state bucket through Cloudflare's
-console, following the contract's example. No user can change one. The front server
-must therefore expect documents written by hand, and say clearly in the log what is
-wrong with one.
-
-The conditional write is built in phase 2 all the same, with nothing in the wizard yet
-using it. That proves the bucket's conditional write early, on a folder and then on R2,
-costs little, and lets the edit screens be added without changing the front server.
 
 ## Running the relay, from phase 5
 
@@ -1612,8 +1713,12 @@ size, and who is using it.
 
 - **Who uses it:** each sign-in, with the user key, the user's name and their groups.
 - **What it spends:** each call to Onshape.
-- **What changed:** each edit of a configuration, with the user's name and what
-  changed.
+- **What changed:** each save of a configuration, with the user's name and what
+  changed, line by line, but never a file's name or contents; an entry of the history that
+  could not be written; and each request of a page of before for a form kept for it.
+- **What was sliced:** for each slice, the configuration's filament, profile and Layers it
+  was made with, by their names in the configuration the front server holds, never the
+  page's.
 - **Everything that goes wrong:** every error a user is shown, with its kind, the user,
   the group and the slice job or delivery job it belongs to; every unexpected failure
   inside the front server, with the trace of where it happened, including one no user
@@ -1907,8 +2012,12 @@ behind another and the most that were ahead of one, how many were turned away be
 queue was full, how they ended, and the longest wait before a slice started and the
 longest slice; the users and groups active each day; the slices and prints of each group;
 the busiest hours of the day; each page's story in Onshape's panel; the year's calls to
-Onshape; and the sends to the printer, one line each with its time, the plate's filament
-profile by its short name, the spool PenguinSlicer preselected, the spool sent, whether the
+Onshape; the requests of pages loaded before a deploy for each form kept for them, with how
+many users and which page versions, so a form is retired after a week with none; and the
+sends to the printer, one line each with its time, the configuration's filament and
+profile it was sliced with ("name not known" for a slice of a page of before), the plate's
+filament profile by its short name (for G-Flex PETG, "Generic PETG", the catalog filament it
+prints with), the spool PenguinSlicer preselected, the spool sent, whether the
 user changed it and how the send was answered, then how many sends there were and how many
 were changed, so that how often the preselection is wrong is one command (a slot is named as
 the printer counts it, from 0, which the report says under its heading). A send whose choice
@@ -1981,6 +2090,9 @@ the page keeps retrying is in
 | Pages following a slice job or a print at once | Forty | A user's request finding a free thread | This guide's proposal, within the 100 threads | The same test and log line |
 | Progress streams one user may hold | Four | One user not taking every thread | This guide's proposal | A test with a fifth stream |
 | One part | At most 7.5 MB, which holds a binary STL of the most triangles a part may have, 157,284 | The slice service's checks and memory | The plate configuration's contract | A test at the limit and one byte over it; one real upload |
+| An Onshape group's configuration | At most 20 filaments, 20 profiles of one filament, 10 printer types for download and 256 kB stored | A configuration a person can read, and the front server's memory | The design of editing a configuration | Tests at each limit and one over |
+| Saves of the configuration | 20 a minute by one user | The state bucket and the slice service's check | The same design | A test past the twentieth |
+| The configuration's history | The newest 100 entries of an Onshape group, 50 lines each, about 27 MB at the very worst | The state bucket | The same design | A test past the hundredth |
 | The log folder on one machine | Ninety days, and 5 GB, the oldest files removed first | A disk not filled by the printers' own messages | The ninety days are the design's choice; the 5 GB is proposed | A test that fills a folder past each |
 | One connector's printer messages in a day | 1 GB, counted in memory and so started again at each restart | A printer or a connector gone wrong filling the log | The design of printer delivery after the first prints; the relay's limit | Printer delivery's tests |
 | A sliced file | At most 50 MB; 0.08 to 14.1 MB so far | Every fetch staying inside the 100 MB Cloudflare allows one request | The design's choice; the range is measured on the plates sliced so far | A test with a larger file; the log line that records each stored file's size |
@@ -2198,9 +2310,9 @@ bucket, a crash, a request, anything needing fixing or any part of the service b
 those go to the log, for whoever runs PenguinSlicer. Every failure is of one of two kinds.
 A failure the user can act on says what is wrong and what to change. A failure of the
 service, which nothing the user changes can fix, shows every user the same two sentences:
-"Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer team what you
-were doing when it happened." They give no means of reaching the team, which a user finds
-from the context, and they never offer to try again; the page offers that by its own
+"Something went wrong inside PenguinSlicer." and "Tell PenguinSlicer developers what you
+were doing when it happened." They give no means of reaching PenguinSlicer developers,
+which a user finds from the context, and they never offer to try again; the page offers that by its own
 button only where trying again can help. What went wrong is in the log, so that support
 can tell each failure from any other from the log alone.
 
@@ -2212,10 +2324,13 @@ These are the front server's own.
 | Onshape refused the sign-in, the user refused Onshape's request, or the returned value was not the one sent | In place of the step: that PenguinSlicer could not sign them in with Onshape, what is specific, and that their work is kept in the browser, with the button Sign in with Onshape | Try again |
 | Onshape did not answer during a sign-in | The same, saying that Onshape did not answer | Try again |
 | The browser is Safari | A plain page saying that PenguinSlicer needs Chrome | Open it in Chrome |
-| The request names no group, or one the user is not in even after their groups were read again | That they are not in that group. The page then takes the first of the user's groups by itself and says so | Outside Onshape, choose another group in the header |
+| The request names no Onshape group, or one the user is not in even after their groups were read again | "You are not in that Onshape group." and "Choose one of your own Onshape groups and try again." The page then takes the first of the user's Onshape groups by itself and says so | Outside Onshape, choose another Onshape group in the header |
 | A changing request without the wizard's mark | Nothing, in honest use; this is the refusal of another site's attempt | Nothing |
-| Someone else changed the configuration first | That it was changed by someone else | Reload and make the edit again |
-| The group's saved configuration is invalid | No error. The wizard works with the built-in default, and its header names the default | Whoever wrote the document reads what is wrong in the log |
+| Another user saved the configuration first | That another user saved first, and what they changed | Make the change again |
+| The Onshape group's saved configuration cannot be used | No error. The wizard works with the built-in default, with a sentence saying why the saved one could not be used | Whoever wrote the document reads what is wrong there and in the log; the next save replaces it |
+| A file chosen to put back breaks a rule, or holds a value PenguinSlicer does not accept | That the file is not a PenguinSlicer configuration, or holds such a value, so nothing was put back | Choose another file, or put back a save from the History |
+| An earlier save asked for is no longer kept | "That earlier configuration is no longer kept." | Choose a newer save from the History |
+| A save from a screen breaks a rule the screen should have prevented | The service's two sentences | Tell PenguinSlicer developers |
 | The sliced file has expired | That it has expired | Slice the plate again |
 | There is no such sliced file of theirs | That it is not known | Slice the plate again |
 | A sliced file larger than 50 MB reached the front server | That the plate's sliced file would be larger than 50 MB. In practice the slice service ends such a slice first, with its own sentences | Remove some instances, print them later, and slice again: the slice service's words for the same limit |
@@ -2223,7 +2338,7 @@ These are the front server's own.
 | The slice service is stopping for a deploy | The slice shown as waiting, with words that the slicer is restarting | Nothing: the page submits again by itself, for up to 300 seconds |
 | The slice service did not answer | Nothing at first, then that the server is being slow | Nothing: the page retries |
 | The state bucket did not answer | The same | Nothing: the page retries |
-| A request of the wrong form, one the front server does not offer, a sliced file asked for before it is ready, or an unexpected failure inside the front server | The service's two sentences: something went wrong inside PenguinSlicer, and to tell the PenguinSlicer team what they were doing | Tell the PenguinSlicer team; the page tries again by itself where trying again can help |
+| A request of the wrong form, one the front server does not offer, a sliced file asked for before it is ready, or an unexpected failure inside the front server | The service's two sentences: something went wrong inside PenguinSlicer, and to tell PenguinSlicer developers what they were doing | Tell PenguinSlicer developers; the page tries again by itself where trying again can help |
 
 **Cancelling.** A slice cannot be cancelled by hand; a changed plate's new slice job
 replaces that plate's earlier unfinished one, and the slice service stops Orca for it.
@@ -2750,10 +2865,28 @@ the memory of fifty held syncs
 connectors still to be given a new token after the relay's secret key is replaced is built
 ([Secrets](#secrets)).
 
-In no phase: the configuration's edit screens, permissions inside a group, more than
-one printer for a group, the different kind of server for many connections, something
-outside the host that watches the service, and, until the Onshape app is public,
-reading a signed-in user's groups once a day.
+**Before other Onshape groups, stage 1.** Built on Thu 2026-12-17 from
+[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
+and not yet shipped: the configuration as an Onshape group's differences from the built-in
+default, read by pages of now while pages of before keep the old form; the move of an old
+document to the new form, once, with the old document kept untouched; saving, with its
+repeat, its limits and the slice service's check without a printer; the history with
+PenguinSlicer's own entries and Download; putting back a file; the Settings step's check;
+the list of settings' new form and the catalog passed to the page; the count of requests of
+pages of before; the slice's line naming the configuration's filament and profile, and the
+sends report naming them; and the command that copies a profile into the built-in default.
+All of it is tested against a stand-in for the slice service, and the real front server and
+the real slice service were run together on the new list of settings, the new configuration
+and the catalog, slicing G-Flex PETG to the same filament id as before. The pages that save,
+put back and download come with the later stages; until then no page of now can save, so a
+step back to the release before loses nothing. Believed until production shows it: the first
+real conversion, and whether the owner's own Onshape group has an old document at all.
+
+In no phase: permissions inside an Onshape group, the different kind of server for many
+connections, something outside the host that watches the service, and, until the Onshape
+app is public, reading a signed-in user's groups once a day. Several printers for one
+Onshape group and the screens that edit the configuration are stages 2 and 3 of the plan
+before other Onshape groups.
 
 ## What is undecided or unmeasured
 

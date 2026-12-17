@@ -55,7 +55,7 @@ class TestTheFilamentSettings:
     def test_the_settings_that_follow_the_nozzle(self):
         follows = {e["name"] for e in TABLE["settings"] if e.get("follows_nozzle")}
         assert "layer_height" in follows and {n for n in settings_table.load().entries if n.endswith("line_width")} <= follows
-        default = json.loads((CONTRACTS / "examples" / "to-be-built" / "configuration-default-2.json").read_text())
+        default = json.loads((CONTRACTS / "examples" /"configuration-default-2.json").read_text())
         assert not follows & {name for f in default["filaments"] for p in f["profiles"] for name in p["overrides"]}
 
 

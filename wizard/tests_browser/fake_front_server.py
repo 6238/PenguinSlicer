@@ -21,8 +21,8 @@ of them 404 front.no_such_request, so that the phase 2 tests meet the page as a 
 shows it. With it, `set_printer`, `set_mine`, `set_delivery`, `feed_delivery`, `refuse` and
 `restart` drive the printer's answers as the Node fake's methods of those names do.
 
-Stage 1 of the plan before other Onshape groups (the contract's "To be built: the configuration
-format 2, its history and the catalog"), from contracts/examples/ and contracts/examples/to-be-built/,
+Stage 1 of the plan before other Onshape groups (the contract's "The configuration format 2, its
+history and the catalog"), from contracts/examples/,
 as the Node fake answers it: `GET /api/configuration?shape=new` the built-in default merged with no
 differences, named as the Onshape group the request names (with `configuration_unusable=True`, or
 the attribute set later, the unusable example), `GET /api/settings-table?format=2` today's settings
@@ -203,7 +203,7 @@ def built_in_default_answer(name=None):
     """The shape=new answer for an Onshape group with no differences, named `name` (the first of
     me.json's groups when none): the built-in default merged with nothing, its filaments sorted by
     name, no revision. The Node fake's builtInDefaultAnswer."""
-    d = example("to-be-built/configuration-default-2.json")
+    d = example("configuration-default-2.json")
     name = name if name is not None else example("wizard-front/me.json")["groups"][0]["name"]
     return {"configuration": {"format": 2, "upload_units": d["upload_units"], "download_printers": [],
                               "filaments": sorted(d["filaments"], key=_folded_key)},
@@ -218,7 +218,7 @@ def new_answer(configuration, name="6238 (Popcorn Penguins)", revision="r1"):
     profile's alias as its catalog filament, each profile with an id (`df1p1`…) and the Layers
     whose Orca print settings the H2S 0.6 mm nozzle's row names (Medium for any other), its
     overrides and no filament changes. The colour, which the new form does not hold, is dropped."""
-    row = example("to-be-built/slice-http/catalog-entries.json")["layers"]["Bambu Lab H2S 0.6 nozzle"]
+    row = example("slice-http/catalog-entries.json")["layers"]["Bambu Lab H2S 0.6 nozzle"]
     word = {row[w]: w for w in ("thin", "medium", "thick")}
     filaments = []
     for i, f in enumerate(configuration["filaments"], start=1):
@@ -227,7 +227,7 @@ def new_answer(configuration, name="6238 (Popcorn Penguins)", revision="r1"):
             "profiles": [{"id": f"df{i}p{j}", "name": p["name"], "purpose": p.get("purpose", ""),
                           "layers": word.get(p.get("process"), "medium"), "overrides": dict(p.get("overrides", {})),
                           "filament_overrides": {}} for j, p in enumerate(f["profiles"], start=1)]})
-    d = example("to-be-built/configuration-default-2.json")
+    d = example("configuration-default-2.json")
     return {"configuration": {"format": 2, "upload_units": configuration.get("upload_units", "mm"), "download_printers": [],
                               "filaments": sorted(filaments, key=_folded_key)},
             "differences": None, "default_version": d["default_version"], "name": name, "revision": revision,
@@ -238,7 +238,7 @@ def settings_table_2():
     """The table of settings in format 2 the fake answers: today's settings with the format 2
     example's filament settings and catalog. The Node fake's settingsTable2."""
     today = example("settings-table.json")
-    two = example("to-be-built/settings-table-2.json")
+    two = example("settings-table-2.json")
     return {"format": 2, "orca_version": today["orca_version"], "settings": today["settings"],
             "filament_settings": two["filament_settings"], "catalog": two["catalog"]}
 
@@ -247,7 +247,7 @@ def catalog_entries_for(request):
     """The catalog entries' answer to a request ({printers, filaments}) over today's catalog and
     the examples' rows of layers and process values. The Node fake's catalogEntriesFor."""
     today = example("settings-table.json")
-    ex = example("to-be-built/slice-http/catalog-entries.json")
+    ex = example("slice-http/catalog-entries.json")
     known = {f["name"].split(" @")[0]: f for f in today["catalog"]["filaments"]}
     request = request if isinstance(request, dict) else {}
     asked = request.get("filaments") if isinstance(request.get("filaments"), list) else []
@@ -285,7 +285,7 @@ def stage1_answer(method, path, configuration_unusable=False, body=b"", group=No
         if configuration_new is not None:
             return 200, configuration_new
         if configuration_unusable:
-            return 200, example("to-be-built/wizard-front/configuration-unusable.json")
+            return 200, example("wizard-front/configuration-unusable.json")
         named = [g["name"] for g in example("wizard-front/me.json")["groups"] if g["id"] == group]
         return 200, built_in_default_answer(named[0] if named else None)
     if method == "GET" and route == "/api/settings-table" and query.get("format") == ["2"]:
@@ -297,7 +297,7 @@ def stage1_answer(method, path, configuration_unusable=False, body=b"", group=No
             request = None
         return 200, catalog_entries_for(request)
     if method == "GET" and route == "/api/catalog/offered":
-        return 200, example("to-be-built/slice-http/catalog-offered.json")
+        return 200, example("slice-http/catalog-offered.json")
     return None
 
 

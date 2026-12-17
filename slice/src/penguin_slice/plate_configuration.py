@@ -21,13 +21,13 @@ MODEL_FILE = "plate.3mf"
 PROCESS_FILE = "process.json"
 SLICE_DIR = "slice"
 
-# The plate configuration's fields "to be built" (contracts/plate-configuration.md), checked here
-# by their form: `nozzle_flow`, a companion of `printer`, and `filament_overrides`, an object of
-# strings. `nozzle_flow` chooses the printer type and nozzle (print_config.choose_profiles, which
-# the service calls with it); `filament_overrides`, checked against the table's filament settings
+# The plate configuration's fields of "The nozzle's flow and the filament's changes"
+# (contracts/plate-configuration.md), checked here by their form (form_only_problem):
+# `nozzle_flow`, a companion of `printer`, and `filament_overrides`, an object of strings.
+# `nozzle_flow` chooses the printer type and nozzle (print_config.choose_profiles, which the
+# service calls with it); `filament_overrides`, checked against the table's filament settings
 # (profile_check.plate_filament_overrides), are written into the slice job's own filament
 # profile (filament_build) in run_plate_configuration.
-FORM_ONLY_FIELDS = ("nozzle_flow", "filament_overrides")
 NOZZLE_FLOW_WORDS = ("standard", "high_flow")
 
 

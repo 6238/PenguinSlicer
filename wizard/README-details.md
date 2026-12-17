@@ -58,6 +58,16 @@ source of the build in [The project and its tools](#the-project-and-its-tools); 
 with the real front server is unit JOIN's. It met real Onshape on Sun 2026-12-06; what that use
 changed is built against the fakes, as the end of [Phase 4, inside Onshape](#phase-4-inside-onshape)
 says, with [Retrying](#retrying) as built for the one policy.
+Of stage 1 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
+the configuration read is built (Thu 2026-12-17) against the fake front servers and joined with
+the real front server and slice service, as item 24 under
+[Before other Onshape groups, stage 1](#before-other-onshape-groups-stage-1) lists it:
+[The configuration and the table of settings](#the-configuration-and-the-table-of-settings) and
+[The profile's value of a setting](#the-profiles-value-of-a-setting), the header's name and the
+choice kept by id in [The current group](#the-current-group), the Filament menu with no colour in
+[The Settings step](#the-settings-step), the configuration's ids and the filament changes in
+[Submitting a plate](#submitting-a-plate) and [What the browser keeps](#what-the-browser-keeps).
+The page still slices only for the H2S with its 0.6 mm High Flow nozzle.
 The owner's review of phase 2 (Wed 2026-12-02), items 1 to 9 and 27, is built in the Parts step,
 the Settings step and advanced settings as their sections say, each departure from the mockup
 listed under [Departures on the owner's order](#departures-on-the-owners-order); and items 15,
@@ -166,8 +176,9 @@ file leans on:
   own, named in the code by its **plate id** (the plate configuration's `plate_id`). A
   **stored plate** is a plate's record in the browser's storage.
 - A **group** is the users who share one configuration and one printer; the **current
-  group** is the one the user works in now. Advanced settings' collapsible sets of settings
-  are **setting groups**, so that "group" has one meaning.
+  group** is the one the user works in now. Every sentence a user reads says "Onshape group"
+  (`YOUR_GROUP`, "your Onshape group"), never "group" alone. Advanced settings' collapsible
+  sets of settings are **setting groups**, so that "group" has one meaning.
 - The **user key** is the signed-in user's Onshape id, which the front server takes from
   the cookie. The page never names a user in a request.
 - The **part store** is the slice service's cache of uploaded parts, each named by the user
@@ -283,6 +294,9 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `AS_MODELLED_MARGIN` | 0.05 | The part as modelled is kept when its cost is within this share of the best | The second trial |
 | `PILE_GRID_MM`, `PILE_REFINE_MM` | 5, 1 | The pile packer's grid and refinement | The guide |
 | `ARRANGE_CELL_MM`, `ARRANGE_SLACK_MM` | 0.5, 0.05 | Arrange's map of the plate in squares this wide; the room it leaves beyond the spacing | The second trial |
+| `MENU_READ_GAP_MS` | 1,000 | The least time between two reads of the configuration started by the Filament or Profile menu opening (`wizard/src/opening.js`, the parameter `menuGapMs`) | [The editing design's details](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#the-configuration-button-and-the-area) ("at most once a second") |
+| `DEFAULT_TARGET` | `Bambu Lab H2S 0.6 nozzle`, `high_flow` | The one printer type and nozzle the page slices for in stage 1 (`wizard/src/configuration.js`) | The plan before other Onshape groups, decision 3 |
+| `BUILT_IN_START` | `dpetg`, `dpetgstruct` | The ids of the filament and profile a new plate starts on, PETG · Structural, when the configuration offers them and they fit (`wizard/src/configuration.js`) | Stage 1's joins: listing by name must not move the start |
 
 ## The requests the wizard makes
 
@@ -297,8 +311,9 @@ another site.
 | `GET /signin?return=…` | The trip to Onshape; in phase 2 it signs in the development identity at once | [Signing in](#signing-in-and-signing-out) | 2, 3 |
 | `POST /api/signout`, then `GET /signed-out` | Sign out, outside Onshape | [Sign-out](#sign-out) | 3 |
 | `GET /api/me` | The user and their groups | [The current group](#the-current-group) | 2 |
-| `GET /api/configuration` | The current group's configuration, with `source`, `name` and `revision` | [The configuration](#the-configuration-and-the-table-of-settings) | 2 |
-| `GET /api/settings-table` | The table of settings and the profile catalog's names, with each printer's plate | [The configuration](#the-configuration-and-the-table-of-settings) | 2 |
+| `GET /api/configuration?shape=new` | The current group's merged configuration (format 2), with `name`, `revision` and `default_version`; without `shape=new`, the format 1 document a page of before reads | [The configuration](#the-configuration-and-the-table-of-settings) | 2; `shape=new` from stage 1 |
+| `GET /api/settings-table?format=2` | The table of settings and the catalog's printer types and nozzles, each with its usable area; without `format=2`, format 1 with the process values | [The configuration](#the-configuration-and-the-table-of-settings) | 2; `format=2` from stage 1 |
+| `POST /api/catalog/entries` | The catalog's entries for the configuration's catalog filaments on one printer type and nozzle: each filament profile and where it fits, the row of the table of layers, and the Orca print settings' values; acts for no group | [The configuration](#the-configuration-and-the-table-of-settings) | stage 1 |
 | `POST /api/parts?units=…` | One part, checked and kept; answers its record | [Uploading a part](#uploading-a-part) | 2 |
 | `POST /api/slices` | A plate configuration | [Submitting a plate](#submitting-a-plate) | 2 |
 | `GET /api/slices/<slice>` | What became of a slice job; the fallback for its progress | [When a user comes back](#when-a-user-comes-back), [Progress streams](#progress-streams) | 2 |
@@ -316,8 +331,10 @@ another site.
 | `POST /api/printer/connection-change` | A new access code or IP address for the paired printer | [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to) | 5 |
 
 There is no request to cancel a slice job, none to read a user's groups again, and none to
-write the configuration that the wizard uses: `PUT /api/configuration` exists for the
-configuration's edit screens, which are in no phase yet.
+write the configuration that the wizard uses yet: `PUT /api/configuration` in format 2, the
+history routes and the other configuration routes the front server ships in stage 1 are for
+the configuration area, which stages 2 and 3 of that plan build
+([the contract's section](../contracts/wizard-front-server.md#the-configuration-format-2-its-history-and-the-catalog)).
 
 ## The mockup: what is taken over and what is not
 
@@ -414,9 +431,8 @@ an `index.html` that shows each pair side by side, for a person to look at.
 
 The same on every step ([decision 2](../docs/mockups/print-wizard/DECISIONS.md#whole-panel)):
 line one, "PenguinSlicer" and, at its right from phase 5, the printer-status icon; line
-two, "Config: " and the configuration's `name` from `GET /api/configuration` ("Config: 6238
-(Popcorn Penguins)", or "Config: PenguinSlicer default" when its `source` is `"default"`),
-with the reload glyph; then the step tabs. For a user in one group the name is plain text;
+two, "Config: " and the configuration's `name` from `GET /api/configuration?shape=new`, which
+is always the group's ("Config: 6238 (Popcorn Penguins)"), with the reload glyph; then the step tabs. For a user in one group the name is plain text;
 for a user in several groups outside Onshape it is a button that opens the group details
 ([The current group](#the-current-group)).
 
@@ -1296,13 +1312,17 @@ every request that acts for a group
   shown; its first call of a load writes the line `group_chosen` (`company`, `not_in_company`,
   `remembered`, `no_company`). Every request then carries `X-PenguinSlicer-Group` as in a tab.
   No choice is offered, even to a user in several groups.
-- **The configuration is always usable.** The header names `GET /api/configuration`'s `name`;
-  when `source` is `"default"` it says "Config: PenguinSlicer default". The wizard has no
-  screen for a saved configuration that cannot be read: the front server serves the default
-  in its place.
-- **The reload glyph** reads `GET /api/configuration` again. If the chosen filament or profile
-  is gone from it (compared by name, exactly), the first filament or the filament's first
-  profile takes its place and a notification says which.
+- **The configuration is always usable.** The header names `GET /api/configuration?shape=new`'s
+  `name`, which is always the group's, whatever the configuration holds. Stored
+  differences that break a rule are answered with `unusable` and the built-in default alone in
+  their place; in stage 1 the page shows nothing of `unusable` (the configuration area, stage 2,
+  is where it is said). The wizard has no screen for a configuration it cannot use.
+- **The configuration is read again** at every move between steps, when the page becomes
+  visible again, when the Filament or Profile menu opens (at most once every
+  `MENU_READ_GAP_MS`) and from the reload glyph ([The configuration and the table of
+  settings](#the-configuration-and-the-table-of-settings)). If the chosen filament or profile is
+  gone from it (found by the configuration's id first, then by name, exactly), the start of a new
+  plate or the filament's first profile takes its place and a notification says which.
 
 ### A user in several groups, outside Onshape
 
@@ -1313,28 +1333,34 @@ every request that acts for a group
 | Changing the current group with work to lose (parts on the plate, or a slice job) | A confirmation: "Change to FRC 1678? Your parts, layout and settings are cleared." Going ahead clears everything: the parts, the layout, the settings and the slice, and starts a new plate with a new `plate_id` ([What the browser keeps](#what-the-browser-keeps)). With nothing to lose, no confirmation. A plate already sent goes on printing at its own printer; the printer-status icon now shows the new group's printer |
 | A group the user no longer belongs to: a request answered `403` `front.group_not_allowed` | The page takes the first of the user's groups from `GET /api/me`, with an empty plate as after any change of group, and says so in a notification: the front server's sentence ("You are no longer in 6238 (Popcorn Penguins).") then the wizard's own, "PenguinSlicer now uses FRC 1678's configuration and printer." |
 
-**As built, for phase 2.** `wizard/src/opening.js` opens the page: `GET /api/settings-table` and
-`GET /api/me` at once (neither acts for a group), then the tab's plate from the browser's storage
-for `user.id` ([What the browser keeps](#what-the-browser-keeps)), then `GET /api/configuration`
-with `X-PenguinSlicer-Group`, after which the document is marked `data-opened`. The current group
+**As built, for phase 2, with stage 1's reads.** `wizard/src/opening.js` opens the page:
+`GET /api/settings-table?format=2` and `GET /api/me` at once (neither acts for a group), then the
+tab's plate from the browser's storage for `user.id` ([What the browser keeps](#what-the-browser-keeps)),
+then `GET /api/configuration?shape=new` with `X-PenguinSlicer-Group` and `POST /api/catalog/entries`
+for it ([The configuration and the table of settings](#the-configuration-and-the-table-of-settings)),
+after which the document is marked `data-opened`. The current group
 is the tab's own plate's group while `/api/me` still lists it (a refreshed tab goes on in its
 group), otherwise the stored `currentGroup` when listed, otherwise the first of the user's groups:
 the page's home's `chooseGroup` (`chooseByUser`, `src/home.js`), given to `storage.begin`. From
 phase 3 the name is a button for a user in several groups ("As built, phase 3" below). The store (`wizard/src/state.js`) holds `user`, `groups`,
-`group`, `plateId`, `configuration`, `configSource`, `configName`, `settingsTable` and `printer`
-(the table's catalog entry of the configuration's printer, from `catalogPrinter` in
-`wizard/src/configuration.js`). The reload glyph reads the configuration again, once however often
-it is pressed while the read is under way, and the table of settings again only when the
-configuration names a printer the table lacks. The chosen filament and profile are compared by name
-(`settleChoice`); one gone is replaced by the first filament with its first profile, or by the
-filament's first profile, and a notification in amber says which, in the wizard's own words: "PETG-CF
-is no longer in the configuration." or "Draft is no longer offered for PETG.", then "The plate now
-uses PETG · Structural." The same holds when a page opens on a stored plate whose choice has gone from
-the configuration since. A shown failure of any of the three reads (a report that is not a quiet
+`group`, `plateId`, `configuration` (the merged configuration worked out for the printer type and
+nozzle, `resolveConfiguration`), `configName`, `settingsTable` (`tableView`) and `printer` (the
+table's catalog entry of `DEFAULT_TARGET`, from `catalogPrinter` in `wizard/src/configuration.js`);
+`configSource` stays in the store's shape and is no longer set. Every read of the configuration
+(the reload glyph, a step move, the page visible again, a menu opening) is coalesced with one in
+flight, and the table of settings is read again only when it lacks the printer type and nozzle.
+The chosen filament and profile are found by the configuration's ids first, then by name
+(`settleChoice`); one gone is replaced by `firstChoice` or by the filament's first profile, and a
+notification in amber says which, in the wizard's own words: "PETG-CF is no longer in the
+configuration." or "Draft is no longer offered for PETG.", then "The parts now use PETG ·
+Structural." (`CONFIG_FILAMENT_GONE`, `CONFIG_PROFILE_GONE`, `CONFIG_NOW_USES` in
+`wizard/src/sentences.js`). The same holds when a page opens on a stored plate whose choice has
+gone from the configuration since. A shown failure of any of the four reads (a report that is not a quiet
 retry, or an answer of a shape the page cannot use, which is `wizard.bad_answer` with the fault in
 its `detail`) is a notification in red with the report's sentences; when it is `/api/me`'s, the page
-asks nothing for a group and stores nothing. Tests: `tests/opening.test.js` and
-`tests/configuration.test.js` on Node, `tests_browser/test_storage.py` in Chromium.
+asks nothing for a group and stores nothing. Tests: `tests/opening.test.js`,
+`tests/config-read.test.js` and `tests/configuration.test.js` on Node,
+`tests_browser/test_storage.py` in Chromium.
 
 **As built, phase 3** (`src/groups.js`, `src/panel/group-details.js`; against the fake front servers).
 
@@ -1385,57 +1411,135 @@ confirmation and, confirmed, clears parts, layout, settings and slice and makes 
 `plate_id`, while Escape keeps everything; with an empty plate no confirmation; a second tab
 keeps its own group; `front.group_not_allowed` falls back to the first group with the two
 sentences and an empty plate; the reload glyph with a removed profile picks the first and
-says so; a configuration answered with `source` `"default"` shows "Config: PenguinSlicer
-default".
+says so; the header shows the answer's `name`, the group's, whatever the configuration
+holds.
 
 ## The configuration and the table of settings
 
-The **configuration** ([its contract](../contracts/configuration.md)) is read whole with
-`GET /api/configuration` when a page opens (and so after every sign-in) and when the reload
-glyph is pressed. The wizard only reads it: its edit screens are a feature of their own, in
-no phase yet. What the wizard takes from it:
+The **configuration** is read with `GET /api/configuration?shape=new`: the built-in default
+merged with the group's differences, in format 2
+([format 2, an Onshape group's differences](../contracts/configuration.md#format-2-an-onshape-groups-differences);
+[the read](../contracts/wizard-front-server.md#the-configuration-format-2-its-history-and-the-catalog)).
+Its profiles name no printer profile, filament profile or Orca print settings: each filament
+names a catalog filament and each profile its Layers (Thin, Medium or Thick). So the page asks
+`POST /api/catalog/entries` for the printer type and nozzle it slices for and every catalog
+filament the configuration names (`entriesRequest`, each alias once, in the order first named;
+[the wider catalog](../contracts/slice-http-interface.md#the-wider-catalog-and-profiles)), and works
+each profile out from the answer (`resolveConfiguration` in `wizard/src/configuration.js`). The
+store holds that worked-out configuration, so `layout.js`, `panel/settings-step.js` and
+`slicing.js` read each profile's `printer`, `filament`, `process` and `overrides` as they did
+with format 1. The printer type and nozzle is `DEFAULT_TARGET`, the H2S with its 0.6 mm High
+Flow nozzle, in stage 1: the rule for a plate's target needs the printers list, which arrives in
+stage 2, and feeding it the one paired printer would change which nozzle is sliced for before
+the Send step can wait for a swap (the plan's decision 3). The worked-out configuration is made
+for one target, so stage 2 works it out again for each plate's target.
 
-- **`filaments`**, in order: each `name` and `colour` for the Filament menu (the colour
-  beside the name, and never in the layer preview); each filament's `profiles`, in order,
-  each `name` for the Profile menu and `purpose` as its option's tooltip. A new plate starts
-  with the first filament and its first profile; picking a filament picks its first profile.
-- **`printer`**: the Orca printer profile whose plate the Layout step draws. Its
-  `printable_area` and `printable_height` come from the table of settings' `catalog.printers`
-  entry of that name.
+What the page takes from the merged configuration, worked out for the printer type and nozzle:
+
+- **`filaments`**, sorted by name after Unicode case folding (`sortedByName`: upper case then
+  lower case, as near as the browser comes to it; two names that fold alike by their own
+  characters), in the Filament menu as everywhere. Each keeps its `id`, `name`,
+  `catalog_filament` and, when the merge marked it, `no_longer_offered`; format 2 has no colour,
+  so the Filament menu draws no square ([The Settings step](#the-settings-step)). Each
+  filament's `profiles`, in their order, each with its `id`, `name` for the Profile menu,
+  `purpose` as its option's tooltip and `layers`. Picking a filament picks its first profile.
+- **Each profile, worked out:** `printer` and `nozzle_flow`, the target's; `filament`, the
+  filament profile of its catalog filament that fits the printer type and nozzle, one with a
+  form of its own for the nozzle's flow first and one without (standard values on a High Flow
+  nozzle) only when no other fits, or null when none does; `process`, the Orca print settings
+  the entries' row of the table of layers names for the profile's Layers, or null; `overrides`,
+  the profile's own; and `filament_overrides`, its filament changes written for the nozzle's
+  flow, a value given for each flow giving the flow's and a flow left out leaving the name out.
+  These go into the plate configuration ([Submitting a plate](#submitting-a-plate)). A profile
+  with a null `filament` or `process` (its catalog filament lost, or no row for the printer
+  type) makes no plate configuration: the Preview step shows the wizard's
+  `wizard.plate_not_ready` and sends nothing. The page writes no line for a lost name yet (the
+  wider catalog's page lines `catalog_lost_shown` and `printer_type_none` are not built).
+- **The plate's size:** `printable_area` and `printable_height` from the table of settings'
+  `catalog.printers` entry of the printer type and nozzle (`catalogPrinter`, which reads format
+  2's `usable_area` and `usable_height` under those names, matching the entry's `nozzle_flow`
+  where the table gives one).
 - **`upload_units`**: where the Parts step's switch starts (`"mm"` in the built-in default;
   `parts.units()` falls back to `'mm'` before a configuration is read).
-- Each profile's `printer`, `filament`, `process` and `overrides`, which go into the plate
-  configuration ([Submitting a plate](#submitting-a-plate)).
 
-The **table of settings** ([its contract](../contracts/settings-table.md)) comes from
-`GET /api/settings-table`, as the slice service that is running supplies it. The page asks
-for it when it opens, beside `GET /api/configuration`, since the Layout step's figures line
-takes the plate's size and height from it and the plate summary and the changes box take
-each profile's values from it; it asks again only when a configuration read again names a
-printer the table it holds lacks
-([`GET /api/settings-table`](../contracts/wizard-front-server.md#get-apisettings-table)). It
-keeps the table in the page's memory only. `503`
-`front.slice_unreachable` is a quiet retry.
+**Where a new plate starts** (`firstChoice`): on PETG · Structural, by the built-in default's
+ids `BUILT_IN_START` (`dpetg`, `dpetgstruct`), when the configuration offers PETG and Structural
+fits the printer type and nozzle; if Structural is gone or does not fit, PETG's first profile
+that fits; if PETG is gone or none of its profiles fits, the first filament by name whose first
+profile fits, with that profile; the first filament of all when none fits. Ids, not a place in
+a list, since order means nothing in format 2 and an id survives a rename; the page of before
+started there too (the built-in default's first filament and first profile), and listing by
+name must not move it. A plate's last choice is kept in its stored plate, not here
+([What the browser keeps](#what-the-browser-keeps)), and Remove all parts carries it to the
+next plate.
 
-As built: both are read as [The current group](#the-current-group) says and held in the store; a
-new plate starts with the first filament and its first profile, which the plate summary shows and
-the stored plate keeps by name; `upload_units` starts the Parts step's switch; the menus and the
-profile's value are the Settings step's ([The Settings step](#the-settings-step)).
+**When it is read.** When a page opens (and so after every sign-in), at every move between
+steps, when the page becomes visible again (`visibilitychange`), when the Filament or Profile
+menu opens (`pointerdown` or `focusin` on `#p-filament` or `#p-profile`, listened for on the
+document; at most once every `MENU_READ_GAP_MS`, 1 s, from the last read's start) and from the
+reload glyph. Every read is coalesced with one in flight. A read whose group,
+`revision` and `default_version` equal the held ones changes nothing: no entries are asked and
+the store is not touched but for a new `name`. Any other read asks the entries again and puts
+the newly worked-out configuration in the store, settling the plate's choice (`settleChoice`:
+by id, then by name; [The current group](#the-current-group)). The menus' reads come from the
+document's listeners in `opening.js`, since the menus are drawn by `panel/settings-step.js` and
+wired in `main.js`; a hook from the Settings step's menus may replace them.
+
+**Older answers during a deploy's overlap**, by `X-PenguinSlicer-Version` on each answer
+([the contract's rule](../contracts/wizard-front-server.md#get-apiconfigurationshapenew)). An
+answer in format 1 (`isFormat1Answer`), from a front server older than the page or older than
+one the page has heard, is retried quietly with the one retry policy's waits (`retryWaitS`) on
+the page's clock. An answer in format 2 from a front server older than one the page has heard
+is ignored, so a filament a newer release adds never comes and goes; while the page holds no
+configuration, it is retried quietly too. "Heard" counts every answer's version heard through
+`api.onVersion` from the opening on, and the configuration answer's own. A format 1 answer that
+is neither is the wizard's `wizard.bad_answer`, shown. The page's own version and clock are
+parameters of `openWizard` with defaults (the `<meta>` as `main.js` reads it, `realClock`).
+
+The **table of settings** comes from `GET /api/settings-table?format=2`, as the slice service
+that is running supplies it ([format 2](../contracts/settings-table.md#format-2)): the settings,
+the filament settings and the catalog's printer types and nozzles, with no process values. The
+page asks for it when it opens, beside the configuration, since the Layout step's figures line
+takes the plate's size and height from it and advanced settings draw from it; it asks again
+only when the table it holds lacks the printer type and nozzle
+([`GET /api/settings-table`](../contracts/wizard-front-server.md#get-apisettings-table)). The
+store's `settingsTable` is the table with the entries' `process_values` over any of its own
+(`tableView`), so a profile's value of a setting is read from one place. It keeps both in the
+page's memory only. `503 front.slice_unreachable` to any of these reads is a quiet retry.
+`POST /api/catalog/entries` acts for no group: `api.js`'s `NO_GROUP` lists it and
+`GET /api/catalog/offered`, so neither carries `X-PenguinSlicer-Group`.
+
+Tests: `tests/configuration.test.js` (the filaments by name after case folding, the profile
+worked out with and without a form of its own for the flow, the filament changes for the flow,
+the start on PETG · Structural with each fallback, by id then by name), `tests/config-read.test.js`
+(no change on an equal read, a new `default_version`, step moves coalesced, visibility, the
+menus' one-second gap, a format 1 answer from an older front server retried quietly, an answer
+older than one heard ignored with the plate never moving, an ignored answer retried while
+nothing is held), `tests/opening.test.js` and `tests/api.test.js` (`NO_GROUP`). The fake front
+servers answer as a group with no differences does: `shape=new` gives the built-in
+default merged (`builtInDefaultAnswer` / `built_in_default_answer`), `format=2` today's settings
+with the format 2 example's filament settings and catalog, and the entries are worked out from
+the request over today's catalog (`catalogEntriesFor` / `catalog_entries_for`); the examples
+whole are read only by the tests that need them. The Python fake's `configuration_new` sets the
+answer of every `shape=new` read, and `new_answer(...)` gives a configuration in the new form.
 
 ### The profile's value of a setting
 
 The **profile's value** of a setting, shown in advanced settings' "Profile 0.012 mm · Reset" and
 in the change details, is the configuration profile's own override of that setting when it
-has one, and otherwise the table's `process_values` for the profile's `process`
+has one, and otherwise the catalog entries' `process_values` for the profile's `process`, the
+Orca print settings its Layers name ([the wider catalog](../contracts/slice-http-interface.md#the-wider-catalog-and-profiles)),
+read through the store's `settingsTable` (`tableView`). Against a front server of before, which
+answers the table in format 1, the table's own `process_values` serve
 ([Process values](../contracts/settings-table.md#process-values)). A **change** is the user's
 value of a setting that differs from the profile's value; a change put back to the profile's
 value is no change.
 
-Tests: the Filament menu shows each filament's colour; picking a filament picks its first
-profile; a profile's purpose is its option's tooltip; the plate's size and height come from
-the catalog entry the configuration names; the profile's value is the override when there is
-one and the process value otherwise. Built: `profileValues` and `profileValue` in
-`wizard/src/settings.js`, tested in `tests/settings.test.js`.
+Tests: picking a filament picks its first profile; a profile's purpose is its option's tooltip;
+the plate's size and height come from the catalog entry of the printer type and nozzle; the
+profile's value is the override when there is one and the process value otherwise. Built:
+`profileValues` and `profileValue` in `wizard/src/settings.js`, tested in
+`tests/settings.test.js`.
 
 ## The Parts step
 
@@ -1639,7 +1743,7 @@ Two menus, four quick changes and one button; the common case stays short. Its l
 
 | Screen or state | What the user sees | Mockup |
 |---|---|---|
-| Filament and Profile | The Filament menu offers the configuration's filaments, each with its colour beside its name. The Profile menu offers the chosen filament's own profiles under the group's names; a profile's purpose is its option's tooltip. Picking another filament picks its first profile. No printer row | [decision 9](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), [decision 10](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), departed from for the colour |
+| Filament and Profile | The Filament menu offers the configuration's filaments by name, sorted after case folding, with no colour (format 2 has none). The Profile menu offers the chosen filament's own profiles under the group's names; a profile's purpose is its option's tooltip. Picking another filament picks its first profile. No printer row | [decision 9](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), [decision 10](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
 | One column | Filament, Profile and the four quick changes one below the other at every width; the step (`section.step[data-step=settings]`) at most 480 px wide, held at the left (`css/wizard.css`). Every menu draws its own chevron (below) | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), departed from on the owner's order ([departures on the owner's order](#departures-on-the-owners-order)) |
 | The quick changes | Four menus, Infill, Walls, Supports, Brim, one to a row at every width. They and advanced settings edit one shared set of changes. Each is a setting of the table: Infill `sparse_infill_density`, Walls `wall_loops`, Supports `enable_support` (with `support_type` `tree(auto)` when on), Brim `brim_type` ([Settings in phase 2](../contracts/plate-configuration.md#settings-in-phase-2)) | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
 | The caution | From the first change until the changes are cleared, under the Profile menu: "⚠ Changing the filament or the profile clears your 2 changes." Nothing after they are cleared | [decision 11](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
@@ -1699,11 +1803,10 @@ every menu goes back to `appearance: auto` with no background image, so the brow
 own chevron in the system's colours, where the grey stroke could vanish
 (`test_in_forced_colours_every_menu_shows_the_browsers_own_chevron`).
 
-**The filament's colour.** A browser's own menu cannot be relied on to draw a colour in its open
-list (Chrome on a Mac draws its native menu, which ignores an option's style), so the chosen
-filament's colour is a 12 px square inside the Filament menu's box, before the name
-(`.filament-pick` and `.filament-swatch` in `css/wizard.css`), set only from a colour of the form
-`#rgb` or `#rrggbb`; a colour of any other form draws no square.
+**No filament colour.** The configuration's format 2 holds no colour, so the Filament menu
+draws no square: `.filament-swatch` inside `.filament-pick` (`css/wizard.css`) is drawn only from
+a filament's colour of the form `#rgb` or `#rrggbb`, and the worked-out configuration carries
+none, so it stays hidden (`test_the_filament_menu_lists_the_filaments_by_name_with_no_colour_and_the_profiles_their_purposes`).
 
 **As built.** The step's behaviour is `createSettings` in `wizard/src/settings.js` (`filaments`,
 `profiles`, `chooseFilament`, `chooseProfile`, `quick`, `setQuick`, `set`, `reset`, `resetAll`,
@@ -1712,8 +1815,12 @@ filament's colour is a 12 px square inside the Filament menu's box, before the n
 `quickMenu`, `profileValues` and `sectionsOf`. `setQuick` takes only a value its menu offers
 (`quickMenu`'s entries) and ignores any other. It holds the changes in memory in the order made
 and writes them at once into the stored plate's `settings.changes`, with the filament and the
-profile when they change; a change of filament or profile from any cause (a menu, or the
-configuration read again without the plate's own) clears them. It hears the store and publishes
+profile when they change, each by name and by the configuration's id (`plate.filamentId` and
+`plate.profileId` in the store, `config_filament_id` and `config_profile_id` in the stored
+plate); a change of filament or profile from any cause (a menu, or the configuration read again
+without the plate's own) clears them. A move is judged by the ids where both sides have them,
+and by name otherwise, so a rename by the group keeps the changes and ids arriving for a
+plate stored before them are no move. It hears the store and publishes
 the change details' lines after the store's listeners are told, and only when they differ, so no
 listener is handed an older state after a newer one. The step's drawing is `createSettingsStep` in
 `wizard/src/panel/settings-step.js`, into the mockup's markup of the step, which `index.html`
@@ -2801,8 +2908,8 @@ the slice steps back and changes the plate, or leaves it to finish.
 ### Submitting a plate
 
 The page makes a [plate configuration](../contracts/plate-configuration.md) in its phase 2
-form, as [From a profile to a plate configuration](../contracts/plate-configuration.md#from-a-profile-to-a-plate-configuration)
-says, and sends it as `POST /api/slices`:
+form with stage 1's two fields, as [From a profile to a plate configuration](../contracts/plate-configuration.md#from-a-profile-to-a-plate-configuration)
+says, and sends it as `POST /api/slices` with the configuration's two ids beside it:
 
 | Field | From |
 |---|---|
@@ -2810,14 +2917,26 @@ says, and sends it as `POST /api/slices`:
 | `submission_id` | A new random UUID each time the page decides to slice: entering the Preview step with a plate not yet sliced as it stands, Slice again, Turn on Supports and slice again, and submitting again by itself after a slice job ended `cancelled` with `cancel_reason` `shutdown` or after the slice service restarted. The same value when it repeats a submission whose answer did not arrive, while the slice service is stopping, and after uploading parts the slice service said were missing |
 | `parts` | Each part on the plate under a key of the page's own (*proposed*: `p1`, `p2`…), with its `name`, `sha256` and `units` |
 | `instances` | The Layout step: each instance's `ref`, `orientation` or `rotation` ([Laying an instance on a face](#laying-an-instance-on-a-face)), `angle` (whole degrees), `x` and `y` (the footprint's centre on the plate, millimetres) |
-| `printer`, `filament`, `process` | The chosen profile's |
+| `printer`, `filament`, `process` | The chosen profile's, as worked out for the printer type and nozzle ([The configuration and the table of settings](#the-configuration-and-the-table-of-settings)) |
+| `nozzle_flow` | The chosen profile's, when it names one (always, from the configuration's format 2: `high_flow` in stage 1) ([the nozzle's flow](../contracts/plate-configuration.md#the-nozzles-flow-and-the-filaments-changes)) |
 | `overrides` | The chosen profile's own `overrides`, with the user's changes on top; a change put back to the profile's value is left out |
+| `filament_overrides` | The chosen profile's filament changes, written for the nozzle's flow; left out when there are none. G-Flex PETG is Generic PETG's filament profile with G-Flex's 29 changes, `filament_id` PMPE20 among them, so the sliced file's summary names `filament_id` PMPE20 and the filament profile "Generic PETG" |
 | `local_time` | The browser's clock, `YYYYMMDD-HHMM` |
+| `config_filament_id`, `config_profile_id` | The configuration's ids of the chosen filament and profile, when it names them; the front server writes them into the slice job's line with the names from the merged configuration and removes them before the plate configuration reaches the slice service ([the submit's ids](../contracts/wizard-front-server.md#the-configuration-format-2-its-history-and-the-catalog)) |
+
+The fields are in the order of the example `slice-submit.json`. The chosen profile is found by
+the stored plate's ids first, then by its names (a plate stored before the ids). A profile with
+no filament profile or no Orca print settings for the printer type and nozzle makes no plate
+configuration (`wizard.plate_not_ready`, below).
 
 The page keeps the slice job's id from the answer, the `submission_id` and the time it
-submitted, in the stored plate, with a fingerprint of what it submitted (*proposed*: a hash of
-the plate configuration less its two ids), by which it knows whether the plate is "already
-sliced as it stands". Each submission's body is checked against `MAX_PLATE_CONFIGURATION_BYTES`
+submitted, in the stored plate, with a fingerprint of what it submitted (`fingerprint` in
+`wizard/src/plate-configuration.js`: a hash of the plate configuration less its two ids, its
+`local_time` and the configuration's two ids, which name the profile and not what is sliced),
+by which it knows whether the plate is "already sliced as it stands". `nozzle_flow` and
+`filament_overrides` are in the fingerprint, so a plate the page of before sliced, whose plate
+configuration had neither, shows as changed after the deploy that brings stage 1 and is sliced
+again. Each submission's body is checked against `MAX_PLATE_CONFIGURATION_BYTES`
 before it is sent.
 
 | Answer | The page |
@@ -3056,8 +3175,9 @@ is offered again, since its inputs are again the user's.
   worked out by `plateChanged` (told by the Layout step, the Settings step, the Parts step and
   the store) after every change, and set by `stands()` when a slice ends, so that a slice that
   ends after a change made while it ran never marks the plate sliced.
-- **A plate changed under the Preview step** (the configuration read again by the reload glyph,
-  the only change that step allows) is read again as entering the step reads it, and sliced;
+- **A plate changed under the Preview step** (the configuration read again by the reload glyph
+  or when the page becomes visible again, the only changes that step allows) is read again as
+  entering the step reads it, and sliced;
   each plate once, so that a plate that cannot be made to stand never loops. **Under the Send
   step** the page goes to the Preview step, which does the same.
 - **Every input,** with each way it changes, and every use are tried in
@@ -4900,13 +5020,21 @@ added in one tab never appears in another, and one tab never writes over another
 
 | Record | What it holds | Kept until |
 |---|---|---|
-| `plates/<plate_id>` | `format` (1); the user's `user.id` and the `group` id the plate was made in; the parts (each part's `sha256`, `units`, `name`, `quantity`, part `record`, null until its upload is answered, and whether its bytes are `saved`); the layout (`instances`: each instance's part, rotation and position); the `settings` (`filament` and `profile` by name, every change in `changes`); the `slice` (the slice job's id, `submission_id`, fingerprint and the time submitted); the `step`, and whether `advanced` mode is open; `last_used_ms` | The plate is dropped |
+| `plates/<plate_id>` | `format` (1); the user's `user.id` and the `group` id the plate was made in; the parts (each part's `sha256`, `units`, `name`, `quantity`, part `record`, null until its upload is answered, and whether its bytes are `saved`); the layout (`instances`: each instance's part, rotation and position); the `settings` (`filament` and `profile` by name, `config_filament_id` and `config_profile_id`, the configuration's ids of the two or null where it names none, and every change in `changes`); the `slice` (the slice job's id, `submission_id`, fingerprint and the time submitted); the `step`, and whether `advanced` mode is open; `last_used_ms` | The plate is dropped |
 | `part-bytes/<plate_id>/<sha256>.<units>` | One part's bytes, exactly as they arrived | The part is removed, or its plate dropped |
 | `uploadUnits` | How STL files are read | The user changes it; cleared with the user's work |
 | `currentGroup` | For a user in several groups outside Onshape, the current group | The same |
 | `seen_endings` | `{format: 1, entries}`: for each last ending of the printer's whose badge this browser drew or which the user saw, `{id, group, printer, badge_ms, seen_ms}` ([The last print's ending](#the-last-prints-ending)) | The news window after its newest moment, pruned at each write; cleared with the user's work |
 | `owner` | The `user.id` the stored work belongs to, written at the first opening | A different user signs in |
 | `signInTrip` (`penguinslicer.sign_in_trip` in the tab's `sessionStorage`) | That a sign-in trip is the page's own, and its moment | The front server's next answer to a signed-in request, or the tab's closing |
+
+The two ids in `settings` came with stage 1 and leave the plate's `format` at 1: the storage
+module keeps the settings object whole, and a plate stored before them has names only, which
+`settleChoice` and the plate configuration find by name; the ids arrive at its next read of the
+configuration, and that is no change of filament or profile
+([The Settings step](#the-settings-step), "As built"). The plate keeps its own choice of filament
+and profile through a refresh and a closed tab taken up again, and Remove all parts carries it to
+the next plate; no record for the whole browser holds a last choice.
 
 A part's bytes are a record of their own so that a change to the layout or the settings rewrites a
 few kilobytes and never the plate's parts, which may reach 190 MB. A plate whose `format` the page
@@ -5928,6 +6056,45 @@ waits for the session at the H2S: the example files' sentences are examples. The
 guides as built and untried at a real printer; what the printer's required mode costs a group waits
 for the session at the H2S.
 
+### Before other Onshape groups, stage 1
+
+Of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
+stage 1 ships the configuration's new form, the Layers and the wider catalog under the screens,
+which come in stages 2 and 3; every configuration route of the front server ships in it,
+unreachable from the page. Its build records are
+[1W](../docs/orchestration/before-other-teams/build/1W.md) (the page) and
+[1J](../docs/orchestration/before-other-teams/build/1J.md) (the joins).
+
+24. **The page reads the configuration's new form.** Built Thu 2026-12-17 against the fake front
+    servers and joined with the real front server and slice service (the joined suite's walks,
+    [together/README.md](../together/README.md#what-the-run-holds)): the table of settings in
+    format 2 and the profile values from the catalog entries; `GET /api/configuration?shape=new`
+    and `POST /api/catalog/entries`, each profile worked out for the printer type and nozzle,
+    with its Orca print settings from the row of layers and its filament changes for the flow;
+    the reads at a step move, on the page becoming visible, at a menu's opening (at most once a
+    second) and from the reload glyph, coalesced, an equal read changing nothing; an answer in
+    format 1, or older than one heard, retried quietly or ignored; filaments sorted by name after
+    case folding, with no colour; a new plate still starting on PETG · Structural, by id; the
+    header's name always the group's; the configuration's ids in the stored plate and
+    the submit, the choice settled by id then by name; `nozzle_flow` and `filament_overrides` in
+    the plate configuration; "The parts now use <filament> · <profile>."
+    ([The configuration and the table of settings](#the-configuration-and-the-table-of-settings),
+    [The profile's value of a setting](#the-profiles-value-of-a-setting),
+    [The current group](#the-current-group), [The Settings step](#the-settings-step),
+    [Submitting a plate](#submitting-a-plate), [What the browser keeps](#what-the-browser-keeps)).
+    The page still slices only for the H2S with its 0.6 mm High Flow nozzle (the plan's decision
+    3). Joined and seen: the real servers agree on the new routes, and G-Flex PETG · Standard,
+    worked out as the page does, is sliced as Generic PETG with G-Flex's 29 filament changes,
+    its summary naming `filament_id` PMPE20 and the filament profile "Generic PETG". Compared with
+    `main` on the real Orca, every built-in default profile gives the same G-code but for the
+    lines that name profiles; the summary gains `printer_model`
+    ([the printer type sliced for](../contracts/sliced-file.md#the-printer-type-sliced-for)).
+    Believed, not yet seen in production: that every group's saved configuration,
+    converted, slices as before, which every slice after the deploy shows. A plate sliced by the
+    page of before shows as changed after the deploy and is sliced again
+    ([Submitting a plate](#submitting-a-plate)). Not built in this item: the page lines
+    `catalog_lost_shown` and `printer_type_none`, and any screen for `unusable`.
+
 ## Where this guide departs from the mockup's decisions
 
 Whoever builds from [the mockup's decisions](../docs/mockups/print-wizard/DECISIONS.md) follows the
@@ -5945,8 +6112,7 @@ M23, M25, M26 and the 11 px pointer line as the mockup has them. M18 is a depart
 | [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), "administrator"; [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step) | An administrator pairs the printer, once, from the computer beside it | Any signed-in user of the group types the pairing code, from any computer ([Pairing a printer](#pairing-a-printer)) |
 | [decision 58](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) | Where a permission matters, the word is "administrator" | No sentence sends the user to an administrator; no user of a group has rights another lacks ([The words it uses](#the-words-it-uses)) |
 | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 44](../docs/mockups/print-wizard/DECISIONS.md#the-printer-status-icon) | With no printer paired, a message and the "How to pair a printer" link | The pairing form in the printer details only, with that link; the Send step's message is the owner's shorter one, linking to the page of instructions on GitHub, and has no form ([Pairing a printer](#pairing-a-printer), [When Send is not offered](#when-send-is-not-offered)) |
-| [decision 2](../docs/mockups/print-wizard/DECISIONS.md#whole-panel); fake 25 | The header names the configuration; its name links nowhere and the reload glyph reloads nothing | The header names the configuration in use, the group's or "PenguinSlicer default"; plain text for a user in one group, a button opening the group details for a user in several outside Onshape; the reload glyph reads it again ([The current group](#the-current-group)) |
-| [decision 10](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) | Filaments named, with no colour | A colour for each filament from the configuration, beside its name in the Filament menu, never in the layer preview ([The Settings step](#the-settings-step)) |
+| [decision 2](../docs/mockups/print-wizard/DECISIONS.md#whole-panel); fake 25 | The header names the configuration; its name links nowhere and the reload glyph reloads nothing | The header names the configuration in use by the group's name, always; plain text for a user in one group, a button opening the group details for a user in several outside Onshape; the reload glyph reads it again ([The current group](#the-current-group)) |
 | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2); `QUICK` in the mockup's `js/settings.js` | Each quick change's menu starts with "Default (40 %)", the profile's value, then the other listed values | The menu is the list of values, the profile's among them and chosen when there is no change, with no "Default" entry; a value off the list is one more entry at its top ([The Settings step](#the-settings-step)) |
 | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), an on-and-off setting | A box to tick | A menu of "Off" and "On", as the table of settings gives its choices ([Advanced settings](#advanced-settings)) |
 | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), Reset all | The button arms itself ("Reset all 2?") and a second press resets | A confirmation joined to the button, Keep my changes first ([Advanced settings](#advanced-settings)) |
@@ -6026,7 +6192,7 @@ specified here where the last column says, and each gets the tests of its sectio
 | Screen or state | The guide | This file |
 |---|---|---|
 | A sign-in that could not be made, the page after Sign out, and Connect inside Onshape's panel | [Signing in](README.md#signing-in) | [Signing in and signing out](#signing-in-and-signing-out) |
-| The header naming the default configuration, and a filament or profile gone when the configuration is read again | [The current group](README.md#the-current-group) | [The current group](#the-current-group) |
+| The header naming the group's configuration, and a filament or profile gone when the configuration is read again | [The current group](README.md#the-current-group) | [The current group](#the-current-group) |
 | The group details, changing the current group, and a group the user no longer belongs to | [A user in several groups](README.md#a-user-in-several-groups-outside-onshape) | [A user in several groups, outside Onshape](#a-user-in-several-groups-outside-onshape) |
 | The switch that says how STL files are read, and Remove all parts | [The Parts step](README.md#the-parts-step) | [The Parts step](#the-parts-step) |
 | A printer that cannot be connected to: the case's text, the two fields of a change, the troubleshooting details, the followed notice and the Send step's four lines | [A printer that cannot be connected to](README.md#a-printer-that-cannot-be-connected-to) | [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to) |

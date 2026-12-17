@@ -12,7 +12,7 @@ from helpers import CONTRACTS
 from penguin_slice.catalog import load_catalog
 from penguin_slice.profile_check import check_profiles
 
-DEFAULT_2 = json.loads((CONTRACTS / "examples" / "to-be-built" / "configuration-default-2.json").read_text())
+DEFAULT_2 = json.loads((CONTRACTS / "examples" /"configuration-default-2.json").read_text())
 PROFILES = [(filament, profile) for filament in DEFAULT_2["filaments"] for profile in filament["profiles"]]
 
 

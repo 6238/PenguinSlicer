@@ -12,8 +12,8 @@ import pytest
 from front_helpers import Lines, front, shut, sign_in
 from penguin_front import configuration_history
 
-TO_BE_BUILT = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "to-be-built"
-WIZARD_FRONT = TO_BE_BUILT / "wizard-front"
+EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
+WIZARD_FRONT = EXAMPLES / "wizard-front"
 
 
 def example(name):
@@ -25,7 +25,7 @@ INVALID_RULE = example("configuration-file-invalid-rule.json")
 INVALID_VALUE = example("configuration-file-invalid-value.json")
 PREVIEW_REQUEST = example("configuration-file-preview-request.json")
 PREVIEW = example("configuration-file-preview.json")
-CHECK_PROBLEMS = json.loads((TO_BE_BUILT / "slice-http" / "profiles-check.json").read_text())
+CHECK_PROBLEMS = json.loads((EXAMPLES /"slice-http" / "profiles-check.json").read_text())
 GROUP = {"X-PenguinSlicer-Group": "dev-group"}
 STORED = Path("state") / "config-2" / "dev-group.json"
 FILE_NAME = FROM_FILE_REQUEST["from_file"]["file_name"]

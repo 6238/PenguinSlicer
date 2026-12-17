@@ -261,12 +261,11 @@ steps are still to be confirmed at the H2S
   started by other programs in any other mode.
 - **Finding the printer on the network.** Whether the printer connector can find the
   printer by itself, or whether you will have to type its address and serial number.
-- **Windows.** The printer connector has never been run on Windows, the likely system of the
-  computer it runs on. Installing uv, downloading the file, pairing, running it and getting
-  past the computer's firewall are all untried there; what Windows does to a program
-  reaching the local network is not known, so the printer connector cannot yet say so when
-  that is what is in the way. Everything else has been tried on Linux, and on macOS with
-  the printer connector of before.
+- **Windows.** The printer connector was first installed, paired and run on Windows, the
+  likely system of the computer it runs on, on Sat 2026-12-05, and printed on the H2S from
+  there. What Windows does to a program reaching the local network when its firewall is in
+  the way has not been seen, so the printer connector cannot yet say so when that is what
+  is in the way.
 - **A changed access code or IP address.** Entering a new access code or IP address in the
   printer details, and the printer connector finding the printer again at a new IP address
   by itself, have been tried only against the simulated printer.
