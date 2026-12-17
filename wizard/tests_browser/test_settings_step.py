@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from tests_browser.fake_front_server import example, new_answer
+from tests_browser.fake_front_server import example, new_answer, settings_table_2
 from tests_browser.test_panel import no_sideways_scroll
 
 REAL_TABLE = Path(__file__).resolve().parents[2] / "slice" / "src" / "penguin_slice" / "settings" / "table.json"
@@ -212,10 +212,16 @@ NOT_OFFERED = {"sparse_infill_rotate_template", "solid_infill_rotate_template", 
 
 
 def real_table():
-    """The slice service's real table, as it is once the four text settings are not offered."""
-    table = json.loads(REAL_TABLE.read_text(encoding="utf-8"))
-    table["settings"] = [s for s in table["settings"] if s["name"] not in NOT_OFFERED]
-    return table
+    """The slice service's real table as it serves it in format 2 (the stored table's settings and
+    filament settings without Orca's default, with the catalog's printers; here the fake's), as it
+    is once the four text settings are not offered."""
+    stored = json.loads(REAL_TABLE.read_text(encoding="utf-8"))
+
+    def served(entries):
+        return [{k: v for k, v in entry.items() if k != "default"} for entry in entries
+                if entry["name"] not in NOT_OFFERED]
+    return dict(settings_table_2(), orca_version=stored["orca_version"], settings=served(stored["settings"]),
+                filament_settings=served(stored["filament_settings"]))
 
 
 def test_advanced_settings_draw_every_setting_of_the_real_table_334_and_none_of_the_four_not_offered(settings_page):
