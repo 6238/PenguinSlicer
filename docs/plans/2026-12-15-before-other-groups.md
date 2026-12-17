@@ -41,12 +41,14 @@ The evidence is in five briefs, each item there with its file and heading:
   is the third. Profiles an Onshape group makes for itself, holding the print settings and the
   filament settings they change, are the fourth. Sending to other Bambu Lab models, taken from how Orca talks to
   them, is the fifth. Errors, logs and
-  background work recorded in Sentry are the sixth, and part of this work. A round of
-  HTML mockup of the configuration screens follows the specs, then the build.
+  background work recorded in Sentry are the sixth, and part of this work. A clickable
+  [mockup](../mockups/before-other-groups/README.md), taken through four rounds of the
+  owner's feedback, is the reference for the new screens' look and words; the specs state
+  the design it shows, then the build.
 - **Other printer models are offered for slicing, and for sending where the model has
   Developer Mode and its reports are understood: the spec keeps the P2S to slicing only, and
   printers with two nozzles are left out for now**
-  ([Two-nozzle printers](penguin-slicer-plan.md#known-future-work)). The profile catalog gives
+  ([one nozzle of a two-nozzle printer](penguin-slicer-plan.md#one-nozzle-of-a-two-nozzle-printer)). The profile catalog gives
   the slicing. The sending is
   built from what Orca's source shows of each model, read for its method and never copied,
   and stays believed for a model until a calibration run on one; people of FRC Team 6238
@@ -77,15 +79,19 @@ These hold across the six designs (the owner, Tue 2026-12-15):
 - **Uncommon operations stay off the main screen.** Adding and removing printers, editing
   the configuration, choosing which profiles an Onshape group uses, changing the offered list,
   making or editing a profile, and even advanced settings used to change a profile are
-  rare. A user slices and sends without thinking about any of them; the Layout step and the
-  Send step are where a user says which printer.
+  rare. A user slices and sends without thinking about any of them; the Settings step and
+  the Send step are where a user says which printer and which nozzle (the owner, Wed
+  2026-12-16).
 - **All configuration is reached from one button or menu item,** the configuration area.
 - **Every user of an Onshape group is an administrator;** no user has more rights than another.
 - **Less security-sensitive information on the server:** a printer's serial number, IP
   address and access code rest on its printer connector. The state bucket, the relay's
   records, the history, Sentry and the page hold no whole serial number, IP address or access
   code; the last four characters of the serial number rest in the state bucket and show on
-  the page, to tell printers apart (the owner, Wed 2026-12-16). The log bucket in R2, which
+  the page, to tell printers apart (the owner, Wed 2026-12-16). One screen is the exception:
+  a printer's own screen in the configuration area fetches its whole serial number, IP
+  address and access code from its printer connector as it opens and shows them, keeping
+  them nowhere and logging only who asked and when (the owner, Wed 2026-12-16). The log bucket in R2, which
   keeps what the printer connector passes on for calibration runs (the printer's own messages
   whole and the printer connector's lines about reaching a printer), is the one place a whole
   serial number or IP address rests, by the owner's decision (Tue 2026-12-15: everything may
@@ -105,10 +111,13 @@ These hold across the six designs (the owner, Tue 2026-12-15):
 
 The work proceeds in three rounds. First, a spec for each design, written for a person
 acting as product manager, user interface designer and tech lead, with a details document
-beside it that holds what the agents who build it need; each passes at least one round of
-adversarial review before the owner reads it. Once the owner is satisfied with the specs,
-a round of HTML mockup of all the configuration screens: printers and printer connectors,
-printer models, nozzles and filaments. Then the build.
+beside it that holds what the agents who build it need; each passes adversarial review
+before the owner reads it. Second, the clickable
+[mockup](../mockups/before-other-groups/README.md) of the new screens, which the owner took
+through four rounds of feedback on Wed 2026-12-16 and which the specs now follow, the
+mockup at its fourth round being the reference for the look of the new screens as
+[the print wizard mockup](../mockups/print-wizard/index.html) is for the wizard. Then the
+build.
 
 ## The six designs
 
@@ -141,10 +150,13 @@ number and IP address, never the access code, only in what the printer connector
 the log bucket for calibration runs: the printer's messages and its own lines about reaching a
 printer. Each
 printer has its own delivery job, print stop, last ending and error tracking. Printer
-configuration sits behind the one button or menu item of the configuration area. A user
-says which printer on the Layout step or at the Send step (the owner, Wed 2026-12-16);
-changing printer at the Send step, when one is busy and another free, keeps the parts, the
-layout and the profile and slices the plate again for the new printer. There is no old and new together for the printer
+configuration sits behind the one button or menu item of the configuration area. A nozzle
+is a size and a flow, with no name; PenguinSlicer keeps a list of nozzles for each printer,
+starting with the one it reports. A user chooses the printer and the nozzle on the Settings
+step, the fitted one preselected, and the Send step waits for a nozzle to be swapped or
+slices again for the fitted one (the owner, Wed 2026-12-16); changing printer at the Send
+step, when one is busy and another free, keeps the parts, the layout and the profile and
+slices the plate again for the new printer. There is no old and new together for the printer
 connector: one printer connector exists, and the owner upgrades it when the change ships,
 on both sides at once. Every change these designs make to the printer connector, several
 printers' and other Bambu Lab models', ships as one printer connector release with one
@@ -167,8 +179,11 @@ printer connector without being stored on the server: that route is the start of
 the web.
 
 Settled in the spec: how printers and printer connectors are named and shown on
-the Send step and in the printer-status icon; and what a user sees when the plate does not
-fit the printer changed to.
+the Settings and Send steps and in the printer-status icon; a printer's list of nozzles and
+the nozzle chosen; a printer's screen showing its three values; moving a printer connector
+to another computer by copying its settings file
+([the guide's new section](../specs/2026-12-15-several-printers-design.md#removing-and-moving-a-printer-connector));
+and what a user sees when the plate does not fit the printer changed to.
 
 ### Editing an Onshape group's configuration
 
@@ -192,42 +207,42 @@ what a user sees of a configuration that names a profile the catalog has lost.
 
 ### More printers, nozzles and filaments, from the profiles Orca ships
 
-Every Bambu Lab printer, process and filament profile Orca 2.4.2 ships is available, for
-standard and High Flow nozzles alike (the owner, Tue 2026-12-15), but for the entries the
+Every Bambu Lab printer, print settings and filament profile Orca 2.4.2 ships is available,
+for standard and High Flow nozzles alike (the owner, Tue 2026-12-15), but for the entries the
 offered list names, each with its reason, and but for the printers with two nozzles, left
 out for now (the owner, Wed 2026-12-16). An Onshape group needs about a dozen and searches a much
 larger set, so searching the catalog must be efficient; the design looks at how Orca Slicer
-presents that choice. An Onshape group adds filaments and enables printer profiles for
-download; process profiles are not enabled one by one, every one Orca ships for a printer
-profile can be chosen (the owner, Wed 2026-12-16). The catalog is a tree
-of files, profiles grouped into one file where the design finds it helps, with no very large
-file.
+presents that choice. An Onshape group adds filaments and printer types (a model with one
+nozzle) for download; Orca's named print settings are picked by no user anywhere: a
+profile's quality in words takes them for the printer type (the owner, Wed 2026-12-16). The
+catalog is a tree of files, profiles grouped into one file where the design finds it helps,
+with no very large file.
 
 Today the profile catalog holds the four H2S Orca printer profiles, each forced to its High
-Flow nozzle, 137 filament profiles and 16 process profiles. The pinned Orca 2.4.2 ships, for
+Flow nozzle, 137 filament profiles and 16 print settings. The pinned Orca 2.4.2 ships, for
 Bambu Lab, 48 Orca printer profiles (12 models, four nozzles each), which make 78 printer
-profiles once each has its nozzle flow, 198 process profiles and 1,997 filament profiles;
-without the three models with two nozzles, 57 printer profiles, 150 process profiles and
-1,467 filament profiles. The script that builds the catalog takes the H2S alone and leaves out 27 filaments that have
+types once each has its flow, 198 print settings and 1,997 filament profiles; without the
+three models with two nozzles, 57 printer types, 150 print settings and 1,467 filament
+profiles. The script that builds the catalog takes the H2S alone and leaves out 27 filaments that have
 no High Flow form.
 
 Settled in the spec:
 
-- **The table of settings, growing with the catalog:** the part holding each process
-  profile's values is 366 kB today for 16 process profiles, and its size for the whole
+- **The table of settings, growing with the catalog:** the part holding each print
+  settings' values is 366 kB today for 16 print settings, and its size for the whole
   catalog is not measured. The build plate stays the backlog entry
   [The build plate a slice is for](penguin-slicer-plan.md#known-future-work).
 - **The search, and what is offered.** The catalog entries PenguinSlicer offers to every
   Onshape group are the offered list, a file in the repository (the owner, Tue 2026-12-15):
   changing it is a pull request and a deploy, and it needs no new role and no page. Every
-  user of an Onshape group adds filaments and printer profiles for download from what that
+  user of an Onshape group adds filaments and printer types for download from what that
   list offers. The spec settles the list's form, the search, and what an Onshape group sees
   of an item its configuration names once the list drops it. Many of Orca's 1,997 Bambu Lab filament
   profiles are one filament repeated for each printer and nozzle.
 - **Editing an Onshape group's configuration** is a design of its own, above.
 - **Orca 2.4.2.** What follows from staying on the pinned Orca 2.4.2: the models and
   profiles Orca added after 2.4.2 are absent; on a High Flow nozzle five of the sixteen
-  H2S process profiles slice at the standard nozzle's speeds (an outer wall at 120 mm/s
+  H2S print settings slice at the standard nozzle's speeds (an outer wall at 120 mm/s
   where the profile asks 500), as today; and the catalog is built again when Orca 2.5.x is taken
   ([Taking Orca 2.5.x](penguin-slicer-plan.md#known-future-work)), since 2.5 packs the
   Bambu Lab profiles in a file the catalog script cannot read.
@@ -240,12 +255,16 @@ Settled in the spec:
 The backlog entry is
 [Profiles made and edited from advanced settings, and advanced settings turned off for some users](penguin-slicer-plan.md#known-future-work).
 An Onshape group's profiles hold the filament settings and the print settings they change
-(the owner, Wed 2026-12-16).
+(the owner, Wed 2026-12-16). A profile is a filament's, with a quality in words (Draft,
+Standard, Fine) and its changes, and serves every printer type and nozzle: PenguinSlicer
+takes Orca's print settings for the printer type and nozzle size by the quality, applies the
+changes, and shows which print settings it took, with no per-nozzle exceptions (the owner,
+Wed 2026-12-16).
 
-Today advanced settings change process settings only (334 of them), for one plate, kept in
+Today advanced settings change print settings only (334 of them), for one plate, kept in
 the browser until 12 hours after the plate was last used and cleared when the filament or
 the profile changes. A profile in an Onshape group's configuration is a name, three Orca profile
-names and a list of replaced process settings, so a saved profile fits the
+names and a list of replaced print settings, so a saved profile fits the
 configuration as it is. A filament's own settings (temperature, fan, flow limit) cannot be
 replaced by a configuration. An **own filament profile** is a filament profile
 PenguinSlicer ships, written as an Orca filament profile plus the settings it replaces;
@@ -262,7 +281,10 @@ Settled in the spec:
   Wed 2026-12-16). The checks the build makes now (a setting the parent lacks, a value of the
   wrong form) are made when a user saves.
 - **Filament settings in the table of settings and in advanced settings,** which hold
-  process settings only.
+  print settings only.
+- **Profiles free of nozzles:** a quality in words and its changes, Orca's print settings
+  taken by a table made from the catalog, and a profile's own screen and advanced settings in
+  the configuration area.
 - **What the printer is told.** A send compares the plate's filament with the printer's
   filament sources by material, and the printer knows a filament by an id from its own
   list; a profile's filament changes need both.
@@ -445,7 +467,8 @@ Each line says what an Onshape group other than the first meets today.
 ### Printers that are not the first Onshape group's H2S
 
 - **Any nozzle but the 0.6 mm High Flow is refused every send,** because no plate can be
-  sliced for another; slicing for the nozzle fitted is the whole change
+  sliced for another; slicing for a nozzle chosen from the printer's own list, the fitted one
+  first, is the change
   ([Nozzle options, and a test with each of the owner's nozzles](penguin-slicer-plan.md#known-future-work)).
 - **The printer must be in LAN Only Mode with Developer Mode on,** which costs its owner
   Bambu Lab's cloud and telephone app. That the H2S refuses a start otherwise is read from
@@ -578,7 +601,7 @@ six. The list is in no order:
 
 The six specs are these backlog entries: the three entries on several printers, "Edit
 screens for the configuration", "Nozzle options, and a test with each of the owner's
-nozzles" as far as slicing for the nozzle fitted, the first half of "Profiles made and
+nozzles" as far as slicing for a nozzle chosen from the printer's list, the first half of "Profiles made and
 edited from advanced settings, and advanced settings turned off for some users", "Other
 Bambu Lab models" and "Errors to Sentry". Every other backlog entry linked above is
 outside the specs, as work of its own, among them

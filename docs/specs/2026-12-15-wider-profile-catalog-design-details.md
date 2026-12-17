@@ -35,7 +35,7 @@ Orca was not run.
 The first figures are of Orca 2.4.2's whole BBL tree, since the build reads it all; the
 catalog's own figures follow, without the three models with two nozzles (H2D, H2D Pro, X2D),
 which the build leaves out (the backlog entry
-[Two-nozzle printers](../plans/penguin-slicer-plan.md#known-future-work)). The figures without
+[one nozzle of a two-nozzle printer](../plans/penguin-slicer-plan.md#one-nozzle-of-a-two-nozzle-printer)). The figures without
 them were counted on Wed 2026-12-16 from the same tree.
 
 - Machine profiles: 63 files, 48 instantiable; 12 `printer_model`s, four `printer_variant`s
