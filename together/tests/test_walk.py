@@ -1,13 +1,19 @@
-"""The walk of phase 2's "Done when", over HTTP as the wizard makes it: upload real parts,
-submit a plate, follow its progress stream to the end, read the sliced file's details and
-download it. It crosses the whole of the front server's HTTP interface to the slice service
-once, with the run's shared servers (`shared_page`), and stops neither."""
+"""The walk of phase 2's "Done when", over HTTP as the wizard makes it: read the table of
+settings in format 2, the configuration with `shape=new` and the catalog's entries for it,
+upload real parts, submit a plate, follow its progress stream to the end, read the sliced
+file's details and download it. It crosses the whole of the front server's HTTP interface to
+the slice service once, with the run's shared servers (`shared_page`), and stops neither.
+
+What no fake shows: the real front server and slice service agree on the new routes (the
+format 2 table, the entries passed through, the built-in default merged), and a profile's
+filament changes, sent as the page sends them, reach the slice service's own filament profile
+(G-Flex PETG, whose changes give the sliced file its own filament id)."""
 
 import io
 import re
 import zipfile
 
-from joined.plates import CLAMP_PLATE, PULLEY, Placed, first_profile, plate
+from joined.plates import CLAMP_PLATE, PULLEY, TARGET, Placed, entries_request, plate, resolved_profile
 
 STAGES = ["queued", "building_plate", "slicing", "loading", "preparing", "slicing_mesh",
           "generating_walls", "generating_infill", "generating_supports", "optimizing_toolpath",
@@ -16,7 +22,20 @@ STAGES = ["queued", "building_plate", "slicing", "loading", "preparing", "slicin
 
 def test_from_upload_to_download(shared_page, shared_slice_service, shared_front):
     page, slice_service, front_server = shared_page, shared_slice_service, shared_front
-    profile = first_profile(page.configuration()["configuration"])
+    table = page.settings_table("2")
+    assert table["format"] == 2 and len(table["settings"]) > 300 and table["filament_settings"]
+    assert {"name": TARGET["printer"], "nozzle_flow": TARGET["nozzle_flow"]}.items() <= next(
+        p for p in table["catalog"]["printers"]
+        if (p["name"], p["nozzle_flow"]) == (TARGET["printer"], TARGET["nozzle_flow"])).items()
+    answer = page.configuration_new()
+    configuration = answer["configuration"]
+    assert configuration["format"] == 2 and answer["revision"] is None      # the built-in default
+    entries = page.catalog_entries(entries_request(configuration))
+    assert entries["lost"] == {"printers": [], "filaments": [], "processes": []}
+    assert set(entries["layers"][TARGET["printer"]]) >= {"thin", "medium", "thick"}
+    profile = resolved_profile(configuration, entries, "G-Flex PETG", "Standard")
+    assert profile["filament"] == "Generic PETG @BBL H2S" and profile["filament_overrides"]["filament_id"] == "PMPE20"
+    assert set(entries["process_values"]) >= {profile["process"]}
     clamp = page.upload(CLAMP_PLATE)
     assert clamp["units"] == "mm" and clamp["measurements"]["triangles"] == 8756
     assert clamp["measurements"]["size_mm"] == [4.762, 50.8, 50.8]
@@ -56,6 +75,13 @@ def test_from_upload_to_download(shared_page, shared_slice_service, shared_front
     summary = details["summary"]
     assert summary["file"] == details["file"]
     assert summary["instances"] == 3
+    # The filament changes reached the slice: the filament id is G-Flex PETG's, not Generic
+    # PETG's, and the front server named the configuration's filament and profile.
+    assert (summary["filament_id"], summary["filament_profile"]) == ("PMPE20", "Generic PETG")
+    [submitted] = [line for line in front_server.running.events("slice_submitted")
+                   if line.get("slice") == accepted["id"]]
+    assert (submitted["filament_name"], submitted["profile_name"]) == ("G-Flex PETG", "Standard")
+    assert (submitted["config_filament_id"], submitted["config_profile_id"]) == ("dgflex", "dgflexstd")
     assert 0 < details["expires_in_s"] <= 7200
 
     # Asking again, and the sliced file's details, answer the same.

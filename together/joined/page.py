@@ -82,7 +82,26 @@ class Page:
         return self
 
     def configuration(self):
+        """`GET /api/configuration` as a page of before reads it (format 1)."""
         return self._answer(self.client.get("/api/configuration", headers=self._headers()), (200,)).json()
+
+    def configuration_new(self):
+        """`GET /api/configuration?shape=new`: the merged configuration in format 2."""
+        return self._answer(self.client.get("/api/configuration", params={"shape": "new"},
+                                            headers=self._headers()), (200,)).json()
+
+    def settings_table(self, format_=None):
+        """`GET /api/settings-table`, with `?format=` when given; no Onshape group."""
+        params = {"format": format_} if format_ is not None else None
+        return self._answer(self.client.get("/api/settings-table", params=params,
+                                            headers=self._headers(group=False)), (200,)).json()
+
+    def catalog_entries(self, request):
+        """`POST /api/catalog/entries`: the catalog's entries for a configuration; no Onshape
+        group, as the contract's row says and the page sends it."""
+        answer = self.client.post("/api/catalog/entries", content=json.dumps(request).encode(), headers={
+            **self._headers(changing=True, group=False), "Content-Type": "application/json"})
+        return self._answer(answer, (200,)).json()
 
     # Parts and slices.
 

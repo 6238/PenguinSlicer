@@ -21,6 +21,13 @@ def test_a_user_adds_parts_lays_them_out_slices_inspects_the_preview_and_downloa
     assert w.run("return wizard.store.get().group;") == "dev-group"
     table = w.run("return wizard.store.get().settingsTable.settings.length;")
     assert table > 300, "the real table of settings, not the hand-written example"
+    # The page read the table in format 2 and the configuration with `shape=new` through the real
+    # front server, and the Orca print settings' values from the catalog's entries passed through
+    # it from the real slice service (format 2 holds none of its own).
+    assert w.run("return wizard.store.get().settingsTable.format;") == 2
+    assert w.run("return Object.keys(wizard.store.get().settingsTable.process_values).length;") >= 3
+    assert w.run("return wizard.store.get().configuration.filaments.map((f) => f.id).sort();") == \
+        ["dgflex", "dpetg", "dpla"]
 
     w.add_parts([CLAMP_PLATE, PULLEY])
     # Each part's row shows the name it was given from its file.

@@ -123,6 +123,27 @@ def test_the_previous_front_servers_requests_get_the_answers_it_expects(service)
     assert refused.status_code == 400 and differences(previous("no-user-key.json"), refused.get_json()) == []
 
 
+def test_a_g_flex_plate_of_before_slices_on_its_own_filament_profile(service):
+    """The stage boundary of the plan before other Onshape groups: a page of before sends
+    G-Flex PETG as its own filament profile, with no `nozzle_flow` and no filament changes, and
+    the new slice service slices it on the H2S's High Flow nozzle as before, the sliced file
+    naming that filament profile."""
+    configuration = dict(previous("plate-configuration-phase-2.json"), printer="Bambu Lab H2S 0.6 nozzle",
+                         filament="Polymaker G-Flex PETG @BBL H2S",
+                         process="0.24mm Balanced Quality @BBL H2S 0.6 nozzle")
+    assert "nozzle_flow" not in configuration and "filament_overrides" not in configuration
+    for name in ("bracket.stl", "spacer.stl"):
+        service.post("/parts?units=mm", data=(PREVIOUS / "parts" / name).read_bytes(), headers=HEADERS,
+                     content_type="application/octet-stream")
+    accepted = service.post("/slices", json=configuration, headers=HEADERS)
+    assert accepted.status_code == 202, accepted.get_json()
+    job = accepted.get_json()["job"]
+    service.run_next()
+    summary = service.get(f"/slices/{job}/summary", headers=HEADERS).get_json()
+    assert (summary["filament_profile"], summary["filament_id"], summary["nozzle_flow"]) == \
+        ("Polymaker G-Flex PETG", "PMPE20", "high_flow")
+
+
 def test_a_stopping_slice_service_answers_as_the_previous_release_did(service):
     service.application.extensions["penguin_slice_pool"].stop()
     answer = service.post("/slices", json=previous("plate-configuration-phase-2.json"), headers=HEADERS)
