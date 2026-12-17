@@ -37,7 +37,6 @@ import copy
 import json
 import os
 import select
-import shutil
 import socket
 import ssl
 import struct
@@ -337,7 +336,6 @@ class SimulatedPrinter:
         self._threads = []
         self._sockets = []
         self._stopping = threading.Event()
-        self._folder = None
         # How long, in real seconds, `stop()` waits for each thread: a ceiling, past which
         # it fails. Shutting the sockets down ends every thread at once.
         self.stop_ceiling = 5.0
@@ -346,10 +344,11 @@ class SimulatedPrinter:
 
     def start(self, *, mqtt_port=0, ftps_port=0):
         """Listen on 127.0.0.1; a port of 0 is one the system picks (the suites use that)."""
-        self._folder = tempfile.mkdtemp(prefix='simulated-printer-')
-        cert, key = _make_certificate(self._folder, self.certificate_serial)
         self._tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        self._tls.load_cert_chain(cert, key)
+        # The certificate's files are read once, here, and their folder removed at once: a
+        # printer ended without `stop()` (a killed `python -m simulator`) leaves nothing.
+        with tempfile.TemporaryDirectory(prefix='simulated-printer-') as folder:
+            self._tls.load_cert_chain(*_make_certificate(folder, self.certificate_serial))
         if self.scenario.get('tls') == 'fail':
             # Ciphers no client offers: the handshake ends in the printer's alert, a failure
             # of the secure connection with a reason, on both ports.
@@ -431,8 +430,6 @@ class SimulatedPrinter:
                 pass
         for thread in self._threads:
             thread.join(timeout=self.stop_ceiling)
-        if self._folder:
-            shutil.rmtree(self._folder, ignore_errors=True)
         running = [thread for thread in self._threads if thread.is_alive()]
         if running:
             raise RuntimeError(f'{len(running)} thread of the simulated printer did not stop '

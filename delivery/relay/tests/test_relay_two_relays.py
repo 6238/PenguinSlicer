@@ -16,7 +16,7 @@ import pytest
 from penguin_delivery_relay import UnknownDelivery
 from penguin_delivery_relay.contract import RelaySettings
 
-from service_fakes import ALEX, CODE, GROUP, Bench, running, sliced_file
+from service_fakes import ALEX, CODE, GROUP, IDLE, Bench, running, sliced_file
 
 #: The relay's default overlap after its start.
 OVERLAP_S = RelaySettings().overlap_s
@@ -261,6 +261,35 @@ def test_a_print_stop_sent_through_the_old_relay_is_known_to_the_new_one(old):
     old.store.records[f'printer/paired/{GROUP}.json'] = json.dumps(record).encode()
     new.relay.printer(ALEX)
     assert new.relay._groups[GROUP].paired['print_stop']['state'] == 'sent'
+
+
+def test_a_start_allowed_by_the_old_relay_is_followed_by_the_new_one_to_the_print(old):
+    """The old relay gives the gate's yes; the connector's later syncs reach the new relay,
+    which already holds the delivery job with no yes of its own. The connector's `starting`
+    and `start_not_shown` show the start was allowed, so the new relay takes them, and then
+    the printer's report of the print going: the card never freezes on Sending."""
+    old.paired()
+    job = old.send()
+    assert old.sync().get_json()['job']['id'] == job
+    old.sync(IDLE, {'id': job, 'stage': 'uploading', 'bytes_sent': 50, 'bytes_total': 100})
+    new = old.restarted()
+    new.relay.printer(ALEX)
+
+    def stage(bench):
+        return bench.relay.delivery(ALEX, job).body['progress']['stage']
+
+    new.sync(IDLE, {'id': job, 'stage': 'uploading', 'bytes_sent': 100, 'bytes_total': 100})
+    assert stage(new) == 'uploading'
+    assert old.start(job).get_json()['outcome'] == 'start'
+    new.sync(IDLE, {'id': job, 'stage': 'starting', 'start_sent': True})
+    assert stage(new) == 'starting'
+    new.sync(IDLE, {'id': job, 'stage': 'start_not_shown', 'start_sent': True, 'waited_s': 61})
+    assert stage(new) == 'start_not_shown'
+    new.clock.advance(OVERLAP_S + 10)
+    new.relay.tick()
+    new.sync(running(f'sample_part-{job}'),
+             {'id': job, 'stage': 'start_not_shown', 'start_sent': True, 'waited_s': 200})
+    assert stage(new) == 'printing'
 
 
 def test_an_ended_delivery_job_found_is_held_and_not_restored(old):

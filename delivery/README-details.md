@@ -3053,6 +3053,21 @@ holds how the relay checks and counts them. The token names the connector id and
 - `POST /printer/connector/telemetry`, with the token or without it, is connector telemetry
   ([Connector telemetry and the words in phase 5](#connector-telemetry-and-the-words-in-phase-5)).
 - A sync's `job_progress.stage` that is not a string is ignored like an unknown stage.
+- The start gate is passed once: once the relay knows the start was allowed
+  (`Delivery.gate_passed`), a sync's `waiting_for_printer`, `waiting_for_earlier_print`,
+  `downloading` or `uploading` is ignored (`Delivery.connector_progress`). A sync whose
+  progress the connector's main loop copied before its job thread asked the gate can reach
+  the relay after the yes, and would otherwise take a delivery job's stage back from
+  Starting to Sending. `starting` and `start_not_shown` are taken whether or not this relay
+  gave the yes, since at a deploy another relay may have. The mark is per relay process: it
+  is set by a yes the relay gave, by `start_allowed_to` in the record it restored the
+  delivery job from, and by the start acknowledged or seen at the printer; a relay that
+  already holds the delivery job does not read another relay's yes from the store, so during
+  the overlap of a deploy a late sync from before the gate can still take that relay's stage
+  back to Sending until the connector's next sync.
+- A known limit: if the gate's yes is given but its answer is lost and the printer's report
+  is then not fresh, the card says Starting until the connector gives up, and the delivery
+  job then ends failed, not stuck.
 - A body over 65,536 bytes is `413` with `delivery.request_too_large` before anything else
   is looked at; an unknown path is `404 {"error": "not found"}`; an exception that
   escapes is the relay's own `500` with an error report.
