@@ -192,6 +192,18 @@ class FaultyLink:
                           {'Retry-After': '7'})
         if fault == 'html':
             return Canned(200, '<html>Sign in to the school Wi-Fi</html>', 'text/html')
+        # The relay's refusals of a token (the several printers design, rule 8), and two a
+        # connector must not take for one: a page from something in between, and a removal
+        # naming another pairing.
+        if fault == 'repair':
+            return Canned(401, '{"error": "repair"}', 'application/json')
+        if fault == 'bare_403':
+            return Canned(403, '{"error": "unpaired"}', 'application/json')
+        if fault == '403_not_json':
+            return Canned(403, '<html>Forbidden</html>', 'text/html')
+        if fault == '403_other_pairing':
+            return Canned(403, '{"error": "unpaired", "removed": true, '
+                               '"pairing": "2020-01-01T00:00:00Z"}', 'application/json')
         if fault == 'truncated':
             return Canned(200, '{"job": {"id": "j1', 'application/json')
         if fault == 'wrong_shape':
