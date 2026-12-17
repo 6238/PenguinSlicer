@@ -119,6 +119,13 @@ FRONT_REPORTS = {
         "message": "PenguinSlicer has no record of this slice.",
         "remedy": "Slice the plate again.",
     },
+    "front.configuration_save_unknown": {
+        # A history entry with no kept document, for Put back or Download
+        # (history_routes.py).
+        "status": 404, "retryable": False, "kind": USER,
+        "message": "That earlier configuration is no longer kept.",
+        "remedy": "Choose a newer save from the History.",
+    },
     "front.sliced_file_not_ready": {
         "status": 409, "retryable": False, "kind": SERVICE,
         "own": "This plate's sliced file is not ready yet.",
