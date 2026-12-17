@@ -654,3 +654,28 @@ Accumulated until the owner says to update.
   instances"), not under the Layout view. (Agent's reading: one summary at the top of every
   step from Settings on, holding the filament, the profile, the printer and the nozzle in
   the same order and place; the line under the Layout view keeps only the sizes.)
+- **Confirmed (owner): the filament, profile, printer and nozzle line is on the Preview and
+  slicing screens as well,** in the same place.
+- **"This is looking solid" (owner). Go:** ask what is needed, then change the specs to
+  align with the mockup, then two rounds of review before the owner reviews the specs
+  again. Writing and review stay on the owner's role: product manager, UI designer,
+  engineering manager and tech lead.
+- **Answered (owner, to three questions put by the agent):**
+  - **Orca's named print settings are not something a user picks anywhere.** A profile has
+    a quality in words; PenguinSlicer maps it to Orca's print settings for the printer type
+    and nozzle size and shows which it took; everything else is a change in advanced
+    settings. The catalog spec's choice about which process profiles are offered is dropped.
+  - **A printer's whole serial number, IP address and access code are fetched and shown
+    when its screen opens,** with no extra press.
+  - **"Put back from a file" takes any PenguinSlicer configuration file,** another Onshape
+    group's included; the question names the Onshape group and time it came from. Printers
+    are never in the file.
+
+(Agent's decisions where the owner and the mockup are silent, each stated in the specs for
+the owner to overrule: a task asks before leaving once something was typed; a printer's
+list of nozzles starts with the one it reports, and the fitted one is always offered; the
+nozzle preselected at the Settings step is the fitted one each time a printer is chosen;
+the three fetched values are never kept or written to the log or Sentry, only who asked and
+when; a configuration saved before this work is converted when first read, with no way
+back, as the owner decided for early development; the mockup at its fourth round is the
+reference for the look of the new screens, as the print wizard mockup is for the wizard.)
