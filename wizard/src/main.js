@@ -25,7 +25,10 @@ import { createPartsStep } from './panel/parts-step.js';
 import { createPrinterIcon } from './panel/printer-icon.js';
 import { createSeenEndings, watchSeen } from './seen-endings.js';
 import { sendLead } from './last-ending.js';
-import { createPrinterStatus, pollSecondsOf } from './printer.js';
+import { createPrinterStatus, createPrintersList, pollSecondsOf } from './printer.js';
+import { createConfigArea } from './config/area.js';
+import { createSectionRegistry } from './config/sections.js';
+import { createPrintersSection } from './config/printers/section.js';
 import { createPairing } from './pairing.js';
 import { createConnectionChange } from './connection-change.js';
 import { createPrintCard } from './panel/print-card.js';
@@ -287,14 +290,27 @@ const previewStep = createPreviewStep(document.querySelector('section.step[data-
 // After Send: the user's own delivery job followed on the print card, Cancel sending and Stop
 // following, the last-print note, and the returning page's delivery job.
 const pollMeta = document.querySelector('meta[name="penguinslicer-printer-poll-s"]');
+// on the Send step with a sliced plate, the status is asked for that plate (PR-13)
+const plateSlice = () => {
+  if (store.get().step !== 'send') return null;
+  const m = slicing.model();
+  return m.kind === 'done' ? m.slice : null;
+};
 const printerStatus = createPrinterStatus({
-  api, clock: realClock, store, pollS: pollSecondsOf(pollMeta ? pollMeta.content : null),
-  // on the Send step with a sliced plate, the status is asked for that plate (PR-13)
-  plateSlice: () => {
-    if (store.get().step !== 'send') return null;
-    const m = slicing.model();
-    return m.kind === 'done' ? m.slice : null;
-  },
+  api, clock: realClock, store, pollS: pollSecondsOf(pollMeta ? pollMeta.content : null), plateSlice,
+});
+// Several printers (stage 2): the printers list (GET /api/printers, kept in the store as `printers`),
+// started where the printer's status is; and the configuration area behind the gear, which lists the
+// registered sections, Printers first. Each is a module its unit fills (printer.js's
+// createPrintersList, config/area.js, config/printers/section.js); until then none asks or draws
+// anything.
+const printersList = createPrintersList({
+  api, clock: realClock, store, pollS: pollSecondsOf(pollMeta ? pollMeta.content : null), plateSlice,
+});
+const configSections = createSectionRegistry();
+configSections.register(createPrintersSection({ api, store, clock: realClock }));
+const configArea = createConfigArea({
+  root: document.getElementById('wizard'), registry: configSections, store, api, clock: realClock, storage, panel,
 });
 printing = createPrinting({ api, clock: realClock, store, slicing, printerStatus, panel });
 const pairing = createPairing({ api, clock: realClock, store, panel, printerStatus });
@@ -320,7 +336,7 @@ const printerIcon = createPrinterIcon(document.getElementById('wizard'), {
   store, clock: realClock, closeChangeDetails: () => panel.closeChangeDetails(), pairing, confirm, printing,
   connectionChange, caseShown, seen,
 });
-opened.then((outcome) => { if (outcome.opened) { printerStatus.start(); printing.start(); } });
+opened.then((outcome) => { if (outcome.opened) { printerStatus.start(); printersList.start(); printing.start(); } });
 // The page's line when the user picks a filament source other than the preselected one.
 const sending = createSending({
   api, clock: realClock, store, slicing, printerStatus, printing,
@@ -413,7 +429,7 @@ const opening = endOpening(opened, {
   mark: (how) => { document.documentElement.dataset.opened = how; },
 });
 
-export const wizard = { version, home, signIn, onshape, onshapePanel, groupChoice, groupDetails, signOut, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, printerStatus, pairing, printerIcon, sending, printing, printCard, opening, reloader };
+export const wizard = { version, home, signIn, onshape, onshapePanel, groupChoice, groupDetails, signOut, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, printerStatus, printersList, configSections, configArea, pairing, printerIcon, sending, printing, printCard, opening, reloader };
 
 document.documentElement.dataset.version = version;
 document.documentElement.dataset.started = 'true';

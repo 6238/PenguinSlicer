@@ -13,7 +13,15 @@
 //                                          them, config_filament_id and config_profile_id, once a
 //                                          configuration of the new form named them; every
 //                                          change), its slice, its step,
-//                                          whether advanced settings is open, and the time last used
+//                                          whether advanced settings is open, and the time last used;
+//                                          from several printers, once set, the plate's target
+//                                          (`target`: {printer, name} or {printer_type: {printer,
+//                                          nozzle_flow}}), the nozzle chosen (`nozzle`:
+//                                          {diameter_mm, flow}) and its sliced plates per printer
+//                                          type and nozzle (`slices`: {"<printer>|<nozzle_flow>":
+//                                          <slice id>}); a plate without them has none yet
+//   lastPrinter/<group>                    the printer id of the user's last accepted send in
+//                                          that Onshape group, for the plate's target rule
 //   part-bytes/<plate_id>/<sha256>.<units> one part's bytes, exactly as they arrived
 //   seen_endings                           the printer's last endings this user has been shown
 //                                          the badge of, and has seen, for the news window
@@ -49,6 +57,8 @@ const PLATES = 'plates/';
 const BYTES = 'part-bytes/';
 const CHOICES = ['uploadUnits', 'currentGroup'];
 const SEEN_ENDINGS = 'seen_endings';
+const LAST_PRINTER = 'lastPrinter/';
+export const lastPrinterKey = (group) => `${LAST_PRINTER}${group}`;
 
 export const plateLock = (plateId) => `penguinslicer-plate/${plateId}`;
 const plateKey = (plateId) => `${PLATES}${plateId}`;
@@ -65,6 +75,7 @@ function emptyPlate(plateId, user, group, now, settings = null) {
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const nameOrNull = (v) => v === null || typeof v === 'string';
+const objectOrAbsent = (v) => v === undefined || v === null || isObject(v);
 
 // Whether a stored plate of PLATE_FORMAT, under the key of `plateId`, has the shape the page
 // takes up and opens: anything else would throw while the page opens, or open a panel with no
@@ -75,7 +86,8 @@ function readable(p, plateId) {
     && Array.isArray(p.instances)
     && isObject(p.settings) && isObject(p.settings.changes)
     && nameOrNull(p.settings.filament) && nameOrNull(p.settings.profile)
-    && stepIndex(p.step) !== -1 && Number.isFinite(p.last_used_ms);
+    && stepIndex(p.step) !== -1 && Number.isFinite(p.last_used_ms)
+    && objectOrAbsent(p.target) && objectOrAbsent(p.nozzle) && objectOrAbsent(p.slices);
 }
 
 const failure = (err) => `${err && err.name ? err.name : 'Error'}: ${err && err.message ? err.message : String(err)}`;
@@ -193,7 +205,7 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
           // included: they are the other user's work, and a page for the new user never shows it.
           if (owner !== undefined && owner !== user) {
             for (const key of await records.keys()) {
-              if (key.startsWith(PLATES) || key.startsWith(BYTES) || CHOICES.includes(key) || key === SEEN_ENDINGS) await records.delete(key);
+              if (key.startsWith(PLATES) || key.startsWith(BYTES) || key.startsWith(LAST_PRINTER) || CHOICES.includes(key) || key === SEEN_ENDINGS) await records.delete(key);
             }
           }
           if (owner !== user) await records.put('owner', user);
@@ -368,6 +380,42 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
     },
     // Writes it; resolves to whether it was stored.
     setSeenEndings: (value) => queue((r) => r.put(SEEN_ENDINGS, structuredClone(value))).then((outcome) => outcome === true),
+
+    // Several printers: the plate's target, the nozzle chosen and its sliced plates per printer
+    // type and nozzle, {target, nozzle, slices}, each null (slices {}) until set.
+    plateTarget: () => ({
+      target: structuredClone(plate.target ?? null),
+      nozzle: structuredClone(plate.nozzle ?? null),
+      slices: structuredClone(plate.slices ?? {}),
+    }),
+    // Sets the target and the nozzle chosen together (the nozzle is set whenever the target is),
+    // or the nozzle alone (the user's choice on the Nozzle menu); written at once.
+    setPlateTarget({ target, nozzle }) {
+      const patch = { nozzle: structuredClone(nozzle ?? null) };
+      if (target !== undefined) patch.target = structuredClone(target);
+      plate = { ...plate, ...patch, last_used_ms: clock.now() };
+      return writePlate();
+    },
+    // The slice id of one printer type and nozzle (sliceKey of printer-choice.js), or null to
+    // forget it; written at once.
+    setPlateSlice(key, sliceId) {
+      const slices = { ...(plate.slices ?? {}) };
+      if (sliceId === null) delete slices[key];
+      else slices[key] = sliceId;
+      plate = { ...plate, slices, last_used_ms: clock.now() };
+      return writePlate();
+    },
+
+    // The printer id of the user's last accepted send in an Onshape group, or null; and its write.
+    async lastPrinter(group) {
+      if (!records) return null;
+      await writing;
+      try {
+        const value = await records.get(lastPrinterKey(group));
+        return typeof value === 'string' ? value : null;
+      } catch { return null; }
+    },
+    setLastPrinter: (group, printerId) => queue((r) => r.put(lastPrinterKey(group), printerId)).then((outcome) => outcome === true),
 
     // Resolves once every write asked for so far is done.
     written: () => writing,

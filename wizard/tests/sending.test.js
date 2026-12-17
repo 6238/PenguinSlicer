@@ -726,7 +726,7 @@ test('a send refused delivery.nozzle_mismatch shows the relay\'s sentence in pla
 });
 
 test('with no verdict the step is as before it: a status without for_plate, one asked for another plate, and a verdict with no sources', async () => {
-  const today = { kind: 'ready', sendOff: false, sources: null, preselected: null, clearLine: { strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST('PETG') } };
+  const today = { kind: 'ready', sendOff: false, sources: null, preselected: null, clearLine: { strong: T.CLEAR_PLATE(null), rest: T.CLEAR_PLATE_REST('PETG') } };
   const check = (v, what) => { for (const [k, value] of Object.entries(today)) assert.deepEqual(v[k], value, `${what}: ${k}`); };
   check(view(status('printer-free.json'), { slice: SLICE }), 'printer-free.json');
   const answer = { offered: true, printer: PLATE.nozzle_refused.printer, answeredAt: 0, slice: 'another' };
@@ -767,8 +767,8 @@ test('"Print from": every source the printer reports, the relay\'s preselection 
   assert.equal(m.choice, 'ams:0:2');
   assert.equal(m.warning, null);
   assert.equal(m.button.disabled, false);
-  assert.deepEqual(m.view.clearLine, { strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST_SOURCES });
-  assert.equal(`${T.CLEAR_PLATE}${T.CLEAR_PLATE_REST_SOURCES}`, 'Check that the plate is clear. Send starts the print at once.');
+  assert.deepEqual(m.view.clearLine, { strong: T.CLEAR_PLATE(null), rest: T.CLEAR_PLATE_REST_SOURCES });
+  assert.equal(`${T.CLEAR_PLATE(null)}${T.CLEAR_PLATE_REST_SOURCES}`, 'Check that the plate is clear. Send starts the print at once.');
   assert.deepEqual(m.view.sources.map((s) => s.warning), [null, null, PETG_NOT_PLA, null, null]);
 });
 

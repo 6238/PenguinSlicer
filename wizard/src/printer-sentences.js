@@ -114,7 +114,10 @@ export const SEND_TO = (name) => `Send to ${name}`;
 export const SEND = 'Send';
 export const PRINTER_ROW = 'Printer';
 export const CHOOSE_ACTION = 'Choose action';
-export const CLEAR_PLATE = 'Check that the plate is clear';
+// The plate-clear line's start (several printers: "Check that the plate of <printer name> is
+// clear"), taking outage-sentences.js's `names`; a null printer name writes today's words. The word
+// "plate" here names the printer's own plate.
+export const CLEAR_PLATE = (names) => (names?.printer ? `Check that the plate of ${names.printer} is clear` : 'Check that the plate is clear');
 export const CLEAR_PLATE_REST = (filament) => ` and ${filament || 'the filament'} is loaded. Send starts the print at once.`;
 // The plate-clear line while "Print from" names the filament source (PR-14): without the filament.
 export const CLEAR_PLATE_REST_SOURCES = '. Send starts the print at once.';

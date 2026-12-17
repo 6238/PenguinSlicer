@@ -10,6 +10,7 @@
 // held, and the page never sends again by itself.
 import { noticeOf, sendLead } from './last-ending.js';
 import { caseView, sendLines } from './outage-model.js';
+import { namesOf } from './outage-sentences.js';
 import { NEWS_WINDOW_MS, PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
 import { sentenceOf } from './pairing.js';
 import { PAIRING_GUIDE, filamentSourcesOf, forPlateOf, placeKey } from './printer-model.js';
@@ -106,12 +107,12 @@ export function sendView(status, { now, filament, elsewhere = () => false, slice
         const warningOf = (key) => plate.warnings.find((w) => placeKey(w.place) === key)?.message ?? null;
         return view('ready', {
           sendOff: false, ...ending,
-          clearLine: leadOf({ strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST_SOURCES }),
+          clearLine: leadOf({ strong: T.CLEAR_PLATE(namesOf(p)), rest: T.CLEAR_PLATE_REST_SOURCES }),
           sources: sources.map((s) => ({ ...s, warning: warningOf(s.key), notReadFromSpool: notReadFromSpool(s) })),
           preselected: plate.print_from ? placeKey(plate.print_from) : null,
         });
       }
-      return view('ready', { sendOff: false, ...ending, clearLine: leadOf({ strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST(filament) }) });
+      return view('ready', { sendOff: false, ...ending, clearLine: leadOf({ strong: T.CLEAR_PLATE(namesOf(p)), rest: T.CLEAR_PLATE_REST(filament) }) });
     }
     case 'not_heard_from': return view('waiting', { line: T.WAITING_TO_HEAR(p.name) });
     // a printer that cannot be connected to, in each of its nine cases: the case's first sentence,

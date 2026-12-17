@@ -87,13 +87,13 @@ export function outageOf(printer) {
 
 // The last-connected sentence, {sentence, form, at}: `form` is 'last' ("…was last connected at…"),
 // 'paired' or 'at_least'; null when no time of the last connection is known.
-function lastConnected(o, when) {
+function lastConnected(o, when, names) {
   const ms = isText(o.lost_at) ? Date.parse(o.lost_at) : NaN;
   if (!Number.isFinite(ms)) return null;
   const m = when(ms);
-  if (o.lost_at_least === true) return { sentence: O.DISCONNECTED_AT_LEAST(m.t), form: 'at_least', m };
-  if (o.last_message_from === 'pair') return { sentence: O.NOT_CONNECTED_SINCE_PAIRED(m.at), form: 'paired', m };
-  return { sentence: O.LAST_CONNECTED(m.at), form: 'last', m };
+  if (o.lost_at_least === true) return { sentence: O.DISCONNECTED_AT_LEAST(m.t, names), form: 'at_least', m };
+  if (o.last_message_from === 'pair') return { sentence: O.NOT_CONNECTED_SINCE_PAIRED(m.at, names), form: 'paired', m };
+  return { sentence: O.LAST_CONNECTED(m.at, names), form: 'last', m };
 }
 
 // The line about the computer: its system, and who paired the printer and when; each sentence left
@@ -123,32 +123,33 @@ export function caseView(printer, { now, answeredAt = now, offsetMin } = {}) {
   if (!o) return null;
   const ago = (s) => answeredAt - s * 1000;
   const when = (ms) => moment(ms, { now, offsetMin });
-  const last = lastConnected(o, when);
+  const names = O.namesOf(printer);
+  const last = lastConnected(o, when, names);
   const address = addressText(printer.address);
   const serialEnd = isText(printer.serial_end) ? printer.serial_end : null;
   const lc = last ? [last.sentence] : [];
   const view = { case: o.case, first: null, paragraphs: [], computer: null, steps: [], works: O.WITHIN_2_MINUTES, open: null, trouble: [] };
-  const unknownFirst = () => { view.first = O.CANNOT_CONNECT; view.paragraphs.push([O.CANNOT_CONNECT, ...lc].join(' ')); };
+  const unknownFirst = () => { view.first = O.CANNOT_CONNECT(names); view.paragraphs.push([O.CANNOT_CONNECT(names), ...lc].join(' ')); };
   // A step compares the printer's screen with the IP address in use: never with "a public IP
   // address", whose steps take the form without an IP address.
   const stepAddress = printer.address === 'public' ? null : address;
   const noAnswerSteps = () => (stepAddress ? O.NO_ANSWER_STEPS(stepAddress) : O.NO_ANSWER_STEPS('').filter((_, i) => i !== 2)).map((s) => step(s));
   switch (o.case) {
     case 'connector_offline': {
-      view.first = O.OFFLINE_FIRST;
+      view.first = O.OFFLINE_FIRST(names);
       const silent = isCount(printer.silent_for_s) ? printer.silent_for_s + Math.max(0, (now - answeredAt) / 1000) : null;
       let heard = null;
       if (silent !== null) {
         heard = printer.silent_at_least === true ? O.OFFLINE_HEARD_FOR_AT_LEAST(Math.floor(silent / 60)) : O.OFFLINE_HEARD_AT(when(now - silent * 1000).at);
       }
-      view.paragraphs.push([O.OFFLINE_FIRST, heard].filter(Boolean).join(' '), O.OFFLINE_WHAT_IT_IS);
+      view.paragraphs.push([view.first, heard].filter(Boolean).join(' '), O.OFFLINE_WHAT_IT_IS);
       view.steps = [step(O.OFFLINE_STEPS[0]), step(O.OFFLINE_STEPS[1], CHECK_AND_START_LINK)];
       view.works = O.WITHIN_1_MINUTE;
       break;
     }
     case 'access_code_rejected':
-      view.first = O.REJECTED_FIRST;
-      view.paragraphs.push([O.REJECTED_FIRST, ...lc].join(' '));
+      view.first = O.REJECTED_FIRST(names);
+      view.paragraphs.push([view.first, ...lc].join(' '));
       view.steps = O.REJECTED_STEPS.map((s) => step(s));
       view.works = O.REJECTED_WORKS;
       view.open = 'access_code';
@@ -207,8 +208,8 @@ export function caseView(printer, { now, answeredAt = now, offsetMin } = {}) {
       break;
     case 'no_answer':
       if (address) {
-        view.first = O.CANNOT_CONNECT;
-        view.paragraphs.push([O.CANNOT_CONNECT, O.NOTHING_RESPONDS(address), ...lc].join(' '));
+        view.first = O.CANNOT_CONNECT(names);
+        view.paragraphs.push([view.first, O.NOTHING_RESPONDS(address), ...lc].join(' '));
       } else unknownFirst();
       if (isCount(o.rejected_age_s)) view.paragraphs.push(O.REJECTED_EARLIER(when(ago(o.rejected_age_s)).at));
       view.steps = noAnswerSteps();

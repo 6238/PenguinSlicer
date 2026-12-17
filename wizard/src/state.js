@@ -31,6 +31,14 @@
 //                 the printer object or null when none could be shown (the grey dot and "…"),
 //                 answeredAt the moment the answer arrived, on the page's clock. Not the `printer`
 //                 above, which is the configuration's printer model from the catalog
+//   printers      the current Onshape group's printers list as GET /api/printers last gave it
+//                 (several printers; printer.js's createPrintersList fills it): null before the
+//                 first answer; else {printers, connectors, additions, removed, answeredAt}, the
+//                 first four the answer's lists as given (printers by the page's rules: kept until
+//                 two answers lack one, dropped at once when listed under `removed`), answeredAt
+//                 the moment the answer arrived, on the page's clock
+export const EMPTY_PRINTERS = Object.freeze({ printers: [], connectors: [], additions: [], removed: [], answeredAt: null });
+
 export function createStore() {
   let state = {
     step: 'parts',
@@ -50,6 +58,7 @@ export function createStore() {
     sliced: false,
     expired: false,
     printerStatus: null,
+    printers: null,
   };
   const listeners = new Set();
   return {
