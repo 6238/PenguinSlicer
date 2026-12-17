@@ -124,6 +124,20 @@ the slice job's line naming the configuration's filament and profile
 with those names and `kept-routes` ([The log](#the-log), "Reading"); and the codes
 `front.configuration_file_invalid` and `front.configuration_save_unknown` with
 `front.configuration_invalid` a failure of the service ([Error reports](#error-reports)).
+Of [stage 2 before other Onshape groups](#before-other-onshape-groups-stage-2), built
+Thu 2026-12-17 against the stand-in relay and printer delivery's real relay, joined in
+`together/` against two simulated printers, and not yet shipped: the whole of
+[Several printers: the front server's half](#several-printers-the-front-servers-half)
+(`GET /api/printers`, the six writes and the fetch of a printer's three values with their
+refusals, the send's `printer`, `GET /api/printer` kept and counted as a kept route, the
+pairing routes answering `404`, the three values held out of the log and Sentry, the
+connector's telemetry kept off standard output but for 21 events, the history writer, the
+page's lines of stage 2, Sentry's rows and the stand-in relay's calls); the log's withholding
+of `serial` and of a `values` object, and the four new result words
+([Running the relay](#running-the-relay-from-phase-5), "As built", the log function); what the
+plate needs gaining the printer type sliced for (the same "As built"); the command
+`previous-key-connectors` printing a printer connector record's name; and the two guide pages
+of other Bambu Lab models ([Guide pages](#guide-pages)).
 What this file says of those is true of the code in `front/` and `together/`;
 every other sentence is design: it restates each requirement of the guide in the builder's
 terms, with the code-level names (requests, settings, constants, error codes, records) and
@@ -861,7 +875,7 @@ Contract: [The current group](../contracts/wizard-front-server.md#the-current-gr
 [`GET /api/me`](../contracts/wizard-front-server.md#get-apime),
 [Inside Onshape's panel](../contracts/wizard-front-server.md#inside-onshapes-panel).
 
-A **group** is the users who share one configuration and one printer: one Onshape company or
+A **group** is the users who share one configuration and its printers: one Onshape company or
 classroom, or a user alone who belongs to none. Every user of a group may do everything in
 it; there are no roles. A user works in one group at a time, the **current group**: outside
 Onshape the one the user chooses in the header when they are in several; inside Onshape's
@@ -878,7 +892,8 @@ for a group: `GET` and `PUT /api/configuration`; `POST /api/configuration/file-p
 `POST /api/profiles/check`; `GET /api/configuration/history`, `/history/<entry>` and
 `/history/<entry>/file`; `GET /api/filament-values`; `POST /api/parts`; `POST /api/slices`;
 `GET /api/slices/<slice>`, its `/events`, `/summary` and `/file`; and from phase 5 every
-`/api/printer` request. The page's reports carry the group when the page has one and are
+`/api/printer` request, `GET /api/printers` and every request under `/api/printer/` among
+them. The page's reports carry the group when the page has one and are
 never refused for it. `/api/me`, `/api/settings-table`, `POST /api/catalog/entries`,
 `GET /api/catalog/offered`, the page files and the sign-in requests act for no group, and an
 Onshape group header sent with one of them is ignored, neither checked nor refused
@@ -1469,12 +1484,16 @@ Phase 3; the page sends the mark from phase 2, and the front server ignores it u
 phase 3.
 
 - **The wizard's mark and the origin.** Every request that changes something (every `POST`,
-  `PUT` and `DELETE`) must carry `X-PenguinSlicer-Wizard: 1`, and its `Origin` header, when
+  `PUT`, `PATCH` and `DELETE`) must carry `X-PenguinSlicer-Wizard: 1`, and its `Origin` header, when
   present, must be the front server's own address; when absent, `Sec-Fetch-Site` must be
   `same-origin`. These are: `POST /api/parts`, `POST /api/slices`, `PUT /api/configuration`,
   `POST /api/signout`, `POST /api/reports/failure`, `POST /api/reports/drawing`, and from
-  phase 5 `POST` and `DELETE /api/printer/pairing`, `POST /api/printer/deliveries`, its
-  `/cancel` and its `/stop-following`. A request that fails either test is answered `403`
+  phase 5 `POST /api/printer/deliveries`, its `/cancel` and its `/stop-following`,
+  `POST /api/printer/print-stop` and `POST /api/printer/connection-change`; from stage 2
+  before other Onshape groups `POST /api/printer/connectors`, `PATCH` and `DELETE
+  /api/printer/connectors/<id>`, `POST /api/printer/printers`, `PATCH` and `DELETE
+  /api/printer/printers/<id>`, and the retired `POST` and `DELETE /api/printer/pairing`, which
+  answer `404` after the checks. A request that fails either test is answered `403`
   `front.not_from_wizard` and logged. No `GET` changes anything.
 - **No reads from other sites.** No answer carries `Access-Control-Allow-Origin` or any
   other header that lets another site read it, the answer to a preflight included.
@@ -3017,7 +3036,9 @@ kind `configuration_history`, format 1, under `config-history/<group id>/`:
   it, at most `MAX_UNUSABLE_BYTES` (262,144), else not copied; never offered for Put back.
 
 An entry's id is its save's `save` (20 characters of `[a-z0-9]`, `ENTRY_ID`); a printer
-entry's is the relay's, in the same form. A head's `at` is the differences' `saved.at`, else
+entry's is the relay's, in the same form, written through the relay's `history` callable
+([Several printers: the front server's half](#several-printers-the-front-servers-half), "The
+history writer"). A head's `at` is the differences' `saved.at`, else
 the state bucket's own clock (`bucket.clock`), as `YYYY-MM-DDTHH:MM:SSZ`; a printer entry's is
 the clock's. Order by `at` parses the time (a hand-written head may carry milliseconds); an
 `at` that does not parse sorts oldest.
@@ -3191,14 +3212,17 @@ So every request to a kept route (`KEPT`), whatever its status and signed in or 
 one line `kept_route_request`: `route`, `status`, and when known `user_key`, `group` and
 `page_version` (`X-PenguinSlicer-Page` of a version's form). A request is a page of before's
 when it lacks the value that asks for the new shape, so a mistaken value is counted too. The
-kept routes: `configuration_format_1`, `GET /api/configuration` without `shape=new`; and
-`settings_table_format_1`, `GET /api/settings-table` without `format=2`. `GET /api/printer`
-joins `KEPT` in stage 2, when the page of stage 2 replaces it: until then every page asks it
-every ten seconds, and a line for each would only fill the log. The line routes to nothing in
+kept routes: `configuration_format_1`, `GET /api/configuration` without `shape=new`;
+`settings_table_format_1`, `GET /api/settings-table` without `format=2`; and
+`printer_status`, `GET /api/printer` (stage 2, `parameter` None: a page of several printers
+reads `GET /api/printers`, so every request of it is a page of before's). A page of before
+asks the printer's status every ten seconds, so each such page writes a line every ten
+seconds until it reloads. The line routes to nothing in
 Sentry (`sentry.ROUTES`). The report `kept-routes` reads the lines ([The log](#the-log),
-"Reading"). The walk after each deploy asks both kept shapes (`deploy/penguin_deploy/walk.py`):
-it must move to the new shapes before the old ones stop answering. Tests:
-`tests/test_kept_routes.py`.
+"Reading"). The walk after each deploy asks the configuration's and the table's kept shapes,
+and not `GET /api/printer` (`deploy/penguin_deploy/walk.py`): it must move to the new shapes
+before the old ones stop answering. Tests: `tests/test_kept_routes.py`, and for
+`GET /api/printer` `tests/test_printer_routes_before.py`.
 
 ## The bucket interface
 
@@ -3293,7 +3317,8 @@ not UTF-8, not JSON, nested deeper than Python's reader goes (which raises
 `RecursionError`, not `ValueError`), or JSON of another kind than an object. From phase 5 the same
 interface, on the state bucket, is the store the front server gives the relay.
 
-The configurations and the paired-printer records have no second copy; if the bucket is
+The configurations and the relay's printer connector records and printer records have no
+second copy; if the bucket is
 damaged, or a hand-written document is overwritten, nothing restores them (accepted).
 
 ### Tests
@@ -3505,10 +3530,28 @@ output that fails is ignored.
 
 **Printer messages are kept, not printed** (PR-3). A line written with `printed` false
 (`write_as(component, event, False, **fields)`; the flag is positional, so a field named
-`printed` stays a field) goes to the minute's file only. The only such line is the
-connector's `printer_message`, written so by `relaying.relay_log`. Each minute that kept
-any, the file begins with a line `printer_messages_kept` (`count`, `bytes`: the lines' own
-bytes), which is printed, so that standard output shows they arrive.
+`printed` stays a field) goes to the minute's file only. Such lines are all the connector's,
+written so by `relaying.relay_log`: its `printer_message`, and from stage 2 before other
+Onshape groups every telemetry line whose event is not in `PRINTED_CONNECTOR_EVENTS`
+([Several printers: the front server's half](#several-printers-the-front-servers-half)).
+Each minute that kept any, the file begins with a line `printer_messages_kept` (`count`,
+`bytes`: the lines' own bytes), which is printed, so that standard output shows they arrive;
+it counts every line kept and not printed, the connector's other unprinted lines among them.
+Routing to Sentry does not depend on printing.
+
+**A request's held values** (`log.withholding`, `log.held_here`, stage 2 before other Onshape
+groups). A request that holds a printer's serial number, IP address or access code holds them
+in its thread for the rest of the request (`printer._hold`). While a thread holds values,
+every line it writes through `write_as` is first made what the log writes (`jsonable`), then
+has each held text of at least `SHORTEST_WITHHELD` (6) characters, longest first, replaced by
+`WITHHELD` wherever it stands (a field's name or value, the `error` line, a trace) before the
+line is printed, kept or routed to Sentry. A shorter value is not looked for: it would match
+by chance and garble the line. The relay refuses a serial number (8 to 32 characters) or an
+IP address that short, but takes an access code of 4 or 5 printable characters
+(`connection_change.ACCESS_CODE_RE`, `[!-~]{4,32}`), which is then held out of the log only
+under the names the log function withholds, not in free text or a trace. A holder that raises
+holds nothing back. The log never reads the relay's
+`values_in_hand()`, which takes the relay's lock, under which the relay may be writing a line.
 
 **Who can read the log folder on one machine.** With printer messages the folder holds
 what a printer says about itself, its serial number and the names of the files it prints
@@ -3718,7 +3761,11 @@ with no row, saying "give the event a row in `sentry.ROUTES`". The rows:
 | `panel_lines_dropped` | Line `user_failure`, warning, no code |
 | `slice_submitted`, `kept_route_request`, `configuration_edited`, `slice_unknown`, `load`, `sign_in`, `sign_in_trip`, `start_refused`, `front_server_newest`, `front_server_took_up` and every other front event | Nothing (`start_refused` because the sender may not exist yet and the DSN may be the setting refused; Railway's health check reports it) |
 | relay `record_write_failed`, `records_unread`, `record_unreadable`, `record_remove_failed`, `tick_failed`, `connector_request_failed`, `send_choice_failed`, `connector_in_two_groups` | Error `Relay work failed: <event> (relay)`, within the connector's limit when the line names a connector |
-| relay `printer_report_unread` | Error `Printer report not read: <model> (relay)`, fingerprint `[relay, printer_report_unread, <model>, <field>]`, a model or field not of the form `[A-Za-z0-9 ._-]{1,32}` read `unreadable`; for every model, since the notion of a model not yet seen comes with the design of other Bambu Lab models ([what is left before other groups](../docs/plans/2026-12-15-before-other-groups.md)) |
+| relay `printer_report_unread` | Error `Printer report not read: <model> (relay)`, fingerprint `[relay, printer_report_unread, <model>, <field>]`, a model or field not of the form `[A-Za-z0-9 ._-]{1,32}` read `unreadable`; for every model |
+| relay `printer_unknown_to_relay` (stage 2) | Error `Relay work failed: printer_unknown_to_relay (relay)`, fingerprint `[relay, printer_unknown_to_relay, <printer>]` |
+| relay `printer_model_not_yet_seen` (stage 2) | Error `Printer of a model not yet seen: <model> first reported by <printer name> (relay)`, fingerprint `[relay, model_not_yet_seen, <model>]`, sent once for each model (`once`) |
+| relay `printer_record_upgraded` (stage 2) | Line `container` |
+| relay `configuration_history_failed` (stage 2, the history writer's) | Error as background work, as the front server's own |
 | relay `send`, `202` and not a repeat | The delivery job's start line (`delivery`, `connector`, `bytes` from `size_bytes`) |
 | relay `delivery` (a page asking a delivery job's progress) | Nothing |
 | relay `delivery_stage`, `delivery_restored` (with `restored` true), `delivery_progress` | The delivery job's progress lines |
@@ -3729,7 +3776,7 @@ with no row, saying "give the event a row in `sentry.ROUTES`". The rows:
 | connector telemetry with a verified token, event `error` | Error `Printer connector failed: <class> in <function> (printer connector)`, fingerprint `[connector, error, <class>, <file>:<function>]`, within the connector's limit; `trace` and `kind` dropped, `frames` and `exception_class` rebuilt from what the connector's own code defines (below) |
 | connector telemetry with a verified token, `level` `warning` | Early warning `connector-warning`, by connector, printer and event |
 | any other connector telemetry, and any without a verified token | Nothing |
-| wizard `failure_report` | By `reports.WHAT_KINDS`: a `what` of the service's kind (`layout_failed`, `page_failed`) an error `Page failed: <what> on the <step> step (page)`, fingerprint `[page, <what>, <step>]`; one a user can act on (`part_not_drawable`, `storage_refused`, `storage_cleared`, `drawing_context_lost`) a line `user_failure`; `loop_guard_tripped` an error `Loop guard tripped: <step> (page)`; the notes (`printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`) nothing |
+| wizard `failure_report` | By `reports.WHAT_KINDS`: a `what` of the service's kind (`layout_failed`, `page_failed`) an error `Page failed: <what> on the <step> step (page)`, fingerprint `[page, <what>, <step>]`; one a user can act on (`part_not_drawable`, `storage_refused`, `storage_cleared`, `drawing_context_lost`) a line `user_failure`; `loop_guard_tripped` an error `Loop guard tripped: <step> (page)`; the notes (`printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, and from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`) nothing |
 | wizard `drawing_report`; the panel's lines (`onshape` `panel_*`) | Nothing |
 
 **What each carries** (`Sender._common`; the contract's names). `component` is the line's,
@@ -3781,9 +3828,13 @@ parses `trace`.
   holds (both cookie keys, the Onshape app's secret, both relay keys in each written form, the
   R2 key id and secret, the DSN and its key); the request's `Cookie` header and each cookie's
   value, its `Authorization` and the credential in it, and the user's Onshape tokens on the
-  request's identity; what a thread a request hands work to holds through `sentry.holding`,
-  which only a pick's read uses (`picks._read_pick`, the user's tokens as handed in and as
-  renewed), no other path of the front server holding a user's token or cookie; and the
+  request's identity; what a thread holds through `sentry.holding`: a thread a request hands
+  work to, which only a pick's read is (`picks._read_pick`, the user's tokens as handed in and
+  as renewed), no other path of the front server holding a user's token or cookie, and from
+  stage 2 a printer request's own thread holding an addition's, a connection change's or a
+  fetch's serial number, IP address and access code for the rest of the request
+  (`printer._hold`,
+  [Several printers: the front server's half](#several-printers-the-front-servers-half)); and the
   relay's `values_in_hand()` at that moment (the serial numbers, addresses and access codes
   it holds, [the relay and its caller](../contracts/relay-caller.md)). Then every address
   becomes `[address]`, by the rule the three senders share (`replace_addresses`, held by the
@@ -4760,9 +4811,10 @@ The front server:
   body is an error report. It turns the relay's `UnknownDelivery` into `404`
   `front.delivery_unknown` and `StoreUnavailable` into `503`
   `front.state_bucket_unreachable`. It applies to these requests no limit of its own: the
-  relay counts the page's limits for the user. A body that is not a JSON object, or a
-  `code` or `slice` that is missing or not a string, is `400` `front.bad_request` before the
-  relay is called.
+  relay counts the page's limits for the user. A body of another shape is `400`
+  `front.bad_request` before the relay is called: a send's that is not a JSON object or whose
+  `slice` is missing or not a string, and the shapes of the requests of several printers
+  ([Several printers: the front server's half](#several-printers-the-front-servers-half)).
 - **Serves a delivery job's progress stream** as it serves a slice job's
   ([Progress streams](#progress-streams)): `version` first, then the subscription's `first`
   report, then each report its listener is given, a comment line every
@@ -4863,7 +4915,9 @@ and then printer delivery's real one):
 - **The relay made** with `store=RelayStore(state bucket, package)`,
   `sliced_files=SlicedFiles(state bucket, clock, package, log)` (below), `clock` the front
   server's, `log` the function below,
-  `secret_keys=SecretKeys(current, previous)` from the two settings, and
+  `secret_keys=SecretKeys(current, previous)` from the two settings,
+  `history=history_writer(state bucket, log)`
+  ([Several printers: the front server's half](#several-printers-the-front-servers-half)),
   `settings=RelaySettings(printer_messages=<the setting>)`, with
   `held_wait_s` and `stale_after_s` only when `PENGUIN_RELAY_HELD_WAIT_S` and
   `PENGUIN_RELAY_STALE_AFTER_S` give them (`relaying.relay_intervals`), the counts a minute
@@ -4903,14 +4957,20 @@ and then printer delivery's real one):
   value, a field's name or an item of a list, becomes in the line), longest first, and
   the value of a field whose name is, in any case, one of `WITHHELD_NAMES` (`token`,
   `access_code`, `pairing_code`, `secret_key`, `download`, `authorization`, `cookie`,
-  `password`), at any depth of objects and lists, are written as `WITHHELD` ("<withheld by
-  the front server>"), but for a value under `access_code` in an object named `results` that
-  is a text and one of a connection
-  change's result words (`RESULT_WORDS`: `applied`, `rejected`, `pending`, `address_silent`,
-  `address_other_serial`, `not_this_printer`, `taken`) or `null`, which the relay's
-  `connection_change` lines name each value by (`results.access_code`) and which is written
-  as it is (`test_a_connection_changes_result_under_the_name_access_code_is_written_and_a_value_is_not`,
-  `test_only_a_result_word_under_results_is_written_under_the_name_access_code`);
+  `password`, `serial`), at any depth of objects and lists, are written as `WITHHELD`
+  ("<withheld by the front server>"), and so is a field named `values` (`VALUES_NAME`, in any
+  case, at any depth) holding an object, whole, since an addition's or a fetch's three values
+  sit there and an IP address has no name of its own to be withheld by; a list under that
+  name (the `connection_change` line's names of the values a change held, `["access_code"]`)
+  is written as it is. The one exception is a value under `access_code` in an object named
+  `results` that is a text and one of the result words (`RESULT_WORDS`: a connection
+  change's `applied`, `rejected`, `pending`, `address_silent`, `address_other_serial`,
+  `not_this_printer`, `taken`, and from stage 2 an addition's `already_added`,
+  `not_accepting`, `not_added`, `removed`) or `null`, which the relay's `connection_change`
+  lines name each value by (`results.access_code`) and which is written as it is
+  (`test_a_connection_changes_result_under_the_name_access_code_is_written_and_a_value_is_not`,
+  `test_only_a_result_word_under_results_is_written_under_the_name_access_code`,
+  `tests/test_printer_routes_withholding.py::test_an_additions_result_word_is_written_as_it_is`);
   and the line's `withheld` lists where, as dotted paths (`event`,
   `component_named`, `request.headers.Authorization`, `tries.0.token`), a path naming a
   field by its name as written; a line with nothing withheld has no such field. A field's
@@ -4929,7 +4989,9 @@ and then printer delivery's real one):
   are not searched for and no key is renamed (the plan's decision 16; tests in
   `tests/test_relay_log.py`, among them
   `test_a_key_named_download_inside_a_printer_message_is_kept_as_sent`). The rest of that
-  line, and every other line, is withheld as above.
+  line, and every other line, is withheld as above. A connector's line of any event not in
+  `PRINTED_CONNECTOR_EVENTS` is kept for the file and not printed too, withheld as every
+  other line ([Several printers: the front server's half](#several-printers-the-front-servers-half)).
   It never raises, takes the log's lock only to print and to keep the line, and never calls
   the relay. The relay's lines (one for each call and connector request, each
   refusal, each change of a delivery job, `delivery_ended`) and which telemetry reports it
@@ -5008,9 +5070,11 @@ and then printer delivery's real one):
   client before the relay's own refusal over 65,536 bytes; every body the relay may take, and
   every body up to the bound, reaches the relay whole (`tests/test_connector_routes.py`, through
   `server.serve`).
-- **The page's requests** (`penguin_front.printer`): the ten requests of the contract's
-  table, the print stop (`POST /api/printer/print-stop`, the relay's `stop_print`) among
-  them, registered only when the application has a relay, so that without one each is `404`
+- **The page's requests** (`penguin_front.printer`): the requests of the contract's
+  table, the print stop (`POST /api/printer/print-stop`, the relay's `stop_print`), the
+  connection change and, from stage 2, the requests of several printers among them
+  ([Several printers: the front server's half](#several-printers-the-front-servers-half)),
+  registered only when the application has a relay, so that without one each is `404`
   `front.no_such_request` as before. Each is marked as acting for a group, makes
   `Asker(user_key, user_name, group)` from the cookie and the checked group, and calls its
   call (`printer.call`); the `Answer` goes out as JSON with its status and its headers
@@ -5021,10 +5085,12 @@ and then printer delivery's real one):
   whose `detail` is "no delivery job `<id>` in group `<group>`" (a delivery job is its
   group's: one of another group and one not known are alike);
   `StoreUnavailable` is `503` `front.state_bucket_unreachable`; any other exception is `500`
-  `front.unexpected` with its trace. The pairing's `code`, the send's `slice` and the print
-  stop's `print` must be strings in a JSON object, or `400` `front.bad_request` before any
-  call; the print stop's `print` passes to `stop_print` as the page sent it, opaque; the code
-  passes to `pair` as the page typed it and is in no line. No limit of the front server's own applies.
+  `front.unexpected` with its trace. The send's `slice` and the print stop's `print` must be
+  strings in a JSON object, or `400` `front.bad_request` before any call; the print stop's
+  `print` passes to `stop_print` as the page sent it, opaque. The send's `printer`, the
+  requests of several printers and the retired pairing routes are under
+  [Several printers: the front server's half](#several-printers-the-front-servers-half). No
+  limit of the front server's own applies.
 - **The one-line description** (`penguin_front.description`): `describe_bytes` of the body
   the submission passes to the slice service, by the contract's rule, at most 200
   characters; a body the front server cannot describe (not JSON, no instance, an instance
@@ -5055,24 +5121,30 @@ and then printer delivery's real one):
   `410` `front.sliced_file_expired` with the expired report's `detail`, not stored `409`
   `front.sliced_file_not_ready`. Unless `reckon`'s `slice_use` was `live`, the file is then
   stored afresh (`copy_onto_itself`; gone is `410` and the record turned `expired`). Then
-  `send` with `SlicedFile(slice, user_key, file, size_bytes, sha256, description, needs)`
-  and the page's `print_from`, and the line `sliced_file_sent` (`repeat`, `stored_afresh`,
+  `send` with `SlicedFile(slice, user_key, file, size_bytes, sha256, description, needs)`,
+  the page's `print_from` and, only when the page named one, the keyword `printer=`, and the line `sliced_file_sent` (`repeat`, `stored_afresh`,
   `size_bytes`). Before every check, `print_from` (`printer._print_from`) is left out (the
   relay given None) or exactly `{"kind": "external"}` or exactly `kind` `"ams"`, `unit` and
   `slot`, each an integer that is not a boolean; anything else, `null` included, is `400`
   `front.bad_request` and reaches no relay. The ranges of `unit` and `slot` are the relay's
   to judge.
 - **What the plate needs** (`printer.plate_needs`), PR-13: read from the summary kept whole in
-  the `stored` record, its `material`, `nozzle_diameter_mm`, `nozzle_flow`, `filament_id` and
-  `filament_profile` (`NEEDS_FIELDS`) as the relay's `PlateNeeds`; a summary holding none of
-  them gives `needs` None (a sliced file of before PR-13), and one of before the filament
-  profile was recorded gives its last two None, which the relay compares by material alone.
+  the `stored` record, its `material`, `nozzle_diameter_mm`, `nozzle_flow`, `filament_id`,
+  `filament_profile` and, from stage 2 before other Onshape groups, `printer_model` (the
+  printer type sliced for, "Bambu Lab H2S", which the relay compares with the printer's model
+  for `delivery.plate_for_another_model`) (`NEEDS_FIELDS`) as the relay's `PlateNeeds`; a
+  summary holding none of them gives `needs` None (a sliced file of before PR-13), and one of
+  before a field was recorded gives that field None (the filament profile's two: the relay
+  compares by material alone; the printer type: the relay does not compare it).
   A field missing or `null` is None; one of the wrong type (a material or a filament id that
   is not a text of at most 16 characters, a diameter that is not a finite positive number,
-  a flow that is neither `standard` nor `high_flow`, a filament profile that is not a text of
-  at most 64 characters) is None with the line
-  `plate_needs_unreadable` (`field`, `why`, `user_key`, `group`, `slice`), never a failure.
-  `GET /api/printer?slice=<id>` (`printer._plate_for_status`) finds the sliced file as a send
+  a flow that is neither `standard` nor `high_flow`, a filament profile or a printer type that
+  is not a text of at most 64 characters, `FILAMENT_PROFILE_CHARS` and `PRINTER_MODEL_CHARS`)
+  is None with the line
+  `plate_needs_unreadable` (`field`, `why`, `user_key`, `group`, `slice`), never a failure
+  (`tests/test_plate_needs.py`).
+  `GET /api/printer?slice=<id>` and `GET /api/printers?slice=<id>` (`printer._plate_for_status`)
+  find the sliced file as a send
   does, without storing it afresh or writing anything: an id of another form, no record, a
   record not `stored`, of another group or due by the two-hour rule calls `printer(asker)`
   as without `slice`, never a refusal; a state bucket that fails is the same, with the line
@@ -5107,7 +5179,12 @@ and then printer delivery's real one):
   `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`, "No previous relay secret key is set …"; with one
   and no connector listed, "No connector is still to be given a new token: … so
   PENGUIN_RELAY_SECRET_KEY_PREVIOUS can be removed."; otherwise "`<n>` connector(s) still to be
-  given a new token:", one line `  group <group>  connector <connector>  printer <name>` for each,
+  given a new token:", one line for each (`renewing._listed`): for a printer connector record
+  (one holding `name`, as every relay of several printers gives)
+  `  Onshape group <group>  printer connector <connector>  named <name>`, and for an entry of a
+  relay of before, which named the paired printer,
+  `  group <group>  connector <connector>  printer <printer_name>`
+  (`tests/test_previous_key_connector_records.py`),
   and a line saying each is given one at its next sync and one still listed when the key is
   removed must be paired again; status 0. Its one log line, `previous_key_connectors_listed`
   (`count`, `previous_key`), goes to standard error and into the log folder. A state bucket
@@ -5161,7 +5238,10 @@ change, entered_age_s)`, its `Answer` passed on as every printer request's is. `
 (`CONNECTION_VALUE_CHARS`), an `id` that is not `c` and 16 lowercase hexadecimal digits, an
 `entered_age_s` missing beside `id` or not a whole number from 0 to 600
 (`ENTERED_AGE_MAX_S`), or an `entered_age_s` without `id`. Without `id` the call is given
-`None` and 0. Every `detail` names the fault, never a value. The relay judges the values
+`None` and 0. Every `detail` names the fault, never a value. From stage 2 the `printer` is a
+printer's id and the change's values are held out of every line and of Sentry for the rest of
+the request (`printer._hold`,
+[Several printers: the front server's half](#several-printers-the-front-servers-half)). The relay judges the values
 themselves (`404` `delivery.printer_unknown`, `409` `delivery.connection_change_unavailable`,
 `422` `delivery.access_code_invalid` and `delivery.address_invalid`) and counts the request
 with the user's other changes; the front server applies no limit of its own and keeps no
@@ -5170,9 +5250,12 @@ error report and no answer to a page: the request's body is never logged, and th
 lines, written through the front server's log, name only which values a change held.
 
 **The page's line when it shows a case** (`reports.py`): `POST /api/reports/failure` takes
-the `what` `printer_case_shown` with the field `printer_case`, one of the nine cases
-(`PRINTER_CASES`), required with that `what` and dropped with any other; the line is the
-`failure_report` of every other `what`.
+the `what` `printer_case_shown` with the field `printer_case`, one of the ten cases
+(`PRINTER_CASES`: the nine of a printer that cannot be connected to and, from stage 2,
+`connector_needs_restart`), required with that `what` and dropped with any other, and
+from stage 2 the optional field `printer`, the printer's id (`p` and sixteen lowercase
+hexadecimal digits), dropped when absent or of another form, as a page of before sends none;
+the line is the `failure_report` of every other `what`.
 
 The stand-in relay answers the call (`relay_fake.REQUESTS["connection_change"]`) with the
 contract's examples, as every call: by default the `202` of
@@ -5237,17 +5320,193 @@ printer between the status and the send.
 `::test_a_chosen_sources_fields_beside_another_what_are_dropped`;
 `tests/test_log_reading.py::test_the_pages_lines_for_an_ending_are_no_errors`.
 
+### Several printers: the front server's half
+
+Built Thu 2026-12-17 (stage 2 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
+units 2A, 2F and 2J1) from [the design of several printers](../docs/specs/2026-12-15-several-printers-design-details.md)
+and [the design of other Bambu Lab models](../docs/specs/2026-12-15-other-bambu-models-design-details.md),
+against the stand-in relay and through printer delivery's real relay
+(`tests/test_real_relay.py`), and joined in `together/` against two simulated printers; never
+met a real printer other than the H2S, and not yet shipped. Guide:
+[Several printers](README.md#several-printers). Contracts:
+[the wizard and the front server](../contracts/wizard-front-server.md) and
+[the relay and its caller](../contracts/relay-caller.md). The relay keeps every printer
+connector record and printer record and makes every answer; the front server checks each
+request's shape, calls the relay with the `Asker` as for every printer request
+([Running the relay](#running-the-relay-from-phase-5)), passes the relay's `Answer` on
+unchanged (`printer.answered`), and keeps nothing of printers itself.
+
+**The routes** (`printer._register_several`), registered only with a relay, each acting for
+an Onshape group and, hosted, needing the wizard's mark when it changes something
+([Requests from other sites](#requests-from-other-sites)):
+
+| Request | The relay's call | What the front server takes |
+|---|---|---|
+| `GET /api/printers` | `printers(asker, plate)` | `?slice=<id>`: the plate found as for `GET /api/printer?slice=` (`_plate_for_status`), else `plate` None; never refused for the slice |
+| `POST /api/printer/connectors` | `pair_connector(asker, code, name)` | exactly `code` and `name`, each a string; the code as typed (the relay normalises it), in no line |
+| `PATCH /api/printer/connectors/<id>` | `rename_connector(asker, connector, name)` | exactly `name`, a string |
+| `DELETE /api/printer/connectors/<id>?pairing=<paired.at>` | `remove_connector(asker, connector, pairing)` | no body; the query names exactly one `pairing` of 1 to `PAIRING_CHARS` (64) printable characters; another parameter beside it is not refused |
+| `POST /api/printer/printers` | `add_printer(asker, connector, name, values, addition)` | exactly `connector`, `name`, `values` and `addition`; `values` exactly `serial`, `address` and `access_code`, each a string of at most `CONNECTION_VALUE_CHARS` (256) characters |
+| `PATCH /api/printer/printers/<id>` | `update_printer(asker, printer, save, name=, nozzles_added=, nozzles_removed=)` | `save`, and any of `name`, `nozzles_added` and `nozzles_removed`, each list at most `NOZZLES_MAX` (8) nozzles, each exactly `{"diameter_mm": <a finite number>, "flow": "standard" or "high_flow"}`; one not given is None |
+| `DELETE /api/printer/printers/<id>` | `remove_printer(asker, printer)` | no body |
+| `GET /api/printer/printers/<id>/values` | `printer_values(asker, printer)` | nothing more; never retried; its answer carries `Cache-Control: no-store`, as every answer of the front server but a page file |
+
+The ids' forms: a printer connector `d` and sixteen lowercase hexadecimal digits
+(`CONNECTOR_ID`), a printer `p` and sixteen (`PRINTER_ID`), an addition `c` and sixteen
+(`ADDITION_ID`), a save 20 of `[a-z0-9]` (`SAVE_ID`). **Every other shape is `400`
+`front.bad_request`, and the relay is never called:** a body that is not a JSON object; a field
+missing; a field not listed (the detail names each, cut to 40 characters); a field of another
+type; an id in the path or the body not of its form; a nozzle list or a nozzle not of its form;
+a value over 256 characters; a connector's removal whose query names no `pairing`, two, or one
+not of its form; a removal with a body. No detail holds a value the page sent: each names the
+fault. Names, the serial number's form, the nozzles' diameters and every other rule of the
+design are the relay's to judge, with its own codes.
+
+**The send names its printer.** `POST /api/printer/deliveries` takes an optional `printer`, a
+printer's id (else `400`), passed to `send` as the keyword `printer=` only when the page names
+one; left out, as by a page of before, `send` is called without it, and the relay sends to the
+Onshape group's only printer or answers `409` `delivery.printer_not_named`. The send's own
+checks are unchanged ([Running the relay](#running-the-relay-from-phase-5), "As built").
+
+**For pages of before.** `GET /api/printer` answers as built, the relay giving the Onshape
+group's first printer by name of a supported standing, and is a kept route, `printer_status`
+([Routes kept for pages of before](#routes-kept-for-pages-of-before)): each request writes
+`kept_route_request`, and the log's report `kept-routes` counts them under
+"GET /api/printer". `POST` and `DELETE /api/printer/pairing` (`printer.retired`) are refused
+as every printer request is (no cookie `401`, an Onshape group the cookie does not list `403`),
+then answer `404` `front.no_such_request`, whose detail says the route was retired with several
+printers and a page of before reloads for the new version; the relay is never called
+(`tests/test_printer_routes_before.py`). A printer connector of before syncing with this
+relay is the relay's to answer; the front server passes on the case `connector_needs_restart`
+in `GET /api/printers` as every printer object field.
+
+**The three values held out of the log and Sentry.** An addition's `values` (held as soon as
+the body is read, before their lengths are checked), a connection change's `values`, and the
+three values `GET /api/printer/printers/<id>/values` fetched, once the relay answers `200`,
+are held in the request's thread until the request ends (`printer._hold`, released by
+`app.teardown_request`): in the log by `log.withholding` ([The log](#the-log), "A request's
+held values") and in Sentry's gate by `sentry.holding`
+([The sender to Sentry](#the-sender-to-sentry)). So no line the request writes, the `error`
+line and a `500`'s trace included, and nothing it sends to Sentry carries them, however the
+relay's exception words them. By name, in every line the relay writes, the log function
+withholds `serial` and `access_code` at any depth and a `values` object whole
+([Running the relay](#running-the-relay-from-phase-5), "As built", the log function). The
+relay's own lines are the relay's to keep clean.
+
+**The connector's telemetry kept off standard output.** A connector's telemetry line is printed
+only when its event is one of `relaying.PRINTED_CONNECTOR_EVENTS`, 21 events whose every field
+is a fixed word, a number, an id or a text that cannot hold a printer's IP address or serial
+number: `connector_started`, `connector_stopping`, `connector_unpaired`, `pairing_offered`,
+`printer_connected`, `printer_reconnected`, `computer_slept`, `connector_late`,
+`reports_dropped`, `printer_messages_dropped`, `printer_report_cut`, `job_received`,
+`fetch_done`, `upload_done`, `gate_answered`, `start_sent`, `first_status_after_start`,
+`job_ended`, `print_stop_sent`, `print_stop_held` and `connection_change`. Every other event
+(the printer's messages, `printer_connecting`, `printer_probe`, `printer_followed`,
+`printer_follow_refused`, `note`, `printer_certificate`, and every event carrying a free text
+from the connector's computer, `detail`, `message`, `trace` or `reason`) is written to the
+minute's file only, counted in `printer_messages_kept`, since Railway keeps the service's
+output beyond the owner's control and those lines may name an IP address or a serial number
+(a believed model's `note` holds the model answer's `sn`, which no withheld name catches). The
+list names those printed, so that an event the relay comes to accept later stays off the
+output until it is named. Routing to Sentry does not depend on printing, so a connector's
+error still reaches Sentry. `test_every_printed_event_is_one_the_relay_takes_with_no_free_text_from_the_computer`
+holds the list against the relay's `telemetry.EVENTS`: no open row, no detail or trace but
+`connector_started`'s `fetch_error` (PenguinSlicer's address, not the printer's), no field
+naming an address or a serial number, each text field named.
+
+**The history writer** (`relaying.history_writer(bucket, log)`, given by `make_relay` as the
+relay's `history`): `history(group, user, entry, lines)` writes one printer entry of the Onshape
+group's history with `configuration_history.record_printers`
+([The configuration's history](#the-configurations-history)), the relay's `user`
+`{"user_key", "name"}` given as the history's `{"id", "name"}`. It answers True once the entry
+is written, and for a repeat of an entry already written, which writes nothing; False, with
+no line, while the state bucket does not answer (or the write fails in any other way that may
+pass), so that the relay keeps the entry due and calls again at its next tick; and for a call
+of another shape (`ValueError`: an entry id, a user or a line the history does not take) the
+line `configuration_history_failed` (`group`, `entry`, `user_key`, `step` `printers`, the
+exception fields) and True, since such an entry can never be written. It never raises.
+
+**The page's lines of stage 2** (`reports.py`, through `POST /api/reports/failure`, each field
+required with its `what` and dropped with any other, a field missing or of another form
+refused `400` `front.bad_request`):
+
+- `printer_chosen`, a user choosing another printer or printer type: `where` (`settings` or
+  `send`), `from` and `to` (a printer's id or `download`), `nozzle` (exactly `diameter_mm`,
+  above 0 and at most 2, and `flow`, `standard`, `high_flow` or `null`), `fitted` (a nozzle or
+  `null`), `outcome` (one of `CHOSEN_OUTCOMES`: `same_slice`, `slice_again`, `lay_out`,
+  `change_settings`, `kept_slice`, `download_only`, `redrawn`, `wait_for_swap`,
+  `slice_instead`) and `slice` (a slice job's id or `null`);
+- `catalog_lost_shown`: `lost`, exactly `printers` and `filaments`, each a list of at most
+  `LOST_NAMES` (50) names, each cut at `LOST_NAME_CHARS` (120) characters;
+- `printer_type_none`, a printer for which no printer type and nozzle can be sliced:
+  `printer` (an id or `null`), `model` (a text cut at 64 characters, or `null`),
+  `diameter_mm`, `flow` (or `null`) and `reason` (`model_not_known`,
+  `model_not_in_catalog`, `nozzle_not_in_catalog` or
+  `printer_type_and_nozzle_not_offered`);
+- `printer_case_shown` gains its optional `printer` and the tenth case
+  ([A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to-the-front-servers-half)).
+
+Each is a note (`reports.WHAT_KINDS`), routed nowhere in Sentry, and counted toward the page's
+reports a minute. No page line carries a serial number, an IP address or an access code.
+
+**Sentry's rows** (`sentry.ROUTES`): the relay's `printer_unknown_to_relay`, an error titled
+as relay work with the fingerprint `[relay, printer_unknown_to_relay, <printer>]`;
+`printer_model_not_yet_seen`, an error "Printer of a model not yet seen: <model> first reported
+by <printer name> (relay)", fingerprint `[relay, model_not_yet_seen, <model>]`, sent once for
+each model; `printer_record_upgraded`, a line `container`; the relay's
+`configuration_history_failed`, an error as background work, as the front server's own line
+of a save's entry; and nothing for the relay's `printer_values_asked`,
+`printer_values_dropped`, `printer_listed_by_other_connector`, `printer_model_disagrees`,
+`printer_model_unlisted`, `paired_printer_record_removed`, `printer_messages_day`, and for its
+lines of the page's calls and of the records' steps (`printers`, `pair_connector`,
+`rename_connector`, `remove_connector`, `add_printer`, `update_printer`, `remove_printer`,
+`printer_addition`, `printer_settled`, `printer_record_removed`,
+`printer_not_on_connector`), as for `printer` and `connection_change`; and nothing for the
+page's three new notes.
+
+**The stand-in relay** (`tests/relay_fake.py`) offers the eight calls of several printers,
+each answering the contract's examples of several printers with their statuses
+(`STAGE_2_REQUESTS`, `STAGE_2_ANSWERS`, the first success by default), and `send` with its
+`printer` keyword; takes `history=None` at construction; gives `previous_key_connectors()`
+from `relay.previous_key`, printer connector records with `name`; and notes as secrets for the
+watch each pairing code given to `pair_connector` and each typed value given to
+`add_printer`. It still offers `pair` and `unpair`, which no route calls.
+
+*Tests:* `tests/test_printer_routes.py` (each route reaching its call with the asker and what
+the page sent, each answering the relay's answer unchanged, the fetch with `no-store`, a store
+that fails a write, the list with a slice, every refused shape and id, a removal's `pairing`
+and body, eight nozzles and the name alone taken, no typed value in a refusal, the send's
+`printer`, the send's new refusals passed on), `tests/test_printer_routes_before.py`,
+`tests/test_printer_routes_withholding.py` (an addition's, a change's and the fetch's values in
+no line, while the relay fails with them and while it writes, released at the request's end;
+`serial`, `access_code` and a `values` object withheld by name, a list of the names kept, an
+addition's result words written; a telemetry line that may name an address kept and not
+printed, one of a printed event printed, and the printed list held against the relay's events),
+`tests/test_printer_history_writer.py`, `tests/test_previous_key_connector_records.py`,
+`tests/test_reports_printers.py`, `tests/test_sentry_rows_printers.py`,
+`tests/test_relay_fake_printers.py`, and in `tests/test_sentry_gate.py` the planted values of
+a fetch and of an addition leaving in no event of their request. Through the real relay,
+`tests/test_real_relay.py` pairs and adds through the page's routes, and
+`tests/test_printer_connection_change.py`, `tests/test_previous_key_command.py` and
+`tests/test_two_front_servers.py` run on the records of several printers. Joined,
+`together/tests/test_browser_printer.py` ([The printer on one machine](#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
+
 ### Guide pages
 
 Built (`penguin_front.guides`; contract:
 [`GET /guides/<guide>`](../contracts/wizard-front-server.md#get-guidesguide--a-guide-page)).
 A guide page is a document for people who use PenguinSlicer, served at `GET /guides/<guide>`
 to anyone with the address, with no sign-in, so that a link to it can be passed around. The
-pages today are `petg-profiles`, made from
-[the PETG profiles guide](../docs/guides/petg-profiles.md), and `printer-connector`, made
+pages are `petg-profiles`, made from
+[the PETG profiles guide](../docs/guides/petg-profiles.md); `printer-connector`, made
 from [the printer connector's guide](../docs/guides/printer-connector.md), which the printer
 details link to at its headings `#check-that-it-is-running` and `#restart-it`
-([the wizard and the front server](../contracts/wizard-front-server.md#the-guide-page-the-steps-link-to)).
+([the wizard and the front server](../contracts/wizard-front-server.md#the-guide-page-the-steps-link-to));
+and, from stage 2 before other Onshape groups (unit 2M), `bambu-lab-printer-ready`, made from
+[getting a Bambu Lab printer ready](../docs/guides/bambu-lab-printer-ready.md), whose list
+"Which models PenguinSlicer sends to" and whose section for each family of models the page
+links to, and `first-prints-on-a-new-model`, made from
+[first prints on a new model](../docs/guides/first-prints-on-a-new-model.md).
 
 - **Where the pages are.** One file each in `src/penguin_front/guide_pages/`, named
   `<guide>.html`, a name of lower-case letters, digits and single hyphens (`guides.NAME`);
@@ -5273,7 +5532,11 @@ details link to at its headings `#check-that-it-is-running` and `#restart-it`
 - **Tests** (`tests/test_guides.py`): each page served without a sign-in, byte for byte,
   with those headers; each page whole in its file (no script, nothing fetched, every link to
   `https://` or to a place in the page that exists); each page made from the guide as it
-  stands; names that are no guide page; which files are loaded.
+  stands; names that are no guide page; which files are loaded. And
+  `tests/test_guide_models.py`: the first page's list "Which models PenguinSlicer sends to"
+  equals printer delivery's family table (`model_families.MODEL_FAMILIES`), each model's
+  standing in words; every family has its section naming each of its models; both pages of
+  stage 2 are served.
 
 ### The printer connector's file and its code
 
@@ -5457,7 +5720,7 @@ changes how it starts:
   buckets in their folder form at `DEFAULT_STATE_DIR` and `DEFAULT_LOG_DIR`
   (`/var/tmp/penguin-front/`, which the image's user `penguin` can write: `/var/tmp` is open to
   every user in the base image), or at the folders given. Nothing there outlasts a deploy or
-  a restart of the container (sliced files, configurations, paired printers, delivery jobs,
+  a restart of the container (sliced files, configurations, printer connectors and printers, delivery jobs,
   the log beyond Railway's own log view): the stated cost.
 
 Never silent: `create_app` writes one `reduced_form` line (`what`, `detail` in plain words,
@@ -6006,11 +6269,11 @@ server's project), so the three components above serve the printer's requests as
 are. Beside them, printer delivery's two processes, each from the repository's root after
 `make -C delivery install` once: the simulated printer, an H2S played on 127.0.0.1, and the
 printer connector, downloaded from the front server as a person downloads it
-([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)) and
-paired with the code it shows. The front server writes into `connector.py` the address the
-file was downloaded at, so it needs no address of its own for that. Give it a relay key, so
-that a restart keeps the connector's token (without one, a restart makes every connector
-pair again):
+([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)),
+paired with the code it shows, and the simulated printer added to it from the page. The front
+server writes into `connector.py` the address the file was downloaded at, so it needs no
+address of its own for that. Give it a relay key, so that a restart keeps the connector's
+token (without one, a restart makes every connector pair again):
 
 ```
 make -C delivery install                   # once: printer delivery's environment
@@ -6018,20 +6281,27 @@ make -C delivery install                   # once: printer delivery's environmen
 uv run --project slice python -m penguin_slice serve --work /var/tmp/penguin-slice
 make -C wizard build
 PENGUIN_DEV_IDENTITY=1 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) uv run --project front python -m penguin_front serve
-uv run --directory delivery python -m simulator --scenario whole_print
+uv run --directory delivery python -m simulator --scenario nozzle_new_form
 mkdir -p /var/tmp/penguin-connector && cd /var/tmp/penguin-connector
 curl -fLo connector.py http://127.0.0.1:8600/connector.py && chmod +x connector.py
-./connector.py pair --printer-ports 18883,18990
+./connector.py pair
 ./connector.py run
 ```
 
-`pair` asks for the printer's address, serial and access code: answer `127.0.0.1`,
-`0930SIM00000001` and `12345678`, which the simulated printer prints when it starts. It shows a
-pairing code such as `9JCT-55VC`; `run` offers it to the relay every six seconds. Type the
-code in the wizard's printer details (or `POST /api/printer/pairing` with the development
-identity's cookie, as below); the connector's next offer collects its token, within six
-seconds, and its screen says `The printer connector is paired with PenguinSlicer.`;
-`GET /api/printer` then reads `free`. Its settings are in `printer-connector/` beside the
+The scenario `nozzle_new_form` is a whole print whose printer reports its 0.6 mm High Flow
+nozzle as the H2S does; under `whole_print`, which reports no nozzle, the page reads "Nozzle
+not known" and keeps Send off. `pair` asks nothing: it shows a pairing code such as
+`9JCT-55VC`, and `run` offers it to the relay every six seconds. In the wizard open the
+configuration area with the gear, then Printers, then Add a printer connector, and type the
+code and a name (or `POST /api/printer/connectors` with the development identity's cookie, as
+below); the connector's next offer collects its token, within six seconds, and its screen says
+`The printer connector is paired with PenguinSlicer.`. Then Add a printer on that printer
+connector, with a name and the serial number, access code and IP address the simulated
+printer prints when it starts: `0930SIM00000001`, `12345678` and `127.0.0.1:18883,18990`, the
+IP address with its two ports, a form the printer connector takes only from a PenguinSlicer
+that is not hosted (a second simulated printer takes `--serial`, other ports and a serial of
+its own). The printer connector checks them at the printer, and `GET /api/printers` then
+lists the printer `free`. Its settings are in `printer-connector/` beside the
 file, its log file in `printer-connector/logs/connector.log`. Each start of the file fetches
 the connector's code from the front server, so a change under `delivery/connector/` reaches
 it at the front server's next start and the connector's next. A plate
@@ -6043,16 +6313,21 @@ made with `curl`:
 
 ```
 curl -s -c /tmp/jar -o /dev/null http://127.0.0.1:8600/signin
-curl -s -b /tmp/jar -H 'X-PenguinSlicer-Group: dev-group' http://127.0.0.1:8600/api/printer
-curl -s -b /tmp/jar -H 'X-PenguinSlicer-Group: dev-group' -H 'X-PenguinSlicer-Wizard: 1' -H 'Content-Type: application/json' -d '{"code": "9JCT-55VC"}' http://127.0.0.1:8600/api/printer/pairing
+curl -s -b /tmp/jar -H 'X-PenguinSlicer-Group: dev-group' http://127.0.0.1:8600/api/printers
+curl -s -b /tmp/jar -H 'X-PenguinSlicer-Group: dev-group' -H 'X-PenguinSlicer-Wizard: 1' -H 'Content-Type: application/json' -d '{"code": "9JCT-55VC", "name": "Bench"}' http://127.0.0.1:8600/api/printer/connectors
+curl -s -b /tmp/jar -H 'X-PenguinSlicer-Group: dev-group' -H 'X-PenguinSlicer-Wizard: 1' -H 'Content-Type: application/json' -d '{"connector": "<the id the pairing answered>", "name": "Bench H2S", "values": {"serial": "0930SIM00000001", "address": "127.0.0.1:18883,18990", "access_code": "12345678"}, "addition": "c0123456789abcdef"}' http://127.0.0.1:8600/api/printer/printers
 ```
 
-**With a host, a port and folders of one's own** (run as written, with the real Orca, by batch
-printer-join-2-wizard-browser on Sun 2026-11-29): the front server takes `--host` and `--port`,
+An addition's `addition` is the page's own id, `c` and sixteen lowercase hexadecimal digits,
+made at each press and sent again unchanged with each repeat.
+
+**With a host, a port and folders of one's own** (run with the real Orca by batch
+printer-join-2-wizard-browser on Sun 2026-11-29, with the pairing of one printer; the
+commands of `pair` and the scenario as written here are not run by hand): the front server takes `--host` and `--port`,
 and its own address in `PENGUIN_BASE_URL`; the slice service `--port`, which the front server is
 told in `PENGUIN_SLICE_URL`; the connector the front server's address in the `connector.py`
-downloaded from it; the simulated printer its two ports, which `pair` is told in
-`--printer-ports`. A second copy on a
+downloaded from it; the simulated printer its two ports, which are typed in Add a printer as
+the IP address's ports (`127.0.0.1:$MQTT,$FTPS`). A second copy on a
 machine where one already runs needs folders of its own, since the defaults
 (`/var/tmp/penguin-slice`, `/var/tmp/penguin-front/state` and `/log`) are the first copy's. From
 the repository's root, with `HOST`, `PORT` and the others set first (for example `HOST=0.0.0.0
@@ -6063,10 +6338,10 @@ HERE=/var/tmp/penguin-copy`):
 uv run --project slice python -m penguin_slice serve --work $HERE/slice --port $SLICE_PORT
 make -C wizard build
 PENGUIN_DEV_IDENTITY=1 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) PENGUIN_SLICE_URL=http://127.0.0.1:$SLICE_PORT PENGUIN_BASE_URL=$BASE PENGUIN_STATE_DIR=$HERE/state PENGUIN_LOG_DIR=$HERE/log uv run --project front python -m penguin_front serve --host $HOST --port $PORT
-uv run --directory delivery python -m simulator --scenario whole_print --mqtt-port $MQTT --ftps-port $FTPS
+uv run --directory delivery python -m simulator --scenario nozzle_new_form --mqtt-port $MQTT --ftps-port $FTPS
 mkdir -p $HERE/connector && cd $HERE/connector
 curl -fLo connector.py $BASE/connector.py && chmod +x connector.py
-./connector.py pair --printer-ports $MQTT,$FTPS
+./connector.py pair
 ./connector.py run
 ```
 
@@ -6080,17 +6355,21 @@ printer and start a print, and the front server says so in its `dev_identity_rea
 ([The development identity](#the-development-identity)). On a network other people share,
 keep the default `HOST=127.0.0.1`. The simulated printer takes
 an upload as fast as it comes; `--upload-bytes-per-second 40000` makes the share sent visible on
-the icon and the print card. After Unpair this printer in the wizard, `pair` gives a new code only
-once the running connector has heard it was unpaired (its line "has been unpaired in
-PenguinSlicer"); run before, it says the connector is paired and changes nothing.
+the icon and the print card. `pair` is refused while `run` runs from the same folder ("The
+printer connector is running in another window. Stop it there first, then run … again.").
 
 **The joined suite's printer tests** (`together/tests/test_printer.py`, `joined/printer.py`):
 the four processes, each from its own command with a port the system chooses (the simulated
-printer `--mqtt-port 0 --ftps-port 0`, found by the line naming its ports; the connector's
-`pair` answered on its standard input, its `run` stopped by `SIGINT`), the front server given
-a relay key as it is given its cookie key (`PENGUIN_RELAY_SECRET_KEY`). Covered, once: the
+printer `--mqtt-port 0 --ftps-port 0`, found by the line naming its ports, its address typed
+as `127.0.0.1:<mqtt>,<ftps>`; the connector's `pair` asking nothing, its `run` stopped by
+`SIGINT`), the front server given a relay key as it is given its cookie key
+(`PENGUIN_RELAY_SECRET_KEY`). The page of HTTP (`joined/page.py`) pairs the printer connector
+with `POST /api/printer/connectors`, adds the simulated printer with
+`POST /api/printer/printers` and sends naming the printer. Covered, once: the
 connector's story of a print in the log folder, read from its lines alone, with the printer's
-messages and no secret in any line. Every refusal, cancel, restart and telemetry event of the
+messages and no secret in any line, nor the printer's whole serial number (but the simulated
+printer's self-signed certificate's issuer, which is its serial number, on the connector's
+`printer_certificate` line). Every refusal, cancel, restart and telemetry event of the
 relay and the connector is held by printer delivery's suite on its fake clock, and the front
 server's side of each by this server's fast suite against the real relay
 (`tests/test_real_relay.py`, `tests/test_printer_restarts.py`), among them a user of another
@@ -6102,8 +6381,9 @@ no version had been released. Old and new together are tested again with abiliti
 ([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
 "Old and new together"): a connector that lists no abilities stands for an older one, in
 printer delivery's suite (`delivery/tests/test_abilities_together.py` and its deploys and
-keys tests), and the header's passage through the front server is held by
-`tests/test_connector_routes.py`. What the
+keys tests), the printer connector as released against the relay of several printers is
+`delivery/tests/test_previous_connector.py`, and the header's passage through the front
+server is held by `tests/test_connector_routes.py`. What the
 joining found is in [the seam of the front server and the relay](../docs/orchestration/printer/seam-front-relay.md).
 The connector offers its pairing code every 50 ms in the suite (`run --pairing-offer-seconds`,
 `joined.printer.OFFER_S`; 6 s by default), and its other rhythms are shortened likewise
@@ -6117,8 +6397,9 @@ on a port the system picks and told no address, hands out `connector.py` with no
 naming the address it was downloaded at; the file is run with this
 machine's `uv`, which fetches the connector's code from that front server and takes the
 connector's pinned dependencies from the folder of wheels `make -C together install` wrote
-(`UV_NO_INDEX`, `UV_FIND_LINKS`), never from the package index; `pair` reaches the simulated
-printer, and `run` pairs and reports `connector_started` with `fetched` true. It shows what no
+(`UV_NO_INDEX`, `UV_FIND_LINKS`), never from the package index; `pair` asks nothing and shows a
+code, and `run` pairs through `POST /api/printer/connectors` and reports `connector_started`
+with `fetched` true; no printer is added. It shows what no
 fast test can: that the wheel packed from the checkout holds everything the connector needs
 to run, and that the real `uv` takes the real front server's file and wheel route. The
 refusals, the packing and the headers are held by `tests/test_connector_files.py`, and the
@@ -6128,16 +6409,27 @@ file's own behaviour with `uv` (changed code, the copy on the computer) by print
 
 **The printer in the browser** (`together/tests/test_browser_printer.py`,
 `joined/wizard_printer.py`): the real wizard in Chromium over the same five processes, the
-fixtures `wizard_front` and `wizard_connector`. Covered: the walk from a page with no printer paired
-through pairing in the printer details, a plate sliced and sent from the Send step, the print
-card and the icon following the delivery job through every stage (the share sent on both, the
-simulated printer reading the upload at a pace, `--upload-bytes-per-second`, of a sliced file
-padded to 8 MB) to the last-print note; and the front server restarted during a print, the
-stream back and the print on to its end. The page asks the printer's status every 50 ms in the
+fixtures `wizard_front` and `wizard_connector`, the simulated printer playing the scenario
+`nozzle_new_form` (a whole print reporting its 0.6 mm High Flow nozzle as the H2S does: a
+printer whose nozzle is not known keeps Send off). Covered: the walk from a page with no printer
+through pairing and adding in the Printers section, a plate sliced and sent from the Send step,
+the print card and the icon following the delivery job through every stage (the share sent on
+both, the simulated printer reading the upload at a pace, `--upload-bytes-per-second`, of a
+sliced file padded to 8 MB) to the last-print note; the front server restarted during a print,
+the stream back and the print on to its end; and a second simulated printer
+(`SimulatedPrinter(serial=)`, the simulated printer's `--serial`) added to the same printer
+connector from the page and sent to while the first prints, which shows that the real page,
+front server, relay and connector agree on which printer a send goes to, and that the serial
+number typed in Chromium reaches the connector's settings file and no state bucket record or
+front server line, with no access code in the log folder or on the connector's screen. The
+page asks the printer's status every 50 ms in the
 suite (`PENGUIN_PRINTER_POLL_S`) and opens a closed stream again 50 ms after it closed
 (`PENGUIN_RETRY_FIRST_WAIT_S`). Every other case of the printer's page is held by the
 wizard's own suites against its fake front server.
-With the real Orca, `tests_orca/test_real_orca_printer.py` in `make -C together test-orca`. What
+With the real Orca, `tests_orca/test_real_orca_printer.py` in `make -C together test-orca`,
+which still pairs through the printer details (`pair_in_the_details`, a helper the joined
+suite does not have), so it fails at collection until it pairs through the Printers section.
+What
 the joining found is in [the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md).
 
 ### Tests
@@ -6199,6 +6491,10 @@ of time is checked by a test with a fake clock.
 | An Onshape group's differences | 262,144 bytes (256 kB); 20 filaments and 20 profiles of one filament, on the merged configuration at a save that adds an entry; 10 printer types for download | The front server's memory; a configuration a user can read | The editing design | `configuration_formats.MAX_CONFIGURATION_BYTES`, `MAX_FILAMENTS`, `MAX_PROFILES`, `MAX_DOWNLOAD_PRINTERS` |
 | Saves of the configuration by one user | 20 a minute; the file's preview, the Settings step's check and printer entries not counted | The state bucket and the slice service's check | The editing design | `configuration.SAVES_PER_MINUTE` |
 | The configuration's history | The newest 100 entries of an Onshape group; a head at most 16,384 bytes and 50 lines; an unusable copy at most 262,144 bytes; about 27 MB at worst | The state bucket | The editing design | `configuration_history.KEPT_ENTRIES`, `MAX_HEAD_BYTES`, `MAX_LINES`, `MAX_UNUSABLE_BYTES` |
+| A printer's typed value (a serial number, an IP address, an access code) at the front server | 256 characters, else `400` before the relay | The relay's and the log's work on a value; the relay's own rules are narrower | The design of several printers | `printer.CONNECTION_VALUE_CHARS` |
+| A printer's nozzles added or removed in one save | 8 | A body the relay reads | The design of several printers | `printer.NOZZLES_MAX` |
+| A printer connector's removal's `pairing` | 1 to 64 printable characters | A query the relay reads | The builder's | `printer.PAIRING_CHARS` |
+| The shortest held value looked for in a line's text | 6 characters | A line garbled by a chance match | The builder's, as Sentry's `SHORTEST_IN_HAND` | `log.SHORTEST_WITHHELD` |
 | A page's `POST /api/catalog/entries` | 65,536 bytes | The slice service's parser; the front server's own reading | The builder's, *proposed* | `catalog_routes.MAX_ENTRIES_REQUEST_BYTES` |
 | The names the conversion sends | 100 names of at most 120 characters | The bounds of `POST /catalog/entries` | The contract | `configuration_formats.MAX_PROCESS_NAMES`, `MAX_PROCESS_NAME_CHARS` |
 
@@ -6246,8 +6542,8 @@ seeing each other's names and the one-line description of a printing plate; a fl
 slice service itself handing the front server any file of up to 50 MB as a sliced file, which
 is not inspected; a sliced file resting at R2 until the backstop; a leaked key costing every
 user a sign-in or every group a pairing; a shared computer one click from the previous user's
-sign-in; names in the log for ninety days; no second copy of the configurations and
-paired-printer records.
+sign-in; names in the log for ninety days; no second copy of the configurations and of the
+relay's printer connector records and printer records.
 
 ## Error reports
 
@@ -6983,9 +7279,60 @@ it read "Polymaker G-Flex PETG" (the `filament_id` PMPE20 unchanged, so sends ar
 filaments are listed by name, case folded; and `--report kept-routes` counts the requests of
 pages of before for the retirement rule's 7 days. **Believed until production shows it:** the
 first conversion in production, and whether the owner's Onshape group has a saved format 1
-document at all ([A deploy, and rolling back](#a-deploy-and-rolling-back)). Left for a later
-stage: several printers for an Onshape group and `GET /api/printer` in `kept_routes.KEPT`
-(stage 2), and the page's screens that save, put back and download (stages 2 and 3).
+document at all ([A deploy, and rolling back](#a-deploy-and-rolling-back)). Several printers
+for an Onshape group and `GET /api/printer` in `kept_routes.KEPT` are stage 2's (below); the
+page's screens that save, put back and download are the wizard's, of stages 2 and 3.
+
+### Before other Onshape groups, stage 2
+
+Planned in [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
+from the designs [several printers](../docs/specs/2026-12-15-several-printers-design-details.md)
+and [other Bambu Lab models](../docs/specs/2026-12-15-other-bambu-models-design-details.md),
+and built Thu 2026-12-17 as the front server's part of its units 2A (the seams), 2F (the
+printer routes), 2M (the guide pages) and 2J1 (the joins with the real relay), joined by 2J2.
+Not yet shipped. Every item is built against the stand-in relay and through printer delivery's
+real relay in the fast suite; the joined suite runs the real page, front server, relay and
+printer connector against two simulated printers. None of it has met a real printer.
+
+1. **Built: the routes of several printers**: `GET /api/printers` with `?slice=`, the six
+   writes and the fetch of a printer's three values with `Cache-Control: no-store`, every
+   `400` `front.bad_request` before the relay, and the send's `printer`
+   ([Several printers: the front server's half](#several-printers-the-front-servers-half)).
+2. **Built: the routes kept and retired**: `GET /api/printer` kept and counted as the kept
+   route `printer_status` ([Routes kept for pages of before](#routes-kept-for-pages-of-before));
+   `POST` and `DELETE /api/printer/pairing` answering `404` `front.no_such_request` after the
+   sign-in and the Onshape group's checks.
+3. **Built: the three values held out of the log and Sentry**: `serial`, a `values` object and
+   the four new result words in the log function, a request's held values in every line of its
+   thread (`SHORTEST_WITHHELD`, 6) and in Sentry's gate (`sentry.holding`)
+   ([Running the relay](#running-the-relay-from-phase-5), "As built";
+   [The log](#the-log), "A request's held values").
+4. **Built: the connector's telemetry kept off standard output** but for the 21 events of
+   `PRINTED_CONNECTOR_EVENTS`.
+5. **Built: the history writer**, `history_writer` given as the relay's `history`, writing
+   printer entries with `record_printers`
+   ([The configuration's history](#the-configurations-history)).
+6. **Built: `previous-key-connectors`** printing a printer connector record's name.
+7. **Built: what the plate needs gains `printer_model`**, read from the sliced file's summary
+   (`NEEDS_FIELDS`, `PRINTER_MODEL_CHARS`), so that the relay refuses a send of a plate sliced
+   for another printer type with `delivery.plate_for_another_model`.
+8. **Built: the page's lines of stage 2** (`printer_chosen`, `catalog_lost_shown`,
+   `printer_type_none`, `printer_case_shown`'s `printer` and tenth case) and **Sentry's rows**
+   for every new event of the relay's and the page's.
+9. **Built: the two guide pages of other Bambu Lab models**, `bambu-lab-printer-ready` and
+   `first-prints-on-a-new-model`, with `tests/test_guide_models.py` ([Guide pages](#guide-pages)).
+10. **Built: the stand-in relay's calls of several printers**, and the fast suite's printer
+    tests moved to the new shapes (`tests/test_real_relay.py`,
+    `tests/test_printer_connection_change.py`, `tests/test_previous_key_command.py`,
+    `tests/test_two_front_servers.py`, `tests/test_printer_requests.py`).
+
+What the owner sees that changed: `--report kept-routes` counts the requests of pages of before
+to `GET /api/printer`, one every ten seconds from each such page until it reloads; the hosted
+service's own output shows none of the printer connector's lines that may name a printer's IP
+address or serial number, which are in the log bucket's files only; and `previous-key-connectors`
+names each printer connector by its name. **Believed until production shows it:** every model
+but the H2S; a printer connector as released meeting this relay across the deploy (shown only
+against a copy of its code, `delivery/tests/test_previous_connector.py`).
 
 ### In no phase
 
