@@ -29,27 +29,14 @@ def test_the_h2s_is_seen_in_either_form(model):
     assert mf.printer_family(model) == H2S_FAMILY
 
 
-@pytest.mark.parametrize('model', [None, '', 'X1 Carbon', 'Bambu Lab P1S', 'H2D', 7])
-def test_every_other_model_is_not_known_until_2m_fills_the_table(model):
-    assert mf.model_standing(model) == 'model_not_known'
-    assert mf.printer_family(model) is None
-
-
-def test_the_other_functions_answer_as_before():
-    assert mf.send_refusal({'printer_model': 'X1 Carbon'}, object()) is None
-    assert mf.start_refusal({'command': 'project_file', 'result': 'failed',
-                             'reason': 'verify'}) is None
-    assert mf.model_seen('p0123456789abcdef', 'P1S', lambda *a, **k: 1 / 0) is None
-    assert mf.printer_fields({'printer_model': 'P1S'}) == {'model_standing': 'seen',
-                                                          'printer_warnings': []}
-    assert mf.printer_fields(None) == {'model_standing': 'model_not_known',
-                                       'printer_warnings': []}
+# Every other model, the other functions and the table key keyed by model are unit 2M's,
+# which filled the seam: delivery/relay/tests/test_model_families.py.
 
 
 @pytest.mark.parametrize('serial, key', [('093abc', '093'), ('01P00A', '01P'), ('ab', 'AB'),
                                          (None, None), ('', None)])
-def test_the_table_key_is_the_serials_first_three_characters(serial, key):
-    assert mf.table_key('H2S', serial) == key
+def test_with_no_model_the_table_key_is_the_serials_first_three_characters(serial, key):
+    assert mf.table_key(None, serial) == key
 
 
 # -- printer_values, as the code was before it ------------------------------------------------

@@ -67,9 +67,12 @@ class Connector:
         self.config = ConnectorConfig(printer_ip=printer.host, printer_serial=printer.serial,
                                       access_code=ACCESS_CODE,
                                       connector_id='d3f8a61c09b27e450')
+        # The gate on whole reports open: each new connection's request is answered at once,
+        # as these tests of the H2S expect (the gate is test_connector_whole_report_gate.py's).
         self.link = printer_module.PrinterLink(printer.host, printer.serial, ACCESS_CODE,
                                                ports=printer.ports, clock=self.clock,
-                                               wall_clock=lambda: 1_765_000_000.0)
+                                               wall_clock=lambda: 1_765_000_000.0,
+                                               whole_report_seconds=0)
         self.saved = []
         self.notes = Notes(lambda: 1_765_000_000.0 + self.clock())
         self.looking = Looking(
@@ -189,7 +192,8 @@ def test_following_to_a_second_address_after_a_late_start(reconnects):
                                  access_code=ACCESS_CODE, connector_id='d3f8a61c09b27e450')
         link = printer_module.PrinterLink('127.0.0.1', SERIAL, ACCESS_CODE,
                                           ports=printer.ports, clock=clock,
-                                          wall_clock=lambda: 1_765_000_000.0)
+                                          wall_clock=lambda: 1_765_000_000.0,
+                                          whole_report_seconds=0)     # the gate open
         saved = []
         notes = Notes(lambda: 1_765_000_000.0 + clock())
         looking = Looking(config, link, notes, tools=tools_on_the_loopback(clock),

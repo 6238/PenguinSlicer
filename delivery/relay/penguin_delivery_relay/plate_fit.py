@@ -105,10 +105,12 @@ def nozzle_refusal(needs: Optional[PlateNeeds], nozzle: Optional[Nozzle]) -> Opt
 
 
 def for_plate(needs: Optional[PlateNeeds], nozzle: Optional[Nozzle], sources, *,
-              can_choose: bool) -> dict:
+              can_choose: bool, model_refusal: Optional[dict] = None) -> dict:
     """The printer object's `for_plate`: the verdict on sending this plate, with the source
-    preselected and the warnings. `can_choose`: the connector lists `filament_sources`."""
-    refusal = nozzle_refusal(needs, nozzle)
+    preselected and the warnings. `can_choose`: the connector lists `filament_sources`.
+    `model_refusal`: the refusal for the printer's model, the plate's printer type or the
+    storage card (model_families.send_refusal), which comes before the nozzle's."""
+    refusal = model_refusal or nozzle_refusal(needs, nozzle)
     offered = choices(needs, sources, can_choose=can_choose)
     return {'print_from': offered.print_from, 'send_allowed': refusal is None,
             'refusal': refusal, 'warnings': offered.warnings}

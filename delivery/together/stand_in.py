@@ -8,7 +8,8 @@ the printer's own protocols over sockets; this one sits at the PrinterLink seam.
 
 import threading
 
-IDENTITY = {'model': 'Stand-in', 'name': 'Stand-in printer', 'serial': 'STANDIN0001'}
+#: The model as the connector reports an H2S that answered the model question "Bambu Lab H2S".
+IDENTITY = {'model': 'H2S', 'name': 'Stand-in printer', 'serial': 'STANDIN0001'}
 
 
 def _stem(remote_name):

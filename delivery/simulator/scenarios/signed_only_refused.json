@@ -1,0 +1,12 @@
+{
+  "source": "invented",
+  "base": "x1_idle_snow_ff",
+  "description": "The X1 Carbon of x1_idle_snow_ff with Developer Mode off: its fun field has the bit 0x20000000 set (the relay warns that it may need signed commands), and it answers a start with result failed and reason 'mqtt message verify failed', starting nothing. The relay ends the delivery job with delivery.start_refused_unverified from the start's answer the printer connector passes on. INVENTED; BELIEVED as below.",
+  "believed": [
+    "a printer that takes only signed commands sets bit 0x20000000 of fun (claim, ha-bambulab)",
+    "it answers an unsigned start with result failed and reason 'mqtt message verify failed' (claim, community posts)",
+    "everything x1_idle_snow_ff believes"
+  ],
+  "start_answer": "verify_failed",
+  "fun": "20000000"
+}

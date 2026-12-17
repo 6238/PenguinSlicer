@@ -8,6 +8,16 @@ the main state: the stage, a fault and its weight, and every word about the prin
 the relay's. `PrinterLink` is the thin shim over the library: connect, read, upload,
 verify, delete, start.
 
+**One reading for every model** (docs/specs/2026-12-15-other-bambu-models-design-details.md,
+"One reading for every model: the connector"). The link reads the printer's family from the
+sync answer (`take_family`): every request for a whole report goes through one gate keeping
+the family's least gap (`WholeReportGate`), the library's own requests among them; before a
+start on a family that reports changes it asks a whole fresh report (`before_start`); the
+start is the connector's own message (`start_message`), its `url` and the upload's folder by
+the family, its answer kept (`start_answer`); and for a model whose standing is `believed` it
+notes the model's answer, the start, its answer and the listing's entry (`on_note`, level
+`info`).
+
 The library is imported at the top, as every module of the package imports what it uses:
 `connector.py`'s entry imports every module before it runs a command (entry.py), so that a
 later reinstall of the package beside a running `run` changes no code `run` goes on to use.
@@ -35,6 +45,7 @@ import bambulabs_api
 from penguin_delivery_connector import certificate as certificate_module
 from penguin_delivery_connector import printer_report as report_module
 from penguin_delivery_connector.telemetry import connect_reason
+from penguin_delivery_connector.telling import SECRET_MARK
 
 #: The MQTT reason codes of a refused login: 4 and 5 (MQTT 3.1.1, "bad user name or
 #: password", "not authorized") and 134 and 135 (MQTT 5): the access code refused.
@@ -42,8 +53,80 @@ ACCESS_REFUSED = frozenset({4, 5, 134, 135})
 
 #: The least gap between two requests for a printer's whole report until a sync answer names
 #: its family's (docs/specs/2026-12-15-other-bambu-models-design-details.md, "The gate"): the
-#: safe figure for a printer that reports changes. A setting, `run --whole-report-seconds`.
+#: safe figure for a printer that reports changes. A setting, `run --whole-report-seconds`,
+#: which also caps the family's figure (so the joined suite's small value holds for every
+#: family).
 WHOLE_REPORT_SECONDS = 300
+
+#: The request for the printer's whole report, in the printer library's form (its `pushall`,
+#: which the H2S answers with its whole report: seen).
+PUSHALL_MESSAGE = {'pushing': {'command': 'pushall'}}
+
+#: The most seconds `before_start` waits for a whole report it asked for: the run loop's wait
+#: for the printer (run_loop.PRINTER_WAIT_SECONDS; a test holds them equal, since the run loop
+#: imports this module and not the other way round). A setting of the link
+#: (`before_start_wait_s`), for the suites.
+BEFORE_START_WAIT_SECONDS = 10 * 60.0
+#: How often that wait looks again, sending a request the gate held once its gap has ended.
+BEFORE_START_POLL_SECONDS = 1.0
+
+
+class WholeReportGate:
+    """The one gate every request for the printer's whole report goes through: at most one
+    request in `every_s` seconds on `clock` (the family's `whole_report_every_s`). A request
+    the gate holds is kept (`pending`) and sent by the next `tick` once the gap has ended,
+    never dropped; many held requests are one. `want()` holds a request without sending,
+    for a thread that must not send (the printer library's own). Thread-safe: the decision
+    is taken under a lock and the send made outside it; a send that raises still counts."""
+
+    def __init__(self, clock, every_s=WHOLE_REPORT_SECONDS):
+        self._clock = clock
+        self.every_s = every_s
+        self.pending = False
+        self._last = None
+        self._lock = threading.Lock()
+
+    def _due(self):
+        return self._last is None or self._clock() - self._last >= self.every_s
+
+    def want(self):
+        with self._lock:
+            self.pending = True
+
+    def claim(self):
+        """True, counting a request as sent now, when the gap allows; else the request is
+        held and False. For a caller that sends itself and lets its own errors through."""
+        with self._lock:
+            if not self._due():
+                self.pending = True
+                return False
+            self._last = self._clock()
+            self.pending = False
+            return True
+
+    def ask(self, send):
+        """Send now when the gap allows, else hold the request. True when sent."""
+        if not self.claim():
+            return False
+        self._send(send)
+        return True
+
+    def tick(self, send):
+        """Send a held request when its gap has ended. True when sent."""
+        with self._lock:
+            if not self.pending or not self._due():
+                return False
+            self._last = self._clock()
+            self.pending = False
+        self._send(send)
+        return True
+
+    @staticmethod
+    def _send(send):
+        try:
+            send()
+        except Exception:                   # noqa: BLE001  (a request never breaks its asker)
+            pass
 
 # The only state names that leave this module.
 IDLE = 'idle'
@@ -521,13 +604,46 @@ class PrinterLink:
     def __init__(self, ip, serial, access_code, *, model=None, name=None,
                  printer_factory=None, clock=time.monotonic, log=None, ports=None,
                  on_printer_message=None, wall_clock=time.time,
-                 whole_report_seconds=None):
+                 whole_report_seconds=None, sleep=time.sleep, before_start_wait_s=None):
         self.ip = ip
         #: The least gap between two requests for a whole report (`run
         #: --whole-report-seconds`, hidden from --help), until a sync answer names the
-        #: printer's family; the gate behind `whole_report` keeps it (unit 2N).
+        #: printer's family, and the most it may be after (`take_family`).
         self.whole_report_seconds = (WHOLE_REPORT_SECONDS if whole_report_seconds is None
                                      else whole_report_seconds)
+        #: The gate on whole reports: every request for one goes through it.
+        self._gate = WholeReportGate(clock, self.whole_report_seconds)
+        #: The printer's family as the last sync answer named it (`printer_family`:
+        #: `standing`, `start_address`, `upload_folder`, `whole_report_every_s`, `reports`),
+        #: None until one names it or while the printer's model is not known.
+        self.family = None
+        #: Whether any sync answer named the family (`take_family`), even as unknown. A link
+        #: never told (a relay without `several_printers`, or a stand-in) is the H2S's, as
+        #: every connector was before other models.
+        self.family_named = False
+        #: The library's own `pushall`, taken over at each connection so that its own
+        #: requests go through the gate; None for a stand-in without one.
+        self._library_pushall = None
+        #: How many reports carrying the main state arrived, how many requests for a whole
+        #: report were sent, and how many such reports had arrived when the last was sent:
+        #: a report "after the request" is one that moves the first past the third.
+        self._main_state_seq = 0
+        self._sends = 0
+        self._last_send_seq = 0
+        self._sleep = sleep
+        self.before_start_wait_s = (BEFORE_START_WAIT_SECONDS if before_start_wait_s is None
+                                    else before_start_wait_s)
+        #: Called with each note for a believed model, and for a status message of a form
+        #: the merge does not know, as `telling.Telling.note`: `(kind, text, **fields)`.
+        #: Never on the screen; a note at level `info`.
+        self.on_note = None
+        #: The delivery job of the last start this link published, and the printer's answer
+        #: to it (`start_answer`); None before.
+        self._start_job = None
+        self._start_answer = None
+        #: The printer's last answer to the model question, as text, and whether it was noted.
+        self._model_answer = None
+        self._model_answer_noted = False
         self.serial = serial
         self.access_code = access_code
         self.model = model
@@ -589,6 +705,9 @@ class PrinterLink:
         the MQTT message last; a document that names the main state makes the picture whole
         for this connection."""
         self._document_at = self._clock()
+        if self._merged is None and _carries_main_state(args[-1] if args else None):
+            # No message hook of its own (`_hearing` counts there): counted here.
+            self._main_state_seq += 1
         if self._whole_since_connect is not None and not self._whole_since_connect:
             self._whole_since_connect = _carries_main_state(args[-1] if args else None)
         if self.on_document is not None:
@@ -611,6 +730,9 @@ class PrinterLink:
             return
         self._tell('connected', tls_version=self._tls_version())
         self._ask_model()
+        # The connection's request for a whole report, the connector's own through the gate
+        # (the library's own at each connection is turned off: `_take_over_pushall`).
+        self._gate.ask(self._publish_pushall)
 
     def _ask_model(self):
         """Ask the printer its model (MODEL_QUESTION), once a connection; its answer is read
@@ -625,9 +747,82 @@ class PrinterLink:
     def _hear_model(self, payload):
         if b'get_version' not in payload:
             return
-        model = model_in_answer(json.loads(payload))
+        document = json.loads(payload)
+        model = model_in_answer(document)
         if model:
             self.model = model
+            # Kept whole for the note of a believed model, whose family a later sync names.
+            self._model_answer = json.dumps(document)
+            self._model_answer_noted = False
+            self._note_model_answer()
+
+    # -- the printer's family -------------------------------------------------------------------
+
+    def take_family(self, family):
+        """The printer's family as a sync answer names it (`printer_family`, or None while
+        its model is not known): the gate keeps its `whole_report_every_s`, capped by the
+        setting (`whole_report_seconds`); the start, the upload and `before_start` follow its
+        `start_address`, `upload_folder` and `reports`. Called by the run loop at each sync
+        answer that names it. Never raises."""
+        self.family = dict(family) if isinstance(family, dict) else None
+        self.family_named = True
+        every = (self.family or {}).get('whole_report_every_s')
+        usable = (isinstance(every, (int, float)) and not isinstance(every, bool)
+                  and every > 0)
+        self._gate.every_s = (min(every, self.whole_report_seconds) if usable
+                              else self.whole_report_seconds)
+        self._note_model_answer()
+
+    @property
+    def whole_report_gap_s(self):
+        """The gate's gap now, in seconds."""
+        return self._gate.every_s
+
+    def _believed(self):
+        return isinstance(self.family, dict) and self.family.get('standing') == 'believed'
+
+    def _start_address(self):
+        """`sdcard` or `store` (the H2S's, and the one used while no family is named)."""
+        return 'sdcard' if (self.family or {}).get('start_address') == 'sdcard' else 'store'
+
+    def _folder(self):
+        """The family's upload folder as a prefix of the file's name (`sdcard/`), or '' for
+        the file store's root. A folder that climbs or names a drive is not followed."""
+        folder = (self.family or {}).get('upload_folder')
+        if not isinstance(folder, str):
+            return ''
+        folder = folder.strip().strip('/')
+        if not folder or '..' in folder or '\\' in folder or ':' in folder:
+            return ''
+        return folder + '/'
+
+    # -- the notes for a believed model -------------------------------------------------------
+
+    def _secretless(self, text):
+        text = str(text)
+        if isinstance(self.access_code, str) and len(self.access_code) >= 4:
+            text = text.replace(self.access_code, SECRET_MARK)
+        return text
+
+    def _note(self, kind, text, **fields):
+        """One note (`on_note`), its texts cleaned of the access code. Never raises: it may
+        run on the library's thread."""
+        if self.on_note is None:
+            return
+        try:
+            self.on_note(kind, self._secretless(text),
+                         **{name: self._secretless(value) if isinstance(value, str) else value
+                            for name, value in fields.items()})
+        except Exception:                   # noqa: BLE001
+            pass
+
+    def _note_model_answer(self):
+        if self._model_answer is None or self._model_answer_noted or not self._believed():
+            return
+        self._model_answer_noted = True
+        self._note('believed_model_answer',
+                   f'the printer answered the model question: {self._model_answer}',
+                   answer=self._model_answer)
 
     def _tell(self, kind, **facts):
         """Hand one fact about the connection to `on_connection` (telemetry.PrinterWatch).
@@ -682,10 +877,12 @@ class PrinterLink:
             printer = self._factory(self.ip, self.access_code, self.serial)
             self._listen(printer)
             self._check_serial(printer)
+            self._take_over_pushall(printer)
             return printer
         printer = bambulabs_api.Printer(self.ip, self.access_code, self.serial)
         self._listen(printer)
         self._check_serial(printer)
+        self._take_over_pushall(printer)
         # The library parses each status document inside paho's network thread, and paho
         # re-raises a callback's exception there by default: one document that is not JSON
         # would end the thread, and with it every later status, while the socket stays
@@ -723,8 +920,54 @@ class PrinterLink:
                 pass
             library_on_message = getattr(paho, 'on_message', None)
             if library_on_message is not None:
-                self._merged = report_module.Merged()
+                # Rule 4 of the merge asks for a whole report through the gate; a `msg` of a
+                # form it does not know is noted.
+                self._merged = report_module.Merged(
+                    ask_whole=lambda: self._gate.ask(self._publish_pushall),
+                    note=lambda text: self._note('printer_report_form', text))
                 paho.on_message = self._hearing(library_on_message)
+
+    def _take_over_pushall(self, printer):
+        """The printer library's own requests for a whole report go through the gate: its
+        request at each connection is turned off (the connector makes its own, `_connected`),
+        and its `pushall`, which it calls itself after a silence, only asks the gate; the
+        connector sends with the library's own method (`_send_pushall`)."""
+        client = getattr(printer, 'mqtt_client', None)
+        original = getattr(client, 'pushall', None)
+        self._library_pushall = original if callable(original) else None
+        if client is None:
+            return
+        try:
+            if hasattr(client, 'pushall_aggressive'):
+                client.pushall_aggressive = False
+            if self._library_pushall is not None:
+                client.pushall = self._library_asks
+        except Exception:                   # noqa: BLE001  (a stand-in that refuses is left)
+            pass
+
+    def _library_asks(self):
+        """The library's `pushall`, as the connector leaves it: a request held by the gate
+        and sent by the connector's next tick. The library is told it went."""
+        self._gate.want()
+        return True
+
+    def _counted_send(self):
+        self._sends += 1
+        self._last_send_seq = self._main_state_seq
+
+    def _send_pushall(self):
+        """A request for a whole report, on the connector's own thread, with the library's
+        own method (which waits for the message to leave)."""
+        self._counted_send()
+        pushall = self._library_pushall or self._require_printer().mqtt_client.pushall
+        pushall()
+
+    def _publish_pushall(self):
+        """A request for a whole report from the library's thread (the connection's, rule 4
+        of the merge): published without waiting, as the library itself publishes there."""
+        self._counted_send()
+        client = self._require_printer().mqtt_client
+        client._client.publish(client.command_topic, json.dumps(PUSHALL_MESSAGE), qos=0)
 
     def _check_serial(self, printer):
         """The serial check on both of the library's connections (certificate.py): its MQTT
@@ -784,8 +1027,14 @@ class PrinterLink:
                 self._merged.take(bytes(message.payload))
             except Exception:
                 pass
+            if _carries_main_state(message):
+                self._main_state_seq += 1
             try:
                 self._hear_stop_answer(bytes(message.payload))
+            except Exception:
+                pass
+            try:
+                self._hear_start_answer(bytes(message.payload))
             except Exception:
                 pass
             try:
@@ -825,32 +1074,88 @@ class PrinterLink:
             self._printer = None
 
     def request_report(self):
-        """Ask the printer for its whole status document now (the library's `pushall`).
-        Used while a wait needs the printer's word and its reports have gone quiet. Never
-        raises."""
-        try:
-            self._require_printer().mqtt_client.pushall()
-        except Exception:
-            pass
+        """Ask the printer for its whole status document (the library's `pushall`), through
+        the gate: now when its gap allows, else when the gap ends. Used while a wait needs the
+        printer's word and its reports have gone quiet. Not connected, nothing is asked.
+        Never raises."""
+        if self._printer is None:
+            return
+        self._tick()
+        self._gate.ask(self._send_pushall)
 
     def whole_report(self):
         """Ask the printer for a whole report: the one method every such request of the
-        connector goes through (the run loop's waits), so that the gate on whole reports
-        (unit 2N, `WholeReportGate`) sits behind it. Today the request as before. Never
-        raises."""
+        run loop goes through, behind the gate (`request_report`). Never raises."""
         self.request_report()
+
+    def _tick(self):
+        """Send a request the gate held, once its gap has ended (on the connector's thread:
+        each snapshot, each request, each look of `before_start`)."""
+        self._gate.tick(self._send_pushall)
 
     def before_start(self, job):
         """Whether the delivery job may go on to its start, asked once before the start gate:
-        None when ready (the default, as before), else `{"code", "reason", "detail"}`, which
-        ends the job unstarted (unit 2N: a whole fresh report for a family that reports
-        changes, and the chosen source checked against it)."""
-        return None
+        None when ready, else `{"code", "reason", "detail"}`, which ends the job unstarted.
+
+        A printer whose family reports its whole report each time (the H2S) is ready, and so
+        is one whose family no sync answer ever named (`family_named`: a relay of before, which
+        knows only the H2S). Any other (a family that reports changes, or one named as not
+        known) is asked one whole report through the gate, and the job waits up to
+        `before_start_wait_s` for a report carrying the main state that arrived after the
+        request was sent; the chosen filament source is then checked against it
+        (`source_refusal`), so a slot emptied by a change after the Send step read it ends the
+        job unstarted. The wait sees no cancel: one asked meanwhile ends the job at the start
+        gate, before any start."""
+        if not self.family_named or (isinstance(self.family, dict)
+                                     and self.family.get('reports') == 'whole'):
+            return None
+        sends = self._sends
+        self.request_report()
+        deadline = self._clock() + self.before_start_wait_s
+        while not (self._sends > sends and self._main_state_seq > self._last_send_seq):
+            now = self._clock()
+            if now >= deadline:
+                waited = self.before_start_wait_s
+                return {'code': 'delivery.printer_unreachable_at_start',
+                        'reason': 'the printer did not answer the request for its whole '
+                                  'report before the start',
+                        'detail': f'no whole report from the printer in the {waited:g} s '
+                                  'after it was asked for one before the start; not started'}
+            self._sleep(min(BEFORE_START_POLL_SECONDS, deadline - now))
+            self._tick()
+        report = self._merged.print if self._merged is not None else self.raw_report()
+        return source_refusal(report, job.get('print_from'))
 
     def start_answer(self, job_id):
         """The printer's answer to the start of this delivery job, `{"command", "result",
-        "reason"}`, for its acknowledgement; None while none was heard (unit 2N reads it)."""
-        return None
+        "reason"}` as heard (each text at most ANSWER_TEXT_LIMIT characters), for its
+        acknowledgement; None while none was heard for it."""
+        with self._answers_lock:
+            if job_id is None or job_id != self._start_job or self._start_answer is None:
+                return None
+            return dict(self._start_answer)
+
+    def _hear_start_answer(self, payload):
+        """Keep the printer's answer to the start this link published (`print.command`
+        `"project_file"` with a `result`); one heard before any start is not this link's."""
+        if b'project_file' not in payload:
+            return
+        part = json.loads(payload).get('print')
+        if not isinstance(part, dict) or part.get('command') != 'project_file' \
+                or 'result' not in part:
+            return
+        answer = {'command': 'project_file'}
+        for key in ('result', 'reason'):
+            if isinstance(part.get(key), str):
+                answer[key] = part[key][:ANSWER_TEXT_LIMIT]
+        with self._answers_lock:
+            if self._start_job is None:
+                return
+            self._start_answer = answer
+        if self._believed():
+            self._note('believed_model_start_answer',
+                       f"the printer answered the start: {json.dumps(answer)}",
+                       **{key: value for key, value in answer.items() if key != 'command'})
 
     def _require_printer(self):
         if self._printer is None:
@@ -886,6 +1191,7 @@ class PrinterLink:
         with their old age, never as new. With the library's message callback the age is
         that of the last document received; without one (a stand-in), of the last change
         in what the library holds, where an unreachable spell in between is no change."""
+        self._tick()
         report = self.raw_report()
         now = self._clock()
         if report and (report != self._last_report or self._last_change_at is None):
@@ -940,7 +1246,7 @@ class PrinterLink:
         noting = self._note_data_tls(ftps)
         lines = _LIBRARY_LOG.start_capture()
         try:
-            reply = printer.upload_file(reader, remote_name)
+            reply = printer.upload_file(reader, self._folder() + remote_name)
         except Exception as e:
             reader.close()
             if reader.was_cancelled:
@@ -955,7 +1261,11 @@ class PrinterLink:
             raise UploadCancelled('the delivery job was cancelled during the upload')
         said = '; '.join(lines)
         reply_ok = isinstance(reply, str) and reply.startswith('226')
-        listed = self.remote_size(remote_name)
+        listed, entry = self._listed(remote_name)
+        if entry is not None and self._believed():
+            self._note('believed_model_listing',
+                       f"the printer lists the file just sent: {_one_line(entry)}",
+                       entry=_one_line(entry))
         if listed == total:
             if reply_ok:
                 return f'the printer has all {total} bytes'
@@ -992,19 +1302,25 @@ class PrinterLink:
         return True
 
     def remote_size(self, remote_name):
-        """The size the printer lists for a file in its top folder, or None when it does
-        not list one (or cannot be asked)."""
+        """The size the printer lists for a file in its upload folder (the family's, else
+        its top folder), or None when it does not list one (or cannot be asked)."""
+        return self._listed(remote_name)[0]
+
+    def _listed(self, remote_name):
+        """(the size the printer lists for the file, its listing line), or (None, None)."""
+        folder = self._folder()
         try:
-            listing = self._require_printer().ftp_client.list_directory()
+            client = self._require_printer().ftp_client
+            listing = client.list_directory(folder) if folder else client.list_directory()
         except Exception:
-            return None
+            return None, None
         if not isinstance(listing, (tuple, list)) or len(listing) != 2:
-            return None
+            return None, None
         for line in listing[1] or []:
             match = _LIST_RE.match(str(line).strip())
-            if match and match.group('name') == remote_name:
-                return int(match.group('size'))
-        return None
+            if match and match.group('name') in (remote_name, folder + remote_name):
+                return int(match.group('size')), str(line)
+        return None, None
 
     def delete(self, remote_name):
         """Remove a file from the printer, for a cancelled or abandoned upload. The delete
@@ -1019,7 +1335,7 @@ class PrinterLink:
         connector's log never shows "550 No such file" as an error."""
         lines = _LIBRARY_LOG.start_capture()
         try:
-            reply = self._require_printer().delete_file(remote_name)
+            reply = self._require_printer().delete_file(self._folder() + remote_name)
         except Exception as e:
             return UNCONFIRMED, f'no connection: {_one_line(e)}'
         finally:
@@ -1049,11 +1365,33 @@ class PrinterLink:
         checks it before the upload, so this never happens after one).
 
         Nothing in this call names the plate's material. It travels inside the 3MF, which
-        is why a profile change upstream needs no change here."""
+        is why a profile change upstream needs no change here.
+
+        The start is the connector's own message (`start_message`) on the library's command
+        topic, as the stop is: its fields the H2S's as recorded, its `url` by the family's
+        `start_address`. False when the printer is not connected (nothing was sent); a
+        message that did not leave within STOP_PUBLISH_LIMIT_S raises, since it may still
+        go, and the run loop then lets the printer's own report decide. Its answer is kept
+        for `start_answer`."""
         fields = start_fields(source)
-        return self._require_printer().start_print(
-            remote_name, PLATE_NUMBER, use_ams=fields['use_ams'],
-            ams_mapping=fields['ams_mapping'], flow_calibration=True)
+        printer = self._require_printer()
+        message = start_message(remote_name, fields, self._start_address())
+        with self._answers_lock:
+            self._start_job = job_in_name(remote_name) or remote_name
+            self._start_answer = None
+        if not printer.mqtt_client_connected():
+            return False
+        client = printer.mqtt_client
+        text = json.dumps(message)
+        info = client._client.publish(client.command_topic, text, qos=0)
+        info.wait_for_publish(timeout=STOP_PUBLISH_LIMIT_S)
+        if self._believed():
+            self._note('believed_model_start', f'the start as published: {text}', message=text,
+                       url=message['print']['url'])
+        if not info.is_published():
+            raise RuntimeError(f'the start message did not leave within '
+                               f'{STOP_PUBLISH_LIMIT_S:g} s')
+        return True
 
     def stop(self):
         """Send the printer the one message that stops a print (`stop_message`), on the
@@ -1156,6 +1494,59 @@ def model_in_answer(document):
             named = module.get(MODEL_ANSWER['field'])
             if isinstance(named, str) and named.strip():
                 return _MODEL_PREFIX.sub('', named).strip()[:64] or None
+    return None
+
+
+#: The start's `sequence_id`, as the start the H2S took on Sat 2026-12-05 carried it (the
+#: printer library's figure; seen in its echo).
+START_SEQUENCE_ID = '10000000'
+
+
+def start_message(remote_name, fields, start_address='store'):
+    """The start of `remote_name`, field for field the one the H2S took on Sat 2026-12-05
+    (its echo in the scenario `first_print_at_the_h2s`, seen), but `url`: `ftp:///<name>`
+    for `start_address` `store` (seen) and `file:///sdcard/<name>` for `sdcard` (claim, the
+    P1 and A1 families). `fields` are `start_fields`'s `use_ams` and `ams_mapping`."""
+    url = (f'file:///sdcard/{remote_name}' if start_address == 'sdcard'
+           else f'ftp:///{remote_name}')
+    return {'print': {
+        'command': 'project_file',
+        'param': f'Metadata/plate_{PLATE_NUMBER}.gcode',
+        'file': remote_name,
+        'bed_leveling': True,
+        'bed_type': 'textured_plate',
+        'flow_cali': True,
+        'vibration_cali': True,
+        'url': url,
+        'layer_inspect': False,
+        'sequence_id': START_SEQUENCE_ID,
+        'use_ams': bool(fields['use_ams']),
+        'ams_mapping': list(fields['ams_mapping']),
+        'skip_objects': None,
+    }}
+
+
+def source_refusal(printer_report, source):
+    """The refusal of a start from `source` (a job's `print_from`) by the whole report read
+    before it, or None: the external spool, or no choice, is never refused; an AMS slot the
+    report shows with no spool is `delivery.filament_source_empty`, one it does not list
+    `delivery.filament_source_gone`, as the relay's rules for a send (plate_fit.source_refusal)
+    have them."""
+    if not (isinstance(source, dict) and source.get('kind') == 'ams'
+            and _plain_int(source.get('unit')) and _plain_int(source.get('slot'))):
+        return None
+    look, why = slot_look(printer_report, source)
+    named = f"AMS unit {source['unit']} slot {source['slot']}"
+    if look == SLOT_EMPTY:
+        return {'code': 'delivery.filament_source_empty',
+                'reason': 'the chosen filament slot holds no spool',
+                'detail': f"{named} has no material in the printer's whole report before the "
+                          'start; not started'}
+    if look == SLOT_NOT_KNOWN:
+        return {'code': 'delivery.filament_source_gone',
+                'reason': 'the printer no longer reports the chosen filament source',
+                'detail': f"{named} is not in the printer's whole report before the start "
+                          f'({why}); not started'}
     return None
 
 
