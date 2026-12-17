@@ -6,7 +6,8 @@ sliced file to that printer from PenguinSlicer. An Onshape group can have up to 
 connectors, and each printer connector up to 10 printers on its network.
 
 If you came here from PenguinSlicer's **Send** step, where it says "This Onshape group has no
-printer yet.", you can still press **Download the sliced file** there and print the file
+printer yet." (or, on a page opened before PenguinSlicer's update for several printers,
+"Sliced file cannot be sent directly to printer."), you can still press **Download the sliced file** there and print the file
 another way; this page is how to set up the printer so that the next sliced file can be sent
 straight to it. The work is done in two places: first at the computer running the printer
 connector, then in PenguinSlicer, in the **Printers** section of the configuration, which
@@ -127,7 +128,8 @@ screen shows its serial number, IP address and access code.
    configuration's name (its tooltip reads "Configuration"). The configuration opens over
    the panel.
 2. Choose **Printers**, then **Add a printer connector**. (While the Onshape group has no
-   printer, the printer-status icon at the top right reads **No printer**; its link
+   printer, the printer-status icon at the top right of the panel, there on every step,
+   reads **No printer**; its link
    **How to pair a printer** opens the same screen.)
 3. Under **Code**, type the code the printer connector shows, in capitals or small letters,
    with or without its hyphen. Under **Name for this printer connector**, give it a name
