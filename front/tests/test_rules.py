@@ -176,7 +176,32 @@ def test_the_requests_offered_are_every_phase_2_request_and_the_built_phase_3_on
     rows = contract_requests()
     phase_2 = {request for request, phase in rows.items() if phase.startswith("2")}
     assert BUILT_PHASE_3 <= {request for request, phase in rows.items() if "3" in phase}
-    assert offered(application) == BUILT == phase_2 | BUILT_PHASE_3 | BUILT_PHASE_4
+    assert BUILT == phase_2 | BUILT_PHASE_3 | BUILT_PHASE_4
+    # While a stage of the build before other Onshape groups is built, its units offer rows
+    # of "The requests to be built" before the stage's documents unit moves them into the
+    # table as built (the plan's decision 9): any request offered beyond BUILT is one of them.
+    assert BUILT <= offered(application)
+    assert offered(application) - BUILT <= set(requests_to_be_built())
+
+
+def requests_to_be_built():
+    """The rows of the contract's "The requests to be built", as {(method, path): its
+    "Onshape group" cell}, the path without its query."""
+    text = CONTRACT.read_text().split("### The requests to be built", 1)[1] \
+        .split("\n### ", 1)[0]
+    rows = re.findall(r"^\| `([A-Z]+)` \| `([^`?]+)(?:\?[^`]*)?` \| [^|]+ \| ([^|]+) \|",
+                      text, re.M)
+    return {(method, path): group.strip() for method, path, group in rows}
+
+
+def test_the_requests_to_be_built_are_read_from_their_table():
+    rows = requests_to_be_built()
+    assert rows[("GET", "/api/configuration/history/<entry>/file")] == "checked"
+    assert rows[("GET", "/api/catalog/offered")] == "none"
+    assert ("GET", "/api/filament-values") in rows and ("GET", "/api/configuration") in rows
+    assert not set(rows) & BUILT - {("GET", "/api/configuration"),
+                                    ("PUT", "/api/configuration"),
+                                    ("GET", "/api/settings-table")}
 
 
 @pytest.mark.parametrize("method, path", [

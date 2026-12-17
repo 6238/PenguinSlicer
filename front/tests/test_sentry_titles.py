@@ -19,7 +19,11 @@ def test_every_title_is_under_a_hundred_characters_with_the_longest_names(
         tmp_path, clock, sentry_sent):
     sender, log, _said = routed(tmp_path, clock)
     sender.hosted = True
-    codes = [*errors.FRONT_REPORTS, *errors.ONSHAPE_REPORTS, "delivery.request_too_large"]
+    # The codes whose `error` line is sent as an error, and so titled: the service's kind (a
+    # code a user can act on is sent as a line, untitled).
+    codes = [code for table in (errors.FRONT_REPORTS, errors.ONSHAPE_REPORTS)
+             for code, entry in table.items() if entry["kind"] == errors.SERVICE] \
+        + ["delivery.request_too_large"]
     longest_code = max(codes, key=len)
     longest_event = max((event for events in sentry.ROUTES.values() for event in events),
                         key=len)

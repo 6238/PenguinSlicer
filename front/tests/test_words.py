@@ -129,10 +129,19 @@ def test_the_service_words_are_the_contracts_character_for_character():
                                                          "remedy": SERVICE_REMEDY}
 
 
+#: The kinds under "To be built: the codes of the build before other Onshape groups": while a
+#: stage of that build is built, a unit builds a code, or changes a code's kind, before the
+#: stage's documents unit moves the row into the table as built (the plan's decision 9).
+KINDS_TO_BE_BUILT = WORDS.kinds(CONTRACT.read_text(), to_be_built=True)
+
+
 @pytest.mark.parametrize("code", sorted(FRONT_REPORTS))
 def test_each_code_is_of_the_kind_the_contract_gives_it(code):
-    assert code in KINDS, f"{code} has no kind in contracts/error-report.md"
-    assert FRONT_REPORTS[code]["kind"] == (SERVICE if KINDS[code] == "service" else USER)
+    assert code in KINDS_TO_BE_BUILT, f"{code} has no kind in contracts/error-report.md"
+    kind = SERVICE if FRONT_REPORTS[code]["kind"] == SERVICE else USER
+    given = {SERVICE if table[code] == "service" else USER
+             for table in (KINDS, KINDS_TO_BE_BUILT) if code in table}
+    assert kind in given
 
 
 @pytest.mark.parametrize("code", sorted(FRONT_REPORTS))

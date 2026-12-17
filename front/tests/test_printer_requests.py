@@ -13,7 +13,7 @@ from front_helpers import DEV_GROUP, KEY, Lines, front
 from penguin_front.cookie import COOKIE_NAME, CookieKey, Identity
 from printer_helpers import (ASKER, EXAMPLES, VERSION, app, bucket, calls, client,  # noqa: F401
                              example, log, open_, relay)
-from test_rules import BUILT, contract_requests, offered
+from test_rules import BUILT, contract_requests, offered, requests_to_be_built
 
 #: Each page's request: its method, path (with a delivery job's id), body, and its call.
 REQUESTS = {
@@ -57,7 +57,10 @@ def test_with_a_relay_every_phase_2_and_phase_5_request_of_the_contract_is_offer
     assert ("POST", "/api/printer/connection-change") in phase_5
     assert phase_5 - {(m, p) for m, p in phase_5 if p.startswith("/api/printer")} == {
         ("GET", "/connector.py"), ("GET", "/connector/<wheel>")}
-    assert offered(app) == BUILT | phase_5
+    # Beyond them, only rows of "The requests to be built" while a stage of the build before
+    # other Onshape groups is built (test_rules.py).
+    assert BUILT | phase_5 <= offered(app)
+    assert offered(app) - (BUILT | phase_5) <= set(requests_to_be_built())
 
 
 def test_without_a_relay_no_printer_request_is_offered(tmp_path, clock):

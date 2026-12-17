@@ -14,7 +14,7 @@ from penguin_front.app import create_app
 from penguin_front.cookie import COOKIE_NAME, CookieKey, Identity
 from penguin_front.settings import Settings
 from penguin_front.identity import acts_for_group, current_group, signed_in
-from test_rules import BUILT, offered
+from test_rules import BUILT, offered, requests_to_be_built
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "wizard-front"
 #: The requests that act for a group (README-details.md, "Groups and the current group"),
@@ -245,16 +245,24 @@ def marked(app):
             and not rule.rule.startswith("/api/test-")}
 
 
+def checked_to_be_built(app):
+    """The requests offered beyond BUILT, rows of the contract's "The requests to be built"
+    (test_rules.py), whose Onshape group the row says is checked."""
+    rows = requests_to_be_built()
+    return {request for request in offered(app) - BUILT
+            if rows.get(request, "").startswith("checked")}
+
+
 def test_the_requests_marked_as_acting_for_a_group_are_the_details_files_built_so_far(
         tmp_path, clock):
     app = front(tmp_path, clock)
-    assert marked(app) == ACTS_FOR_GROUP & BUILT
+    assert marked(app) == (ACTS_FOR_GROUP & BUILT) | checked_to_be_built(app)
     assert marked(app) <= offered(app)
 
 
 def test_with_a_relay_every_printer_request_is_marked_as_acting_for_a_group(tmp_path, clock):
     app = with_relay(tmp_path, clock)
-    assert marked(app) == (ACTS_FOR_GROUP & BUILT) | PRINTER
+    assert marked(app) == (ACTS_FOR_GROUP & BUILT) | PRINTER | checked_to_be_built(app)
     assert marked(app) <= offered(app)
 
 
