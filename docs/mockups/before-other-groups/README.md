@@ -40,24 +40,24 @@ The yellow bar above the panel is the mockup's, not PenguinSlicer's.
   - **No printer**: the Onshape group has no printer connector and no printer, and nothing
     changed from the built-in default. The wizard still slices and the file still downloads.
   - **One printer**: one printer connector, "Shop", with one printer, the H2S "Shop H2S",
-    which keeps three nozzles (0.6 mm High Flow; 0.6 mm standard named TPU; 0.6 mm standard
-    named PA6-CF only). The Onshape group has three filaments, PETG, TPU and PA6-CF, with two
-    or three profiles each, spread across those nozzles. PETG and PA6-CF each have a profile
-    named Structural.
+    with three nozzles: 0.6 mm High Flow (fitted), 0.6 mm standard and 0.4 mm standard. The
+    Onshape group has three filaments, PA6-CF, PETG and TPU, with two or three profiles each.
+    PETG and PA6-CF each have a profile named Structural.
   - **Several printers**: two printer connectors, "Shop" and "Alex's house", with five
-    supported printers and one not supported (an H2D), on five filaments: the built-in
-    default's PETG, PLA and G-Flex PETG, with the Onshape group's own profiles, and the
-    Onshape group's Black PPA and PA6-CF. PETG and PA6-CF each have a profile named
-    Structural.
-- **Width**: 320, 480 or 640 px inside a stand-in Onshape tab, or 800 px in a browser tab.
+    supported printers of four printer types (two H2S, a P1S, an X1 Carbon, an A1), each with
+    two or three nozzles, and one printer not supported (an H2D), on five filaments: Black
+    PPA, G-Flex PETG, PA6-CF, PETG and PLA. PETG and PA6-CF each have a profile named
+    Structural. One profile serves every printer and nozzle.
+- **Width**: 320, 480 or 640 px inside a stand-in Onshape tab, or 800 px in a browser tab
+  (where the Parts step shows the upload area).
 - **Printers' states** sets every printer's state at once, among them each of the
   printer-status icon's four rules for several printers. It lists only the states of the
   chosen setup, and is off with No printer.
 - **Make it happen** makes another user's action or a printer's report happen now: the
-  chosen printer reports another nozzle (or none yet), a printer removed, a storage card
-  missing, the configuration changed, a printer connector going offline, the Filament tab
-  failing, an unusable saved configuration. It lists only what can happen in the chosen
-  setup.
+  chosen printer reports the nozzle chosen (Send turns on by itself), another nozzle, or none
+  yet; a printer removed, a storage card missing, the configuration changed, a printer
+  connector going offline, the Filament tab failing, an unusable saved configuration. It
+  lists only what can happen in the chosen setup.
 - **Next save**, **Next Add printer**, **which reports** and **Next pairing** choose the
   outcome of the next press of Save (or Put back), Add printer and Pair, in every setup.
 - **Start again** starts the chosen setup again.
@@ -92,40 +92,59 @@ setup" opens in whichever setup is chosen.
   connector is offline (`details-row`, `details-printing-row`, `details-offline-row`): click
   the icon, then a row. Opening a row with a last ending marks it seen and the badge goes.
 
-### The Settings and Layout steps
+### The Parts, Settings, Layout and Preview steps
 
-- The grey line under the Profile menu naming the nozzle the profile is for, and the kept
-  nozzle it names (`settings-nozzle`, One printer): choose PA6-CF, profile Structural. Every
-  profile shows this line.
-- The line of a profile set for one nozzle flow only (`settings-flow`, Several printers):
-  choose Alex's X1C on the Layout step, then the profile Warm on the Settings step.
-- The grey line when a profile's print settings fall back (`settings-fallback`) is gone: with
-  the nozzle following the profile, a profile's print settings are always for its own nozzle
-  size, so no case is left in which they fall back.
-- A filament that does not fit the printer, greyed in the Filament menu (`settings-notfit`).
-- A profile holding a setting PenguinSlicer no longer has (`settings-lost`): profile Low fan.
-- The Layout step's line of figures with the printer choice, opened, redrawn for a smaller
-  printer, as plain text with one item, for the built-in default, after a slice, and after
-  another user removed the target (`layout-menu`, `layout-menu-open`, `layout-redrawn`,
-  `layout-one`, `layout-default`, `layout-sliced`, `layout-removed`). Arrange packs the parts
-  so that they fit a 256 mm printer.
+- In a browser tab (Width 800 px), the Parts step's upload area with the switch "Read STL
+  files in: inches / millimetres", kept by the browser, as the built page has it
+  (`parts-upload`, any setup). Inside Onshape the prompt stands in its place.
+- The Settings step (`settings`, any setup): **Filament** (alphabetical), **Printer** (the
+  supported printers by name; a plain line with one printer; **Printer type**, for a
+  download, with no printer), **Nozzle** (the chosen printer's nozzles, "0.6 mm High Flow",
+  the one it reports marked "on Shop H2S now" and chosen first; with no printer, the printer
+  type's sizes and flows from Orca's catalog), **Profile**, then one quiet line naming the
+  Orca print settings taken ("Print settings: Orca's 0.30mm Standard @BBL H2S 0.6 nozzle,
+  with Structural's changes."), then Advanced settings.
+- The Printer menu opened, each printer's fitted nozzle (`settings-printer-open`); the Nozzle
+  menu opened (`settings-nozzle-open`); a printer that has not reported its nozzle, none
+  marked and the first chosen (`settings-nozzle-unknown`, Shop P1S); the Nozzle menu of a
+  printer type with no printer (`settings-none`).
+- The quality: a Fine profile on a 0.4 mm nozzle takes Orca's 0.16 mm print settings
+  (`settings-fine`); on a 0.6 mm nozzle Orca has only one, so the line says Fine changes
+  nothing there (`settings-only`). Choose Pulley of PETG and change the nozzle.
+- A profile that sets a value for one nozzle flow only (`settings-flow`, Warm on a standard
+  nozzle); a filament that does not fit the printer, greyed (`settings-notfit`); a profile
+  holding a setting PenguinSlicer no longer has (`settings-lost`, Low fan).
+- The Layout step's line of figures names the printer and the nozzle as plain text, "Shop H2S
+  · 0.6 mm High Flow nozzle: 340 × 320 mm, …" (`layout-line`, any setup); redrawn for a
+  smaller printer, for the built-in default, and after another user removed the target
+  (`layout-redrawn`, `layout-default`, `layout-removed`). The printer is chosen at the
+  Settings and Send steps, not here. Arrange packs the parts so that they fit a 256 mm
+  printer.
+- The Preview step's slicing card and result name the printer and the nozzle the same way
+  (`preview-line`, any setup).
 
 ### The Send step
 
 The printer choice has no "Printers" link at its foot, and nothing in the wizard's steps links
 into the configuration from it.
 
-- The printer choice opened with every row: free, printing with whose print, nozzle not
-  known (now choosable, since the print follows the profile's nozzle), a printer whose
-  fitted nozzle differs from the profile's (its line says so), not connected, a filament
-  that does not fit (greyed), For download (`send-menu`, `send-filament`).
-- The nozzle (each opens in One printer unless named): the printer reports another nozzle
-  than the profile's, with Send off and Choose another profile (`send-one-mismatch`; and
-  `send-refusal`, Several printers, where Garage H2S changes nozzle at the Send step); the
-  profile names a kept nozzle the printer cannot confirm, with the one-line reminder
-  (`send-one-named`); no nozzle reported yet, with Send off (`send-one-unknown`); a printer
-  that does not report its flow (`send-flow-not-reported`, Several printers). By hand: use
-  Make it happen, "The nozzle the chosen printer reports".
+- The printer's line in the card shows the nozzle chosen at the Settings step and the nozzle
+  the printer reports ("Nozzle chosen: 0.6 mm High Flow", "On Shop H2S now: 0.4 mm
+  standard", in amber when they differ).
+- The printer choice opened with every row: each printer's fitted nozzle, and a printer with
+  another nozzle fitted saying so in one line ("Has a 0.4 mm standard nozzle, not the 0.6 mm
+  High Flow chosen."); printing with whose print, nozzle not known, not connected, a
+  filament that does not fit (greyed), For download (`send-menu`, `send-filament`).
+- The nozzle (each opens in One printer unless named): a different nozzle fitted, with Send
+  off, the line "Shop H2S has a 0.4 mm standard nozzle. Fit the 0.6 mm High Flow nozzle." and
+  **Slice for the 0.4 mm standard nozzle instead** (`send-one-mismatch`; and `send-refusal`,
+  Several printers); the printer then reporting the nozzle chosen, Send on by itself
+  (`send-one-swapped`); Slice for the fitted nozzle instead, back through the Preview step
+  (`send-one-instead`); no nozzle reported yet, with Send off (`send-one-unknown`); a printer
+  that does not report its flow (`send-flow-not-reported`, Several printers); a High Flow
+  nozzle chosen and another printer type with no High Flow chosen at Send (`send-no-hf`,
+  Alex's A1). By hand: Make it happen, "The nozzle the chosen printer reports", then "reports
+  the nozzle chosen".
 - A printer printing another user's print, with the blue line naming a free printer; a print
   started on the printer's screen; waiting for a person (`send-printing`, `send-screen`,
   `send-waiting`).
@@ -157,9 +176,10 @@ the area on Printers.
   is one row; below 480 px it has a second row, holding the current section's name with ▾
   (the menu of sections) or, on an item or a task, the way back and the title.
 - **The sections** are one list: Printers; under "Filaments" each filament of the Onshape
-  group and **Add a filament**; under "Other" Uploaded files and History. From 480 px the list
-  stands down the left side; below 480 px it is the menu behind the section's name in the
-  band.
+  group, alphabetically, and **Add a filament**; then, below a thin line, History. From
+  480 px the list stands down the left side; below 480 px it is the menu behind the section's
+  name in the band. The one exception is a profile's advanced settings, where the same place
+  lists its groups of settings and the back button is the way out.
 - **Items and tasks** open one step below their section: a printer, a printer connector and
   the tasks Add a printer connector, Add a printer and Add a printer type for download below
   Printers; a profile and the task Add a profile below their filament. Each has a bordered
@@ -186,21 +206,25 @@ Each screen, its link name in brackets:
   and a lost printer type for download (`printers-unsupported`). Each printer connector and
   each printer is a row that opens its screen; "Add a printer to Shop", "Add a printer
   connector" and "Add a printer type for download" open their tasks.
-- A printer (`printer`, One or Several printers): Name, Access code and IP address (each shown
-  without its value, with **Change**; the IP address field never shows a stored value), and
-  **Nozzles kept for this printer**, the one fitted now marked as the printer reports it. The
-  fitted nozzle matching two kept nozzles (`printer-fitted-two`); no nozzle reported yet
-  (`printer-fitted-unknown`); a printer not supported (`printer-unsupported`). By hand:
-  Printers, then a printer.
-- On a printer's form: a nozzle added as a new row (`nozzle-add`), a kept nozzle taken off
-  the list (`nozzle-remove`), a name taken (`rename`), the access code typed in its field
+- A printer (One or Several printers): as it opens, the page asks the printer connector, "Asking
+  Shop…" (`printer`), then shows **Serial number**, **IP address** and **Access code** whole,
+  read-only, the IP address and the access code with **Change** (`printer-shown`); with the
+  printer connector not connected, "Alex's house is not connected, so these cannot be shown."
+  (`printer-offline`, Several printers with Alex's house offline). These three whole values
+  appear on no other screen. Then **Nozzles for this printer**: rows of size and flow, the
+  fitted one marked "On Shop H2S now". No nozzle reported yet (`printer-fitted-unknown`); a
+  printer not supported (`printer-unsupported`). By hand: Printers, then a printer.
+- On a printer's form: a nozzle added as a new row with a Size and a Flow menu (`nozzle-add`),
+  one the printer already has, refused (`nozzle-add-taken`), a nozzle taken off the list
+  (`nozzle-remove`), a name taken (`rename`), the access code typed in its field
   (`change-code`), after Save while the printer connector tries the new access code, then its
   answer (`change-code-saved`; with **Next Add printer** set to "access code rejected" the
   answer is a refusal), the IP address field open (`change-ip`);
   removing the printer, free or printing, and Printers after (`remove-printer`,
   `remove-printing`, `removed-printer`).
-- A printer connector (`connector`): its name, its computer, who paired it, its printers;
-  removing it online and offline, and Printers after (`remove-conn`, `remove-conn-offline`,
+- A printer connector (`connector`): its name, its computer, who paired it, its printers, and
+  the quiet link "Moving this printer connector to another computer" (to the guide, which
+  the mockup does not have); removing it online and offline, and Printers after (`remove-conn`, `remove-conn-offline`,
   `removed-conn`). By hand: Printers, then the printer connector's row.
 - Add a printer connector: the task, a wrong code, paired (`pair`, `pair-wrong`, `pair-done`,
   any setup).
@@ -208,33 +232,46 @@ Each screen, its link name in brackets:
   believed model, two nozzles, model not known, access code rejected, printer connector
   offline, not finished in time (`add`, `add-checking`, `add-believed`, `add-two`,
   `add-unknown`, `add-rejected`, `add-offline`, `add-timeout`). The other outcomes are in Next
-  Add printer. A printer added keeps the nozzle it reports.
+  Add printer. A printer added has the nozzle it reports in its list.
 - One printer that may be on two printer connectors (`dup`).
 - Printer types for download: the task Add a printer type for download, and removing one,
   whose question opens in its own row (`download-add`, `download-remove`).
 - A filament's section (`filament`, any setup): its profiles, each a row with what it is for
-  and its nozzle, **Add a profile**, then "This filament" (Name, Colour, Place in the Filament
-  menu, the catalog filament it comes from). Removing a filament (`filament-remove`).
+  and its quality, **Add a profile**, then "This filament" (its Name and the catalog filament
+  it comes from). Removing a filament (`filament-remove`).
 - Leaving with changes not saved: a profile by its back button (`leave-back`), PETG for
   another section (`leave-section`), PETG by Close (`leave-close`). Any setup.
 - Add a filament: the search, typed, All printers, nothing matching (`search`, `search-typed`,
   `search-all`, `search-empty`, any setup). Search and the menus filter as you type; the
   Printer menu names models.
-- A profile (`profile`, any setup): Name, What it is for, its nozzle (Nozzle size, Flow and,
-  where the Onshape group keeps named nozzles of that size and flow, Kept nozzle), What it
-  changes, its filament values for each nozzle flow, and its print settings for each printer
-  type, which follow the nozzle. Two profiles named Structural, under PETG and under PA6-CF
-  (`profile`, `profile-same-name`, One or Several printers); a profile for a kept nozzle
-  (`profile-nozzle`, One printer); one field for each nozzle flow, the temperature ceiling's
-  refusal and the range note, a setting no longer there with Drop this setting, G-Flex PETG's
-  Standard, removing (`profile-flow`, `profile-ceiling`, `profile-lost`, `profile-gflex`,
+- A profile (`profile`, any setup): Name, What it is for, **Quality** (Draft, Standard,
+  Fine), and **What it changes**, the list of its changes, with **Edit advanced settings**,
+  and a quiet example line of what it becomes on the Onshape group's first printer and its
+  nozzle. A profile is tied to no nozzle and no printer type. Two profiles named Structural,
+  under PETG and under PA6-CF (`profile-same-name`); a setting no longer there with Drop this
+  setting, G-Flex PETG's Standard, removing (`profile-lost`, `profile-gflex`,
   `profile-remove`).
+- **A profile's advanced settings**, opened by Edit advanced settings (any setup): the band
+  stays with Close, the back button reads "‹ Structural", the title "Advanced settings", the
+  line under it "Profile Structural of PETG". The wizard's two tabs and its rows; the groups
+  of settings stand on the left from 480 px (`profile-adv`) and are the band's menu below
+  480 px (`profile-adv-menu`). A value set for each nozzle flow (`profile-adv-flow`, Warm);
+  a value changed from Orca's, marked as the wizard marks it, with Changes not saved
+  (`profile-adv-changed`); back to the profile with the changes kept and its foot saying so
+  (`profile-adv-back`); a temperature past the ceiling refused (`profile-ceiling`). Save
+  and Revert at its foot act on the profile.
 - Add a profile, from a filament's section (`add-profile`, any setup): Name, What it is for,
   and the profile of the same filament it starts from.
-- Uploaded files (`files`, any setup): the Units menu and Save, as the first mockup had them.
-- History, Put back's question and its result, no changes yet (`history`,
-  `history-putback`, `history-putback-done`, `history-empty`). Adding and removing a kept
-  nozzle is a printers' entry, as adding a printer is.
+- History (`history`, One or Several printers): **Put back from a file** at the top, and on
+  each entry **Download**, which saves that entry's configuration as a file and shows "Saved
+  penguinslicer-6238-2026-12-15.json to this computer." (`history-download`). Choosing a file
+  shows what it holds and when it was saved, then Put back's question (`history-file`); Put
+  back makes a new entry (`history-file-done`); a file that is not a PenguinSlicer
+  configuration is refused in one sentence (`history-file-refused`). Put back's question and
+  its result, and no changes yet (`history-putback`, `history-putback-done`,
+  `history-empty`). Download really saves a small file, so it can be chosen again with Put
+  back from a file. Adding and removing a nozzle is a printers' entry, as adding a printer
+  is.
 
 ### Advanced settings and saving
 
@@ -262,7 +299,15 @@ Each screen, its link name in brackets:
 - Times are invented, on Wed Dec 16 around 2:40 pm.
 - A printer's model when it is added comes from the bar's "which reports" menu, not from the
   serial number typed.
-- The nozzle a printer reports fitted comes from Make it happen. The nozzles kept for a printer
-  live with the printers, not in the saved configuration, so Put back does not change them.
-- The guide links ("How to start it.", "What this changes on the printer", "How to check")
-  go nowhere, as in the first mockup.
+- The nozzle a printer reports fitted comes from Make it happen. A printer's nozzles live with
+  the printers, not in the saved configuration, so Put back does not change them.
+- Orca's print settings are named as Orca 2.4.2 names its Standard family on the H2S (three
+  layer heights for a 0.4 mm nozzle, one for each other size); other models use the same
+  layer heights with their own model code. The values advanced settings shows as Orca's are
+  samples.
+- A printer's serial number, IP address and access code are invented (documentation-range
+  addresses such as 192.0.2.41), and the printer connector's answer takes about a second.
+- Put back from a file reads the files this mockup's Download saves. A file of a change made
+  in an earlier visit (not in the setup's own History) is shown, but cannot be put back.
+- The guide links ("How to start it.", "What this changes on the printer", "How to check",
+  "Moving this printer connector to another computer") go nowhere, as in the first mockup.

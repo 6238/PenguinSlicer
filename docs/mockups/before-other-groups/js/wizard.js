@@ -559,7 +559,8 @@
     }
     /* 1. the nozzle chosen at the Settings step, against the one the printer reports fitted now */
     var chosen = S.plate.nozzle, refused = false, notes = [];
-    if (p && PS.connected(p)) {
+    /* checked once the parts are sliced for this printer type; before that, the change line below says what happens */
+    if (p && PS.connected(p) && sliced) {
       var fit = PS.fitted(p);
       if (!fit) {
         lines.appendChild(msg('warn', p.name + ' has not reported its nozzle yet, so PenguinSlicer cannot check it.', ['Send turns on when it does. You can download the file now.'])); sendOn = false; refused = true;
