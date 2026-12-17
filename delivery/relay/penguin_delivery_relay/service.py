@@ -5445,7 +5445,7 @@ class Relay:
         group_id = found[0]
         self._group(group_id)
         key = rec.key_fingerprint(bytes(self._keys.current))
-        made = []
+        made, replaced = [], []
 
         def change(record):
             made.clear()
@@ -5455,6 +5455,8 @@ class Relay:
                 # Past the fifteen minutes the round undoes such a pairing in: never collected
                 # now, whether or not the round has reached it.
                 raise _Abort('late')
+            replaced.clear()
+            replaced.append(record.get('before_pairing'))
             record['code_hash'] = None
             record['token_collected_at'] = rec.stamp(now)
             record['token_key'] = key
@@ -5479,14 +5481,16 @@ class Relay:
         self.heard((group_id, connector), agent, listed)
         earlier_removed = False
         if earlier is not None:
-            before = self._read(prc.connector_name(earlier[0], connector),
-                                'printer connector record')[0] \
-                if isinstance(earlier[0], str) and earlier[0] else None
-            # The earlier pairing's record, `removed` with that pairing; or, when the new
-            # pairing replaced it in this same group, the pairing kept as `removed` before it.
-            earlier_removed = bool(before is not None and (
-                (before.get('state') == 'removed'
-                 and before.get('removed_pairing') == earlier[1])))
+            # The earlier pairing's record, `removed` with that pairing: in this same group,
+            # the record the new pairing replaced; in another, the record there.
+            if earlier[0] == group_id:
+                before = replaced[0] if replaced else None
+            else:
+                before = self._read(prc.connector_name(earlier[0], connector),
+                                    'printer connector record')[0] if earlier[0] else None
+            earlier_removed = bool(isinstance(before, dict)
+                                   and before.get('state') == 'removed'
+                                   and before.get('removed_pairing') == earlier[1])
         answer = {'token': self.issue_token(connector, group_id, made[0]['paired_at']),
                   'connector_name': made[0].get('name'),
                   'kept': list(made[0].get('kept_check') or []),

@@ -117,92 +117,34 @@ def test_a_log_function_that_raises_never_reaches_the_caller():
     bench.relay.log_fields('x', {})
     bench.relay.log_connector('x', {})
     bench.offer()
-    assert bench.relay.pair(ALEX, CODE).status == 201
+    assert bench.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
 
 
-def test_two_records_naming_one_connector_are_a_line_and_the_first_is_its_group():
-    store = MemoryStore()
-    first = Bench(store=store).paired()
-    record = dict(first.paired_record(), group=OTHER_GROUP)
-    store.records[f'printer/paired/{OTHER_GROUP}.json'] = json.dumps(record).encode()
-    after = first.restarted()
-    hashes, connectors = after.relay._index()
-    assert connectors[CONNECTOR] in (GROUP, OTHER_GROUP)
-    [line] = after.log.events('connector_in_two_groups')
-    assert line['connector'] == CONNECTOR
-
-
-def test_a_pairing_ended_for_a_second_group_is_put_back_when_the_new_record_fails():
+def test_a_connector_paired_into_a_second_group_stays_paired_in_the_first():
+    """Rule 9's "neither": the first group's record stays `paired`, offline there; nothing
+    ends it, and the connector keeps its printers under each pairing."""
     bench = Bench().paired()
-    former = bench.token
-    offer(bench, FRESH_CODE, token=former)
-    original = bench.store.put
-
-    def put(name, data, **kwargs):
-        if name == f'printer/paired/{OTHER_GROUP}.json':
-            raise StoreUnavailable('the write of the new record failed')
-        return original(name, data, **kwargs)
-
-    bench.store.put = put
-    with pytest.raises(StoreUnavailable):
-        bench.relay.pair(MALLORY, FRESH_CODE)
-    assert bench.paired_record()['connector'] == CONNECTOR           # the first pairing is back
-    assert bench.relay.printer(ALEX).body['printer']['state'] == 'free'
-    assert bench.log.events('pairing_ended') == []
+    offer(bench, FRESH_CODE)
+    assert bench.relay.pair_connector(MALLORY, FRESH_CODE, 'Shop').status == 201
+    assert bench.offer(code=FRESH_CODE).status_code == 200
+    assert bench.connector_record(GROUP)['state'] == 'paired'
+    assert bench.connector_record(OTHER_GROUP)['state'] == 'paired'
+    assert bench.relay.printers(ALEX).body['printers'][0]['id'] == bench.printer_id
 
 
-def test_a_pairing_that_cannot_be_put_back_is_a_line():
-    bench = Bench().paired()
-    offer(bench, FRESH_CODE, token=bench.token)
-
-    def put(name, data, **kwargs):
-        raise StoreUnavailable('the store takes nothing')
-
-    bench.store.put = put
-    with pytest.raises(StoreUnavailable):
-        bench.relay.pair(MALLORY, FRESH_CODE)
-    [line] = bench.log.events('record_write_failed')
-    assert line['what'] == 'paired-printer record put back'
-
-
-def test_a_new_record_written_by_another_process_first_puts_the_first_pairing_back():
-    bench = Bench().paired()
-    offer(bench, FRESH_CODE, token=bench.token)
-    original = bench.store.put
-
-    def put(name, data, **kwargs):
-        if name == f'printer/paired/{OTHER_GROUP}.json' and kwargs.get('if_absent'):
-            other = dict(json.loads(data), code_hash='0' * 64)
-            original(name, json.dumps(other).encode())
-            raise ConditionFailed(name)
-        return original(name, data, **kwargs)
-
-    bench.store.put = put
-    answer = bench.relay.pair(MALLORY, FRESH_CODE)
-    assert (answer.status, answer.body['code']) == (409, 'delivery.already_paired')
-    assert bench.paired_record()['connector'] == CONNECTOR
-
-
-def test_an_index_behind_its_record_is_mended_and_pairs():
-    bench = Bench()
-    bench.offer()
-    bench.relay._index()
-    bench.relay._connectors[CONNECTOR] = OTHER_GROUP                 # a record since removed
-    assert bench.relay.pair(ALEX, CODE).status == 201
-    assert bench.relay._connectors[CONNECTOR] == GROUP
-
-
-def test_the_engines_key_is_a_group_and_a_connector_id_or_nothing():
+def test_the_engines_key_is_a_group_and_a_printer_id_or_nothing():
     from penguin_delivery_relay.service import printer_key
-    assert printer_key((GROUP, CONNECTOR)) == (GROUP, CONNECTOR)
-    for junk in (CONNECTOR, ('', CONNECTOR), (GROUP, 'not-a-connector'), (GROUP,), [GROUP, CONNECTOR]):
+    printer = 'p2179899153f1b1a3'
+    assert printer_key((GROUP, printer)) == (GROUP, printer)
+    for junk in (printer, ('', printer), (GROUP, CONNECTOR), (GROUP, 'not-a-printer'), (GROUP,),
+                 [GROUP, printer]):
         assert printer_key(junk) is None
 
 
 def test_a_pairing_the_round_cannot_undo_is_a_line_and_tried_again():
     bench = Bench()
     bench.offer()
-    assert bench.relay.pair(ALEX, CODE).status == 201
+    assert bench.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
     bench.clock.advance(15 * 60)
     bench.store.fail_writes = True
     bench.relay.tick()
@@ -224,17 +166,10 @@ def test_a_cancel_or_a_stop_following_past_the_users_changes_is_limited(call):
     from penguin_delivery_relay import RelaySettings
     bench = Bench(settings=RelaySettings(changes_per_minute=1))
     bench.paired()
+    bench.clock.advance(60)                          # the pairing was a change of its minute
     job = bench.send()                               # the one change of the minute
     answer = getattr(bench.relay, call)(ALEX, job)
     assert (answer.status, answer.body['code']) == (429, 'delivery.rate_limited')
-
-
-def test_an_offer_under_a_connector_id_an_old_index_names_is_on_offer():
-    bench = Bench()
-    bench.relay._index()
-    bench.relay._connectors[CONNECTOR] = OTHER_GROUP          # that group has no record
-    assert bench.offer().status_code == 404
-    assert bench.relay.pair(ALEX, CODE).status == 201
 
 
 def test_a_fetch_of_a_delivery_job_nobody_knows_is_404():
