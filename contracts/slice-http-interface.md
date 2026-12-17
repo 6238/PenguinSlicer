@@ -19,6 +19,8 @@ slice job's report, `GET`, `events`, `file`, `summary` and `DELETE` of one slice
 service's details file). *Phase 3 added, built:* `GET /health`, the field `version` of the
 lines `slice_service_started` and `slice_service_load`, and a stop that does not wait for its
 lines to be gathered when the stop's own bound is set ([Gathered before it exits](#gathered-before-it-exits)).
+*Added Thu 2026-12-17, built:* `GET /health` answering `503` until the start-up slice has
+sliced ([The health route](#the-health-route)).
 *Stage 1 of the plan before other Onshape groups added, built:* the table of settings in format 2
 and the four requests of [The wider catalog and profiles](#the-wider-catalog-and-profiles), with
 their three codes.
@@ -59,7 +61,7 @@ and both components' tests in one commit ([the contracts' rules](README.md#rules
 | `GET` | `/filament-values?alias=&printer=&nozzle_flow=` | One catalog filament's values for one printer type and nozzle | no |
 | `POST` | `/profiles/check` | The one check of profiles' changes | no |
 | `GET` | `/log?after=<n>` | The log lines written after line `n` | no |
-| `GET` | `/health` | Phase 3: Railway's health check; answers at once with the version | no |
+| `GET` | `/health` | Phase 3: Railway's health check; answers with the version once the start-up slice has sliced, `503` with its state before | no |
 
 Any other path answers `404` `slice.bad_request`, and a method a path does not take `405`
 `slice.bad_request`, as built.
@@ -78,7 +80,8 @@ and ignore the header.
 
 **Answers.** A successful answer is a JSON object (`Content-Type: application/json`), except
 the sliced file, the progress stream and a compressed table of settings. Every failure is an
-[error report](error-report.md) as the whole JSON body, with the status the tables below give.
+[error report](error-report.md) as the whole JSON body, with the status the tables below give,
+but the health route's `503` ([The health route](#the-health-route)).
 Every answer carries `Cache-Control: no-store`.
 
 **Times and ids.** A time is a string in UTC, RFC 3339, to the second
@@ -416,14 +419,32 @@ nothing.
 moves the slice service's name to that container (added in phase 3). The front server makes
 no request of it.
 
-**Answer.** `200` at once, `{"version": <the slice service's version, or null>}`: the version
-is `<the build moment in UTC, YYYYMMDDTHHMMSSZ>-<the first 7 characters of the commit>`, which
-the slice container's build writes, and `null` on one machine, where it has none. The route
-does nothing else: it writes no log line (a check every few seconds would fill the log), reads
-no file and takes no lock a slice, a stop or a gathering may hold, so it answers while the
-slice service slices and while it stops. It answers for the whole slice service and ignores the
-user key. See [examples/slice-http/health.json](examples/slice-http/health.json). A slice
-service of phase 2 has no such route and answers it `404` `slice.bad_request`.
+**Answer when healthy.** `200`, `{"version": <the slice service's version, or null>}`: the
+version is `<the build moment in UTC, YYYYMMDDTHHMMSSZ>-<the first 7 characters of the
+commit>`, which the slice container's build writes, and `null` on one machine, where it has
+none. See [examples/slice-http/health.json](examples/slice-http/health.json).
+
+**Not healthy until its start-up slice has sliced** (built Thu 2026-12-17). A slice service
+process slices one small built-in plate at start, the way a slice job is sliced
+([the start-up slice](../slice/README-details.md#the-start-up-slice)), and answers healthy only
+once that slice has succeeded; with the setting `PENGUIN_SLICE_START_SLICE` `0` it answers
+healthy at once. Until then it answers `503` with
+`{"version": <as above>, "state": <state>, "reason": <one line for a person>}`, `state` one of
+`starting` (the start-up slice has not ended,
+[health-starting.json](examples/slice-http/health-starting.json)), `failed` (it failed: the
+reason names the error code and Orca's words, at most 500 characters, and the answer stays so
+for as long as the process lives, so the host keeps the previous release,
+[health-failed.json](examples/slice-http/health-failed.json)) and `stopped` (asked to stop before
+it ended). This `503` is the one failure of this interface that is not an error report: its
+only reader is the host's health check, which reads the status alone, and a person reading
+the reason. A reader takes any status other than `200` as not healthy and never relies on
+`state` or `reason` beyond showing them.
+
+The route does nothing else: it writes no log line, its `503` included (a check every few
+seconds would fill the log), reads no file and takes no lock a slice, a stop or a gathering
+may hold, so it answers while the slice service slices and while it stops. It answers for the
+whole slice service and ignores the user key. A slice service of phase 2 has no such route and
+answers it `404` `slice.bad_request`.
 
 ## Error codes
 
@@ -461,6 +482,8 @@ In [examples/slice-http/](examples/slice-http/):
 | [no-user-key.json](examples/slice-http/no-user-key.json) | The error report for a request without the user key |
 | [stopping.json](examples/slice-http/stopping.json) | The error report answered to a submission while the slice service stops |
 | [health.json](examples/slice-http/health.json) | The answer to `GET /health` from a slice service built at a commit (phase 3) |
+| [health-starting.json](examples/slice-http/health-starting.json) | The `503` answer to `GET /health` while the start-up slice has not ended |
+| [health-failed.json](examples/slice-http/health-failed.json) | The `503` answer to `GET /health` after the start-up slice failed, Orca unable to read its printer profile |
 | [catalog-entries-request.json](examples/slice-http/catalog-entries-request.json) | The body of `POST /catalog/entries`, with `process_names` |
 | [catalog-entries.json](examples/slice-http/catalog-entries.json) | Its answer: one lost alias, one lost set of Orca print settings, two rows of the table of layers, one with `thin_as_medium` |
 | [catalog-offered.json](examples/slice-http/catalog-offered.json) | The answer to `GET /catalog/offered`: four aliases, one with `no_high_flow_form` |

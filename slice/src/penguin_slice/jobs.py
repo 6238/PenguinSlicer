@@ -264,6 +264,7 @@ class JobPool:
         self._jobs = {}
         self._stopping = threading.Event()    # asked to stop once: stop()
         self._closing = threading.Event()     # shutdown(): the second stop, or the end of serve
+        self._beside = []                     # the Stops of the work run_beside runs (the start-up slice)
 
     # -- public ---------------------------------------------------------
 
@@ -316,6 +317,26 @@ class JobPool:
             self.cancel(job_id, reason="shutdown")
             raise Stopping() from None
         return job_id
+
+    def run_beside(self, fn, stop):
+        """Run `fn()` on one of the pool's places for an Orca (its executor's threads,
+        `max_running` of them), ahead of every job submitted after it: the start-up slice
+        (start_slice.py), which so never runs beside a user's slice more Orcas than the limit
+        allows. It is no job: it is listed nowhere, sends no report and holds none of the places
+        a job counts. `stop` (a slicer.Stop) is set with the reason "shutdown" at stop() and
+        shutdown(), so the work ends with the pool and shutdown() waits for it as for a job."""
+        with self._lock:
+            self._beside.append(stop)
+            ended = self._stopping.is_set() or self._closing.is_set()
+        if ended:
+            stop.set("shutdown")
+        return self._executor.submit(fn)
+
+    def _stop_beside(self):
+        with self._lock:
+            stops = list(self._beside)
+        for stop in stops:
+            stop.set("shutdown")
 
     def remembered(self, user_key, submission_id):
         """The id of the job the pool remembers under this user key and submission_id, or None."""
@@ -476,6 +497,7 @@ class JobPool:
             for job_id, record in waiting:
                 self._end_early(job_id, record, "shutdown")
         self._after_ending_early(waiting, "shutdown")
+        self._stop_beside()
         return [job_id for job_id, _record in waiting]
 
     def stopping(self):
@@ -503,6 +525,7 @@ class JobPool:
             ids = [job_id for job_id, r in self._jobs.items() if r["state"] not in FINAL]
         for job_id in ids:
             self.cancel(job_id, reason="shutdown")
+        self._stop_beside()
         shutdown = getattr(self._executor, "shutdown", None)
         if shutdown:
             shutdown(wait=True)

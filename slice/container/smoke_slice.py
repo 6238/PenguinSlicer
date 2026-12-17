@@ -34,14 +34,15 @@ from penguin_slice.errors import error_report
 from penguin_slice.part_store import PartStore
 from penguin_slice.service import read_plate_configuration, slice_plate_configuration, upload_part
 from penguin_slice.slicer import SAMPLE_STL, SliceError, orca_user, slice_stl
+from penguin_slice.start_slice import PLATE
 
 TIME_LIMIT_S = 120     # a hang guard: the sample part slices in a second or two
 STORE_BYTES = 64 * 1024 * 1024
 USER_KEY = "smoke-slice"
-#: The plate: a printer type and nozzle of the catalog, so its printer and filament profiles are
-#: assembled, with a filament and Orca print settings that fit it.
-PLATE = {"printer": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "high_flow", "filament": "Generic PETG @BBL H2S",
-         "process": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle"}
+# The plate (PLATE) is the start-up slice's, which every slice service process slices before it
+# answers healthy (slice/README-details.md, "The start-up slice"): a printer type and nozzle of the
+# catalog, so its printer and filament profiles are assembled, with a filament and Orca print
+# settings that fit it. This check slices it again by hand, beside the checks only it can make.
 
 
 def sample_part(folder, line):

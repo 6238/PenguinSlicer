@@ -604,7 +604,9 @@ def _restarted(line):
 
 
 def _start_failed(line):
-    what = line.get("setting") or "start"
+    """A failure at start: a setting refused (named by `setting`), or the start-up slice failed
+    (`what` "start_slice", with the error code and Orca's reason)."""
+    what = line.get("setting") or line.get("what") or "start"
     return [_error(line, f"Slice service failed at start: {what} ({SENDER_NAME})", [COMPONENT, "start_failed", what])]
 
 
@@ -635,6 +637,7 @@ ROUTES = {
     "thread_failed": lambda line: [_background(line)],
     "slice_service_restarted": _restarted,
     "slice_service_start_failed": _start_failed,
+    "slice_service_start_slice": _container,
     "slice_near_limit": _near_limit,
     "slice_service_load": _load,
     "slice_service_started": _container,

@@ -91,6 +91,11 @@ MAX_WAITING_RANGE = (0, 100)
 # before Railway kills it, and never holds a deploy.
 STOP_BOUND_ENV = "PENGUIN_SLICE_STOP_S"
 STOP_BOUND_RANGE = (1, 86_400)
+# The start-up slice (slice/README-details.md, "The start-up slice"): "1", empty or unset, `serve`
+# slices one built-in plate before its health check answers healthy; "0", it answers healthy at
+# once (the suites that start the service without Orca).
+START_SLICE_ENV = "PENGUIN_SLICE_START_SLICE"
+START_SLICE_VALUES = {"": True, "1": True, "0": False}
 # The slice service's version (slice/README-details.md, "Settings"), from its environment.
 VERSION_ENV = "PENGUIN_VERSION"
 
@@ -212,6 +217,17 @@ def stop_bound_s(environ=None):
     if (os.environ if environ is None else environ).get(STOP_BOUND_ENV, "") == "":
         return None
     return _whole_setting(environ, STOP_BOUND_ENV, "no bound", *STOP_BOUND_RANGE, "seconds")
+
+
+def start_slice(environ=None):
+    """Whether `serve` slices its start-up plate before it answers healthy: PENGUIN_SLICE_START_SLICE
+    1, empty or unset (the default, as in the slice container), or 0. Raises SettingError naming
+    it for anything else."""
+    raw = (os.environ if environ is None else environ).get(START_SLICE_ENV, "")
+    if raw not in START_SLICE_VALUES:
+        raise SettingError(f"The setting {START_SLICE_ENV} is {raw[:40]!r}, which is neither 1 (slice a plate at "
+                           f"start, the default) nor 0 (do not); set it so, or unset it for the default.")
+    return START_SLICE_VALUES[raw]
 
 
 def release_version(environ=None):

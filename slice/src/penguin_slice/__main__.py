@@ -343,6 +343,17 @@ def make_server(host, port, app, threaded=True, request_handler=None):
     return _Server(host, port, app, request_handler)
 
 
+def start_up(app, pool, log):
+    """Once listening: the start-up slice (start_slice.py) on one of the pool's places for an
+    Orca, the health check answering healthy only once it has succeeded; with
+    PENGUIN_SLICE_START_SLICE 0, nothing (healthy at once, no line)."""
+    start = app.extensions["penguin_slice_start"]
+    if not start.pending:
+        return
+    work_dir = app.extensions["penguin_slice_work_dir"]
+    pool.run_beside(lambda: start.run(work_dir, log), start.stop_signal)
+
+
 def serve(args, stderr):
     from .web import create_app
 
@@ -359,7 +370,7 @@ def serve(args, stderr):
         return 2
     sender = sentry.start(args.work, sentry_settings, stderr=stderr)
     try:
-        app = create_app(args.work, log=write, sentry=sender)
+        app = create_app(args.work, log=write, sentry=sender, start_up_slice=True)
     except SettingError as exc:
         print(f"penguin_slice serve: {exc}", file=stderr, flush=True)
         sender.start_failed(exc)
@@ -378,6 +389,8 @@ def serve(args, stderr):
         listening.start()
         log({"event": "slice_service_started", "host": args.host, "port": server.server_port, "pid": os.getpid(),
              "version": app.extensions["penguin_slice_version"]})
+        start_up(app, pool, log)
+
         def answers_written(seconds=STOP_ANSWERS_S):
             if not answering.wait_idle(seconds):
                 log({"event": "slice_service_answers_cut", "answering": answering.answering(),

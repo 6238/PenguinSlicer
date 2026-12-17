@@ -283,7 +283,14 @@ python3 -m penguin_deploy deploy --commit <commit of main>
    seconds for at most twenty minutes. On success it writes the commit into
    `PENGUIN_DEPLOYED_COMMIT`.
 4. A deploy Railway marks failed stops the command. The previous release goes on serving:
-   a new container whose health check never answers never takes over. A deploy cut short
+   a new container whose health check never answers never takes over. The slice service
+   answers its health check only once it has sliced one small plate of its own at start, the
+   way a user's slice is sliced (built Thu 2026-12-17,
+   [the start-up slice](../../slice/README-details.md#the-start-up-slice)), so a new slice
+   service that cannot slice never takes over either: Railway keeps the previous release and
+   marks the deploy failed after its health check's 300 seconds, and the slice service's log
+   at Railway and Sentry ("Slice service failed at start: start_slice") say why. That slice
+   takes well under a second. A deploy cut short
    (Ctrl-C, a refusal, Railway's limit on requests) leaves `PENGUIN_DEPLOYED_COMMIT` at what
    still runs, so the same command run again deploys that service again, slice service
    first.
@@ -696,7 +703,9 @@ front service's secrets there; that follows from the owner's decision to run Pen
 where others can help.
 
 - **A service is down.** Its **Deployments** tab shows the failed deployment and its logs.
-  The previous deployment goes on serving while a new one cannot pass its health check.
+  The previous deployment goes on serving while a new one cannot pass its health check. A
+  new slice service that cannot slice stays unhealthy: its health route answers `503` with
+  the reason, and its log holds the line `slice_service_start_failed` with the slicer's words.
 - **A container misbehaves.** **Restart** on the deployment's menu restarts it in place
   (several seconds with nothing answering); a redeploy starts a new container first.
 - **The slice container's own checks** run inside it:
