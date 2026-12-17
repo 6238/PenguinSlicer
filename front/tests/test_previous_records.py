@@ -34,6 +34,9 @@ from sliced_helpers import ENDED, at
 KEPT = Path(__file__).resolve().parent / "previous_release" / "state"
 #: Each kind of record the front server writes, and the record of it kept.
 RECORDS = {"configuration": "config/dev-group.json",
+           # A history entry's head, written by hand to the form the first release with the
+           # history writes (contracts/wizard-front-server.md, "The history").
+           "configuration_history": "config-history/dev-group/k3v9q2m7x1b8n4c6p0wz.json",
            "sliced_file": "sliced/dev-user/3f9a1c2b.json",
            "log_cursor": CURSOR,
            "newest_front_server": NEWEST}

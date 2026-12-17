@@ -25,10 +25,10 @@ import traceback
 from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
-from . import (asking, configuration, connector_files, connector_routes, failure_check,
-               from_wizard, groups_again, guides, hosting, identity, joints, pages, panel,
-               panel_lines, parts, picks, printer, reports, requests_timing, sentry,
-               settings_table, signing_in, slices, streams)
+from . import (asking, catalog_routes, configuration, connector_files, connector_routes,
+               failure_check, from_wizard, groups_again, guides, history_routes, hosting,
+               identity, joints, pages, panel, panel_lines, parts, picks, printer, reports,
+               requests_timing, sentry, settings_table, signing_in, slices, streams)
 from .log import Log
 from .onshape import Onshape
 from .panel_rules import request_page_id
@@ -182,9 +182,12 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     if ctx["relay"] is not None:
         newest.on_stand_down(ctx["relay"].stand_down)
         newest.on_take_up(ctx["relay"].take_up)
-    for part in (pages, identity, signing_in, configuration, settings_table, parts, slices,
-                 asking, streams, reports, printer, hosting, joints, guides, panel, picks,
-                 panel_lines, groups_again, requests_timing, failure_check):
+    # Every routes module, each adding its own routes in its `register`: a new route is added
+    # inside its module, never here (`catalog_routes` and `history_routes` are filled so).
+    for part in (pages, identity, signing_in, configuration, history_routes, settings_table,
+                 catalog_routes, parts, slices, asking, streams, reports, printer, hosting,
+                 joints, guides, panel, picks, panel_lines, groups_again, requests_timing,
+                 failure_check):
         part.register(app)
     if relay_package is not None:
         connector_files.register(app)
