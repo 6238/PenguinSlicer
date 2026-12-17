@@ -88,8 +88,10 @@ class TestTheCheckedInTable:
             classification["programmatic"])
 
     def test_the_catalog_names_are_the_profile_catalogs(self, table):
+        # The stored table of format 1 names the H2S's printer profiles of the wider catalog.
         catalog = load_catalog()
-        assert [p["name"] for p in table["catalog"]["printers"]] == catalog.printer_names()
+        assert [p["name"] for p in table["catalog"]["printers"]] == [
+            name for name in sorted(catalog.printer_names()) if name.startswith("Bambu Lab H2S ")]
         h2s = next(p for p in table["catalog"]["printers"] if p["name"] == "Bambu Lab H2S 0.6 nozzle")
         assert h2s == {"name": "Bambu Lab H2S 0.6 nozzle", "printable_area": [[0, 0], [340, 0], [340, 320], [0, 320]],
                        "printable_height": 340}
@@ -387,16 +389,28 @@ class TestUnreadable:
             settings_table.load.cache_clear()
 
     @pytest.mark.parametrize("missing", ["process_values", "catalog"])
-    def test_a_table_without_its_process_values_or_catalog(self, monkeypatch, tmp_path, missing):
+    def test_the_kept_format_1_without_its_process_values_or_catalog(self, monkeypatch, tmp_path, missing):
         whole = {"format": 1, "settings": [], "process_values": {}, "catalog": {}}
         del whole[missing]
         bad = tmp_path / "bad.json"
         bad.write_text(json.dumps(whole))
-        monkeypatch.setattr(settings_table, "TABLE_PATH", bad)
-        settings_table.load.cache_clear()
+        monkeypatch.setattr(settings_table, "FORMAT_1_PATH", bad)
+        settings_table.load_format_1.cache_clear()
         try:
             with pytest.raises(TableUnreadable) as caught:
-                load()
+                settings_table.load_format_1()
             assert missing in caught.value.details
+        finally:
+            settings_table.load_format_1.cache_clear()
+
+    def test_the_stored_table_needs_only_its_settings(self, monkeypatch, tmp_path):
+        """The stored table loses its process values and catalog (the wider catalog's format 2
+        storage); its settings are all the check needs."""
+        stored = tmp_path / "table.json"
+        stored.write_text(json.dumps({"format": 2, "settings": [{"name": "wall_loops", "default": "2"}]}))
+        monkeypatch.setattr(settings_table, "TABLE_PATH", stored)
+        settings_table.load.cache_clear()
+        try:
+            assert list(load().entries) == ["wall_loops"]
         finally:
             settings_table.load.cache_clear()

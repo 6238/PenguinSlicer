@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import limits, settings_table
+from .catalog import CatalogError, process_values
 from .mesh import contact_area_mm2, first_layer_section, read_binary_stl
 from .plate import turn_matrix, turn_of
 from .plate_3mf import check_plate_names, write_plate_3mf
@@ -20,9 +21,10 @@ MODEL_FILE = "plate.3mf"
 PROCESS_FILE = "process.json"
 SLICE_DIR = "slice"
 
-# The plate configuration's fields "to be built" (contracts/plate-configuration.md), accepted by
-# their form only and not yet used: `nozzle_flow`, a companion of `printer`, and
-# `filament_overrides`, an object of strings. Neither changes a slice yet.
+# The plate configuration's fields "to be built" (contracts/plate-configuration.md), checked here
+# by their form: `nozzle_flow`, a companion of `printer`, and `filament_overrides`, an object of
+# strings. `nozzle_flow` chooses the printer type and nozzle (print_config.choose_profiles, which
+# the service calls with it); `filament_overrides` changes no slice yet.
 FORM_ONLY_FIELDS = ("nozzle_flow", "filament_overrides")
 NOZZLE_FLOW_WORDS = ("standard", "high_flow")
 
@@ -209,8 +211,13 @@ def _name_the_changed_settings(exc, configuration):
     process = _process_values(configuration)
     table = settings_table.load()               # read already: the overrides were checked against it
     # What Orca slices with when nothing replaces it (Orca's default for a setting the
-    # profile file leaves out), by the table of settings; the profile file for the rest.
-    process = {**process, **table.data["process_values"].get(process.get("name"), {})}
+    # profile file leaves out), as the catalog worked it out at start; the profile file for
+    # the rest (the default set's process, which the catalog does not hold).
+    try:
+        worked_out = process_values().get(process.get("name"), {})
+    except (CatalogError, settings_table.TableUnreadable):
+        worked_out = {}
+    process = {**process, **worked_out}
     changed = [table.entries.get(name, {"label": name})["label"]
                for name, value in configuration.overrides.items() if not _same_value(process.get(name), value)]
     if not changed:
