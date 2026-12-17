@@ -70,8 +70,9 @@ def printer_snapshot(entry, body):
     name, serial or address: none travels), and the connector's `boot` and `os`."""
     snapshot = {key: value for key, value in entry.items() if key not in _ENTRY_SKIPPED}
     if any(key in entry for key in _ENTRY_SKIPPED[1:]):
-        snapshot['printer'] = {'model': entry.get('model'), 'found_by': entry.get('found_by'),
-                               'found_age_s': entry.get('found_age_s')}
+        snapshot['printer'] = {'model': entry.get('model')}
+        snapshot['printer'].update({key: entry[key] for key in ('found_by', 'found_age_s')
+                                    if key in entry})
     for key in ('boot', 'os'):
         if key in body:
             snapshot[key] = body[key]

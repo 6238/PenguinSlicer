@@ -92,20 +92,9 @@ LOST_AT_MOVES_S = 60
 SEVERAL_PRINTERS = 'several_printers'
 
 
-def _prefix_of_model(model):
-    """The first three characters of a serial number the relay's one table lists for a model
-    (printer_reading.SERIAL_PREFIXES), or None."""
-    short = mf.short_model(model)
-    if short is None:
-        return None
-    return next((prefix for prefix, (name, _mark) in pr.SERIAL_PREFIXES.items()
-                 if name.upper() == short.upper()), None)
-
-
 def model_marks():
-    """The sync answer's `model_marks`: a serial number's first three characters to the relay's
-    short form of the model, from the relay's one table (printer_reading.SERIAL_PREFIXES)."""
-    return {prefix: name for prefix, (name, _mark) in sorted(pr.SERIAL_PREFIXES.items())}
+    """The sync answer's `model_marks`, from the relay's one table (printer_reading)."""
+    return pr.model_marks()
 
 
 def _printer_text(value):
@@ -1905,8 +1894,11 @@ class Relay:
             notice = self._notice_step((asker.group, printer_id), now)
             if printer['state'] == 'free' and notice is not None:
                 printer['printer_notice'] = notice.as_object()
-        # The model's standing and the printer's warnings (model_families).
-        printer.update(mf.printer_fields(paired))
+        # The model's standing and the printer's warnings (model_families), the warnings from
+        # the reading of its last report.
+        reading = self.engine.printer_reading((asker.group, printer_id))[0] \
+            if paired is not None else None
+        printer.update(mf.printer_fields(paired, reading=reading))
         if listed:
             printer.pop('address', None)
             printer['outage'] = og.listed_outage(printer['outage'])
@@ -2954,7 +2946,8 @@ class Relay:
             # The model the sync names, for `printer_model_not_yet_seen` (model_families,
             # once for each printer id: a write tried again repeats nothing).
             if record.get('model'):
-                mf.model_seen(printer_id, record['model'], self.log)
+                mf.model_seen(printer_id, record['model'], self.log, group=group_id,
+                              connector=connector, printer_name=record.get('name'))
             if state == 'unreachable':
                 recorded = record.get('printer_lost_at')
                 source = (kept or {}).get('last_message_from')
@@ -3028,7 +3021,11 @@ class Relay:
         fitted (`nozzle`), and that nozzle into an empty list of nozzles, a `null` flow written
         as standard."""
         model = _printer_text(named.get('model'))
-        model = prc.long_model(model[:MAX_PRINTER_TEXT - len(prc.MODEL_PREFIX)]) if model else None
+        # The one form for a listed model, else "Bambu Lab " and the text as the connector
+        # sent it (model_families.one_form).
+        model = (mf.one_form(model) or
+                 prc.long_model(model[:MAX_PRINTER_TEXT - len(prc.MODEL_PREFIX)])) \
+            if model else None
         if model is not None and record.get('model') != model:
             record['model'] = model
         nozzle = plate_fit.nozzle_object(reading.nozzle) if reading is not None else None
@@ -3329,7 +3326,9 @@ class Relay:
                 and printer['filament_sources'] is not None else None
             printer['for_plate'] = plate_fit.for_plate(
                 plate, reading.nozzle if reading is not None else None, sources,
-                can_choose=can_choose)
+                can_choose=can_choose,
+                model_refusal=mf.send_refusal(self._paired_view(asker.group, printer_id),
+                                              plate, reading=reading))
         elif plate is not None:
             printer['for_plate'] = plate_fit.for_plate(plate, None, None, can_choose=False)
         return printer
@@ -4955,12 +4954,13 @@ class Relay:
                 'delivery.job_in_flight',
                 detail=f'delivery job {live.id} of this printer has not ended'))
         reading, _seen = self.engine.printer_reading(key)
-        refusal = plate_fit.nozzle_refusal(needs,
-                                           reading.nozzle if reading is not None else None)
+        # The printer's model against the plate and the storage card (model_families), before
+        # the nozzle's.
+        refusal = mf.send_refusal(paired, needs, reading=reading)
         if refusal is not None:
             return refusal
-        # The printer's model against the plate and the storage card (model_families).
-        refusal = mf.send_refusal(paired, needs)
+        refusal = plate_fit.nozzle_refusal(needs,
+                                           reading.nozzle if reading is not None else None)
         if refusal is not None:
             return refusal
         return plate_fit.source_refusal(
@@ -5289,11 +5289,9 @@ class Relay:
             return None
         printer_object = body.get('printer')
         printer_object = printer_object if isinstance(printer_object, dict) else {}
-        model = printer_object.get('model')
-        # The fault tables' key (model_families.table_key). No sync names any character of a
-        # serial number now, so the seam is given the first three characters the relay's one
-        # table lists for the model (printer_reading.SERIAL_PREFIXES); 2M keys them by model.
-        key = mf.table_key(model, _prefix_of_model(model))
+        # The fault tables' key, by model (model_families.table_key): no sync of several
+        # printers names any character of a serial number.
+        key = mf.table_key(printer_object.get('model'), printer_object.get('serial'))
         return pr.read(bounded_report(body.get('printer_report')), key,
                        self._unread.for_printer(group=printer[0],
                                                 connector=self._connector_of(printer)))

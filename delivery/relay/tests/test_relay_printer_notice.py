@@ -92,9 +92,9 @@ def test_the_notice_lines_came_and_went(bench):
     bench.clock.advance(12)
     report(bench, [STANDING])
     assert bench.log.events('printer_notice') == [
-        {'group': GROUP, 'connector': CONNECTOR, 'notice': 'came',
+        {'group': GROUP, 'connector': CONNECTOR, 'printer': bench.printer_id, 'notice': 'came',
          'code': '07FF-2000-0002-0004', 'level': 2, 'stood_s': AFTER},
-        {'group': GROUP, 'connector': CONNECTOR, 'notice': 'went',
+        {'group': GROUP, 'connector': CONNECTOR, 'printer': bench.printer_id, 'notice': 'went',
          'code': '07FF-2000-0002-0004', 'level': 2, 'stood_s': AFTER + 12}]
     assert notice(bench) is None
 

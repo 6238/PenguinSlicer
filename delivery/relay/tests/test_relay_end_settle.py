@@ -99,7 +99,7 @@ def test_the_second_print_of_sat_2026_12_05_replayed(bench):
            fail_reason='83918988')
     assert at(bench, job) == ('running', 'waiting_for_person', '0500-808C')
     # Still live, so the connector's syncs are not held: the next report comes at once.
-    assert bench.relay.may_hold((GROUP, CONNECTOR), {'state': 'error'}, None, None) is False
+    assert bench.relay.may_hold((GROUP, bench.printer_id), {'state': 'error'}, None, None) is False
     bench.clock.advance(1.2)
     report(bench, job, 'error', gcode_state='FAILED', stg_cur=-1, print_error=0,
            fail_reason='83918988')
