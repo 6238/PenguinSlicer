@@ -4052,6 +4052,8 @@ class Relay:
             return
         with self._lock:
             self._additions.pop((group_id, printer_id), None)
+            # Its connection change goes with it, in any state.
+            self._changes.pop((group_id, printer_id), None)
         if record.get('state') == 'removing' and record.get('why') == 'removed':
             remover = record.get('removed_by') or {}
             self._end_removed_jobs(group_id, printer_id, remover, record.get('name'))

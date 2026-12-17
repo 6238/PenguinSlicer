@@ -407,7 +407,11 @@ def make_connector_app(relay):
             answer['printers'] = relay.sync_printers(own)
         except StoreUnavailable as error:
             return unavailable('sync', error, connector=connector, group=group)
+        # `remove` and `print_stops` are left out when there is none to give, as built.
         answer['remove'] = answer['remove'][:MAX_FILES_TO_REMOVE]
+        for key in ('remove', 'print_stops'):
+            if not answer[key]:
+                del answer[key]
         if assign is not None:
             answer['assign'] = {'printer': assign}
         answer['connector_name'] = relay.connector_name_of(own)

@@ -476,18 +476,19 @@ class Bench:
         assert self.offer().status_code == 200
         return self
 
-    def printer_added(self, asker=ALEX, name='Shop H2S', model='Bambu Lab H2S'):
+    def printer_added(self, asker=ALEX, name='Shop H2S', model='Bambu Lab H2S',
+                      connector=CONNECTOR):
         """The connector's printer `added`, as a printer of the upgrade is: its id by the rule
         as built (the group, the connector and the pairing's `paired_at`), which the
         contract's examples carry. Written into the store and read into the relay's memory."""
-        connector = self.relay._fresh_connector(asker.group, CONNECTOR)
-        printer_id = outage.printer_id(asker.group, CONNECTOR, connector['paired_at'])
+        record_of = self.relay._fresh_connector(asker.group, connector)
+        printer_id = outage.printer_id(asker.group, connector, record_of['paired_at'])
         record = {
             'format': 1, 'group': asker.group, 'printer': printer_id, 'addition': None,
-            'connector': CONNECTOR, 'name': name, 'state': 'added', 'why': None,
+            'connector': connector, 'name': name, 'state': 'added', 'why': None,
             'result': None, 'result_at': None, 'asked_at': None, 'revision': 1,
             'added_by': {'user_key': asker.user_key, 'name': asker.user_name},
-            'added_at': connector['paired_at'], 'renamed_by': None, 'renamed_at': None,
+            'added_at': record_of['paired_at'], 'renamed_by': None, 'renamed_at': None,
             'removed_by': None, 'removed_at': None, 'history_due': None,
             'serial_end': '0001', 'model': model, 'nozzle': None, 'nozzles': [],
             'changed_by': None, 'changed_at': None, 'last_ending': None, 'print_stop': None,
@@ -545,14 +546,21 @@ class Bench:
         """What the paired-printer record of before held, as its two records hold it now:
         the printer connector record's pairing joined with the printer record."""
         joined = self.connector_record(group)
-        joined.update(self.printer_record(group))
+        if self.printer_id is not None:
+            joined.update(self.printer_record(group))
+        # A field moved from the paired-printer record is left out while unset, as there.
+        for key in printer_records.MOVED:
+            if joined.get(key) is None:
+                joined.pop(key, None)
         return joined
 
 
 class Answered:
     """A sync's answer, read as the tests of one printer read it: its JSON with the one
     printer's job, print stop and connection change also under the single names `job`,
-    `print_stop` and `connection_change` (the answer of before), each without `printer`."""
+    `print_stop` and `connection_change` (the answer of before), each without `printer`, and
+    `remove` as the names it gives (the answer's own shape is tested in
+    test_relay_printers_sync.py)."""
 
     def __init__(self, response):
         self._response = response
@@ -577,6 +585,8 @@ class Answered:
         answer['job'] = one(answer.get('jobs'))
         if answer.get('print_stops'):
             answer['print_stop'] = one(answer['print_stops'])
+        if answer.get('remove'):
+            answer['remove'] = [item['file'] for item in answer['remove']]
         change = one(answer.get('connection_changes'))
         if change is not None:
             answer['connection_change'] = change
