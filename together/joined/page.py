@@ -10,6 +10,7 @@ test says what the wizard would do next, so that the test reads as the wizard's 
 
 import hashlib
 import json
+import secrets
 import threading
 import uuid
 from datetime import datetime, timezone
@@ -167,11 +168,24 @@ class Page:
         self._answer(answer, range(100, 600))
         return answer.status_code, answer.json(), answer.headers
 
-    def pair(self, code):
-        return self._printer("POST", "/api/printer/pairing", {"code": code})
+    # Several printers (contracts/wizard-front-server.md, "To be built: several printers"): a
+    # printer connector paired by its code and name, a printer added to it with its three values
+    # under an addition id, and the printers list.
 
-    def send(self, slice_id):
-        return self._printer("POST", "/api/printer/deliveries", {"slice": slice_id})
+    def pair_connector(self, code, name):
+        return self._printer("POST", "/api/printer/connectors", {"code": code, "name": name})
+
+    def add_printer(self, connector, name, values):
+        """An addition as the page makes one, with an addition id of its own."""
+        return self._printer("POST", "/api/printer/printers", {
+            "connector": connector, "name": name, "values": values, "addition": new_addition_id()})
+
+    def printers(self):
+        return self._printer("GET", "/api/printers")
+
+    def send(self, slice_id, printer=None):
+        return self._printer("POST", "/api/printer/deliveries",
+                             {"slice": slice_id, **({"printer": printer} if printer else {})})
 
     def printer(self):
         return self._printer("GET", "/api/printer")
@@ -296,6 +310,11 @@ class Stream:
 def new_id():
     """A plate's id or a submission's value, as the page makes them: a random UUID."""
     return str(uuid.uuid4())
+
+
+def new_addition_id():
+    """An addition's id, in the form the page makes (`c` and sixteen hexadecimal digits)."""
+    return "c" + secrets.token_hex(8)
 
 
 def local_time():

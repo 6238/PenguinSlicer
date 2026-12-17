@@ -47,12 +47,11 @@ def test_connector_py_downloaded_from_the_front_server_runs_with_the_real_uv_and
     assert "Set-Cookie" not in answer.headers
     # Not hosted and told no address: the file names the address it was downloaded from.
     assert f'ADDRESS = "{front_server.url}"' in answer.text
-    # `pair`, run from the fetched code: it reaches the simulated printer through every step of
-    # the connection check and keeps its settings beside the file.
+    # `pair`, run from the fetched code: it asks nothing, shows a pairing code and keeps its
+    # settings beside the file.
     code = fetched.pair()
     assert FALLBACK not in (fetched.folder / "pair.log").read_text()
     assert (fetched.folder / FetchedConnector.SETTINGS / "config.toml").is_file()
-    simulated_printer.wait_for(r"mqtt login accepted", "the printer's word that pair logged in")
     # `run`, fetched again at its start, pairs with the front server it came from.
     mark = front_server.running.mark()
     fetched.start()
@@ -60,7 +59,7 @@ def test_connector_py_downloaded_from_the_front_server_runs_with_the_real_uv_and
     try:
         front_server.running.wait_for_event("connector_request", route="pair", status=404,
                                             since=mark)
-        status, body, _ = page.pair(code)
+        status, body, _ = page.pair_connector(code, "Workshop")
         assert status == 201, body
         front_server.running.wait_for_event("token_collected", since=mark)
         front_server.running.wait_for_event("connector_request", route="sync", status=200,

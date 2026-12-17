@@ -4,16 +4,18 @@ ports the system chooses, with fresh folders.
 
 - `SimulatedPrinter`: `python -m simulator --scenario <name> --mqtt-port 0 --ftps-port 0
   --step-seconds <s> --keep-files <folder>`, found listening by the line that names its two
-  ports, and its serial and access code read from the line it prints for `pair`. Each file
-  it receives is also written whole into its kept folder (`received`), so a test compares
-  it with the sliced file. A restart starts a new simulated printer on the same two ports,
-  with the scenario the test names.
-- `Connector`: `python -m penguin_delivery_connector pair --home <folder> --backend <front server>
-  --printer-ports <mqtt>,<ftps>`, answered on its standard input as an administrator
-  answers it (the printer's address, serial and access code), gives the pairing code it
-  shows; then `run --home <folder>` is the connector itself, stopped by Ctrl-C (`SIGINT`) as a
-  person stops it, and started again from the same folder. Its screen is the process's
-  output (`wait_for`, `screen`); every other line is in its log file.
+  ports, and its serial and access code read from the line it prints for adding it. Its
+  `address` is what is typed as its IP address in an addition, `127.0.0.1:<mqtt>,<ftps>` (the
+  form a PenguinSlicer that is not hosted takes for a simulated printer). Each file it receives
+  is also written whole into its kept folder (`received`), so a test compares it with the
+  sliced file. A restart starts a new simulated printer on the same two ports, with the
+  scenario the test names.
+- `Connector`: `python -m penguin_delivery_connector pair --home <folder> --backend <front
+  server>`, which asks nothing, gives the pairing code it shows; then `run --home <folder>` is
+  the connector itself, stopped by Ctrl-C (`SIGINT`) as a person stops it, and started again
+  from the same folder. A printer is added to it from the page (`add_printer`), never by a
+  command. Its screen is the process's output (`wait_for`, `screen`); every other line is in
+  its log file.
 - `FetchedConnector`: the same, as a person gets it: `connector.py` downloaded from the
   running front server and run with this machine's `uv`, which is told of no package index
   and given the folder of wheels `make -C together install` filled, so that the connector's
@@ -75,8 +77,11 @@ CONNECTOR_INTERVALS = ("--tick-seconds", 0.02, "--sync-taking-seconds", 0.05,
 
 
 class SimulatedPrinter:
-    def __init__(self, folder, scenario="whole_print", step_s=STEP_S, upload_rate=None):
+    def __init__(self, folder, scenario="whole_print", step_s=STEP_S, upload_rate=None, serial=None):
         self.folder = Path(folder)
+        #: `--serial`: its serial number, when not the simulated printer's own (a second
+        #: simulated printer added to the same printer connector needs one of its own).
+        self.given_serial = serial
         self.folder.mkdir(parents=True, exist_ok=True)
         self.kept = self.folder / "received"
         self.scenario = scenario
@@ -107,6 +112,8 @@ class SimulatedPrinter:
             argv += ["--upload-bytes-per-second", self.upload_rate]
         if access_code:
             argv += ["--access-code", access_code]
+        if self.given_serial:
+            argv += ["--serial", self.given_serial]
         self.running = Running(f"printer-{self.starts}", argv, cwd=DELIVERY,
                                env=_clean_environ({}), log_path=self.folder / "printer.log")
         listening = self.running.wait_for_line(
@@ -119,6 +126,16 @@ class SimulatedPrinter:
         self.serial, self.access_code = re.search(r"serial (\S+), access code (\S+)",
                                                   named.text).groups()
         return self
+
+    @property
+    def address(self):
+        """Its IP address as typed in an addition, with its two ports."""
+        return f"{LOOPBACK}:{self.mqtt_port},{self.ftps_port}"
+
+    def values(self, access_code=None):
+        """The three values typed in Add a printer, as the page sends them."""
+        return {"serial": self.serial, "address": self.address,
+                "access_code": access_code or self.access_code}
 
     def stop(self):
         """Ctrl-C, as a person stops it; it says `stopped` and exits."""
@@ -169,24 +186,17 @@ class Connector:
         return [str(a) for a in (DELIVERY_PYTHON, "-m", "penguin_delivery_connector", *args,
                                  "--home", self.home)]
 
-    def try_pair(self, *, fresh=False, access_code=None):
-        """`pair`, answered as an administrator answers it, with `access_code` in place of the
-        printer's when given: the finished process, its screen in `pair.log`."""
-        argv = self._command("pair", *(["--fresh"] if fresh else []), "--backend",
-                             self.front_url, "--printer-ports",
-                             f"{self.printer.mqtt_port},{self.printer.ftps_port}")
-        answers = (f"{LOOPBACK}\n{self.printer.serial}\n"
-                   f"{access_code or self.printer.access_code}\n")
-        done = subprocess.run(argv, input=answers, capture_output=True, text=True, cwd=DELIVERY,
-                              env=_clean_environ({}), timeout=BACKSTOP_S)
+    def try_pair(self):
+        """`pair`, which asks nothing: the finished process, its screen in `pair.log`."""
+        argv = self._command("pair", "--backend", self.front_url)
+        done = subprocess.run(argv, capture_output=True, text=True, cwd=DELIVERY,
+                              env=_clean_environ({}), timeout=BACKSTOP_S, stdin=subprocess.DEVNULL)
         (self.home / "pair.log").write_text(done.stdout + done.stderr)
         return done
 
-    def pair(self, *, fresh=False):
-        """`pair`, answered as an administrator answers it; gives the pairing code it shows
-        (`B6MQ-DN77`). It connects to the simulated printer and waits for its first report,
-        within its own 20 s (CONNECT_WAIT_SECONDS)."""
-        done = self.try_pair(fresh=fresh)
+    def pair(self):
+        """`pair`; gives the pairing code it shows (`B6MQ-DN77`)."""
+        done = self.try_pair()
         assert done.returncode == 0, f"pair exited {done.returncode}: {done.stdout}{done.stderr}"
         found = re.search(r"Pairing code:\s+(\S+)", done.stdout)
         assert found, f"pair showed no pairing code: {done.stdout}"
@@ -286,13 +296,10 @@ class FetchedConnector(Connector):
                               cwd=self.folder, env=self.env, timeout=BACKSTOP_S,
                               stdin=subprocess.DEVNULL)
 
-    def try_pair(self, *, fresh=False, access_code=None):
-        argv = self._command("pair", *(["--fresh"] if fresh else []), "--printer-ports",
-                             f"{self.printer.mqtt_port},{self.printer.ftps_port}")
-        answers = (f"{LOOPBACK}\n{self.printer.serial}\n"
-                   f"{access_code or self.printer.access_code}\n")
-        done = subprocess.run(argv, input=answers, capture_output=True, text=True,
-                              cwd=self.folder, env=self.env, timeout=BACKSTOP_S)
+    def try_pair(self):
+        done = subprocess.run(self._command("pair"), capture_output=True, text=True,
+                              cwd=self.folder, env=self.env, timeout=BACKSTOP_S,
+                              stdin=subprocess.DEVNULL)
         (self.folder / "pair.log").write_text(done.stdout + done.stderr)
         return done
 
