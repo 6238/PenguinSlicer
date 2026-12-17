@@ -61,7 +61,7 @@ class TestPairedWithTheSimulatedPrinter(unittest.TestCase):
         config = cfg.load_config(self.config_path)
         link = pr.PrinterLink(config.printer_ip, config.printer_serial, config.access_code,
                               ports=config.printer_ports(), clock=self.mono,
-                              log=self.logged.append)
+                              log=self.logged.append, whole_report_seconds=0)  # gate open
         arrivals = Arrivals()
         link.connect()
         self.addCleanup(link.disconnect)

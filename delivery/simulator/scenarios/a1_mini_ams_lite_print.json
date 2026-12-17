@@ -1,0 +1,29 @@
+{
+  "source": "invented",
+  "base": "p1_changes_only_print",
+  "description": "An A1 mini with an AMS Lite, printing from its storage card and reporting only what changed, as the P1S of p1_changes_only_print does: the AMS Lite as unit 0 with four slots, slot 0 loaded and slot 2 holding PETG; a start from slot 2 names ams_mapping [2] and loads it (tray_now 2). INVENTED; BELIEVED as below.",
+  "believed": [
+    "the AMS Lite is reported as an AMS unit under ams.ams, id 0, with four trays (src, Orca's use_ams_type f1 for the A1 family; the report's form believed)",
+    "a start from AMS Lite slot 2 names ams_mapping [2], as an AMS's slot (claim)",
+    "the A1 family reports changes, starts from the card and holds the file under sdcard/, as the P1 (src, claim)",
+    "the answer to get_version names the model 'Bambu Lab A1 mini' (claim)",
+    "everything p1_changes_only_print believes"
+  ],
+  "model_answer": "Bambu Lab A1 mini",
+  "idle": {"gcode_state": "IDLE", "stg_cur": 255, "mc_percent": 0, "mc_remaining_time": 0,
+           "layer_num": 0, "total_layer_num": 0, "gcode_file": "", "subtask_name": "",
+           "print_error": 0, "hms": [], "home_flag": 0,
+           "nozzle_diameter": "0.4", "nozzle_type": "stainless_steel",
+           "ams": {"ams": [{"id": "0", "humidity": "5", "temp": "0.0",
+                            "tray": [{"id": "0", "tray_type": "PLA", "tray_color": "FFFFFFFF",
+                                      "tray_info_idx": "GFA00"},
+                                     {"id": "1", "tray_type": "PLA", "tray_color": "000000FF",
+                                      "tray_info_idx": "GFA00"},
+                                     {"id": "2", "tray_type": "PETG", "tray_color": "1F4E8CFF",
+                                      "tray_info_idx": "GFG99"},
+                                     {"id": "3", "tray_type": "", "tray_color": "00000000",
+                                      "tray_info_idx": ""}]}],
+                   "tray_exist_bits": "7", "ams_exist_bits": "1", "tray_now": "0"},
+           "vt_tray": {"id": "254", "tray_type": "", "tray_color": "00000000",
+                       "tray_info_idx": ""}}
+}

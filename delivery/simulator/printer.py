@@ -27,6 +27,12 @@ connector's connection check on purpose (`FAILURES`): a port that refuses connec
 handshake that fails, a file port that refuses the login.
 Nothing advances on its own, so a test decides every moment; the waits are events.
 
+It stands for other Bambu Lab models too, every such behaviour believed (scenarios/README.md):
+a scenario's `reports` `changes` marks its reports `msg` 0 and 1, `card` puts the storage card
+into `home_flag`, `fun` and `flag3` go into the status, `start_answer` echoes or refuses a
+start, `start_address` is the form of `url` it takes (the file under `sdcard/` for `sdcard`),
+and `model_answer` answers the model question.
+
 The sequences are INVENTED from the one real status document the first hardware test
 recorded (connector/tests/fixtures/h2s_status.json, `running_as_reported_by_h2s`) and from
 what the hardware test notes say the H2S reports. Real ones are the printer messages in the
@@ -153,6 +159,26 @@ TRAY_EXTERNAL, TRAY_NONE = 254, 255
 _NAMEABLE_TRAYS = frozenset([*range(16), *range(128, 136)])
 
 
+#: The storage card a scenario's printer reports, by the key `card`
+#: (docs/specs/2026-12-15-other-bambu-models-design-details.md, "Fakes"): its state in bits 8
+#: and 9 of `home_flag`, the values of Orca's `SdcardState` (src); `absent` (the default)
+#: leaves `home_flag` as the scenario's idle has it. BELIEVED for every model.
+CARD_STATES = {'absent': None, 'none': 0, 'normal': 1, 'abnormal': 2, 'readonly': 3}
+#: How the printer answers a start, by the key `start_answer`: left out, as before (nothing
+#: of its own; a scenario from the log plays the echo it recorded); `accept`, the echo the H2S
+#: gave on Sat 2026-12-05 (`result` and `reason` SUCCESS), then the print; `verify_failed`,
+#: the refusal community posts show for a start a printer could not verify (claim), and no
+#: print.
+START_ANSWERS = ('accept', 'verify_failed')
+#: The start's `url` a printer takes, by the key `start_address`: `store` (the default,
+#: `ftp:///<name>`, the H2S's, seen) or `sdcard` (`file:///sdcard/<name>`, the P1's and A1's,
+#: claim). A start in the other form starts nothing.
+START_ADDRESSES = {'store': 'ftp:///', 'sdcard': 'file:///sdcard/'}
+#: The refusal for `verify_failed` (claim, community posts).
+VERIFY_FAILED = {'command': 'project_file', 'result': 'failed',
+                 'reason': 'mqtt message verify failed'}
+
+
 def snow_of(tray_now):
     """The extruder's `snow` (the new form) for a `tray_now`: BELIEVED, from Orca's source,
     the unit's id times 256 plus the slot, the unit being 254 for the external spool and 255
@@ -167,13 +193,29 @@ def snow_of(tray_now):
     return ((tray >> 2) << 8) | (tray & 3)
 
 
-def _merge(into, part):
+def _with_ids(entries):
+    return isinstance(entries, list) and bool(entries) and all(
+        isinstance(entry, dict) and 'id' in entry for entry in entries)
+
+
+def _merge(into, part, by_id=False):
     """Merge a message's `print` part into the printer's status: objects key by key at every
     depth, anything else (a list included) in place of what was there; so a message carrying
-    part of `ams` (only `tray_now`, say) keeps the list of units."""
+    part of `ams` (only `tray_now`, say) keeps the list of units. With `by_id` (a report of
+    what changed, `msg` 1), a list whose every entry, old and new, is an object with an `id`
+    merges by `id`, as a printer that reports changes names only the entries that changed
+    (believed)."""
     for key, value in part.items():
-        if isinstance(value, dict) and isinstance(into.get(key), dict):
-            _merge(into[key], value)
+        held = into.get(key)
+        if isinstance(value, dict) and isinstance(held, dict):
+            _merge(held, value, by_id)
+        elif by_id and _with_ids(value) and _with_ids(held):
+            for entry in value:
+                same = next((e for e in held if e['id'] == entry['id']), None)
+                if same is None:
+                    held.append(copy.deepcopy(entry))
+                else:
+                    _merge(same, entry, by_id)
         else:
             into[key] = copy.deepcopy(value)
 
@@ -190,6 +232,20 @@ def _check_scenario(scenario):
         if value not in allowed:
             raise ValueError(f"a scenario's {key!r} is one of "
                              f"{', '.join(repr(a) for a in allowed)}, not {value!r}")
+    if scenario.get('card', 'absent') not in CARD_STATES:
+        raise ValueError(f"a scenario's 'card' is one of "
+                         f"{', '.join(repr(a) for a in CARD_STATES)}, not {scenario['card']!r}")
+    if 'start_answer' in scenario and scenario['start_answer'] not in START_ANSWERS:
+        raise ValueError(f"a scenario's 'start_answer' is one of "
+                         f"{', '.join(repr(a) for a in START_ANSWERS)}, not "
+                         f"{scenario['start_answer']!r}")
+    if scenario.get('start_address', 'store') not in START_ADDRESSES:
+        raise ValueError(f"a scenario's 'start_address' is 'store' or 'sdcard', not "
+                         f"{scenario['start_address']!r}")
+    if 'model_answer' in scenario and not (scenario['model_answer'] is None or (
+            isinstance(scenario['model_answer'], str) and scenario['model_answer'])):
+        raise ValueError("a scenario's 'model_answer' is the printer's product_name, a text, "
+                         "or null for none")
     if 'source' in scenario and scenario['source'] not in SOURCES:
         raise ValueError(f"a scenario's 'source' is 'invented' or 'from the log', not "
                          f"{scenario['source']!r}")
@@ -312,6 +368,19 @@ class SimulatedPrinter:
         self.subscriptions = []            # every topic subscribed to, on any connection
         # A copy at every depth: what the printer plays never changes the scenario's idle.
         self.status = copy.deepcopy(self.scenario['idle'])
+        # The keys of other models (all believed): the storage card in `home_flag`, the
+        # signing bits, how a start is answered and addressed, and the model's answer.
+        self.card = self.scenario.get('card', 'absent')
+        if CARD_STATES[self.card] is not None:
+            flag = self.status.get('home_flag', 0)
+            flag = flag if isinstance(flag, int) and not isinstance(flag, bool) else 0
+            self.status['home_flag'] = (flag & ~0x300) | (CARD_STATES[self.card] << 8)
+        for key in ('fun', 'flag3'):
+            if key in self.scenario:
+                self.status[key] = copy.deepcopy(self.scenario[key])
+        self.start_answer = self.scenario.get('start_answer')
+        self.start_address = self.scenario.get('start_address', 'store')
+        self.model_answer = self.scenario.get('model_answer')
         # What `step()` plays next, in order: ('document', status document, None) from a
         # `print` list, or ('message', whole message, after_s) from a list of messages.
         # Before a start, the scenario's `messages_before_start`.
@@ -520,8 +589,11 @@ class SimulatedPrinter:
             return
         with self._lock:
             if self.reports == 'changes':
-                part = {key: value for key, value in document.items()
-                        if key not in self.status or self.status[key] != value}
+                # Marked as a report of what changed (`msg` 1), as a P1 or an A1 marks it
+                # (src, Orca's DeviceManager.cpp; believed).
+                part = {'command': 'push_status', 'msg': 1,
+                        **{key: value for key, value in document.items()
+                           if key not in self.status or self.status[key] != value}}
             else:
                 part = {**self.status, **document}
         self.publish_message({'print': part})
@@ -542,7 +614,7 @@ class SimulatedPrinter:
                 self.published.append(sent)
                 part = json.loads(payload).get('print')
                 if isinstance(part, dict) and part.get('command', 'push_status') == 'push_status':
-                    _merge(self.status, part)
+                    _merge(self.status, part, by_id=part.get('msg') == 1)
             subscribers = list(self._subscribers)
         if self.silent:
             return
@@ -615,10 +687,51 @@ class SimulatedPrinter:
     def _start_print(self, command):
         name = command.get('file') or ''
         answer = self.scenario.get('start', 'accept')
-        if answer == 'ignore' or name not in self.files:
+        if answer == 'ignore':
             return
+        if self.start_answer == 'verify_failed':
+            self.publish_message({'print': {**VERIFY_FAILED,
+                                            'sequence_id': command.get('sequence_id')}})
+            return
+        stored = self._stored_name(command)
+        if stored is None or stored not in self.files:
+            return
+        if self.start_answer == 'accept':
+            self.publish_message({'print': {
+                **{key: command.get(key) for key in ('command', 'param', 'file', 'url',
+                                                      'sequence_id')},
+                'err_code': 0, 'is_from_mqtt': True, 'reason': 'SUCCESS',
+                'result': 'SUCCESS'}})
         self._draw_from(command)
         self._play_print(name)
+
+    def _stored_name(self, command):
+        """The file a start names, as the file port holds it: by its `url` in the scenario's
+        `start_address` form (`ftp:///<name>`, the store's root; `file:///sdcard/<name>`, the
+        card), else by `file` for a start with no `url`. None for a `url` in another form."""
+        url = command.get('url')
+        if url is None:
+            return command.get('file') or ''
+        prefix = START_ADDRESSES[self.start_address]
+        if not isinstance(url, str) or not url.startswith(prefix):
+            return None
+        rest = url[len(prefix):]
+        return f'sdcard/{rest}' if self.start_address == 'sdcard' else rest
+
+    def listing(self, path):
+        """The file port's listing of a folder (`LIST <path>`): (name, size) of each file
+        held directly in it, by its name in that folder."""
+        folder = str(path or '').strip().strip('/')
+        prefix = folder + '/' if folder else ''
+        with self._lock:
+            files = sorted(self.files.items())
+        return [(name[len(prefix):], len(content)) for name, content in files
+                if name.startswith(prefix) and '/' not in name[len(prefix):]]
+
+    def store_refused(self, name):
+        """Whether a STOR of `name` is refused: a file for the card on a printer with no
+        card (believed)."""
+        return self.card == 'none' and str(name).startswith('sdcard/')
 
     def _draw_from(self, command):
         """Load the source a start names, as `start_from_slot` says: `use_ams` false, the
@@ -790,9 +903,19 @@ class SimulatedPrinter:
             with self._lock:
                 self.pushalls += 1
                 status = dict(self.status)
+                if self.reports == 'changes':
+                    # Marked whole (`msg` 0), as a printer of changes marks its answer.
+                    status.update(command='push_status', msg=0)
             self._note()
             if self.answer_pushall:
                 self.publish_message({'print': status})       # whole, whatever `reports`
+        info = document.get('info')
+        if (isinstance(info, dict) and info.get('command') == 'get_version'
+                and self.model_answer):
+            self.publish_message({'info': {
+                'command': 'get_version', 'sequence_id': str(info.get('sequence_id', '0')),
+                'module': [{'name': 'ota', 'product_name': self.model_answer,
+                            'sw_ver': '01.00.00.00'}]}})
         command = document.get('print')
         if not isinstance(command, dict):
             return
@@ -849,7 +972,7 @@ class SimulatedPrinter:
                 if data_listener is None:
                     reply('425 Use PASV first.')
                     continue
-                if verb == 'STOR' and upload.get('refuse'):
+                if verb == 'STOR' and (upload.get('refuse') or self.store_refused(argument)):
                     reply('550 Could not create file.')
                     continue
                 reply('150 Opening data connection.')
@@ -858,10 +981,8 @@ class SimulatedPrinter:
                 data_listener = None
                 data = self._tls.wrap_socket(data_raw, server_side=True)
                 if verb == 'LIST':
-                    with self._lock:
-                        files = sorted(self.files.items())
-                    for name, content in files:
-                        data.sendall(f'-rw-rw-rw- 1 root root {len(content)} Nov 19 18:00 '
+                    for name, size in self.listing(argument):
+                        data.sendall(f'-rw-rw-rw- 1 root root {size} Nov 19 18:00 '
                                      f'{name}\r\n'.encode())
                     # ftplib ends a listing with a TLS shutdown of its own and waits for
                     # ours, so the listing is closed the same way.
