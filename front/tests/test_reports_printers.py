@@ -1,7 +1,7 @@
 """The page's lines of several printers and the wider catalog (contracts/wizard-front-server.md,
-"To be built: several printers and other Bambu Lab models", the page's lines): `printer_chosen`,
+"Several printers and other Bambu Lab models", the page's lines): `printer_chosen`,
 `printer_case_shown`'s `printer`, `catalog_lost_shown` and `printer_type_none`, read from the
-examples to be built."""
+page's examples."""
 
 import json
 from pathlib import Path
@@ -11,8 +11,7 @@ import pytest
 from front_helpers import DEV_GROUP, Lines, front, sign_in
 from penguin_front import reports
 
-EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "to-be-built" / \
-    "wizard-front"
+EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "wizard-front"
 
 
 def _example(name):

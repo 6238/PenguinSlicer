@@ -106,7 +106,7 @@ test('printer_case_shown once a case: once a page load for each case shown, with
     { page: 'c1e0aa', what: 'printer_case_shown', step: 'send', browser: 'Chrome', browser_version: '131.0', software_3d: true, printer_case: 'no_answer' },
     { page: 'c1e0aa', what: 'printer_case_shown', step: 'send', browser: 'Chrome', browser_version: '131.0', software_3d: true, printer_case: 'access_code_rejected' },
   ]);
-  // the contract's example has the same fields (copied from its "To be built" examples)
+  // the contract's example has the same fields (copied from its examples)
   assert.deepEqual(Object.keys(bodies[0]).sort(), Object.keys(unreachableFixture('report-failure-printer-case.json')).sort());
   await assert.rejects(reports.failure('printer_case_shown', { printer_case: 'offline' }));
 });
@@ -171,7 +171,7 @@ for (const [what, step] of [['refused by a front server of before it', steps.rep
 // The page's lines of several printers (contracts/wizard-front-server.md, "The page's lines"):
 // each example's own fields, taken from the example and sent as they are.
 const PAGE_LINES = ['printer-chosen', 'catalog-lost-shown', 'printer-type-none']
-  .map((name) => example(`to-be-built/wizard-front/report-failure-${name}.json`));
+  .map((name) => example(`wizard-front/report-failure-${name}.json`));
 const HEAD = ['page', 'what', 'step', 'browser', 'browser_version', 'software_3d'];
 const fieldsOf = (line) => Object.fromEntries(Object.entries(line).filter(([k]) => !HEAD.includes(k)));
 

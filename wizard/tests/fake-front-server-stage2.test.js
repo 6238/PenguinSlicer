@@ -1,6 +1,6 @@
 // The fake front server's answers of stage 2 of the plan before other Onshape groups (the
-// contract's "To be built: several printers and other Bambu Lab models"): the printers list,
-// the six writes and the fetch of a printer's three values, each from the examples to be built;
+// contract's "Several printers and other Bambu Lab models"): the printers list, the six
+// writes and the fetch of a printer's three values, each from the page's examples;
 // the retired pairing routes when a test asks for them; and the same fake as a front server of
 // before, which knows none of them (GET /api/printers 404).
 import { test } from 'node:test';
@@ -35,7 +35,7 @@ for (const [method, path, status, file] of DEFAULTS) {
     const answer = await ask(new FakeFrontServer(), method, path);
     assert.deepEqual([answer.status, answer.version, answer.cache], [status, VERSION, 'no-store']);
     assert.deepEqual(answer.body, printersExample(file));
-    assert.deepEqual(printersExample(file), example(`to-be-built/wizard-front/${file}`));
+    assert.deepEqual(printersExample(file), example(`wizard-front/${file}`));
   });
 }
 

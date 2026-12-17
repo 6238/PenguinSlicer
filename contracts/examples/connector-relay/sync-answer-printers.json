@@ -37,7 +37,7 @@
   "forget": ["p9b2e5d1c07a4f368"],
   "assign": {"printer": "p2179899153f1b1a3"},
   "connector_name": "Shop",
-  "model_marks": {"093": "H2S", "01S": "P1S"},
+  "model_marks": {"093": "H2S", "01P": "P1S"},
   "values_asked": [{"ask": "v6e2a0c4d8b1f9357", "printer": "p8e04c6a1d93b257f"}],
   "holds": true,
   "stopping": false,

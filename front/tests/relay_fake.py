@@ -286,11 +286,9 @@ def events_first():
 _AS_BUILT = example_answers()
 
 # The calls of several printers (contracts/relay-caller.md and contracts/wizard-front-server.md,
-# "To be built: several printers and other Bambu Lab models"), answered from the examples to be
-# built (contracts/examples/to-be-built/wizard-front/) until 2D moves them: each call's request
-# and every example the contract gives as its answer, with its status. The first success of
-# each call is its default.
-TO_BE_BUILT = EXAMPLES.parent / "to-be-built" / "wizard-front"
+# "Several printers and other Bambu Lab models"), answered from the page's examples: each
+# call's request and every example the contract gives as its answer, with its status. The
+# first success of each call is its default.
 STAGE_2_REQUESTS = {
     "printers": {("GET", "/api/printers")},
     "pair_connector": {("POST", "/api/printer/connectors")},
@@ -343,7 +341,7 @@ STAGE_2_ANSWERS = {
 #: {(call, file): (status, headers, folder)}: every answer a test may script.
 _ANSWERS = {**{key: (status, headers, EXAMPLES)
                for key, (status, headers) in _AS_BUILT.items()},
-            **{key: (status, {}, TO_BE_BUILT) for key, status in STAGE_2_ANSWERS.items()}}
+            **{key: (status, {}, EXAMPLES) for key, status in STAGE_2_ANSWERS.items()}}
 
 
 def _default(call):
@@ -422,7 +420,7 @@ class Relay:
     # Scripting.
 
     def answer(self, call, file):
-        assert (EXAMPLES / file).is_file() or (TO_BE_BUILT / file).is_file(), \
+        assert (EXAMPLES / file).is_file(), \
             f"{file} is not an example"
         if (call, file) not in _ANSWERS:
             raise AssertionError(f"{file} is not an answer of {call} in the contract's "
@@ -481,8 +479,8 @@ class Relay:
             arguments["printer"] = printer      # several printers: the printer the send names
         return self._answer("send", arguments)
 
-    # The calls of several printers (contracts/relay-caller.md, "To be built: several
-    # printers and other Bambu Lab models").
+    # The calls of several printers (contracts/relay-caller.md, "Several printers and other
+    # Bambu Lab models").
 
     def printers(self, asker, plate=None):
         return self._answer("printers", {"asker": asker, "plate": plate})

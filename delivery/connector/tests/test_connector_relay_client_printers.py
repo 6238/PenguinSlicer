@@ -1,7 +1,8 @@
-"""The relay client's shapes of several printers (contracts/connector-relay.md, To be built):
-the pair offer and its answer, the sync's answer read whole, the `403` of a removed pairing
-told from a bare one, and the answer for a printer's three values. `requests` is replaced by
-the fake session of test_connector_relay_client.py; no network is touched."""
+"""The relay client's shapes of several printers (contracts/connector-relay.md, "Several
+printers and other Bambu Lab models"): the pair offer and its answer, the sync's answer read
+whole, the `403` of a removed pairing told from a bare one, and the answer for a printer's
+three values. `requests` is replaced by the fake session of test_connector_relay_client.py; no
+network is touched."""
 import json
 import os
 
@@ -13,7 +14,7 @@ from penguin_delivery_connector.relay_client import (
 from test_connector_relay_client import FakeResponse, FakeSession
 
 EXAMPLES = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'contracts', 'examples',
-                        'to-be-built', 'connector-relay')
+                        'connector-relay')
 P1, P2 = 'p2179899153f1b1a3', 'p8e04c6a1d93b257f'
 
 

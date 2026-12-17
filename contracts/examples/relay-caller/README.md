@@ -7,7 +7,11 @@ whose examples are the printer's files in [wizard-front/](../wizard-front/README
 
 | File | What it is |
 |---|---|
-| [paired-printer-record.json](paired-printer-record.json) | A paired-printer record, the token collected and the connector online |
+| [connector-record.json](connector-record.json) | A printer connector record, paired, its token collected |
+| [printer-record.json](printer-record.json) | A printer record, `added`, with a history entry due (`history_due`) |
+| [printer-record-ended.json](printer-record-ended.json) | A printer record `ended` by a removal, its other fields cleared |
+| [log-line-printer-messages-day.json](log-line-printer-messages-day.json) | The relay's line `printer_messages_day` for one printer |
+| [paired-printer-record.json](paired-printer-record.json) | A paired-printer record of before several printers, which the relay reads only to upgrade it: the token collected and the connector online |
 | [paired-printer-print-stop.json](paired-printer-print-stop.json) | A paired-printer record holding a print stop, sent to the printer by the connector |
 | [delivery-record.json](delivery-record.json) | A delivery job's record while its print goes on, the start allowed and sent |
 | [delivery-record-printing.json](delivery-record-printing.json) | A delivery job's record while printing, with the stages seen and the marks of this print's figures (`printer_stages_seen`, `figures_first`, `figures_given`), its first figures the ones a previous print left |

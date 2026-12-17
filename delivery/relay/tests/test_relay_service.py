@@ -164,7 +164,7 @@ def test_a_typed_code_a_connector_offers_writes_the_connector_record(bench):
     answer = pair(bench, ALEX, 'b6mq dn77')
     assert answer == Answer(201, {'connector': CONNECTOR}, {})
     record = bench.connector_record()
-    shown = example('to-be-built/relay-caller/connector-record.json')
+    shown = example('relay-caller/connector-record.json')
     same_shape({key: record[key] for key in shown if record[key] is not None},
                {key: shown[key] for key in shown if record[key] is not None})
     assert set(shown) <= set(record)

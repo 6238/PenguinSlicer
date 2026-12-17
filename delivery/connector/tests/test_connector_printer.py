@@ -141,8 +141,9 @@ class TestStateMapping(unittest.TestCase):
         self.assertEqual(pr.map_status({})['state'], pr.UNREACHABLE)
         self.assertEqual(pr.map_status(None)['state'], pr.UNREACHABLE)
 
-    #: The keys of the contract's sync body of PR-9 (to-be-built/sync-body-report.json) that
-    #: the snapshot carries; `report_age_s` is PrinterLink.snapshot's.
+    #: The keys of the printer's snapshot as the connector reads it, before the run loop makes
+    #: it a printer's entry of the sync body (contracts/connector-relay.md, the sync, and
+    #: sync-body-printers.json); `report_age_s` is PrinterLink.snapshot's.
     SNAPSHOT_KEYS = {'state', 'file', 'job_name', 'stage_code', 'percent', 'remaining_min',
                      'layer', 'layers', 'printer', 'unrecognised', 'whole', 'printer_report',
                      'printer_report_cut'}

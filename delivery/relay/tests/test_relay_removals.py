@@ -106,7 +106,7 @@ def test_a_print_stop_not_yet_taken_ends_after_the_removal(bench):
     assert shown['error']['message'] == \
         'Sam Rivera removed Shop H2S before the stop reached it.'
     assert shown['error']['remedy'] == "Stop the print on the printer's screen."
-    shown_there = example('to-be-built/wizard-front/printer-print-stop-after-removal.json')
+    shown_there = example('wizard-front/printer-print-stop-after-removal.json')
     same_shape(shown, shown_there['progress']['print_stop'], 'print_stop')
     assert shown['error']['detail'].startswith(f"print stop {stop['id']} of delivery job {job} "
                                                'was not taken by connector ')

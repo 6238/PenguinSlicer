@@ -61,12 +61,11 @@ def contract_calls():
     return calls
 
 
-def contract_calls_to_be_built():
-    """{call: argument names} from the calls table of the contract's "To be built: several
-    printers and other Bambu Lab models", for each call whose arguments it lists whole: the
-    stand-in offers those arguments already, so that 2F builds against them."""
-    text = section(CONTRACT.read_text(), "To be built: several printers and other Bambu Lab "
-                                         "models")
+def contract_calls_of_several_printers():
+    """{call: argument names} from the calls table of the contract's "Several printers and
+    other Bambu Lab models", for each call whose arguments it lists whole: those arguments
+    stand over the ones the table of the page's calls lists for the same call."""
+    text = section(CONTRACT.read_text(), "Several printers and other Bambu Lab models")
     calls = {}
     for line in text.splitlines():
         match = re.match(r"^\| `(\w+)\(([^)]*)\)` \|", line)
@@ -115,12 +114,12 @@ def test_the_stand_in_offers_every_name_the_contract_imports():
 
 def test_every_call_of_the_contract_is_offered_with_its_arguments():
     stand_in = relay()
-    to_be_built = contract_calls_to_be_built()
+    several = contract_calls_of_several_printers()
     for name, (arguments, _requests, _statuses) in contract_calls().items():
         offered = list(inspect.signature(getattr(stand_in, name)).parameters)
-        assert offered == to_be_built.get(name, arguments), name
-    # the calls of several printers, offered before the relay has them
-    for name, arguments in to_be_built.items():
+        assert offered == several.get(name, arguments), name
+    # the calls of several printers
+    for name, arguments in several.items():
         offered = list(inspect.signature(getattr(stand_in, name)).parameters)
         assert offered == arguments, name
     for name in contract_own_calls():
@@ -216,8 +215,13 @@ def test_the_answers_mapped_are_the_printer_files_a_relay_call_answers():
               "printer-connection-change-request.json",
               "printer-connection-change-again-request.json"}
     assert (own | bodies).isdisjoint(files)
+    # The examples of several printers, the README's rows of stage 2, are answered from the
+    # stand-in's own table of them (relay_fake.STAGE_2_ANSWERS), never from these rows.
+    several = set(re.findall(r"^\| \[([\w.-]+)\]\([^)]+\) \| .+ \| stage 2 \|$",
+                             (EXAMPLES / "README.md").read_text(), re.M))
+    assert several.isdisjoint(files)
     printer_files = {p.name for p in EXAMPLES.glob("printer-*.json")}
-    assert printer_files - files == own | bodies
+    assert printer_files - files - several == own | bodies
 
 
 def test_each_call_answers_its_example_by_default_as_an_answer_of_the_contract():

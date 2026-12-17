@@ -1,5 +1,5 @@
-"""The printer routes of several printers (contracts/wizard-front-server.md, "To be built:
-several printers and other Bambu Lab models"; contracts/relay-caller.md, "The calls for a
+"""The printer routes of several printers (contracts/wizard-front-server.md, "Several printers
+and other Bambu Lab models"; contracts/relay-caller.md, "The calls for a
 page's requests"), against the stand-in relay: `GET /api/printers` (with `slice`), the six
 writes and the fetch of a printer's three values, each reaching its call with the asker and
 answering the relay's answer unchanged; every body of another shape, field not listed or id
@@ -16,7 +16,7 @@ from printer_helpers import (ASKER, app, bucket, calls, client, log, open_,  # n
 from sliced_helpers import JOB, write_stored
 from test_plate_needs import PLATE
 
-TO_BE_BUILT = relay_fake.TO_BE_BUILT
+EXAMPLES = relay_fake.EXAMPLES
 CONNECTOR = "d3f8a61c09b27e450"
 PRINTER = "p2179899153f1b1a3"
 ADDITION = "c4b8e1d0a93f2c756"
@@ -28,7 +28,7 @@ VALUES = {"serial": "0938TESTSERIAL01", "address": "192.0.2.141", "access_code":
 
 
 def example(name):
-    return json.loads((TO_BE_BUILT / name).read_text())
+    return json.loads((EXAMPLES / name).read_text())
 
 
 #: Each route: its call, method, path, body (None: no body) and what the call is given beside
@@ -89,13 +89,13 @@ def test_with_a_relay_of_several_printers_their_routes_are_offered_beside_the_bu
 
 
 def _contract_paths():
-    """The method and path of each row of the contract's table of the requests to be built
-    that is a route of several printers (the send, the kept status and the retired pairing
-    apart, which are built before)."""
+    """The method and path of each row of the contract's table of the requests of several
+    printers that is a route of several printers (the send, the kept status and the retired
+    pairing apart, which are built before)."""
     import re
 
-    text = (TO_BE_BUILT.parents[2] / "wizard-front-server.md").read_text()
-    table = text.split("### The requests to be built", 1)[1].split("\n### ", 1)[0]
+    text = (EXAMPLES.parents[1] / "wizard-front-server.md").read_text()
+    table = text.split("### The requests of several printers", 1)[1].split("\n### ", 1)[0]
     rows = re.findall(r"^\| `([A-Z]+)` \| `/api([^`?]+)[^`]*`[^|]*\|", table, re.M)
     return {(method, path) for method, path in rows
             if path not in ("/printer/deliveries", "/printer", "/printer/pairing")}

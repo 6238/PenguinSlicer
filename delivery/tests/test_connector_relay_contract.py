@@ -27,10 +27,6 @@ from together.transport import InProcessSession
 CONTRACTS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
                                           '..', 'contracts'))
 EXAMPLES = os.path.join(CONTRACTS, 'examples', 'connector-relay')
-#: The examples of the shapes of several printers, still under "To be built" in the contract
-#: until the stage's documents unit moves them (the wire is theirs since the relay and the
-#: connector of several printers were merged).
-PRINTERS_EXAMPLES = os.path.join(CONTRACTS, 'examples', 'to-be-built', 'connector-relay')
 #: The keys of a sync body that only some syncs carry: `hold` on an idle connector's held
 #: sync; `boot` and `os` from a connector with telemetry (the shop's has none).
 SOMETIMES = {'hold', 'boot', 'os'}
@@ -38,24 +34,14 @@ SOMETIMES = {'hold', 'boot', 'os'}
 #: `print_stop` (`watching`, `print_stops_sent`, `print_stop_answers`) and `remove_files`
 #: (`removed`).
 AFTER_ABILITIES = {'watching', 'print_stops_sent', 'print_stop_answers', 'removed'}
-#: The keys of `sync-body-printers.json`'s entry that a connector passing on the printer's
-#: report does not send: the relay reads them from `printer_report` (as built, the example of
-#: before, `sync-body-report.json`, holds none of them). The example is the one to correct
-#: (an ask of unit 2J1's record for the stage's documents unit).
-NOT_SENT_BESIDE_REPORT = {'stage', 'stage_label', 'error', 'waiting_for', 'waiting_label',
-                          'at_the_printer'}
 #: The keys of a sync answer left out when there is nothing to give (contracts/connector-
-#: relay.md, To be built), and `token`, given only with a renewed one.
+#: relay.md, "Several printers and other Bambu Lab models"), and `token`, given only with a
+#: renewed one.
 LEFT_OUT_WHEN_EMPTY = {'print_stops', 'remove', 'values_asked', 'assign', 'token'}
 
 
 def example(name):
     with open(os.path.join(EXAMPLES, name), encoding='utf-8') as handle:
-        return json.load(handle)
-
-
-def printers_example(name):
-    with open(os.path.join(PRINTERS_EXAMPLES, name), encoding='utf-8') as handle:
         return json.load(handle)
 
 
@@ -109,7 +95,7 @@ def bodies(exchanges, route):
 def test_the_sync_body_the_connector_sends_has_the_examples_keys(exchanges):
     """The body of a connector of this version (`sync-body-printers.json`): the connector's
     keys, and one entry for each printer it holds, of the example's keys."""
-    expected = printers_example('sync-body-printers.json')
+    expected = example('sync-body-printers.json')
     shown = expected['printers'][0]
     syncs = [dict(e['body']) for e in bodies(exchanges, '/sync')]
     assert syncs
@@ -126,9 +112,8 @@ def test_the_sync_body_the_connector_sends_has_the_examples_keys(exchanges):
             assert ('watching' in entry) == ('print_stops_sent' in entry) == \
                 ('removed' in entry)
             assert set(entry) - AFTER_ABILITIES == \
-                set(shown) - AFTER_ABILITIES - NOT_SENT_BESIDE_REPORT, json.dumps(entry)[:3000]
-            skipped = AFTER_ABILITIES | NOT_SENT_BESIDE_REPORT | {'printer_report',
-                                                                  'job_progress'}
+                set(shown) - AFTER_ABILITIES, json.dumps(entry)[:3000]
+            skipped = AFTER_ABILITIES | {'printer_report', 'job_progress'}
             same_shape({k: v for k, v in entry.items() if k not in skipped},
                        {k: v for k, v in shown.items() if k not in skipped},
                        'sync body printer')
@@ -159,7 +144,7 @@ def test_a_whole_sync_answer_has_the_examples_keys_and_shapes():
     # The connector still checks the addition removed, so the relay tells it to forget it.
     body = dict(bench.body(), checking=[removed])
     answer = bench.sync_body(body).get_json()              # the answer as sent, unread
-    expected = printers_example('sync-answer-printers.json')
+    expected = example('sync-answer-printers.json')
     assert set(answer) == set(expected) - LEFT_OUT_WHEN_EMPTY, sorted(answer)
     assert [j['id'] for j in answer['jobs']] == [job]
     same_items([{k: v for k, v in j.items() if k not in WHEN_KNOWN} for j in answer['jobs']],
@@ -187,7 +172,7 @@ WHEN_KNOWN = {'start_granted_age_s', 'previous_start'}
 
 
 def test_the_sync_answer_with_a_job_is_the_one_the_connector_was_handed(exchanges):
-    expected = printers_example('sync-answer-printers.json')
+    expected = example('sync-answer-printers.json')
     answers = [e['answer'] for e in bodies(exchanges, '/sync')]
     for answer in answers:
         assert set(answer) <= set(expected), sorted(answer)
@@ -336,14 +321,14 @@ def test_the_offer_has_the_examples_shape(exchanges):
     none here, and the answer that gives the token (`pair-answer.json`)."""
     offers = [e for e in exchanges if e['path'] == '/printer/connector/pair']
     assert offers
-    shown = printers_example('offer-pairing.json')
+    shown = example('offer-pairing.json')
     for offer in offers:
         assert set(offer['body']) == set(shown)
         same_shape({k: v for k, v in offer['body'].items() if k != 'pairing'},
                    {k: v for k, v in shown.items() if k != 'pairing'}, 'offer')
         assert offer['body']['pairing'] is None          # a connector never paired before
     assert offers[-1]['status'] == 200
-    same_shape(offers[-1]['answer'], printers_example('pair-answer.json'), 'pair answer')
+    same_shape(offers[-1]['answer'], example('pair-answer.json'), 'pair answer')
     assert (offers[-1]['answer']['kept'], offers[-1]['answer']['earlier_removed']) == (
         [], False)
     assert all(o['answer'] == {'error': 'not paired'} for o in offers[:-1])
@@ -387,7 +372,7 @@ def test_a_connection_changes_sync_body_and_answer_have_the_examples_keys(tmp_pa
     shop.session.post = recording
     assert shop.change({'access_code': 'NEWCODE9'}).status == 202
     shop.ticks()
-    expected = printers_example('sync-body-printers.json')
+    expected = example('sync-body-printers.json')
     for body, _answer in sent:
         assert {'boot', 'os', 'connection_changes', 'printers'} <= set(body), sorted(body)
         assert re.fullmatch(r'[0-9a-f]{8}', body['boot']) and isinstance(body['os'], str)
@@ -430,15 +415,9 @@ def generic(path):
     return re.sub(r'<[^>]+>', '<>', path)
 
 
-#: A route a "To be built" section names in bold (the connector's answer for a printer's
-#: three values, landed by unit 2A of the build before other Onshape groups ahead of its use).
-TO_BE_BUILT_ROUTE = re.compile(r'\*\*`(GET|POST) (/printer/\S+)`\*\*')
-
-
 def test_every_route_the_contract_lists_is_served_and_no_other():
     text = contract_text()
     listed = {(method, generic(path)) for method, path in ROUTE_HEADING.findall(text)}
-    listed |= {(method, generic(path)) for method, path in TO_BE_BUILT_ROUTE.findall(text)}
     app = Bench().relay.connector_app
     served = {(method, generic(rule.rule)) for rule in app.url_map.iter_rules()
               if rule.endpoint != 'static'

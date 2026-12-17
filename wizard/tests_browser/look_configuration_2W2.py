@@ -5,8 +5,8 @@ two tasks. The printers list is the contract's example, put in the page's state 
 would put it (unit 2W4 fills that list)."""
 from tests_browser.fake_front_server import example
 
-LIST = example("to-be-built/wizard-front/printers.json")
-VALUES = example("to-be-built/wizard-front/printer-values.json")
+LIST = example("wizard-front/printers.json")
+VALUES = example("wizard-front/printer-values.json")
 
 
 def printers(w, width):

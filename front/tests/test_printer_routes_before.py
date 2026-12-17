@@ -14,7 +14,7 @@ from printer_helpers import (ASKER, app, bucket, calls, client, example, log,  #
                              open_, relay)
 from sliced_helpers import JOB, write_stored
 
-RETIRED = json.loads((relay_fake.TO_BE_BUILT / "printer-pairing-retired.json").read_text())
+RETIRED = json.loads((relay_fake.EXAMPLES / "printer-pairing-retired.json").read_text())
 
 
 def test_the_printers_status_of_before_answers_the_relays_first_supported_printer(

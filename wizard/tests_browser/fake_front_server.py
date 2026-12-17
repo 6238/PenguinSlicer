@@ -33,10 +33,10 @@ ignored, the catalog's routes 404 front.no_such_request, and every answer's
 `X-PenguinSlicer-Version` BEFORE_VERSION unless `version` is given (the page's own HTML keeps the
 version it was made with).
 
-Stage 2 of that plan (the contract's "To be built: several printers and other Bambu Lab models"),
+Stage 2 of that plan (the contract's "Several printers and other Bambu Lab models"),
 with `printer=True`, as the Node fake answers it: `GET /api/printers` the list example (with
 `slice`, the one for a plate), each of the six writes and the fetch of a printer's three values
-its success, from contracts/examples/to-be-built/wizard-front/; `refuse_printers(method, path,
+its success, from contracts/examples/wizard-front/; `refuse_printers(method, path,
 file)` refuses the next such request with a refusal example at the contract's status. A front
 server of before (`before=True`), or of stage 1 (`printers_before=True`), answers every one of them
 404 front.no_such_request. A front server of now has retired the pairing routes (404
@@ -317,8 +317,8 @@ def stage1_answer(method, path, configuration_unusable=False, body=b"", group=No
 
 
 def printers_example(name):
-    """One example of stage 2's page requests (contracts/examples/to-be-built/wizard-front/)."""
-    return example(f"to-be-built/wizard-front/{name}")
+    """One example of stage 2's page requests (contracts/examples/wizard-front/)."""
+    return example(f"wizard-front/{name}")
 
 
 # The status of each refusal example of stage 2, as the contract gives it: the Node fake's
