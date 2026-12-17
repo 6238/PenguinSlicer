@@ -42,10 +42,13 @@ The yellow bar above the panel is the mockup's, not PenguinSlicer's.
   - **One printer**: one printer connector, "Shop", with one printer, the H2S "Shop H2S",
     which keeps three nozzles (0.6 mm High Flow; 0.6 mm standard named TPU; 0.6 mm standard
     named PA6-CF only). The Onshape group has three filaments, PETG, TPU and PA6-CF, with two
-    or three profiles each, spread across those nozzles.
+    or three profiles each, spread across those nozzles. PETG and PA6-CF each have a profile
+    named Structural.
   - **Several printers**: two printer connectors, "Shop" and "Alex's house", with five
-    supported printers and one not supported (an H2D), on the built-in default's filaments
-    with the Onshape group's own profiles.
+    supported printers and one not supported (an H2D), on five filaments: the built-in
+    default's PETG, PLA and G-Flex PETG, with the Onshape group's own profiles, and the
+    Onshape group's Black PPA and PA6-CF. PETG and PA6-CF each have a profile named
+    Structural.
 - **Width**: 320, 480 or 640 px inside a stand-in Onshape tab, or 800 px in a browser tab.
 - **Printers' states** sets every printer's state at once, among them each of the
   printer-status icon's four rules for several printers. It lists only the states of the
@@ -92,7 +95,7 @@ setup" opens in whichever setup is chosen.
 ### The Settings and Layout steps
 
 - The grey line under the Profile menu naming the nozzle the profile is for, and the kept
-  nozzle it names (`settings-nozzle`, One printer): choose PA6-CF, profile Strong. Every
+  nozzle it names (`settings-nozzle`, One printer): choose PA6-CF, profile Structural. Every
   profile shows this line.
 - The line of a profile set for one nozzle flow only (`settings-flow`, Several printers):
   choose Alex's X1C on the Layout step, then the profile Warm on the Settings step.
@@ -145,62 +148,90 @@ into the configuration from it.
 
 ### The configuration area
 
-Opened by the gear, on Printers. It has one level of sections, always in view: Printers,
-Filaments, Profiles, Uploaded files and History, as a wrapping row of buttons below 480 px
-and as a list down the left from 480 px. Its tinted band holds the one way out, **Close
-configuration**, in the same place on every configuration screen, and the line that says
-where you are ("Configuration, 6238 (Popcorn Penguins) › Profiles › Strong of PETG"). An
-opened item (a printer, a printer connector, a filament, a profile, Add a filament) is one
-step below its section, with a return button named for it ("‹ Profiles"); nothing goes
-deeper. There is no first screen that is only a list of sections, and no "Back to
-configuration".
+Built on [the approved design](navigation-concept-a.html) and its six rules. The gear opens
+the area on Printers.
 
-- The area (`area`, any setup), an Onshape group with nothing changed (`area-empty`), a saved
-  configuration that cannot be used (`area-unusable`, any setup), shown at the top of each
-  section.
+- **The band.** One dark blue band directly under the "PenguinSlicer" line, the same on every
+  configuration screen: "Configuration · 6238 (Popcorn Penguins)" and **Close** at its right
+  end. Close only leaves, asking first when a form has changes not saved. From 480 px the band
+  is one row; below 480 px it has a second row, holding the current section's name with ▾
+  (the menu of sections) or, on an item or a task, the way back and the title.
+- **The sections** are one list: Printers; under "Filaments" each filament of the Onshape
+  group and **Add a filament**; under "Other" Uploaded files and History. From 480 px the list
+  stands down the left side; below 480 px it is the menu behind the section's name in the
+  band.
+- **Items and tasks** open one step below their section: a printer, a printer connector and
+  the tasks Add a printer connector, Add a printer and Add a printer type for download below
+  Printers; a profile and the task Add a profile below their filament. Each has a bordered
+  button before its title naming where it goes back to ("‹ Printers", "‹ PETG"): in the
+  band's second row below 480 px, at the head of the right column from 480 px. Each item's
+  title is followed by a line saying what it is and what it belongs to ("Profile of PETG",
+  "Printer on Shop · …", "Printer connector of 6238 (Popcorn Penguins) · Online").
+- **Every item is one form with one foot:** Save and Revert at the left, **Remove this …** at
+  the right; Save is grey until something changed, and "Changes not saved" shows beside it
+  when something has. A filament's own values ("This filament", under its profiles) work the
+  same way. A task has its one button at its foot (Pair, Add printer, Add profile, Add).
+  Remove asks its question in place of the foot.
+- **Leaving a form with changes not saved** (by the back button, by another section, by
+  Close) shows the amber question at the top of the form: "Structural of PETG has changes that
+  are not saved." with Save, Leave without saving and Keep editing.
+
+Each screen, its link name in brackets:
+
+- The area (`area`, any setup), the menu of sections below 480 px (`area-menu`, any setup),
+  an Onshape group with nothing changed (`area-empty`), a saved configuration that cannot be
+  used (`area-unusable`, any setup), shown at the top of each section.
 - Printers: the section (`printers`, any setup), none yet with what a printer connector is
   (`printers-empty`), a printer connector offline (`printers-offline`), printers not supported
-  and a lost printer type for download (`printers-unsupported`). Each printer connector's
-  head and each printer is a row that opens its screen.
-- A printer's screen: what it is, its state, its printer connector and serial number, then
-  **Nozzles kept for** the printer, with the one fitted now as the printer reports it, Add a
-  nozzle and Remove in place, then its actions (`printer`, One or Several printers): the fitted
-  nozzle matching two kept nozzles, named both (`printer-fitted-two`); no nozzle reported yet
-  (`printer-fitted-unknown`); a printer not supported (`printer-unsupported`); adding a
-  nozzle (`nozzle-add`); removing one (`nozzle-remove`). By hand: Printers, then a printer.
-- A printer connector's screen: online or offline, its computer, who paired it, its printers,
-  Rename and Remove (`connector`). By hand: Printers, then the printer connector's name.
-- Pairing a printer connector: the form, a wrong code, paired (`pair`, `pair-wrong`,
-  `pair-done`, any setup).
-- Adding a printer, from the printer connector's card in Printers: the form, the check running
-  then added, a believed model, two nozzles, model not known, access code rejected, printer
-  connector offline, not finished in time (`add`, `add-checking`, `add-believed`, `add-two`,
+  and a lost printer type for download (`printers-unsupported`). Each printer connector and
+  each printer is a row that opens its screen; "Add a printer to Shop", "Add a printer
+  connector" and "Add a printer type for download" open their tasks.
+- A printer (`printer`, One or Several printers): Name, Access code and IP address (each shown
+  without its value, with **Change**; the IP address field never shows a stored value), and
+  **Nozzles kept for this printer**, the one fitted now marked as the printer reports it. The
+  fitted nozzle matching two kept nozzles (`printer-fitted-two`); no nozzle reported yet
+  (`printer-fitted-unknown`); a printer not supported (`printer-unsupported`). By hand:
+  Printers, then a printer.
+- On a printer's form: a nozzle added as a new row (`nozzle-add`), a kept nozzle taken off
+  the list (`nozzle-remove`), a name taken (`rename`), the access code typed in its field
+  (`change-code`), after Save while the printer connector tries the new access code, then its
+  answer (`change-code-saved`; with **Next Add printer** set to "access code rejected" the
+  answer is a refusal), the IP address field open (`change-ip`);
+  removing the printer, free or printing, and Printers after (`remove-printer`,
+  `remove-printing`, `removed-printer`).
+- A printer connector (`connector`): its name, its computer, who paired it, its printers;
+  removing it online and offline, and Printers after (`remove-conn`, `remove-conn-offline`,
+  `removed-conn`). By hand: Printers, then the printer connector's row.
+- Add a printer connector: the task, a wrong code, paired (`pair`, `pair-wrong`, `pair-done`,
+  any setup).
+- Add a printer, from "Add a printer to Shop": the task, the check running then added, a
+  believed model, two nozzles, model not known, access code rejected, printer connector
+  offline, not finished in time (`add`, `add-checking`, `add-believed`, `add-two`,
   `add-unknown`, `add-rejected`, `add-offline`, `add-timeout`). The other outcomes are in Next
   Add printer. A printer added keeps the nozzle it reports.
 - One printer that may be on two printer connectors (`dup`).
-- On a printer's screen: rename with a taken name, change the access code, change the IP
-  address (`rename`, `change-code`, `change-ip`); removing it, free or printing, and Printers
-  after (`remove-printer`, `remove-printing`, `removed-printer`). On a printer connector's
-  screen: removing it online and offline, and Printers after (`remove-conn`,
-  `remove-conn-offline`, `removed-conn`).
-- Printer types for download: add and remove (`download-add`, `download-remove`).
-- Filaments: the list, a filament's screen, removing (`filaments`, `filament`,
-  `filament-remove`).
-- Leaving an unsaved change: by the return button (`filament-leave`), by another section
-  (`filament-leave-section`), by Close configuration (`filament-leave-close`), each asking
-  "Leave without saving your change to PETG?" in a yellow strip at the bottom, with Leave and
-  Cancel. Any setup.
+- Printer types for download: the task Add a printer type for download, and removing one,
+  whose question opens in its own row (`download-add`, `download-remove`).
+- A filament's section (`filament`, any setup): its profiles, each a row with what it is for
+  and its nozzle, **Add a profile**, then "This filament" (Name, Colour, Place in the Filament
+  menu, the catalog filament it comes from). Removing a filament (`filament-remove`).
+- Leaving with changes not saved: a profile by its back button (`leave-back`), PETG for
+  another section (`leave-section`), PETG by Close (`leave-close`). Any setup.
 - Add a filament: the search, typed, All printers, nothing matching (`search`, `search-typed`,
   `search-all`, `search-empty`, any setup). Search and the menus filter as you type; the
   Printer menu names models.
-- Profiles: the list with each profile's nozzle (`profiles`); a profile's screen with its
-  **Nozzle** (size, flow and, where the Onshape group keeps named nozzles of that size and
-  flow, the kept nozzle) and its print settings for each printer type, which follow the
-  nozzle (`profile`); a profile for a kept nozzle (`profile-nozzle`, One printer); one field
-  for each nozzle flow, the temperature ceiling's refusal and the range note, a setting no
-  longer there with Drop this setting, G-Flex PETG's Standard, removing (`profile-flow`,
-  `profile-ceiling`, `profile-lost`, `profile-gflex`, `profile-remove`).
-- Uploaded files (`files`, any setup).
+- A profile (`profile`, any setup): Name, What it is for, its nozzle (Nozzle size, Flow and,
+  where the Onshape group keeps named nozzles of that size and flow, Kept nozzle), What it
+  changes, its filament values for each nozzle flow, and its print settings for each printer
+  type, which follow the nozzle. Two profiles named Structural, under PETG and under PA6-CF
+  (`profile`, `profile-same-name`, One or Several printers); a profile for a kept nozzle
+  (`profile-nozzle`, One printer); one field for each nozzle flow, the temperature ceiling's
+  refusal and the range note, a setting no longer there with Drop this setting, G-Flex PETG's
+  Standard, removing (`profile-flow`, `profile-ceiling`, `profile-lost`, `profile-gflex`,
+  `profile-remove`).
+- Add a profile, from a filament's section (`add-profile`, any setup): Name, What it is for,
+  and the profile of the same filament it starts from.
+- Uploaded files (`files`, any setup): the Units menu and Save, as the first mockup had them.
 - History, Put back's question and its result, no changes yet (`history`,
   `history-putback`, `history-putback-done`, `history-empty`). Adding and removing a kept
   nozzle is a printers' entry, as adding a printer is.
