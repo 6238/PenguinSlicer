@@ -638,3 +638,4 @@ Held until the owner says to act.
   extend the system to do that? (To be answered from the specs' earlier reasons for
   leaving two-nozzle printers out and from Orca's H2D profiles; not part of the fourth
   mockup.)
+  The owner added: the one nozzle used might be the right nozzle rather than the first.
