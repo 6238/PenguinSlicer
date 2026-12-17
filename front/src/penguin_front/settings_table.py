@@ -7,7 +7,10 @@ table under a running front server. The answer passes unchanged and whole: compr
 the slice service compressed it when the browser accepts gzip (the front server then asks
 for gzip), and plain otherwise. It needs a signed-in user and acts for no group. A slice
 service that does not answer is `503` `front.slice_unreachable`; one that answers with its
-own error report has it passed byte for byte with its status.
+own error report has it passed byte for byte with its status. The query's `format` is passed
+on (`?format=2`, the table's format 2, for a page that reads it); without it the slice service
+answers format 1, kept for pages of before. `pass_through` is the one way every pass-through
+to the slice service answers (`catalog_routes`).
 """
 
 import re
@@ -64,11 +67,27 @@ def _weight(parameters):
 
 
 def settings_table():
+    """The table in the format the page asks for: `format` passed on as the page sent it
+    (format 2 for a page that reads it; none, or 1, for a page of before), the slice service
+    answering format 1 for none or 1, format 2 for 2, and refusing any other."""
     signed_in()
+    wanted = request.args.get("format")
+    return pass_through("GET", PATH, params=None if wanted is None else {"format": wanted})
+
+
+def pass_through(method, path, *, params=None, content=None, headers=None):
+    """Ask the slice service `method path` (a request safe to make twice) for the page and
+    answer what it answered: a `200` whole and unchanged, compressed as the slice service
+    compressed it when the browser accepts gzip (the slice service is then asked for gzip),
+    plain otherwise; a refusal of its own passed byte for byte with its status; no answer
+    `503 front.slice_unreachable`. Every pass-through of the front server's to the slice
+    service is answered so (contracts/wizard-front-server.md, "The requests to be built")."""
     gzip_ok = accepts_gzip(request.headers.get("Accept-Encoding", ""))
     try:
-        raw = context()["slice"].get_raw(PATH, again=True, headers={
-            "Accept-Encoding": "gzip" if gzip_ok else "identity"})
+        raw = context()["slice"].send(method, path, again=True, params=params,
+                                      content=content, headers={
+                                          **(headers or {}),
+                                          "Accept-Encoding": "gzip" if gzip_ok else "identity"})
     except SliceUnreachable as exc:
         raise FrontError("front.slice_unreachable", str(exc)) from None
     encoding = raw.headers.get("Content-Encoding")
@@ -79,4 +98,4 @@ def settings_table():
             response.headers["Content-Encoding"] = encoding
         response.headers["Vary"] = "Accept-Encoding"
         return response
-    raise refusal(raw, f"GET {PATH}")
+    raise refusal(raw, f"{method} {path}")
