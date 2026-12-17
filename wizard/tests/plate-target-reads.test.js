@@ -53,6 +53,23 @@ test('another printer type and nozzle reads the entries for it and works the con
   assert.deepEqual(state.printer.printable_area[2], [256, 256]);
 });
 
+test('while the entries for a new printer type are read, the configuration is said to be for the one before, and workedOut waits for them', async () => {
+  const page = await openPage();
+  assert.deepEqual(page.store.get().configurationFor, H2S_06);
+  page.server.script('POST', '/api/catalog/entries', steps.hold());
+  page.store.set({ plate: { target: X1C, nozzle: STD4 } });
+  await settle();
+  assert.deepEqual(page.store.get().configurationFor, H2S_06);
+  let done = false;
+  page.opened.workedOut().then(() => { done = true; });
+  await settle();
+  assert.equal(done, false);
+  page.server.made('POST', '/api/catalog/entries').at(-1).held.release();
+  await settle();
+  assert.equal(done, true);
+  assert.deepEqual(page.store.get().configurationFor, { printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' });
+});
+
 test('a printer type and nozzle whose row of layers the held entries carry is worked out without another read', async () => {
   const server = new FakeFrontServer();
   const both = catalogEntriesFor({ printers: [H2S_06], filaments: ['Generic PETG', 'Generic PLA'] });

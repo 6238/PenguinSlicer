@@ -215,7 +215,7 @@ export async function openWizard({
       }
     }
     store.set({
-      configuration, configName: heldBody.name, catalogEntries: entries, ...tablePatch(),
+      configuration, configName: heldBody.name, catalogEntries: entries, ...tablePatch(), configurationFor: target,
       plate: { filament: choice.filament, filamentFull: choice.filament, profile: choice.profile, filamentId: choice.filamentId, profileId: choice.profileId },
     });
     if (choice.gone) {
@@ -324,5 +324,16 @@ export async function openWizard({
   // the plate's own printer type and nozzle, known once the table is read, worked out before the
   // stored instances are taken up on that plate
   await retargeting;
-  return { opened: true, selfReload };
+  // workedOut() resolves once every change of the printer type and nozzle asked so far is worked
+  // out (or could not be): the Preview step waits for it before it reads the plate (main.js), so a
+  // plate is never sliced with the configuration of the printer type before
+  async function workedOut() {
+    let seen;
+    do {
+      seen = retargeting;
+      await seen.catch(() => {});
+      await reading;
+    } while (seen !== retargeting);
+  }
+  return { opened: true, selfReload, workedOut };
 }

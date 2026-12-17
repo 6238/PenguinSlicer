@@ -11,6 +11,8 @@
 //   configuration the configuration document from /api/configuration, or null
 //   configSource  its `source`, 'group' or 'default', or null
 //   configName    the configuration's `name`, shown after "Config: ", or null
+//   configurationFor the printer type and nozzle ({printer, nozzle_flow}) the configuration is
+//                 worked out for (opening.js), which slicing.js holds against `plate.sliceFor`
 //   settingsTable the table of settings from /api/settings-table, or null
 //   printer       the table's catalog entry of the configuration's printer (its printable area
 //                 and height), or null
@@ -65,6 +67,7 @@ export function createStore() {
     configuration: null,
     configSource: null,
     configName: null,
+    configurationFor: null,
     settingsTable: null,
     printer: null,
     plate: { parts: 0, instances: 0, arriving: 0, arrivingInstances: 0, filament: null, filamentFull: null, profile: null, changes: [] },

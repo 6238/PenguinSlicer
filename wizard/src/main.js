@@ -279,7 +279,9 @@ let printing = null;
 const slicing = createSlicing({
   api, clock: realClock, storage, store, settings, layout, panel, newId: () => randomId(),
   report: (what, fields) => reports.failure(what, fields),
-  ready: () => opened.then(() => parts.idle()).then(() => layout.catchUp()).then(() => layout.idle()),
+  // (and once the configuration is worked out for the plate's printer type and nozzle)
+  ready: () => opened.then(() => parts.idle()).then(() => layout.catchUp()).then(() => layout.idle())
+    .then(() => opened).then((outcome) => (outcome.workedOut ? outcome.workedOut() : null)),
   back: () => opened.then((outcome) => (outcome.opened ? { quiet: Boolean(outcome.selfReload) || signIn.cameBack() } : null)),
   printer: { find: (slice) => printing.find(slice), resume: (found, how) => printing.resume(found, how) },
 });
