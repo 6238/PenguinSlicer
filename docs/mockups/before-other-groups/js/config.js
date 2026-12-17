@@ -3,9 +3,11 @@
 
    1. One dark band says where the user is: "Configuration · 6238 (Popcorn Penguins)", Close at
       its right end. Close only leaves, asking first when a form has changes not saved.
-   2. The sections are one list: Printers; under "Filaments" each filament and Add a filament;
-      under "Other" Uploaded files and History. From 480 px it stands down the left; below
-      480 px it is the menu behind the current section's name in the band's second row.
+   2. The sections are one list: Printers; under "Filaments" each filament (alphabetical) and
+      Add a filament; then History, set apart by a line. From 480 px it stands down the left;
+      below 480 px it is the menu behind the current section's name in the band's second row.
+      The one exception: a profile's advanced settings put their own groups of settings in that
+      place, and its back button is the way out.
    3. The way back from an item or a task is a bordered button naming where it goes
       ("‹ PETG"), before the title: in the band's second row below 480 px, at the head of the
       right column from 480 px.
@@ -17,10 +19,10 @@
       and the IP address are changed in their own fields, confirmations open in place of the
       foot.
 
-   Sections: 'printers', 'f:<filament id>', 'add-filament', 'files', 'history'. An item or task
-   (C.sub) is one step below its section: a printer, a printer connector, a profile, and the
-   tasks Add a printer connector, Add a printer, Add a profile and Add a printer type for
-   download. */
+   Sections: 'printers', 'f:<filament id>', 'add-filament', 'history'. An item or task (C.sub) is
+   one step below its section: a printer, a printer connector, a profile, and the tasks Add a
+   printer connector, Add a printer, Add a profile and Add a printer type for download. A
+   profile's advanced settings (C.sub.adv) are part of the profile's form, one step below it. */
 (function () {
   var PS = window.PS, S = PS.S, H = PS.h;
   var $ = H.$, el = H.el, msg = H.msg;
@@ -84,27 +86,28 @@
     var out = [{ id: 'printers', name: 'Printers' }, { lab: 'Filaments' }];
     PS.config().filaments.forEach(function (f) { out.push({ id: 'f:' + f.id, name: f.name }); });
     out.push({ id: 'add-filament', name: 'Add a filament', add: true });
-    out.push({ lab: 'Other' }, { id: 'files', name: 'Uploaded files' }, { id: 'history', name: 'History' });
+    out.push({ sep: true }, { id: 'history', name: 'History' });
     return out;
   }
   function sectionName(sec) {
     var fid = filId(sec);
     if (fid) { var f = PS.findFilament(PS.config(), fid); return f ? f.name : 'Filament'; }
-    return { printers: 'Printers', 'add-filament': 'Add a filament', files: 'Uploaded files', history: 'History' }[sec];
+    return { printers: 'Printers', 'add-filament': 'Add a filament', history: 'History' }[sec];
   }
+  function advOpen() { return !!(C.sub && C.sub.type === 'profile' && C.sub.adv); }
   var TASKS = { pair: 'Add a printer connector', add: 'Add a printer', addProfile: 'Add a profile', addDl: 'Add a printer type for download' };
   function subTitle() {
     var s = C.sub; if (!s) return null;
     if (TASKS[s.type]) return TASKS[s.type];
     if (s.type === 'printer') { var p = printerById(s.id); return p ? p.name : ''; }
     if (s.type === 'connector') { var c = connectorById(s.id); return c ? c.name : ''; }
-    if (s.type === 'profile') { var pf = PS.findProfile(PS.config(), filId(C.section), s.pid); return pf ? pf.name : ''; }
+    if (s.type === 'profile') { if (s.adv) return 'Advanced settings'; var pf = PS.findProfile(PS.config(), filId(C.section), s.pid); return pf ? pf.name : ''; }
     return '';
   }
 
   /* ================================================================ opening, moving and leaving */
   PS.openConfig = function (section, sub) {
-    C.section = section || 'printers'; C.sub = sub || null; C.form = null; C.flash = null; C.leaving = null; C.confirm = null; C.menuOpen = false;
+    C.section = section || 'printers'; C.sub = sub || null; C.form = null; C.flash = null; C.leaving = null; C.confirm = null; C.menuOpen = false; C.askedFor = null; C.downloaded = null; C.fromFile = null; C.advBad = null;
     $('#config').hidden = false; PS.placeIcon($('#config'));
     render(); $('#cfg-body').scrollTop = 0;
   };
@@ -115,7 +118,7 @@
   }
   PS.closeConfig = closeConfig;
   function go(section, sub, flash) {
-    C.section = section || C.section; C.sub = sub || null; C.form = null; C.leaving = null; C.confirm = null; C.menuOpen = false; C.flash = flash || null;
+    C.section = section || C.section; C.sub = sub || null; C.form = null; C.leaving = null; C.confirm = null; C.menuOpen = false; C.flash = flash || null; C.askedFor = null; C.downloaded = null; C.fromFile = null; C.advBad = null;
     render(); $('#cfg-body').scrollTop = 0;
   }
   PS.cfgGo = go;
@@ -153,26 +156,63 @@
     } else if (C.section === 'printers') renderPrinters(col);
     else if (fid) renderFilament(col);
     else if (C.section === 'add-filament') renderSearch(col);
-    else if (C.section === 'files') renderFiles(col);
     else if (C.section === 'history') renderHistory(col);
     refreshFoot();
   }
   function backButton() {
+    if (advOpen()) {
+      /* out of advanced settings, back to the profile: the same form, its changes kept */
+      var pf = PS.findProfile(PS.config(), filId(C.section), C.sub.pid), nm = pf ? pf.name : 'Profile';
+      var ab = bt('‹ ' + nm, 'cfg-back', function () { C.sub = { type: 'profile', pid: C.sub.pid }; C.menuOpen = false; C.flash = null; render(); $('#cfg-body').scrollTop = 0; });
+      ab.setAttribute('aria-label', 'Back to ' + nm);
+      return ab;
+    }
     var b = bt('‹ ' + sectionName(C.section), 'cfg-back', function () { guarded(function () { go(C.section); }); });
     b.setAttribute('aria-label', 'Back to ' + sectionName(C.section));
     return b;
   }
+  /* the groups of settings of advanced settings, in place of the sections: its two tabs and their groups */
+  function advGroups() {
+    var out = [];
+    [['print', 'Print settings', PS.PRINT_SECTIONS], ['filament', 'Filament', PS.FILAMENT_SECTIONS]].forEach(function (t) {
+      out.push({ lab: t[1] });
+      t[2].forEach(function (s) { out.push({ id: t[0] + ':' + s.name, name: s.name, tab: t[0], section: s }); });
+    });
+    return out;
+  }
+  function advCurrent() { var g = advGroups().filter(function (x) { return x.id && x.id === C.advSec; })[0]; if (!g) { g = advGroups()[1]; C.advSec = g.id; } return g; }
+  function advButtons(host, cls) {
+    var cur = advCurrent(), d = C.form && C.form.d;
+    advGroups().forEach(function (g) {
+      if (g.lab) { host.appendChild(el('div', cls + '-lab', g.lab)); return; }
+      var on = g.id === cur.id;
+      var b = el('button', cls + '-it' + (on ? ' on' : '')); b.type = 'button';
+      b.appendChild(el('span', 'cfg-it-name', g.name));
+      var n = d ? g.section.groups.reduce(function (a, gr) { return a + gr.rows.filter(function (r) { return d.vals.hasOwnProperty(r.key); }).length; }, 0) : 0;
+      if (n) b.appendChild(el('span', 'cfg-n', String(n)));
+      if (on) b.setAttribute('aria-current', 'true');
+      b.addEventListener('click', function (e) { e.stopPropagation(); C.advSec = g.id; C.menuOpen = false; render(); $('#cfg-body').scrollTop = 0; });
+      host.appendChild(b);
+    });
+  }
   /* the band: the caption, Close, and below 480 px the second row (the section's menu, or the way
-     back and the title) */
+     back and the title; in a profile's advanced settings, the way back and the menu of its groups) */
   function renderBand() {
     var line = $('#cfg-line'); line.innerHTML = '';
-    if (C.sub) {
+    if (advOpen()) {
+      line.appendChild(backButton());
+      var am = bt(advCurrent().name, 'cfg-menu-btn', function (e) { e.stopPropagation(); C.menuOpen = !C.menuOpen; renderMenu(); });
+      am.setAttribute('aria-haspopup', 'menu'); am.setAttribute('aria-expanded', C.menuOpen ? 'true' : 'false');
+      am.setAttribute('aria-label', 'Groups of settings: ' + advCurrent().name);
+      am.appendChild(el('span', 'cfg-caret'));
+      line.appendChild(am);
+    } else if (C.sub) {
       line.appendChild(backButton());
       var t = el('span', 'cfg-line-title', subTitle()); t.title = subTitle(); line.appendChild(t);
     } else {
       var m = bt(sectionName(C.section), 'cfg-menu-btn', function (e) { e.stopPropagation(); C.menuOpen = !C.menuOpen; renderMenu(); });
       m.setAttribute('aria-haspopup', 'menu'); m.setAttribute('aria-expanded', C.menuOpen ? 'true' : 'false');
-      m.appendChild(el('span', 'cfg-caret', '▾'));
+      m.appendChild(el('span', 'cfg-caret'));
       line.appendChild(m);
     }
     renderMenu();
@@ -180,6 +220,7 @@
   function sectionButtons(host, cls) {
     sectionList().forEach(function (s) {
       if (s.lab) { host.appendChild(el('div', cls + '-lab', s.lab)); return; }
+      if (s.sep) { host.appendChild(el('div', cls + '-sep')); return; }
       var on = C.section === s.id;
       var b = el('button', cls + '-it' + (s.add ? ' add' : '') + (on ? ' on' : ''), s.name); b.type = 'button';
       if (on) b.setAttribute('aria-current', C.sub ? 'true' : 'page');
@@ -191,12 +232,18 @@
       host.appendChild(b);
     });
   }
-  function renderRail() { var nav = $('#cfg-nav'); nav.innerHTML = ''; sectionButtons(nav, 'cfg-rail'); }
+  function renderRail() {
+    var nav = $('#cfg-nav'); nav.innerHTML = '';
+    nav.classList.toggle('adv-groups', advOpen());
+    nav.setAttribute('aria-label', advOpen() ? 'Groups of settings' : 'Sections of the configuration');
+    if (advOpen()) advButtons(nav, 'cfg-rail'); else sectionButtons(nav, 'cfg-rail');
+  }
   function renderMenu() {
     var m = $('#cfg-menu'); m.innerHTML = '';
-    m.hidden = !(C.menuOpen && !C.sub);
+    m.hidden = !(C.menuOpen && (!C.sub || advOpen()));
+    m.setAttribute('aria-label', advOpen() ? 'Groups of settings' : 'Sections of the configuration');
     var mb = document.querySelector('#cfg-line .cfg-menu-btn'); if (mb) mb.setAttribute('aria-expanded', m.hidden ? 'false' : 'true');
-    if (!m.hidden) sectionButtons(m, 'cfg-mn');
+    if (!m.hidden) { if (advOpen()) advButtons(m, 'cfg-mn'); else sectionButtons(m, 'cfg-mn'); }
   }
   function renderHead() {
     var h = $('#cfg-head'); h.innerHTML = '';
@@ -362,7 +409,7 @@
     }
     var f2 = PS.findFilament(cfg, S.plate.filamentId), p2 = PS.findProfile(cfg, f2.id, S.plate.profileId);
     S.plate.filamentName = f2.name; S.plate.profileName = p2.name;
-    if (!PS.choiceItems().some(function (i) { return i.key === S.plate.target; })) S.plate.target = PS.startTarget(cfg);
+    if (!PS.choiceItems().some(function (i) { return i.key === S.plate.target; })) PS.setTarget(PS.startTarget(cfg));
   };
 
   /* ================================================================ Printers */
@@ -379,7 +426,7 @@
       return a[0] + ' and ' + a[1] + ' are both Bambu Lab ' + p.model + ' printers with serial numbers ending ' + p.serialEnd + '. If they are one printer, remove one of them.';
     });
   }
-  function keptCount(p) { var n = p.kept.length; return n === 1 ? '1 nozzle kept' : n + ' nozzles kept'; }
+  function nozzleCount(p) { var n = p.nozzles.length; return n === 1 ? '1 nozzle' : n + ' nozzles'; }
   function renderPrinters(col) {
     var cfg = PS.config();
     if (!S.connectors.length) {
@@ -390,7 +437,7 @@
       col.appendChild(openRow(c.name, [[c.online ? 'ok' : null, 'Printer connector · ' + (c.online ? 'Online' : 'Offline since ' + c.offlineSince)]], function () { go('printers', { type: 'connector', id: c.id }); }, 'cfg-conn'));
       var list = el('div', 'cfg-under');
       S.printers.filter(function (p) { return p.conn === c.id; }).sort(H.byName).forEach(function (p) {
-        var lines = PS.supported(p) ? ['Bambu Lab ' + p.model + ' · ' + stateWords(p) + ' · ' + keptCount(p)] : [['amber', PS.unsupportedLine(p)]];
+        var lines = PS.supported(p) ? ['Bambu Lab ' + p.model + ' · ' + stateWords(p) + ' · ' + nozzleCount(p)] : [['amber', PS.unsupportedLine(p)]];
         dupWarnings(p).forEach(function (w) { lines.push(['amber', w]); });
         list.appendChild(openRow(p.name, lines, function () { go('printers', { type: 'printer', id: p.id }); }, PS.supported(p) ? '' : 'unsupported'));
       });
@@ -423,24 +470,37 @@
     col.appendChild(ad);
   }
 
-  /* ---- a printer: one form. Name, access code, IP address and the nozzles kept for it, all saved
-     by its Save; the printer connector's answer about a new access code or IP address arrives after */
+  /* ---- a printer: one form. Name, its serial number, IP address and access code (asked of its
+     printer connector when the screen opens, shown whole only here), and its nozzles, all saved by
+     its Save; the printer connector's answer about a new access code or IP address arrives after */
   function printerDraft(p) {
-    return function () { return { name: p.name, code: null, ip: null, kept: p.kept.map(function (k) { return { size: k.size, flow: k.flow, name: k.name, was: k }; }) }; };
+    return function () { return { name: p.name, code: null, ip: null, nozzles: p.nozzles.map(function (k) { return { size: String(k.size), flow: k.flow, was: k }; }) }; };
   }
-  function nozzleOfRow(k, flows) { var s = parseFloat(k.size); return { size: s, flow: flows ? PS.normFlow(s, k.flow) : 'std', name: (k.name || '').trim() || null }; }
+  function nozzleOfRow(k, flows) { var s = parseFloat(k.size); return { size: s, flow: flows ? PS.normFlow(s, k.flow) : 'std' }; }
+  /* the printer connector's answer to "show me this printer's serial number, IP address and access code" */
+  C.asked = {};
+  function askWhole(p) {
+    var c = PS.connectorOf(p);
+    if (!c.online) { C.asked[p.id] = 'offline'; return; }
+    C.asked[p.id] = 'asking';
+    setTimeout(function () { if (C.asked[p.id] === 'asking') { C.asked[p.id] = PS.connectorOf(p) && PS.connectorOf(p).online ? 'shown' : 'offline'; PS.cfgRender(); } }, C.askMs);
+  }
+  C.askMs = 1200;
   function renderPrinter(col) {
     var p = printerById(C.sub.id);
     if (!p) { go('printers'); return; }
     var c = PS.connectorOf(p), make = printerDraft(p);
     var F = form('printer:' + p.id, make); F.make = make; F.name = p.name;
+    /* asked once each time the screen is opened, not again after its own Save */
+    if (C.askedFor !== p.id) { C.askedFor = p.id; askWhole(p); }
     var d = F.d, flows = PS.MODELS[p.model] && PS.MODELS[p.model].flows, res = C.results[p.id] || {};
     /* what it is and what it belongs to */
     var kp = ['Printer on ', [c.name]];
     if (!c.online) kp.push(' (offline since ' + c.offlineSince + ')');
     if (p.model) kp.push(' · Bambu Lab ' + p.model);
     if (PS.supported(p)) kp.push(' · ' + stateWords(p));
-    kp.push(' · Serial number ending ' + p.serialEnd);
+    /* the whole serial number stands in its field below once shown; until then the last four characters */
+    if (C.asked[p.id] !== 'shown') kp.push(' · Serial number ending ' + p.serialEnd);
     col.appendChild(kindLine(kp));
     if (p.standing === 'believed') col.appendChild(el('p', 'cfg-note cfg-under-kind', PS.firstPrintsLine(p)));
     if (!PS.supported(p)) col.appendChild(el('p', 'cfg-note amber cfg-under-kind', PS.unsupportedLine(p)));
@@ -456,13 +516,23 @@
     }
     function checkName() { nameBad.textContent = nameErr(); }
     checkName();
-    /* the access code and the IP address: each changed in its own field, kept only by the printer connector */
-    col.appendChild(secretField('Access code', 'code', '••••••••', 'access code'));
-    col.appendChild(secretField('IP address', 'ip', '', 'IP address'));
-    function secretField(label, key, shown, word) {
+    /* the serial number, IP address and access code: asked of the printer connector as the screen opens,
+       shown whole here and nowhere else, never kept by PenguinSlicer; the IP address and the access code
+       are changed in their own fields */
+    var asked = C.asked[p.id];
+    {
+      if (asked === 'asking') { var al = el('p', 'cfg-note cfg-asking'); al.appendChild(el('span', 'spin')); al.appendChild(document.createTextNode(' Asking ' + c.name + '…')); col.appendChild(al); }
+      else if (asked === 'offline') col.appendChild(el('p', 'cfg-note amber cfg-asking', c.name + ' is not connected, so these cannot be shown.'));
+      var sv = el('div', 'cfg-in ro cfg-whole');
+      sv.textContent = asked === 'shown' ? p.serial : '';
+      col.appendChild(fld('Serial number', sv));
+      col.appendChild(secretField('IP address', 'ip', 'IP address'));
+      col.appendChild(secretField('Access code', 'code', 'access code'));
+    }
+    function secretField(label, key, word) {
       var box = el('div', 'cfg-in cfg-sec'), note = el('div', 'cfg-note');
       if (d[key] === null) {
-        box.classList.add('ro'); box.appendChild(el('span', 'cfg-sec-val', shown));
+        box.classList.add('ro'); box.appendChild(el('span', 'cfg-sec-val cfg-whole', asked === 'shown' ? p[key] : ''));
         box.appendChild(lk('Change', 'cfg-inlk', function () { d[key] = ''; C.results[p.id] = {}; render(); var i = $('#cfg-body .cfg-sec.edit input'); if (i) i.focus(); }));
         var r = res[key];
         if (r === 'trying') { note.textContent = key === 'code' ? 'Saved. ' + c.name + ' is trying the new access code on ' + p.name + '.' : 'Saved. ' + c.name + ' is trying the new IP address for ' + p.name + '.'; note.classList.add('amber'); }
@@ -481,82 +551,74 @@
       }
       return fld(label, box, note);
     }
-    /* the nozzles kept for it: a new nozzle is a new row here; removing a row takes it off the list */
+    /* its nozzles: rows of size and flow only, the fitted one marked; a new nozzle is a new row with
+       two menus; removing a row takes it off the list until Save */
     if (PS.supported(p)) {
-      col.appendChild(grp('Nozzles kept for this printer'));
-      var f = PS.fitted(p), match = PS.keptMatching(p);
+      col.appendChild(grp('Nozzles for this printer'));
+      var f = PS.fitted(p), marked = false;
+      var matchOf = function (k) { if (marked || !f || !PS.fittedMatches(p, k)) return false; marked = true; return true; };
       if (!f) col.appendChild(el('p', 'cfg-note cfg-fitline', p.name + ' has not reported the nozzle fitted now. PenguinSlicer reads it when ' + c.name + ' reaches the printer.'));
-      else if (!match.length) col.appendChild(el('p', 'cfg-note cfg-fitline amber', p.name + ' reports a ' + PS.nozzleWords(f) + ' fitted now. It is not one of the nozzles kept for it.'));
-      var keptLeft = d.kept.length;
-      d.kept.forEach(function (k, i) {
+      else if (!p.nozzles.some(function (k) { return PS.fittedMatches(p, k); })) col.appendChild(el('p', 'cfg-note cfg-fitline amber', p.name + ' reports a ' + PS.nozzleWords(f) + ' fitted now. It is not in this list.'));
+      var left = d.nozzles.length;
+      d.nozzles.forEach(function (k, i) {
         if (k.was) {
           var r = el('div', 'cfg-row');
-          var t = el('div', 'cfg-row-text'), top = el('div');
-          top.appendChild(el('b', null, PS.nozzleWords(k).replace(/ nozzle$/, '')));
-          if (k.name) top.appendChild(el('span', 'cfg-tag', k.name));
-          t.appendChild(top);
-          if (match.indexOf(k.was) >= 0) {
-            t.appendChild(el('small', null, match.length === 1 ? 'Fitted now, as ' + p.name + ' reports it' + (f.flow === null ? '. It does not report the flow.' : '')
-              : 'May be the one fitted now. ' + p.name + ' cannot tell nozzles of the same size and flow apart.'));
-          }
+          var t = el('div', 'cfg-row-text');
+          t.appendChild(el('b', null, PS.nozzleShort(k.was)));
+          if (matchOf(k.was)) t.appendChild(el('small', 'ok', 'On ' + p.name + ' now' + (f.flow === null ? '. It does not report the flow.' : '')));
           r.appendChild(t);
-          var rm = lk('Remove', 'cfg-rowlk', function () { d.kept.splice(i, 1); render(); });
-          if (keptLeft === 1) { rm.disabled = true; rm.title = 'A printer keeps at least one nozzle.'; }
+          var rm = lk('Remove', 'cfg-rowlk', function () { d.nozzles.splice(i, 1); render(); });
+          if (left === 1) { rm.disabled = true; rm.title = 'A printer has at least one nozzle.'; }
           r.appendChild(rm);
           col.appendChild(r);
         } else col.appendChild(newNozzleRow(k, i));
       });
       /* one new row at a time, as the approved picture draws it: the row stands where the link was */
-      if (!d.kept.some(function (k) { return !k.was; })) col.appendChild(lk('Add a nozzle', 'cfg-add', function () {
-        var ff = PS.fitted(p);
-        d.kept.push({ size: String(ff ? ff.size : 0.4), flow: ff && ff.flow ? PS.normFlow(ff.size, ff.flow) : 'std', name: '' });
+      if (!d.nozzles.some(function (k) { return !k.was; })) col.appendChild(lk('Add a nozzle', 'cfg-add', function () {
+        var free = PS.catalogNozzles(p.model).filter(function (n) { return !d.nozzles.some(function (k) { return PS.sameNozzle(nozzleOfRow(k, flows), n); }); })[0] || { size: 0.4, flow: 'std' };
+        d.nozzles.push({ size: String(free.size), flow: free.flow });
         render(); var rows = $all('#cfg-body .cfg-row.new'); if (rows.length) rows[rows.length - 1].querySelector('select').focus();
       }));
     }
     function newNozzleRow(k, i) {
       var r = el('div', 'cfg-row new');
-      var pair = el('div', 'cfg-pair');
+      var pair = el('div', 'cfg-pair cfg-nzrow');
       pair.appendChild(select(PS.NOZZLE_SIZES.map(function (s) { return [String(s), s + ' mm']; }), k.size, function (v) { k.size = v; if (v === '0.2') k.flow = 'std'; render(); }));
-      if (flows && k.size !== '0.2') pair.appendChild(select([['std', 'Standard'], ['hf', 'High Flow']], k.flow, function (v) { k.flow = v; render(); }));
-      pair.firstChild.setAttribute('aria-label', 'Size'); if (pair.childNodes[1]) pair.childNodes[1].setAttribute('aria-label', 'Flow');
+      /* Orca's catalog: no High Flow at 0.2 mm, nor on a model without it */
+      var hfOk = flows && k.size !== '0.2';
+      pair.appendChild(select(hfOk ? [['std', 'Standard'], ['hf', 'High Flow']] : [['std', 'Standard']], hfOk ? k.flow : 'std', function (v) { k.flow = v; render(); }));
+      pair.firstChild.setAttribute('aria-label', 'Size'); pair.childNodes[1].setAttribute('aria-label', 'Flow');
+      pair.appendChild(lk('Remove', 'cfg-inlk', function () { d.nozzles.splice(i, 1); render(); }));
       r.appendChild(pair);
-      var nm = el('div', 'cfg-in cfg-sec');
-      var ni = el('input', 'cfg-sec-input'); ni.type = 'text'; ni.value = k.name; ni.maxLength = 40; ni.placeholder = 'No name'; ni.autocomplete = 'off';
-      ni.setAttribute('aria-label', 'Name, if this nozzle is kept for one use');
-      ni.addEventListener('input', function () { k.name = ni.value; checkRow(); refreshFoot(); });
-      nm.appendChild(ni); nm.appendChild(lk('Remove', 'cfg-inlk', function () { d.kept.splice(i, 1); render(); }));
-      var bad = el('div', 'cfg-bad');
-      var f2 = fld('Name, if this nozzle is kept for one use', nm, bad); f2.classList.add('tight');
-      r.appendChild(f2);
-      function checkRow() { bad.textContent = rowErr(k, i); }
-      checkRow();
+      var bad = el('div', 'cfg-bad', rowErr(k, i)); r.appendChild(bad);
       return r;
     }
     function rowErr(k, i) {
       var n = nozzleOfRow(k, flows);
-      var same = d.kept.some(function (o, j) { return j !== i && PS.sameNozzle(nozzleOfRow(o, flows), n) && ((o.name || '').trim().toLowerCase() === (n.name || '').toLowerCase()) && (o.was || j < i); });
-      if (!same) return '';
-      return n.name ? p.name + ' already keeps a ' + PS.nozzleNamed(n) + '.' : p.name + ' already keeps a ' + PS.nozzleWords(n) + ' with no name. Give this one a name.';
+      var same = d.nozzles.some(function (o, j) { return j !== i && PS.sameNozzle(nozzleOfRow(o, flows), n) && (o.was || j < i); });
+      return same ? p.name + ' already has a ' + PS.nozzleWords(n) + '.' : '';
     }
     F.dirty = function () {
       if (d.name.trim() !== p.name) return true;
       if (d.code !== null && d.code.trim()) return true;
       if (d.ip !== null && d.ip.trim()) return true;
-      if (d.kept.length !== p.kept.length) return true;
-      return d.kept.some(function (k, i) { return k.was !== p.kept[i]; });
+      if (d.nozzles.length !== p.nozzles.length) return true;
+      return d.nozzles.some(function (k, i) { return k.was !== p.nozzles[i]; });
     };
-    F.valid = function () { return !nameErr() && !d.kept.some(function (k, i) { return !k.was && rowErr(k, i); }); };
+    F.valid = function () { return !nameErr() && !d.nozzles.some(function (k, i) { return !k.was && rowErr(k, i); }); };
     F.save = function (then) {
       var lines = [], old = p.name, v = d.name.trim();
       F.busy = true; refreshFoot(); if (C.foot) C.foot.save.textContent = 'Saving…';
       setTimeout(function () {
         F.busy = false;
         if (v !== old) { p.name = v; lines.push('Renamed the printer ' + old + ' to ' + v + '.'); }
-        var keptNow = [];
-        d.kept.forEach(function (k) { if (k.was) keptNow.push(k.was); else { var n = nozzleOfRow(k, flows); keptNow.push(n); lines.push('Added a ' + PS.nozzleNamed(n) + ' to ' + v + '.'); } });
-        p.kept.forEach(function (k) { if (keptNow.indexOf(k) < 0) lines.push('Removed the ' + PS.nozzleNamed(k) + ' from ' + v + '.'); });
-        p.kept = keptNow;
+        var now = [];
+        d.nozzles.forEach(function (k) { if (k.was) now.push(k.was); else { var n = nozzleOfRow(k, flows); now.push(n); lines.push('Added a ' + PS.nozzleWords(n) + ' to ' + v + '.'); } });
+        p.nozzles.forEach(function (k) { if (now.indexOf(k) < 0) lines.push('Removed the ' + PS.nozzleWords(k) + ' from ' + v + '.'); });
+        p.nozzles = now;
         if (lines.length) addEntry({ kind: 'printers', who: PS.ME, day: null, time: nowTime(), lines: lines });
+        if (d.ip !== null && d.ip.trim()) p.ip = d.ip.trim();
+        if (d.code !== null && d.code.trim() && S.nextAdd !== 'rejected') p.code = d.code.trim();
         var r = {}, code = d.code !== null && d.code.trim(), ip = d.ip !== null && d.ip.trim();
         if (code) r.code = c.online ? 'trying' : 'offline';
         if (ip) r.ip = c.online ? 'trying' : 'offline';
@@ -606,6 +668,8 @@
     }
     bad.textContent = err();
     col.appendChild(fld('Its printers', ro(printers.length ? printers.map(function (p) { return p.name; }).join(', ') : 'None yet. Add them in Printers.')));
+    /* the guide's page is not in the mockup: a link that goes nowhere, like the other guide links */
+    var mv = el('p', 'cfg-note cfg-guide'); mv.appendChild(lk('Moving this printer connector to another computer', 'cfg-txtlk', function () {})); col.appendChild(mv);
     F.dirty = function () { return d.name.trim() !== c.name; };
     F.valid = function () { return !err(); };
     F.save = function (then) {
@@ -700,11 +764,12 @@
           var dup = S.printers.filter(function (p) { return p.conn === c.id && p.serialEnd === serialEnd && p.model === m.model; })[0];
           if (dup) { F.outcome = msg('error', 'The printer connector ' + c.name + ' already has this printer, as ' + dup.name + '.'); render(); return; }
           var p = PS.makePrinter({ name: name, conn: c.id, model: m.model, nozzle: m.nozzle || 0.4, flow: m.flow === undefined ? 'std' : m.flow, serialEnd: serialEnd, standing: m.standing, flowReported: m.flowReported !== false });
+          p.serial = d.serial.trim().toUpperCase(); p.ip = d.ip.trim(); p.code = d.code.trim();
           S.printers.push(p);
           addEntry({ kind: 'printers', who: PS.ME, day: null, time: nowTime(), lines: ['Added the printer ' + name + ' to the printer connector ' + c.name + '.'] });
           var lines = [name + ' is added. ' + (PS.supported(p) ? 'Everyone in ' + PS.GROUP + ' can now send to it.' : PS.unsupportedLine(p))];
           if (p.standing === 'believed') lines.push(PS.firstPrintsLine(p));
-          if (PS.supported(p)) lines.push('It reports a ' + PS.nozzleWords(PS.fitted(p)) + ', now kept for it. Add its other nozzles on its screen.');
+          if (PS.supported(p)) lines.push('It reports a ' + PS.nozzleWords(PS.fitted(p)) + ', now in its list of nozzles. Add its other nozzles on its screen.');
           dupWarnings(p).forEach(function (w2) { lines.push(w2); });
           PS.renderIcon();
           go('printers', null, lines);
@@ -773,7 +838,7 @@
         : [who + ' removed ' + p.name + ', and PenguinSlicer no longer follows this print.', 'Check the printer\'s screen to see how it ends.'];
     }
     if (S.plate.target === 'p:' + p.id) {
-      S.plate.target = PS.startTarget(PS.config());
+      PS.setTarget(PS.startTarget(PS.config()));
       var sliced = Object.keys(S.plate.slices).length > 0;
       S.plate.targetGone = sliced ? who + ' removed ' + p.name + '. ' + PS.targetName() + ' is chosen in its place.' : who + ' removed ' + p.name + '. The parts are now laid out for ' + PS.targetName() + '.';
       if (sliced) PS.notify('info', S.plate.targetGone);
@@ -782,7 +847,7 @@
   PS.afterPrinterGone = afterPrinterGone;
 
   /* ================================================================ a filament's section */
-  function hasHF() { return PS.groupProfiles().some(function (k) { return PS.pparts(k).flow === 'hf'; }); }
+  function hasHF() { return PS.groupKeys().some(function (k) { return PS.pparts(k).flow === 'hf'; }); }
   function filamentLines(f) {
     var out = [], c = PS.catalogByName[f.catalog];
     if (f.lost) out.push(['amber', 'PenguinSlicer can no longer slice with this filament. Add another filament and remove this one.']);
@@ -790,17 +855,16 @@
     else if (c && !c.hf && hasHF()) out.push(['', 'Standard nozzle values on a High Flow nozzle.']);
     return out;
   }
-  function nozzleLine(p) { return 'For a ' + PS.nozzleWords(p.nozzle) + (p.nozzle.name ? ', the one named ' + p.nozzle.name : ''); }
-  /* its profiles first, then "This filament": its few values, one form with its own foot */
+  /* its profiles first, then "This filament": its name and the catalog filament it comes from, one
+     form with its own foot */
   function renderFilament(col) {
     var cfg = PS.config(), f = PS.findFilament(cfg, filId(C.section));
-    var idx = cfg.filaments.indexOf(f);
-    var make = function () { return { name: f.name, colour: f.colour, place: idx }; };
+    var make = function () { return { name: f.name }; };
     var F = form('filament:' + f.id, make); F.make = make; F.name = f.name;
     var d = F.d;
     col.appendChild(grp('Profiles'));
     f.profiles.forEach(function (p) {
-      var lines = [p.purpose + ' · ' + nozzleLine(p)];
+      var lines = [p.purpose + ' · ' + p.quality];
       if (p.lost) lines.push(['amber', p.name + ' holds ' + p.lost.label + ', a setting PenguinSlicer no longer has.']);
       col.appendChild(openRow(p.name, lines, function () { guarded(function () { go(C.section, { type: 'profile', pid: p.id }); }); }));
     });
@@ -815,25 +879,17 @@
       return '';
     }
     bad.textContent = err();
-    var pair = el('div', 'cfg-pair');
-    var ci = el('input', 'cfg-colour'); ci.type = 'color'; ci.value = d.colour; ci.setAttribute('aria-label', 'Colour');
-    ci.addEventListener('input', function () { d.colour = ci.value; refreshFoot(); });
-    pair.appendChild(fld('Colour', ci));
-    pair.appendChild(fld('Place in the Filament menu', select(cfg.filaments.map(function (x, i) { return [i, ordinal(i + 1)]; }), d.place, function (v) { d.place = parseInt(v, 10); refreshFoot(); })));
-    col.appendChild(pair);
     var notes = el('div'); filamentLines(f).forEach(function (l) { notes.appendChild(el('div', 'cfg-note ' + l[0], l[1])); });
     col.appendChild(fld('From PenguinSlicer\'s catalog', ro(f.catalog), notes));
-    F.dirty = function () { return d.name.trim() !== f.name || d.colour !== f.colour || d.place !== idx; };
+    F.dirty = function () { return d.name.trim() !== f.name; };
     F.valid = function () { return !err(); };
     var mh = el('div'); col.appendChild(mh);
     F.save = function (then) {
-      var lines = [], v = d.name.trim(), id = f.id, colour = d.colour, place = d.place;
+      var lines = [], v = d.name.trim(), id = f.id;
       if (v !== f.name) lines.push('Renamed the filament ' + f.name + ' to ' + v + '.');
-      if (colour !== f.colour) lines.push('Changed the colour of ' + v + '.');
-      if (place !== idx) lines.push('Moved ' + v + ' to ' + ordinal(place + 1) + ' in the Filament menu.');
       PS.saveFlow({ msgHost: mh, buttons: footRefs().el, saveBtn: footRefs().save, fromForm: true, itemName: f.name, lines: lines,
         removeOp: function () { S.ops.push({ fn: function (cf2) { cf2.filaments = cf2.filaments.filter(function (x) { return x.id !== id; }); } }); },
-        op: function () { return { fn: function (cf2) { var x = PS.findFilament(cf2, id); if (!x) return; x.name = v; x.colour = colour; var i = cf2.filaments.indexOf(x); cf2.filaments.splice(i, 1); cf2.filaments.splice(Math.min(place, cf2.filaments.length), 0, x); } }; },
+        op: function () { return { fn: function (cf2) { var x = PS.findFilament(cf2, id); if (x) x.name = v; } }; },
         done: function () { C.form = null; if (then) then(); else go(C.section, null, lines); } });
     };
     if (C.confirm === 'removeFilament') {
@@ -846,86 +902,90 @@
     } else col.appendChild(foot({ remove: 'Remove this filament', confirmKey: 'removeFilament', removeOff: cfg.filaments.length === 1 ? 'The configuration needs at least one filament.' : null }));
   }
 
-  /* ---- a profile: one form. Name, what it is for, its nozzle, its filament values, its print
-     settings for each printer type; one Save, one Revert, Remove at the right */
-  function changeText(k, v) { var s = PS.SETTING[k]; return s.label + ' ' + PS.fmt(v, s) + (s.filament ? ' (filament)' : ''); }
-  function keptNames(size, flow) {
-    var out = [];
-    PS.supportedPrinters().forEach(function (p) { p.kept.forEach(function (k) { if (k.name && PS.sameNozzle(k, { size: size, flow: flow }) && out.indexOf(k.name) < 0) out.push(k.name); }); });
-    return out;
+  /* ---- a profile: one form. Name, what it is for, a quality in words and what it changes, which its
+     advanced settings edit. It is tied to no nozzle and no printer type: one profile serves every
+     printer and nozzle. One Save, one Revert, Remove at the right */
+  function settingText(k, v) {
+    var s = PS.SETTING[k];
+    if (v && typeof v === 'object') {
+      var a = [];
+      if (v.std != null) a.push(PS.fmt(v.std, s) + ' on a standard nozzle');
+      if (v.hf != null) a.push(PS.fmt(v.hf, s) + ' on a High Flow nozzle');
+      return s.label + ' ' + a.join(', ');
+    }
+    return s.label + ' ' + PS.fmt(v, s);
+  }
+  /* a profile's changes as one map, print and filament settings alike; a per-flow value is {std, hf} */
+  function profileVals(p) {
+    var v = {};
+    Object.keys(p.changes).forEach(function (k) { v[k] = p.changes[k]; });
+    Object.keys(p.fchanges).forEach(function (k) { var x = p.fchanges[k]; v[k] = x && typeof x === 'object' ? H.clone(x) : x; });
+    return v;
+  }
+  function canon(v) {
+    var o = {};
+    Object.keys(v).sort().forEach(function (k) { var x = v[k]; if (x && typeof x === 'object') { var y = {}; Object.keys(x).sort().forEach(function (q) { y[q] = x[q]; }); x = y; } o[k] = x; });
+    return JSON.stringify(o);
+  }
+  /* a quiet example: what the profile becomes on the first of the Onshape group's printers, with its fitted nozzle */
+  function exampleLine(name, quality) {
+    var p = PS.supportedPrinters()[0], key, on;
+    if (p) {
+      var ft = PS.fitted(p) || p.nozzles[0], n = { size: ft.size, flow: ft.flow === null ? 'std' : PS.normFlow(ft.size, ft.flow) };
+      key = PS.pkey(p.model, n.size, n.flow); on = 'on ' + p.name + ' with a ' + PS.nozzleWords(n);
+    } else { key = PS.DEFAULT_PROFILE; on = 'on a Bambu Lab H2S with a 0.6 mm High Flow nozzle'; }
+    return 'For example, ' + on + ', ' + name + ' prints with Orca\'s ' + PS.orcaPrint(key, quality).name + ' and these changes.';
   }
   function renderProfile(col) {
     var cfg = PS.config(), f = PS.findFilament(cfg, filId(C.section)), p = f && PS.findProfile(cfg, f.id, C.sub.pid);
     if (!p) { go(C.section); return; }
-    var keys = PS.profileKeys(p, cfg), flows = [];
-    PS.groupProfiles(cfg).forEach(function (k) { var fl = PS.pparts(k).flow; if (flows.indexOf(fl) < 0) flows.push(fl); });
-    flows.sort();
-    var perFlow = Object.keys(p.fchanges).filter(function (k) { return p.fchanges[k] && typeof p.fchanges[k] === 'object'; });
-    var make = function () {
-      var fv = {};
-      perFlow.forEach(function (k) { var v = p.fchanges[k]; fv[k] = { std: v.std != null ? String(v.std) : '', hf: v.hf != null ? String(v.hf) : '' }; });
-      var pr = {}; keys.forEach(function (k) { pr[k] = p.processes[k] || ''; });
-      return { name: p.name, purpose: p.purpose, size: String(p.nozzle.size), flow: PS.normFlow(p.nozzle.size, p.nozzle.flow), kname: p.nozzle.name || '', fv: fv, drop: false, procs: pr };
-    };
+    var make = function () { return { name: p.name, purpose: p.purpose, quality: p.quality, vals: profileVals(p), drop: false }; };
     var F = form('profile:' + f.id + ':' + p.id, make); F.make = make; F.name = p.name + ' of ' + f.name;
     var d = F.d;
-    col.appendChild(kindLine(['Profile of ', [f.name]]));
-    /* name and what it is for */
-    var bad = el('div', 'cfg-bad');
-    col.appendChild(fld('Name', input(d.name, function (v) { d.name = v; bad.textContent = nameErr(); refreshFoot(); }, { max: 40 }), bad));
     function nameErr() {
       var v = d.name.trim();
       if (!v) return 'A name has 1 to 40 characters.';
       if (f.profiles.some(function (x) { return x !== p && x.name.toLowerCase() === v.toLowerCase(); })) return f.name + ' already has a profile named ' + v + '. Choose another name.';
       return '';
     }
+    function valsChanged() { return canon(d.vals) !== canon(profileVals(p)); }
+    F.dirty = function () { return d.name.trim() !== p.name || d.purpose.trim() !== p.purpose || d.quality !== p.quality || d.drop || valsChanged(); };
+    F.valid = function () { return !nameErr() && !!d.purpose.trim(); };
+    var mh = el('div');
+    F.save = function (then) {
+      var fid = f.id, pid = p.id, lines = [], v = d.name.trim(), pu = d.purpose.trim(), q = d.quality, drop = d.drop, vals = H.clone(d.vals), vc = valsChanged(), adv = !!C.sub.adv;
+      if (v !== p.name) lines.push('Renamed the profile ' + p.name + ' of ' + f.name + ' to ' + v + '.');
+      if (pu !== p.purpose) lines.push('Changed what ' + v + ' of ' + f.name + ' is for.');
+      if (q !== p.quality) lines.push('Changed the quality of ' + v + ' of ' + f.name + ' to ' + q + '.');
+      if (drop || vc) lines.push('Changed the settings of ' + v + ' of ' + f.name + '.');
+      PS.saveFlow({ msgHost: mh, buttons: footRefs().el, saveBtn: footRefs().save, fromForm: true, check: vc, itemName: p.name + ' of ' + f.name, lines: lines,
+        removeOp: function () { S.ops.push({ fn: function (cf) { var x = PS.findFilament(cf, fid); if (x) x.profiles = x.profiles.filter(function (y) { return y.id !== pid; }); } }); },
+        op: function () {
+          return { fn: function (cf) {
+            var x = PS.findProfile(cf, fid, pid); if (!x) return;
+            x.name = v; x.purpose = pu; x.quality = q;
+            if (drop) delete x.lost;
+            x.changes = {}; x.fchanges = {};
+            Object.keys(vals).forEach(function (k) { if (PS.SETTING[k].filament) x.fchanges[k] = H.clone(vals[k]); else x.changes[k] = vals[k]; });
+          } };
+        },
+        done: function () { C.form = null; if (then) then(); else go(C.section, { type: 'profile', pid: pid, adv: adv }, lines); } });
+    };
+    if (C.sub.adv) { renderProfileAdvanced(col, f, p, F, mh); return; }
+    col.appendChild(kindLine(['Profile of ', [f.name]]));
+    /* name, what it is for, quality */
+    var bad = el('div', 'cfg-bad');
+    col.appendChild(fld('Name', input(d.name, function (v) { d.name = v; bad.textContent = nameErr(); refreshFoot(); }, { max: 40 }), bad));
     bad.textContent = nameErr();
     col.appendChild(fld('What it is for', input(d.purpose, function (v) { d.purpose = v; refreshFoot(); }, { max: 120 })));
-    /* the nozzle it is made for: the print follows it on every printer */
-    var nz = el('div', 'cfg-pair three');
-    var sz = select(PS.NOZZLE_SIZES.map(function (s) { return [String(s), s + ' mm']; }), d.size, function (v) { d.size = v; if (v === '0.2') d.flow = 'std'; d.kname = ''; render(); });
-    sz.setAttribute('aria-label', 'Nozzle size'); nz.appendChild(fld('Nozzle size', sz));
-    if (d.size !== '0.2') { var fl = select([['std', 'Standard'], ['hf', 'High Flow']], d.flow, function (v) { d.flow = v; d.kname = ''; render(); }); nz.appendChild(fld('Flow', fl)); }
-    var names = keptNames(parseFloat(d.size), d.flow);
-    if (d.kname && names.indexOf(d.kname) < 0) names.push(d.kname);
-    nz.appendChild(fld('Kept nozzle', select([['', names.length ? 'Any of this size and flow' : 'No name']].concat(names.map(function (n) { return [n, n]; })), d.kname, function (v) { d.kname = v; refreshFoot(); })));
-    col.appendChild(nz);
-    col.appendChild(el('p', 'cfg-note cfg-nz-note', 'The print follows this nozzle on every printer. At Send, PenguinSlicer checks it against the nozzle the printer reports.'));
-    /* what it changes */
-    var plain = Object.keys(p.changes).map(function (k) { return changeText(k, p.changes[k]); })
-      .concat(Object.keys(p.fchanges).filter(function (k) { return typeof p.fchanges[k] !== 'object'; }).map(function (k) { return changeText(k, p.fchanges[k]); }));
-    col.appendChild(fld('What it changes', ro(plain.length ? plain.join(' · ') : 'Nothing.')));
-    /* filament values with one field for each nozzle flow */
-    var fvErr = {};
-    perFlow.forEach(function (k) {
-      var s = PS.SETTING[k], vals = d.fv[k];
-      var row = el('div', 'cfg-fld');
-      row.appendChild(el('label', null, s.label + ' (filament)'));
-      var grid = el('div', 'cfg-pair'), notes = el('div');
-      flows.forEach(function (flw) {
-        var w = el('div', 'cfg-unit');
-        var i = input(vals[flw], function (v) { vals[flw] = v; check(); refreshFoot(); }, {}); i.placeholder = f.catalog + '\'s'; i.inputMode = 'decimal';
-        i.setAttribute('aria-label', s.label + ', ' + (flw === 'hf' ? 'High Flow nozzle' : 'standard nozzle'));
-        w.appendChild(el('span', 'cfg-unit-l', flw === 'hf' ? 'High Flow nozzle' : 'Standard nozzle'));
-        var iw = el('span', 'cfg-unit-w'); iw.appendChild(i); iw.appendChild(el('span', 'cfg-unit-u', s.unit)); w.appendChild(iw);
-        grid.appendChild(w);
-      });
-      row.appendChild(grid); row.appendChild(notes);
-      function check() {
-        notes.innerHTML = ''; var ok = true;
-        flows.forEach(function (flw) {
-          var t = vals[flw].trim(); if (!t) return;
-          var x = parseFloat(t);
-          if (!/^-?\d+(\.\d+)?$/.test(t)) { notes.appendChild(el('div', 'cfg-bad', s.label + ' is a number, such as ' + s.base + '.')); ok = false; return; }
-          if (s.ceiling && x > s.ceiling) { notes.appendChild(el('div', 'cfg-bad', s.label + ' must be at most ' + s.ceiling + ', not ' + t + '.')); ok = false; return; }
-          var range = p.alsoSet ? [220, 240] : PS.RANGE[f.catalog];
-          if (k === 'nozzle_temperature' && range && (x < range[0] || x > range[1])) notes.appendChild(el('div', 'cfg-note amber', x + ' °C is outside the ' + range[0] + ' to ' + range[1] + ' °C that ' + f.catalog + ' recommends.'));
-        });
-        fvErr[k] = !ok;
-      }
-      check();
-      col.appendChild(row);
-    });
+    var qs = select(PS.QUALITIES.map(function (q) { return [q, q]; }), d.quality, function (v) { d.quality = v; render(); });
+    qs.setAttribute('aria-label', 'Quality');
+    col.appendChild(fld('Quality', qs));
+    /* what it changes, edited in its advanced settings */
+    col.appendChild(grp('What it changes'));
+    var keys = Object.keys(d.vals);
+    if (keys.length) { var ul = el('ul', 'cfg-changes'); keys.forEach(function (k) { ul.appendChild(el('li', null, settingText(k, d.vals[k]))); }); col.appendChild(ul); }
+    else col.appendChild(el('p', 'cfg-note', 'Nothing yet: Orca\'s print settings and ' + f.catalog + '\'s values as they are.'));
     /* a setting PenguinSlicer no longer has: dropped by this form's Save */
     if (p.lost) {
       var lr = el('div', 'cfg-lost');
@@ -938,53 +998,11 @@
       }
       col.appendChild(lr);
     }
+    var eb = bt('Edit advanced settings', null, function () { C.sub = { type: 'profile', pid: p.id, adv: true }; C.menuOpen = false; C.flash = null; C.advBad = null; render(); $('#cfg-body').scrollTop = 0; });
+    var ew = el('div', 'cfg-adv-entry'); ew.appendChild(eb); col.appendChild(ew);
+    col.appendChild(el('p', 'cfg-note cfg-example', exampleLine(d.name.trim() || p.name, d.quality)));
     if (p.alsoSet) col.appendChild(fld('Also set by ' + p.name, ro(p.alsoSet.map(function (a) { return a[0] + ' ' + a[1]; }).join(' · '))));
-    /* print settings, one menu per printer type: each model of the Onshape group's printers with this profile's nozzle */
-    col.appendChild(grp('Print settings'));
-    keys.forEach(function (k) {
-      var printers = PS.printersOfProfile(k), download = PS.config().downloads.some(function (x) { return x.key === k; });
-      var label = PS.pname(k) + (printers.length ? ' · ' + printers.map(function (x) { return x.name; }).join(', ') : download ? ' · For download' : '');
-      var kp = PS.pparts(k);
-      if (kp.flow === 'hf' && PS.MODELS[kp.model] && !PS.MODELS[kp.model].flows) { col.appendChild(fld(label, ro('PenguinSlicer cannot slice for a Bambu Lab ' + kp.model + ' with a High Flow nozzle.'))); return; }
-      if (!PS.fits(f.catalog, k)) { col.appendChild(fld(label, ro(f.catalog + ' cannot be printed on ' + PS.pwith(k) + '.'))); return; }
-      var auto = PS.processFor({ processes: Object.keys(p.processes).filter(function (x) { return x !== k; }).reduce(function (o, x) { o[x] = p.processes[x]; return o; }, {}) }, k).name;
-      var note = el('div', 'cfg-note');
-      var sel = select([['', 'Automatic: ' + auto]].concat(PS.PROCESSES[String(kp.nozzle)].map(function (n) { return [n, n]; })), d.procs[k], function (v) { d.procs[k] = v; slowNote(); refreshFoot(); });
-      function slowNote() { note.textContent = kp.flow === 'hf' && PS.SLOWED_ON_HF[d.procs[k] || auto] ? 'Prints at the standard nozzle\'s speeds on a High Flow nozzle.' : ''; }
-      slowNote();
-      col.appendChild(fld(label, sel, note));
-    });
-    function nozzleNow() { return { size: parseFloat(d.size), flow: d.flow, name: d.kname || null }; }
-    function nozzleChanged() { return d.size !== String(p.nozzle.size) || d.flow !== PS.normFlow(p.nozzle.size, p.nozzle.flow) || (d.kname || null) !== (p.nozzle.name || null); }
-    function fvChanged(k) { var v = p.fchanges[k]; return ['std', 'hf'].some(function (flw) { return flows.indexOf(flw) >= 0 && d.fv[k][flw].trim() !== (v[flw] != null ? String(v[flw]) : ''); }); }
-    function procsChanged() { return keys.filter(function (k) { return (d.procs[k] || '') !== (p.processes[k] || ''); }); }
-    F.dirty = function () {
-      return d.name.trim() !== p.name || d.purpose.trim() !== p.purpose || nozzleChanged() || d.drop || perFlow.some(fvChanged) || procsChanged().length > 0;
-    };
-    F.valid = function () { return !nameErr() && !!d.purpose.trim() && !Object.keys(fvErr).some(function (k) { return fvErr[k]; }); };
-    var mh = el('div'); col.appendChild(mh);
-    F.save = function (then) {
-      var fid = f.id, pid = p.id, lines = [], v = d.name.trim(), pu = d.purpose.trim(), nn = nozzleNow(), drop = d.drop;
-      var fvs = {}; perFlow.filter(fvChanged).forEach(function (k) { var nv = {}; flows.forEach(function (flw) { if (d.fv[k][flw].trim() !== '') nv[flw] = parseFloat(d.fv[k][flw]); }); fvs[k] = nv; });
-      var pc = {}; procsChanged().forEach(function (k) { pc[k] = d.procs[k]; });
-      if (v !== p.name) lines.push('Renamed the profile ' + p.name + ' of ' + f.name + ' to ' + v + '.');
-      if (pu !== p.purpose) lines.push('Changed what ' + v + ' of ' + f.name + ' is for.');
-      if (nozzleChanged()) lines.push('Changed the nozzle of ' + v + ' of ' + f.name + ' to a ' + PS.nozzleNamed(nn) + '.');
-      if (drop || Object.keys(fvs).length) lines.push('Changed the settings of ' + v + ' of ' + f.name + '.');
-      Object.keys(pc).forEach(function (k) { lines.push('Changed the print settings of ' + v + ' of ' + f.name + ' for ' + PS.pname(k) + '.'); });
-      PS.saveFlow({ msgHost: mh, buttons: footRefs().el, saveBtn: footRefs().save, fromForm: true, check: Object.keys(fvs).length > 0 || Object.keys(pc).length > 0, itemName: p.name + ' of ' + f.name, lines: lines,
-        removeOp: function () { S.ops.push({ fn: function (cf) { var x = PS.findFilament(cf, fid); if (x) x.profiles = x.profiles.filter(function (y) { return y.id !== pid; }); } }); },
-        op: function () {
-          return { fn: function (cf) {
-            var x = PS.findProfile(cf, fid, pid); if (!x) return;
-            x.name = v; x.purpose = pu; x.nozzle = H.clone(nn);
-            if (drop) delete x.lost;
-            Object.keys(fvs).forEach(function (k) { var o = {}; if (x.fchanges[k] && typeof x.fchanges[k] === 'object') o = x.fchanges[k]; ['std', 'hf'].forEach(function (flw) { if (flows.indexOf(flw) >= 0) { if (fvs[k][flw] != null) o[flw] = fvs[k][flw]; else delete o[flw]; } }); x.fchanges[k] = o; });
-            Object.keys(pc).forEach(function (k) { if (pc[k]) x.processes[k] = pc[k]; else delete x.processes[k]; });
-          } };
-        },
-        done: function () { C.form = null; if (then) then(); else go(C.section, { type: 'profile', pid: pid }, lines); } });
-    };
+    col.appendChild(mh);
     if (C.confirm === 'removeProfile') {
       var mh2 = el('div');
       var other = f.profiles.filter(function (x) { return x !== p; })[0];
@@ -994,6 +1012,104 @@
           done: function () { go(C.section, null, ['Removed the profile ' + p.name + ' of ' + f.name + '.']); } });
       }, mh2));
     } else col.appendChild(foot({ remove: 'Remove this profile', confirmKey: 'removeProfile', removeOff: f.profiles.length === 1 ? f.name + ' needs at least one profile.' : null }));
+  }
+
+  /* ---- a profile's advanced settings: the wizard's advanced settings (the same settings, tabs and
+     controls), part of the profile's form. The left side (or the band's menu below 480 px) lists
+     its groups of settings; Save and Revert at its foot act on the profile; values that differ
+     from Orca's are marked as the wizard marks a changed value. */
+  C.advBad = null;
+  function renderProfileAdvanced(col, f, p, F, mh) {
+    var d = F.d, g = advCurrent();
+    col.appendChild(el('div', 'cfg-adv-ttl', 'Advanced settings'));
+    col.appendChild(kindLine(['Profile ', [p.name], ' of ', [f.name]]));
+    /* the two tabs, as the wizard's */
+    var tabs = el('div', 'adv-tabs cfg-adv-tabs'); tabs.setAttribute('role', 'tablist');
+    [['print', 'Print settings', PS.PRINT_SECTIONS], ['filament', 'Filament', PS.FILAMENT_SECTIONS]].forEach(function (t) {
+      var n = 0; t[2].forEach(function (s) { s.groups.forEach(function (gr) { gr.rows.forEach(function (r) { if (d.vals.hasOwnProperty(r.key)) n++; }); }); });
+      var b = el('button', 'adv-tab' + (g.tab === t[0] ? ' on' : ''), t[1] + (n ? ' · ' + n + ' changed' : '')); b.type = 'button'; b.setAttribute('role', 'tab');
+      b.addEventListener('click', function () { if (g.tab !== t[0]) { C.advSec = t[0] + ':' + t[2][0].name; render(); } });
+      tabs.appendChild(b);
+    });
+    col.appendChild(tabs);
+    col.appendChild(el('p', 'adv-based', g.tab === 'print' ? 'Based on Orca\'s print settings for the printer, nozzle and quality chosen at the Settings step.' : 'Based on ' + f.catalog + '.'));
+    var area = el('div', 'adv-col cfg-adv-col');
+    var ct = el('div', 'adv-col-top'); ct.appendChild(el('span', 'adv-col-name', g.name)); area.appendChild(ct);
+    if (g.tab === 'filament' && S.filamentFail) area.appendChild(msg('error', 'Something went wrong inside PenguinSlicer.', 'Tell PenguinSlicer developers what you were doing when it happened.'));
+    else {
+      g.section.groups.forEach(function (gr) {
+        var gd = el('div', 'adv-grp open'); gd.appendChild(el('div', 'adv-sub', gr.name));
+        var rows = el('div', 'adv-rows');
+        gr.rows.forEach(function (s) { rows.appendChild(advRow(s, d, f, p)); });
+        gd.appendChild(rows); area.appendChild(gd);
+      });
+      if (g.tab === 'filament' && p.alsoSet && g.section === PS.FILAMENT_SECTIONS[PS.FILAMENT_SECTIONS.length - 1]) {
+        var as = el('div', 'also-set'); as.appendChild(el('div', 'adv-sub', 'Also set by ' + p.name));
+        p.alsoSet.forEach(function (a) { var r = el('div', 'adv-row'); r.appendChild(el('label', null, a[0])); r.appendChild(el('span', 'ctl', a[1])); as.appendChild(r); });
+        area.appendChild(as);
+      }
+    }
+    col.appendChild(area);
+    col.appendChild(mh);
+    col.appendChild(foot({}));
+  }
+  /* one setting's row, its controls the wizard's; a value Orca gives per flow has two values */
+  function advRow(s, d, f, p) {
+    var changed = d.vals.hasOwnProperty(s.key), v = d.vals[s.key];
+    var row = el('div', 'adv-row' + (changed ? ' changed' : '') + (s.perFlow ? ' two' : '')); row.setAttribute('data-k', s.key);
+    row.appendChild(el('label', null, s.label));
+    var ctl = el('div', 'ctl');
+    /* num: a typed value, read as a number and held to the setting's ceiling */
+    function put(flw, raw, num) {
+      var x = raw;
+      if (num) {
+        x = x.trim() === '' ? (s.base === null ? null : s.base) : parseFloat(x);
+        if (typeof x === 'number' && isNaN(x)) { C.advBad = { key: s.key, text: s.label + ' is a number, such as ' + (s.base === null ? 0.8 : s.base) + '.' }; render(); return; }
+        if (s.ceiling && x > s.ceiling) { C.advBad = { key: s.key, text: s.label + ' must be at most ' + s.ceiling + ', not ' + raw.trim() + '.' }; render(); return; }
+      }
+      C.advBad = null;
+      if (flw) {
+        var o = d.vals[s.key] && typeof d.vals[s.key] === 'object' ? H.clone(d.vals[s.key]) : {};
+        if (x === s.base) delete o[flw]; else o[flw] = x;
+        if (Object.keys(o).length) d.vals[s.key] = o; else delete d.vals[s.key];
+      } else if (x === s.base) delete d.vals[s.key]; else d.vals[s.key] = x;
+      render();
+    }
+    if (s.perFlow) {
+      [['std', 'Standard'], ['hf', 'High Flow']].forEach(function (fw) {
+        var one = el('span', 'flow-one');
+        one.appendChild(el('span', 'flow-l', fw[1]));
+        var cur = v && typeof v === 'object' && v[fw[0]] != null ? v[fw[0]] : s.base;
+        var i = el('input', 'num-text' + (v && typeof v === 'object' && v[fw[0]] != null ? ' differs' : '')); i.type = 'text'; i.inputMode = 'decimal'; i.value = cur === null ? '' : cur;
+        if (cur === null) i.placeholder = s.nil;
+        i.setAttribute('aria-label', s.label + ', ' + (fw[0] === 'hf' ? 'High Flow nozzle' : 'standard nozzle'));
+        i.addEventListener('change', function () { put(fw[0], i.value, true); });
+        one.appendChild(i); one.appendChild(el('span', 'unit', s.unit || ''));
+        ctl.appendChild(one);
+      });
+    } else {
+      var cv = changed ? v : s.base, input2;
+      if (s.toggle) { input2 = el('input'); input2.type = 'checkbox'; input2.checked = !!cv; input2.addEventListener('change', function () { put(null, input2.checked); }); }
+      else if (s.choices) { input2 = el('select'); s.choices.forEach(function (c) { var o = el('option', null, c); if (c === cv) o.selected = true; input2.appendChild(o); }); input2.addEventListener('change', function () { put(null, input2.value); }); }
+      else if (s.nil) {
+        input2 = el('select'); [s.nil, '0.6', '0.8', '1.0'].forEach(function (c) { var o = el('option', null, c); if ((cv === null && c === s.nil) || String(cv) === c) o.selected = true; input2.appendChild(o); });
+        input2.addEventListener('change', function () { put(null, input2.value === s.nil ? null : parseFloat(input2.value)); });
+      } else { input2 = el('input', 'num-text'); input2.type = 'text'; input2.inputMode = 'decimal'; input2.value = cv; input2.addEventListener('change', function () { put(null, input2.value, true); }); }
+      input2.setAttribute('aria-label', s.label);
+      ctl.appendChild(input2); ctl.appendChild(el('span', 'unit', s.unit && !s.toggle && !s.choices ? s.unit : ''));
+    }
+    row.appendChild(ctl);
+    if (changed) {
+      var was = el('div', 'was', 'Orca\'s value ' + PS.fmt(s.base, s) + (s.perFlow ? ' for both flows ' : ' '));
+      was.appendChild(H.link('Reset', function () { delete d.vals[s.key]; C.advBad = null; render(); }, 'reset'));
+      row.appendChild(was);
+    }
+    if (s.key === 'nozzle_temperature') {
+      var range = p.alsoSet ? [220, 240] : PS.RANGE[f.catalog], vs = v && typeof v === 'object' ? [v.std, v.hf] : [];
+      vs.forEach(function (t) { if (range && t != null && (t < range[0] || t > range[1])) row.appendChild(el('div', 'was', t + ' °C is outside the ' + range[0] + ' to ' + range[1] + ' °C that ' + f.catalog + ' recommends.')); });
+    }
+    if (C.advBad && C.advBad.key === s.key) row.appendChild(el('div', 'bad', C.advBad.text));
+    return row;
   }
 
   /* ---- the task Add a profile: a new profile of this filament, starting as a copy of one of its own */
@@ -1013,7 +1129,7 @@
     function upd() {
       var v = d.name.trim(), taken = f.profiles.some(function (x) { return x.name.toLowerCase() === v.toLowerCase(); });
       bad.textContent = taken ? f.name + ' already has a profile named ' + v + '. Choose another name.' : '';
-      fromNote.textContent = 'The new profile takes the nozzle and settings of ' + base().name + ': ' + nozzleLine(base()).replace(/^For/, 'for') + '. Change them on its screen.';
+      fromNote.textContent = 'The new profile starts with the quality and changes of ' + base().name + '. Change them on its screen.';
       tf.btn.disabled = !v || taken || !d.purpose.trim();
     }
     upd();
@@ -1021,14 +1137,14 @@
       var v = d.name.trim(), pu = d.purpose.trim(), b = base(), fid = f.id, bid = b.id, newId = H.uid('g-');
       var line = 'Added the profile ' + v + ' of ' + f.name + '.';
       PS.saveFlow({ msgHost: mh, buttons: tf.el, saveBtn: tf.btn, itemName: f.name, lines: [line],
-        op: function () { return { fn: function (cf) { var x = PS.findFilament(cf, fid); if (!x) return; var bp = PS.findProfile(cf, fid, bid) || x.profiles[0]; x.profiles.push({ id: newId, name: v, purpose: pu, nozzle: H.clone(bp.nozzle), changes: H.clone(bp.changes), fchanges: H.clone(bp.fchanges), processes: H.clone(bp.processes) }); } }; },
+        op: function () { return { fn: function (cf) { var x = PS.findFilament(cf, fid); if (!x) return; var bp = PS.findProfile(cf, fid, bid) || x.profiles[0]; x.profiles.push({ id: newId, name: v, purpose: pu, quality: bp.quality, changes: H.clone(bp.changes), fchanges: H.clone(bp.fchanges) }); } }; },
         done: function () { go(C.section, { type: 'profile', pid: newId }, [line]); } });
     };
   }
 
   /* ================================================================ Add a filament: the search of the catalog filaments */
   function renderSearch(col) {
-    var cfg = PS.config(), keys = PS.groupProfiles(cfg), models = PS.groupModels();
+    var cfg = PS.config(), keys = PS.groupKeys(cfg), models = PS.groupModels();
     var sb = form('add-filament', function () { return { ticked: {}, q: '', brand: '', material: '', printer: 'yours' }; }); sb.name = 'Add a filament'; sb.dirty = null;
     var st = sb.d;
     var noPrinter = !models.length && !cfg.downloads.filter(function (x) { return !x.lost; }).length;
@@ -1091,28 +1207,11 @@
     if (full) tf.btn.title = 'The configuration holds at most 20 filaments.';
     draw();
     sb.run = function () {
-      var names = Object.keys(st.ticked), nozzle = PS.newProfileNozzle(), firstId = null;
+      var names = Object.keys(st.ticked), firstId = null;
       var lines = names.map(function (n) { return 'Added the filament ' + n + '.'; });
       PS.saveFlow({ msgHost: mh, buttons: tf.el, saveBtn: tf.btn, itemName: 'the filaments', lines: lines,
-        op: function () { return { fn: function (cf) { names.forEach(function (n) { if (cf.filaments.length >= 20) return; var id = 'g-' + n.replace(/\W+/g, '').slice(0, 6).toLowerCase(); if (!firstId) firstId = id; cf.filaments.push({ id: id, name: n, catalog: n, colour: '#9aa0a6', profiles: [{ id: id + '-std', name: 'Standard', purpose: n + ' as Orca ships it', nozzle: H.clone(nozzle), changes: {}, fchanges: {}, processes: {} }] }); }); } }; },
+        op: function () { return { fn: function (cf) { names.forEach(function (n) { if (cf.filaments.length >= 20) return; var id = 'g-' + n.replace(/\W+/g, '').slice(0, 6).toLowerCase(); if (!firstId) firstId = id; cf.filaments.push({ id: id, name: n, catalog: n, profiles: [{ id: id + '-std', name: 'Standard', purpose: n + ' as Orca ships it', quality: 'Standard', changes: {}, fchanges: {} }] }); }); } }; },
         done: function () { go(firstId ? 'f:' + firstId : 'printers', null, lines); } });
-    };
-  }
-
-  /* ================================================================ Uploaded files: as the first mockup had it */
-  function renderFiles(col) {
-    var cfg = PS.config();
-    var make = function () { return { units: cfg.units }; };
-    var F = form('files', make); F.make = make; F.name = 'Uploaded files';
-    var d = F.d;
-    col.appendChild(fld('Units', select([['mm', 'Millimetres'], ['in', 'Inches']], d.units, function (v) { d.units = v; refreshFoot(); })));
-    var mh = el('div'); col.appendChild(mh);
-    col.appendChild(foot({ noRevert: true }));
-    F.dirty = function () { return d.units !== cfg.units; };
-    F.save = function (then) {
-      var u = d.units, line = 'Changed the units of uploaded files to ' + (u === 'in' ? 'inches' : 'millimetres') + '.';
-      PS.saveFlow({ msgHost: mh, buttons: footRefs().el, saveBtn: footRefs().save, fromForm: true, itemName: 'the units of uploaded files', lines: [line],
-        op: function () { return { fn: function (cf) { cf.units = u; } }; }, done: function () { C.form = null; if (then) then(); else go('files', null, [line]); } });
     };
   }
 
@@ -1122,8 +1221,74 @@
     for (var i = S.history.length - 1; i >= 0; i--) if (S.history[i].kind !== 'default') { firstGroup = i; break; }
     return S.history.filter(function (e, i) { return e.kind !== 'default' || (firstGroup >= 0 && i < firstGroup); });
   }
+  /* ---- a file of an entry's configuration, and putting one back from a file */
+  var DAYS = { 'Fri Dec 11': '2026-12-11', 'Sat Dec 12': '2026-12-12', 'Sun Dec 13': '2026-12-13', 'Mon Dec 14': '2026-12-14', 'Tue Dec 15': '2026-12-15', 'Wed Dec 16': '2026-12-16' };
+  function entryDay(e) { return e.day || PS.NOW_TEXT; }
+  function fileName(e) { return 'penguinslicer-6238-' + (DAYS[entryDay(e)] || '2026-12-16') + '.json'; }
+  function fileText(e) {
+    return JSON.stringify({ kind: 'PenguinSlicer configuration', onshape_group: PS.GROUP, after: { who: e.who, day: entryDay(e), time: e.time },
+      filaments: snapConfig(e).filaments.map(function (f) { return { name: f.name, profiles: f.profiles.map(function (p) { return p.name; }) }; }) }, null, 2);
+  }
+  PS.cfgFileName = fileName; PS.cfgFileText = fileText;
+  function snapConfig(e) { var keep = S.ops; S.ops = e.snap.slice(); var cf = PS.config(); S.ops = keep; return cf; }
+  /* Download: saves the entry's configuration as a file on this computer (the browser's own download) */
+  function download(e) {
+    try {
+      var a = document.createElement('a'), url = URL.createObjectURL(new Blob([fileText(e)], { type: 'application/json' }));
+      a.href = url; a.download = fileName(e); document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    } catch (x) { /* the line below is what the page shows either way */ }
+    C.downloaded = e; C.fromFile = null; C.confirm = null; render();
+  }
+  /* a chosen file: what it holds and when it was saved, then Put back's question; or a refusal */
+  PS.cfgFromFile = function (name, text) {
+    var o = null;
+    try { o = JSON.parse(text); } catch (x) { o = null; }
+    C.downloaded = null; C.confirm = null;
+    if (!o || o.kind !== 'PenguinSlicer configuration' || !o.after) { C.fromFile = { name: name, refused: true }; render(); return; }
+    var hit = S.history.filter(function (e) { return e.who === o.after.who && entryDay(e) === o.after.day && e.time === o.after.time; })[0];
+    C.fromFile = { name: name, entry: hit || null, held: o };
+    render();
+  };
+  function fromFileBox() {
+    var ff = C.fromFile;
+    if (ff.refused) return msg('error', ff.name + ' is not a PenguinSlicer configuration, so nothing was put back.');
+    var box = el('div', 'cfg-confirm cfg-fromfile'), o = ff.held;
+    var names = o.filaments.map(function (f) { return f.name; }), np = o.filaments.reduce(function (a, f) { return a + f.profiles.length; }, 0);
+    box.appendChild(el('p', null, ff.name + ' was saved after ' + o.after.who + '\'s change of ' + o.after.day + ', ' + (o.after.time || 'the day it was added') + '. It holds the filaments ' + listWords(names) + ', with ' + np + (np === 1 ? ' profile.' : ' profiles.')));
+    if (!ff.entry) { box.appendChild(el('p', 'cfg-note amber', 'That change is not in this History any more, so this mockup cannot put it back.')); }
+    else box.appendChild(el('p', null, 'Put back this Onshape group\'s changes as they were in this file? Put back undoes later changes. The History keeps them.'));
+    var acts = el('div', 'cfg-foot'), yes = bt('Put back', 'danger');
+    yes.disabled = !ff.entry;
+    acts.appendChild(yes); acts.appendChild(bt('Cancel', null, function () { C.fromFile = null; render(); }));
+    box.appendChild(acts);
+    yes.addEventListener('click', function () {
+      yes.textContent = 'Saving…'; yes.disabled = true;
+      setTimeout(function () {
+        S.nextSave = 'ok'; PS.syncBar();
+        S.ops = ff.entry.snap.slice();
+        var line = 'Put back this Onshape group\'s changes from the file ' + ff.name + '.';
+        addEntry({ kind: 'save', who: PS.ME, day: null, time: nowTime(), lines: [line] });
+        PS.afterConfig(true);
+        C.fromFile = null;
+        go('history', null, [line]);
+      }, 450);
+    });
+    return box;
+  }
   function renderHistory(col) {
     C.form = null;
+    /* at the top: Put back from a file, through the browser's own file chooser */
+    var top = el('div', 'cfg-file-top');
+    var fi = el('input'); fi.type = 'file'; fi.accept = '.json,application/json'; fi.hidden = true; fi.id = 'cfg-file-input';
+    fi.addEventListener('change', function () {
+      var file = fi.files && fi.files[0]; if (!file) return;
+      var rd = new FileReader(); rd.onload = function () { PS.cfgFromFile(file.name, String(rd.result)); }; rd.onerror = function () { PS.cfgFromFile(file.name, ''); }; rd.readAsText(file);
+    });
+    top.appendChild(fi);
+    top.appendChild(bt('Put back from a file', null, function () { fi.value = ''; fi.click(); }));
+    col.appendChild(top);
+    if (C.fromFile) col.appendChild(fromFileBox());
     var list = visibleHistory();
     if (!list.length) { col.appendChild(el('p', 'cfg-empty', 'No changes yet.')); return; }
     var newestSave = list.filter(function (e) { return e.kind === 'save'; })[0];
@@ -1131,10 +1296,14 @@
     list.forEach(function (e) {
       var li = el('li', 'cfg-entry');
       var head = el('div', 'cfg-e-head');
-      head.appendChild(document.createTextNode(e.who + ' · ' + (e.kind === 'default' ? e.day : PS.when(e))));
-      if (e.kind === 'save' && e !== newestSave) { head.appendChild(document.createTextNode(' ')); head.appendChild(H.link('Put back', function () { C.confirm = { putback: e }; render(); })); }
+      head.appendChild(el('span', 'cfg-e-when', e.who + ' · ' + (e.kind === 'default' ? e.day : PS.when(e))));
+      var acts = el('span', 'cfg-e-acts');
+      if (e.kind === 'save' && e !== newestSave) acts.appendChild(H.link('Put back', function () { C.confirm = { putback: e }; C.downloaded = null; C.fromFile = null; render(); }));
+      acts.appendChild(H.link('Download', function () { download(e); }));
+      head.appendChild(acts);
       li.appendChild(head);
       e.lines.forEach(function (l) { li.appendChild(el('div', 'cfg-e-line', l)); });
+      if (C.downloaded === e) li.appendChild(el('div', 'cfg-note ok cfg-saved', 'Saved ' + fileName(e) + ' to this computer.'));
       if (C.confirm && C.confirm.putback === e) li.appendChild(putBackBox(e, list));
       ul.appendChild(li);
     });

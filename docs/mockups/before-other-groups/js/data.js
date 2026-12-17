@@ -25,17 +25,13 @@
   PS.NOZZLE_SIZES = [0.2, 0.4, 0.6, 0.8];
   PS.DOWNLOAD_MODELS = ['A1', 'A1 mini', 'H2S', 'P1P', 'P1S', 'P2S', 'X1', 'X1 Carbon', 'X1E'];
 
-  /* the process profiles each nozzle size offers (a sample in Orca's naming) */
-  PS.PROCESSES = {
-    '0.2': ['0.10mm Standard', '0.08mm Extra Fine', '0.06mm High Quality', '0.14mm Draft'],
-    '0.4': ['0.20mm Standard', '0.16mm Optimal', '0.12mm Fine', '0.24mm Draft', '0.28mm Extra Draft'],
-    '0.6': ['0.24mm Balanced Quality', '0.30mm Standard', '0.18mm Fine', '0.36mm Draft', '0.42mm Extra Draft'],
-    '0.8': ['0.40mm Standard', '0.32mm Fine', '0.48mm Draft', '0.56mm Extra Draft']
-  };
-  PS.ORCA_DEFAULT = { '0.2': '0.10mm Standard', '0.4': '0.20mm Standard', '0.6': '0.30mm Standard', '0.8': '0.40mm Standard' };
-  /* process profiles slowed on a High Flow nozzle on Orca 2.4.2 (a sample) */
-  PS.SLOWED_ON_HF = { '0.18mm Fine': true, '0.32mm Fine': true };
-  PS.MAX_LAYER = { '0.2': 0.14, '0.4': 0.28, '0.6': 0.42, '0.8': 0.56 };
+  /* Orca's print settings (its process profiles) for each nozzle size and quality, from Orca 2.4.2's
+     Standard family on the H2S: three layer heights for a 0.4 mm nozzle, one for each other size.
+     A quality a nozzle size has no print settings for takes the one it has. */
+  PS.QUALITIES = ['Draft', 'Standard', 'Fine'];
+  PS.ORCA_LAYERS = { '0.2': { Standard: 0.10 }, '0.4': { Draft: 0.24, Standard: 0.20, Fine: 0.16 }, '0.6': { Standard: 0.30 }, '0.8': { Standard: 0.40 } };
+  /* the model code in a process profile's name: the P1S and the X1 family use the X1C's */
+  PS.ORCA_CODE = { 'H2S': 'H2S', 'X1 Carbon': 'X1C', 'X1': 'X1C', 'X1E': 'X1C', 'P1S': 'X1C', 'P1P': 'P1P', 'P2S': 'P2S', 'A1': 'A1', 'A1 mini': 'A1M' };
 
   /* ---- the catalog of filaments: a sample. fits: the models it has a filament profile for;
      hf: whether it has a High Flow form ---- */
@@ -66,26 +62,25 @@
   /* the recommended nozzle temperature range of a catalog filament (a sample) */
   PS.RANGE = { 'Generic PETG': [220, 270], 'Generic PLA': [190, 240], 'Bambu PPA-CF': [280, 320] };
 
-  /* ---- the built-in default. Each profile names the nozzle it is made for (size and flow), and
-     may name a kept nozzle to use; the built-in default's profiles are all for the H2S's
-     0.6 mm High Flow nozzle. ---- */
-  function hf6() { return { size: 0.6, flow: 'hf', name: null }; }
+  /* ---- the built-in default. A profile belongs to a filament and is tied to no nozzle and no
+     printer type: a name, what it is for, a quality in words and its changes. At the Settings step
+     PenguinSlicer takes Orca's print settings for the printer type, nozzle size and quality, then
+     applies the profile's changes. ---- */
   PS.DEFAULT = function () {
-    return { units: 'mm', downloads: [], filaments: [
-      { id: 'd-petg', name: 'PETG', catalog: 'Generic PETG', colour: '#3a7bd5', profiles: [
-        { id: 'd-petg-structural', name: 'Structural', purpose: 'Strong parts: 6 walls, 40% infill', nozzle: hf6(), changes: { wall_loops: 6, sparse_infill_density: 40 }, fchanges: {}, processes: { 'H2S|0.6|hf': '0.24mm Balanced Quality' } },
-        { id: 'd-petg-pulley', name: 'Pulley', purpose: 'Round parts that turn: fine layers', nozzle: hf6(), changes: { wall_loops: 4 }, fchanges: {}, processes: { 'H2S|0.6|hf': '0.18mm Fine' } },
-        { id: 'd-petg-draft', name: 'Draft', purpose: 'Quick test fits', nozzle: hf6(), changes: { sparse_infill_density: 10 }, fchanges: {}, processes: { 'H2S|0.6|hf': '0.36mm Draft' } }
+    return { downloads: [], filaments: [
+      { id: 'd-petg', name: 'PETG', catalog: 'Generic PETG', profiles: [
+        { id: 'd-petg-structural', name: 'Structural', purpose: 'Strong parts: 6 walls, 40% infill', quality: 'Standard', changes: { wall_loops: 6, sparse_infill_density: 40 }, fchanges: {} },
+        { id: 'd-petg-pulley', name: 'Pulley', purpose: 'Round parts that turn: fine layers', quality: 'Fine', changes: { wall_loops: 4 }, fchanges: {} },
+        { id: 'd-petg-draft', name: 'Draft', purpose: 'Quick test fits', quality: 'Draft', changes: { sparse_infill_density: 10 }, fchanges: {} }
       ] },
-      { id: 'd-pla', name: 'PLA', catalog: 'Generic PLA', colour: '#f2f2f2', profiles: [
-        { id: 'd-pla-structural', name: 'Structural', purpose: 'Strong parts: 5 walls, 30% infill', nozzle: hf6(), changes: { wall_loops: 5, sparse_infill_density: 30 }, fchanges: {}, processes: { 'H2S|0.6|hf': '0.24mm Balanced Quality' } },
-        { id: 'd-pla-draft', name: 'Draft', purpose: 'Quick test fits', nozzle: hf6(), changes: { sparse_infill_density: 10 }, fchanges: {}, processes: { 'H2S|0.6|hf': '0.36mm Draft' } }
+      { id: 'd-pla', name: 'PLA', catalog: 'Generic PLA', profiles: [
+        { id: 'd-pla-structural', name: 'Structural', purpose: 'Strong parts: 5 walls, 30% infill', quality: 'Standard', changes: { wall_loops: 5, sparse_infill_density: 30 }, fchanges: {} },
+        { id: 'd-pla-draft', name: 'Draft', purpose: 'Quick test fits', quality: 'Draft', changes: { sparse_infill_density: 10 }, fchanges: {} }
       ] },
-      { id: 'd-gflex', name: 'G-Flex PETG', catalog: 'Generic PETG', colour: '#1d1d1d', profiles: [
-        { id: 'd-gflex-standard', name: 'Standard', purpose: 'Polymaker G-Flex PETG', nozzle: hf6(), changes: { wall_loops: 6, sparse_infill_density: 40 }, builtin: true,
+      { id: 'd-gflex', name: 'G-Flex PETG', catalog: 'Generic PETG', profiles: [
+        { id: 'd-gflex-standard', name: 'Standard', purpose: 'Polymaker G-Flex PETG', quality: 'Standard', changes: { wall_loops: 6, sparse_infill_density: 40 }, builtin: true,
           fchanges: { nozzle_temperature: { std: 230, hf: 245 }, nozzle_temperature_initial_layer: { std: 235, hf: 250 }, fan_min_speed: 10, fan_max_speed: 40, filament_max_volumetric_speed: { std: 10, hf: 18 } },
-          alsoSet: [['Filament id', 'PMPE20'], ['Vendor', 'Polymaker'], ['Recommended nozzle temperature', '220 to 240 °C']],
-          processes: { 'H2S|0.6|hf': '0.24mm Balanced Quality' } }
+          alsoSet: [['Filament id', 'PMPE20'], ['Vendor', 'Polymaker'], ['Recommended nozzle temperature', '220 to 240 °C']] }
       ] }
     ] };
   };

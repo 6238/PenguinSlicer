@@ -639,3 +639,8 @@ Held until the owner says to act.
   leaving two-nozzle printers out and from Orca's H2D profiles; not part of the fourth
   mockup.)
   The owner added: the one nozzle used might be the right nozzle rather than the first.
+- **Decided (owner): add "one nozzle of a two-nozzle printer" to the backlog when the
+  feedback is applied to the documents.** It replaces the backlog's entry on two-nozzle
+  printers: an H2D treated as a single-nozzle printer on its right nozzle (the printer's
+  main one, not the first in Orca's numbering), with what
+  [the brief](one-nozzle-of-two-brief.md) found and what only a real H2D can show.

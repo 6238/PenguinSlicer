@@ -64,6 +64,7 @@
         <select id="sc-event">
           <option value="">choose…</option>
           <optgroup label="The nozzle the chosen printer reports" data-setups="one several">
+            <option value="fit:chosen">reports the nozzle chosen (Send turns on)</option>
             <option value="fit:0.6:hf">reports a 0.6 mm High Flow nozzle</option>
             <option value="fit:0.6:std">reports a 0.6 mm standard nozzle</option>
             <option value="fit:0.4:std">reports a 0.4 mm standard nozzle</option>
@@ -201,7 +202,11 @@
       <div id="notices" aria-live="polite"></div>
       <section class="step" data-step="parts">
         <h2>Parts</h2>
-        <div class="select-status">Click a part in the Part Studio</div>
+        <div class="select-status" id="parts-step-prompt">Click a part in the Part Studio</div>
+        <div id="parts-upload" hidden>
+          <div id="dropzone" tabindex="0" role="button" title="Uploading is not faked in this mockup"><p>Drop STL files here, or click to choose</p></div>
+          <p class="hint upload-units" id="upload-units"></p>
+        </div>
         <ul id="parts-list"></ul>
         <p class="hint" id="parts-total"></p>
       </section>
@@ -229,7 +234,7 @@
       <button type="button" id="btn-next" class="btn primary">Next</button>
       <div id="final-action" class="split-btn" hidden>
         <button type="button" id="btn-do" class="btn primary">Send</button>
-        <button type="button" id="btn-do-caret" class="btn primary split-caret" aria-label="Choose action" aria-haspopup="menu">&#9662;</button>
+        <button type="button" id="btn-do-caret" class="btn primary split-caret" aria-label="Choose action" aria-haspopup="menu"><span class="caret-arrow"></span></button>
         <ul id="do-menu" class="do-menu" role="menu" hidden>
           <li role="none"><button type="button" role="menuitem" id="do-download">Download the sliced file</button></li>
         </ul>

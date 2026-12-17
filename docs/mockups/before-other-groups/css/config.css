@@ -299,3 +299,71 @@
 /* the Send step's lines */
 #wizard .send-lines { margin-top: 0; }
 #wizard .send-sum .pick-list { left: auto; right: 0; min-width: 0; width: min(270px, calc(var(--panel-width, 320px) - 40px)); }
+#wizard .send-nozzle { margin-top: 6px; font-size: 12px; line-height: 16px; color: var(--muted); }
+#wizard .send-nozzle .amber { color: var(--warn); font-weight: 600; }
+
+/* ---- the Settings step: the printer as a plain line, notes under a menu, the Orca print settings taken ---- */
+#wizard .plain-line { padding: 8px 0 2px; font-weight: 600; }
+#wizard .grey-line.field-after { margin: 4px 0 0; }
+#wizard .grey-line.orca-line { margin-top: -4px; overflow-wrap: anywhere; }
+
+/* ---- every dropdown: one larger, wider arrow, the same in the wizard, the configuration and the
+   mockup's bar. A 16 × 10 chevron with a heavier stroke, 10 px from the right edge. ---- */
+#wizard select, #wizard select.cfg-in, #scenario select {
+  appearance: none; -webkit-appearance: none;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%232b3440' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 16px 10px; padding-right: 36px;
+}
+#wizard select { background-color: var(--panel-2); }
+#wizard select.cfg-in { background-color: #fff; padding-right: 36px; }
+#wizard .adv-row .ctl select { background-position: right 8px center; background-size: 16px 10px; padding-right: 32px; }
+#scenario select { padding-right: 30px; background-position: right 7px center; background-color: #fffdf0; }
+#wizard .pick-btn { padding-right: 40px; }
+#wizard .pick-chev { right: 10px; width: 16px; height: 10px; margin-top: -5px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%232b3440' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 16px 10px; }
+#wizard .cfg-caret { display: inline-block; width: 16px; height: 10px; margin-left: 8px; vertical-align: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%230b2a4a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 16px 10px; }
+#wizard .split-caret .caret-arrow { display: inline-block; width: 16px; height: 10px; vertical-align: middle;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 16px 10px; }
+@media (forced-colors: active) {
+  #wizard select, #wizard select.cfg-in, #wizard .adv-row .ctl select, #scenario select { appearance: auto; -webkit-appearance: auto; background-image: none; }
+}
+
+/* ---- a profile's advanced settings in the configuration area: the wizard's rows, tabs and marks ---- */
+#wizard .cfg-rail-sep, #wizard .cfg-mn-sep { height: 0; border-top: 1px solid #d5d9df; margin: 8px 4px; }
+#wizard .cfg-rail-it, #wizard .cfg-mn-it { display: flex; align-items: center; gap: 6px; }
+#wizard .cfg-it-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-n { flex: none; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--warn-line); color: #fff; font-size: 10px; line-height: 16px; font-weight: 700; text-align: center; }
+#wizard .cfg-adv-ttl { font-weight: 600; font-size: 16px; margin-bottom: 2px; }
+@container wiz (min-width: 480px) { #wizard .cfg-adv-ttl { display: none; } }
+#wizard .cfg-adv-tabs { padding: 0; margin: 2px 0 0; }
+#wizard .cfg-col .adv-based { margin: 8px 0 0; }
+#wizard .cfg-adv-col { max-width: 520px; }
+#wizard .cfg-adv-col .adv-sub { cursor: default; }
+#wizard .cfg-adv-col .adv-sub:hover { color: var(--ink); }
+#wizard .cfg-adv-col .adv-rows { padding-left: 4px; }
+#wizard .cfg-adv-col .adv-col-top { position: static; background: none; }
+#wizard .adv-row.two .ctl { grid-column: 1 / -1; justify-self: start; flex-wrap: wrap; gap: 4px 12px; }
+#wizard .adv-row .flow-one { display: inline-flex; align-items: center; gap: 4px; }
+#wizard .adv-row .flow-l { font-size: 12px; color: var(--muted); }
+#wizard .adv-row .ctl input.num-text.differs { border-color: var(--warn-line); box-shadow: 0 0 0 1px var(--warn-line); }
+#wizard .cfg-changes { margin: 0 0 8px; padding-left: 18px; font-size: 13px; }
+#wizard .cfg-changes li { margin-bottom: 2px; }
+#wizard .cfg-adv-entry { margin: 4px 0 8px; }
+#wizard .cfg-example { margin: 0 0 10px; }
+
+/* ---- a printer's whole values, asked of its printer connector ---- */
+#wizard .cfg-whole { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: #1f2328; overflow-wrap: anywhere; }
+#wizard .cfg-in.ro.cfg-whole { color: #1f2328; }
+#wizard p.cfg-asking { margin: 0 0 6px; }
+#wizard .cfg-nzrow { align-items: center; }
+#wizard .cfg-nzrow > .cfg-inlk { flex: none; }
+#wizard .cfg-guide { margin-top: 2px; }
+
+/* ---- History: Put back from a file at the top, Download on each entry ---- */
+#wizard .cfg-file-top { margin-bottom: 10px; }
+#wizard .cfg-fromfile { margin: 0 0 10px; }
+#wizard .cfg-e-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; }
+#wizard .cfg-e-acts { display: inline-flex; gap: 12px; }
+#wizard .cfg-saved { margin-top: 4px; }

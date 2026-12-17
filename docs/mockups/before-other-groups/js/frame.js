@@ -23,7 +23,7 @@
     $('#frame').hidden = wide; $('#standalone').hidden = !wide;
     (wide ? $('#sa-slot') : $('#panel-slot')).appendChild($('#wizard'));
     $('#sc-width').value = v;
-    PS.renderAdvanced(); PS.cfgRender();
+    PS.renderAdvanced(); PS.cfgRender(); if (S.step) PS.renderParts();
   }
   PS.setWidth = setWidth;
 
@@ -71,6 +71,7 @@
       p = PS.targetPrinter() || PS.supportedPrinters()[0];
       if (p) {
         var a = k.split(':');
+        if (a[1] === 'chosen') a = ['fit', String(S.plate.nozzle.size), PS.normFlow(S.plate.nozzle.size, S.plate.nozzle.flow)];
         if (a[1] === 'none') p.nozzleKnown = false;
         else { p.nozzleKnown = true; p.nozzle = parseFloat(a[1]); p.flow = PS.MODELS[p.model] && !PS.MODELS[p.model].flows ? 'std' : a[2]; }
       }
@@ -133,7 +134,15 @@
     if (b) b.click(); return b;
   }
   function sliceNow() { S.plate.slices[PS.targetKey()] = true; }
-  function target(name) { var p = byName(name); if (p) S.plate.target = 'p:' + p.id; }
+  function target(name) { var p = byName(name); if (p) PS.setTarget('p:' + p.id); }
+  /* at the Send step, another printer chosen: the nozzle chosen stays */
+  function targetKeep(name) { var p = byName(name); if (p) S.plate.target = 'p:' + p.id; }
+  function nozzle(size, flow) { S.plate.nozzle = { size: size, flow: flow }; }
+  function printerShown(n) { printerItem(n); var p = byName(n) || PS.supportedPrinters()[0]; PS.C.asked[p.id] = 'shown'; PS.cfgRender(); }
+  function advOf(fid, pidv, sec) { PS.C.advSec = sec || 'print:Quality'; cfg('f:' + fid, { type: 'profile', pid: pidv, adv: true }); }
+  /* choosing a file in Put back from a file: the file Download saved of the given History entry */
+  function entryOn(day) { return S.history.filter(function (e) { return e.kind === 'save' && e.day === day; })[0] || S.history[S.history.length - 1]; }
+  function chooseFile(day) { var e = entryOn(day); PS.cfgFromFile(PS.cfgFileName(e), PS.cfgFileText(e)); }
   function packed() { S.plate.places = PS.PACKED_PLACES.map(function (p) { return p.slice(); }); }
   function step(n) { PS.gotoStep(n); }
   function pop(row) { PS.openPop(); if (row) { var p = byName(row); S.ppOpen = p.id; if (p.ending) S.seenEndings[p.ending.id] = true; PS.renderIcon(); } }
@@ -183,41 +192,48 @@
       ['details-printing-row', 'Printer details: a printing printer opened', 'several', function () { pop('Shop H2S'); }],
       ['details-offline-row', 'Printer details: a printer whose printer connector is offline, opened', 'offline', function () { pop('Alex\'s X1C'); }]
     ]],
-    ['Settings and Layout steps', [
-      ['settings-nozzle', 'Settings: the grey line naming the nozzle the profile is for (PA6-CF, Structural)', 'one', function () { profileOf('g-pa6cf001', 'g-pa6-strong'); step('settings'); }],
-      ['settings-flow', 'Settings: the grey line of a profile set for one nozzle flow only (Warm)', 'several', function () { target('Alex\'s X1C'); S.plate.profileId = 'g-warm0001'; step('settings'); }],
-      ['settings-notfit', 'Settings: a filament that does not fit, greyed in the Filament menu', 'several', function () { target('Alex\'s A1'); step('settings'); openPick('#settings-body'); }],
+    ['Parts, Settings, Layout and Preview steps', [
+      ['parts-upload', 'Parts, in a browser tab: the upload area and "Read STL files in"', 'one', function () { setWidth('tab'); step('parts'); }, ALL],
+      ['settings', 'Settings: Filament, Printer, Nozzle, Profile, and the Orca print settings taken', 'several', function () { step('settings'); }, ALL],
+      ['settings-printer-open', 'Settings: the Printer menu opened, each printer\'s fitted nozzle', 'several', function () { step('settings'); openPick('#settings-body .field:nth-child(2)'); }],
+      ['settings-nozzle-open', 'Settings: the Nozzle menu opened, the fitted one marked "on Shop H2S now"', 'one', function () { step('settings'); openPick('#settings-body .field:nth-child(3)'); }, PRN],
+      ['settings-nozzle-unknown', 'Settings: a printer that has not reported its nozzle (Shop P1S), none marked, the first chosen', 'several', function () { target('Shop P1S'); step('settings'); openPick('#settings-body .field:nth-child(3)'); }],
+      ['settings-fine', 'Settings: a Fine profile on a 0.4 mm nozzle takes Orca\'s 0.16 mm print settings (Pulley)', 'one', function () { profileOf('d-petg', 'd-petg-pulley'); target('Shop H2S'); nozzle(0.4, 'std'); step('settings'); }],
+      ['settings-only', 'Settings: a 0.6 mm nozzle has one Orca print settings, so Fine changes nothing (Pulley)', 'one', function () { profileOf('d-petg', 'd-petg-pulley'); step('settings'); }],
+      ['settings-none', 'Settings, no printer: Printer type for a download, the catalog\'s nozzles opened', 'none', function () { step('settings'); openPick('#settings-body .field:nth-child(3)'); }],
+      ['settings-flow', 'Settings: a profile that sets a value for one nozzle flow only (Warm)', 'several', function () { target('Garage H2S'); nozzle(0.4, 'std'); S.plate.profileId = 'g-warm0001'; step('settings'); }],
+      ['settings-notfit', 'Settings: a filament that does not fit, greyed in the Filament menu', 'several', function () { target('Alex\'s A1'); step('settings'); openPick('#settings-body .field:nth-child(1)'); }],
       ['settings-lost', 'Settings: a profile holding a setting PenguinSlicer no longer has', 'several', function () { S.plate.profileId = 'g-lowfan1'; step('settings'); }],
-      ['layout-menu', 'Layout: the line of figures with the printer choice', 'several', function () { step('layout'); }],
-      ['layout-menu-open', 'Layout: the printer choice opened', 'several', function () { step('layout'); openPick('#layout-body'); }],
+      ['layout-line', 'Layout: the line naming the printer and the nozzle', 'several', function () { step('layout'); }, ALL],
       ['layout-redrawn', 'Layout: redrawn for Alex\'s X1C, instances kept from the centre', 'several', function () { target('Alex\'s X1C'); step('layout'); }],
-      ['layout-one', 'Layout: one printer, its name as plain text', 'one', function () { step('layout'); }],
       ['layout-default', 'Layout: no printer, the built-in default\'s printer type', 'none', function () { step('layout'); }],
-      ['layout-sliced', 'Layout: after a slice, the name as plain text', 'several', function () { sliceNow(); step('layout'); }],
-      ['layout-removed', 'Layout: the target removed by another user', 'several', function () { target('Garage H2S'); step('layout'); PS.event('remove_target'); }]
+      ['layout-removed', 'Layout: the target removed by another user', 'several', function () { target('Garage H2S'); step('layout'); PS.event('remove_target'); }],
+      ['preview-line', 'Preview: sliced for the printer and the nozzle', 'several', function () { sliceNow(); step('preview'); }, ALL]
     ]],
     ['The Send step', [
       ['send-printing', 'Chosen printer printing (another user\'s print), with the blue line', 'several', function () { sliceNow(); step('send'); }],
       ['send-menu', 'The printer choice opened: every state, greyed rows, For download', 'several', function () { sliceNow(); step('send'); openPick('#send-body'); }],
       ['send-free', 'A free printer: the plate-clear line naming the place', 'several', function () { target('Garage H2S'); sliceNow(); step('send'); }],
       ['send-one-free', 'One printer, free: the name as plain text', 'one', function () { sliceNow(); step('send'); }],
-      ['send-one-mismatch', 'One printer: it reports another nozzle than the profile\'s, Send off', 'one', function () { PS.event('fit:0.6:std'); sliceNow(); step('send'); }],
-      ['send-one-named', 'One printer: the profile names a kept nozzle (PA6-CF only), the reminder', 'one', function () { profileOf('g-pa6cf001', 'g-pa6-strong'); PS.event('fit:0.6:std'); sliceNow(); step('send'); }],
-      ['send-one-unknown', 'One printer: no nozzle reported yet, Send off', 'one', function () { PS.event('fit:none'); sliceNow(); step('send'); }],
-      ['send-flow-not-reported', 'A printer that does not report its nozzle flow (Shop P1S)', 'several', function () { PS.event('nozzle_known'); profileOf('d-petg', 'g-warm0001'); target('Shop P1S'); sliceNow(); step('send'); }],
+      ['send-one-mismatch', 'One printer: another nozzle fitted, Send off, "Fit the 0.6 mm High Flow nozzle", Slice for the fitted one instead', 'one', function () { sliceNow(); PS.event('fit:0.4:std'); step('send'); }],
+      ['send-one-swapped', 'One printer: the printer now reports the nozzle chosen, Send on by itself', 'one', function () { sliceNow(); PS.event('fit:0.4:std'); step('send'); PS.event('fit:chosen'); }],
+      ['send-one-instead', 'One printer: "Slice for the 0.4 mm standard nozzle instead", back through slicing', 'one', function () { sliceNow(); PS.event('fit:0.4:std'); step('send'); clickText('Slice for the 0.4 mm standard nozzle instead'); }],
+      ['send-one-unknown', 'One printer: no nozzle reported yet, Send off', 'one', function () { sliceNow(); PS.event('fit:none'); step('send'); }],
+      ['send-flow-not-reported', 'A printer that does not report its nozzle flow (Shop P1S)', 'several', function () { PS.event('nozzle_known'); target('Shop P1S'); sliceNow(); step('send'); }],
+      ['send-no-hf', 'Switched to a printer type with no High Flow nozzle (Alex\'s A1) with a High Flow nozzle chosen', 'several', function () { packed(); sliceNow(); S.plate.sliceFrom = S.plate.target; targetKeep('Alex\'s A1'); step('send'); }],
       ['send-screen', 'Printing a print started on the printer\'s screen (no sender)', 'several', function () { PS.preset('screen'); sliceNow(); step('send'); }],
       ['send-waiting', 'Printing, waiting for a person', 'several', function () { PS.preset('waitShop'); sliceNow(); step('send'); }],
       ['send-notconn', 'Not connected: the four amber lines', 'offline', function () { target('Alex\'s X1C'); sliceNow(); step('send'); }],
-      ['send-same', 'Switched to a printer of the same printer type: the same slice is sent', 'several', function () { sliceNow(); target('Garage H2S'); step('send'); }],
-      ['send-slice-again', 'Switched to another printer type, every instance fits: Slice for', 'several', function () { packed(); sliceNow(); S.plate.sliceFrom = S.plate.target; target('Alex\'s X1C'); step('send'); }],
-      ['send-lay-out', 'Switched to another printer type, instances do not fit: Lay out for', 'several', function () { sliceNow(); S.plate.sliceFrom = S.plate.target; target('Alex\'s X1C'); step('send'); }],
-      ['send-laid-out', 'After Lay out for: the Layout step with Go back', 'several', function () { sliceNow(); S.plate.sliceFrom = S.plate.target; target('Alex\'s X1C'); step('send'); clickText('Lay out for Alex\'s X1C'); }],
-      ['send-settings', 'Switched printer with a setting the other printer does not allow', 'several', function () { packed(); S.plate.changes.hot_plate_temp = 115; sliceNow(); S.plate.sliceFrom = S.plate.target; target('Alex\'s X1C'); step('send'); }],
+      ['send-same', 'Switched to a printer of the same printer type: the same slice is sent', 'several', function () { sliceNow(); targetKeep('Garage H2S'); step('send'); }],
+      ['send-slice-again', 'Switched to another printer type, every instance fits: Slice for', 'several', function () { packed(); sliceNow(); S.plate.sliceFrom = S.plate.target; targetKeep('Alex\'s X1C'); step('send'); }],
+      ['send-lay-out', 'Switched to another printer type, instances do not fit: Lay out for', 'several', function () { sliceNow(); S.plate.sliceFrom = S.plate.target; targetKeep('Alex\'s X1C'); step('send'); }],
+      ['send-laid-out', 'After Lay out for: the Layout step with Go back', 'several', function () { sliceNow(); S.plate.sliceFrom = S.plate.target; targetKeep('Alex\'s X1C'); step('send'); clickText('Lay out for Alex\'s X1C'); }],
+      ['send-settings', 'Switched printer with a setting the other printer does not allow', 'several', function () { packed(); S.plate.changes.hot_plate_temp = 115; sliceNow(); S.plate.sliceFrom = S.plate.target; targetKeep('Alex\'s X1C'); step('send'); }],
       ['send-filament', 'A filament that does not fit a printer (Black PPA): its row greyed', 'several', function () { S.plate.filamentId = 'g-blackppa'; S.plate.profileId = 'g-blackppa-std'; sliceNow(); step('send'); openPick('#send-body'); }],
       ['send-refusal', 'The printer now reports another nozzle than the profile\'s: Send off', 'several', function () { target('Garage H2S'); sliceNow(); step('send'); PS.event('fit:0.4:std'); }],
       ['send-storage', 'A model that needs a storage card reports none (Shop P1S)', 'several', function () { PS.event('nozzle_known'); profileOf('d-petg', 'g-warm0001'); target('Shop P1S'); sliceNow(); PS.event('storage_card'); step('send'); }],
       ['send-signed', 'The amber warning: may not take commands from PenguinSlicer', 'several', function () { PS.event('nozzle_known'); profileOf('d-petg', 'g-warm0001'); target('Shop P1S'); sliceNow(); PS.event('signed'); step('send'); }],
-      ['send-download', 'A printer type for download chosen: Download only', 'several', function () { S.plate.target = 'd:X1 Carbon|0.4|std'; sliceNow(); step('send'); }],
+      ['send-download', 'A printer type for download chosen: Download only', 'several', function () { PS.setTarget('d:X1 Carbon|0.4|std'); sliceNow(); step('send'); }],
       ['send-none', 'No printer: "This Onshape group has no printer yet.", Download on', 'none', function () { sliceNow(); step('send'); }],
       ['send-card', 'After Send: the print card naming the printer', 'several', function () { target('Garage H2S'); sliceNow(); step('send'); clickText('Send to Garage H2S', $('#wiz-nav')); }],
       ['send-target-removed', 'The chosen printer removed by another user at the Send step', 'several', function () { target('Garage H2S'); sliceNow(); step('send'); PS.event('remove_target'); }],
@@ -232,16 +248,18 @@
       ['printers-empty', 'Printers: no printer connector yet', 'none', function () { cfg('printers'); }],
       ['printers-offline', 'Printers: a printer connector offline', 'offline', function () { cfg('printers'); }],
       ['printers-unsupported', 'Printers: printers PenguinSlicer does not support, a lost printer type', 'unsupported', function () { cfg('printers'); }],
-      ['printer', 'A printer: its form, the nozzles kept for it, the one fitted now', 'one', function () { printerItem('Shop H2S'); }, PRN],
-      ['printer-fitted-two', 'A printer: the fitted nozzle matches two kept nozzles', 'one', function () { PS.event('fit:0.6:std'); printerItem('Shop H2S'); }],
-      ['printer-fitted-unknown', 'A printer: no nozzle reported yet (Shop P1S)', 'several', function () { printerItem('Shop P1S'); }],
-      ['printer-unsupported', 'A printer PenguinSlicer does not support', 'several', function () { printerItem('Shop H2D'); }],
-      ['nozzle-add', 'Adding a nozzle: a new row of the list, Changes not saved', 'one', function () { printerItem('Shop H2S'); draft(function (d) { d.kept.push({ size: '0.4', flow: 'std', name: 'Fine detail' }); }); }, PRN],
-      ['nozzle-remove', 'Removing a kept nozzle: the row gone, Changes not saved', 'one', function () { printerItem('Shop H2S'); draft(function (d) { d.kept.splice(2, 1); }); }],
-      ['rename', 'A printer\'s name taken', 'several', function () { printerItem('Garage H2S'); draft(function (d) { d.name = 'Shop H2S'; }); }],
-      ['change-code', 'Changing the access code in its field', 'one', function () { printerItem('Shop H2S'); draft(function (d) { d.code = '4188027'; }); }, PRN],
-      ['change-code-saved', 'After Save: the printer connector trying the new access code, then the result', 'one', function () { printerItem('Shop H2S'); draft(function (d) { d.code = '4188027'; }); saveNow(); }, PRN],
-      ['change-ip', 'Changing the IP address in its field', 'one', function () { printerItem('Shop H2S'); draft(function (d) { d.ip = ''; }); }, PRN],
+      ['printer', 'A printer: asking its printer connector for the serial number, IP address and access code, then shown', 'one', function () { printerItem('Shop H2S'); }, PRN],
+      ['printer-shown', 'A printer: the three values shown whole, its nozzles, the one on it now', 'one', function () { printerShown('Shop H2S'); }, PRN],
+      ['printer-offline', 'A printer whose printer connector is not connected: the values cannot be shown', 'offline', function () { printerItem('Alex\'s X1C'); }],
+      ['printer-fitted-unknown', 'A printer: no nozzle reported yet (Shop P1S)', 'several', function () { printerShown('Shop P1S'); }],
+      ['printer-unsupported', 'A printer PenguinSlicer does not support', 'several', function () { printerShown('Shop H2D'); }],
+      ['nozzle-add', 'Adding a nozzle: a new row with two menus, Changes not saved', 'one', function () { printerShown('Shop H2S'); draft(function (d) { d.nozzles.push({ size: '0.8', flow: 'std' }); }); }, PRN],
+      ['nozzle-add-taken', 'Adding a nozzle the printer already has: the refusal', 'one', function () { printerShown('Shop H2S'); draft(function (d) { d.nozzles.push({ size: '0.4', flow: 'std' }); }); }],
+      ['nozzle-remove', 'Removing a nozzle: the row gone, Changes not saved', 'one', function () { printerShown('Shop H2S'); draft(function (d) { d.nozzles.splice(2, 1); }); }],
+      ['rename', 'A printer\'s name taken', 'several', function () { printerShown('Garage H2S'); draft(function (d) { d.name = 'Shop H2S'; }); }],
+      ['change-code', 'Changing the access code in its field', 'one', function () { printerShown('Shop H2S'); draft(function (d) { d.code = '4188027'; }); }, PRN],
+      ['change-code-saved', 'After Save: the printer connector trying the new access code, then the result', 'one', function () { printerShown('Shop H2S'); draft(function (d) { d.code = '4188027'; }); saveNow(); }, PRN],
+      ['change-ip', 'Changing the IP address in its field', 'one', function () { printerShown('Shop H2S'); draft(function (d) { d.ip = ''; }); }, PRN],
       ['remove-printer', 'Removing a printer: the question in place of the foot', 'several', function () { printerItem('Garage H2S'); ask('removePrinter'); }, PRN],
       ['remove-printing', 'Removing a printer that is printing: the question', 'several', function () { printerItem('Shop H2S'); ask('removePrinter'); }],
       ['removed-printer', 'Removed: the message, the printer gone, back on Printers', 'several', function () { printerItem('Garage H2S'); ask('removePrinter'); clickText('Remove', $('.cfg-confirm')); }, PRN],
@@ -272,19 +290,25 @@
       ['search-typed', 'Add a filament: "petg bambu" typed, one ticked', 'several', function () { search({ ticked: { 'Bambu PETG HF': true }, q: 'petg bambu' }); }, ALL],
       ['search-all', 'Add a filament: All printers', 'several', function () { search({ material: 'PA-CF', printer: 'all' }); }, ALL],
       ['search-empty', 'Add a filament: nothing matches', 'several', function () { search({ q: 'nylon glow' }); }, ALL],
-      ['profile', 'A profile: its form, its nozzle, print settings for each printer type', 'several', function () { profile('d-petg', 'd-petg-structural'); }, ALL],
+      ['profile', 'A profile: name, what it is for, quality, What it changes, Edit advanced settings', 'several', function () { profile('d-petg', 'd-petg-structural'); }, ALL],
       ['profile-same-name', 'Structural of PA6-CF: the other profile named Structural', 'several', function () { profile('g-pa6cf001', 'g-pa6-strong'); }, PRN],
-      ['profile-nozzle', 'A profile for a kept nozzle (Structural of PA6-CF, the nozzle named PA6-CF only)', 'one', function () { profile('g-pa6cf001', 'g-pa6-strong'); }],
-      ['profile-flow', 'A profile\'s filament setting, one field for each nozzle flow (Warm)', 'several', function () { profile('d-petg', 'g-warm0001'); }],
-      ['profile-ceiling', 'The temperature ceiling\'s refusal and the range note', 'several', function () { profile('d-petg', 'g-warm0001'); draft(function (d) { d.fv.nozzle_temperature.std = '2400'; d.fv.nozzle_temperature.hf = '280'; }); }],
+      ['profile-adv', 'A profile\'s advanced settings: the groups of settings in place of the sections', 'several', function () { advOf('d-petg', 'd-petg-structural', 'print:Strength'); }, ALL],
+      ['profile-adv-menu', 'Below 480 px: the menu of the groups of settings in the band', 'several', function () { advOf('d-petg', 'd-petg-structural', 'print:Strength'); setTimeout(function () { var b = document.querySelector('#cfg-line .cfg-menu-btn'); if (b) b.click(); }, 0); }, ALL],
+      ['profile-adv-flow', 'Advanced settings, Filament: a value for each nozzle flow (Warm)', 'several', function () { advOf('d-petg', 'g-warm0001', 'filament:Filament'); }],
+      ['profile-adv-changed', 'Advanced settings: a value changed from Orca\'s, Changes not saved', 'several', function () { advOf('d-petg', 'd-petg-structural', 'print:Strength'); draft(function (d) { d.vals.top_shell_layers = 7; }); }, ALL],
+      ['profile-adv-back', 'Back to the profile with changes not saved: kept, its foot says so', 'several', function () { advOf('d-petg', 'd-petg-structural', 'print:Strength'); draft(function (d) { d.vals.top_shell_layers = 7; }); clickText('‹ Structural', $('#config')); }, ALL],
+      ['profile-ceiling', 'Advanced settings: a temperature past the ceiling refused, the range note', 'several', function () { advOf('d-petg', 'g-warm0001', 'filament:Filament'); setTyped('[data-k=nozzle_temperature] input', '2400'); }],
       ['profile-lost', 'A saved setting PenguinSlicer no longer has, Drop this setting', 'several', function () { profile('d-petg', 'g-lowfan1'); }],
       ['profile-gflex', 'G-Flex PETG\'s Standard, a profile of the same shape', 'several', function () { profile('d-gflex', 'd-gflex-standard'); }],
       ['profile-remove', 'Removing a profile: the question in place of the foot', 'several', function () { profile('d-petg', 'g-lowfan1'); ask('removeProfile'); }],
       ['add-profile', 'The task Add a profile, from a filament', 'several', function () { cfg('f:d-petg', { type: 'addProfile' }); }, ALL],
-      ['files', 'Uploaded files, as the first mockup had it', 'several', function () { cfg('files'); }, ALL],
-      ['history', 'History: printers, PenguinSlicer\'s entry, saves with Put back', 'several', function () { cfg('history'); }, PRN],
+      ['history', 'History: Put back from a file, entries with Put back and Download', 'several', function () { cfg('history'); }, PRN],
+      ['history-download', 'Download: the line after it', 'several', function () { cfg('history'); clickText('Download', $('#cfg-body')); }, PRN],
       ['history-putback', 'Put back: the question', 'several', function () { cfg('history'); clickText('Put back'); }],
       ['history-putback-done', 'Put back: done', 'several', function () { cfg('history'); clickText('Put back'); clickText('Put back'); }],
+      ['history-file', 'Put back from a file: what it holds, when it was saved, the question', 'several', function () { cfg('history'); chooseFile('Tue Dec 15'); }, PRN],
+      ['history-file-done', 'Put back from a file: done, a new entry', 'several', function () { cfg('history'); chooseFile('Tue Dec 15'); clickText('Put back', $('.cfg-fromfile')); }, PRN],
+      ['history-file-refused', 'Put back from a file: a file that is not a PenguinSlicer configuration', 'several', function () { cfg('history'); PS.cfgFromFile('robot-parts.csv', 'part,qty\nBearing Block,4'); }, ALL],
       ['history-empty', 'History: no changes yet', 'none', function () { cfg('history'); }]
     ]],
     ['Advanced settings and Save as profile', [
@@ -300,8 +324,8 @@
       ['conflict-other', 'Another user saved first (another item): Save again, Leave without saving', 'conflict', function () { S.nextSave = 'conflict_other'; PS.syncBar(); petgChanged(); saveNow(); }, ALL],
       ['conflict-same', 'Another user changed the same item', 'one', function () { S.nextSave = 'conflict_same'; PS.syncBar(); petgChanged(); saveNow(); }, ALL],
       ['conflict-removed', 'Another user removed the item', 'several', function () { S.nextSave = 'conflict_removed'; PS.syncBar(); cfg('f:g-blackppa'); draft(function (d) { d.name = 'Black PPA-CF'; }); saveNow(); }],
-      ['save-refused', 'A save refused by the slice service\'s check', 'several', function () { S.nextSave = 'refused'; PS.syncBar(); profile('d-petg', 'd-petg-structural'); draft(function (d) { var k = Object.keys(d.procs)[0]; d.procs[k] = '0.30mm Standard'; }); saveNow(); }],
-      ['save-unreachable', 'The slice service not reachable during a save', 'several', function () { S.nextSave = 'unreachable'; PS.syncBar(); profile('d-petg', 'd-petg-structural'); draft(function (d) { var k = Object.keys(d.procs)[0]; d.procs[k] = '0.30mm Standard'; }); saveNow(); }],
+      ['save-refused', 'A save refused by the slice service\'s check', 'several', function () { S.nextSave = 'refused'; PS.syncBar(); advOf('d-petg', 'd-petg-structural', 'print:Quality'); draft(function (d) { d.vals.layer_height = 0.42; }); saveNow(); }],
+      ['save-unreachable', 'The slice service not reachable during a save', 'several', function () { S.nextSave = 'unreachable'; PS.syncBar(); advOf('d-petg', 'd-petg-structural', 'print:Quality'); draft(function (d) { d.vals.layer_height = 0.42; }); saveNow(); }],
       ['save-as-conflict', 'Save as profile when another user saved first', 'conflict', function () { S.plate.changes.fan_min_speed = 5; step('settings'); PS.openAdvanced('filament'); clickText('Save as profile'); clickText('Replace Structural'); var r = document.querySelectorAll('.save-dialog input[type=radio]'); if (r[1]) { r[1].checked = true; r[1].dispatchEvent(new Event('change')); } setTimeout(function () { clickText('Save', $('.save-dialog')); }, 0); }]
     ]]
   ];
