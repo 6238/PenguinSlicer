@@ -12,7 +12,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "follows_nozzle": true
   },
   {
    "name": "initial_layer_print_height",
@@ -24,7 +25,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0.2"
   },
   {
    "name": "line_width",
@@ -37,7 +39,9 @@
    "per_variant": false,
    "number_form": "decimal_or_percent",
    "min": 0,
-   "max": 1000
+   "max": 1000,
+   "default": "0",
+   "follows_nozzle": true
   },
   {
    "name": "initial_layer_line_width",
@@ -50,7 +54,9 @@
    "per_variant": false,
    "number_form": "decimal_or_percent",
    "min": 0,
-   "max": 1000
+   "max": 1000,
+   "default": "0",
+   "follows_nozzle": true
   },
   {
    "name": "outer_wall_line_width",
@@ -63,7 +69,9 @@
    "per_variant": false,
    "number_form": "decimal_or_percent",
    "min": 0,
-   "max": 1000
+   "max": 1000,
+   "default": "0",
+   "follows_nozzle": true
   },
   {
    "name": "inner_wall_line_width",
@@ -76,7 +84,9 @@
    "per_variant": false,
    "number_form": "decimal_or_percent",
    "min": 0,
-   "max": 1000
+   "max": 1000,
+   "default": "0",
+   "follows_nozzle": true
   },
   {
    "name": "top_surface_line_width",
@@ -89,7 +99,9 @@
    "per_variant": false,
    "number_form": "decimal_or_percent",
    "min": 0,
-   "max": 1000
+   "max": 1000,
+   "default": "0",
+   "follows_nozzle": true
   },
   {
    "name": "sparse_infill_line_width",
@@ -102,7 +114,9 @@
    "per_variant": false,
    "number_form": "decimal_or_percent",
    "min": 0,
-   "max": 1000
+   "max": 1000,
+   "default": "0",
+   "follows_nozzle": true
   },
   {
    "name": "internal_solid_infill_line_width",
@@ -115,7 +129,9 @@
    "per_variant": false,
    "number_form": "decimal_or_percent",
    "min": 0,
-   "max": 1000
+   "max": 1000,
+   "default": "0",
+   "follows_nozzle": true
   },
   {
    "name": "support_line_width",
@@ -128,7 +144,9 @@
    "per_variant": false,
    "number_form": "decimal_or_percent",
    "min": 0,
-   "max": 1000
+   "max": 1000,
+   "default": "0",
+   "follows_nozzle": true
   },
   {
    "name": "bridge_line_width",
@@ -141,7 +159,9 @@
    "per_variant": false,
    "number_form": "decimal_or_percent",
    "min": 0,
-   "max": 100
+   "max": 100,
+   "default": "100%",
+   "follows_nozzle": true
   },
   {
    "name": "seam_position",
@@ -172,7 +192,8 @@
      "value": "random",
      "label": "Random"
     }
-   ]
+   ],
+   "default": "aligned"
   },
   {
    "name": "staggered_inner_seams",
@@ -191,7 +212,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "seam_gap",
@@ -203,7 +225,8 @@
    "unit": "mm or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "10%"
   },
   {
    "name": "seam_slope_type",
@@ -226,7 +249,8 @@
      "value": "all",
      "label": "Contour and hole"
     }
-   ]
+   ],
+   "default": "none"
   },
   {
    "name": "seam_slope_conditional",
@@ -245,7 +269,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "scarf_angle_threshold",
@@ -258,7 +283,8 @@
    "per_variant": false,
    "number_form": "integer",
    "min": 0,
-   "max": 180
+   "max": 180,
+   "default": "155"
   },
   {
    "name": "scarf_overhang_threshold",
@@ -270,7 +296,8 @@
    "unit": "%",
    "per_variant": false,
    "number_form": "percent",
-   "min": 0
+   "min": 0,
+   "default": "40%"
   },
   {
    "name": "scarf_joint_speed",
@@ -282,7 +309,8 @@
    "unit": "mm/s or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 1
+   "min": 1,
+   "default": "100%"
   },
   {
    "name": "seam_slope_start_height",
@@ -294,7 +322,8 @@
    "unit": "mm or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "seam_slope_entire_loop",
@@ -313,7 +342,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "seam_slope_min_length",
@@ -325,7 +355,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "20"
   },
   {
    "name": "seam_slope_steps",
@@ -336,7 +367,8 @@
    "explanation": "Minimum number of segments of each scarf.",
    "per_variant": false,
    "number_form": "integer",
-   "min": 1
+   "min": 1,
+   "default": "10"
   },
   {
    "name": "scarf_joint_flow_ratio",
@@ -348,7 +380,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "seam_slope_inner_walls",
@@ -367,7 +400,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "role_based_wipe_speed",
@@ -386,7 +420,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "wipe_speed",
@@ -398,7 +433,8 @@
    "unit": "mm/s or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "80%"
   },
   {
    "name": "wipe_on_loops",
@@ -417,7 +453,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "wipe_before_external_loop",
@@ -436,7 +473,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "slice_closing_radius",
@@ -448,7 +486,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0.049"
   },
   {
    "name": "resolution",
@@ -460,7 +499,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0.01"
   },
   {
    "name": "enable_arc_fitting",
@@ -479,7 +519,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "xy_hole_compensation",
@@ -490,7 +531,8 @@
    "explanation": "Holes in objects will expand or contract in the XY plane by the configured value. Positive values make holes bigger, negative values make holes smaller. This function is used to adjust sizes slightly when the objects have assembling issues.",
    "unit": "mm",
    "per_variant": false,
-   "number_form": "decimal"
+   "number_form": "decimal",
+   "default": "0"
   },
   {
    "name": "xy_contour_compensation",
@@ -501,7 +543,8 @@
    "explanation": "Contours of objects will expand or contract in the XY plane by the configured value. Positive values make contours bigger, negative values make contours smaller. This function is used to adjust sizes slightly when the objects have assembling issues.",
    "unit": "mm",
    "per_variant": false,
-   "number_form": "decimal"
+   "number_form": "decimal",
+   "default": "0"
   },
   {
    "name": "elefant_foot_compensation",
@@ -513,7 +556,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "elefant_foot_layers_density",
@@ -526,7 +570,8 @@
    "per_variant": false,
    "number_form": "percent",
    "min": 50,
-   "max": 100
+   "max": 100,
+   "default": "100%"
   },
   {
    "name": "elefant_foot_compensation_layers",
@@ -538,7 +583,8 @@
    "unit": "layers",
    "per_variant": false,
    "number_form": "integer",
-   "min": 1
+   "min": 1,
+   "default": "1"
   },
   {
    "name": "precise_outer_wall",
@@ -557,7 +603,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "precise_z_height",
@@ -576,7 +623,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "hole_to_polyhole",
@@ -595,7 +643,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "hole_to_polyhole_threshold",
@@ -606,7 +655,8 @@
    "explanation": "Maximum defection of a point to the estimated radius of the circle.\nAs cylinders are often exported as triangles of varying size, points may not be on the circle circumference. This setting allows you some leeway to broaden the detection.\nIn mm or in % of the radius.",
    "unit": "mm or %",
    "per_variant": false,
-   "number_form": "decimal_or_percent"
+   "number_form": "decimal_or_percent",
+   "default": "0.01"
   },
   {
    "name": "hole_to_polyhole_twisted",
@@ -625,7 +675,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "ironing_type",
@@ -652,7 +703,8 @@
      "value": "solid",
      "label": "All solid layers"
     }
-   ]
+   ],
+   "default": "no ironing"
   },
   {
    "name": "ironing_pattern",
@@ -671,7 +723,8 @@
      "value": "concentric",
      "label": "Concentric"
     }
-   ]
+   ],
+   "default": "rectilinear"
   },
   {
    "name": "ironing_flow",
@@ -684,7 +737,8 @@
    "per_variant": false,
    "number_form": "percent",
    "min": 0,
-   "max": 100
+   "max": 100,
+   "default": "10%"
   },
   {
    "name": "ironing_spacing",
@@ -697,7 +751,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 1
+   "max": 1,
+   "default": "0.1"
   },
   {
    "name": "ironing_inset",
@@ -710,7 +765,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 100
+   "max": 100,
+   "default": "0"
   },
   {
    "name": "ironing_angle",
@@ -723,7 +779,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 359
+   "max": 359,
+   "default": "0"
   },
   {
    "name": "ironing_angle_fixed",
@@ -742,7 +799,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "zaa_enabled",
@@ -761,7 +819,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "zaa_minimize_perimeter_height",
@@ -774,7 +833,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 90
+   "max": 90,
+   "default": "35"
   },
   {
    "name": "zaa_min_z",
@@ -787,7 +847,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 100
+   "max": 100,
+   "default": "0.05"
   },
   {
    "name": "zaa_dont_alternate_fill_direction",
@@ -806,7 +867,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "wall_generator",
@@ -825,7 +887,8 @@
      "value": "arachne",
      "label": "Arachne"
     }
-   ]
+   ],
+   "default": "arachne"
   },
   {
    "name": "wall_transition_angle",
@@ -838,7 +901,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 1,
-   "max": 59
+   "max": 59,
+   "default": "10"
   },
   {
    "name": "wall_transition_filter_deviation",
@@ -850,7 +914,8 @@
    "unit": "%",
    "per_variant": false,
    "number_form": "percent",
-   "min": 0
+   "min": 0,
+   "default": "25%"
   },
   {
    "name": "wall_transition_length",
@@ -862,7 +927,8 @@
    "unit": "%",
    "per_variant": false,
    "number_form": "percent",
-   "min": 0
+   "min": 0,
+   "default": "100%"
   },
   {
    "name": "wall_distribution_count",
@@ -873,7 +939,8 @@
    "explanation": "The number of walls, counted from the center, over which the variation needs to be spread. Lower values mean that the outer walls don't change in width.",
    "per_variant": false,
    "number_form": "integer",
-   "min": 1
+   "min": 1,
+   "default": "1"
   },
   {
    "name": "initial_layer_min_bead_width",
@@ -885,7 +952,8 @@
    "unit": "%",
    "per_variant": false,
    "number_form": "percent",
-   "min": 0
+   "min": 0,
+   "default": "85%"
   },
   {
    "name": "min_bead_width",
@@ -897,7 +965,8 @@
    "unit": "%",
    "per_variant": false,
    "number_form": "percent",
-   "min": 0
+   "min": 0,
+   "default": "85%"
   },
   {
    "name": "min_feature_size",
@@ -909,7 +978,8 @@
    "unit": "%",
    "per_variant": false,
    "number_form": "percent",
-   "min": 0
+   "min": 0,
+   "default": "25%"
   },
   {
    "name": "min_length_factor",
@@ -922,7 +992,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 25
+   "max": 25,
+   "default": "0.5"
   },
   {
    "name": "wall_maximum_resolution",
@@ -935,7 +1006,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0.005,
-   "max": 0.5
+   "max": 0.5,
+   "default": "0.5"
   },
   {
    "name": "wall_maximum_deviation",
@@ -948,7 +1020,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0.005,
-   "max": 0.05
+   "max": 0.05,
+   "default": "0.025"
   },
   {
    "name": "wall_sequence",
@@ -971,7 +1044,8 @@
      "value": "inner-outer-inner wall",
      "label": "Inner/Outer/Inner"
     }
-   ]
+   ],
+   "default": "inner wall/outer wall"
   },
   {
    "name": "is_infill_first",
@@ -990,7 +1064,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "wall_direction",
@@ -1009,7 +1084,8 @@
      "value": "cw",
      "label": "Clockwise"
     }
-   ]
+   ],
+   "default": "ccw"
   },
   {
    "name": "print_flow_ratio",
@@ -1021,7 +1097,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0.01,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "top_solid_infill_flow_ratio",
@@ -1033,7 +1110,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "bottom_solid_infill_flow_ratio",
@@ -1045,7 +1123,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "set_other_flow_ratios",
@@ -1064,7 +1143,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "first_layer_flow_ratio",
@@ -1076,7 +1156,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "outer_wall_flow_ratio",
@@ -1088,7 +1169,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "inner_wall_flow_ratio",
@@ -1100,7 +1182,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "overhang_flow_ratio",
@@ -1112,7 +1195,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "sparse_infill_flow_ratio",
@@ -1124,7 +1208,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "internal_solid_infill_flow_ratio",
@@ -1136,7 +1221,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "gap_fill_flow_ratio",
@@ -1148,7 +1234,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "support_flow_ratio",
@@ -1160,7 +1247,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "support_interface_flow_ratio",
@@ -1172,7 +1260,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "only_one_wall_first_layer",
@@ -1191,7 +1280,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "only_one_wall_top",
@@ -1210,7 +1300,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "min_width_top_surface",
@@ -1222,7 +1313,8 @@
    "unit": "mm or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "300%"
   },
   {
    "name": "reduce_crossing_wall",
@@ -1253,7 +1345,8 @@
    "unit": "mm or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "small_area_infill_flow_compensation",
@@ -1272,7 +1365,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "bridge_flow",
@@ -1284,7 +1378,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "internal_bridge_flow",
@@ -1296,7 +1391,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "bridge_density",
@@ -1309,7 +1405,8 @@
    "per_variant": false,
    "number_form": "percent",
    "min": 10,
-   "max": 125
+   "max": 125,
+   "default": "100%"
   },
   {
    "name": "internal_bridge_density",
@@ -1322,7 +1419,8 @@
    "per_variant": false,
    "number_form": "percent",
    "min": 10,
-   "max": 125
+   "max": 125,
+   "default": "100%"
   },
   {
    "name": "thick_bridges",
@@ -1341,7 +1439,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "thick_internal_bridges",
@@ -1360,7 +1459,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "enable_extra_bridge_layer",
@@ -1387,7 +1487,8 @@
      "value": "apply_to_all",
      "label": "Apply to all"
     }
-   ]
+   ],
+   "default": "disabled"
   },
   {
    "name": "dont_filter_internal_bridges",
@@ -1410,7 +1511,8 @@
      "value": "nofilter",
      "label": "No filtering"
     }
-   ]
+   ],
+   "default": "disabled"
   },
   {
    "name": "counterbore_hole_bridging",
@@ -1433,7 +1535,8 @@
      "value": "sacrificiallayer",
      "label": "Sacrificial layer"
     }
-   ]
+   ],
+   "default": "none"
   },
   {
    "name": "detect_overhang_wall",
@@ -1452,7 +1555,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "make_overhang_printable",
@@ -1471,7 +1575,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "make_overhang_printable_angle",
@@ -1484,7 +1589,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 90
+   "max": 90,
+   "default": "55"
   },
   {
    "name": "make_overhang_printable_hole_size",
@@ -1496,7 +1602,8 @@
    "unit": "mm²",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "extra_perimeters_on_overhangs",
@@ -1515,7 +1622,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "overhang_reverse",
@@ -1534,7 +1642,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "overhang_reverse_internal_only",
@@ -1553,7 +1662,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "overhang_reverse_threshold",
@@ -1565,7 +1675,8 @@
    "unit": "mm or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "50%"
   },
   {
    "name": "wall_loops",
@@ -1577,7 +1688,8 @@
    "per_variant": false,
    "number_form": "integer",
    "min": 0,
-   "max": 1000
+   "max": 1000,
+   "default": "2"
   },
   {
    "name": "alternate_extra_wall",
@@ -1596,7 +1708,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "detect_thin_wall",
@@ -1615,7 +1728,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "top_shell_layers",
@@ -1627,7 +1741,8 @@
    "unit": "layers",
    "per_variant": false,
    "number_form": "integer",
-   "min": 0
+   "min": 0,
+   "default": "4"
   },
   {
    "name": "top_shell_thickness",
@@ -1639,7 +1754,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0.6"
   },
   {
    "name": "top_surface_density",
@@ -1652,7 +1768,8 @@
    "per_variant": false,
    "number_form": "percent",
    "min": 0,
-   "max": 100
+   "max": 100,
+   "default": "100%"
   },
   {
    "name": "top_surface_pattern",
@@ -1695,7 +1812,8 @@
      "value": "octagramspiral",
      "label": "Octagram Spiral"
     }
-   ]
+   ],
+   "default": "monotonicline"
   },
   {
    "name": "bottom_shell_layers",
@@ -1707,7 +1825,8 @@
    "unit": "layers",
    "per_variant": false,
    "number_form": "integer",
-   "min": 0
+   "min": 0,
+   "default": "3"
   },
   {
    "name": "bottom_shell_thickness",
@@ -1719,7 +1838,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "bottom_surface_density",
@@ -1732,7 +1852,8 @@
    "per_variant": false,
    "number_form": "percent",
    "min": 10,
-   "max": 100
+   "max": 100,
+   "default": "100%"
   },
   {
    "name": "bottom_surface_pattern",
@@ -1775,7 +1896,8 @@
      "value": "octagramspiral",
      "label": "Octagram Spiral"
     }
-   ]
+   ],
+   "default": "monotonic"
   },
   {
    "name": "top_bottom_infill_wall_overlap",
@@ -1786,7 +1908,8 @@
    "explanation": "Top solid infill area is enlarged slightly to overlap with wall for better bonding and to minimize the appearance of pinholes where the top infill meets the walls. A value of 25-30% is a good starting point, minimizing the appearance of pinholes. The percentage value is relative to line width of sparse infill.",
    "unit": "%",
    "per_variant": false,
-   "number_form": "percent"
+   "number_form": "percent",
+   "default": "25%"
   },
   {
    "name": "sparse_infill_density",
@@ -1799,7 +1922,8 @@
    "per_variant": false,
    "number_form": "percent",
    "min": 0,
-   "max": 100
+   "max": 100,
+   "default": "20%"
   },
   {
    "name": "fill_multiline",
@@ -1811,7 +1935,8 @@
    "per_variant": false,
    "number_form": "integer",
    "min": 1,
-   "max": 10
+   "max": 10,
+   "default": "1"
   },
   {
    "name": "sparse_infill_pattern",
@@ -1926,7 +2051,8 @@
      "value": "octagramspiral",
      "label": "Octagram Spiral"
     }
-   ]
+   ],
+   "default": "crosshatch"
   },
   {
    "name": "gyroid_optimized",
@@ -1945,7 +2071,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "infill_direction",
@@ -1958,7 +2085,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 360
+   "max": 360,
+   "default": "45"
   },
   {
    "name": "skin_infill_density",
@@ -1971,7 +2099,8 @@
    "per_variant": false,
    "number_form": "percent",
    "min": 0,
-   "max": 100
+   "max": 100,
+   "default": "25%"
   },
   {
    "name": "skeleton_infill_density",
@@ -1984,7 +2113,8 @@
    "per_variant": false,
    "number_form": "percent",
    "min": 0,
-   "max": 100
+   "max": 100,
+   "default": "25%"
   },
   {
    "name": "infill_lock_depth",
@@ -1997,7 +2127,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 100
+   "max": 100,
+   "default": "1"
   },
   {
    "name": "skin_infill_depth",
@@ -2010,7 +2141,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 100
+   "max": 100,
+   "default": "2"
   },
   {
    "name": "skin_infill_line_width",
@@ -2022,7 +2154,9 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "100%",
+   "follows_nozzle": true
   },
   {
    "name": "skeleton_infill_line_width",
@@ -2034,7 +2168,9 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "100%",
+   "follows_nozzle": true
   },
   {
    "name": "symmetric_infill_y_axis",
@@ -2053,7 +2189,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "infill_shift_step",
@@ -2066,7 +2203,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 10
+   "max": 10,
+   "default": "0.4"
   },
   {
    "name": "lateral_lattice_angle_1",
@@ -2079,7 +2217,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": -75,
-   "max": 75
+   "max": 75,
+   "default": "-45"
   },
   {
    "name": "lateral_lattice_angle_2",
@@ -2092,7 +2231,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": -75,
-   "max": 75
+   "max": 75,
+   "default": "45"
   },
   {
    "name": "infill_overhang_angle",
@@ -2105,7 +2245,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 15,
-   "max": 75
+   "max": 75,
+   "default": "60"
   },
   {
    "name": "lightning_overhang_angle",
@@ -2118,7 +2259,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 5,
-   "max": 85
+   "max": 85,
+   "default": "45"
   },
   {
    "name": "lightning_prune_angle",
@@ -2131,7 +2273,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 5,
-   "max": 85
+   "max": 85,
+   "default": "45"
   },
   {
    "name": "lightning_straightening_angle",
@@ -2144,7 +2287,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 5,
-   "max": 85
+   "max": 85,
+   "default": "45"
   },
   {
    "name": "infill_anchor_max",
@@ -2155,7 +2299,8 @@
    "explanation": "Connect an infill line to an internal perimeter with a short segment of an additional perimeter. If expressed as percentage (example: 15%) it is calculated over infill extrusion width. Orca Slicer tries to connect two close infill lines to a short perimeter segment. If no such perimeter segment shorter than this parameter is found, the infill line is connected to a perimeter segment at just one side and the length of the perimeter segment taken is limited to infill_anchor, but no longer than this parameter.\nIf set to 0, the old algorithm for infill connection will be used, it should create the same result as with 1000 & 0.",
    "unit": "mm or %",
    "per_variant": false,
-   "number_form": "decimal_or_percent"
+   "number_form": "decimal_or_percent",
+   "default": "20"
   },
   {
    "name": "infill_anchor",
@@ -2166,7 +2311,8 @@
    "explanation": "Connect an infill line to an internal perimeter with a short segment of an additional perimeter. If expressed as percentage (example: 15%) it is calculated over infill extrusion width. Orca Slicer tries to connect two close infill lines to a short perimeter segment. If no such perimeter segment shorter than infill_anchor_max is found, the infill line is connected to a perimeter segment at just one side and the length of the perimeter segment taken is limited to this parameter, but no longer than anchor_length_max.\nSet this parameter to zero to disable anchoring perimeters connected to a single infill line.",
    "unit": "mm or %",
    "per_variant": false,
-   "number_form": "decimal_or_percent"
+   "number_form": "decimal_or_percent",
+   "default": "400%"
   },
   {
    "name": "internal_solid_infill_pattern",
@@ -2209,7 +2355,8 @@
      "value": "octagramspiral",
      "label": "Octagram Spiral"
     }
-   ]
+   ],
+   "default": "monotonic"
   },
   {
    "name": "solid_infill_direction",
@@ -2222,7 +2369,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 360
+   "max": 360,
+   "default": "45"
   },
   {
    "name": "gap_fill_target",
@@ -2245,7 +2393,8 @@
      "value": "nowhere",
      "label": "Nowhere"
     }
-   ]
+   ],
+   "default": "nowhere"
   },
   {
    "name": "filter_out_gap_fill",
@@ -2256,7 +2405,8 @@
    "explanation": "Don't print gap fill with a length is smaller than the threshold specified (in mm). This setting applies to top, bottom and solid infill and, if using the classic perimeter generator, to wall gap fill.",
    "unit": "mm",
    "per_variant": false,
-   "number_form": "decimal"
+   "number_form": "decimal",
+   "default": "0"
   },
   {
    "name": "infill_wall_overlap",
@@ -2267,7 +2417,8 @@
    "explanation": "Infill area is enlarged slightly to overlap with wall for better bonding. The percentage value is relative to line width of sparse infill. Set this value to ~10-15% to minimize potential over extrusion and accumulation of material resulting in rough top surfaces.",
    "unit": "%",
    "per_variant": false,
-   "number_form": "percent"
+   "number_form": "percent",
+   "default": "15%"
   },
   {
    "name": "align_infill_direction_to_model",
@@ -2286,7 +2437,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "bridge_angle",
@@ -2299,7 +2451,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 180
+   "max": 180,
+   "default": "0"
   },
   {
    "name": "internal_bridge_angle",
@@ -2312,7 +2465,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 180
+   "max": 180,
+   "default": "0"
   },
   {
    "name": "relative_bridge_angle",
@@ -2331,7 +2485,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "minimum_sparse_infill_area",
@@ -2343,7 +2498,8 @@
    "unit": "mm²",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "15"
   },
   {
    "name": "infill_combination",
@@ -2362,7 +2518,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "infill_combination_max_layer_height",
@@ -2374,7 +2531,9 @@
    "unit": "mm or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "100%",
+   "follows_nozzle": true
   },
   {
    "name": "detect_narrow_internal_solid_infill",
@@ -2393,7 +2552,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "ensure_vertical_shell_thickness",
@@ -2420,7 +2580,8 @@
      "value": "ensure_all",
      "label": "All"
     }
-   ]
+   ],
+   "default": "ensure_all"
   },
   {
    "name": "initial_layer_speed",
@@ -2432,7 +2593,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 1
+   "min": 1,
+   "default": "30"
   },
   {
    "name": "initial_layer_infill_speed",
@@ -2444,7 +2606,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 1
+   "min": 1,
+   "default": "60"
   },
   {
    "name": "initial_layer_travel_speed",
@@ -2456,7 +2619,8 @@
    "unit": "mm/s or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 1
+   "min": 1,
+   "default": "100%"
   },
   {
    "name": "slow_down_layers",
@@ -2468,7 +2632,8 @@
    "unit": "layers",
    "per_variant": false,
    "number_form": "integer",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "outer_wall_speed",
@@ -2480,7 +2645,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 1
+   "min": 1,
+   "default": "60"
   },
   {
    "name": "inner_wall_speed",
@@ -2492,7 +2658,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 1
+   "min": 1,
+   "default": "60"
   },
   {
    "name": "small_perimeter_speed",
@@ -2504,7 +2671,8 @@
    "unit": "mm/s or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 1
+   "min": 1,
+   "default": "50%"
   },
   {
    "name": "small_perimeter_threshold",
@@ -2516,7 +2684,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "sparse_infill_speed",
@@ -2528,7 +2697,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 1
+   "min": 1,
+   "default": "100"
   },
   {
    "name": "internal_solid_infill_speed",
@@ -2540,7 +2710,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 1
+   "min": 1,
+   "default": "100"
   },
   {
    "name": "top_surface_speed",
@@ -2552,7 +2723,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 1
+   "min": 1,
+   "default": "100"
   },
   {
    "name": "gap_infill_speed",
@@ -2564,7 +2736,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 1
+   "min": 1,
+   "default": "30"
   },
   {
    "name": "ironing_speed",
@@ -2576,7 +2749,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 1
+   "min": 1,
+   "default": "20"
   },
   {
    "name": "support_speed",
@@ -2588,7 +2762,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 1
+   "min": 1,
+   "default": "80"
   },
   {
    "name": "support_interface_speed",
@@ -2600,7 +2775,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 1
+   "min": 1,
+   "default": "80"
   },
   {
    "name": "enable_overhang_speed",
@@ -2619,7 +2795,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "slowdown_for_curled_perimeters",
@@ -2638,7 +2815,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "overhang_1_4_speed",
@@ -2650,7 +2828,8 @@
    "unit": "mm/s or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "overhang_2_4_speed",
@@ -2662,7 +2841,8 @@
    "unit": "mm/s or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "overhang_3_4_speed",
@@ -2674,7 +2854,8 @@
    "unit": "mm/s or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "overhang_4_4_speed",
@@ -2686,7 +2867,8 @@
    "unit": "mm/s or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "bridge_speed",
@@ -2698,7 +2880,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 1
+   "min": 1,
+   "default": "25"
   },
   {
    "name": "internal_bridge_speed",
@@ -2710,7 +2893,8 @@
    "unit": "mm/s or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 1
+   "min": 1,
+   "default": "150%"
   },
   {
    "name": "travel_speed",
@@ -2722,7 +2906,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 1
+   "min": 1,
+   "default": "120"
   },
   {
    "name": "default_acceleration",
@@ -2734,7 +2919,8 @@
    "unit": "mm/s²",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "500"
   },
   {
    "name": "outer_wall_acceleration",
@@ -2746,7 +2932,8 @@
    "unit": "mm/s²",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "500"
   },
   {
    "name": "inner_wall_acceleration",
@@ -2758,7 +2945,8 @@
    "unit": "mm/s²",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "10000"
   },
   {
    "name": "bridge_acceleration",
@@ -2770,7 +2958,8 @@
    "unit": "mm/s² or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "50%"
   },
   {
    "name": "sparse_infill_acceleration",
@@ -2782,7 +2971,8 @@
    "unit": "mm/s² or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "100%"
   },
   {
    "name": "internal_solid_infill_acceleration",
@@ -2794,7 +2984,8 @@
    "unit": "mm/s² or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "100%"
   },
   {
    "name": "initial_layer_acceleration",
@@ -2806,7 +2997,8 @@
    "unit": "mm/s²",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "300"
   },
   {
    "name": "initial_layer_travel_acceleration",
@@ -2818,7 +3010,8 @@
    "unit": "mm/s² or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "100%"
   },
   {
    "name": "top_surface_acceleration",
@@ -2830,7 +3023,8 @@
    "unit": "mm/s²",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "500"
   },
   {
    "name": "travel_acceleration",
@@ -2842,7 +3036,8 @@
    "unit": "mm/s²",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "10000"
   },
   {
    "name": "accel_to_decel_enable",
@@ -2861,7 +3056,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "accel_to_decel_factor",
@@ -2874,7 +3070,8 @@
    "per_variant": false,
    "number_form": "percent",
    "min": 1,
-   "max": 100
+   "max": 100,
+   "default": "50%"
   },
   {
    "name": "default_junction_deviation",
@@ -2887,7 +3084,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 0.3
+   "max": 0.3,
+   "default": "0"
   },
   {
    "name": "default_jerk",
@@ -2899,7 +3097,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "outer_wall_jerk",
@@ -2911,7 +3110,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "9"
   },
   {
    "name": "inner_wall_jerk",
@@ -2923,7 +3123,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "9"
   },
   {
    "name": "infill_jerk",
@@ -2935,7 +3136,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "9"
   },
   {
    "name": "top_surface_jerk",
@@ -2947,7 +3149,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "9"
   },
   {
    "name": "initial_layer_jerk",
@@ -2959,7 +3162,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "9"
   },
   {
    "name": "initial_layer_travel_jerk",
@@ -2971,7 +3175,8 @@
    "unit": "mm/s or %",
    "per_variant": false,
    "number_form": "decimal_or_percent",
-   "min": 0
+   "min": 0,
+   "default": "100%"
   },
   {
    "name": "travel_jerk",
@@ -2983,7 +3188,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "12"
   },
   {
    "name": "max_volumetric_extrusion_rate_slope",
@@ -2995,7 +3201,8 @@
    "unit": "mm³/s²",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "max_volumetric_extrusion_rate_slope_segment_length",
@@ -3008,7 +3215,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0.5,
-   "max": 5
+   "max": 5,
+   "default": "3"
   },
   {
    "name": "extrusion_rate_smoothing_external_perimeter_only",
@@ -3027,7 +3235,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "enable_support",
@@ -3046,7 +3255,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "support_type",
@@ -3073,7 +3283,8 @@
      "value": "tree(manual)",
      "label": "Tree (manual)"
     }
-   ]
+   ],
+   "default": "normal(auto)"
   },
   {
    "name": "support_style",
@@ -3112,7 +3323,8 @@
      "value": "tree_hybrid",
      "label": "Tree Hybrid"
     }
-   ]
+   ],
+   "default": "default"
   },
   {
    "name": "support_threshold_angle",
@@ -3125,7 +3337,8 @@
    "per_variant": false,
    "number_form": "integer",
    "min": 0,
-   "max": 90
+   "max": 90,
+   "default": "30"
   },
   {
    "name": "support_threshold_overlap",
@@ -3138,7 +3351,8 @@
    "per_variant": false,
    "number_form": "decimal_or_percent",
    "min": 0,
-   "max": 100
+   "max": 100,
+   "default": "50%"
   },
   {
    "name": "raft_first_layer_density",
@@ -3151,7 +3365,8 @@
    "per_variant": false,
    "number_form": "percent",
    "min": 10,
-   "max": 100
+   "max": 100,
+   "default": "90%"
   },
   {
    "name": "raft_first_layer_expansion",
@@ -3163,7 +3378,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "2"
   },
   {
    "name": "support_on_build_plate_only",
@@ -3182,7 +3398,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "support_critical_regions_only",
@@ -3201,7 +3418,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "support_remove_small_overhang",
@@ -3220,7 +3438,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "raft_layers",
@@ -3245,7 +3464,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0.1"
   },
   {
    "name": "support_filament",
@@ -3256,7 +3476,8 @@
    "explanation": "Filament to print support base and raft.\n\"Default\" means no specific filament for support and current filament is used.",
    "per_variant": false,
    "number_form": "integer",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "support_interface_filament",
@@ -3267,7 +3488,8 @@
    "explanation": "Filament to print support interface.\n\"Default\" means no specific filament for support interface and current filament is used.",
    "per_variant": false,
    "number_form": "integer",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "support_interface_not_for_body",
@@ -3286,7 +3508,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "support_ironing",
@@ -3305,7 +3528,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "support_ironing_pattern",
@@ -3324,7 +3548,8 @@
      "value": "concentric",
      "label": "Concentric"
     }
-   ]
+   ],
+   "default": "rectilinear"
   },
   {
    "name": "support_ironing_flow",
@@ -3337,7 +3562,8 @@
    "per_variant": false,
    "number_form": "percent",
    "min": 0,
-   "max": 100
+   "max": 100,
+   "default": "10%"
   },
   {
    "name": "support_ironing_spacing",
@@ -3350,7 +3576,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 1
+   "max": 1,
+   "default": "0.1"
   },
   {
    "name": "support_top_z_distance",
@@ -3362,7 +3589,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0.2"
   },
   {
    "name": "support_bottom_z_distance",
@@ -3374,7 +3602,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0.2"
   },
   {
    "name": "tree_support_wall_count",
@@ -3386,7 +3615,8 @@
    "per_variant": false,
    "number_form": "integer",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "0"
   },
   {
    "name": "support_base_pattern",
@@ -3421,7 +3651,8 @@
      "value": "hollow",
      "label": "Hollow"
     }
-   ]
+   ],
+   "default": "default"
   },
   {
    "name": "support_base_pattern_spacing",
@@ -3433,7 +3664,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "2.5"
   },
   {
    "name": "support_angle",
@@ -3446,7 +3678,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 359
+   "max": 359,
+   "default": "0"
   },
   {
    "name": "support_interface_top_layers",
@@ -3458,7 +3691,8 @@
    "unit": "layers",
    "per_variant": false,
    "number_form": "integer",
-   "min": 0
+   "min": 0,
+   "default": "3"
   },
   {
    "name": "support_interface_bottom_layers",
@@ -3470,7 +3704,8 @@
    "unit": "layers",
    "per_variant": false,
    "number_form": "integer",
-   "min": -1
+   "min": -1,
+   "default": "0"
   },
   {
    "name": "support_interface_pattern",
@@ -3501,7 +3736,8 @@
      "value": "grid",
      "label": "Grid"
     }
-   ]
+   ],
+   "default": "auto"
   },
   {
    "name": "support_interface_spacing",
@@ -3513,7 +3749,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0.5"
   },
   {
    "name": "support_bottom_interface_spacing",
@@ -3525,7 +3762,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0.5"
   },
   {
    "name": "support_expansion",
@@ -3536,7 +3774,8 @@
    "explanation": "Expand (+) or shrink (-) the horizontal span of normal support.",
    "unit": "mm",
    "per_variant": false,
-   "number_form": "decimal"
+   "number_form": "decimal",
+   "default": "0"
   },
   {
    "name": "support_object_xy_distance",
@@ -3549,7 +3788,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 10
+   "max": 10,
+   "default": "0.35"
   },
   {
    "name": "support_object_first_layer_gap",
@@ -3562,7 +3802,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 10
+   "max": 10,
+   "default": "0.2"
   },
   {
    "name": "bridge_no_support",
@@ -3581,7 +3822,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "max_bridge_length",
@@ -3593,7 +3835,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "10"
   },
   {
    "name": "independent_support_layer_height",
@@ -3612,7 +3855,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "tree_support_tip_diameter",
@@ -3625,7 +3869,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0.1,
-   "max": 100
+   "max": 100,
+   "default": "0.8"
   },
   {
    "name": "tree_support_branch_distance",
@@ -3638,7 +3883,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 1,
-   "max": 10
+   "max": 10,
+   "default": "5"
   },
   {
    "name": "tree_support_branch_distance_organic",
@@ -3651,7 +3897,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 1,
-   "max": 10
+   "max": 10,
+   "default": "1"
   },
   {
    "name": "tree_support_top_rate",
@@ -3663,7 +3910,8 @@
    "unit": "%",
    "per_variant": false,
    "number_form": "percent",
-   "min": 5
+   "min": 5,
+   "default": "30%"
   },
   {
    "name": "tree_support_branch_diameter",
@@ -3676,7 +3924,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 1,
-   "max": 10
+   "max": 10,
+   "default": "5"
   },
   {
    "name": "tree_support_branch_diameter_organic",
@@ -3689,7 +3938,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 1,
-   "max": 10
+   "max": 10,
+   "default": "2"
   },
   {
    "name": "tree_support_branch_diameter_angle",
@@ -3702,7 +3952,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 15
+   "max": 15,
+   "default": "5"
   },
   {
    "name": "tree_support_branch_angle",
@@ -3715,7 +3966,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 60
+   "max": 60,
+   "default": "40"
   },
   {
    "name": "tree_support_branch_angle_organic",
@@ -3728,7 +3980,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 60
+   "max": 60,
+   "default": "40"
   },
   {
    "name": "tree_support_angle_slow",
@@ -3741,7 +3994,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 10,
-   "max": 85
+   "max": 85,
+   "default": "25"
   },
   {
    "name": "tree_support_auto_brim",
@@ -3760,7 +4014,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "tree_support_brim_width",
@@ -3771,7 +4026,8 @@
    "explanation": "Distance from tree branch to the outermost brim line.",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "3"
   },
   {
    "name": "enable_prime_tower",
@@ -3790,7 +4046,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "prime_tower_skip_points",
@@ -3809,7 +4066,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "enable_tower_interface_features",
@@ -3828,7 +4086,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "enable_tower_interface_cooldown_during_tower",
@@ -3847,7 +4106,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "prime_tower_enable_framework",
@@ -3866,7 +4126,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "prime_tower_width",
@@ -3878,7 +4139,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 2
+   "min": 2,
+   "default": "60"
   },
   {
    "name": "prime_volume",
@@ -3890,7 +4152,8 @@
    "unit": "mm³",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 1
+   "min": 1,
+   "default": "45"
   },
   {
    "name": "prime_tower_brim_width",
@@ -3902,7 +4165,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": -1
+   "min": -1,
+   "default": "3"
   },
   {
    "name": "prime_tower_infill_gap",
@@ -3914,7 +4178,8 @@
    "unit": "%",
    "per_variant": false,
    "number_form": "percent",
-   "min": 100
+   "min": 100,
+   "default": "150%"
   },
   {
    "name": "wipe_tower_rotation_angle",
@@ -3925,7 +4190,8 @@
    "explanation": "Wipe tower rotation angle with respect to X axis.",
    "unit": "°",
    "per_variant": false,
-   "number_form": "decimal"
+   "number_form": "decimal",
+   "default": "0"
   },
   {
    "name": "wipe_tower_bridging",
@@ -3936,7 +4202,8 @@
    "explanation": "Maximal distance between supports on sparse infill sections.",
    "unit": "mm",
    "per_variant": false,
-   "number_form": "decimal"
+   "number_form": "decimal",
+   "default": "10"
   },
   {
    "name": "wipe_tower_extra_spacing",
@@ -3949,7 +4216,8 @@
    "per_variant": false,
    "number_form": "percent",
    "min": 100,
-   "max": 300
+   "max": 300,
+   "default": "100%"
   },
   {
    "name": "wipe_tower_extra_flow",
@@ -3962,7 +4230,8 @@
    "per_variant": false,
    "number_form": "percent",
    "min": 100,
-   "max": 300
+   "max": 300,
+   "default": "100%"
   },
   {
    "name": "wipe_tower_max_purge_speed",
@@ -3974,7 +4243,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 10
+   "min": 10,
+   "default": "90"
   },
   {
    "name": "wipe_tower_wall_type",
@@ -3997,7 +4267,8 @@
      "value": "rib",
      "label": "Rib"
     }
-   ]
+   ],
+   "default": "rib"
   },
   {
    "name": "wipe_tower_cone_angle",
@@ -4010,7 +4281,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 90
+   "max": 90,
+   "default": "30"
   },
   {
    "name": "wipe_tower_extra_rib_length",
@@ -4022,7 +4294,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "max": 300
+   "max": 300,
+   "default": "0"
   },
   {
    "name": "wipe_tower_rib_width",
@@ -4035,7 +4308,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 300
+   "max": 300,
+   "default": "8"
   },
   {
    "name": "wipe_tower_fillet_wall",
@@ -4054,7 +4328,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "wipe_tower_no_sparse_layers",
@@ -4073,7 +4348,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "single_extruder_multi_material_priming",
@@ -4092,7 +4368,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "outer_wall_filament_id",
@@ -4103,7 +4380,8 @@
    "explanation": "Filament to print outer walls.\n\"Default\" uses the active object/part filament.",
    "per_variant": false,
    "number_form": "integer",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "inner_wall_filament_id",
@@ -4114,7 +4392,8 @@
    "explanation": "Filament to print inner walls.\n\"Default\" uses the active object/part filament.",
    "per_variant": false,
    "number_form": "integer",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "sparse_infill_filament_id",
@@ -4125,7 +4404,8 @@
    "explanation": "Filament to print internal sparse infill.\n\"Default\" uses the active object/part filament.",
    "per_variant": false,
    "number_form": "integer",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "internal_solid_filament_id",
@@ -4136,7 +4416,8 @@
    "explanation": "Filament to print internal solid infill.\n\"Default\" uses the active object/part filament.",
    "per_variant": false,
    "number_form": "integer",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "top_surface_filament_id",
@@ -4147,7 +4428,8 @@
    "explanation": "Filament to print top surface.\n\"Default\" uses the active object/part filament.",
    "per_variant": false,
    "number_form": "integer",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "bottom_surface_filament_id",
@@ -4158,7 +4440,8 @@
    "explanation": "Filament to print bottom surface.\n\"Default\" uses the active object/part filament.",
    "per_variant": false,
    "number_form": "integer",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "wipe_tower_filament",
@@ -4169,7 +4452,8 @@
    "explanation": "The extruder to use when printing perimeter of the wipe tower. Set to 0 to use the one that is available (non-soluble would be preferred).",
    "per_variant": false,
    "number_form": "integer",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "ooze_prevention",
@@ -4188,7 +4472,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "standby_temperature_delta",
@@ -4201,7 +4486,8 @@
    "per_variant": false,
    "number_form": "integer",
    "min": -1500,
-   "max": 1500
+   "max": 1500,
+   "default": "-5"
   },
   {
    "name": "preheat_time",
@@ -4214,7 +4500,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 120
+   "max": 120,
+   "default": "30"
   },
   {
    "name": "preheat_steps",
@@ -4226,7 +4513,8 @@
    "per_variant": false,
    "number_form": "integer",
    "min": 1,
-   "max": 10
+   "max": 10,
+   "default": "1"
   },
   {
    "name": "flush_into_infill",
@@ -4245,7 +4533,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "flush_into_objects",
@@ -4264,7 +4553,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "flush_into_support",
@@ -4283,7 +4573,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "interlocking_beam",
@@ -4302,7 +4593,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "interface_shells",
@@ -4321,7 +4613,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "mmu_segmented_region_max_width",
@@ -4333,7 +4626,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "mmu_segmented_region_interlocking_depth",
@@ -4345,7 +4639,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "interlocking_beam_width",
@@ -4357,7 +4652,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0.01
+   "min": 0.01,
+   "default": "0.8"
   },
   {
    "name": "interlocking_orientation",
@@ -4370,7 +4666,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 360
+   "max": 360,
+   "default": "22.5"
   },
   {
    "name": "interlocking_beam_layer_count",
@@ -4381,7 +4678,8 @@
    "explanation": "The height of the beams of the interlocking structure, measured in number of layers. Less layers is stronger, but more prone to defects.",
    "per_variant": false,
    "number_form": "integer",
-   "min": 1
+   "min": 1,
+   "default": "2"
   },
   {
    "name": "interlocking_depth",
@@ -4392,7 +4690,8 @@
    "explanation": "The distance from the boundary between filaments to generate interlocking structure, measured in cells. Too few cells will result in poor adhesion.",
    "per_variant": false,
    "number_form": "integer",
-   "min": 1
+   "min": 1,
+   "default": "2"
   },
   {
    "name": "interlocking_boundary_avoidance",
@@ -4403,7 +4702,8 @@
    "explanation": "The distance from the outside of a model where interlocking structures will not be generated, measured in cells.",
    "per_variant": false,
    "number_form": "integer",
-   "min": 0
+   "min": 0,
+   "default": "2"
   },
   {
    "name": "skirt_loops",
@@ -4415,7 +4715,8 @@
    "per_variant": false,
    "number_form": "integer",
    "min": 0,
-   "max": 10
+   "max": 10,
+   "default": "1"
   },
   {
    "name": "skirt_type",
@@ -4434,7 +4735,8 @@
      "value": "perobject",
      "label": "Per object"
     }
-   ]
+   ],
+   "default": "combined"
   },
   {
    "name": "min_skirt_length",
@@ -4446,7 +4748,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "0"
   },
   {
    "name": "skirt_distance",
@@ -4459,7 +4762,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 60
+   "max": 60,
+   "default": "2"
   },
   {
    "name": "skirt_start_angle",
@@ -4472,7 +4776,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": -180,
-   "max": 180
+   "max": 180,
+   "default": "-135"
   },
   {
    "name": "skirt_speed",
@@ -4484,7 +4789,8 @@
    "unit": "mm/s",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "50"
   },
   {
    "name": "skirt_height",
@@ -4496,7 +4802,8 @@
    "unit": "layers",
    "per_variant": false,
    "number_form": "integer",
-   "max": 10000
+   "max": 10000,
+   "default": "1"
   },
   {
    "name": "draft_shield",
@@ -4515,7 +4822,8 @@
      "value": "enabled",
      "label": "Enabled"
     }
-   ]
+   ],
+   "default": "disabled"
   },
   {
    "name": "single_loop_draft_shield",
@@ -4534,7 +4842,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "brim_type",
@@ -4573,7 +4882,8 @@
      "value": "no_brim",
      "label": "No-brim"
     }
-   ]
+   ],
+   "default": "auto_brim"
   },
   {
    "name": "brim_width",
@@ -4586,7 +4896,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 100
+   "max": 100,
+   "default": "0"
   },
   {
    "name": "brim_object_gap",
@@ -4599,7 +4910,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "0"
   },
   {
    "name": "brim_flow_ratio",
@@ -4611,7 +4923,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "1"
   },
   {
    "name": "brim_use_efc_outline",
@@ -4630,7 +4943,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "combine_brims",
@@ -4649,7 +4963,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "brim_ears_max_angle",
@@ -4662,7 +4977,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 180
+   "max": 180,
+   "default": "125"
   },
   {
    "name": "brim_ears_detection_length",
@@ -4674,7 +4990,8 @@
    "unit": "mm",
    "per_variant": false,
    "number_form": "decimal",
-   "min": 0
+   "min": 0,
+   "default": "1"
   },
   {
    "name": "slicing_mode",
@@ -4697,7 +5014,8 @@
      "value": "close_holes",
      "label": "Close holes"
     }
-   ]
+   ],
+   "default": "regular"
   },
   {
    "name": "print_sequence",
@@ -4716,7 +5034,8 @@
      "value": "by object",
      "label": "By object"
     }
-   ]
+   ],
+   "default": "by layer"
   },
   {
    "name": "print_order",
@@ -4735,7 +5054,8 @@
      "value": "as_obj_list",
      "label": "As object list"
     }
-   ]
+   ],
+   "default": "default"
   },
   {
    "name": "spiral_mode",
@@ -4754,7 +5074,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "spiral_mode_smooth",
@@ -4773,7 +5094,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "spiral_mode_max_xy_smoothing",
@@ -4786,7 +5108,8 @@
    "per_variant": false,
    "number_form": "decimal_or_percent",
    "min": 0,
-   "max": 1000
+   "max": 1000,
+   "default": "200%"
   },
   {
    "name": "spiral_starting_flow_ratio",
@@ -4798,7 +5121,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 1
+   "max": 1,
+   "default": "0"
   },
   {
    "name": "spiral_finishing_flow_ratio",
@@ -4810,7 +5134,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 1
+   "max": 1,
+   "default": "0"
   },
   {
    "name": "timelapse_type",
@@ -4829,7 +5154,8 @@
      "value": "1",
      "label": "Smooth"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "enable_wrapping_detection",
@@ -4848,7 +5174,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "fuzzy_skin",
@@ -4883,7 +5210,8 @@
      "value": "disabled_fuzzy",
      "label": "Disabled"
     }
-   ]
+   ],
+   "default": "disabled_fuzzy"
   },
   {
    "name": "fuzzy_skin_mode",
@@ -4906,7 +5234,8 @@
      "value": "combined",
      "label": "Combined"
     }
-   ]
+   ],
+   "default": "displacement"
   },
   {
    "name": "fuzzy_skin_noise_type",
@@ -4941,7 +5270,8 @@
      "value": "ripple",
      "label": "Ripple"
     }
-   ]
+   ],
+   "default": "classic"
   },
   {
    "name": "fuzzy_skin_point_distance",
@@ -4954,7 +5284,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0.01,
-   "max": 5
+   "max": 5,
+   "default": "0.3"
   },
   {
    "name": "fuzzy_skin_thickness",
@@ -4967,7 +5298,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0,
-   "max": 2
+   "max": 2,
+   "default": "0.2"
   },
   {
    "name": "fuzzy_skin_scale",
@@ -4980,7 +5312,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0.1,
-   "max": 500
+   "max": 500,
+   "default": "1"
   },
   {
    "name": "fuzzy_skin_octaves",
@@ -4992,7 +5325,8 @@
    "per_variant": false,
    "number_form": "integer",
    "min": 1,
-   "max": 10
+   "max": 10,
+   "default": "4"
   },
   {
    "name": "fuzzy_skin_persistence",
@@ -5004,7 +5338,8 @@
    "per_variant": false,
    "number_form": "decimal",
    "min": 0.01,
-   "max": 1
+   "max": 1,
+   "default": "0.5"
   },
   {
    "name": "fuzzy_skin_ripples_per_layer",
@@ -5015,7 +5350,8 @@
    "explanation": "Controls how many full cycles of ripples will be added per layer.",
    "per_variant": false,
    "number_form": "integer",
-   "min": 1
+   "min": 1,
+   "default": "15"
   },
   {
    "name": "fuzzy_skin_ripple_offset",
@@ -5028,7 +5364,8 @@
    "per_variant": false,
    "number_form": "percent",
    "min": 0,
-   "max": 100
+   "max": 100,
+   "default": "50%"
   },
   {
    "name": "fuzzy_skin_layers_between_ripple_offset",
@@ -5039,7 +5376,8 @@
    "explanation": "Specifies how many consecutive layers share the same ripple phase before the offset is applied.\nFor example:\n- 1 = Layer 1 is printed with the base ripple pattern, then layer 2 is shifted by the configured offset, then layer 3 returns to the base pattern, and so on.\n- 3 = Layers 1 to 3 are printed with the base ripple pattern, then layers 4 to 6 are shifted by the configured offset, then layers 7 to 9 return to the base pattern, etc.",
    "per_variant": false,
    "number_form": "integer",
-   "min": 1
+   "min": 1,
+   "default": "1"
   },
   {
    "name": "fuzzy_skin_first_layer",
@@ -5058,7 +5396,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "reduce_infill_retraction",
@@ -5077,7 +5416,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "gcode_add_line_number",
@@ -5096,7 +5436,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "gcode_comments",
@@ -5115,7 +5456,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
   },
   {
    "name": "gcode_label_objects",
@@ -5134,7 +5476,8 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "1"
   },
   {
    "name": "exclude_object",
@@ -5153,7 +5496,1589 @@
      "value": "1",
      "label": "On"
     }
-   ]
+   ],
+   "default": "0"
+  }
+ ],
+ "filament_settings": [
+  {
+   "name": "filament_soluble",
+   "kind": "choice",
+   "label": "Soluble material",
+   "section": "Filament",
+   "group": "Basic information",
+   "explanation": "Soluble material is commonly used to print supports and support interfaces.",
+   "per_variant": false,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "0"
+  },
+  {
+   "name": "filament_is_support",
+   "kind": "choice",
+   "label": "Support material",
+   "section": "Filament",
+   "group": "Basic information",
+   "explanation": "Support material is commonly used to print supports and support interfaces.",
+   "per_variant": false,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "0"
+  },
+  {
+   "name": "filament_change_length",
+   "kind": "number",
+   "label": "Filament ramming length",
+   "section": "Filament",
+   "group": "Basic information",
+   "explanation": "When changing the extruder, it is recommended to extrude a certain length of filament from the original extruder. This helps minimize nozzle oozing.",
+   "unit": "mm",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "10"
+  },
+  {
+   "name": "required_nozzle_HRC",
+   "kind": "number",
+   "label": "Required nozzle HRC",
+   "section": "Filament",
+   "group": "Basic information",
+   "explanation": "Minimum HRC of nozzle required to print the filament. Zero means no checking of nozzle's HRC.",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 500,
+   "default": "0"
+  },
+  {
+   "name": "filament_diameter",
+   "kind": "number",
+   "label": "Diameter",
+   "section": "Filament",
+   "group": "Basic information",
+   "explanation": "Filament diameter is used to calculate extrusion in G-code, so it is important and should be accurate.",
+   "unit": "mm",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 1,
+   "default": "1.75"
+  },
+  {
+   "name": "filament_adhesiveness_category",
+   "kind": "number",
+   "label": "Adhesiveness Category",
+   "section": "Filament",
+   "group": "Basic information",
+   "explanation": "Filament category.",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "default": "0"
+  },
+  {
+   "name": "filament_density",
+   "kind": "number",
+   "label": "Density",
+   "section": "Filament",
+   "group": "Basic information",
+   "explanation": "Filament density. For statistics only.",
+   "unit": "g/cm³",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "0"
+  },
+  {
+   "name": "filament_shrink",
+   "kind": "number",
+   "label": "Shrinkage (XY)",
+   "section": "Filament",
+   "group": "Basic information",
+   "explanation": "Enter the shrinkage percentage that the filament will get after cooling (94% if you measure 94mm instead of 100mm). The part will be scaled in XY to compensate. For multi-material prints, ensure filament shrinkage matches across all used filaments\nBe sure to allow enough space between objects, as this compensation is done after the checks.",
+   "unit": "%",
+   "per_variant": false,
+   "number_form": "percent",
+   "min": 50,
+   "max": 150,
+   "default": "100%"
+  },
+  {
+   "name": "filament_shrinkage_compensation_z",
+   "kind": "number",
+   "label": "Shrinkage (Z)",
+   "section": "Filament",
+   "group": "Basic information",
+   "explanation": "Enter the shrinkage percentage that the filament will get after cooling (94% if you measure 94mm instead of 100mm). The part will be scaled in Z to compensate.",
+   "unit": "%",
+   "per_variant": false,
+   "number_form": "percent",
+   "min": 50,
+   "max": 150,
+   "default": "100%"
+  },
+  {
+   "name": "filament_cost",
+   "kind": "number",
+   "label": "Price",
+   "section": "Filament",
+   "group": "Basic information",
+   "explanation": "Filament price. For statistics only.",
+   "unit": "money/kg",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "0"
+  },
+  {
+   "name": "temperature_vitrification",
+   "kind": "number",
+   "label": "Softening temperature",
+   "section": "Filament",
+   "group": "Basic information",
+   "explanation": "The material softens at this temperature, so when the bed temperature is equal to or greater than this, it's highly recommended to open the front door and/or remove the upper glass to avoid clogging.",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "default": "100"
+  },
+  {
+   "name": "idle_temperature",
+   "kind": "number",
+   "label": "Idle temperature",
+   "section": "Filament",
+   "group": "Basic information",
+   "explanation": "Nozzle temperature when the tool is currently not used in multi-tool setups. This is only used when 'Ooze prevention' is active in Print Settings. Set to 0 to disable.",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 350,
+   "default": "0"
+  },
+  {
+   "name": "pellet_flow_coefficient",
+   "kind": "number",
+   "label": "Pellet flow coefficient",
+   "section": "Filament",
+   "group": "Flow ratio and Pressure Advance",
+   "explanation": "Pellet flow coefficient is empirically derived and allows for volume calculation for pellet printers.\n\nInternally it is converted to filament_diameter. All other volume calculations remain the same.\n\nfilament_diameter = sqrt( (4 * pellet_flow_coefficient) / PI )",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "0.4157"
+  },
+  {
+   "name": "filament_flow_ratio",
+   "kind": "number",
+   "label": "Flow ratio",
+   "section": "Filament",
+   "group": "Flow ratio and Pressure Advance",
+   "explanation": "The material may have volumetric change after switching between molten and crystalline states. This setting changes all extrusion flow of this filament in G-code proportionally. The recommended value range is between 0.95 and 1.05. You may be able to tune this value to get a nice flat surface if there is slight overflow or underflow.",
+   "per_variant": true,
+   "number_form": "decimal",
+   "min": 0,
+   "max": 2,
+   "default": "1",
+   "min_exclusive": true
+  },
+  {
+   "name": "enable_pressure_advance",
+   "kind": "choice",
+   "label": "Enable pressure advance",
+   "section": "Filament",
+   "group": "Flow ratio and Pressure Advance",
+   "explanation": "Enable pressure advance, auto calibration result will be overwritten once enabled.",
+   "per_variant": false,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "0"
+  },
+  {
+   "name": "pressure_advance",
+   "kind": "number",
+   "label": "Pressure advance",
+   "section": "Filament",
+   "group": "Flow ratio and Pressure Advance",
+   "explanation": "Pressure advance (Klipper) AKA Linear advance factor (Marlin).",
+   "per_variant": false,
+   "number_form": "decimal",
+   "max": 2,
+   "default": "0.02"
+  },
+  {
+   "name": "adaptive_pressure_advance",
+   "kind": "choice",
+   "label": "Enable adaptive pressure advance (beta)",
+   "section": "Filament",
+   "group": "Flow ratio and Pressure Advance",
+   "explanation": "With increasing print speeds (and hence increasing volumetric flow through the nozzle) and increasing accelerations, it has been observed that the effective PA value typically decreases. This means that a single PA value is not always 100% optimal for all features and a compromise value is usually used that does not cause too much bulging on features with lower flow speed and accelerations while also not causing gaps on faster features.\n\nThis feature aims to address this limitation by modeling the response of your printer's extrusion system depending on the volumetric flow speed and acceleration it is printing at. Internally, it generates a fitted model that can extrapolate the needed pressure advance for any given volumetric flow speed and acceleration, which is then emitted to the printer depending on the current print conditions.\n\nWhen enabled, the pressure advance value above is overridden. However, a reasonable default value above is strongly recommended to act as a fallback and for when tool changing.\n\n",
+   "per_variant": false,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "0"
+  },
+  {
+   "name": "adaptive_pressure_advance_overhangs",
+   "kind": "choice",
+   "label": "Enable adaptive pressure advance for overhangs (beta)",
+   "section": "Filament",
+   "group": "Flow ratio and Pressure Advance",
+   "explanation": "Enable adaptive PA for overhangs as well as when flow changes within the same feature. This is an experimental option, as if the PA profile is not set accurately, it will cause uniformity issues on the external surfaces before and after overhangs.\n",
+   "per_variant": false,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "0"
+  },
+  {
+   "name": "adaptive_pressure_advance_bridges",
+   "kind": "number",
+   "label": "Pressure advance for bridges",
+   "section": "Filament",
+   "group": "Flow ratio and Pressure Advance",
+   "explanation": "Pressure advance value for bridges. Set to 0 to disable.\n\nA lower PA value when printing bridges helps reduce the appearance of slight under extrusion immediately after bridges. This is caused by the pressure drop in the nozzle when printing in the air and a lower PA helps counteract this.",
+   "per_variant": false,
+   "number_form": "decimal",
+   "max": 2,
+   "default": "0"
+  },
+  {
+   "name": "activate_chamber_temp_control",
+   "kind": "choice",
+   "label": "Activate temperature control",
+   "section": "Filament",
+   "group": "Print chamber temperature",
+   "explanation": "Enable this option for automated chamber temperature control. This option activates the emitting of an M191 command before the \"machine_start_gcode\"\n which sets the chamber temperature and waits until it is reached. In addition, it emits an M141 command at the end of the print to turn off the chamber heater, if present.\n\nThis option relies on the firmware supporting the M191 and M141 commands either via macros or natively and is usually used when an active chamber heater is installed.",
+   "per_variant": false,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "0"
+  },
+  {
+   "name": "chamber_temperature",
+   "kind": "number",
+   "label": "Chamber temperature",
+   "section": "Filament",
+   "group": "Print chamber temperature",
+   "explanation": "For high-temperature materials like ABS, ASA, PC, and PA, a higher chamber temperature can help suppress or reduce warping and potentially lead to higher interlayer bonding strength. However, at the same time, a higher chamber temperature will reduce the efficiency of air filtration for ABS and ASA.\n\nFor PLA, PETG, TPU, PVA, and other low-temperature materials, this option should be disabled (set to 0) as the chamber temperature should be low to avoid extruder clogging caused by material softening at the heat break.\n\nIf enabled, this parameter also sets a G-code variable named chamber_temperature, which can be used to pass the desired chamber temperature to your print start macro, or a heat soak macro like this: PRINT_START (other variables) CHAMBER_TEMP=[chamber_temperature]. This may be useful if your printer does not support M141/M191 commands, or if you desire to handle heat soaking in the print start macro if no active chamber heater is installed.",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 70,
+   "default": "0"
+  },
+  {
+   "name": "chamber_minimal_temperature",
+   "kind": "number",
+   "label": "Minimal",
+   "section": "Filament",
+   "group": "Print chamber temperature",
+   "explanation": "This is the chamber temperature at which printing should start, while the chamber continues heating toward the \"Target\" chamber temperature. For example, set the Target to 60 and the Minimal to 50 to begin printing once the chamber reaches 50°C, without waiting for the full 60°C.\n\nIt sets a G-code variable named chamber_minimal_temperature, which can be passed to your print start macro or a heat soak macro, like this: PRINT_START (other variables) CHAMBER_MIN_TEMP=[chamber_minimal_temperature].\n\nUnlike the \"Target\" chamber temperature, this option does not emit any M141/M191 commands; it only exposes the value to your custom G-code. It should not exceed the \"Target\" chamber temperature.",
+   "full_label": "Chamber minimal temperature",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 70,
+   "default": "0"
+  },
+  {
+   "name": "nozzle_temperature_initial_layer",
+   "kind": "number",
+   "label": "First layer",
+   "section": "Filament",
+   "group": "Print temperature",
+   "explanation": "Nozzle temperature for printing the first layer when using this filament.",
+   "full_label": "First layer nozzle temperature",
+   "unit": "℃",
+   "per_variant": true,
+   "number_form": "integer",
+   "min": 0,
+   "max": 350,
+   "default": "200"
+  },
+  {
+   "name": "nozzle_temperature",
+   "kind": "number",
+   "label": "Other layers",
+   "section": "Filament",
+   "group": "Print temperature",
+   "explanation": "Nozzle temperature for layers after the initial one.",
+   "full_label": "Nozzle temperature",
+   "unit": "℃",
+   "per_variant": true,
+   "number_form": "integer",
+   "min": 0,
+   "max": 350,
+   "default": "200"
+  },
+  {
+   "name": "supertack_plate_temp_initial_layer",
+   "kind": "number",
+   "label": "First layer",
+   "section": "Filament",
+   "group": "Bed temperature",
+   "explanation": "Bed temperature of the first layer. A value of 0 means the filament does not support printing on the Cool Plate SuperTack.",
+   "full_label": "First layer bed temperature",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 120,
+   "default": "35"
+  },
+  {
+   "name": "supertack_plate_temp",
+   "kind": "number",
+   "label": "Other layers",
+   "section": "Filament",
+   "group": "Bed temperature",
+   "explanation": "Bed temperature for layers except the initial one. A value of 0 means the filament does not support printing on the Cool Plate SuperTack.",
+   "full_label": "Bed temperature",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 120,
+   "default": "35"
+  },
+  {
+   "name": "cool_plate_temp_initial_layer",
+   "kind": "number",
+   "label": "First layer",
+   "section": "Filament",
+   "group": "Bed temperature",
+   "explanation": "Bed temperature of the first layer. A value of 0 means the filament does not support printing on the Cool Plate.",
+   "full_label": "First layer bed temperature",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 120,
+   "default": "35"
+  },
+  {
+   "name": "cool_plate_temp",
+   "kind": "number",
+   "label": "Other layers",
+   "section": "Filament",
+   "group": "Bed temperature",
+   "explanation": "Bed temperature for layers except the initial one. A value of 0 means the filament does not support printing on the Cool Plate.",
+   "full_label": "Bed temperature",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 120,
+   "default": "35"
+  },
+  {
+   "name": "textured_cool_plate_temp_initial_layer",
+   "kind": "number",
+   "label": "First layer",
+   "section": "Filament",
+   "group": "Bed temperature",
+   "explanation": "Bed temperature of the first layer. A value of 0 means the filament does not support printing on the Textured Cool Plate.",
+   "full_label": "First layer bed temperature",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 120,
+   "default": "40"
+  },
+  {
+   "name": "textured_cool_plate_temp",
+   "kind": "number",
+   "label": "Other layers",
+   "section": "Filament",
+   "group": "Bed temperature",
+   "explanation": "Bed temperature for layers except the initial one. A value of 0 means the filament does not support printing on the Textured Cool Plate.",
+   "full_label": "Bed temperature",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 120,
+   "default": "40"
+  },
+  {
+   "name": "eng_plate_temp_initial_layer",
+   "kind": "number",
+   "label": "First layer",
+   "section": "Filament",
+   "group": "Bed temperature",
+   "explanation": "Bed temperature of the first layer. A value of 0 means the filament does not support printing on the Engineering Plate.",
+   "full_label": "First layer bed temperature",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 120,
+   "default": "45"
+  },
+  {
+   "name": "eng_plate_temp",
+   "kind": "number",
+   "label": "Other layers",
+   "section": "Filament",
+   "group": "Bed temperature",
+   "explanation": "Bed temperature for layers except the initial one. A value of 0 means the filament does not support printing on the Engineering Plate.",
+   "full_label": "Bed temperature",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 120,
+   "default": "45"
+  },
+  {
+   "name": "hot_plate_temp_initial_layer",
+   "kind": "number",
+   "label": "First layer",
+   "section": "Filament",
+   "group": "Bed temperature",
+   "explanation": "Bed temperature of the first layer. A value of 0 means the filament does not support printing on the High Temp Plate.",
+   "full_label": "First layer bed temperature",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "max": 120,
+   "default": "45"
+  },
+  {
+   "name": "hot_plate_temp",
+   "kind": "number",
+   "label": "Other layers",
+   "section": "Filament",
+   "group": "Bed temperature",
+   "explanation": "Bed temperature for layers except the initial one. A value of 0 means the filament does not support printing on the High Temp Plate.",
+   "full_label": "Bed temperature",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 120,
+   "default": "45"
+  },
+  {
+   "name": "textured_plate_temp_initial_layer",
+   "kind": "number",
+   "label": "First layer",
+   "section": "Filament",
+   "group": "Bed temperature",
+   "explanation": "Bed temperature of the first layer. A value of 0 means the filament does not support printing on the Textured PEI Plate.",
+   "full_label": "First layer bed temperature",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 120,
+   "default": "45"
+  },
+  {
+   "name": "textured_plate_temp",
+   "kind": "number",
+   "label": "Other layers",
+   "section": "Filament",
+   "group": "Bed temperature",
+   "explanation": "Bed temperature for layers except the initial one. A value of 0 means the filament does not support printing on the Textured PEI Plate.",
+   "full_label": "Bed temperature",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 120,
+   "default": "45"
+  },
+  {
+   "name": "filament_adaptive_volumetric_speed",
+   "kind": "choice",
+   "label": "Adaptive volumetric speed",
+   "section": "Filament",
+   "group": "Volumetric speed limitation",
+   "explanation": "When enabled, the extrusion flow is limited by the smaller of the fitted value (calculated from line width and layer height) and the user-defined maximum flow. When disabled, only the user-defined maximum flow is applied.\n\nNote: Experimental and incomplete feature imported from BBS. Functional for some profiles that already have the variable saved.",
+   "per_variant": true,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "0"
+  },
+  {
+   "name": "filament_max_volumetric_speed",
+   "kind": "number",
+   "label": "Max volumetric speed",
+   "section": "Filament",
+   "group": "Volumetric speed limitation",
+   "explanation": "This setting stands for how much volume of filament can be melted and extruded per second. Printing speed is limited by max volumetric speed, in case of too high and unreasonable speed setting. Can't be zero.",
+   "unit": "mm³/s",
+   "per_variant": true,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "2",
+   "min_exclusive": true
+  },
+  {
+   "name": "close_fan_the_first_x_layers",
+   "kind": "number",
+   "label": "No cooling for the first",
+   "section": "Cooling",
+   "group": "Cooling for specific layer",
+   "explanation": "Turn off all cooling fans for the first few layers. This can be used to improve build plate adhesion.",
+   "unit": "layers",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 1000,
+   "default": "1"
+  },
+  {
+   "name": "full_fan_speed_layer",
+   "kind": "number",
+   "label": "Full fan speed at layer",
+   "section": "Cooling",
+   "group": "Cooling for specific layer",
+   "explanation": "Fan speed will be ramped up linearly from zero at layer \"close_fan_the_first_x_layers\" to maximum at layer \"full_fan_speed_layer\". \"full_fan_speed_layer\" will be ignored if lower than \"close_fan_the_first_x_layers\", in which case the fan will be running at maximum allowed speed at layer \"close_fan_the_first_x_layers\" + 1.",
+   "unit": "layer",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 1000,
+   "default": "0"
+  },
+  {
+   "name": "fan_min_speed",
+   "kind": "number",
+   "label": "Fan speed",
+   "section": "Cooling",
+   "group": "Part cooling fan",
+   "explanation": "Minimum speed for part cooling fan.",
+   "unit": "%",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "max": 100,
+   "default": "20"
+  },
+  {
+   "name": "fan_cooling_layer_time",
+   "kind": "number",
+   "label": "Layer time",
+   "section": "Cooling",
+   "group": "Part cooling fan",
+   "explanation": "Part cooling fan will be enabled for layers of which estimated time is shorter than this value. Fan speed is interpolated between the minimum and maximum fan speeds according to layer printing time.",
+   "unit": "s",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "max": 1000,
+   "default": "60"
+  },
+  {
+   "name": "fan_max_speed",
+   "kind": "number",
+   "label": "Fan speed",
+   "section": "Cooling",
+   "group": "Part cooling fan",
+   "explanation": "Part cooling fan speed may be increased when auto cooling is enabled. This is the maximum speed for the part cooling fan.",
+   "unit": "%",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "max": 100,
+   "default": "100"
+  },
+  {
+   "name": "slow_down_layer_time",
+   "kind": "number",
+   "label": "Layer time",
+   "section": "Cooling",
+   "group": "Part cooling fan",
+   "explanation": "The printing speed in exported G-code will be slowed down when the estimated layer time is shorter than this value in order to get better cooling for these layers.",
+   "unit": "s",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "max": 1000,
+   "default": "5"
+  },
+  {
+   "name": "reduce_fan_stop_start_freq",
+   "kind": "choice",
+   "label": "Keep fan always on",
+   "section": "Cooling",
+   "group": "Part cooling fan",
+   "explanation": "Enabling this setting means that the part cooling fan will never stop completely and will run at least at minimum speed to reduce the frequency of starting and stopping.",
+   "per_variant": false,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "0"
+  },
+  {
+   "name": "slow_down_for_layer_cooling",
+   "kind": "choice",
+   "label": "Slow printing down for better layer cooling",
+   "section": "Cooling",
+   "group": "Part cooling fan",
+   "explanation": "Enable this option to slow printing speed down to make the final layer time not shorter than the layer time threshold in \"Max fan speed threshold\", so that layer can be cooled for longer time. This can improve the cooling quality for needle and small details.",
+   "per_variant": false,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "1"
+  },
+  {
+   "name": "dont_slow_down_outer_wall",
+   "kind": "choice",
+   "label": "Don't slow down outer walls",
+   "section": "Cooling",
+   "group": "Part cooling fan",
+   "explanation": "If enabled, this setting will ensure external perimeters are not slowed down to meet the minimum layer time. This is particularly helpful in the below scenarios:\n1. To avoid changes in shine when printing glossy filaments\n2. To avoid changes in external wall speed which may create slight wall artifacts that appear like Z banding\n3. To avoid printing at speeds which cause VFAs (fine artifacts) on the external walls",
+   "per_variant": false,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "0"
+  },
+  {
+   "name": "slow_down_min_speed",
+   "kind": "number",
+   "label": "Min print speed",
+   "section": "Cooling",
+   "group": "Part cooling fan",
+   "explanation": "The minimum print speed to which the printer slows down to maintain the minimum layer time defined above when the slowdown for better layer cooling is enabled.",
+   "unit": "mm/s",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "10"
+  },
+  {
+   "name": "enable_overhang_bridge_fan",
+   "kind": "choice",
+   "label": "Force cooling for overhangs and bridges",
+   "section": "Cooling",
+   "group": "Part cooling fan",
+   "explanation": "Enable this option to allow adjustment of the part cooling fan speed for specifically for overhangs, internal and external bridges. Setting the fan speed specifically for these features can improve overall print quality and reduce warping.",
+   "per_variant": false,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "1"
+  },
+  {
+   "name": "overhang_fan_threshold",
+   "kind": "choice",
+   "label": "Overhang cooling activation threshold",
+   "section": "Cooling",
+   "group": "Part cooling fan",
+   "explanation": "When the overhang exceeds this specified threshold, force the cooling fan to run at the 'Overhang Fan Speed' set below. This threshold is expressed as a percentage, indicating the portion of each line's width that is unsupported by the layer beneath it. Setting this value to 0% forces the cooling fan to run for all outer walls, regardless of the overhang degree.",
+   "per_variant": false,
+   "choices": [
+    {
+     "value": "0%",
+     "label": "0%"
+    },
+    {
+     "value": "10%",
+     "label": "10%"
+    },
+    {
+     "value": "25%",
+     "label": "25%"
+    },
+    {
+     "value": "50%",
+     "label": "50%"
+    },
+    {
+     "value": "75%",
+     "label": "75%"
+    },
+    {
+     "value": "95%",
+     "label": "95%"
+    }
+   ],
+   "default": "95%"
+  },
+  {
+   "name": "overhang_fan_speed",
+   "kind": "number",
+   "label": "Overhangs and external bridges fan speed",
+   "section": "Cooling",
+   "group": "Part cooling fan",
+   "explanation": "Use this part cooling fan speed when printing bridges or overhang walls with an overhang threshold that exceeds the value set in the 'Overhangs cooling threshold' parameter above. Increasing the cooling specifically for overhangs and bridges can improve the overall print quality of these features.\n\nPlease note, this fan speed is clamped on the lower end by the minimum fan speed threshold set above. It is also adjusted upwards up to the maximum fan speed threshold when the minimum layer time threshold is not met.",
+   "unit": "%",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 100,
+   "default": "100"
+  },
+  {
+   "name": "internal_bridge_fan_speed",
+   "kind": "number",
+   "label": "Internal bridges fan speed",
+   "section": "Cooling",
+   "group": "Part cooling fan",
+   "explanation": "The part cooling fan speed used for all internal bridges. Set to -1 to use the overhang fan speed settings instead.\n\nReducing the internal bridges fan speed, compared to your regular fan speed, can help reduce part warping due to excessive cooling applied over a large surface for a prolonged period of time.",
+   "unit": "%",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": -1,
+   "max": 100,
+   "default": "-1"
+  },
+  {
+   "name": "support_material_interface_fan_speed",
+   "kind": "number",
+   "label": "Support interface fan speed",
+   "section": "Cooling",
+   "group": "Part cooling fan",
+   "explanation": "This part cooling fan speed is applied when printing support interfaces. Setting this parameter to a higher than regular speed reduces the layer binding strength between supports and the supported part, making them easier to separate.\nSet to -1 to disable it.\nThis setting is overridden by disable_fan_first_layers.",
+   "unit": "%",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": -1,
+   "max": 100,
+   "default": "-1"
+  },
+  {
+   "name": "ironing_fan_speed",
+   "kind": "number",
+   "label": "Ironing fan speed",
+   "section": "Cooling",
+   "group": "Part cooling fan",
+   "explanation": "This part cooling fan speed is applied when ironing. Setting this parameter to a lower than regular speed reduces possible nozzle clogging due to the low volumetric flow rate, making the interface smoother.\nSet to -1 to disable it.",
+   "unit": "%",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": -1,
+   "max": 100,
+   "default": "-1"
+  },
+  {
+   "name": "additional_cooling_fan_speed",
+   "kind": "number",
+   "label": "Fan speed",
+   "section": "Cooling",
+   "group": "Auxiliary part cooling fan",
+   "explanation": "Speed of auxiliary part cooling fan. Auxiliary fan will run at this speed during printing except the first several layers which is defined by no cooling layers.\nPlease enable auxiliary_fan in printer settings to use this feature. G-code command: M106 P2 S(0-255)",
+   "unit": "%",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 100,
+   "default": "0"
+  },
+  {
+   "name": "activate_air_filtration",
+   "kind": "choice",
+   "label": "Activate air filtration",
+   "section": "Cooling",
+   "group": "Exhaust fan",
+   "explanation": "Activate for better air filtration. G-code command: M106 P3 S(0-255)",
+   "per_variant": true,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "0"
+  },
+  {
+   "name": "activate_air_filtration_during_print",
+   "kind": "choice",
+   "label": "During print",
+   "section": "Cooling",
+   "group": "Exhaust fan",
+   "explanation": "Enable this to override the fan speed set in custom G-code during print.",
+   "per_variant": true,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "1"
+  },
+  {
+   "name": "during_print_exhaust_fan_speed",
+   "kind": "number",
+   "label": "Fan speed",
+   "section": "Cooling",
+   "group": "Exhaust fan",
+   "explanation": "Speed of exhaust fan during printing. This speed will override the speed in filament custom G-code.",
+   "unit": "%",
+   "per_variant": true,
+   "number_form": "integer",
+   "min": 0,
+   "max": 100,
+   "default": "60"
+  },
+  {
+   "name": "activate_air_filtration_on_completion",
+   "kind": "choice",
+   "label": "On completion",
+   "section": "Cooling",
+   "group": "Exhaust fan",
+   "explanation": "Enable this to override the fan speed set in custom G-code after print completion.",
+   "per_variant": true,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "1"
+  },
+  {
+   "name": "complete_print_exhaust_fan_speed",
+   "kind": "number",
+   "label": "Fan speed",
+   "section": "Cooling",
+   "group": "Exhaust fan",
+   "explanation": "Speed of exhaust fan after printing completes.",
+   "unit": "%",
+   "per_variant": true,
+   "number_form": "integer",
+   "min": 0,
+   "max": 100,
+   "default": "80"
+  },
+  {
+   "name": "filament_retraction_length",
+   "kind": "number",
+   "label": "Length",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "Some amount of material in extruder is pulled back to avoid ooze during long travel. Set zero to disable retraction.",
+   "full_label": "Retraction Length",
+   "unit": "mm",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "number_form": "decimal",
+   "default": "0.8"
+  },
+  {
+   "name": "filament_z_hop",
+   "kind": "number",
+   "label": "Z-hop height",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "Whenever the retraction is done, the nozzle is lifted a little to create clearance between nozzle and the print. It prevents nozzle from hitting the print when travel move. Using spiral lines to lift Z can prevent stringing.",
+   "unit": "mm",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "number_form": "decimal",
+   "min": 0,
+   "max": 5,
+   "default": "0.4"
+  },
+  {
+   "name": "filament_z_hop_types",
+   "kind": "choice",
+   "label": "Z-hop type",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "Type of Z-hop.",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "choices": [
+    {
+     "value": "Auto Lift",
+     "label": "Auto"
+    },
+    {
+     "value": "Normal Lift",
+     "label": "Normal"
+    },
+    {
+     "value": "Slope Lift",
+     "label": "Slope"
+    },
+    {
+     "value": "Spiral Lift",
+     "label": "Spiral"
+    }
+   ],
+   "default": "Slope Lift"
+  },
+  {
+   "name": "filament_retract_lift_above",
+   "kind": "number",
+   "label": "Only lift Z above",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "If you set this to a positive value, Z lift will only take place above the specified absolute Z.",
+   "unit": "mm",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "number_form": "decimal",
+   "default": "0"
+  },
+  {
+   "name": "filament_retract_lift_below",
+   "kind": "number",
+   "label": "Only lift Z below",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "If you set this to a positive value, Z lift will only take place below the specified absolute Z.",
+   "unit": "mm",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "number_form": "decimal",
+   "default": "0"
+  },
+  {
+   "name": "filament_retract_lift_enforce",
+   "kind": "choice",
+   "label": "On surfaces",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "Enforce Z-Hop behavior. This setting is impacted by the above settings (Only lift Z above/below).",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "choices": [
+    {
+     "value": "All Surfaces",
+     "label": "All Surfaces"
+    },
+    {
+     "value": "Top Only",
+     "label": "Top Only"
+    },
+    {
+     "value": "Bottom Only",
+     "label": "Bottom Only"
+    },
+    {
+     "value": "Top and Bottom",
+     "label": "Top and Bottom"
+    }
+   ],
+   "default": "All Surfaces"
+  },
+  {
+   "name": "filament_retraction_speed",
+   "kind": "number",
+   "label": "Retraction Speed",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "Speed for retracting filament from the nozzle.",
+   "unit": "mm/s",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "number_form": "decimal",
+   "default": "30"
+  },
+  {
+   "name": "filament_deretraction_speed",
+   "kind": "number",
+   "label": "De-retraction Speed",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "Speed for reloading filament into the nozzle. Zero means same speed of retraction.",
+   "unit": "mm/s",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "number_form": "decimal",
+   "default": "0"
+  },
+  {
+   "name": "filament_retract_restart_extra",
+   "kind": "number",
+   "label": "Extra length on restart",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "When the retraction is compensated after the travel move, the extruder will push this additional amount of filament. This setting is rarely needed.",
+   "unit": "mm",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "number_form": "decimal",
+   "default": "0"
+  },
+  {
+   "name": "filament_retraction_minimum_travel",
+   "kind": "number",
+   "label": "Travel distance threshold",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "Only trigger retraction when the travel distance is longer than this threshold.",
+   "unit": "mm",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "number_form": "decimal",
+   "default": "2"
+  },
+  {
+   "name": "filament_retract_when_changing_layer",
+   "kind": "choice",
+   "label": "Retract when change layer",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "Force a retraction when changes layer.",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "0"
+  },
+  {
+   "name": "filament_wipe",
+   "kind": "choice",
+   "label": "Wipe while retracting",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "Move nozzle along the last extrusion path when retracting to clean any leaked material on the nozzle. This can minimize blobs when printing a new part after traveling.",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "0"
+  },
+  {
+   "name": "filament_wipe_distance",
+   "kind": "number",
+   "label": "Wipe Distance",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "Describe how long the nozzle will move along the last path when retracting.\n\nDepending on how long the wipe operation lasts, how fast and long the extruder/filament retraction settings are, a retraction move may be needed to retract the remaining filament.\n\nSetting a value in the retract amount before wipe setting below will perform any excess retraction before the wipe, else it will be performed after.",
+   "unit": "mm",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "number_form": "decimal",
+   "min": 0,
+   "default": "1"
+  },
+  {
+   "name": "filament_retract_before_wipe",
+   "kind": "number",
+   "label": "Retract amount before wipe",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "The length of fast retraction before wipe, relative to retraction length.",
+   "unit": "%",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "number_form": "percent",
+   "default": "100%"
+  },
+  {
+   "name": "filament_long_retractions_when_cut",
+   "kind": "choice",
+   "label": "Long retraction when cut (beta)",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "Experimental feature: Retracting and cutting off the filament at a longer distance during changes to minimize purge. While this reduces flush significantly, it may also raise the risk of nozzle clogs or other printing problems.",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "0"
+  },
+  {
+   "name": "filament_retraction_distances_when_cut",
+   "kind": "number",
+   "label": "Retraction distance when cut",
+   "section": "Setting Overrides",
+   "group": "Retraction",
+   "explanation": "Experimental feature: Retraction length before cutting off during filament change.",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "printer",
+   "number_form": "decimal",
+   "min": 10,
+   "max": 18,
+   "default": "18"
+  },
+  {
+   "name": "filament_ironing_flow",
+   "kind": "number",
+   "label": "Ironing flow",
+   "section": "Setting Overrides",
+   "group": "Ironing",
+   "explanation": "Filament-specific override for ironing flow. This allows you to customize the ironing flow for each filament type. Too high value results in overextrusion on the surface.",
+   "unit": "%",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "process",
+   "number_form": "percent",
+   "min": 0,
+   "max": 100,
+   "default": "nil"
+  },
+  {
+   "name": "filament_ironing_spacing",
+   "kind": "number",
+   "label": "Ironing line spacing",
+   "section": "Setting Overrides",
+   "group": "Ironing",
+   "explanation": "Filament-specific override for ironing line spacing. This allows you to customize the spacing between ironing lines for each filament type.",
+   "unit": "mm",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "process",
+   "number_form": "decimal",
+   "min": 0,
+   "max": 1,
+   "default": "nil"
+  },
+  {
+   "name": "filament_ironing_inset",
+   "kind": "number",
+   "label": "Ironing inset",
+   "section": "Setting Overrides",
+   "group": "Ironing",
+   "explanation": "Filament-specific override for ironing inset. This allows you to customize the distance to keep from the edges when ironing for each filament type.",
+   "unit": "mm",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "process",
+   "number_form": "decimal",
+   "min": 0,
+   "max": 100,
+   "default": "nil"
+  },
+  {
+   "name": "filament_ironing_speed",
+   "kind": "number",
+   "label": "Ironing speed",
+   "section": "Setting Overrides",
+   "group": "Ironing",
+   "explanation": "Filament-specific override for ironing speed. This allows you to customize the print speed of ironing lines for each filament type.",
+   "unit": "mm/s",
+   "per_variant": true,
+   "nil_allowed": true,
+   "nil_label": "process",
+   "number_form": "decimal",
+   "min": 1,
+   "default": "nil"
+  },
+  {
+   "name": "filament_minimal_purge_on_wipe_tower",
+   "kind": "number",
+   "label": "Minimal purge on wipe tower",
+   "section": "Multimaterial",
+   "group": "Wipe tower parameters",
+   "explanation": "After a tool change, the exact position of the newly loaded filament inside the nozzle may not be known, and the filament pressure is likely not yet stable. Before purging the print head into an infill or a sacrificial object, Orca Slicer will always prime this amount of material into the wipe tower to produce successive infill or sacrificial object extrusions reliably.",
+   "unit": "mm³",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "15"
+  },
+  {
+   "name": "filament_tower_interface_pre_extrusion_dist",
+   "kind": "number",
+   "label": "Interface layer pre-extrusion distance",
+   "section": "Multimaterial",
+   "group": "Wipe tower parameters",
+   "explanation": "Pre-extrusion distance for prime tower interface layer (where different materials meet).",
+   "unit": "mm",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "10"
+  },
+  {
+   "name": "filament_tower_interface_pre_extrusion_length",
+   "kind": "number",
+   "label": "Interface layer pre-extrusion length",
+   "section": "Multimaterial",
+   "group": "Wipe tower parameters",
+   "explanation": "Pre-extrusion length for prime tower interface layer (where different materials meet).",
+   "unit": "mm",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "0"
+  },
+  {
+   "name": "filament_tower_ironing_area",
+   "kind": "number",
+   "label": "Tower ironing area",
+   "section": "Multimaterial",
+   "group": "Wipe tower parameters",
+   "explanation": "Ironing area for prime tower interface layer (where different materials meet).",
+   "unit": "mm²",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "4"
+  },
+  {
+   "name": "filament_tower_interface_purge_volume",
+   "kind": "number",
+   "label": "Interface layer purge length",
+   "section": "Multimaterial",
+   "group": "Wipe tower parameters",
+   "explanation": "Purge length for prime tower interface layer (where different materials meet).",
+   "unit": "mm",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "20"
+  },
+  {
+   "name": "filament_tower_interface_print_temp",
+   "kind": "number",
+   "label": "Interface layer print temperature",
+   "section": "Multimaterial",
+   "group": "Wipe tower parameters",
+   "explanation": "Print temperature for prime tower interface layer (where different materials meet). If set to -1, use max recommended nozzle temperature.",
+   "unit": "℃",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": -1,
+   "default": "-1",
+   "max": 350
+  },
+  {
+   "name": "long_retractions_when_ec",
+   "kind": "choice",
+   "label": "Long retraction when extruder change",
+   "section": "Multimaterial",
+   "group": "Multi Filament",
+   "explanation": "",
+   "per_variant": true,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "0"
+  },
+  {
+   "name": "retraction_distances_when_ec",
+   "kind": "number",
+   "label": "Retraction distance when extruder change",
+   "section": "Multimaterial",
+   "group": "Multi Filament",
+   "explanation": "",
+   "unit": "mm",
+   "per_variant": true,
+   "number_form": "decimal",
+   "min": 0,
+   "max": 10,
+   "default": "10"
+  },
+  {
+   "name": "filament_loading_speed_start",
+   "kind": "number",
+   "label": "Loading speed at the start",
+   "section": "Multimaterial",
+   "group": "Tool change parameters with single extruder MM printers",
+   "explanation": "Speed used at the very beginning of loading phase.",
+   "unit": "mm/s",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "3"
+  },
+  {
+   "name": "filament_loading_speed",
+   "kind": "number",
+   "label": "Loading speed",
+   "section": "Multimaterial",
+   "group": "Tool change parameters with single extruder MM printers",
+   "explanation": "Speed used for loading the filament on the wipe tower.",
+   "unit": "mm/s",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "28"
+  },
+  {
+   "name": "filament_unloading_speed_start",
+   "kind": "number",
+   "label": "Unloading speed at the start",
+   "section": "Multimaterial",
+   "group": "Tool change parameters with single extruder MM printers",
+   "explanation": "Speed used for unloading the tip of the filament immediately after ramming.",
+   "unit": "mm/s",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "100"
+  },
+  {
+   "name": "filament_unloading_speed",
+   "kind": "number",
+   "label": "Unloading speed",
+   "section": "Multimaterial",
+   "group": "Tool change parameters with single extruder MM printers",
+   "explanation": "Speed used for unloading the filament on the wipe tower (does not affect initial part of unloading just after ramming).",
+   "unit": "mm/s",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "90"
+  },
+  {
+   "name": "filament_toolchange_delay",
+   "kind": "number",
+   "label": "Delay after unloading",
+   "section": "Multimaterial",
+   "group": "Tool change parameters with single extruder MM printers",
+   "explanation": "Time to wait after the filament is unloaded. May help to get reliable tool changes with flexible materials that may need more time to shrink to original dimensions.",
+   "unit": "s",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "0"
+  },
+  {
+   "name": "filament_cooling_moves",
+   "kind": "number",
+   "label": "Number of cooling moves",
+   "section": "Multimaterial",
+   "group": "Tool change parameters with single extruder MM printers",
+   "explanation": "Filament is cooled by being moved back and forth in the cooling tubes. Specify desired number of these moves.",
+   "per_variant": false,
+   "number_form": "integer",
+   "min": 0,
+   "max": 20,
+   "default": "4"
+  },
+  {
+   "name": "filament_cooling_initial_speed",
+   "kind": "number",
+   "label": "Speed of the first cooling move",
+   "section": "Multimaterial",
+   "group": "Tool change parameters with single extruder MM printers",
+   "explanation": "Cooling moves are gradually accelerating beginning at this speed.",
+   "unit": "mm/s",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "2.2"
+  },
+  {
+   "name": "filament_cooling_final_speed",
+   "kind": "number",
+   "label": "Speed of the last cooling move",
+   "section": "Multimaterial",
+   "group": "Tool change parameters with single extruder MM printers",
+   "explanation": "Cooling moves are gradually accelerating towards this speed.",
+   "unit": "mm/s",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "3.4"
+  },
+  {
+   "name": "filament_stamping_loading_speed",
+   "kind": "number",
+   "label": "Stamping loading speed",
+   "section": "Multimaterial",
+   "group": "Tool change parameters with single extruder MM printers",
+   "explanation": "Speed used for stamping.",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "0"
+  },
+  {
+   "name": "filament_stamping_distance",
+   "kind": "number",
+   "label": "Stamping distance measured from the center of the cooling tube",
+   "section": "Multimaterial",
+   "group": "Tool change parameters with single extruder MM printers",
+   "explanation": "If set to non-zero value, filament is moved toward the nozzle between the individual cooling moves (\"stamping\"). This option configures how long this movement should be before the filament is retracted again.",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "0"
+  },
+  {
+   "name": "filament_multitool_ramming",
+   "kind": "choice",
+   "label": "Enable ramming for multi-tool setups",
+   "section": "Multimaterial",
+   "group": "Tool change parameters with multi extruder MM printers",
+   "explanation": "Perform ramming when using multi-tool printer (i.e. when the 'Single Extruder Multimaterial' in Printer Settings is unchecked). When checked, a small amount of filament is rapidly extruded on the wipe tower just before the tool change. This option is only used when the wipe tower is enabled.",
+   "per_variant": false,
+   "choices": [
+    {
+     "value": "0",
+     "label": "Off"
+    },
+    {
+     "value": "1",
+     "label": "On"
+    }
+   ],
+   "default": "0"
+  },
+  {
+   "name": "filament_multitool_ramming_volume",
+   "kind": "number",
+   "label": "Multi-tool ramming volume",
+   "section": "Multimaterial",
+   "group": "Tool change parameters with multi extruder MM printers",
+   "explanation": "The volume to be rammed before the tool change.",
+   "unit": "mm³",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "10"
+  },
+  {
+   "name": "filament_multitool_ramming_flow",
+   "kind": "number",
+   "label": "Multi-tool ramming flow",
+   "section": "Multimaterial",
+   "group": "Tool change parameters with multi extruder MM printers",
+   "explanation": "Flow used for ramming the filament before the tool change.",
+   "unit": "mm³/s",
+   "per_variant": false,
+   "number_form": "decimal",
+   "min": 0,
+   "default": "10"
   }
  ],
  "process_values": {

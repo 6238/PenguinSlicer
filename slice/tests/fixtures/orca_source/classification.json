@@ -9,5 +9,26 @@
         "ironing_inset": "on no page of Orca's process settings",
         "extruder_slots": "a list of values",
         "inherits": "the profile's own bookkeeping"
+    },
+    "follows_nozzle": {
+        "layer_height": "a layer is as thick as the nozzle allows",
+        "first_line_width": "computed over the nozzle diameter"
+    },
+    "filament": {
+        "parameters": ["filament_diameter", "flow_ratio", "nozzle_temp", "fan_on", "fan_threshold",
+                       "filament_retraction_length", "filament_wipe", "filament_ironing_flow"],
+        "programmatic": {
+            "fil_start_gcode": "custom G-code"
+        },
+        "not_offered": {
+            "filament_type": "text: the material",
+            "bed_temperature": "its greatest value cannot be read",
+            "flush_temp": "on no page of Orca's filament settings",
+            "nozzle_temp_range_low": "it only feeds Orca's warnings"
+        },
+        "bounds": {
+            "nozzle_temp": {"max": 350, "reason": "no hotend in the catalog goes higher"},
+            "filament_diameter": {"min": 0, "min_exclusive": true, "reason": "a filament has a thickness"}
+        }
     }
 }

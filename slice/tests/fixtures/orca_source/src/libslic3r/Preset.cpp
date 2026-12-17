@@ -17,6 +17,12 @@ static std::vector<std::string> s_Preset_print_options{
     "inherits",
 };
 
-static std::vector<std::string> s_Preset_filament_options {
-    "bed_temperature"
+static std::vector<std::string> s_Preset_filament_options {/*"filament_colour", */ "bed_temperature",
+    "filament_type", "filament_diameter", "flow_ratio",
+    "nozzle_temp", "fan_on", "fan_threshold",
+    "fil_start_gcode",
+    // Retract overrides
+    "filament_retraction_length", "filament_wipe",
+    "filament_ironing_flow",
+    "flush_temp", "nozzle_temp_range_low"
 };

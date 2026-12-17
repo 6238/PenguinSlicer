@@ -14,7 +14,10 @@ contracts/examples/settings-at-bounds.json:
 - `tries`: for each setting, the texts a user may type or pick at its bounds and just past
   them, each with `value`, the value written as Orca writes it that the wizard takes and the
   slice service accepts, or null when both refuse it. The slice service is sent `value`, or
-  the text itself when `value` is null.
+  the text itself when `value` is null;
+- `filament_settings` and `filament_tries`: the same for the table's filament settings (the
+  Filament tab's), whose entries may also carry `min_exclusive` (the least value itself
+  refused, tried) and `nil_allowed` (the value "nil" accepted and "NIL" refused, both tried).
 
 Each verdict is computed here, from the contract's rule, never with a component's code: the
 slice service's suite holds its check to every try, and the wizard's suite holds its reading
@@ -37,8 +40,10 @@ REPO = Path(__file__).resolve().parent.parent.parent
 TABLE = REPO / "slice" / "src" / "penguin_slice" / "settings" / "table.json"
 OUT = REPO / "contracts" / "examples" / "settings-at-bounds.json"
 
-KEPT_FIELDS = ("name", "kind", "label", "unit", "number_form", "min", "max", "max_length")
+KEPT_FIELDS = ("name", "kind", "label", "unit", "number_form", "min", "max", "max_length", "min_exclusive",
+               "nil_allowed")
 NOT_A_CHOICE = "not-one-of-its-choices"
+NIL, NOT_NIL = "nil", "NIL"         # Orca's word for someone else's value; the same in capitals is no word of Orca's
 # The forms of a number (contracts/settings-table.md, `number_form`), in ASCII digits.
 _DECIMAL = r"-?[0-9]+(?:\.[0-9]+)?"
 FORMS = {"integer": re.compile(r"-?[0-9]+"), "decimal": re.compile(_DECIMAL),
@@ -57,6 +62,10 @@ def _as_text(entry, number):
 
 def _texts(entry):
     """The texts tried for one setting, in a fixed order."""
+    return _own_texts(entry) + ([NIL, NOT_NIL] if entry.get("nil_allowed") else [])
+
+
+def _own_texts(entry):
     if entry["kind"] == "choice":
         return [c["value"] for c in entry["choices"]] + [NOT_A_CHOICE]
     if entry["kind"] == "text":
@@ -76,6 +85,8 @@ def _texts(entry):
 
 def taken(entry, text):
     """The contract's verdict: the value Orca would be given, or None when it is refused."""
+    if text == NIL and entry.get("nil_allowed"):
+        return text
     if entry["kind"] == "choice":
         return text if text in [c["value"] for c in entry["choices"]] else None
     if entry["kind"] == "text":
@@ -83,7 +94,7 @@ def taken(entry, text):
     if not FORMS[entry["number_form"]].fullmatch(text):
         return None
     figure = float(text[:-1] if text.endswith("%") else text)
-    if "min" in entry and figure < entry["min"]:
+    if "min" in entry and (figure <= entry["min"] if entry.get("min_exclusive") else figure < entry["min"]):
         return None
     if "max" in entry and figure > entry["max"]:
         return None
@@ -97,16 +108,23 @@ def _kept(entry):
     return kept
 
 
+def _tries(entries):
+    return [{"name": e["name"], "text": t, "value": taken(e, t)} for e in entries for t in _texts(e)]
+
+
 def build(table):
     settings = table["settings"]
-    tries = [{"name": e["name"], "text": t, "value": taken(e, t)} for e in settings for t in _texts(e)]
-    return {
+    data = {
         "made_by": "contracts/scripts/make_settings_bounds.py",
         "from": "slice/src/penguin_slice/settings/table.json",
         "orca_version": table.get("orca_version"),
         "settings": [_kept(e) for e in settings],
-        "tries": tries,
+        "tries": _tries(settings),
     }
+    if "filament_settings" in table:
+        data["filament_settings"] = [_kept(e) for e in table["filament_settings"]]
+        data["filament_tries"] = _tries(table["filament_settings"])
+    return data
 
 
 def render(data):
@@ -115,9 +133,9 @@ def render(data):
         return ",\n".join("    " + json.dumps(item, ensure_ascii=False, sort_keys=True) for item in items)
     head = {k: data[k] for k in ("made_by", "from", "orca_version")}
     out = "{\n" + "".join(f"  {json.dumps(k)}: {json.dumps(v)},\n" for k, v in head.items())
-    out += '  "settings": [\n' + lines(data["settings"]) + "\n  ],\n"
-    out += '  "tries": [\n' + lines(data["tries"]) + "\n  ]\n}\n"
-    return out
+    lists = [k for k in ("settings", "tries", "filament_settings", "filament_tries") if k in data]
+    out += ",\n".join(f'  "{k}": [\n' + lines(data[k]) + "\n  ]" for k in lists)
+    return out + "\n}\n"
 
 
 def expected_text():

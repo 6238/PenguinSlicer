@@ -54,7 +54,7 @@ class TestValidateOverridesAgainstEntries:
 class TestTheRouteModules:
     def test_create_app_registers_both_and_only_the_catalogs_adds_the_table_route(self, work, monkeypatch):  # noqa: F811
         """GET /settings-table lives in catalog_routes, so 1B serves format 2 there without
-        editing web.py; profile_routes adds no route until 1C fills it."""
+        editing web.py; profile_routes adds the profiles' two routes (unit 1C)."""
         called = []
         for module in (catalog_routes, profile_routes):
             real = module.register
@@ -64,10 +64,11 @@ class TestTheRouteModules:
         assert called == ["penguin_slice.catalog_routes", "penguin_slice.profile_routes"]
         assert "/settings-table" in rules
         monkeypatch.setattr(profile_routes, "register", lambda app, log: None)
-        assert {rule.rule for rule in app_with(work, upload_box=False)[0].application.url_map.iter_rules()} == rules
+        assert {rule.rule for rule in app_with(work, upload_box=False)[0].application.url_map.iter_rules()} == (
+            rules - {"/profiles/check", "/filament-values"})
         monkeypatch.setattr(catalog_routes, "register", lambda app, log: None)
         assert {rule.rule for rule in app_with(work, upload_box=False)[0].application.url_map.iter_rules()} == (
-            rules - {"/settings-table"})
+            rules - {"/settings-table", "/profiles/check", "/filament-values"})
         assert web.catalog_routes is catalog_routes and web.profile_routes is profile_routes
 
 
