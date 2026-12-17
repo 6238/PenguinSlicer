@@ -521,3 +521,8 @@ nothing on it is repeated below it.
   Save, are not navigation and may stay with the content.)
 - **Confirmed (owner): Save, revert, add and remove may stay at the bottom, near the
   things they act on.** Only navigation is held to the top.
+- **Asked (owner): two or three navigation concepts to react to**, thought through as one
+  plan for the whole configuration area, without rebuilding the mockup. Drawn in
+  `docs/mockups/before-other-groups/navigation-concepts.html`: A "One line", B "The
+  wizard's own shape", C "One level only", each on the rule that every fact is said once by
+  the control that changes it. The agent recommends A. The owner's reaction is awaited.
