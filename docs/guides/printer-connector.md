@@ -16,12 +16,41 @@ not running, PenguinSlicer cannot see the printer or send anything to it.
 PenguinSlicer sends you to this page when it asks you to check that the printer connector is
 running, to start it or to restart it. Everything on this page is done at the computer
 running the printer connector. You do not need to be the person who set it up. The printer
-details in PenguinSlicer say which kind of computer it runs on (Windows, macOS or Linux) and
-who paired the printer, when PenguinSlicer knows.
+connector's screen in PenguinSlicer's Printers section says which kind of computer it runs
+on (Windows, macOS or Linux) when PenguinSlicer knows.
 
-If the printer has never been paired, this is the wrong page. Follow
+If the printer connector has never been paired, this is the wrong page. Follow
 [How to pair a printer](https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md)
 instead.
+
+## After the update: getting your printer back
+
+PenguinSlicer's update for several printers changes how the printer connector and
+PenguinSlicer talk to each other. A printer connector that was running before the update
+keeps its pairing and its printer, but it cannot send prints or report the printer's state
+until it restarts and fetches the new code. Until then, PenguinSlicer shows the printer as
+Not connected and cannot send to it, show its state or stop a print from the page.
+
+A print that was going at the printer when PenguinSlicer was updated goes on printing. The
+printer connector sends the printer nothing while it waits for the restart.
+
+1. At the computer running the printer connector, restart it as described in
+   [Restart it](#restart-it). When it worked, its window shows the line that says the printer
+   connector is running.
+2. On PenguinSlicer's page, look at the printer-status icon at the top. Within 1 minute it
+   shows the printer's state again, such as Free, in place of Not connected.
+
+When it worked, the printer is back as it was: you can send to it, and a print that was going
+during the update shows how it ended.
+
+If the printer is not listed after the restart, add it again as the Printers section adds
+any printer: open the configuration with the gear at the top of the page and choose Printers;
+if the printer connector itself is not listed, choose Add a printer connector and type the
+pairing code its window shows; then choose Add a printer and type the printer's serial
+number, IP address and access code, which
+[Getting a Bambu Lab printer ready for PenguinSlicer](https://penguinslicer.popcornpenguins.com/guides/bambu-lab-printer-ready)
+says where to find on the printer's screen for each model. When it worked, the Printers
+section lists the printer under its printer connector.
 
 ## Before you start: where the printer connector is
 
@@ -73,9 +102,10 @@ printer and to PenguinSlicer at once, which the printer connector is not built f
    `uv run connector.py status`, and press Enter.
 
 The command takes a few seconds. It takes longer when the printer does not answer, because
-each test waits several seconds for an answer before it gives up. It does not stop or change a printer connector that is running. It shows the printer's
-IP address and serial number, then six steps that test whether this computer can connect to
-the printer, then asks PenguinSlicer what it sees.
+each test waits several seconds for an answer before it gives up. It does not stop or change
+a printer connector that is running. For each printer the printer connector serves, it shows
+the printer's IP address and serial number, then six steps that test whether this computer
+can connect to that printer. Then it asks PenguinSlicer what it sees.
 
 The last line begins with `PenguinSlicer:` and answers the question:
 
@@ -88,13 +118,22 @@ The last line begins with `PenguinSlicer:` and answers the question:
   described in [Start it](#start-it).
 - `PenguinSlicer: not reachable` means this computer cannot get to PenguinSlicer at all.
   Check that the computer is connected to the internet, then run the check again.
-- A line that says PenguinSlicer `no longer accepts the printer connector's pairing`, or
-  that `the printer has been unpaired there`, or that the printer connector is `not paired`,
-  means the printer needs to be paired again. Follow
-  [How to pair a printer](https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md).
+- A line that says PenguinSlicer `no longer accepts the printer connector's pairing`, that
+  `someone removed this printer connector there`, or that the printer connector is
+  `not paired`, means the printer connector needs to be paired again. Start it as described
+  in [Start it](#start-it): its window then shows a pairing code. In PenguinSlicer, open the
+  configuration with the gear at the top of the page, choose Printers, then Add a printer
+  connector, and type that code. When it worked, the Printers section lists the printer
+  connector; add any printer it no longer lists with Add a printer.
+- A line that says PenguinSlicer `did not recognise this printer connector's pairing` means
+  the same, but the printer connector cannot show a code by itself: run the pair command,
+  `uv run connector.py pair` on Windows or `./connector.py pair` on macOS and Linux, then
+  start it and type the code as above.
+- A line that says it is `waiting for the pairing code` means the code it shows has not been
+  typed into PenguinSlicer yet. Type it under Add a printer connector, as above.
 
-The line just above it, the second one that begins with `printer:`, says whether this
-computer can connect to the printer. It reads
+For each printer, the line that begins with `printer:` after the six steps says whether this
+computer can connect to that printer. It reads
 `printer: answering; all six steps of the connection check passed` when it can. When it
 cannot, it says what is in the way in one sentence, and what to do. That is about the
 printer, not about whether the printer connector is running: the printer details in
@@ -114,7 +153,7 @@ Start the printer connector only after the check above said it is not running.
 
 The window shows one line when it starts, beginning with the date and the time, such as
 `2026-12-08 14:20:05 The printer connector (code …) is running for PenguinSlicer at …, for
-Bambu Lab H2S.` After that it shows a line only when something a person needs to know
+Shop H2S.`, naming its printer, or how many printers it serves. After that it shows a line only when something a person needs to know
 happens: the printer or PenguinSlicer stops answering or comes back, or a print arrives,
 starts or ends. A quiet window is normal.
 
@@ -206,8 +245,9 @@ At the new computer:
    and press Enter. It asks nothing. It shows a pairing code, and keeps the printers.
 7. Type the start command, `uv run connector.py run` on Windows or `./connector.py run` on
    macOS and Linux, and press Enter. Leave the window open.
-8. In PenguinSlicer, open the Printers section, choose Add a printer connector, type the
-   pairing code the window shows, and give the printer connector the same name it had.
+8. In PenguinSlicer, open the configuration with the gear at the top of the page, choose
+   Printers, then Add a printer connector, type the pairing code the window shows, and give
+   the printer connector the same name it had.
 
 When it worked, the window shows `The printer connector is paired with PenguinSlicer`, and
 the Printers section lists the printer connector with all its printers, as before.
@@ -237,9 +277,12 @@ can do nothing, but the access codes should not stay where nobody uses them.
   cannot reach PenguinSlicer now. Connect the computer to the internet and try again. If
   this is not the folder you expected, look for the right one.
 - **It says the printer connector is not paired, or that there is no config file.** Either
-  this is the wrong folder, or the printer must be paired again. Look for another
+  this is the wrong folder, or the printer connector must be paired again. Look for another
   `connector.py` first. If there is none, follow
   [How to pair a printer](https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md).
+- **`pair` says the printer connector is running in another window.** Stop it in that window
+  first, as in step 2 of [Restart it](#restart-it), then run `pair` again. Only one copy runs
+  in a folder at a time.
 - **The printer connector is running, but after 2 minutes PenguinSlicer still says it is
   offline.** Check that the computer is connected to the internet. Then run the check and
   read the line that begins with `PenguinSlicer:`.

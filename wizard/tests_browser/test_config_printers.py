@@ -14,8 +14,8 @@ from tests_browser.conftest import DIST, Wizard
 from tests_browser.fake_front_server import FakeFrontServer, example
 from tests_browser.test_panel import no_sideways_scroll
 
-LIST = example("to-be-built/wizard-front/printers.json")
-VALUES = example("to-be-built/wizard-front/printer-values.json")
+LIST = example("wizard-front/printers.json")
+VALUES = example("wizard-front/printer-values.json")
 
 
 @pytest.fixture

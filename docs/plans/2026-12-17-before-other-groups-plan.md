@@ -32,8 +32,101 @@ is back is in [For the owner when he is back](#for-the-owner-when-he-is-back).
 
 ## For the owner when he is back
 
-Kept current by the orchestrator at each stage's end. Nothing has shipped yet.
+Kept current by the orchestrator at each stage's end. Stages 1 and 2 are built; nothing has
+shipped yet.
 
+- **What you must do after stage 2 ships: restart your printer connector.** At the computer
+  running it, stop it (Ctrl-C in its window) and start it again, as the section
+  [After the update: getting your printer back](../guides/printer-connector.md#after-the-update-getting-your-printer-back)
+  of the guide for the printer connector says. No pairing again: 2J1's test of the printer
+  connector as released showed it keeps its token and its printer, so at its first sync after
+  the restart the H2S is listed in the new Printers section and a send goes through. Until the
+  restart, the page shows the H2S as Not connected, you cannot send to it, watch or stop a
+  print from the page, and a send not yet started ends with "The print did not start, because
+  the printer connector needs a restart to take PenguinSlicer's update."; a print going at the
+  printer goes on printing. If the H2S is not listed after the restart, the guide's last step
+  adds it again from the Printers section. This was shown against the simulated printer only.
+- **Unproven after stage 2, and what will show it.** Any X1, P1, A1 or P2S printer: every cell
+  of their family rows is believed, until such a printer's messages reach the log bucket (its
+  first report writes the Sentry error "model not yet seen", which mails you) and
+  [First prints on a new model](../guides/first-prints-on-a-new-model.md) is followed; the
+  template for its record is [beside what the H2S sends](../orchestration/printer/model-messages-template.md).
+  The H2S with the new printer connector: the restart above, adding a printer from the
+  Printers section, a printer's screen asking for its serial number, IP address and access
+  code, a 0.4 mm standard slice and send, a nozzle swap waited for, the start sent as the
+  printer connector's own message, and the merge of the printer's reports, each listed in
+  [the session at the H2S](../guides/session-at-the-h2s.md#several-printers-and-the-new-nozzles).
+  Every reading of a printer's messages stays believed until a calibration run shows it.
+- **Choices the units settled that change something a spec said**, each in the build record
+  named:
+  - The section "After the update: getting your printer back" has no step of pairing again
+    or adding the H2S as the plan foresaw: the restart is the whole of it (2J1).
+  - Before the restart the page reads the H2S's printer connector as offline ("<name> is
+    offline.", with the steps to check and start it), not the spec's own sentence "The
+    printer connector <name> needs a restart to take PenguinSlicer's update.": the page has no
+    words for that case (found by 2D reading the code; a gap, not changed).
+  - A printer type without the nozzle chosen, picked at the Send step, is held there with
+    "A Bambu Lab A1 has no High Flow nozzle. Choose a nozzle for … on the Settings step.",
+    Change settings and Go back; nothing is sliced until Change settings is pressed (2J2,
+    choice 2).
+  - On the Settings step a printer that the plate's filament does not fit is greyed ("Not for
+    PETG"), and a filament that does not fit after a change of printer or nozzle moves to the
+    first that fits, with the notification "<filament> cannot be printed on a <model>." (2W3,
+    decisions 7 and 8). Printer type is a menu of rows, where the mockup drew a list box
+    (decision 9).
+  - A sliced file is kept per printer type and nozzle only in the tab's memory: going back to
+    a printer type sliced for earlier slices again, where the spec has the page use the sliced
+    file it kept (2W4).
+  - The question when removing a printer connector says "delete it from that computer, since
+    its files hold their access codes", since the page's words test refuses "folder" (2W2,
+    choice 3).
+  - When a printer connector answers that it does not hold the printer, a printer's screen
+    says at once that it did not answer, rather than after 15 seconds (2V, decision 1).
+  - A model no table lists is named as the printer reports it, after "Bambu Lab": "PenguinSlicer
+    does not slice for a Bambu Lab Stand-in yet." (2M decision 7, 2J1).
+  - The front server writes no line of a printer connector's telemetry that may carry a text
+    from that computer (an error's message, the certificate's issuer) to its printed output,
+    only to the log files, beyond the spec's list of lines naming an IP address (2F,
+    decision 5).
+  - The Layout step's line "Laid out for <name>, chosen on the Send step." stays until a
+    sliced file is made for the plate, so a slice that failed still offers Go back (2J2,
+    choice 4).
+- **Open doubts, for the stage's review.**
+  - A save made while the slice service cannot be reached shows "Saving…" for up to 300 s, then
+    the panel line with Try again, not the refusal on the form the mockup draws (2W1, choice
+    2): stopping the save's quiet retries would break the one retry policy.
+  - Choosing a printer type of another plate size at the Send step moves the parts at once and
+    can take the page back to slice again by itself, against the spec, where Lay out for moves
+    them and Slice for opens the Preview step (2J2).
+  - The joined test that sends to a second printer while the first prints failed once (Send
+    stayed off for 60 s), cause not found; it passed alone and in two later runs (2J2).
+  - The front server's test of fifty held syncs is slow, 14 s alone on a loaded machine
+    against a per-test limit of 30 s (2J1); 2M's one failed run of printer delivery's suite
+    was not reproduced (2J1).
+  - The printer details' steps for a printer that cannot be connected to still say
+    'Type it under "Change the access code" below', 'under "Change the IP address" below' and
+    'press "Unpair this printer" below', which the details for several printers do not hold:
+    those fields are on the printer's screen in the Printers section (found by 2D reading the
+    code; not changed).
+  - The real-Orca printer walk of the joined suite (`make -C together test-orca`) still pairs
+    with a helper 2J2 replaced, so it fails at collection until it pairs and adds through the
+    Printers section; and one test of the slice service's fast suite fails in a worktree with
+    no Orca linked, believed because its subprocess runs the start-up slice
+    ([2D's record](../orchestration/before-other-teams/build/2D.md#gaps-between-documents-and-code-recorded-not-changed)).
+  - **A printer's whole serial number in the log (open finding).** The printer connector
+    writes the line `printer_certificate` at each working connection
+    (`delivery/connector/penguin_delivery_connector/looking.py`, `Looking.certificate`), with
+    the certificate's issuer's common name whole (up to 120 characters,
+    `certificate.MAX_ISSUER_CHARS`) beside the serial number's last four characters. It goes to
+    the printer connector's own log file and, as telemetry, through the relay (which takes
+    `issuer` as text) into the front server's log files and the log bucket; the front server
+    keeps it off its printed output only. The simulated printer's certificate is self-signed,
+    so its issuer is its own whole serial number, seen in the joined tests (two of which set
+    the field aside). A real printer's issuer is believed to be Bambu Lab's "BBL CA", never
+    seen: no `printer_certificate` line of the H2S is read in any record, and the session at
+    the H2S still asks to note it. Your rule is that a whole serial number never reaches the
+    server or its log; this line would break it for any printer whose certificate is
+    self-signed or whose issuer names the printer.
 - **Decisions made while planning that change yours.** (1) The X1, P1 and A1 fault tables are
   not taken from Bambu Lab's server in this build: their address is in a file of Orca's source
   not on this machine and the terms are unread ([backlog entry](penguin-slicer-plan.md#fault-sentences-for-the-x1-p1-and-a1),
@@ -46,20 +139,15 @@ Kept current by the orchestrator at each stage's end. Nothing has shipped yet.
   changes: same G-code, but the sliced file's summary and the sends report read "Generic
   PETG" where they read "Polymaker G-Flex PETG"; its filament id is unchanged, so sends are
   unaffected. Every built-in default profile is refused by Orca on the H2S's 0.8 mm nozzle
-  (supports on), which no page can choose before stage 2; there a user would see the slice
-  refused at the Preview step ("The slicer cannot use these print settings together on this
-  printer."). [The backlog entry](penguin-slicer-plan.md#profiles-for-the-real-printer).
+  (supports on), which a page can choose from stage 2 on, once that nozzle is in the H2S's list
+  of nozzles; there a user sees the slice refused at the Preview step ("The slicer cannot use
+  these print settings together on this printer.").
+  [The backlog entry](penguin-slicer-plan.md#profiles-for-the-real-printer).
 - **Shipped:** stage 1 (under the screens): not yet. Stage 2 (several printers, other models):
-  not yet. Stage 3 (filaments, profiles, History): not yet.
-- **What you must do after stage 2:** get your printer back, as the section "After the update:
-  getting your printer back" of [the guide for the printer connector](../guides/printer-connector.md)
-  says (restart the printer connector; pair again and add the H2S only if it asks). Until
-  then you cannot send to the H2S or watch or stop a print from the page.
-- **Unproven, and the record that will show it:** other models (their messages in the log
-  bucket, the "model not yet seen" error); the H2S with new nozzles (the session at the H2S);
-  the file chooser in Onshape's panel (the line `config_file_chosen`); the slice service's
-  memory at Railway (its load lines after the stage 1 deploy). Details:
-  [What cannot be proven here](#what-cannot-be-proven-here).
+  built, not yet. Stage 3 (filaments, profiles, History): not yet.
+- **Unproven beyond stage 2, and the record that will show it:** the file chooser in Onshape's
+  panel (the line `config_file_chosen`); the slice service's memory at Railway (its load lines
+  after the stage 1 deploy). Details: [What cannot be proven here](#what-cannot-be-proven-here).
 
 ## Terms of this plan
 

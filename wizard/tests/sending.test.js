@@ -99,7 +99,7 @@ test('the page the Send step links to is in the repository and tells a user from
   const page = readFileSync(new URL('../../docs/guides/how-to-pair-a-printer.md', import.meta.url), 'utf8');
   assert.ok(PAIRING_GUIDE.endsWith('/blob/main/docs/guides/how-to-pair-a-printer.md'));
   assert.ok(page.replace(/\s+/g, ' ').includes(`"${T.NO_PRINTER_WHAT}"`), 'the page names the message that leads to it');
-  for (const heading of ['## What you need', '## At the computer running the printer connector', '## In PenguinSlicer', '## Unpairing, and pairing again']) {
+  for (const heading of ['## What you need', '## At the computer running the printer connector', '## In PenguinSlicer', '## Pairing again']) {
     assert.ok(page.includes(`\n${heading}\n`), heading);
   }
   assert.match(page, /printer details/);
@@ -111,7 +111,7 @@ test('the page the Send step links to starts with what to do, names the Send ste
   const flat = page.replace(/\s+/g, ' ');
   // the opening, up to the first section, says what pairing is and does, not what is unconfirmed
   const opening = page.split('\n## ')[0];
-  assert.ok(opening.includes('Pairing joins your group to its printer'), 'the page opens with what pairing does');
+  assert.ok(opening.includes('Pairing joins a printer connector to your Onshape group'), 'the page opens with what pairing does');
   assert.ok(opening.split(/\n\n/).length <= 5, 'the opening is short');
   assert.match(flat, /PenguinSlicer's \*\*Send\*\* step/);
   // the unconfirmed steps stand in one section at the end
@@ -121,7 +121,7 @@ test('the page the Send step links to starts with what to do, names the Send ste
   // commands in each system's form, with no address typed into them
   assert.match(page, /uv self update/);
   assert.match(page, /curl -fLo connector\.py ADDRESS\/connector\.py && chmod \+x connector\.py/);
-  for (const command of ['pair', 'run', 'status', 'pair --fresh']) {
+  for (const command of ['pair', 'run', 'status']) {
     assert.ok(flat.includes(`uv run connector.py ${command}`), `uv run connector.py ${command}`);
     assert.ok(flat.includes(`./connector.py ${command}`), `./connector.py ${command}`);
   }

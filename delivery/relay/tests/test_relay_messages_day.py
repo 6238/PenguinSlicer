@@ -25,7 +25,7 @@ HEAD = {'os': 'Windows', 'os_version': '10.0.19045', 'machine': 'AMD64',
 P1, P2 = 'p2179899153f1b1a3', 'p8e04c6a1d93b257f'
 UNLISTED = 'p0000000000000003'
 EXAMPLE = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'contracts', 'examples',
-                       'to-be-built', 'relay-caller', 'log-line-printer-messages-day.json')
+                       'relay-caller', 'log-line-printer-messages-day.json')
 
 
 def entry(seq, printer=None):

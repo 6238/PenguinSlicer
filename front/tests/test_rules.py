@@ -162,8 +162,10 @@ def test_the_contracts_table_is_read_whole():
     # 30 since the print stop was built (PR-11).
     # 31 since the health route was built (phase 3); 32 with the report of the joints;
     # 33 with the guide pages; 36 with phase 4's three; 37 with the connection change; 39 with
-    # the wizard's mark and the file for crawlers; 47 with stage 1's eight.
-    assert len(table) == 47 and table[("GET", "/api/me")] == "2"
+    # the wizard's mark and the file for crawlers; 47 with stage 1's eight; 55 with stage 2's
+    # eight.
+    assert len(table) == 55 and table[("GET", "/api/me")] == "2"
+    assert len({request for request, phase in table.items() if phase == "stage 2"}) == 8
     assert {request for request, phase in table.items() if phase == "4"} == BUILT_PHASE_4
     assert {request for request, phase in table.items() if phase == "stage 1"} == BUILT_STAGE_1
     assert table[("GET", "/health")] == table[("GET", "/health/joints")] == "3"

@@ -38,7 +38,7 @@ def history_bench():
 def test_the_printers_list_has_the_contracts_shape():
     bench = Bench().paired()
     body = bench.relay.printers(SAM).body
-    expected = example('to-be-built/wizard-front/printers.json')
+    expected = example('wizard-front/printers.json')
     assert set(body) == set(expected)
     same_shape(body['connectors'][0], expected['connectors'][0], 'connector')
     printer = body['printers'][0]

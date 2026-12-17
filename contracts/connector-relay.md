@@ -21,6 +21,7 @@ is a contract like any other, and a change to it follows the rules of
 - [Old and new together](#old-and-new-together)
 - [Tests on each side](#tests-on-each-side)
 - [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
+- [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
 
 ## Every request
 
@@ -50,8 +51,13 @@ is a contract like any other, and a change to it follows the rules of
   reader does not know is ignored, and only the first 512 characters are read. Each side
   uses a new thing only when the other side has listed its name, read afresh from each
   request or answer, which replaces the last. The names are `fault_codes`,
-  `filament_sources`, `print_stop`, `printer_messages` and `remove_files`, and each side
-  lists all five. The relay keeps the
+  `filament_sources`, `print_stop`, `printer_messages`, `printer_values`, `remove_files`,
+  `several_printers` and the three of
+  [a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
+  (`connection_change`, `connection_value_access_code`, `connection_value_address`), and each
+  side lists all ten. `several_printers` is the one ability the relay does not wait for: a
+  connector that does not list it is given no delivery job and no printer
+  ([several printers](#several-printers-and-other-bambu-lab-models)). The relay keeps the
   list a paired connector sent in its last request heard, in memory, and calls the
   connector out of date in the printer object while the relay lists a name the connector
   did not ([the wizard and the front server](wizard-front-server.md)); a connector not
@@ -59,10 +65,14 @@ is a contract like any other, and a change to it follows the rules of
   the header through unchanged in both directions.
 - **The token.** Pairing gives the connector a token (`POST /printer/connector/pair`), which
   it keeps in its settings and sends as `Authorization: Bearer <token>` on the sync, the
-  start gate, the acknowledgement and the ping, and on telemetry when it has one it may use.
-  The token is opaque to the connector. The relay finds in it the connector id and the group
-  the printer is paired to; no body names the group.
-- **Bodies.** JSON objects, at most 65,536 bytes. A larger body, on any route, is refused
+  start gate, the acknowledgement, the ping and the answer for a printer's three values, and
+  on telemetry when it has one it may use. The relay finds in it the connector id, the Onshape
+  group the connector is paired to and the pairing (`paired`, the pairing's `paired_at`); no
+  body names the Onshape group. The connector reads `group` and `paired` from the token's
+  claims to know which pairing it holds, and checks no signature.
+- **Bodies.** JSON objects, at most 65,536 bytes; the sync's limit grows with the printers it
+  names ([the sync body's size](#several-printers-and-other-bambu-lab-models)), and the answer
+  for a printer's three values is at most 1,024 bytes. A larger body, on any route, is refused
   before anything else is looked at: `413`
   `{"error": "request too large", "error_report": <an error report, delivery.request_too_large>}`.
   Telemetry's limit is 32,768 bytes: a telemetry body from 32,769 to 65,536 bytes is
@@ -75,10 +85,11 @@ is a contract like any other, and a change to it follows the rules of
 
 | Status | Body | Why | The connector |
 |---|---|---|---|
-| `429` | `{"error": "Too Many Requests: <n> per 1 minute"}`, with `Retry-After` in whole seconds | The connector's limit for the minute: 120 syncs, and 60 of the start gate, the acknowledgement and the ping together, counted for its connector id and group (for the request's address when the token does not verify) | Waits `Retry-After` (60 s when it is missing or not a number, at most 300) |
+| `429` | `{"error": "Too Many Requests: <n> per 1 minute"}`, with `Retry-After` in whole seconds | The connector's limit for the minute: 120 syncs, and 60 of the start gate, the acknowledgement, the ping and the answer for a printer's three values together, counted for its connector id and Onshape group (for the request's address when the token does not verify) | Waits `Retry-After` (60 s when it is missing or not a number, at most 300) |
 | `401` | `{"error": "repair"}` | The token verifies under neither of the relay's secret keys | Forgets the token and shows a new pairing code |
 | `503` | `{"error": "store unavailable"}` | The relay's store failed (while the token's pairing is read, or later while the route writes what the request brought); nothing the request brought is lost, since its repeat is answered the same way it would have been | Tries again after its wait |
-| `403` | `{"error": "unpaired"}` | The token verifies, but the group's paired-printer record does not name this connector with its token collected | Forgets the token, says so and sends nothing more until it is paired again |
+| `403` | `{"error": "unpaired", "removed": true, "pairing": <the removed pairing's paired_at>}` ([refused-removed.json](examples/connector-relay/refused-removed.json)) | The token is of the pairing a user removed with the printer connector | Acts only on the relay's own JSON body, to a request made with the token it holds now, naming its own pairing: abandons every collected addition, forgets every printer of that pairing and its token, and shows a new pairing code |
+| `403` | `{"error": "unpaired"}` | The token verifies, but the Onshape group's printer connector record does not name this pairing with its token collected (any other earlier pairing) | Keeps its token and its printers, and tries again by the one retry policy |
 
 Any route may also answer `404 {"error": "not found"}` for a path the relay does not serve,
 `405 {"error": "method not allowed"}`, and `500` with
@@ -104,24 +115,21 @@ every ten seconds while taken, at most eleven, inside its twelve.
 
 ### `POST /printer/connector/pair`
 
-The offer of a pairing code ([example](examples/connector-relay/offer.json)). The connector
-shows the code on its screen, a user types it into PenguinSlicer, and the offer made after
-that collects the token. No token, but after `pair --fresh`: the connector's former token,
-its proof that the connector id it offers is its own.
+The offer of a pairing code ([example](examples/connector-relay/offer-pairing.json)). The
+connector shows the code on its screen, a user types it into PenguinSlicer under Add a
+printer connector, and the offer made after that collects the token. The offer carries no
+token.
 
 | Field | Meaning |
 |---|---|
 | `code` | The pairing code, eight symbols (the relay reads it in any case, with or without a dash or spaces, `O` as `0`, `I` and `L` as `1`) |
 | `connector` | The connector id, `d` and sixteen lowercase hexadecimal digits; left out by a connector of an earlier version, which is then given one made from its code |
-| `printer_name` | The printer's name as it announces itself, when known; left out otherwise |
-| `printer_model` | The printer's model, `H2S`, when known; left out otherwise |
-
-The relay keeps the name and the model without their control, format and direction
-characters, trimmed and cut to 64 characters.
+| `pairing` | The earlier pairing the connector holds, `{"group", "paired_at"}` read from its token's claims, or `null` when it holds none |
+| `printer_name`, `printer_model` | Retired on Thu 2026-12-17: sent by a connector of before several printers; a relay of now ignores both |
 
 | Status | Body | When |
 |---|---|---|
-| `200` | `{"token": <the token>}` | A paired-printer record names this connector and holds the code's hash: a user has typed the code |
+| `200` | `{"token", "connector_name", "kept", "earlier_removed"}` ([pair-answer.json](examples/connector-relay/pair-answer.json)) | A printer connector record of an Onshape group names this connector and holds the code's hash: a user has typed the code. `connector_name` is the Onshape group's name for the connector; `kept`, the printer ids `added` for this connector in this Onshape group, which the connector keeps under the new pairing; `earlier_removed`, `true` when the record of the earlier pairing is `removed` with that pairing, and the connector then clears every printer of that pairing and starts empty. Printers neither kept nor cleared stay in the settings file as unknown to PenguinSlicer. An answer without `kept` (a relay of before) keeps every printer |
 | `404` | `{"error": "not paired"}` | Any other case, the same body whatever was wrong: nobody has typed the code yet, the code was used already, or the connector id is another connector's |
 
 The offer may also be refused, in this order, as a route with a token is: `429` (below)
@@ -134,12 +142,17 @@ after its first; the connector repeats it every six seconds until it has a token
 
 ### `POST /printer/connector/sync`
 
-The connector's word on the printer and on the delivery job it holds, and the relay's answer:
-the delivery job to act on. The body is the connector's **snapshot** of the printer, with two
-keys beside it that only some syncs carry ([example](examples/connector-relay/sync-body.json)):
+The connector's word on its printers and on the delivery jobs it holds, and the relay's
+answer: the delivery jobs to act on. The body
+([example](examples/connector-relay/sync-body-printers.json)) holds, at its top level,
+`boot`, `os`, `hold`, `connection_changes`, `checking` and `printers`
+([several printers](#several-printers-and-other-bambu-lab-models)); `printers` holds one
+entry for each printer the connector holds, at most 10, each the connector's **snapshot** of
+that printer with `printer`, the printer's id:
 
 | Field | Meaning |
 |---|---|
+| `printer` | The printer's id, `p` and sixteen lowercase hexadecimal digits, or `null` for a printer the connector held before several printers, until the relay's `assign` gives it one |
 | `state` | `idle`, `running`, `paused`, `finished`, `error`, `unrecognised` (the printer's main state is one the connector does not know, or not reported yet) or `unreachable` (no word from the printer) |
 | `waiting_for`, `waiting_label`, `at_the_printer` | While the printer waits for a person: what for (a word), its label, and what to do at the printer; else `null` |
 | `unrecognised` | What the connector did not recognise in the printer's report, at most 200 characters; else `null` |
@@ -148,15 +161,15 @@ keys beside it that only some syncs carry ([example](examples/connector-relay/sy
 | `percent`, `remaining_min`, `layer`, `layers` | The print's figures as the printer reports them: percent done, minutes left, the layer and the number of layers (`layer` and `layers` 0 when not reported, the others `null`) |
 | `error` | The printer's most severe error, `HMS_XXXX_XXXX_XXXX_XXXX` or `PRINT_ERROR_XXXXXXXX`; else `null` |
 | `whole` | `true` once a report carrying the printer's main state has arrived since the connector's connection to the printer began |
-| `printer` | `{"model", "name", "serial"}`, each a string or `null` |
+| `model`, `found_by`, `found_age_s` | The printer's model in the relay's short form (`H2S`, `X1 Carbon`), or `null`; how the connector came to the address it uses and how long ago ([a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)). No sync body holds any character of a serial number or an IP address |
 | `report_age_s` | Whole seconds since the printer last sent a status document |
-| `job_progress` | While the connector holds a delivery job: `{"id", "stage", ...}`, below |
-| `hold` | `true` when an idle connector asks the relay to hold the sync until a delivery job arrives (the held wait); left out otherwise |
-| `printer_report`, `printer_report_cut` | Sent by a connector that lists `fault_codes`: the printer's `print` object as the connector has merged it from the printer's messages (objects merged key by key at every depth, lists replaced whole), at most 49,152 bytes serialised; when larger, only the keys of the keep list below, with `printer_report_cut` `true`; `printer_report_cut` is `false` when the report is whole ([example](examples/connector-relay/sync-body-report.json)) |
+| `job_progress` | While the connector holds a delivery job for this printer: `{"id", "stage", ...}`, below |
+| `printer_report`, `printer_report_cut` | Sent by a connector that lists `fault_codes`: the printer's `print` object as the connector has merged it from the printer's messages (objects merged key by key at every depth, lists replaced whole), at most 49,152 bytes serialised; when larger, only the keys of the keep list below, with `printer_report_cut` `true`; `printer_report_cut` is `false` when the report is whole |
 | `watching` | Sent by a connector that lists `print_stop` once the relay has listed it: the print the connector is watching, `{"id": "w" and 16 hexadecimal digits, "job": <the delivery job's id when the print's name carries it> or null}`, or `null` when no print is going or waiting or what the connector knows is not whole and fresh. A new id for each unbroken watch, so the same file printed again is another watch |
 | `print_stops_sent` | Sent with `watching`: the id of the print stop the relay gave in its last answer, when the connector sent the printer its stop message for it; else `[]`. The connector names it at every sync in which the relay still gives that print stop; the relay reads the first 20 ids and takes a repeated id as the same fact |
 | `print_stop_answers` | Sent with `watching`: the printer's answers to the stop message the connector sent for the print stop the relay gave in its last answer, at every sync in which the relay still gives that print stop ([example](examples/connector-relay/sync-body-stop-answered.json)), `{"id": <that print stop's id>, "sequence_id": <the stop message's sequence_id, or null for a message with none>, "answers": [...]}`; else `null`. Each answer is a message on the printer's report topic whose `print.command` is `"stop"` and that has a `result`, heard after the stop message was published, oldest first, at most five, with the fields `result`, `reason`, `err_code`, `sequence_id` and `is_from_mqtt` that are plain, each text at most 80 characters. The connector passes on every such answer as heard, its own or not; the relay judges which answers its stop message (the answer carries the message's `sequence_id`, or carries none and `is_from_mqtt` `true`) and what it means: a `result` other than `SUCCESS` ends the print stop at once as `not_stopped`, refused by the printer. A sync is due at once when a new answer is heard. The relay reads the first five |
-| `removed` | Sent by a connector that lists `remove_files` once the relay has listed it: the names among the answer's `remove` that the connector removed from the printer or found not on it, at every sync for as long as the relay still names them; else `[]`. A removal the printer did not confirm is not listed, so the relay names the file again. The relay takes a name only when it is one it names to this connector |
+| `removed` | Sent by a connector that lists `remove_files` once the relay has listed it: the names among the answer's `remove` that the connector removed from the printer or found not on it, at every sync for as long as the relay still names them; else `[]`. A removal the printer did not confirm is not listed, so the relay names the file again. The relay takes a name only when it is one it names to this connector for this printer |
+| `outage`, `followed` | The outage while `state` is `unreachable`, and a followed printer ([a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)) |
 
 **The printer's report.** A connector that lists `fault_codes` takes `state` from the
 printer's main state alone, every state of it: no fault moves it. It leaves out
@@ -170,7 +183,8 @@ cut: `gcode_state`, `stg_cur`, `mc_print_stage`, `mc_print_sub_stage`, `print_er
 `mc_print_error_code`, `hms`, `mc_percent`, `mc_remaining_time`, `layer_num`,
 `total_layer_num`, `gcode_file_prepare_percent`, `subtask_name`, `subtask_id`, `task_id`,
 `job_id`, `print_type`, `nozzle_diameter`, `nozzle_type`, `flag3`, `device`, `ams`,
-`vt_tray`, `vir_slot`, `command`, `result`, `reason`.
+`vt_tray`, `vir_slot`, `command`, `result`, `reason`, `fun`, `home_flag`, `aux` (the last
+three, from which the relay reads a model's storage card and signing).
 
 `job_progress.stage` is one of `waiting_for_printer`, `waiting_for_earlier_print`,
 `downloading`, `uploading`, `starting` and `start_not_shown`; `downloading` and `uploading`
@@ -185,31 +199,36 @@ process: a relay knows of a yes it gave, one in the record it took the delivery 
 and the start acknowledged or seen at the printer, but while two relays answer at a deploy,
 the one holding the delivery job that did not give the yes does not learn of it until then.
 
-The relay keeps of the snapshot only the fields above (but `whole`, `job_progress`, `hold`
-and the printer's report), each text without its control, format and direction characters
-and cut to 200 characters, each number only when it is plain, finite and at most 10⁹;
-anything else is dropped. The printer's report it reads through its own tables; a value or
-a form they do not know is read as not known.
+The relay keeps of the snapshot only the fields above (but `whole`, `job_progress` and the
+printer's report), each text without its control, format and direction characters and cut
+to 200 characters, each number only when it is plain, finite and at most 10⁹; anything else
+is dropped. The printer's report it reads through its own tables; a value or a form they do
+not know is read as not known.
 
-**The answer** ([with a job](examples/connector-relay/sync-answer-job.json),
-[without](examples/connector-relay/sync-answer-idle.json)):
+**The answer** ([example](examples/connector-relay/sync-answer-printers.json)). `jobs`,
+`connection_changes`, `printers`, `forget`, `connector_name`, `model_marks`, `holds` and
+`stopping` are in every answer to a connector that lists `several_printers`; `print_stops`,
+`remove`, `values_asked`, `assign` and `token` are left out when there is nothing to give:
 
 | Field | Meaning |
 |---|---|
-| `job` | The delivery job to act on, or `null` |
+| `jobs` | The delivery jobs to act on, one list for every printer of the connector, each a job (below) with `printer`, the printer's id; `[]` when none |
+| `connection_changes`, `printers`, `forget`, `assign`, `connector_name`, `model_marks`, `values_asked` | The additions and connection changes, the connector's printers with their names and `printer_family`, the printers to forget, the id for a printer held from before several printers, the connector's name, the marks of the models and the asks for a printer's three values ([several printers](#several-printers-and-other-bambu-lab-models)) |
+| `job`, `print_stop`, `connection_change` | Retired on Thu 2026-12-17 as single values, by `jobs`, `print_stops` and `connection_changes`. A connector that does not list `several_printers` is answered `{"job": null, "jobs": [], "holds": true, "stopping": <as below>}` and nothing else ([several printers](#several-printers-and-other-bambu-lab-models)) |
 | `holds` | `true`: this relay holds an idle sync that asks to be held. A connector holds no sync with a relay that does not say so |
 | `stopping` | `true` while the relay stops for a deploy: the connector then waits a short random time before its next sync |
 | `printer_messages` | Whether the connector is to send the printer's messages in its telemetry: `true` or `false`; left out means `false`. Given only to a connector whose sync lists the ability `printer_messages` |
 | `printer_messages_filter` | Given with `printer_messages` `true`: which of the printer's messages the connector leaves out as unchanged ([the filter](#the-filter-of-the-printers-messages)), `{"ignored_paths": [<key path>, ...], "pass_on_every_s": <seconds>}`; left out means no filter, every message passed on |
-| `print_stop` | A print stop ([example](examples/connector-relay/sync-answer-print-stop.json)): `{"id": "s" and 16 hexadecimal digits, "watch": <a watch id> or null, "job": <a delivery job's id> or null}`; given at each sync until the print ends, the print stop lapses or the printer is found not to have stopped, and only to a connector that lists `print_stop`; left out otherwise. The connector sends the printer its stop message at most once for each print stop, only while what it knows of the printer is whole and fresh and it watches a print, and only when the print stop names that watch, or names no watch and the connector's own process started its delivery job under that watch; a print stop of another shape is dropped |
-| `remove` | Printed files to remove from the printer ([example](examples/connector-relay/sync-answer-remove.json)): at most 20 names, oldest end first, each the `printer_file` an acknowledgement gave for a delivery job of this pairing that has ended and whose file is not yet reported removed; given only to a connector that lists `remove_files`, and left out when there is none. A delivery job's record is kept a day after its end, so a file not removed within that day is not named again. The connector removes a named file only when the name is of the form it writes and the printer is free (below) |
+| `print_stops` | The print stops, each `{"id": "s" and 16 hexadecimal digits, "printer": <the printer's id>, "watch": <a watch id> or null, "job": <a delivery job's id> or null}`; each given at each sync until the print ends, the print stop lapses or the printer is found not to have stopped, and only to a connector that lists `print_stop`; left out when there is none. The connector sends a printer its stop message at most once for each print stop, only while what it knows of that printer is whole and fresh and it watches a print, and only when the print stop names that watch, or names no watch and the connector's own process started its delivery job under that watch; a print stop of another shape is dropped |
+| `remove` | Printed files to remove from the printers: at most 20 `{"printer", "file"}`, oldest end first, each `file` the `printer_file` an acknowledgement gave for a delivery job of this pairing that has ended and whose file is not yet reported removed; given only to a connector that lists `remove_files`, and left out when there is none. A delivery job's record is kept a day after its end, so a file not removed within that day is not named again. The connector removes a named file only when the name is of the form it writes and the printer is free (below) |
 | `token` | Only for a connector whose token was signed with the relay's previous secret key, or whose token names no pairing (one issued before tokens did): a new token, signed with the current key, which the connector saves and uses from then on |
 
 **The job:**
 
 | Field | Meaning |
 |---|---|
-| `id` | The delivery job's id, `j` and eight hexadecimal digits |
+| `id` | The delivery job's id, `j` and eight hexadecimal digits, unique across printers |
+| `printer` | The id of the printer the job is for |
 | `download_path` | Where to fetch the sliced file: `/printer/download/<delivery>/<download>` |
 | `filename` | The sliced file's name, ending `.gcode.3mf` |
 | `created_at` | When the delivery job was sent, in seconds since 1970 (UTC), a number |
@@ -240,9 +259,10 @@ fresh, the printer is idle, finished or in error, no start is unsettled, none of
 jobs is running, and the note of a start does not name that file.
 
 The same job is handed out at every sync until it ends, so a connector restarted in the
-middle of a job takes it up again. A held sync is answered when a job is sent to this
-printer, when the group unpairs, when the relay stops, or after 55 s with `job` `null`; the
-connector waits 75 s for it.
+middle of a job takes it up again. A held sync is answered at once for a job sent to any of
+its printers, a print stop, a connection change, an addition, a rename, a removal of any of
+its printers, an ask for three values, or when the relay stops, and
+otherwise after 55 s with `jobs` `[]`; the connector waits 75 s for it.
 
 ### `POST /printer/connector/jobs/<id>/start`
 
@@ -255,7 +275,7 @@ answers, so that a print is never started twice, across restarts of either half.
 |---|---|---|
 | `200` | `{"start": true, "outcome": "start"}` ([example](examples/connector-relay/start-gate-answer.json)) | Yes: the first ask, or a repeat by the same process |
 | `200` | `{"start": false, "outcome": "cancelled"}` | A user asked to cancel first |
-| `200` | `{"start": false, "outcome": "refused"}` | Another connector process holds the yes |
+| `200` | `{"start": false, "outcome": "refused"}` | Another connector process holds the yes; or the job's printer record, read from the store at each ask, is not `added` (its printer was removed, or is being removed) |
 | `404` | `{"error": "unknown job"}` | The relay holds no such job for this connector: final for the connector |
 | `400` | `{"error": "the start gate needs the connector process to name itself", "error_report": <delivery.start_without_instance>}` | No `instance` |
 
@@ -272,8 +292,9 @@ or the job ended unstarted ([example](examples/connector-relay/ack.json)).
 | `detail` | The evidence, for the log; else `null` |
 | `fields` | Only with a failure that has figures: those that fill its sentence (`seconds`, `minutes`, `name`, `percent`, `error`), plain values, others dropped |
 | `printer_file` | Sent by a connector that lists `remove_files` to a relay that lists it, once an upload has begun ([example](examples/connector-relay/ack-printer-file.json)): the name the connector wrote on the printer, `<safe name>-j<8 hex>.gcode.3mf`, no folder. The relay keeps it in the delivery job's record exactly as given when it is a text of 1 to 255 characters with no `/`, `\` or control character, else drops it with a line; it holds no copy of the rule that makes the name |
+| `start_answer` | The printer's answer to the start command, as heard, `{"command": "project_file", "result", "reason"}`, each text at most 80 characters; left out when no answer was heard ([example](examples/connector-relay/ack-start-answer.json)). The relay reads it through `model_families.start_refusal`, which gives the code `delivery.start_refused_unverified` for a `result` of `failed` or `fail` (case aside) whose `reason` holds `verif`; that code then ends the delivery job unstarted, in place of the acknowledgement's own, whose `detail` stands. Any other answer leaves the acknowledgement as sent |
 
-The answer is `200 {"ok": true}`, also to a repeat of an acknowledgement the relay took
+Job ids are unique across printers, so the route names no printer. The answer is `200 {"ok": true}`, also to a repeat of an acknowledgement the relay took
 already; or `404 {"error": "unknown job"}` when the relay no longer holds the job, final for
 the connector.
 
@@ -296,7 +317,7 @@ written as unproven and only the events allowed before pairing are kept.
 | `reports[].at` | When the connector noted it, by its own wall clock, UTC, RFC 3339 to the millisecond |
 | `reports[].event` | The event's name |
 | `reports[].level` | `info`, `warning` or `error` |
-| `reports[].fields` | That event's fields |
+| `reports[].fields` | That event's fields; on each of the seven printer events (`printer_probe`, `printer_certificate`, `printer_connecting`, `printer_followed`, `printer_follow_refused`, `connection_change`, `printer_values_given`) also `printer`, the id of the printer it concerns, which the relay keeps only in that form, as the line's own field beside `connector` |
 | `printer_messages` | Only from a connector that sends the printer's messages: the list below, in rising `seq` |
 
 **Printer messages.** The body's second list, `printer_messages`, beside `reports` and
@@ -311,6 +332,7 @@ after a sync answer whose `printer_messages` is `true`. Each entry:
 | `seq` | A count from 1 for this run of the connector (the request's `boot`) of the messages it passed on, in the order heard, rising, at most 10¹²; a message left out as unchanged takes no `seq`, so a gap is a message dropped |
 | `at` | When the connector heard it, in the form of a telemetry report's `at` |
 | `bytes` | Its length as the printer sent it |
+| `printer` | The id of the printer that sent it ([example](examples/connector-relay/telemetry-printers.json)) |
 | `unchanged_left_out` | How many messages the connector left out as unchanged since the entry before this one, when any; left out means none |
 | `message` | The message, when the printer's payload is a JSON object: that object |
 | `raw_base64` | In place of `message`, when the payload is not a JSON object, or is one no request body may hold or the log cannot write whole (holding `NaN`, an infinity or a number past a double's range, or nested deeper than 63 levels, the object counted): its bytes in base64 |
@@ -330,7 +352,7 @@ those left out before an entry dropped as too large is carried on to the next en
 The printer sends its whole status report about once a second, and while idle it is the
 same report again but for a temperature that moves a degree. So the relay tells the
 connector, in the sync answer's `printer_messages_filter`
-([example](examples/connector-relay/sync-answer-idle.json)), which messages to leave out:
+([example](examples/connector-relay/sync-answer-printers.json)), which messages to leave out:
 
 | Field | Meaning |
 |---|---|
@@ -396,7 +418,7 @@ be a delivery job's id; anything else is counted unknown.
 | `200` | `{"accepted_through": <n>}`, with `"printer_messages_through": <seq>` when the request held the list `printer_messages` ([example](examples/connector-relay/telemetry-answer-printer-messages.json)) | Every report of this `boot` up to that `n` is taken (kept, or dropped by the relay's rules); the connector forgets them and sends the rest later. `printer_messages_through` is the highest `seq` of this connector and `boot` that the relay has taken (written, or dropped at the day's ceiling, because the setting is off or because the connector is not the paired one); the connector forgets a printer message only at or below it |
 | `400` | `{"error": <what is wrong>}`, or `{"error": "request too large"}` for a body over the request's size below | A body not of this shape; the connector drops that request's reports and counts them, and forgets no printer message |
 | `401` | `{"error": "repair"}` | A token that does not verify or names another connector |
-| `403` | `{"error": "unpaired"}` | A token whose connector no paired-printer record names |
+| `403` | `{"error": "unpaired"}`, or with `removed` and `pairing` as on [every route with a token](#every-request) | A token whose pairing no printer connector record names with its token collected |
 | `429` | `{"error": "rate limited"}`, with `Retry-After` | A limit below |
 | `503` | `{"error": "store unavailable"}` | The store failed while the token was proven |
 
@@ -504,9 +526,11 @@ administrator leaves the connector as it is. So:
   connector does likewise: each new thing has its name among the
   [abilities](#every-request), and is used only once the other side has listed it. (The
   relay's `holds`, older than abilities, works the same way in the sync's answer: a
-  connector asks for the held wait only of a relay that says it holds one.) A connector that
-  lists no ability, as one started before the relay's deploy, keeps pairing and printing as
-  before and is called out of date.
+  connector asks for the held wait only of a relay that says it holds one.) The one
+  exception is `several_printers`: a connector that does not list it, as one started before
+  the relay's deploy, pairs and is called out of date, but is given no printer and no
+  delivery job until it restarts
+  ([several printers](#several-printers-and-other-bambu-lab-models)).
 
 The filter of the printer's messages needs no ability of its own. The relay gives
 `printer_messages_filter` only beside `printer_messages`, so only to a connector that lists
@@ -544,8 +568,12 @@ by each half's own tests (`delivery/relay/tests/test_relay_telemetry.py`,
 together on them by `delivery/tests/test_telemetry_together.py`, which also runs the real
 relay's filter through the real connector to the count on the log line. Abilities are held across the two halves
 by `delivery/tests/test_abilities_together.py` (a connector of now, whose code id and build
-time reach the printer object, and one that lists none, against the relay), by the deploys and keys tests with a client that lists none,
-and through the front server by `front/tests/test_connector_routes.py`. The relay's reading of
+time reach the printer object, and one that lists none, which pairs, is given no printer and
+no job, and is out of date), by the keys tests with a client that lists none,
+and through the front server by `front/tests/test_connector_routes.py`. The printer
+connector as released before several printers, run against the relay of now across a deploy
+and then restarted with the current code on the same home, is
+`delivery/tests/test_previous_connector.py`. The relay's reading of
 the `User-Agent`, hostile values and a connector of before code ids among them, is
 `delivery/relay/tests/test_relay_code_id.py`; the connector's, `test_connector_code_id.py`
 beside its other tests. The places a start
@@ -572,17 +600,17 @@ is sent as typed. A hardware address never travels; the log holds a digest of it
 | Name | Shape |
 |---|---|
 | Three abilities | `connection_change` (the connector takes a connection change from a sync answer and reports its result), `connection_value_access_code` and `connection_value_address` (each, the connector takes that connection value). Both halves list all three. The relay gives a connection change only to a connector that lists `connection_change` and the ability of every value it holds. A relay that lists them calls a connector that does not out of date, by the rule of [abilities](#every-request) |
-| The printer, in the snapshot | `printer` gains three keys beside `model`, `name` and `serial`, in every state: `address` (the IP address or host name the connector uses for the printer now, by the rule of addresses above; `null` only before the first try), `found_by` (how the connector came to that address: `typed` and `discovered` as `printer_connecting` has them, `entered` for a connection change from the page, `searched` for following), `found_age_s` (whole seconds since the connector took the address, for `entered` and `searched`; `null` for `typed` and `discovered`). `model` is the model the printer gave when the connector asked it at its last connection, else the one its announcement gave, else `null`; `name` is the name of the printer's latest announcement the connector heard, at `pair` or during `run`, else `null` ([example](examples/connector-relay/sync-body-unreachable.json)) |
+| The printer, in the snapshot | Three keys of each printer's entry, in every state: `model` (the model the printer gave when the connector asked it at its last connection, else the one the relay's `model_marks` give for its serial number's first three characters, in the relay's short form, else `null`), `found_by` (how the connector came to the address it uses: `typed` and `discovered` as `printer_connecting` has them, an addition's address being `typed`, `entered` for a connection change from the page, `searched` for following), `found_age_s` (whole seconds since the connector took the address, for `entered` and `searched`; `null` for `typed` and `discovered`). The printer's name, serial number and address are not in the sync body ([example](examples/connector-relay/sync-body-printers.json)) |
 | The connector's run, in the snapshot | `boot`, in every sync: the eight lowercase hexadecimal digits the connector makes at each start of its process, the same as its telemetry body's `boot` |
 | The computer's system, in the snapshot | `os`, in every state: the system's name as telemetry's `platform.os` has it (`Windows`, `macOS`, `Linux` or the system's own name), at most 64 characters |
-| The outage, in the snapshot | `outage`, an object while `state` is `unreachable`, else `null`; its keys in the table below ([example](examples/connector-relay/sync-body-unreachable.json)) |
-| A followed printer, in the snapshot | `followed`, in every state: `{"from": <the address before>, "to": <the address now>, "age_s": <whole seconds since the connector moved>}` for 24 hours after the connector followed the printer to a new address, else `null`. `from` and `to` by the rule of addresses ([example](examples/connector-relay/sync-body-followed.json)) |
-| A connection change, to the connector | The sync answer's `connection_change`: `{"id": "c" and 16 lowercase hexadecimal digits, "printer": <the paired printer's serial number, as the connector's snapshot names it>, "values": {"access_code": <text>, "address": <text>}}`, `values` holding one or both. Given at every sync answer, a held one included, from the moment the relay holds the change until a sync body names its `id`, and only to a connector that lists the abilities above; left out otherwise ([example](examples/connector-relay/sync-answer-connection-change.json)) |
-| A held sync answered for a change | A fifth cause that answers a held sync at once: a connection change held for this connector's printer. The four of today stand (a job sent, the group unpairs, the relay stops, 55 s) |
-| A connection change, from the connector | The sync body's `connection_change`, in every state: `{"id": <the change's id>, "results": {"access_code": <result or null>, "address": <result or null>}, "other_serial_end": <text or null>}`, `results` holding a key for each value the change held, `null` until that value has a result; `null` when the connector names no change. The connector names the `id` in its first sync after it takes the change (results `null`), and in every sync after until each value has a final result and a sync with it has been answered `200`, and in any case for 10 minutes after the last result became final, since during a deploy that sync may be answered by a relay that does not hold the change. Once every result is final the connector forgets the values and keeps the results for those 10 minutes; a change given again under that `id` in that time is named again with its results (the 10 minutes starting again) and never tried again. A relay writes one `connection_change_result_dropped` line for the results of a change it does not hold, and never replaces a final result. A result makes a sync due at once ([example](examples/connector-relay/sync-body-followed.json)) |
-| The results of a value | For `access_code`: `applied` (the printer accepted it at a login of its own; the connector wrote it to its settings and connected again with it), `rejected` (the printer refused the login; nothing changed), `pending` (the status port did not open; the connector keeps the access code in memory until its process ends and tries it first at the next try the printer answers, then reports `applied` or `rejected` under the same `id`). For `address`: `applied` (a device there passed the serial check within 15 s; the connector wrote the address to its settings and uses it), `address_silent` (nothing there passed the serial check within 15 s and no certificate was read), `address_other_serial` (a device there completed the secure connection with another serial number, whose last 4 characters are `other_serial_end`). For either, `not_this_printer`: the change names a serial number other than the connector's printer's, and the connector tried nothing. `pending` is the one result that is not final |
+| The outage, in the snapshot | `outage`, an object while `state` is `unreachable`, else `null`; its keys in the table below ([example](examples/connector-relay/sync-body-printers.json), the second printer) |
+| A followed printer, in the snapshot | `followed`, in every state: `{"age_s": <whole seconds since the connector moved>}` for 24 hours after the connector followed the printer to a new address, else `null`. The addresses before and after are in the telemetry event `printer_followed` only |
+| A connection change, to the connector | An entry of the sync answer's `connection_changes`: `{"id": "c" and 16 lowercase hexadecimal digits, "printer": <the printer's id>, "add": false, "values": {"access_code": <text>, "address": <text>}}`, `values` holding one or both. Given at every sync answer, a held one included, from the moment the relay holds the change until a sync body names its `id`, and only to a connector that lists the abilities above; left out otherwise ([example](examples/connector-relay/sync-answer-connection-change.json), in the single form `connection_change` of before, whose `values` are those of an entry) |
+| A held sync answered for a change | A held sync is answered at once for a connection change held for any printer of this connector |
+| A connection change, from the connector | An entry of the sync body's `connection_changes`, in every state: `{"id": <the change's id>, "printer": <the printer's id>, "results": {"access_code": <result or null>, "address": <result or null>}, "existing": null}`, with `"other_serial_end": <text>` beside them when the change has one (the page shows it), `results` holding a key for each value the change held, `null` until that value has a result; no entry when the connector names no change. The connector names the `id` in its first sync after it takes the change (results `null`), and in every sync after until each value has a final result and a sync with it has been answered `200`, and in any case for 10 minutes after the last result became final, since during a deploy that sync may be answered by a relay that does not hold the change. Once every result is final the connector forgets the values and keeps the results for those 10 minutes; a change given again under that `id` in that time is named again with its results (the 10 minutes starting again) and never tried again. A relay writes one `connection_change_result_dropped` line for the results of a change it does not hold, and never replaces a final result. A result makes a sync due at once ([example](examples/connector-relay/sync-body-printers.json), whose entry is an addition's) |
+| The results of a value | For `access_code`: `applied` (the printer accepted it at a login of its own; the connector wrote it to its settings and connected again with it), `rejected` (the printer refused the login; nothing changed), `pending` (the status port did not open; the connector keeps the access code in memory until its process ends and tries it first at the next try the printer answers, then reports `applied` or `rejected` under the same `id`). For `address`: `applied` (a device there passed the serial check within 15 s; the connector wrote the address to its settings and uses it), `address_silent` (nothing there passed the serial check within 15 s and no certificate was read), `address_other_serial` (a device there completed the secure connection with another serial number, whose last 4 characters are `other_serial_end`). For either, `not_this_printer`: the change names a printer whose serial number is not the one the connector holds for it, and the connector tried nothing. `pending` is the one result that is not final |
 | The access code in the connector | From the sync answer that carries it, the connector adds a new access code to the secrets it replaces in everything it passes on (telemetry, printer messages, its log file, its screen), for its whole run, before any try. It never sends it back to the relay in any form |
-| The printer's events in telemetry | Five events, each kept from a paired connector only (not before pairing), in the table of events of [printer delivery's details](../delivery/README-details.md#connector-telemetry) and its fixture `events.json` ([example](examples/connector-relay/telemetry-outage-reports.json)): `printer_probe`, `printer_certificate`, `printer_followed`, `printer_follow_refused`, `connection_change`, with the fields in the table below. `printer_connecting`'s `found_by` gains `entered` and `searched` |
+| The printer's events in telemetry | Five events, each kept from a paired connector only (not before pairing), in the table of events of [printer delivery's details](../delivery/README-details.md#connector-telemetry) and its fixture `events.json` ([example](examples/connector-relay/telemetry-outage-reports.json)): `printer_probe`, `printer_certificate`, `printer_followed`, `printer_follow_refused`, `connection_change`, with the fields in the table below, and `printer` beside them ([telemetry](#post-printerconnectortelemetry)). `printer_connecting`'s `found_by` takes `entered` and `searched` too |
 
 **The outage's keys.** `null` stands for a value not known or not read; an observation whose
 tool failed is not read.
@@ -598,9 +626,8 @@ tool failed is not read.
 | `ports` | `{"status_port": …, "file_port": …}`, each `open`, `refused`, `silent`, `no_route` or `not_read` |
 | `ping`, `ping_ms` | `answered`, `silent` or `not_read`; with `answered`, the round trip in whole milliseconds, else `null` |
 | `device` | Which device answers at the address, by its hardware address against the one in the file of the last connection: `printer`, `other`, `none` or `not_read` |
-| `computer` | `{"address_now", "address_then", "same_network", "same_router"}`: the computer's own IP address toward the printer now and at the last connection (by the rule of addresses), whether its network (address and size) is the same, and whether its router's hardware address is the same; each `null` when not read |
-| `other_serial_end` | The last 4 characters of another serial number read in a certificate at the address, or `null` |
-| `search` | The last search of this outage, `{"age_s": <whole seconds since it ended>, "addresses": <how many addresses it tried>, "found": <whether the paired printer was found>}`, or `null` when none has run |
+| `computer` | `{"same_network", "same_router"}`: whether the computer's network (address and size) toward the printer is the same as at the last connection, and whether its router's hardware address is the same; each `null` when not read. The computer's own IP addresses are in the telemetry event `printer_probe` only |
+| `search` | The last search of this outage, `{"age_s": <whole seconds since it ended>, "addresses": <how many addresses it tried>, "found": <whether the printer was found>}`, or `null` when none has run |
 
 **The figures of the probe and the search,** settled from the reference's proposed ones: a
 probe at the outage's first failed try, when the reason of a failed try changes, and every
@@ -612,8 +639,10 @@ another waits, and runs as soon as a probe concludes one of those four, once how
 came due meanwhile. Each is a setting of `run` that its help does not show, as every
 interval of the connector is.
 
-**The five events.** As in every telemetry report, a field whose value is not known or not
-read is left out, not sent as `null`.
+**The printer's events**: the five above, and `printer_values_given` of
+[several printers](#several-printers-and-other-bambu-lab-models). As in every telemetry
+report, a field whose value is not known or not read is left out, not sent as `null`; each
+carries `printer` beside its fields.
 
 | Event | Level | When | Fields |
 |---|---|---|---|
@@ -622,14 +651,17 @@ read is left out, not sent as `null`.
 | `printer_followed` | info | The connector moved to a new address after the serial check passed there | `from`, `to`, `found_by` (`searched`, or `discovered` when an announcement named the address) |
 | `printer_follow_refused` | warning | An announced or searched address failed the serial check | `address`, `found_by`, `other_serial_end` (or `null` when no certificate was read) |
 | `connection_change` | info | The connector took a change, and each result | `change_id`, `value` (`access_code`, `address`), `result` (a result above, or `taken`). Never the value |
+| `printer_values_given` | info | The connector answered an ask for a printer's three values | `ask` (the ask's id). Never a value |
 
 ### The examples, and the tests that hold them
 
 `delivery/tests/test_connector_relay_contract.py` holds the connector of now, its looking at
-the network on, to the keys of `sync-body-followed.json` and the outage of
-`sync-body-unreachable.json`, the relay's answer that hands it a change to
+the network on, to the keys of `sync-body-printers.json` (its change's entry, and the outage
+of its second printer), the relay's answer that hands it a change to the values of
 `sync-answer-connection-change.json`, and the connector's telemetry and the relay's taking of
-it to `telemetry-outage-reports.json`. `delivery/tests/test_connection_change_together.py`
+it to `telemetry-outage-reports.json`. The relay's reading of an outage is held to
+`sync-body-unreachable.json`, a snapshot in the form a connector sent before several printers,
+by `delivery/relay/tests/test_relay_outage.py`. `delivery/tests/test_connection_change_together.py`
 runs a change through both halves to each result, and
 `delivery/tests/test_abilities_together.py` a connector of now against a relay that lists
 none of the three abilities.
@@ -647,59 +679,79 @@ value makes one up at run time and asserts that it appears nowhere but in that a
   no connection change, since it lists none of the three abilities. The connector sends the
   new keys without waiting for an ability: a key the relay ignores changes nothing, as the
   printer messages' filter needs no ability either. The page shows what it shows today.
-- **A connector of before, a relay of now.** No `outage`: the relay reads `unreachable`
-  without one as the case `not_known`, with the time of loss by the rule of
-  [the relay and its caller](relay-caller.md#a-printer-that-cannot-be-connected-to).
-  The connector lists none of the three abilities, so the relay holds no change for it and
-  the page's change is refused as too old, or ends `too_old` when the connector was not
-  heard from since the relay started.
+- **A connector of before, a relay of now.** A connector that lists `several_printers` but
+  sends no `outage`: the relay reads `unreachable` without one as the case `not_known`, with
+  the time of loss by the rule of
+  [the relay and its caller](relay-caller.md#a-printer-that-cannot-be-connected-to). One that
+  lists none of the three abilities is given no change, and the page's change is refused as
+  too old, or ends `too_old` when the connector was not heard from since the relay started.
+  A connector without `several_printers` meets the case `connector_needs_restart` instead
+  ([several printers](#several-printers-and-other-bambu-lab-models)).
 - **A connector of now whose home was written by a connector of before.** There is no file
   of the last connection: `last_message_from` is `null` until the printer next connects, and
   `device` and `computer` are `not_read` and `null`, so the cases that compare with the last
   connection do not hold.
 
-## To be built: several printers and other Bambu Lab models
+## Several printers and other Bambu Lab models
 
-Fixed by [several printers' contract changes](../docs/specs/2026-12-15-several-printers-design-details.md#contract-changes)
+The shapes of [several printers' contract changes](../docs/specs/2026-12-15-several-printers-design-details.md#contract-changes)
 and [other Bambu Lab models' contracts](../docs/specs/2026-12-15-other-bambu-models-design-details.md#what-a-user-sees-contracts),
-and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)). Each row names the
-unit of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#stage-2-units)
-that builds it; 2A is the stage's contracts unit, whose seams are already in the code. Until
-then the body above holds. The examples are under
-[examples/to-be-built/connector-relay/](examples/to-be-built/README.md), each held to its keys
-by the table at the end of this section. This is the one release in which old and new are not
-kept together for the connector: a connector without `several_printers` meets the case
-`connector_needs_restart` ([the relay and its caller](relay-caller.md#to-be-built-several-printers-and-other-bambu-lab-models)).
+which the routes above use. The examples are in
+[examples/connector-relay/](examples/connector-relay/README.md), each held to its keys by the
+table at the end of this section. This is the one release in which old and new are not kept
+together for the connector: a connector without `several_printers` meets the case
+`connector_needs_restart` ([the relay and its caller](relay-caller.md#several-printers-and-other-bambu-lab-models)).
 
-### What changes
+| Shape | As built |
+|---|---|
+| Abilities | `several_printers` (this section's sync shapes, the merged reports, the start as the connector's own message, `printer_family` and the printer's id on the connector's reports) and `printer_values` (the connector answers for a printer's three values), each listed by both halves |
+| A connector without `several_printers` | Pairs as any connector does. Its syncs are answered `200 {"job": null, "jobs": [], "holds": true, "stopping": <as built>}` (held as any idle sync when it asks to be held), with the line `sync` coded `connector_needs_restart`, and nothing of its snapshot is kept. Its printer reads the case `connector_needs_restart`, a delivery job of it not yet collected ends `failed` `delivery.connector_needs_restart`, and a print going keeps its delivery job `running` until the printer's own word ends it once the connector, restarted with the current code, syncs again. The relay's other routes answer it as built: the start gate and the acknowledgement of an ended job `404 {"error": "unknown job"}`. It keeps its token, its settings file and its printer; restarted, it is given its printer's id by `assign` at its first sync, with no pairing again |
+| The pair offer, the answer that gives the token, `403` for a removed pairing | In [`POST /printer/connector/pair`](#post-printerconnectorpair) ([offer-pairing.json](examples/connector-relay/offer-pairing.json), [pair-answer.json](examples/connector-relay/pair-answer.json)) and [the answers every route with a token may give](#every-request) ([refused-removed.json](examples/connector-relay/refused-removed.json)). `pair --fresh` and the former token are gone |
+| The sync body | Top level `boot`, `os`, `hold`, `connection_changes`, `checking` and `printers` ([sync-body-printers.json](examples/connector-relay/sync-body-printers.json)). `connection_changes`: one `{"id", "printer", "results", "existing"}` for each change or addition the connector names, with a change's `other_serial_end` beside them when it has one (an addition's never does); an addition's `results` hold `add` with its result word, `existing` the printer id of an `already_added` result, else `null`. `checking`: the printer id of every addition collected and neither reported nor abandoned. `printers`: at most 10 entries, one for each printer the connector holds, each the snapshot of [the sync](#post-printerconnectorsync) with `printer`, the printer's id, or `null` for a printer held from before several printers until `assign`; a printer unknown to PenguinSlicer is listed by its id with the snapshot `unreachable` |
+| A printer's entry in the sync body | `printer`, `state`, `unrecognised`, `file`, `job_name`, `stage_code`, `percent`, `remaining_min`, `layer`, `layers`, `whole`, `model`, `found_by`, `found_age_s`, `report_age_s`, `job_progress`, `printer_report`, `printer_report_cut`, `watching`, `print_stops_sent`, `print_stop_answers`, `removed`, `outage`, `followed`. `waiting_for`, `waiting_label`, `at_the_printer`, `stage`, `stage_label` and `error` are left out, the relay reading them from `printer_report` ([the printer's report](#post-printerconnectorsync)). The specs gave two keys the name `printer` (the id, and the descriptive object `{model, name, serial}` of before), so the descriptive object is flattened into the entry as `model` (the relay's short form, `H2S`, `X1 Carbon`), `found_by` and `found_age_s`. No sync body holds the printer's name or any character of a serial number or an IP address: `outage` holds no `computer.address_now`, `computer.address_then` or `other_serial_end`, and `followed` is `{"age_s"}` only |
+| The sync body's size | 65,536 bytes plus 53,248 for each printer beyond the first, counted for the printers the body names, at most 544,768 (ten printers); a larger body is `413` as on every route. Under the front server's bound of 7,864,321 |
+| The sync answer | `jobs` and `print_stops` (lists, each item as in [the sync](#post-printerconnectorsync) plus `printer`), `remove` (a list of `{"printer", "file"}`), `connection_changes` (a list of `{"id", "printer", "add", "values"}`; an addition's `add` is `true` and its `values` hold `serial`, `address` and `access_code`), `printers` (`{"printer", "name", "printer_family"}` for each printer `added` to this connector: names for the connector's screen only, never read as a list to forget by), `forget` (printer ids the connector forgets), `assign` (`{"printer": <id>}`, once, for a printer held from before several printers; left out otherwise), `connector_name`, `model_marks`, `values_asked`; `holds`, `stopping`, `printer_messages`, `printer_messages_filter` and `token` as in [the sync](#post-printerconnectorsync) ([sync-answer-printers.json](examples/connector-relay/sync-answer-printers.json)). The connector applies `forget` before any addition of the same answer, and the relay never hands out an addition without every `forget` pending for that connector. An answer that says nothing of the printers (no `printers`) keeps every printer the connector holds |
+| An addition's address | `values.address` is an IP address or a host name, or the simulated printer's form `host:mqtt,ftps` (an IPv4 address or host name and its two ports, each 1 to 65535). The relay accepts that form in an addition and a connection change from any front server, since it does not know whether it is hosted. The connector takes the ports only from a PenguinSlicer whose address is not `https`; from a hosted one it uses the host alone |
+| `printer_family` | On each entry of the answer's `printers`: `{"standing", "start_address": "sdcard", "store" or null, "upload_folder": <text> or null, "whole_report_every_s", "reports": "whole", "changes" or null}` from the relay's family table, `null` for a cell the table does not know (the P2S's `start_address`, `upload_folder` and `reports`); or `null` whole when the printer's model is not known or no family lists it. The connector holds no family table of its own and reads a `null` cell as not known. The H2S's is `{"standing": "seen", "start_address": "store", "upload_folder": "", "whole_report_every_s": 3, "reports": "whole"}` |
+| `model_marks` | An object from a serial number's first three characters to the relay's short form of the model (`{"093": "H2S", "01P": "P1S"}`), from the relay's one table, `printer_reading.SERIAL_PREFIXES`. The connector reports `model` from the printer's answer to the model question, else from these marks; it never sends any part of the serial |
+| The three values | `values_asked`, a list of `{"ask", "printer"}` (the ask id `v` and 16 lowercase hexadecimal digits), given only to a connector that lists `printer_values`, at every sync until the ask is answered or its page request ends. The connector answers each once, [below](#post-printerconnectorprinter-values) |
+| Telemetry | Each `printer_messages` entry and the fields of each of the seven printer events (`printer_probe`, `printer_certificate`, `printer_connecting`, `printer_followed`, `printer_follow_refused`, `connection_change`, `printer_values_given`) carry `printer`, the printer's id ([telemetry-printers.json](examples/connector-relay/telemetry-printers.json)). The connector replaces each printer's access code in everything it passes on; serial numbers and IP addresses stay in telemetry, the log bucket's exception |
+| The acknowledgement | `start_answer` ([the acknowledgement](#post-printerconnectorjobsidack), [ack-start-answer.json](examples/connector-relay/ack-start-answer.json)) |
+| The start gate | Reads the printer record from the store at each ask and refuses (`{"start": false, "outcome": "refused"}`) a job on a printer whose record is not `added` |
+| The keep list | `fun`, `home_flag` and `aux` beside the others ([the printer's report](#post-printerconnectorsync)) |
+| The start | The connector's own message on the printer's command topic, its `url` `file:///sdcard/<name>` for `start_address` `sdcard` and `ftp:///<name>` for `store`; its answer passed on as `start_answer` |
 
-| Shape | To be | Built in |
+### `POST /printer/connector/printer-values`
+
+The connector's answer to an ask for a printer's three values, once for each ask, with its
+token: `{"ask", "printer", "values": {"serial", "address", "access_code"}}` read from its
+settings file ([printer-values-answer.json](examples/connector-relay/printer-values-answer.json)),
+the address of a printer with ports in an addition's form, or `{"ask", "printer", "missing": true}`
+for a printer it does not hold
+([printer-values-missing.json](examples/connector-relay/printer-values-missing.json)). A body
+over 1,024 bytes is `413`, before the token is read.
+
+| Status | Body | When |
 |---|---|---|
-| Abilities | `several_printers` (this section's sync shapes, the merged reports, the start as the connector's own message, `printer_family` and the printer's id on the connector's reports) and `printer_values` (the connector answers for a printer's three values), each listed by both halves. A connector without `several_printers` gets none of the shapes below | 2A (the names), 2R, 2C |
-| The pair offer | `code`, `connector`, `pairing`: the earlier pairing the connector holds, `{"group", "paired_at"}`, or `null` ([offer-pairing.json](examples/to-be-built/connector-relay/offer-pairing.json)). `printer_name` and `printer_model` are retired; a relay ignores them. `--fresh` and the former token go | 2C, 2R |
-| The answer that gives the token | `200 {"token", "connector_name", "kept", "earlier_removed"}` ([pair-answer.json](examples/to-be-built/connector-relay/pair-answer.json)): `kept`, the printer ids `added` for this connector in this Onshape group, which the connector keeps under the new pairing; `earlier_removed`, `true` when the record of the earlier pairing is `removed` with that pairing, and the connector then clears every printer of that pairing and starts empty. Printers neither kept nor cleared stay in the settings file as unknown to PenguinSlicer | 2R, 2C |
-| `403` for a removed pairing | On every route that takes the connector's token, a token of the removed pairing of a removed connector is answered `403 {"error": "unpaired", "removed": true, "pairing": <the removed paired_at>}` ([refused-removed.json](examples/to-be-built/connector-relay/refused-removed.json)); a token of any other earlier pairing gets the bare `403 {"error": "unpaired"}`. The connector acts on the removal only when the answer is the relay's own JSON body, answers a request made with the token it holds now, and names its own pairing: it then abandons every collected addition, forgets every printer of that pairing and its token, and shows a new pairing code. A bare `403` and `401 repair` clear no printer: on a bare `403` it keeps its token and printers and tries again by the one retry policy; on `401` it forgets its token only | 2R, 2C |
-| The sync body | Top level `boot`, `os`, `hold`, `connection_changes`, `checking` and `printers` ([sync-body-printers.json](examples/to-be-built/connector-relay/sync-body-printers.json)). `connection_changes`: one `{"id", "printer", "results", "existing"}` for each change or addition the connector names, as the built `connection_change` is named; an addition's `results` hold `add` with its result word, `existing` the printer id of an `already_added` result, else `null`. `checking`: the printer id of every addition collected and neither reported nor abandoned. `printers`: at most 10 entries, one for each printer the connector holds, each the snapshot as built with `printer`, the printer's id, or `null` for a legacy printer before `assign` | 2C, 2R |
-| A printer's entry in the sync body | The snapshot's keys as built (`state`, `waiting_for`, `waiting_label`, `at_the_printer`, `unrecognised`, `file`, `job_name`, `stage_code`, `stage`, `stage_label`, `percent`, `remaining_min`, `layer`, `layers`, `error`, `whole`, `report_age_s`, `job_progress`, `printer_report`, `printer_report_cut`, `watching`, `print_stops_sent`, `print_stop_answers`, `removed`, `outage`, `followed`), with `printer` the id. **Settled by this contract:** the specs gave two keys the name `printer` (the id, and the built descriptive object `{model, name, serial}`), so the descriptive object is flattened into the entry as `model` (the relay's short form, `H2S`, `X1 Carbon`), `found_by` and `found_age_s`. The printer's `name`, `serial`, `serial_mark` and `address` are retired: no sync body holds any character of a serial number or an IP address. `outage` loses `computer.address_now`, `computer.address_then` and `other_serial_end`; `followed` is `{"age_s"}` only | 2C, 2R |
-| The sync body's size | 65,536 bytes plus 53,248 for each printer beyond the first, at most 544,768 (ten printers); a larger body is `413` as built. Under the front server's bound of 7,864,321 | 2R |
-| The sync answer | `jobs` and `print_stops` (lists, each item as built plus `printer`), `remove` (a list of `{"printer", "file"}`), `connection_changes` (a list of `{"id", "printer", "add", "values"}`; an addition's `add` is `true` and its `values` hold `serial`, `address` and `access_code`), `printers` (`{"printer", "name", "printer_family"}` for each printer of this connector: names for the connector's screen only, never read as a list to forget by), `forget` (printer ids the connector forgets), `assign` (`{"printer": <id>}`, once, for a legacy printer; left out otherwise), `connector_name`, `model_marks`, `values_asked`; `holds`, `stopping`, `printer_messages`, `printer_messages_filter` and `token` unchanged ([sync-answer-printers.json](examples/to-be-built/connector-relay/sync-answer-printers.json)). `job`, `print_stop` and `connection_change` as single values are retired. A held sync is answered at once for a job, a print stop, a change, an addition, a rename, a removal of any of its printers or an ask for three values. The connector applies `forget` before any addition of the same answer, and the relay never hands out an addition without every `forget` pending for that connector | 2R, 2C |
-| `printer_family` | On each entry of the answer's `printers`: `{"standing", "start_address": "sdcard" or "store", "upload_folder", "whole_report_every_s", "reports": "whole", "changes" or null}` from the relay's family table, or `null` when the printer's model is not known. The connector holds no family table of its own. The H2S's is `{"standing": "seen", "start_address": "store", "upload_folder": "", "whole_report_every_s": 3, "reports": "whole"}` | 2M (the table), 2R (the answer), 2N (the reading) |
-| `model_marks` | An object from a serial number's first three characters to the relay's short form of the model (`{"093": "H2S"}`), from the relay's one table in `printer_reading.py`. The connector reports `model` from the printer's answer to the model question, else from these marks; it never sends any part of the serial | 2M, 2C |
-| The three values | `values_asked`, a list of `{"ask", "printer"}` (the ask id `v` and 16 lowercase hexadecimal digits), given only to a connector that lists `printer_values`. The connector answers each once on **`POST /printer/connector/printer-values`** (the spec wrote `/api/connector/printer-values`; every route of this contract is under `/printer/connector/`), with its token, body `{"ask", "printer", "values": {"serial", "address", "access_code"}}` read from its settings file ([printer-values-answer.json](examples/to-be-built/connector-relay/printer-values-answer.json)) or `{"ask", "printer", "missing": true}` for a printer it does not hold ([printer-values-missing.json](examples/to-be-built/connector-relay/printer-values-missing.json)), at most 1,024 bytes. Answered `204`; or `404 {"error": "unknown ask"}` for an ask this relay does not hold, dropped with the line `printer_values_dropped` and never a value, which the connector does not send again. The route's other answers are those of every route with a token. The connector writes no line and sends no `note` of it beyond `printer_values_given` (`printer`, `ask`), never a value | 2A (the route), 2V, 2C |
-| Telemetry | Each `printer_messages` entry and the fields of each printer event (`printer_probe`, `printer_certificate`, `printer_connecting`, `printer_followed`, `printer_follow_refused`, `connection_change`) gain `printer`, the printer's id ([telemetry-printers.json](examples/to-be-built/connector-relay/telemetry-printers.json)). The connector replaces each printer's access code in everything it passes on; serial numbers and IP addresses stay in telemetry, the log bucket's exception | 2C, 2V |
-| The acknowledgement | Gains `start_answer`: the printer's answer to the start, `{"command": "project_file", "result", "reason"}`, each text at most 80 characters, as heard; left out when no answer was heard ([ack-start-answer.json](examples/to-be-built/connector-relay/ack-start-answer.json)). The relay reads it through `model_families.start_refusal`, which gives `delivery.start_refused_unverified` for a refused verification. Job ids are unique across printers, so the route is otherwise unchanged | 2N, 2M |
-| The start gate | Reads the printer record from the store at each ask and refuses (`{"start": false, "outcome": "refused"}`) a job on a printer whose record is not `added` | 2R |
-| The keep list | Gains `fun`, `home_flag` and `aux` | 2N |
-| The start | The connector's own message on the printer's command topic, its `url` `file:///sdcard/<name>` for `start_address` `sdcard` and `ftp:///<name>` for `store`; its answer passed on as `start_answer` | 2N |
+| `204` | none | An ask this relay holds took the answer |
+| `404` | `{"error": "unknown ask"}` | An ask this relay does not hold (answered already, its page request ended, or another relay's): the answer is dropped with the line `printer_values_dropped`, never a value, and the connector does not send it again |
+
+The route's other answers are those of every route with a token. The connector writes no
+line of the values and sends the telemetry event `printer_values_given` (`ask`, with
+`printer` beside it), never a value. A failed or refused answer is not sent again: the page
+offers Try again.
 
 ### The examples and their keys
+
+Each example has exactly the keys its row lists, at its top and at each key path the row
+lists keys under.
 
 | Example | Keys |
 |---|---|
 | `connector-relay/offer-pairing.json` | `code`, `connector`, `pairing`, `pairing.group`, `pairing.paired_at` |
 | `connector-relay/pair-answer.json` | `token`, `connector_name`, `kept`, `earlier_removed` |
 | `connector-relay/refused-removed.json` | `error`, `removed`, `pairing` |
-| `connector-relay/sync-body-printers.json` | `boot`, `os`, `hold`, `connection_changes`, `checking`, `printers`, `connection_changes[].id`, `connection_changes[].printer`, `connection_changes[].results`, `connection_changes[].existing`, `printers[].printer`, `printers[].state`, `printers[].waiting_for`, `printers[].waiting_label`, `printers[].at_the_printer`, `printers[].unrecognised`, `printers[].file`, `printers[].job_name`, `printers[].stage_code`, `printers[].stage`, `printers[].stage_label`, `printers[].percent`, `printers[].remaining_min`, `printers[].layer`, `printers[].layers`, `printers[].error`, `printers[].whole`, `printers[].model`, `printers[].found_by`, `printers[].found_age_s`, `printers[].report_age_s`, `printers[].job_progress`, `printers[].printer_report`, `printers[].printer_report_cut`, `printers[].watching`, `printers[].print_stops_sent`, `printers[].print_stop_answers`, `printers[].removed`, `printers[].outage`, `printers[].followed`, `printers[].outage.computer.same_network`, `printers[].outage.computer.same_router`, `printers[].followed.age_s` |
+| `connector-relay/sync-body-printers.json` | `boot`, `os`, `hold`, `connection_changes`, `checking`, `printers`, `connection_changes[].id`, `connection_changes[].printer`, `connection_changes[].results`, `connection_changes[].existing`, `printers[].printer`, `printers[].state`, `printers[].unrecognised`, `printers[].file`, `printers[].job_name`, `printers[].stage_code`, `printers[].percent`, `printers[].remaining_min`, `printers[].layer`, `printers[].layers`, `printers[].whole`, `printers[].model`, `printers[].found_by`, `printers[].found_age_s`, `printers[].report_age_s`, `printers[].job_progress`, `printers[].printer_report`, `printers[].printer_report_cut`, `printers[].watching`, `printers[].print_stops_sent`, `printers[].print_stop_answers`, `printers[].removed`, `printers[].outage`, `printers[].followed`, `printers[].outage.computer.same_network`, `printers[].outage.computer.same_router`, `printers[].followed.age_s` |
 | `connector-relay/sync-answer-printers.json` | `jobs`, `print_stops`, `remove`, `connection_changes`, `printers`, `forget`, `assign`, `connector_name`, `model_marks`, `values_asked`, `holds`, `stopping`, `printer_messages`, `printer_messages_filter`, `jobs[].id`, `jobs[].printer`, `jobs[].download_path`, `jobs[].filename`, `jobs[].created_at`, `jobs[].size`, `jobs[].sha256`, `jobs[].cancel`, `jobs[].start_granted`, `print_stops[].id`, `print_stops[].printer`, `print_stops[].watch`, `print_stops[].job`, `remove[].printer`, `remove[].file`, `connection_changes[].id`, `connection_changes[].printer`, `connection_changes[].add`, `connection_changes[].values`, `connection_changes[].values.serial`, `connection_changes[].values.address`, `connection_changes[].values.access_code`, `printers[].printer`, `printers[].name`, `printers[].printer_family`, `printers[].printer_family.standing`, `printers[].printer_family.start_address`, `printers[].printer_family.upload_folder`, `printers[].printer_family.whole_report_every_s`, `printers[].printer_family.reports`, `assign.printer`, `values_asked[].ask`, `values_asked[].printer` |
 | `connector-relay/printer-values-answer.json` | `ask`, `printer`, `values`, `values.serial`, `values.address`, `values.access_code` |
 | `connector-relay/printer-values-missing.json` | `ask`, `printer`, `missing` |

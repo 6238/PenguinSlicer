@@ -292,10 +292,10 @@ function stage1Step(method, path, body, headers, { before, configurationUnusable
   return null;
 }
 
-// ---- stage 2 of the plan before other Onshape groups (the contract's "To be built: several
-// printers and other Bambu Lab models"), from contracts/examples/to-be-built/wizard-front/ until
-// 2D moves them. The default answers: GET /api/printers the list of printers.json (with `slice`,
-// printers-for-plate.json), each of the six writes and the fetch its success. A test scripts a
+// ---- stage 2 of the plan before other Onshape groups (the contract's "Several printers and
+// other Bambu Lab models"), from contracts/examples/wizard-front/. The default answers:
+// GET /api/printers the list of printers.json (with `slice`, printers-for-plate.json), each of
+// the six writes and the fetch its success. A test scripts a
 // refusal with `refusePrinters` (the example and its status, the contract's), or any other answer
 // with `script`. A front server of before (`before`, or `printersBefore` for one of stage 1, with
 // the stage 1 routes) answers every one of them 404 front.no_such_request. The pairing routes are
@@ -305,7 +305,7 @@ function stage1Step(method, path, body, headers, { before, configurationUnusable
 
 // One example of stage 2's page requests.
 export function printersExample(name) {
-  return example(`to-be-built/wizard-front/${name}`);
+  return example(`wizard-front/${name}`);
 }
 
 // The status of each refusal example of stage 2, as the contract gives it.

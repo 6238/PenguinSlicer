@@ -89,7 +89,23 @@ extruder's `snow` at 0xFF, starting from the file store's root) and `signed_only
 and `reason` "mqtt message verify failed" and prints nothing). The H2S's answer to the
 model question (`model_answer` "Bambu Lab H2S") is the one key of these seen, once, in the
 hosted log of Sun 2026-12-13 (`get_version`, module `ota`); a scenario that leaves the key
-out answers nothing, as before.
+out answers nothing.
+
+`ams_slot_empty` sends the emptied slot as `{"id": "1"}`, with no `msg` and no main state.
+The printer connector merges a change into its picture of the report by `id`, so that slot
+keeps the material it last had until the next whole report: whether a printer that sends
+changes never removes an entry, or an emptied slot sends no `tray_type`, is believed either
+way until a slot is run out at the H2S (the checklist's "a slot run out").
+
+**The serial number.** A simulated printer's serial number is `0930SIM00000001` unless its
+start names another: `python -m simulator --serial <serial>` (8 to 32 capital letters and
+digits; one starting `093` reads as an H2S's, as the default does), or
+`SimulatedPrinter(serial=...)` in a test. Two simulated printers, each on its own ports and
+with its own serial number, can then be added to one printer connector. `{serial}` in a
+scenario is filled with it. `python -m simulator` prints its serial number, its access code
+and the IP address to type when adding it on the page, `127.0.0.1:<mqtt>,<ftps>`, the
+address with the simulated printer's two ports, which the printer connector takes only from
+a PenguinSlicer that is not hosted.
 
 | Key | Meaning |
 |---|---|
@@ -133,8 +149,8 @@ the printer answers a `pushall` with, so `idle` is still the status before the f
 
 ## Replacing an invented sequence with one from the log
 
-1. Run a connector paired with the printer and send a print (or start one on the
-   printer's screen). Every message the printer sends reaches the front server's log
+1. Run a printer connector to which the printer is added and send a print (or start one on
+   the printer's screen). Every message the printer sends reaches the front server's log
    folder whole, as a printer message, but those the connector left out as repeating the
    last one (at least one a minute of each kind still arrives; a scenario cut from the log
    plays the messages kept, at their own times). `make -C delivery printer-messages LOG=<folder>`

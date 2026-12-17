@@ -1,7 +1,6 @@
 """The stand-in relay answers the calls of several printers (contracts/relay-caller.md,
-"To be built: several printers and other Bambu Lab models") from the examples to be built,
-each with the status the contract gives it, so that 2F builds the front server's routes
-against them before the real relay has them."""
+"Several printers and other Bambu Lab models") from the page's examples, each with the status
+the contract gives it."""
 
 import json
 
@@ -46,7 +45,7 @@ DEFAULTS = {"printers": (200, "printers.json"),
 
 
 def _example(name):
-    return json.loads((relay_fake.TO_BE_BUILT / name).read_text(encoding="utf-8"))
+    return json.loads((relay_fake.EXAMPLES / name).read_text(encoding="utf-8"))
 
 
 def test_every_new_call_has_its_request_and_a_default_success():
@@ -65,7 +64,7 @@ def test_each_new_call_answers_its_first_success_by_default(relay, call):
 
 
 @pytest.mark.parametrize("call, file", sorted(relay_fake.STAGE_2_ANSWERS))
-def test_every_scripted_answer_is_an_example_to_be_built_with_its_status(relay, call, file):
+def test_every_scripted_answer_is_an_example_with_its_status(relay, call, file):
     relay.answer(call, file)
     arguments = CALLS.get(call) or dict(asker=ASKER, sliced_file=None)
     answer = getattr(relay, call)(**arguments)

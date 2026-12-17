@@ -1,41 +1,49 @@
 # How to pair a printer
 
-Pairing joins your group to its printer, once. After that, everyone in your group can send
-a sliced plate to that printer from PenguinSlicer. A group has one printer.
+Pairing joins a printer connector to your Onshape group, once, and adding a printer gives that
+printer connector a printer to serve. After that, everyone in your Onshape group can send a
+sliced file to that printer from PenguinSlicer. An Onshape group can have up to 20 printer
+connectors, and each printer connector up to 10 printers on its network.
 
-If you came here from PenguinSlicer's **Send** step, where it says "Sliced file cannot be
-sent directly to printer.", your group has no printer paired yet. You can still press
-**Download the sliced file** there and print the file another way; this page is how to pair
-the printer so that the next plate can be sent straight to it. The pairing itself is done in
-two places: first at the computer running the printer connector, then in PenguinSlicer, in
-the **printer details**, which open from the printer's status at the top right of the panel
-on every step.
+If you came here from PenguinSlicer's **Send** step, where it says "This Onshape group has no
+printer yet." (or, on a page opened before PenguinSlicer's update for several printers,
+"Sliced file cannot be sent directly to printer."), you can still press **Download the sliced file** there and print the file
+another way; this page is how to set up the printer so that the next sliced file can be sent
+straight to it. The work is done in two places: first at the computer running the printer
+connector, then in PenguinSlicer, in the **Printers** section of the configuration, which
+opens from the gear beside the configuration's name at the top of the panel.
 
 This page has not yet been tried at a real printer from start to end. A few of its steps are
-therefore unconfirmed; they are marked, and listed at the end under
+therefore unconfirmed; they are listed at the end under
 [What has not been tried at a real printer](#what-has-not-been-tried-at-a-real-printer).
 
 ## What you need
 
 - **A computer for the printer connector**, on the same network as the printer, that can
   be left switched on whenever you want to print. It runs the printer connector, which
-  passes your plates to the printer. The printer connector runs
-  only while its window is open and the computer is on.
+  passes your sliced files to the printer. The printer connector runs only while its window
+  is open and the computer is on. One printer connector serves every printer on its network.
 - **Someone at that computer, and someone signed in to PenguinSlicer.** They can be the
-  same person, or two people on the telephone. Anyone in the group can do either part.
+  same person, or two people on the telephone. Anyone in the Onshape group can do either
+  part.
+- **The printer's serial number, IP address and access code**, read from the printer's own
+  screen.
 - **About a quarter of an hour.** The pairing code the printer connector shows is good for
   fifteen minutes.
 
 ## At the printer
 
-1. On the printer's own screen, open the settings page **LAN Only**. Switch on the
-   printer's **LAN-only mode** and its **Developer Mode**, both on that page. The page says
-   that the mode ends the printer's connection with Bambu's cloud and its telephone app.
-2. On the same page, note the printer's **access code** (the password the printer shows for
-   programs on its network) and its **address** on the network. On the page **Device and
-   Serial Number**, note its **serial number**. You will type them into the printer connector
-   in a moment, the address and serial number only if the printer connector cannot find the
-   printer by itself.
+PenguinSlicer reaches a printer only when two settings on the printer's own screen are both
+on: **LAN Only Mode** and **Developer Mode**.
+[Getting a Bambu Lab printer ready for PenguinSlicer](bambu-lab-printer-ready.md) says, for
+each model, where to switch them on, what they change on the printer, and where the printer's
+screen shows its serial number, IP address and access code.
+
+1. On the printer's screen, switch on LAN Only Mode and Developer Mode, as that guide says
+   for its model.
+2. Note the printer's **access code** (the password the printer shows for programs on its
+   network), its **IP address** and its **serial number**. You type them into PenguinSlicer
+   in a moment.
 
 ## At the computer running the printer connector
 
@@ -69,7 +77,7 @@ therefore unconfirmed; they are marked, and listed at the end under
    needed. Put it in a new directory of its own on that computer, made for it, and **not**
    in one that is synced to a cloud (such as OneDrive, iCloud Drive, Dropbox or Google
    Drive): the printer connector keeps its settings beside the file, and they hold the
-   printer's access code.
+   printers' access codes.
 
    - Windows: open that address in the browser and save the file into that directory. Then,
      in the terminal window, go to it (`cd` followed by its path).
@@ -83,106 +91,121 @@ therefore unconfirmed; they are marked, and listed at the end under
 
    The file already knows the PenguinSlicer it came from, so you never type that address
    into the printer connector.
-3. **Start the pairing.** In the terminal window, in that directory, type:
+3. **Start the printer connector and leave it running.** In the terminal window, in that
+   directory, type:
 
    - Windows:
 
      ```
-     uv run connector.py pair
+     uv run connector.py run
      ```
 
    - macOS and Linux:
 
      ```
-     ./connector.py pair
+     ./connector.py run
      ```
 
    The first start takes a little longer: it fetches the printer connector and what it needs.
-   The printer connector listens on the network for five seconds for printers announcing
-   themselves, and lists those it hears, each with a number: type the number of yours. If
-   it hears none, which is usual on a network that keeps its computers apart, it asks you
-   to type the printer's address, checks at once that this computer can reach the printer
-   there, and asks for its serial number. It then asks for the access code, connects to the
-   printer and waits up to twenty seconds for the printer to answer.
-
-   - If something is in the way, the printer connector says what it found, in one sentence
-     for the first thing that is wrong, and saves nothing
-     ([When something is wrong](#when-something-is-wrong)). Fix that one thing and start the
-     pairing again.
-   - If the printer answers, the printer connector shows a **pairing code**: eight letters
-     and digits in two groups of four, such as `B6MQ-DN77`.
-
-   The printer connector always tells you its next command as your computer takes it, so
-   if the browser saved the file under another name, such as `connector (1).py`, follow
-   what it says.
-4. **Start the printer connector and leave it running.** In the terminal window, type
-   `uv run connector.py run` on Windows, or `./connector.py run` on macOS and Linux.
+   It asks nothing. It shows a **pairing code**, eight letters and digits in two groups of
+   four, such as `B6MQ-DN77`, with the line "Type it into PenguinSlicer, under Add a printer
+   connector, within 15 minutes."
 
    Leave that window open. Until the pairing is finished the printer connector shows the
    pairing code, and a new code when the old one has run out. Each line it shows begins
    with the date and the time. Nothing starts the printer connector again after the
    computer restarts: whoever uses that computer starts it again the same way.
 
-If you had to type the printer's address, the printer has not told the printer connector
-its name, and PenguinSlicer calls it "Bambu Lab printer". If the printer connector found the
-printer by itself, PenguinSlicer uses the name the printer reports, the one its owner gave
-it at the printer.
+   The printer connector always tells you its next command as your computer takes it, so
+   if the browser saved the file under another name, such as `connector (1).py`, follow
+   what it says.
 
 ## In PenguinSlicer
 
-1. Open PenguinSlicer and sign in. At the top right of the panel, the printer's status
-   reads **No printer**. It is there on every step, so you can pair from whichever step
-   you are on, before or after slicing a plate.
-2. Rest the pointer on it, or click it, to open the **printer details**. They say
-   "PenguinSlicer needs to be paired with a printer." and hold a field, **Pairing code**,
-   with a **Pair** button.
-3. Type the code the printer connector shows, in capitals or small letters, with or
-   without its hyphen, and press **Pair**.
+**Pair the printer connector.**
 
-What you see next:
+1. Open PenguinSlicer and sign in. At the top of the panel, press the gear beside the
+   configuration's name (its tooltip reads "Configuration"). The configuration opens over
+   the panel.
+2. Choose **Printers**, then **Add a printer connector**. (While the Onshape group has no
+   printer, the printer-status icon at the top right of the panel, there on every step,
+   reads **No printer**; its link
+   **How to pair a printer** opens the same screen.)
+3. Under **Code**, type the code the printer connector shows, in capitals or small letters,
+   with or without its hyphen. Under **Name for this printer connector**, give it a name
+   people will know, such as the room it is in. Press **Pair**.
 
 | What happened | What you see |
 |---|---|
-| The code is right | The form goes, and a message says, for example, "Paired with Shop H2S. Everyone in Maker Club can now send to it.", with your printer's name as the printer itself reports it and your group's name. For a few seconds the printer's status shows a grey dot and "…", while it waits to hear from the printer connector; then it shows the printer's state, such as **Free** |
-| No printer connector is showing that code | "No printer connector is showing that code right now. Check the code and try again in a moment." This is the one answer to every wrong code: mistyped, run out after its fifteen minutes, or already used. Now and then, for a few seconds, it is also the answer to a right code; so if you are sure of the code, wait ten seconds and type it again |
-| Too many wrong codes | The field and the button are switched off, with a sentence saying how long to wait, such as "Too many wrong codes. Wait a minute, then try again." |
-| Your group already has a printer paired | "This group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code." |
+| The code is right | "The printer connector Shop is paired. Add its printers next.", with the name you gave. The printer connector's window says that it is paired with PenguinSlicer, with that name |
+| No printer connector is showing that code | "No printer connector is showing that code right now. Check the code and try again in a moment." This is the one answer to every wrong code: mistyped, run out after its fifteen minutes, or already used. So if you are sure of the code, wait ten seconds and type it again |
+| The name is taken | "Another printer connector of this Onshape group is named Shop. Choose another name." |
+| The Onshape group already has 20 printer connectors | "This Onshape group already has 20 printer connectors. Remove one before pairing another." |
 
-The printer connector says on its own screen that it is paired. From then on it keeps the
-pairing: switching that computer off and on again, or leaving it off for a long time, needs
-no pairing again, only starting the printer connector again.
+**Add the printer.**
 
-If fifteen minutes pass before anyone types the code, the printer connector makes a new code
-and shows it. Type the new one.
+4. In the Printers section, under the printer connector, choose **Add a printer to Shop**.
+5. Fill in **Name** (how people will know the printer, such as Shop H2S), **Serial number**,
+   **IP address** and **Access code**, as the printer's screen shows them. Press
+   **Add printer**.
 
-## Unpairing, and pairing again
+The button reads "Adding…" and a line says that the printer connector is connecting to the
+printer. The printer connector checks, within a minute, that the printer at that IP
+address has that serial number and takes that access code. PenguinSlicer passes the access
+code to the printer connector and does not keep it: only the printer connector's computer
+holds it.
 
-At the bottom of the printer details is a link, **Unpair this printer**. It asks first;
-once you unpair, nobody in the group can send to that printer until it is paired again.
-While a print sent from PenguinSlicer is going on, the link is switched off and says why:
-unpair the printer once the print has ended. After an unpairing, the printer connector says
-on its screen that it has been unpaired and how to pair it again.
+| What happened | What you see |
+|---|---|
+| The printer is added | "Shop H2S is added. Everyone in Maker Club can now send to it.", with the nozzle it reports, now in its list of nozzles. For a model PenguinSlicer has not printed on yet, a line says to watch the printer's own screen during its first prints, with a link to [First prints on a new model](first-prints-on-a-new-model.md) |
+| The access code is wrong | "The printer rejected the access code. Check the access code on the printer's screen, then press Add printer again." |
+| Nothing answered at that IP address | "Nothing answered at that IP address within 15 seconds. Check the IP address on the printer's screen, and that the printer is on." |
+| Another printer is at that IP address | "The printer at that IP address has another serial number. Check the serial number and the IP address on the printer's screen." |
+| The printer answered but would not connect | "The printer answered, but the printer connector could not connect to it. Check that LAN Only Mode and Developer Mode are on." |
+| The printer connector is offline | "The printer connector Shop is offline. Start it, then press Add printer again." |
 
-To pair again after an unpairing, start again from **Start the pairing** at the computer
-running the printer connector, and type the new code in PenguinSlicer.
+What you typed stays in the form after a failure, so you can correct one field and press
+**Add printer** again. When it worked, the printer is listed under its printer connector,
+and the printer-status icon at the top right shows its state, such as **Free**.
 
-Starting the pairing on a printer connector that is already paired changes nothing: it says
-that it is already paired and names the printer. To pair it afresh on purpose, first unpair
-the printer in PenguinSlicer, then type at the computer running the printer connector
-`uv run connector.py pair --fresh` on Windows, or `./connector.py pair --fresh` on macOS and
-Linux. It shows a new code; type it in PenguinSlicer.
+The printer connector keeps the pairing and its printers: switching that computer off and on
+again, or leaving it off for a long time, needs no pairing again, only starting the printer
+connector again.
 
-If the printer connector says that it must be paired again and shows a new code by itself
-(this can happen when it was switched off for more than a week), unpair the printer in
-PenguinSlicer and type the new code.
+## A printer's screen, and removing
+
+In the Printers section, choose a printer to open its screen. It shows the printer's serial
+number, IP address and access code, asked from the printer connector as the screen opens
+(they are shown only while the screen is open, and only while the printer connector is
+running), its name, and its list of nozzles, where you add the other nozzles you fit. At the
+bottom, **Remove this printer** asks first; once you remove it, nobody in the Onshape group
+can send to it until it is added again. A print going on it keeps printing.
+
+A printer connector's screen has **Remove this printer connector**, which removes its
+printers too. If it will not run again, delete it from its computer, since its files hold the
+printers' access codes.
+
+## Pairing again
+
+A printer connector shows a new pairing code by itself when PenguinSlicer no longer accepts
+its pairing, or when someone removed it in PenguinSlicer. Type the new code under **Add a
+printer connector**, as above. A printer connector paired again into the same Onshape group
+keeps the printers PenguinSlicer still knows; add any other with **Add a printer**.
+
+To pair a printer connector again on purpose (for example after moving it to another
+computer), stop it, then type at its computer `uv run connector.py pair` on Windows, or
+`./connector.py pair` on macOS and Linux. It asks nothing, shows a new code and keeps the
+printers it holds; start it again and type the code under **Add a printer connector**.
+[The guide page on the printer connector](printer-connector.md#moving-the-printer-connector-to-another-computer)
+gives every step of a move.
 
 ## Bringing the printer connector up to date
 
 The printer connector brings itself up to date each time it starts: it fetches its latest
 code from PenguinSlicer, and what that code needs from the public Python package index.
-When the printer details say "The printer connector for Shop H2S is out of date.", stop the
-printer connector (close its window, or press Ctrl-C in it) and start it again with its
-run command. It keeps its pairing, so no pairing again is needed.
+When PenguinSlicer says that the printer connector is out of date or needs a restart, stop it
+(close its window, or press Ctrl-C in it) and start it again with its run command. It keeps
+its pairing and its printers, so no pairing again is needed.
 
 When PenguinSlicer or the package index cannot be reached at a start, the printer connector
 says in one line that it could not fetch its latest code and runs the copy already on that
@@ -191,23 +214,16 @@ needs both.
 
 ## When something is wrong
 
-- **The printer connector says what is in the way.** When it cannot talk to the printer,
-  the printer connector checks, step by step, whether it can reach the printer's address,
-  whether something on this computer is in the way, the secure connection, the access code,
-  the serial number, and the port the plates are sent through, and says what it found at the
-  first step that fails, in one sentence that says what to do. On a Mac, for example, it
-  may say that macOS is keeping it from the printer, and where in System Settings to allow
-  it. Do what that sentence says, then start the pairing again.
-- **The printer's status reads Not connected.** Open the printer details: they say what
-  PenguinSlicer saw, when the printer was last connected and what to do, step by step. When
-  the printer connector itself is offline, nothing has been heard from it for two minutes:
-  check that the computer is on, that the printer connector's window is still open, and that
-  the computer is on the network
+- **The printer-status icon reads Not connected.** Open the printer details from the icon:
+  they say what PenguinSlicer saw, when the printer was last connected and what to do, step
+  by step. When the printer connector itself is offline, nothing has been heard from it for
+  two minutes: check that the computer is on, that the printer connector's window is still
+  open, and that the computer is on the network
   ([the guide page on the printer connector](printer-connector.md) says how to check that it
-  is running and how to start it). The printer connector has a third command, which runs the
-  same check and says what it sees (each step, and whether PenguinSlicer hears it) without
-  disturbing it: `uv run connector.py status` on Windows, or `./connector.py status` on macOS
-  and Linux.
+  is running and how to start it). The printer connector has a command that runs the same
+  check and says what it sees (each step for each printer, and whether PenguinSlicer hears
+  it) without disturbing it: `uv run connector.py status` on Windows, or
+  `./connector.py status` on macOS and Linux.
 - **The printer's access code or IP address changed.** No pairing again is needed, and
   nobody has to go to the computer running the printer connector (see below).
 
@@ -221,52 +237,51 @@ connecting to the printer, and the printer details then say which.
 it cannot connect, the printer connector looks for the printer on its own computer's
 network, by the printer's serial number, a few minutes into the outage and then every half
 hour, and reconnects when it finds it. The printer details then say that the printer's IP
-address changed, from which address to which, for a day.
+address changed, for a day.
 
 **To enter a new access code or IP address yourself,** from any browser where PenguinSlicer
-is open, by any user of the group:
+is open, by any user of the Onshape group:
 
-1. At the printer, on its screen, open **Settings**, then **LAN Only**, and read the access
-   code or the IP address shown there.
-2. In PenguinSlicer, at the top right of the panel, click the printer's status, which reads
-   **Not connected**, to open the printer details.
-3. Click **Change the access code** or **Change the IP address**. When the printer rejected
-   the access code, the access code's field is already open.
-4. Type the access code or the IP address you read on the printer's screen, and press
-   **Save**.
+1. At the printer, on its screen, read the access code or the IP address, as
+   [Getting a Bambu Lab printer ready for PenguinSlicer](bambu-lab-printer-ready.md) says for
+   its model.
+2. In PenguinSlicer, open the configuration with the gear, choose **Printers**, then the
+   printer.
+3. Press **Change** beside the access code or the IP address, type the value you read on the
+   printer's screen, and press **Save**.
 
-One line under the field then says what happened. When it worked, it reads "The printer
-accepted the new access code." or "The printer is connected at" and the IP address, and the
-printer's status turns back to the printer's state, such as **Free**. A wrong value never replaces one that
-works: the line says so, and the printer connector keeps the value it had.
+One line under the field then says what happened. When it worked, it reads, for example,
+"Shop H2S accepted the new access code." or "Shop H2S is connected at" and the IP address,
+and the printer-status icon turns back to the printer's state, such as **Free**. A wrong
+value never replaces one that works: the line says so, and the printer connector keeps the
+value it had.
 
 The printer connector must be running to take the change. When it is offline, PenguinSlicer
 keeps trying to hand the change over for 10 minutes, and the line says so; start the printer
-connector on its computer within that time, or enter the change again after starting it. A
-printer connector too old to take changes says so under the field: restart it on its
-computer, which brings it up to date, then enter the change again.
+connector on its computer within that time, or enter the change again after starting it.
 
 ## What has not been tried at a real printer
 
 The whole chain (PenguinSlicer in a browser, PenguinSlicer itself and the printer connector)
-has been tried together on one computer, against a simulated printer, as PenguinSlicer
-stands on Fri 2026-12-04, with the printer connector downloaded and run as this page says.
-The first setup at a real Bambu Lab H2S, on Thu 2026-12-03, with the printer connector of
-before this page's commands, found where the printer shows its values and paired it. These
-steps are still to be confirmed at the H2S
-([the checklist for that session](session-at-the-h2s.md) says how each will be confirmed):
+has been tried together on one computer, against simulated printers, as PenguinSlicer stands
+on Thu 2026-12-17: pairing a printer connector and adding two printers from the Printers
+section, and sending to one while the other prints. The printer connector was first
+installed, paired and run on Windows on Sat 2026-12-05, and printed on a Bambu Lab H2S from
+there, with the way of pairing of that day: one printer, found and typed at the printer
+connector. These steps are still to be confirmed at a real printer
+([the checklist for the session at the H2S](session-at-the-h2s.md) says how each will be
+confirmed):
 
-- **The printer's mode.** PenguinSlicer expects the printer to be in its LAN-only mode
-  with Developer Mode switched on, because the printer is believed to refuse a print
-  started by other programs in any other mode.
-- **Finding the printer on the network.** Whether the printer connector can find the
-  printer by itself, or whether you will have to type its address and serial number.
-- **Windows.** The printer connector was first installed, paired and run on Windows, the
-  likely system of the computer it runs on, on Sat 2026-12-05, and printed on the H2S from
-  there. What Windows does to a program reaching the local network when its firewall is in
-  the way has not been seen, so the printer connector cannot yet say so when that is what
-  is in the way.
-- **A changed access code or IP address.** Entering a new access code or IP address in the
-  printer details, and the printer connector finding the printer again at a new IP address
-  by itself, have been tried only against the simulated printer.
-- **How long the printer takes to answer** the printer connector the first time.
+- **Adding a printer from the Printers section**, and the printer connector's check of its
+  serial number, IP address and access code.
+- **A printer's screen** asking the printer connector for the three values.
+- **Several printers on one printer connector.**
+- **Models other than the H2S.** PenguinSlicer sends to them as believed models; the first
+  prints on each are watched as
+  [First prints on a new model](first-prints-on-a-new-model.md) says.
+- **Windows.** What Windows does to a program reaching the local network when its firewall
+  is in the way has not been seen, so the printer connector cannot yet say so when that is
+  what is in the way.
+- **A changed access code or IP address.** Entering a new access code or IP address on the
+  printer's screen in the Printers section, and the printer connector finding the printer
+  again at a new IP address by itself, have been tried only against the simulated printer.

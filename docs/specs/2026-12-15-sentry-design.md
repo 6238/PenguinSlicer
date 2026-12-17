@@ -393,6 +393,12 @@ arrived.
 
 ## Differences from the code as built
 
+- The page line of a printer type that cannot be used, which
+  [the details](2026-12-15-sentry-design-details.md) call `printer_profile_none`, is built as
+  `printer_type_none`, the wider profile catalog's name ("printer type" is the specs' term),
+  with its row in the front server's routes; `process_fallback_shown`, from the text before
+  the mockup rounds, is not built.
+
 - Nothing reaches Sentry today. The slice service keeps no record in its work folder, records
   no time for each stage, and its watchdog keeps only Orca's peak, not each reading.
 - The reader's two reports exist; no run, progress, slow-request or summary line, failure

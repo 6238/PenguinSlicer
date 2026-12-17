@@ -380,15 +380,25 @@ that add or change a printer or fetch its three values; a fetch's line carries w
 
 ## Differences from the code as built
 
-- Today one paired-printer record per Onshape group holds the serial number, the printer
-  connector takes one printer at its computer, and the relay keys by printer connector; then
-  records per printer connector and per printer, the last four characters and the list of
-  nozzles, a printer connector holding a list and answering for the three values.
-- Today the page holds one printer and slices every plate for the 0.6 mm High Flow nozzle;
-  then it holds all and chooses printer and nozzle at the Settings step. Pairing, Unpair and
-  the connection fields move to the Printers section, the built words naming the printer and
-  the printer connector, never in quotation marks. A printer connector stops on a refusal that
-  names no removal; then it keeps trying.
+- Built in stage 2 of [the plan](../plans/2026-12-17-before-other-groups-plan.md) (Thu
+  2026-12-17), not yet shipped, against fakes and the simulated printer. Where the code
+  differs from this design, each settled in the unit's build record:
+  - Before it restarts, a printer connector of before makes the page read its printer as
+    offline ("<name> is offline." with the steps to check and start it): the page has no
+    words for the case `connector_needs_restart`.
+  - The printer details' steps for a printer that cannot be connected to still name
+    "Change the access code", "Change the IP address" and "Unpair this printer" below them;
+    those fields are on the printer's screen in the Printers section.
+  - The page keeps a printer type's sliced file in the tab's memory only and does not use it
+    again: going back to a printer type sliced for earlier slices again.
+  - At the Send step a printer type of another plate size moves the instances at once, and
+    the page may slice again by itself, before Lay out for or Slice for is pressed.
+  - A printer type that lacks the nozzle chosen, picked at the Send step, is held there with
+    Change settings and Go back, nothing sliced or stored until Change settings.
+  - The question when removing a printer connector says "delete it from that computer", the
+    word "folder" being refused in every sentence the page writes.
+  - The printer connector of before keeps its token, so getting the printer back after the
+    update is a restart alone.
 - **Section 6 of the owner's feedback relaxed for one screen:** only the last four characters
   of a serial number on the page, and never an IP address there, now hold everywhere but a
   printer's own screen, which shows the three whole values (the owner, Wed 2026-12-16).
@@ -396,5 +406,5 @@ that add or change a printer or fetch its three values; a fetch's line carries w
   selecting what it is sliced for from its reported nozzle, Nozzle not known greyed, the Printers
   links, a Printers screen of buttons that act at once, the Settings step checking a change by
   the table's bounds alone, and several entries of one printer type for download are gone.
-- Known future work gains the retirement of the route kept for pages of before; the guide
-  page on the printer connector gains a section on moving it.
+- The retirement of the route kept for pages of before is an entry of
+  [Known future work](../plans/penguin-slicer-plan.md#retiring-the-shapes-kept-for-pages-of-before).
