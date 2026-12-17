@@ -9,7 +9,9 @@
 // In either case it waits while a request of its own is pending; an open progress stream is not
 // one, since the reloaded page reconnects and is told the latest report at once. A move between
 // steps made while a request was pending reloads when the last request ends, unless the user has
-// interacted since the move: then the next moment does. Before reloading, the page notes that the
+// interacted since the move: then the next moment does. Neither moment reloads while a form of the
+// configuration area has changes not saved (the store's `configDirty`); once it has none, the idle
+// moment is counted from then. Before reloading, the page notes that the
 // reload is its own (beforeReload), so that the next load says nothing. A reload that would lose
 // the tab's work, a part whose bytes the browser refused to store or a plate the storage refused,
 // is not made: the page stays on its version until a later moment finds the work stored.
@@ -40,9 +42,16 @@ export function createReloader({ api, clock, store, version, onInput, beforeRelo
   let idleTimer = null;
   let stepMovedAt = null;       // a move between steps waiting for the pending requests to end
   let reloading = false;
+  // The configuration area keeps `configDirty` in the store while its form has changes not saved
+  // (config/area.js); `cleanSince` is the moment it last went false.
+  const formDirty = () => Boolean(store.get().configDirty);
+  let cleanSince = -Infinity;
 
   function go() {
     if (reloading) return;
+    // never while a form of the configuration area has changes not saved: the moment is counted
+    // again once it has none (below)
+    if (formDirty()) return;
     reloading = true;
     if (idleTimer !== null) clock.cancel(idleTimer);
     idleTimer = null;
@@ -65,15 +74,18 @@ export function createReloader({ api, clock, store, version, onInput, beforeRelo
     if (api.pending() === 0) go();
   }
 
+  // the later of the last input and the moment the area's form last stopped holding the reload
+  const quietSince = () => Math.max(lastInput, cleanSince);
+
   function armIdle() {
     if (idleTimer !== null) clock.cancel(idleTimer);
     idleTimer = null;
     if (!newer || reloading) return;
-    const at = lastInput + RELOAD_IDLE_S * 1000;
+    const at = quietSince() + RELOAD_IDLE_S * 1000;
     idleTimer = clock.after(Math.max(0, at - clock.now()), () => { idleTimer = null; moment(); });
   }
 
-  const idle = () => clock.now() - lastInput >= RELOAD_IDLE_S * 1000;
+  const idle = () => clock.now() - quietSince() >= RELOAD_IDLE_S * 1000;
 
   api.onVersion((seen) => {
     if (newer || !isNewer(seen, version)) return;
@@ -94,6 +106,10 @@ export function createReloader({ api, clock, store, version, onInput, beforeRelo
   });
 
   store.subscribe((state, before) => {
+    if (before.configDirty && !state.configDirty) {
+      cleanSince = clock.now();
+      armIdle();
+    }
     if (state.step === before.step || !newer) return;
     stepMovedAt = clock.now();
     moment();
