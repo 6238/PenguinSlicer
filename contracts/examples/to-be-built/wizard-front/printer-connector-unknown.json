@@ -1,0 +1,7 @@
+{
+  "code": "delivery.connector_unknown",
+  "message": "This printer connector is no longer in this Onshape group.",
+  "remedy": "Look at the list of printers again.",
+  "retryable": false,
+  "detail": "connector d81c4e0a7b2f9d365 of group 61a9c0d2e4b7f80012345678 is removed"
+}

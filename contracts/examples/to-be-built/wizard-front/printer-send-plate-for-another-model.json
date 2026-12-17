@@ -1,0 +1,7 @@
+{
+  "code": "delivery.plate_for_another_model",
+  "message": "These parts were sliced for a Bambu Lab H2S, and Shop P1S is a Bambu Lab P1S.",
+  "remedy": "Slice them again for Shop P1S, then send.",
+  "retryable": false,
+  "detail": "the sliced file's printer_model is Bambu Lab H2S; printer p5e0c3a9d17b84f62 is a Bambu Lab P1S"
+}

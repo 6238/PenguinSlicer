@@ -1,0 +1,7 @@
+{
+  "code": "delivery.name_invalid",
+  "message": "A name has 1 to 40 characters.",
+  "remedy": "Type a shorter name.",
+  "retryable": false,
+  "detail": "too_long: the name has 52 characters after trimming"
+}

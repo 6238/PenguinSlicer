@@ -49,6 +49,7 @@ This file refers to the data contracts by file and does not restate them:
 - [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
 - [The last print's ending and the printer's state](#the-last-prints-ending-and-the-printers-state)
 - [To be built: the configuration format 2, its history and the catalog](#to-be-built-the-configuration-format-2-its-history-and-the-catalog)
+- [To be built: several printers and other Bambu Lab models](#to-be-built-several-printers-and-other-bambu-lab-models)
 
 ## The requests at a glance
 
@@ -2816,3 +2817,264 @@ of versions.
 | `front.configuration_file_invalid` | `422` | A save with `from_file`, or the file's preview, whose differences break a rule or a limit (`where.why` `"rule"`) or hold a value the slice service's check refuses (`where.why` `"value"`, `where.problem`) | false | Shown with the file's name | 1F |
 | `front.too_many_requests` | `429` | Also past 20 saves a minute by one user | true | Quiet retry, after `Retry-After` | 1F |
 | `front.slice_unreachable` | `503` | Also the slice service's check at a save, the conversion at a read, and every pass-through | true | Quiet retry | 1F, 1P |
+
+## To be built: several printers and other Bambu Lab models
+
+Fixed by [several printers](../docs/specs/2026-12-15-several-printers-design-details.md#contractswizard-front-servermd-to-be-built)
+and [sending to other Bambu Lab models](../docs/specs/2026-12-15-other-bambu-models-design-details.md#what-a-user-sees-contracts),
+and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)), but for the two
+fields of the printer object marked as built below. Each row names the unit of stage 2 of
+[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#stage-2-units)
+that builds it: the front server's routes and their checks are 2F's, the relay's answers 2R's
+(the three values 2V's, the models' refusals 2M's). Until then the body above holds. Every
+request below is signed in, carries the wizard's mark and follows
+[the rules for every printer request](#rules-for-every-printer-request); "Onshape group
+checked" means [the current group](#the-current-group)'s check, as built. Their examples are
+under [examples/to-be-built/wizard-front/](examples/to-be-built/README.md). The relay's calls
+behind them are [the relay and its caller's](relay-caller.md); the meaning of every record
+and rule is in the specs' details, which this section names and does not repeat.
+
+### The requests to be built
+
+| Method | Path | For | Onshape group | Repeat | Built in |
+|---|---|---|---|---|---|
+| `GET` | `/api/printers` (`?slice=<id>`) | The Onshape group's printers, printer connectors, additions and removals | checked | safe | 2F, 2R |
+| `POST` | `/api/printer/connectors` | Pair a printer connector by its code and name it | checked | the code is used once | 2F, 2R |
+| `PATCH` | `/api/printer/connectors/<id>` | Rename a printer connector (last write wins) | checked | safe | 2F, 2R |
+| `DELETE` | `/api/printer/connectors/<id>?pairing=<paired.at>` | Remove a printer connector and its printers | checked | safe (`removed` false on a repeat) | 2F, 2R |
+| `POST` | `/api/printer/printers` | Add a printer to a printer connector | checked | the addition's id | 2F, 2R |
+| `PATCH` | `/api/printer/printers/<id>` | A printer's form: its name and its list of nozzles | checked | the save's id | 2F, 2R |
+| `DELETE` | `/api/printer/printers/<id>` | Remove a printer | checked | safe (`removed` false on a repeat) | 2F, 2R |
+| `GET` | `/api/printer/printers/<id>/values` | A printer's serial number, IP address and access code, for its screen | checked | safe, never retried by the server | 2F, 2V |
+| `POST` | `/api/printer/deliveries` | Send, now naming `printer` | checked | as built | 2F, 2R |
+| `GET` | `/api/printer` | Kept for pages of before: the first supported printer | checked | safe | 2F, 2R |
+| `POST`, `DELETE` | `/api/printer/pairing` | Retired: `404 front.no_such_request` ([printer-pairing-retired.json](examples/to-be-built/wizard-front/printer-pairing-retired.json)) | — | — | 2F |
+
+Pairings with a right code, renames, removals and additions count toward the user's 10 changes
+a minute (`429 delivery.rate_limited`, as built); wrong pairing codes keep their own 10. Every
+write answers `503` with the service's words when the store refuses it (`StoreUnavailable`, as
+every relay call), and the page then keeps what it showed.
+
+### `GET /api/printers`
+
+**Answer** `200` ([printers.json](examples/to-be-built/wizard-front/printers.json)):
+`{"printers": [...], "connectors": [...], "additions": [...], "removed": [...]}`. With
+`?slice=<id>` each printer's `for_plate` is the relay's verdict on that sliced plate
+([printers-for-plate.json](examples/to-be-built/wizard-front/printers-for-plate.json)), as
+`GET /api/printer?slice=` gives it today; without it, `null`. Records are listed as
+[the Printers section](../docs/specs/2026-12-15-several-printers-design-details.md#the-printers-section)
+says: `printers` holds printer records `added` only, by name; `additions` holds the records
+`adding` and every record whose result was written within the last 10 minutes, whatever its
+state; `removed` holds each record `removing` or `ended` by a user's removal in its lifetime.
+A record `removing` or `ended` is never in `printers`. A front server of before answers
+`404 front.no_such_request`.
+
+**A printer**: the printer object as built ([The printer object](#the-printer-object)), less
+the fields that held an IP address or serial characters, plus five fields:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `address` | — | Absent. The IP address is shown only on a printer's own screen, fetched by `GET /api/printer/printers/<id>/values` |
+| `followed` | object or null | `{"age_s"}` only: the addresses before and after are retired |
+| `outage.computer` | object or null | `{"same_network", "same_router"}`: `address_now` and `address_then` are retired |
+| `outage.other_serial_end` | — | Absent (retired) |
+| `connection_change` | object or null | As built; it never held an address. Its `other_serial_end` stays |
+| `name` | string | The Onshape group's name for the printer, 1 to 40 characters, unique among its printers `adding` or `added` |
+| `printer_connector` | object | `{"id", "name"}` of the printer connector that keeps it |
+| `model` | string or null | "Bambu Lab " and the relay's model name ("Bambu Lab H2S", "Bambu Lab X1 Carbon"), or `null` until the printer connector's first sync names it |
+| `nozzle` | object or null | As built: the fitted nozzle last reported, `{"diameter_mm", "flow"}`, or `null` |
+| `nozzles` | list | The printer's list of nozzles, `{"diameter_mm", "flow"}` each, unique by both, in the order added, `flow` never `null`; empty only before the first report |
+| `revision` | integer | The printer record's revision, from 1 |
+| `model_standing`, `printer_warnings` | | Below, [Two fields built now](#two-fields-built-now) |
+
+`serial_end`, `address_source`, `connector_os`, `paired`, `pairing`, `silent_for_s`,
+`silent_at_least` and `connector` stay as built; the last six describe the printer's printer
+connector. `id` is the printer's id, `p` and sixteen lowercase hexadecimal digits. A printer of
+the upgrade whose paired-printer record held no serial has `serial_end` `null`.
+
+**A printer connector** ([printers.json](examples/to-be-built/wizard-front/printers.json)):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | The connector id, `d` and sixteen lowercase hexadecimal digits |
+| `name` | string | The Onshape group's name for it, 1 to 40 characters, unique among its connectors `paired` |
+| `revision` | integer | The connector record's revision |
+| `state` | string | `online` (a sync within 120 s), `offline`, `not_heard_from` (paired, no sync since) or `pairing` (its code typed, its token not yet collected) |
+| `silent_for_s`, `silent_at_least` | integer, boolean; each or null | As the printer object's, for this connector |
+| `connector_os` | string or null | As the printer object's |
+| `paired` | object | `{"by": {"name", "you"}, "at"}`. `at` is the pairing's `paired_at`, which a removal names in `?pairing=` |
+| `connector` | object or null | `{"code_of", "build_time", "outdated"}`, as the printer object's `connector` |
+
+**An addition**: `id` (the addition's id), `printer`, `connector`, `name`, `state` (`adding`,
+`added`, `removing` or `ended`), `result` (`null` while none, else one of the results below),
+`existing` (with `already_added`, the id of the printer that already holds that serial; else
+`null`), `by` `{"name", "you"}`, `asked_at`. Never a value typed: no serial number, IP address
+or access code, in part or whole.
+
+**A removal**: `{"printer", "name", "by": {"name", "you"}}`, for the page's sentences ("Sam
+Rivera removed Garage H2S.").
+
+**The case `connector_needs_restart`**, the tenth name of `outage.case`: with the state
+`offline`, when the printer's printer connector synced without the ability
+`several_printers`; every other key of `outage` `null`
+([printers-needs-restart.json](examples/to-be-built/wizard-front/printers-needs-restart.json)).
+`printer_case` of `printer_case_shown` may name it.
+
+### Two fields built now
+
+The printer object gains two fields from
+[sending to other Bambu Lab models](../docs/specs/2026-12-15-other-bambu-models-design-details.md#the-printer-object-contractswizard-front-servermd-to-be-built).
+**Unlike the rest of this section, both are built from unit 2A on**, through the relay's
+`model_families.printer_fields`, which gives them as the H2S has them (`"seen"` and `[]`), so
+every as-built printer example under `examples/wizard-front/` carries them; 2M gives them
+their meaning for every model.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `model_standing` | string | `seen`, `believed`, `slicing_only`, `two_nozzles`, `not_in_catalog` or `model_not_known`, worked out from the printer record's `model` at every answer; never `null`. The page's `supported` leaves a printer whose standing is `slicing_only`, `two_nozzles`, `not_in_catalog` or `model_not_known` out of every main screen |
+| `printer_warnings` | list | Each a whole error report (`code`, `message`, `remedy`, `retryable` false, `detail`), the spec's `{"code", "message"}` with the error report's required fields added so that every check reads it as one; today only `delivery.signed_commands_possible` ("Shop P1S may not take commands from PenguinSlicer." / "If the print does not start, check that LAN Only Mode and Developer Mode are on."). It is a warning, never a refusal: Send stays on. A page of before ignores the field |
+
+`for_plate.warnings` is unchanged. With a standing that refuses, `for_plate.send_allowed` is
+`false` and `for_plate.refusal` is `delivery.model_cannot_be_sent_to`; a plate sliced for
+another model, `delivery.plate_for_another_model`; a model that needs a storage card reporting
+none or a problem, `delivery.storage_card_missing` or `delivery.storage_card_problem`. The
+send is refused with the same report.
+
+### The writes and the fetch
+
+Any body of another shape, a field not listed, or an id not of its form is
+`400 front.bad_request`, answered by the front server without calling the relay. A connector
+id is `d` and sixteen lowercase hexadecimal digits, a printer id `p` and sixteen.
+
+**`POST /api/printer/connectors`** ([printer-connector-pair-request.json](examples/to-be-built/wizard-front/printer-connector-pair-request.json)):
+`{"code", "name"}`, the code as `POST /api/printer/pairing` took it, the name a string. `201
+{"connector"}` ([printer-connector-paired.json](examples/to-be-built/wizard-front/printer-connector-paired.json));
+`404 delivery.pairing_code_unknown`; `409 delivery.connector_name_taken`,
+`delivery.too_many_connectors`; `422 delivery.name_invalid`; `429`. Pairing an id whose record
+is `paired` or `removed` follows rule 9 of the spec and is never refused for it.
+
+**`PATCH /api/printer/connectors/<id>`** ([printer-connector-rename-request.json](examples/to-be-built/wizard-front/printer-connector-rename-request.json)):
+`{"name"}`. `200 {"connector", "name", "revision"}`
+([printer-connector-renamed.json](examples/to-be-built/wizard-front/printer-connector-renamed.json)),
+the name the server kept (last write wins); `404 delivery.connector_unknown`;
+`409 delivery.connector_name_taken`; `422 delivery.name_invalid`; `429`.
+
+**`DELETE /api/printer/connectors/<id>?pairing=<paired.at>`**, no body. `200 {"removed": true}`
+when this call made the removal ([printer-removed.json](examples/to-be-built/wizard-front/printer-removed.json)),
+`200 {"removed": false}` when nothing changed: unknown, already removed, or a `pairing` that is
+not the connector's current one ([printer-remove-nothing.json](examples/to-be-built/wizard-front/printer-remove-nothing.json)).
+Never refused for what its printers are doing. A `pairing` missing is `400`.
+
+**`POST /api/printer/printers`** ([printer-add-request.json](examples/to-be-built/wizard-front/printer-add-request.json)):
+`{"connector", "name", "values": {"serial", "address", "access_code"}, "addition"}`. `values`
+holds exactly those three, each a string of at most 256 characters, trimmed by the page;
+`addition` is `c` and sixteen lowercase hexadecimal digits, made by the page at the press and
+sent unchanged with every repeat. `202 {"addition", "printer"}`
+([printer-add-accepted.json](examples/to-be-built/wizard-front/printer-add-accepted.json)),
+with `"result"` when the record already has one
+([printer-add-applied.json](examples/to-be-built/wizard-front/printer-add-applied.json)); a
+repeat of one addition answers with the same ids. `404 delivery.connector_unknown`,
+`delivery.printer_was_removed`; `409 delivery.printer_name_taken`, `delivery.too_many_printers`,
+`delivery.connector_offline`; `422 delivery.name_invalid`, `delivery.serial_invalid`,
+`delivery.access_code_invalid`, `delivery.address_invalid`; `429`. No refusal holds any part of
+a typed value, its length or its characters. The addition's result reaches the page in
+`GET /api/printers`' `additions`:
+
+| Result | Sentence |
+|---|---|
+| `applied` | "Garage H2S is added. Everyone in <Onshape group> can now send to it." |
+| `rejected` | "The printer rejected the access code." "Check the access code on the printer's screen, then press Add printer again." |
+| `address_silent` | "Nothing answered at that IP address within 15 seconds." "Check the IP address on the printer's screen, and that the printer is on." |
+| `address_other_serial` | "The printer at that IP address has another serial number." "Check the serial number and the IP address on the printer's screen." |
+| `already_added` | "The printer connector Shop already has this printer, as Garage H2S." (`existing`) |
+| `not_accepting` | "The printer answered, but the printer connector could not connect to it." "Check that LAN Only Mode and Developer Mode are on." |
+| `not_added` | "The printer connector Shop did not finish adding Garage H2S within 10 minutes." "Press Add printer again." |
+| `removed` | "Sam Rivera removed Garage H2S before it was added." "Add it again to send to it." |
+
+The sentences are the page's (its text table); no answer carries them.
+
+**`PATCH /api/printer/printers/<id>`** ([printer-update-request.json](examples/to-be-built/wizard-front/printer-update-request.json)):
+`{"save", "name"?, "nozzles_added"?, "nozzles_removed"?}`. `save` is 20 characters of
+`[a-z0-9]`, made by the page once for each press of Save; each nozzles list holds at most 8
+`{"diameter_mm", "flow"}`, `diameter_mm` a number and `flow` `standard` or `high_flow`. `200
+{"printer", "name", "revision", "nozzles"}` ([printer-updated.json](examples/to-be-built/wizard-front/printer-updated.json));
+a repeated `save` answers as the first and writes nothing. `404 delivery.printer_unknown`,
+`delivery.printer_was_removed`; `409 delivery.printer_name_taken`; `422 delivery.name_invalid`,
+`delivery.nozzles_invalid`; `429`. One history entry, a line for each change the write made.
+
+**`DELETE /api/printer/printers/<id>`**, no body. `200 {"removed": true}` or
+`{"removed": false}` as a connector's removal; never refused for a print going.
+
+**`GET /api/printer/printers/<id>/values`**, no query. `200 {"serial", "address",
+"access_code"}` ([printer-values.json](examples/to-be-built/wizard-front/printer-values.json)),
+with `Cache-Control: no-store`; `404 delivery.printer_unknown`;
+`409 delivery.connector_offline`; `504 delivery.values_no_answer`
+([printer-values-no-answer.json](examples/to-be-built/wizard-front/printer-values-no-answer.json));
+`429`. Neither the front server nor the relay retries it; the page asks again only at Try
+again. **The front server's log withholds the whole body of this answer, of the addition and of
+the connection change**, and no line holds any part of `values`.
+
+**`POST /api/printer/deliveries`** gains `printer`, a printer id
+([printer-send-request-printer.json](examples/to-be-built/wizard-front/printer-send-request-printer.json)).
+Left out, the send goes to the Onshape group's printer when it has exactly one; with several it
+is `409 delivery.printer_not_named`. Its refusals gain, before `delivery.not_paired`,
+`404 delivery.printer_was_removed` and `delivery.printer_unknown` and
+`409 delivery.printer_not_named`, and the models' refusals above.
+
+**`GET /api/printer`** stays for pages of before until its retirement: as built, for the
+Onshape group's first printer by name whose `model_standing` is `seen` or `believed`, or
+`no_printer`.
+
+### The page's lines
+
+`POST /api/reports/failure` gains:
+
+| `what` | Fields | Example |
+|---|---|---|
+| `printer_chosen` | `where` (`settings` or `send`), `from` and `to` (a printer id, or `download`), `nozzle` (the nozzle chosen), `fitted` (the target's, or `null`), `outcome` (`same_slice`, `slice_again`, `lay_out`, `change_settings`, `kept_slice`, `download_only`, `redrawn`, `wait_for_swap` or `slice_instead`), `slice` | [report-failure-printer-chosen.json](examples/to-be-built/wizard-front/report-failure-printer-chosen.json) |
+| `printer_case_shown` | gains `printer`, the printer id whose case is shown | [report-failure-printer-case-printer.json](examples/to-be-built/wizard-front/report-failure-printer-case-printer.json) |
+| `catalog_lost_shown` | `lost` (`{"printers", "filaments"}`, the names the entries answer listed as lost), once a page load and Onshape group | [report-failure-catalog-lost-shown.json](examples/to-be-built/wizard-front/report-failure-catalog-lost-shown.json) |
+| `printer_type_none` | `printer` (its id), `model`, `diameter_mm`, `flow` and `reason` (`model_not_known`, `model_not_in_catalog`, `nozzle_not_in_catalog` or `printer_type_and_nozzle_not_offered`), once a printer, nozzle and reason | [report-failure-printer-type-none.json](examples/to-be-built/wizard-front/report-failure-printer-type-none.json) |
+
+None carries any of a printer's three values, a serial number or a part's name. The wider
+profile catalog's details called the last `printer_profile_none` in Sentry's rows; its name is
+`printer_type_none`.
+
+### Old and new, for several printers
+
+| Pairing | What a user sees |
+|---|---|
+| A page of before, a front server of now | `GET /api/printer` gives the first supported printer by name; a send without `printer` goes to the only printer or is `delivery.printer_not_named`; the pairing form gets `404 front.no_such_request` until the page reloads |
+| A page of now, a front server of before | `GET /api/printers` is `404`: the page reads `GET /api/printer` as one printer, shows no menu, and the Printers section reads "PenguinSlicer is being updated. Open this screen again in a minute." until an answer of now |
+| Two front servers during a deploy | The page keeps the last printers list until two answers in a row lack it, but drops a printer at once when an answer lists it under `removed` or a send answers `delivery.printer_was_removed`; records are read from the store before either relay says a printer is unknown |
+| A printer connector of before, a relay of now | The case `connector_needs_restart`; delivery jobs not started end with `delivery.connector_needs_restart` |
+
+### The codes to be built
+
+| Code | Status | When | `retryable` | The page | Built in | Example |
+|---|---|---|---|---|---|---|
+| `delivery.connector_name_taken` | `409` | Pair, rename a connector | false | Under the name field | 2R | `printer-connector-name-taken.json` |
+| `delivery.printer_name_taken` | `409` | Add, rename a printer | false | Under the name field | 2R | `printer-name-taken.json` |
+| `delivery.name_invalid` | `422` | Pair, add, renames; `detail` names the rule (`too_long`, `empty`, `character`) | false | Under the name field (the page prevents each) | 2R | `printer-name-invalid.json` |
+| `delivery.serial_invalid` | `422` | Add | false | Under the serial number's field | 2R | `printer-serial-invalid.json` |
+| `delivery.connector_unknown` | `404` | Add, rename a connector | false | Shown; the list read again | 2R | `printer-connector-unknown.json` |
+| `delivery.connector_offline` | `409` | Add; the three values | true | Shown (the three values: the page's own sentence) | 2R, 2V | `printer-connector-offline.json` |
+| `delivery.nozzles_invalid` | `422` | A printer's form | false | Shown (the page prevents each) | 2R | `printer-nozzles-invalid.json` |
+| `delivery.values_no_answer` | `504` | The three values, after the wait | true | "<connector> did not answer." with Try again | 2V | `printer-values-no-answer.json` |
+| `delivery.printer_removed` | (a delivery job's final report) | Its printer, or its printer's connector, removed; `detail` `not_started`, `starting` or `printing` | false | The print card | 2R | `printer-delivery-printer-removed.json` |
+| `delivery.stop_after_removal` | (a print stop's `error`) | A print stop not yet taken when its printer was removed | false | The print card | 2R | `printer-print-stop-after-removal.json` |
+| `delivery.printer_was_removed` | `404` | Send, rename, add, on a printer a user removed; `where.printer` names it | false | The printer dropped from every menu at once | 2R | `printer-was-removed.json` |
+| `delivery.too_many_printers` | `409` | Add, past 10 on one connector | false | Shown | 2R | `printer-too-many-printers.json` |
+| `delivery.too_many_connectors` | `409` | Pair, past 20 in the Onshape group | false | Shown | 2R | `printer-too-many-connectors.json` |
+| `delivery.printer_not_named` | `409` | A send without `printer` with several printers | false | Shown | 2R | `printer-send-printer-not-named.json` |
+| `delivery.connector_needs_restart` | (a delivery job's final report) | A job not started when its connector synced without `several_printers` | false | The print card | 2R | `printer-delivery-connector-needs-restart.json` |
+| `delivery.printer_unknown` | `404` | Reworded: "This printer is no longer in this Onshape group." / "Choose another printer."; also on the send and the rename | false | Shown | 2R | — |
+| `delivery.model_cannot_be_sent_to` | `409` | A send or `for_plate` for a standing that refuses; `detail` names it | false | Send off, the line | 2M | `printer-send-model-cannot-be-sent-to.json` |
+| `delivery.plate_for_another_model` | `409` | The plate's `printer_model` and the printer's model differ | false | Send off, the line | 2M | `printer-send-plate-for-another-model.json` |
+| `delivery.storage_card_missing` | `409` | A model that needs a storage card reports none | false | Send off, the line | 2M | `printer-send-storage-card-missing.json` |
+| `delivery.storage_card_problem` | `409` | It reports a problem with its card | false | Send off, the line | 2M | `printer-send-storage-card-problem.json` |
+| `delivery.start_refused_unverified` | (a delivery job's final report) | The printer answered the start that it could not verify the command | false | The print card, with How to check | 2M | `printer-delivery-start-refused-unverified.json` |
+| `delivery.signed_commands_possible` | (in `printer_warnings`) | The printer's report suggests it takes signed commands only | — | The amber warning at Send, Send on | 2M | `printers.json` |
+| `front.no_such_request` | `404` | `POST` and `DELETE /api/printer/pairing`, retired | false | — | 2F | `printer-pairing-retired.json` |
+
+`delivery.already_paired` and `delivery.unpair_while_printing` retire with their routes.

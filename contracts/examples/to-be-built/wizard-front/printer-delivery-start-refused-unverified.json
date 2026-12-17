@@ -1,0 +1,20 @@
+{
+  "progress": {
+    "job": "j4d8f2a60",
+    "state": "failed",
+    "stage": "starting",
+    "stage_label": "Starting the print",
+    "elapsed_s": 96.4,
+    "sequence": 14,
+    "file": "Motor_Mount-20261217-1130.gcode.3mf",
+    "error": {
+      "code": "delivery.start_refused_unverified",
+      "message": "Shop P1S refused to start the print. It answered that it could not verify where the command came from.",
+      "remedy": "Check that LAN Only Mode and Developer Mode are on, then send again.",
+      "retryable": false,
+      "detail": "the printer answered the start (project_file) with result failed and reason 'verify failed'",
+      "where": {"stage": "starting"}
+    },
+    "sliced_file_kept": {"slice": "c90e3b27", "expires_at": "2026-12-17T21:30:10Z", "expires_in_s": 7104}
+  }
+}

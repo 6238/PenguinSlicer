@@ -1,0 +1,40 @@
+{
+  "progress": {
+    "job": "j5b20e7c4",
+    "state": "failed",
+    "stage": "printing",
+    "stage_label": "Printing",
+    "elapsed_s": 1980.5,
+    "sequence": 64,
+    "file": "Gusset_Plate-20261217-1012.gcode.3mf",
+    "printer_stage": "printing",
+    "printer_stage_label": "Printing",
+    "printer_stages_seen": ["heating_bed", "printing"],
+    "printer_fault": null,
+    "percent": 47,
+    "layer": 94,
+    "total_layers": 200,
+    "remaining_min": 30,
+    "print_stop": {
+      "state": "lapsed",
+      "by": {"name": "Alex Chen", "you": true},
+      "asked_at": "2026-12-17T19:19:50Z",
+      "error": {
+        "code": "delivery.stop_after_removal",
+        "message": "Sam Rivera removed Garage H2S before the stop reached it.",
+        "remedy": "Stop the print on the printer's screen.",
+        "retryable": false,
+        "detail": "print stop s1c7e5a0b93d42f68 of delivery job j5b20e7c4 was not taken by connector d3f8a61c09b27e450 before printer p0c6f2a8e4d19b735 was removed at 2026-12-17T19:20:05Z"
+      }
+    },
+    "error": {
+      "code": "delivery.printer_removed",
+      "message": "Sam Rivera removed Garage H2S, and PenguinSlicer no longer follows this print.",
+      "remedy": "Check the printer's screen to see how it ends.",
+      "retryable": false,
+      "detail": "printing: printer p0c6f2a8e4d19b735 was removed by its user at 2026-12-17T19:20:05Z while delivery job j5b20e7c4 printed",
+      "where": {"stage": "printing"}
+    },
+    "sliced_file_kept": {"slice": "5e2b8c19", "expires_at": "2026-12-17T20:12:00Z", "expires_in_s": 3115}
+  }
+}

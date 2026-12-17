@@ -1,0 +1,7 @@
+{
+  "code": "delivery.values_no_answer",
+  "message": "Shop did not answer.",
+  "remedy": "Try again in a moment.",
+  "retryable": true,
+  "detail": "ask v5d0e8a3c71b9f246 for printer p2179899153f1b1a3 on connector d3f8a61c09b27e450 had no answer within values_wait_s 15"
+}

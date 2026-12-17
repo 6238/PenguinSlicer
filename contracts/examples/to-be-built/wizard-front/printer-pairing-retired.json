@@ -1,0 +1,7 @@
+{
+  "code": "front.no_such_request",
+  "message": "Something went wrong inside PenguinSlicer.",
+  "remedy": "Tell PenguinSlicer developers what you were doing when it happened.",
+  "retryable": false,
+  "detail": "The server does not offer this request. POST /api/printer/pairing was retired with several printers; a page of before reloads for the new version"
+}

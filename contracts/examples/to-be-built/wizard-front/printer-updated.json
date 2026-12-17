@@ -1,0 +1,6 @@
+{
+  "printer": "p0c6f2a8e4d19b735",
+  "name": "Garage H2S",
+  "revision": 4,
+  "nozzles": [{"diameter_mm": 0.6, "flow": "high_flow"}, {"diameter_mm": 0.4, "flow": "standard"}]
+}

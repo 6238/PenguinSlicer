@@ -1,0 +1,8 @@
+{
+  "code": "delivery.printer_was_removed",
+  "message": "Sam Rivera removed Garage H2S.",
+  "remedy": "Choose another printer, then send.",
+  "retryable": false,
+  "detail": "printer p0c6f2a8e4d19b735 of group 61a9c0d2e4b7f80012345678 is removing since 2026-12-17T19:20:05Z",
+  "where": {"printer": "p0c6f2a8e4d19b735"}
+}

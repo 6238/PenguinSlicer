@@ -1,0 +1,6 @@
+{
+  "save": "k7p2x9m4q1w8n3b6v0zc",
+  "name": "Garage H2S",
+  "nozzles_added": [{"diameter_mm": 0.4, "flow": "standard"}],
+  "nozzles_removed": [{"diameter_mm": 0.6, "flow": "standard"}]
+}
