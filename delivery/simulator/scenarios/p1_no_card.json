@@ -1,0 +1,12 @@
+{
+  "source": "invented",
+  "base": "p1_changes_only_print",
+  "description": "The P1S of p1_changes_only_print with no storage card: home_flag bits 8 and 9 read 0, and the file port refuses a file for sdcard/ with 550. The relay refuses a send to it before any upload (delivery.storage_card_missing); a send that reaches the printer connector meets the upload's own refusal. INVENTED; BELIEVED as below.",
+  "believed": [
+    "a P1 prints only from its card (src, Orca's support_print_without_sd false)",
+    "a card that is not there reads 0 in bits 8 and 9 of home_flag (src, Orca's SdcardState)",
+    "the file port refuses a file for sdcard/ with no card in place, with a 550 reply (none read)",
+    "everything p1_changes_only_print believes"
+  ],
+  "card": "none"
+}

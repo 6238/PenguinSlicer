@@ -66,10 +66,13 @@ class SimTestCase(unittest.TestCase):
                                      f'{self.arrivals.ceiling:g} s')
 
     def connect(self, access_code, ports=None):
+        # The gate on whole reports open (`whole_report_seconds` 0): these tests are of the
+        # H2S's requests as they were before the gate, which test_connector_whole_report_gate.py
+        # and test_simulated_other_models.py hold.
         link = pr.PrinterLink('127.0.0.1', self.sim.serial, access_code,
                               ports=ports or self.sim.ports, clock=self.clock,
                               log=self.logged.append, wall_clock=self.wall,
-                              on_printer_message=self.hear)
+                              on_printer_message=self.hear, whole_report_seconds=0)
         link.connect()
         self.addCleanup(link.disconnect)
         # PrinterLink's own hook on the library's message callback, which it uses to
@@ -692,7 +695,7 @@ def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
         assert ready.wait(10)                                  # a ceiling
         sim = holder['printer']
         link = pr.PrinterLink('127.0.0.1', sim.serial, sim.access_code, ports=sim.ports,
-                              clock=clock)
+                              clock=clock, whole_report_seconds=0)   # the gate open
         arrivals = Arrivals()
         arrivals.attach(link)
         link.connect()
@@ -801,11 +804,14 @@ class TestReportsChanges(SimTestCase):
     def test_with_reports_changes_the_whole_status_is_sent_only_when_asked_for(self):
         idle = self.scenario['idle']
         self.wait_to_hear(1, 'the answer to the request at the connection')
-        self.assertEqual(json.loads(self.heard[0][0]), {'print': idle})
+        # Marked as a printer of changes marks them (msg 0 whole, msg 1 a change; believed).
+        self.assertEqual(json.loads(self.heard[0][0]),
+                         {'print': {**idle, 'command': 'push_status', 'msg': 0}})
         before = len(self.heard)
         self.sim.publish({'stg_cur': 7, 'mc_percent': idle['mc_percent']})
         self.wait_to_hear(before + 1, 'the change')
-        self.assertEqual(json.loads(self.heard[before][0]), {'print': {'stg_cur': 7}})
+        self.assertEqual(json.loads(self.heard[before][0]),
+                         {'print': {'command': 'push_status', 'msg': 1, 'stg_cur': 7}})
         self.wait_until(lambda: self.link.raw_report().get('stg_cur') == 7, 'the change merged')
         # The whole report heard at the connection is kept: every idle key is still there.
         report = self.link.raw_report()

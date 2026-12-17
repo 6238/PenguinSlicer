@@ -35,7 +35,7 @@ from dataclasses import dataclass
 import paho.mqtt.client as paho_mqtt
 
 from penguin_delivery_connector import certificate, system_check
-from penguin_delivery_connector.printer import ACCESS_REFUSED
+from penguin_delivery_connector.printer import ACCESS_REFUSED, WholeReportGate
 from penguin_delivery_connector.telemetry import connect_reason
 
 #: The steps, in order.
@@ -103,11 +103,13 @@ def _detail(error, access_code):
 
 def check(address, serial, access_code, ports=None, *, connect=None, tls=None, mqtt=None,
           ftps=None, system=None, clock=time.monotonic,
-          first_message_wait_s=FIRST_MESSAGE_WAIT_S, reach_only=False):
+          first_message_wait_s=FIRST_MESSAGE_WAIT_S, reach_only=False, gate=None):
     """The six steps against the printer at `address` with `serial` and `access_code`;
     `ports` the simulated printer's ({'mqtt': n, 'ftps': n}), else the printer's own. A
     list of six Steps. `reach_only` stops after the first two, before anything needs the
-    serial or the access code (`pair` asks it as soon as an address is typed)."""
+    serial or the access code (`pair` asks it as soon as an address is typed). `gate`, the
+    gate on whole reports (printer.WholeReportGate) the first message's request goes through;
+    None, a gate of the check's own, which lets its one request go at once."""
     connect = connect or open_port
     # The real pieces run the serial check (certificate.py) on every connection that sends
     # the access code, and the secure connection's step fails on another serial number.
@@ -184,7 +186,8 @@ def check(address, serial, access_code, ports=None, *, connect=None, tls=None, m
     steps.append(Step('login', OK, None, ms(began)))
     began = clock()
     try:
-        heard = session.first_message(serial, first_message_wait_s)
+        heard = (session.first_message(serial, first_message_wait_s) if gate is None
+                 else session.first_message(serial, first_message_wait_s, gate=gate))
     except (OSError, ValueError) as error:
         # A ValueError: the printer library refuses a serial holding `#` or `+`.
         failed('first_message', began, error)
@@ -333,13 +336,17 @@ class MqttSession:
     def __init__(self, client):
         self.client = client
 
-    def first_message(self, serial, wait_s):
-        """Subscribe under `serial`, ask for a whole report; True when a message came within
-        `wait_s`."""
+    def first_message(self, serial, wait_s, gate=None):
+        """Subscribe under `serial`, ask for a whole report through `gate` (a gate of its own
+        when None: the request goes at once); True when a message came within `wait_s`. A
+        request the gate holds is not sent: any message from the printer answers the step."""
         heard = []
         self.client.on_message = lambda _client, _userdata, message: heard.append(message)
         self.client.subscribe(report_topic(serial))
-        self.client.publish(request_topic(serial), json.dumps(PUSHALL))
+        # A gate of the check's own lets its one request go at once; it reads no clock that
+        # matters (`pair` and `status` run the check in a process of their own).
+        if (gate or WholeReportGate(lambda: 0.0)).claim():
+            self.client.publish(request_topic(serial), json.dumps(PUSHALL))
         _until(self.client, lambda: bool(heard), wait_s)
         return bool(heard)
 
