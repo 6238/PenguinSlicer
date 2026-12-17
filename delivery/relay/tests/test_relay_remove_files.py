@@ -118,17 +118,14 @@ def test_a_live_jobs_file_is_never_named(bench):
     assert to_remove(bench, snapshot=running(file_of(job))) == []
 
 
-def test_another_pairings_file_is_never_named(bench):
+def test_a_removed_printers_file_is_never_named(bench):
     job = printed(bench)
-    assert bench.relay.unpair(ALEX).status == 200
+    assert bench.relay.remove_printer(ALEX, bench.printer_id).body == {'removed': True}
     bench.clock.advance(1)
-    # The same connector paired again, with a new code: a new pairing.
-    assert bench.offer(code=SECOND_CODE).status_code == 404
-    assert bench.relay.pair(ALEX, SECOND_CODE).status == 201
-    assert bench.offer(code=SECOND_CODE).status_code == 200
+    # The connector no longer holds its access code: its files stay on the printer.
     assert bench.record(job)['printer_file'] == file_of(job)
     assert to_remove(bench) == []
-    # Its name reported removed by the new pairing's connector changes nothing either.
+    # Its name reported removed changes nothing either.
     assert to_remove(bench, removed=[file_of(job)]) == []
     assert 'file_removed_at' not in bench.record(job)
 

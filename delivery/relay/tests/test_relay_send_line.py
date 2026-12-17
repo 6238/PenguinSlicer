@@ -26,8 +26,9 @@ SPOOL_NAME = 'Polymaker G-Flex'
 
 #: The keys of the line, beside its six about the choice, for each kind of send.
 CHOICE = {'needs', 'sources', 'nozzle', 'preselected', 'print_from', 'changed'}
-ACCEPTED = {'status', 'group', 'user_key', 'delivery', 'connector', 'slice', 'size_bytes'}
-REPEATED = {'status', 'group', 'user_key', 'delivery', 'slice', 'repeat'}
+ACCEPTED = {'status', 'group', 'user_key', 'delivery', 'connector', 'printer', 'slice',
+            'size_bytes'}
+REPEATED = {'status', 'group', 'user_key', 'delivery', 'printer', 'slice', 'repeat'}
 #: A refusal's code carries its kind beside it (relay-caller.md, "What the front server's
 #: Sentry sender reads").
 REFUSED = {'status', 'code', 'error_kind', 'group', 'user_key', 'user_name', 'slice'}
@@ -114,7 +115,8 @@ def test_the_accepted_line_holds_exactly_its_keys_and_no_colour_or_spool_name(be
     text = json.dumps(line)
     assert SPOOL_NAME not in text
     assert not any(colour[:6] in text.upper() for colour in COLOURS)
-    same_shape(line, example('relay-caller/log-line-send.json')['fields'], 'line')
+    same_shape(line, dict(example('relay-caller/log-line-send.json')['fields'],
+                          printer=bench.printer_id), 'line')
 
 
 def test_a_refused_send_holds_the_choice_too(bench):

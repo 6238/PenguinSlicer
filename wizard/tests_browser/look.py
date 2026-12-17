@@ -177,7 +177,7 @@ def wizard_pictures(browser, server, width, words):
     # panel), so the wizard's stays too: both pages in one state. A move away (no press) and
     # back starts the tooltip's rest afresh.
     page.mouse.move(5, HEIGHT - 5)
-    target = "#stepbar li[data-step=layout]" if width < 480 else "#config-refresh"
+    target = "#stepbar li[data-step=layout]" if width < 480 else "#config-open"
     page.hover(target)
     page.clock.run_for(150)
     page.wait_for_selector("#wiz-tip:not([hidden])")

@@ -35,6 +35,7 @@ def test_two_users_of_one_group_each_have_their_own_allowance(limit, message):
     bench = Bench(settings=RelaySettings(status_per_minute=3, progress_per_minute=3,
                                          changes_per_minute=3))
     bench.paired()
+    bench.clock.advance(60)                 # the bench's own pairing counted as a change
     jobs = {}
     if limit == 'progress':
         jobs[ALEX] = bench.send(ALEX)
@@ -43,8 +44,8 @@ def test_two_users_of_one_group_each_have_their_own_allowance(limit, message):
     ask = {
         'status': lambda asker: bench.relay.printer(asker),
         'progress': lambda asker: bench.relay.delivery(asker, jobs[asker]),
-        # An unpairing with nothing left paired answers 200 and is still a change counted.
-        'changes': lambda asker: bench.relay.unpair(asker),
+        # A rename that changes nothing answers 200 and is still a change counted.
+        'changes': lambda asker: bench.relay.rename_connector(asker, CONNECTOR, 'Shop'),
     }[limit]
     for _ in range(3):
         assert ask(ALEX).status != 429
@@ -63,34 +64,34 @@ def test_two_users_of_one_group_each_have_their_own_allowance(limit, message):
     assert ask(ALEX).status != 429
 
 
-def test_sends_cancels_stop_followings_and_unpairings_share_one_allowance():
-    bench = Bench(settings=RelaySettings(changes_per_minute=4))
-    bench.paired()
-    job = bench.send()                                   # 1
-    assert bench.relay.cancel(ALEX, job).status == 200   # 2
-    assert bench.relay.stop_following(ALEX, job).status == 409   # 3, refused but counted
-    assert bench.relay.unpair(ALEX).status == 200        # 4
-    refused = bench.relay.unpair(ALEX)
+def test_sends_cancels_stop_followings_and_the_printers_writes_share_one_allowance():
+    bench = Bench(settings=RelaySettings(changes_per_minute=5))
+    bench.paired()                                       # 1, the pairing with a right code
+    job = bench.send()                                   # 2
+    assert bench.relay.cancel(ALEX, job).status == 200   # 3
+    assert bench.relay.stop_following(ALEX, job).status == 409   # 4, refused but counted
+    assert bench.relay.rename_connector(ALEX, CONNECTOR, 'Shop').status == 200        # 5
+    refused = bench.relay.remove_printer(ALEX, bench.printer_id)
     assert refused.status == 429 and refused.body['code'] == 'delivery.rate_limited'
 
 
 def test_wrong_codes_past_a_users_limit_are_refused_for_that_user_only():
     bench = Bench(settings=RelaySettings(wrong_codes_per_minute=2))
-    assert answers(lambda: bench.relay.pair(ALEX, 'ZZZZZZZZ'), 2) == [404, 404]
-    refused = bench.relay.pair(ALEX, 'ZZZZZZZZ')
+    assert answers(lambda: bench.relay.pair_connector(ALEX, 'ZZZZZZZZ', 'Shop'), 2) == [404, 404]
+    refused = bench.relay.pair_connector(ALEX, 'ZZZZZZZZ', 'Shop')
     assert refused.status == 429
     assert refused.body['message'] == 'Too many wrong codes.'
     assert refused.body['remedy'] == 'Wait a minute, then try again.'
-    assert bench.relay.pair(SAM, 'ZZZZZZZZ').status == 404
+    assert bench.relay.pair_connector(SAM, 'ZZZZZZZZ', 'Shop').status == 404
     bench.clock.advance(60)
-    assert bench.relay.pair(ALEX, 'ZZZZZZZZ').status == 404
+    assert bench.relay.pair_connector(ALEX, 'ZZZZZZZZ', 'Shop').status == 404
 
 
 def test_a_wait_of_up_to_half_a_minute_is_named_in_seconds():
     bench = Bench(settings=RelaySettings(wrong_codes_per_minute=1))
-    bench.relay.pair(ALEX, 'ZZZZZZZZ')
+    bench.relay.pair_connector(ALEX, 'ZZZZZZZZ', 'Shop')
     bench.clock.advance(35)
-    refused = bench.relay.pair(ALEX, 'ZZZZZZZZ')
+    refused = bench.relay.pair_connector(ALEX, 'ZZZZZZZZ', 'Shop')
     assert refused.headers == {'Retry-After': '25'}
     assert refused.body['remedy'] == 'Wait 25 seconds, then try again.'
 
@@ -103,7 +104,7 @@ def two_connectors(settings):
     bench.paired()
     first = bench.token
     assert bench.offer(code=OTHER_CODE, connector=SECOND_CONNECTOR, name='Lab X1').status_code == 404
-    assert bench.relay.pair(RIO, OTHER_CODE).status == 201
+    assert bench.relay.pair_connector(RIO, OTHER_CODE, 'Lab').status == 201
     assert bench.offer(code=OTHER_CODE, connector=SECOND_CONNECTOR, name='Lab X1').status_code == 200
     second = bench.token
     bench.token = first
@@ -262,8 +263,8 @@ def test_the_figures_are_the_guides():
 
 def test_the_group_of_the_second_connector_is_its_own():
     bench, _first, second = two_connectors(RelaySettings())
-    assert bench.paired_record(OTHER_GROUP)['connector'] == SECOND_CONNECTOR
-    assert bench.paired_record(GROUP)['connector'] == CONNECTOR
+    assert bench.connector_record(OTHER_GROUP, SECOND_CONNECTOR)['group'] == OTHER_GROUP
+    assert bench.connector_record(GROUP)['connector'] == CONNECTOR
     assert bench.sync(token=second).status_code == 200
 
 

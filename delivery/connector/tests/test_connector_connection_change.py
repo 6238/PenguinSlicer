@@ -146,14 +146,14 @@ class ChangingRelay(FakeRelay):
         self.given = given
         self.bodies = []
 
-    def sync_answer(self, snapshot, job_progress=None, *, hold=False):
-        self.bodies.append(dict(snapshot))
-        named = snapshot.get('connection_change')
+    def sync_answer(self, body, job_progress=None, *, hold=False):
+        self.bodies.append(dict(body))
+        named = (body.get('connection_changes') or [None])[0]
         if named and self.given and named['id'] == self.given['id']:
             self.given = None
-        answer = {'job': None, 'holds': False, 'stopping': False}
+        answer = {'jobs': [], 'holds': False, 'stopping': False}
         if self.given is not None:
-            answer['connection_change'] = self.given
+            answer['connection_changes'] = [self.given]
         return answer
 
 
@@ -177,22 +177,24 @@ def test_a_change_from_a_sync_answer_ends_in_a_result_in_the_sync(tmp_path):
         clock.advance(0.1)
     first, second = relay.bodies[0], relay.bodies[1]
     assert first['boot'] == 'b71c0e2a' and first['os'] == 'Windows'
-    assert first['printer']['address'] == '192.168.1.40'
-    assert first['printer']['found_by'] == 'typed' and first['outage'] is None
-    assert first['connection_change'] is None
-    # Taken at the first answer, tried at the next tick; the result is due at once.
-    assert second['connection_change'] == {'id': CHANGE_ID, 'results': {
-        'access_code': 'applied'}, 'other_serial_end': None}
+    entry = first['printers'][0]
+    assert '192.168.1.40' not in json.dumps(first) and SERIAL not in json.dumps(first)
+    assert entry['found_by'] == 'typed' and entry['outage'] is None
+    assert first['connection_changes'] == []
+    # Taken at the first answer, tried at the next tick; the result is due at once. The
+    # printer of before names no id.
+    assert second['connection_changes'] == [{'id': CHANGE_ID, 'printer': None, 'results': {
+        'access_code': 'applied'}, 'existing': None}]
     assert saved == [('192.168.1.40', 'NEWCODE1')]
     # Once a sync carrying the final result was answered, it is still named while its results
     # are kept (a relay that does not hold it may have answered), and no more after.
     clock.advance(5)
     loop.tick()
-    assert len(relay.bodies) == 3 and relay.bodies[-1]['connection_change'] == \
-        second['connection_change']
+    assert len(relay.bodies) == 3 and relay.bodies[-1]['connection_changes'] == \
+        second['connection_changes']
     clock.advance(looking.settings.change_kept_s)
     loop.tick()
-    assert relay.bodies[-1]['connection_change'] is None
+    assert relay.bodies[-1]['connection_changes'] == []
     assert len(printer.tried) == 1
 
 

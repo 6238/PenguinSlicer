@@ -23,7 +23,9 @@ from relay_fakes import IDLE, running
 from service_fakes import ALEX, ALEX_ELSEWHERE, CONNECTOR, GROUP, Bench, example, sliced_file
 
 #: The engine's key of the shop's printer: its group and its connector.
-PRINTER = (GROUP, CONNECTOR)
+#: The engine's key of the bench's printer: the group and the printer's id (the examples' id,
+#: by the rule as built, which the bench's printer is added under).
+PRINTER = (GROUP, 'p2179899153f1b1a3')
 
 #: How long README-details.md says a final delivery job's report is kept (round 3, defect 5).
 A_DAY = 24 * 60 * 60
@@ -1703,8 +1705,8 @@ class TestSizeLimits:
                         printer={'model': big, 'name': None, 'serial': 7, 'extra': big})
         resp = shop.bench.client.post(
             '/printer/connector/sync', headers=shop.bench.headers(),
-            data=json.dumps(dict(snapshot, job_progress={'id': job_id, 'stage': big,
-                                                         'junk': big})),
+            data=json.dumps(shop.bench.body(snapshot, progress={'id': job_id, 'stage': big,
+                                                                'junk': big})),
             content_type='application/json')
         assert resp.status_code == 200
         kept, _at = shop.engine.printer_status(PRINTER)

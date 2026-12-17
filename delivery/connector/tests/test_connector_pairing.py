@@ -175,23 +175,23 @@ class Session:
 
 
 class TestClient(unittest.TestCase):
-    def test_the_offer_carries_the_connector_id_and_the_printers_name_and_model(self):
+    def test_the_offer_carries_the_connector_id_and_the_earlier_pairing(self):
         session = Session(Response(200, {'token': 'signed'}))
         client = RelayClient('https://relay.test', session=session)
+        earlier = {'group': '61a9c0d2e4b7f80012345678', 'paired_at': '2026-11-21T16:04:52Z'}
         self.assertEqual(client.exchange('7K3MQ9XW', connector='d3f8a61c09b27e450',
-                                         printer_name='Shop H2S', printer_model='H2S'),
-                         'signed')
+                                         pairing=earlier), 'signed')
         self.assertEqual(session.posted, [('https://relay.test/printer/connector/pair',
                                            {'code': '7K3MQ9XW', 'connector': 'd3f8a61c09b27e450',
-                                            'printer_name': 'Shop H2S',
-                                            'printer_model': 'H2S'})])
+                                            'pairing': earlier})])
 
-    def test_an_offer_leaves_out_what_the_connector_does_not_know(self):
+    def test_an_offer_with_no_earlier_pairing_says_null(self):
         session = Session(Response(404, {'error': 'not paired'}))
         client = RelayClient('https://relay.test', session=session)
         self.assertIsNone(client.exchange('7K3MQ9XW', connector='d3f8a61c09b27e450'))
         self.assertEqual(session.posted[0][1], {'code': '7K3MQ9XW',
-                                                'connector': 'd3f8a61c09b27e450'})
+                                                'connector': 'd3f8a61c09b27e450',
+                                                'pairing': None})
 
     def test_a_403_unpaired_on_every_route_with_a_token_is_unpaired(self):
         calls = {'sync': lambda c: c.sync({'state': 'idle'}),
@@ -256,14 +256,13 @@ class LoopCase(TempHome):
 
 
 class TestOffering(LoopCase):
-    def test_the_code_in_its_file_is_offered_with_the_connector_id_and_the_printers_name(self):
+    def test_the_code_in_its_file_is_offered_with_the_connector_id_and_no_earlier_pairing(self):
         pairing.save_code(self.code_path, 'B6MQDN77')
         self.relay.exchange_result = None
         self.make().tick()
         self.assertEqual(self.relay.exchanges, ['B6MQDN77'])
         self.assertEqual(self.relay.offers[-1], {'connector': 'd3f8a61c09b27e450',
-                                                 'printer_name': 'Shop H2S',
-                                                 'printer_model': 'H2S'})
+                                                 'pairing': None})
         self.assertIn('B6MQ-DN77', self.text())
 
     def test_once_the_token_is_collected_the_code_is_kept_nowhere(self):
@@ -298,24 +297,30 @@ class TestOffering(LoopCase):
         loop.tick()
         self.assertEqual(self.relay.exchanges[-1], 'NEWC0DE2')
 
-    def test_a_connector_with_no_code_and_no_token_offers_nothing_and_says_to_run_pair(self):
-        loop = self.make()
-        for _ in range(130):                          # over an hour of ticks, 30 s apart
-            loop.tick()
-            self.clock.advance(30)
-        self.assertEqual(self.relay.exchanges, [])
-        self.assertEqual(self.relay.syncs, [])
-        self.assertEqual(len(self.lines('`uv run connector.py pair`')), 7)
-
-    def test_a_code_written_by_pair_while_it_runs_is_taken_up(self):
+    def test_a_connector_with_no_code_and_no_token_makes_one_and_offers_it(self):
+        """The several printers design: `run` with no token makes a pairing code, writes it
+        to its file and offers it every six seconds; it syncs nothing."""
         self.relay.exchange_result = None
         loop = self.make()
         loop.tick()
-        self.assertEqual(self.relay.exchanges, [])
+        self.assertEqual(self.relay.exchanges, ['NEWC0DE1'])
+        self.assertEqual(pairing.load_code(self.code_path), 'NEWC0DE1')
+        self.assertIn('NEWC-0DE1', self.text())
+        self.clock.advance(rl.EXCHANGE_INTERVAL)
+        loop.tick()
+        self.assertEqual(self.relay.exchanges, ['NEWC0DE1', 'NEWC0DE1'])
+        self.assertEqual(self.relay.syncs, [])
+
+    def test_a_code_written_by_pair_while_it_runs_is_taken_up(self):
+        pairing.save_code(self.code_path, 'AAAA2222')
+        self.relay.exchange_result = None
+        loop = self.make()
+        loop.tick()
+        self.assertEqual(self.relay.exchanges, ['AAAA2222'])
         pairing.save_code(self.code_path, 'B6MQDN77')
         self.clock.advance(1)
         loop.tick()
-        self.assertEqual(self.relay.exchanges, ['B6MQDN77'])
+        self.assertEqual(self.relay.exchanges, ['AAAA2222', 'B6MQDN77'])
 
     def test_a_new_code_written_by_pair_replaces_the_one_being_offered_at_once(self):
         """`pair` run again while `run` offers code A writes code B: the next offer is B,
@@ -352,8 +357,8 @@ class TestOffering(LoopCase):
         self.assertEqual(self.lines('ran out'), [])
 
     def test_a_used_code_left_in_its_file_is_never_offered_again(self):
-        """The code's file could not be removed once its token was collected; after an
-        unpairing the connector says to run `pair`, and never offers the used code."""
+        """The code's file could not be removed once its token was collected; after the
+        token is refused the connector offers a new code, never the used one."""
         pairing.save_code(self.code_path, 'B6MQDN77')
         real_clear = pairing.clear_code
         pairing.clear_code = lambda path: False
@@ -362,14 +367,15 @@ class TestOffering(LoopCase):
         loop.tick()
         self.assertEqual(cfg.load_config(self.path).token, 'signed')
         pairing.clear_code = real_clear
-        self.relay.sync_error = Unpaired('unpaired')
+        self.relay.sync_error = TokenRejected('repair')
+        self.relay.exchange_result = None
         self.clock.advance(5)
         loop.tick()
-        for _ in range(60):
+        for _ in range(10):
             self.clock.advance(30)
             loop.tick()
-        self.assertEqual(self.relay.exchanges, ['B6MQDN77'])
-        self.assertFalse(os.path.exists(self.code_path))
+        self.assertEqual(set(self.relay.exchanges), {'B6MQDN77', 'NEWC0DE1'})
+        self.assertEqual(self.relay.exchanges.count('B6MQDN77'), 1)
 
     def test_printer_text_trims_and_cuts_a_longer_name_to_64_characters(self):
         self.assertEqual(pairing.MAX_PRINTER_TEXT, 64)
@@ -378,17 +384,6 @@ class TestOffering(LoopCase):
         self.assertEqual(pairing.printer_text('abc' + 'N' * 200), ('abc' + 'N' * 200)[:64])
         self.assertIsNone(pairing.printer_text('   '))
 
-    def test_the_offer_carries_a_longer_name_and_model_cut_to_64_characters(self):
-        self.config.printer_name = 'Shop ' + 'H' * 100
-        self.config.printer_model = 'M' * 65
-        pairing.save_code(self.code_path, 'B6MQDN77')
-        self.relay.exchange_result = None
-        self.make().tick()
-        offer = self.relay.offers[-1]
-        self.assertEqual(offer['printer_name'], ('Shop ' + 'H' * 100)[:64])
-        self.assertEqual(len(offer['printer_name']), 64)
-        self.assertEqual(offer['printer_model'], 'M' * 64)
-
     def test_a_connector_as_built_with_no_connector_id_offers_its_code_without_one(self):
         self.config.connector_id = ''
         self.config.pairing_code = '7K3MQ9XW'
@@ -396,311 +391,6 @@ class TestOffering(LoopCase):
         self.make(pairing_code_path=None).tick()
         self.assertEqual(self.relay.exchanges, ['7K3MQ9XW'])
         self.assertNotIn('connector', self.relay.offers[-1])
-
-
-class TestUnpaired(LoopCase):
-    def paired(self):
-        self.config.token = 'signed'
-        self.relay.token = 'signed'
-        cfg.save_token('signed', self.path)
-        return self.make()
-
-    def test_an_unpaired_connector_says_so_and_what_to_run(self):
-        loop = self.paired()
-        self.relay.sync_error = Unpaired('unpaired')
-        loop.tick()
-        lines = self.lines('has been unpaired')
-        self.assertEqual(len(lines), 1)
-        self.assertIn('`uv run connector.py pair`', lines[0])
-        self.assertIn('PenguinSlicer', lines[0])
-        self.assertEqual(cfg.load_config(self.path).token, '')
-        self.assertIsNone(self.relay.token)
-
-    def test_an_unpaired_connector_sends_nothing_more_until_pair_is_run(self):
-        loop = self.paired()
-        self.relay.sync_error = Unpaired('unpaired')
-        loop.tick()
-        syncs = len(self.relay.syncs)
-        for _ in range(120):                          # an hour
-            self.clock.advance(30)
-            loop.tick()
-        self.assertEqual(len(self.relay.syncs), syncs)
-        self.assertEqual(self.relay.exchanges, [])
-        self.assertFalse(os.path.exists(self.code_path))
-        # pair is run again: its code is offered, and the token collected pairs it.
-        pairing.save_code(self.code_path, 'B6MQDN77')
-        self.clock.advance(30)
-        loop.tick()
-        self.assertEqual(self.relay.exchanges, ['B6MQDN77'])
-        loop.tick()
-        self.assertEqual(len(self.relay.syncs), syncs + 1)
-
-    def test_two_answers_of_unpaired_say_it_once_and_blank_the_token_once(self):
-        """The job thread's start gate and the main loop's sync can both be answered
-        Unpaired; the second changes nothing."""
-        loop = self.paired()
-        saves = []
-        loop.save_token = lambda token, path: saves.append(token)
-        loop._on_unpaired()
-        loop._on_unpaired()
-        self.assertEqual(len(self.lines('has been unpaired')), 1)
-        self.assertEqual(saves, [''])
-
-    def test_a_second_answer_while_the_first_blanks_the_token_says_nothing(self):
-        """The second caller arrives after the first has marked the connector unpaired but
-        before it has blanked the token: it still says nothing and writes nothing."""
-        loop = self.paired()
-        saves = []
-        loop.save_token = lambda token, path: saves.append(token)
-        relay = self.relay
-
-        class Interleaving(type(relay)):
-            entered = False
-
-            @property
-            def token(self):
-                return self.__dict__.get('_token')
-
-            @token.setter
-            def token(self, value):
-                if value is None and not Interleaving.entered:
-                    Interleaving.entered = True
-                    loop._on_unpaired()          # the other thread, at this moment
-                self.__dict__['_token'] = value
-
-        relay.__dict__['_token'] = relay.__dict__.pop('token', 'signed')
-        relay.__class__ = Interleaving
-        loop._on_unpaired()
-        self.assertTrue(Interleaving.entered)
-        self.assertEqual(len(self.lines('has been unpaired')), 1)
-        self.assertEqual(saves, [''])
-
-    def test_a_queued_acknowledgement_is_not_sent_once_unpaired(self):
-        loop = self.paired()
-        loop.pending_acks['j1234abcd'] = dict(ok=True, reason=None, code=None, detail=None,
-                                              due=self.clock() + 60, wait=5.0)
-        self.relay.sync_error = Unpaired('unpaired')
-        loop.tick()
-        self.clock.advance(120)
-        for _ in range(5):
-            loop.tick()
-        self.assertEqual(self.relay.acks, [])
-
-    def test_the_screen_says_unpaired_once_and_not_paired_only_ten_minutes_later(self):
-        loop = self.paired()
-        self.relay.sync_error = Unpaired('unpaired')
-        loop.tick()
-        for _ in range(19):                           # nine and a half minutes
-            self.clock.advance(30)
-            loop.tick()
-        self.assertEqual(len(self.lines('The printer connector has been unpaired in '
-                                        'PenguinSlicer')), 1)
-        self.assertEqual(self.lines('is not paired'), [])
-        self.clock.advance(30)
-        loop.tick()
-        self.assertEqual(len(self.lines('the printer connector is not paired and sends '
-                                        'nothing to PenguinSlicer')), 1)
-
-    def test_queued_acknowledgements_of_the_old_pairing_are_never_sent_after_pairing_again(self):
-        loop = self.paired()
-        loop.pending_acks['j1234abcd'] = dict(ok=True, reason=None, code=None, detail=None,
-                                              due=self.clock() + 60, wait=5.0)
-        self.relay.sync_error = Unpaired('unpaired')
-        loop.tick()
-        pairing.save_code(self.code_path, 'B6MQDN77')
-        self.clock.advance(120)
-        for _ in range(5):
-            loop.tick()
-            self.clock.advance(10)
-        self.assertEqual(self.relay.exchanges, ['B6MQDN77'])
-        self.assertTrue(self.relay.syncs)
-        self.assertEqual(self.relay.acks, [])
-
-    def test_an_unpairing_answered_to_an_acknowledgement_unpairs_and_queues_nothing(self):
-        loop = self.paired()
-        self.relay.ack_error = Unpaired('unpaired')
-        loop._ack('j1234abcd', True)
-        self.assertEqual(loop.pending_acks, {})
-        self.assertIsNone(self.relay.token)
-        self.assertEqual(cfg.load_config(self.path).token, '')
-        self.assertEqual(len(self.lines('has been unpaired')), 1)
-        syncs = len(self.relay.syncs)
-        for _ in range(10):
-            self.clock.advance(30)
-            loop.tick()
-        self.assertEqual(len(self.relay.syncs), syncs)
-        self.assertEqual(len(self.relay.acks), 1)
-
-    def test_an_unpairing_answered_at_the_start_gate_unpairs_and_starts_nothing(self):
-        loop = self.paired()
-        self.relay.gate_outcomes = [Unpaired('unpaired')]
-        self.relay.sync_job = dict(JOB)
-        loop.tick()
-        self.assertEqual(len(self.relay.gates), 1)
-        self.assertEqual(self.printer.starts, [])
-        # The file it uploaded is removed from the printer: the job ends there.
-        self.assertEqual(len(self.printer.uploads), 1)
-        self.assertEqual(self.printer.deleted, [self.printer.uploads[0][0]])
-        self.assertIsNone(self.relay.token)
-        self.assertEqual(cfg.load_config(self.path).token, '')
-        self.assertEqual(len(self.lines('has been unpaired')), 1)
-        self.assertEqual(self.relay.acks, [])
-        self.assertEqual(loop.pending_acks, {})
-        self.assertIsNone(loop.running_job_id)
-
-    def test_an_unpairing_answered_to_the_gate_asked_while_a_start_settles_ends_the_wait(self):
-        """Decision 20: the start gate asked while a start settles takes `403 unpaired` as
-        "the relay no longer holds this job": the wait ends, the token is blanked, the line
-        is written once, nothing is acknowledged and the file (which may be printing) stays
-        on the printer."""
-        loop = self.paired()
-        self.relay.gate_outcomes = ['start', Unpaired('unpaired')]
-        self.relay.sync_job = dict(JOB)
-        started_at = self.clock()
-        loop.tick()
-        self.assertEqual(len(self.printer.starts), 1)
-        self.assertEqual(len(self.relay.gates), 2)
-        self.assertLess(self.clock() - started_at, rl.START_SETTLE_SECONDS)
-        self.assertIsNone(self.relay.token)
-        self.assertEqual(cfg.load_config(self.path).token, '')
-        self.assertEqual(len(self.lines('has been unpaired')), 1)
-        self.assertEqual(len(self.lines('PenguinSlicer no longer holds this job; no longer '
-                                        'waiting')), 1)
-        self.assertEqual(self.relay.acks, [])
-        self.assertEqual(self.printer.deleted, [])
-        self.assertIsNone(loop.running_job_id)
-
-    def test_an_unpairing_drops_the_queued_acknowledgements_at_once(self):
-        """`_on_unpaired` itself forgets every queued acknowledgement, not only the next
-        collection of a token."""
-        loop = self.paired()
-        loop.pending_acks['j1234abcd'] = dict(ok=True, reason=None, code=None, detail=None,
-                                              due=self.clock() + 60, wait=5.0)
-        self.relay.sync_error = Unpaired('unpaired')
-        loop.tick()
-        self.assertEqual(loop.pending_acks, {})
-
-    def test_queued_acknowledgements_are_never_sent_after_a_repair_and_pairing_again(self):
-        """Decision 21: after `401 repair` the connector shows a new code; once that code's
-        token is collected, no acknowledgement queued under the old pairing is sent."""
-        loop = self.paired()
-        loop.pending_acks['j1234abcd'] = dict(ok=True, reason=None, code=None, detail=None,
-                                              due=self.clock() + 60, wait=5.0)
-        self.relay.sync_error = TokenRejected('repair')
-        loop.tick()
-        self.assertEqual(pairing.load_code(self.code_path), 'NEWC0DE1')
-        self.relay.sync_error = None
-        self.relay.exchange_result = 'signed'
-        self.clock.advance(120)
-        for _ in range(5):
-            loop.tick()
-            self.clock.advance(10)
-        self.assertEqual(self.relay.exchanges, ['NEWC0DE1'])
-        self.assertTrue(self.relay.syncs)
-        self.assertEqual(self.relay.acks, [])
-
-
-class TestUnpairedAgain(LoopCase):
-    """A connector unpaired, paired again with a code `pair` wrote, then unpaired a second
-    time: the second unpairing does all that the first did."""
-
-    def paired(self, **overrides):
-        self.config.token = 'signed'
-        self.relay.token = 'signed'
-        cfg.save_token('signed', self.path)
-        return self.make(**overrides)
-
-    def unpair(self, loop):
-        self.relay.sync_error = Unpaired('unpaired')
-        self.clock.advance(rl.SYNC_INTERVAL)
-        loop.tick()
-
-    def an_hour_of_ticks(self, loop):
-        for _ in range(120):
-            self.clock.advance(30)
-            loop.tick()
-
-    def test_a_second_unpairing_after_pairing_again_blanks_the_token_and_says_so_again(self):
-        loop = self.paired()
-        self.unpair(loop)
-        self.assertEqual(self.saved_tokens, [''])
-        pairing.save_code(self.code_path, 'B6MQDN77')
-        self.clock.advance(30)
-        loop.tick()                                   # the code is taken up, its token collected
-        self.assertEqual(self.relay.exchanges, ['B6MQDN77'])
-        self.assertEqual(self.relay.token, 'signed')
-        self.assertEqual(cfg.load_config(self.path).token, 'signed')
-
-        self.unpair(loop)
-        self.assertIsNone(self.relay.token)
-        self.assertEqual(cfg.load_config(self.path).token, '')
-        self.assertEqual(self.saved_tokens, ['', 'signed', ''])
-        self.assertEqual(len(self.lines('has been unpaired')), 2)
-        syncs = len(self.relay.syncs)
-        self.an_hour_of_ticks(loop)
-        self.assertEqual(len(self.relay.syncs), syncs)
-        self.assertEqual(self.relay.exchanges, ['B6MQDN77'])
-
-        # ... and a third code from `pair` pairs it once more, with no restart of `run`.
-        pairing.save_code(self.code_path, 'CCCC4444')
-        self.clock.advance(30)
-        loop.tick()
-        self.assertEqual(self.relay.exchanges, ['B6MQDN77', 'CCCC4444'])
-        self.assertEqual(cfg.load_config(self.path).token, 'signed')
-
-    def test_a_second_unpairing_with_the_code_in_memory_only_blanks_the_token_again(self):
-        """No code file: only the collection of the token marks the connector paired again."""
-        loop = self.paired(pairing_code_path=None)
-        self.unpair(loop)
-        loop.config.pairing_code = 'B6MQDN77'
-        self.clock.advance(30)
-        loop.tick()
-        self.assertEqual(self.relay.exchanges, ['B6MQDN77'])
-        self.assertEqual(self.relay.token, 'signed')
-        self.unpair(loop)
-        self.assertIsNone(self.relay.token)
-        self.assertEqual(self.saved_tokens, ['', 'signed', ''])
-        self.assertEqual(len(self.lines('has been unpaired')), 2)
-        syncs = len(self.relay.syncs)
-        self.an_hour_of_ticks(loop)
-        self.assertEqual(len(self.relay.syncs), syncs)
-
-    def test_a_late_unpaired_answer_does_not_forget_a_code_pair_wrote_since(self):
-        """Taking up a code from `pair` does not mark the connector paired: until its token is
-        collected, a `403 unpaired` still on its way (to a request made with the old token)
-        belongs to the old pairing. It neither forgets the new code nor says it again."""
-        loop = self.paired()
-        self.unpair(loop)
-        self.relay.exchange_result = None
-        pairing.save_code(self.code_path, 'B6MQDN77')
-        self.clock.advance(30)
-        loop.tick()
-        self.assertEqual(self.relay.exchanges, ['B6MQDN77'])
-        shown = len(self.lines('pairing code: B6MQ-DN77'))
-        loop._on_unpaired()                           # the old request's answer, late
-        self.assertEqual(len(self.lines('has been unpaired')), 1)
-        self.assertEqual(loop.config.pairing_code, 'B6MQDN77')
-        self.relay.exchange_result = 'signed'
-        self.clock.advance(30)
-        loop.tick()
-        self.assertEqual(self.relay.exchanges, ['B6MQDN77', 'B6MQDN77'])
-        self.assertEqual(len(self.lines('pairing code: B6MQ-DN77')), shown)
-        self.assertEqual(cfg.load_config(self.path).token, 'signed')
-
-
-class TestTokenRejected(LoopCase):
-    def test_a_token_the_relay_no_longer_accepts_shows_a_new_code_at_once(self):
-        self.config.token = 'signed'
-        self.relay.token = 'signed'
-        loop = self.make()
-        self.relay.sync_error = TokenRejected('repair')
-        self.relay.exchange_result = None
-        loop.tick()
-        self.assertEqual(pairing.load_code(self.code_path), 'NEWC0DE1')
-        self.assertIn('NEWC-0DE1', self.text())
-        self.assertIn('Unpair the printer in PenguinSlicer', self.text())
-        loop.tick()
-        self.assertEqual(self.relay.exchanges, ['NEWC0DE1'])
 
 
 if __name__ == '__main__':

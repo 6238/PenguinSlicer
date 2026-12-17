@@ -1,4 +1,4 @@
-.PHONY: install check-node sync install-browser test test-page test-tools test-browser build look look-parts look-parts-step \
+.PHONY: install check-node sync install-browser test test-page test-tools test-browser build look look-parts look-parts-step look-configuration \
 	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-send-step look-final-fixes look-panel-feedback look-panel-2 look-invalidation look-final-slice look-wizard-r1 look-wizard-r2 look-wizard-r3 look-layout-selection measure-preview \
 	offered-faces trials trials-preview trials-geometry trials-parts trials-serve measure-progress-hosted
 
@@ -124,6 +124,14 @@ look-result-send: build
 # header's height in each, into docs/orchestration/printer/look/wizard-p1-fake-following-icon/.
 look-printer: build
 	$(PY) $(CURDIR)/tests_browser/look_printer.py
+
+# Pictures of each configuration screen at 320 and 640 px beside the mockup "before other Onshape
+# groups"'s own (docs/mockups/before-other-groups/screens/), with index.html, into
+# docs/orchestration/before-other-teams/look/configuration/. Each unit lists its screens in a file of
+# its own, tests_browser/look_configuration_<unit>.py. For a person to compare; it passes or fails
+# nothing.
+look-configuration: build
+	$(PY) $(CURDIR)/tests_browser/look_configuration.py
 
 # Pictures of the Send step with a printer, and of pairing and unpairing in the printer details,
 # beside the mockup's, at 320, 480, 520 and 680 px, into

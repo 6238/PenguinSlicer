@@ -78,10 +78,10 @@ def test_a_change_is_held_and_given_at_the_next_sync(bench):
     assert held == {'id': held['id'], 'state': 'sending', 'results': {'access_code': None},
                     'by': {'name': 'Alex Chen', 'you': True},
                     'asked_at': '2026-12-06T22:10:00Z', 'other_serial_end': None}
-    given = sync(bench)['connection_change']
-    assert given == {'id': held['id'], 'printer': SERIAL, 'values': {'access_code': code}}
-    assert set(given) == set(fixture('sync-answer-connection-change.json')['connection_change'])
-    assert sync(bench)['connection_change'] == given            # until a sync names it
+    [given] = sync(bench)['connection_changes']
+    assert given == {'id': held['id'], 'printer': bench.printer_id, 'add': False,
+                     'values': {'access_code': code}}
+    assert sync(bench)['connection_changes'] == [given]         # until a sync names it
     assert shown(bench, SAM)['by'] == {'name': 'Alex Chen', 'you': False}
 
 
@@ -151,6 +151,7 @@ def test_each_refusal():
 
 
 def test_the_users_limit_of_changes_refuses_with_429(bench):
+    bench.clock.advance(60)                    # the bench's pairing counted toward it
     for _ in range(10):
         assert change(bench, {'address': '192.168.1.57'}).status == 202
     answer = change(bench, {'address': '192.168.1.57'})
@@ -198,7 +199,7 @@ def test_each_state_of_a_change(bench, state):
     assert (held['id'], held['state']) == (change_id, state)
     # The values are in memory only while the change waits to be collected.
     # (Read as a bool, so that a failure prints no value.)
-    forgotten = bench.relay._changes[GROUP].values is None
+    forgotten = bench.relay._changes[(GROUP, bench.printer_id)].values is None
     assert forgotten is (state != 'sending')
     [last] = [line for line in lines(bench) if line.get('change_id') == change_id][-1:]
     assert last['state'] == state
@@ -211,7 +212,7 @@ def test_each_state_of_a_change(bench, state):
 def test_the_values_are_forgotten_once_collected_or_ended(bench):
     code = made_up_code()
     change_id = change(bench, {'access_code': code}).body['printer']['connection_change']['id']
-    held = bench.relay._changes[GROUP]
+    held = bench.relay._changes[(GROUP, bench.printer_id)]
     assert held.values == {'access_code': code}
     sync(bench)
     sync(bench, report=report(change_id, access_code=None))
@@ -295,10 +296,10 @@ def test_the_tick_ends_a_change_not_collected_with_its_line(bench):
     assert lines(bench)[-1]['state'] == 'not_collected'
 
 
-def test_unpairing_forgets_the_change(bench):
+def test_removing_the_printer_forgets_the_change(bench):
     change(bench, {'access_code': made_up_code()})
-    assert bench.relay.unpair(ALEX).status == 200
-    assert GROUP not in bench.relay._changes
+    assert bench.relay.remove_printer(ALEX, bench.printer_id).body == {'removed': True}
+    assert (GROUP, bench.printer_id) not in bench.relay._changes
 
 
 def test_a_result_for_a_change_not_held_is_one_line_and_dropped(bench):
@@ -306,8 +307,8 @@ def test_a_result_for_a_change_not_held_is_one_line_and_dropped(bench):
         answer = sync(bench, report=report('c' + '0' * 16, access_code='pending'))
         assert 'connection_change' not in answer
     [line] = lines(bench, 'connection_change_result_dropped')
-    assert line == {'group': GROUP, 'connector': CONNECTOR, 'change_id': 'c' + '0' * 16,
-                    'results': {'access_code': 'pending'}}
+    assert line == {'group': GROUP, 'connector': CONNECTOR, 'printer': bench.printer_id,
+                    'change_id': 'c' + '0' * 16, 'results': {'access_code': 'pending'}}
     sync(bench, report=report('c' + '0' * 16, access_code='applied'))
     assert len(lines(bench, 'connection_change_result_dropped')) == 2
     # A report naming none, or of another form, writes nothing.
@@ -318,16 +319,16 @@ def test_a_result_for_a_change_not_held_is_one_line_and_dropped(bench):
 
 def test_a_sync_never_held_while_a_change_waits(bench):
     change(bench, {'address': '192.168.1.57'})
-    body = dict(unreachable('no_answer'), hold=True)
+    body = bench.body(dict(unreachable('no_answer'), hold=True))
     answer = bench.client.post('/printer/connector/sync', json=body, headers=bench.headers())
-    assert answer.get_json()['connection_change']['values'] == {'address': '192.168.1.57'}
+    assert answer.get_json()['connection_changes'][0]['values'] == {'address': '192.168.1.57'}
 
 
 def test_a_held_sync_is_answered_for_a_change(bench):
     done = threading.Event()
     got = {}
     client = bench.relay.connector_app.test_client()
-    body = dict(connected(), hold=True)
+    body = bench.body(dict(connected(), hold=True))
     headers = bench.headers()
 
     def run():
@@ -343,7 +344,7 @@ def test_a_held_sync_is_answered_for_a_change(bench):
     change(bench, {'access_code': code})
     assert done.wait(CEILING_S), 'the held sync was never answered'
     thread.join(CEILING_S)
-    assert got['answer'].get_json()['connection_change']['values'] == {'access_code': code}
+    assert got['answer'].get_json()['connection_changes'][0]['values'] == {'access_code': code}
 
 
 # -- across a deploy, and two users ------------------------------------------------------------
@@ -428,6 +429,7 @@ def test_no_count_of_rejections(bench):
     """Twenty rejected changes in a row, ten a minute, each held and given; the eleventh in a
     minute refused only by the limit every change has. Each try is in the log with who, when,
     the printer and the result."""
+    bench.clock.advance(60)                    # the bench's pairing counted toward the limit
     for minute in range(2):
         for _ in range(10):
             code = made_up_code()
@@ -447,7 +449,8 @@ def test_no_count_of_rejections(bench):
         assert (line['group'], line['connector'], line['user_key']) == \
             (GROUP, CONNECTOR, ALEX.user_key)
     expected = fixture('log-line-connection-change.json')['fields']
-    assert set(done[0]) == set(expected)
+    assert set(done[0]) == set(expected) | {'printer'}
+    assert done[0]['printer'] == bench.printer_id
 
 
 # -- no access code anywhere ---------------------------------------------------------------------

@@ -192,20 +192,21 @@ def test_the_opening_asks_me_and_the_table_without_a_group_and_the_configuration
 def test_the_header_names_the_onshape_groups_configuration(page, front_server):
     # always the Onshape group's name, never "PenguinSlicer default"
     a = open_tab(page, front_server)
-    assert a.page.locator("#config-status").inner_text() == "Config: 6238 (Popcorn Penguins)↻"
+    # one line on the screen; the browser's innerText puts each flex item of the line on its own
+    assert a.page.locator("#config-status").inner_text().replace("\n", "") == "Config: 6238 (Popcorn Penguins)"
     front_server.configuration_new = new_answer(HAND, "6238 (Popcorn Penguins), renamed", "r-1")
     a.reload()
     assert a.page.locator("#config-name").inner_text() == "6238 (Popcorn Penguins), renamed"
 
 
-def test_the_reload_glyph_reads_the_configuration_again_and_says_which_choice_went(page, front_server):
+def test_a_read_of_the_configuration_says_which_choice_went(page, front_server):
     front_server.configuration_new = new_answer(HAND, revision="r-1")
     a = open_tab(page, front_server)
     a.set({"step": "settings"})
     assert a.page.locator("#wiz-summary .sum-text").inner_text() == "Black PETG · Structural"
     front_server.configuration_new = None                      # the built-in default from now on: no Black PETG
     asked = len([p for p in front_server.requests if p.split("?")[0] == "/api/configuration"])
-    a.page.click("#config-refresh")
+    a.run("wizard.panel.reloadConfiguration();")
     a.page.wait_for_selector("#notices .notice.warn")
     assert len([p for p in front_server.requests if p.split("?")[0] == "/api/configuration"]) == asked + 1
     assert a.page.locator("#notices .n-what").inner_text() == "Black PETG is no longer in the configuration."

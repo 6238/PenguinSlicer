@@ -96,10 +96,10 @@ def new_bench(now=INCIDENT, **kwargs):
 
 
 def paired(bench, *, name=None, model='H2S', snapshot=None):
-    """The group paired, its token collected, and the connector synced connected."""
-    assert bench.offer(name=name, model=model).status_code == 404
-    assert bench.relay.pair(ALEX, 'b6mq dn77').status == 201
-    assert bench.offer(name=name, model=model).status_code == 200
+    """The printer connector paired, its token collected, its printer added (named `name`,
+    "Shop H2S" by default) and the connector synced connected."""
+    bench.connector_paired(ALEX)
+    bench.printer_added(ALEX, name=name or 'Shop H2S', model=f'Bambu Lab {model}')
     assert bench.sync(snapshot if snapshot is not None else connected()).status_code == 200
     return bench
 
@@ -164,9 +164,10 @@ def test_an_outage_is_kept_only_in_the_contracts_forms():
         'last_try_took_s': None, 'last_reason': None, 'rejected_age_s': 3,
         'ports': {'status_port': 'not_read', 'file_port': 'open'}, 'ping': 'answered',
         'ping_ms': 3, 'device': None,
-        'computer': {'address_now': 'public', 'address_then': '192.168.1.23',
+        # No address and no character of another serial number is kept (several printers).
+        'computer': {'address_now': None, 'address_then': None,
                      'same_network': None, 'same_router': False},
-        'other_serial_end': '9C31', 'search': {'age_s': 1, 'addresses': 254, 'found': None}}
+        'other_serial_end': None, 'search': {'age_s': 1, 'addresses': 254, 'found': None}}
     assert og.read_outage('no_answer') is None
     assert og.read_outage({'ping': 'silent', 'ping_ms': 4})['ping_ms'] is None
 
@@ -177,20 +178,23 @@ def test_the_snapshot_keeps_the_new_keys_and_nothing_else_of_them(bench):
     body['outage']['access_code'] = 'planted'
     body['followed'] = {'from': '192.168.1.40', 'to': '203.0.113.9', 'age_s': 5, 'x': 1}
     bench.sync(body)
-    snapshot, _at = bench.relay.engine.printer_status((GROUP, CONNECTOR))
+    snapshot, _at = bench.relay.engine.printer_status((GROUP, bench.printer_id))
     assert snapshot['boot'] == BOOT and snapshot['os'] == 'Windows'
-    assert snapshot['printer'] == {'model': 'H2S', 'name': None, 'serial': SERIAL,
-                                   'address': '192.168.1.40', 'found_by': None,
-                                   'found_age_s': None}
+    # No serial and no address travels in a sync of several printers, and none is kept.
+    assert snapshot['printer'] == {'model': 'H2S', 'name': None, 'serial': None,
+                                   'address': None, 'found_by': None, 'found_age_s': None}
     assert 'access_code' not in snapshot['outage'] and 'other' not in snapshot
-    assert snapshot['followed'] == {'from': '192.168.1.40', 'to': 'public', 'age_s': 5}
+    assert snapshot['followed'] == {'from': None, 'to': None, 'age_s': 5}
 
 
-def test_a_connector_of_befores_snapshot_keeps_no_new_key():
-    bench = paired(new_bench(), snapshot=of_before('idle'))
-    snapshot, _at = bench.relay.engine.printer_status((GROUP, CONNECTOR))
-    assert not {'boot', 'os', 'outage', 'followed'} & set(snapshot)
-    assert snapshot['printer'] == {'model': 'H2S', 'name': None, 'serial': SERIAL}
+def test_a_connector_without_several_printers_keeps_no_snapshot():
+    bench = paired(new_bench())
+    bench.agent = dict(bench.agent, **{'X-PenguinSlicer-Abilities': 'fault_codes'})
+    before, _at = bench.relay.engine.printer_status((GROUP, bench.printer_id))
+    assert bench.sync(of_before('unreachable')).status_code == 200
+    after, _at = bench.relay.engine.printer_status((GROUP, bench.printer_id))
+    assert after == before
+    assert printer(bench)['outage']['case'] == 'connector_needs_restart'
 
 
 # -- the printer object ------------------------------------------------------------------------
@@ -201,8 +205,8 @@ def test_the_printer_objects_new_fields_of_a_connected_printer(bench):
     record = bench.paired_record()
     assert shown['id'] == og.printer_id(GROUP, CONNECTOR, record['paired_at'])
     assert shown['id'].startswith('p') and len(shown['id']) == 17
-    assert shown['serial_end'] == '4F2A'
-    assert shown['address'] == '192.168.1.40'
+    assert shown['serial_end'] == bench.printer_record()['serial_end']
+    assert shown['address'] is None               # shown only on the printer's own screen
     assert shown['address_source'] == {'found_by': 'typed', 'age_s': None, 'by': None}
     assert shown['connector_os'] == 'Windows'
     assert shown['paired'] == {'by': {'name': 'Alex Chen', 'you': False},
@@ -219,15 +223,11 @@ def test_with_no_printer_every_new_field_is_null():
         assert key in shown and shown[key] is None, key
 
 
-def test_the_printers_id_is_the_records_and_a_new_pairing_gives_a_new_one(bench):
+def test_the_printers_id_is_the_records(bench):
     first = printer(bench)['id']
+    assert first == bench.printer_id
     again = bench.restarted()
     assert printer(again)['id'] == first                 # another relay, the same id
-    assert bench.relay.unpair(ALEX).status == 200
-    bench.clock.advance(5)
-    assert bench.offer(code='ZZZZ1111').status_code == 404
-    assert bench.relay.pair(ALEX, 'ZZZZ1111').status == 201
-    assert printer(bench)['id'] not in (None, first)
 
 
 def test_every_age_moves_on_to_the_moment_of_the_answer(bench):
@@ -242,7 +242,7 @@ def test_every_age_moves_on_to_the_moment_of_the_answer(bench):
             shown['outage']['rejected_age_s'], shown['outage']['search']['age_s']) == \
         (40, 33, 70, 50)
     assert shown['address_source'] == {'found_by': 'searched', 'age_s': 37, 'by': None}
-    assert shown['followed'] == {'from': '192.168.1.40', 'to': '192.168.1.57', 'age_s': 37}
+    assert shown['followed'] == {'from': None, 'to': None, 'age_s': 37}
 
 
 def test_a_followed_printers_notice_lasts_24_hours(bench):
@@ -304,35 +304,27 @@ def test_no_printer_case_line_when_the_connector_goes_offline_with_no_outage(ben
 
 # -- the paired-printer record ------------------------------------------------------------------
 
-def test_the_record_keeps_the_serial_number_the_model_the_name_and_the_system():
-    bench = paired(new_bench(), name=None, model=None)
-    record = bench.paired_record()
-    assert record['printer_serial'] == SERIAL and record['connector_os'] == 'Windows'
-    assert record['printer_model'] == 'H2S' and record['printer_name'] == 'Bambu Lab H2S'
+def test_the_records_keep_the_model_and_the_system_and_no_serial_or_address():
+    bench = paired(new_bench())
+    record = bench.printer_record()
+    assert record['model'] == 'Bambu Lab H2S' and record['name'] == 'Shop H2S'
+    assert bench.connector_record()['connector_os'] == 'Windows'
     writes = len(bench.store.writes)
     bench.sync(connected())                        # nothing differs: nothing written
     assert len(bench.store.writes) == writes
     body = connected()
-    body['printer'] = printer_part(name='Shop H2S')
-    bench.sync(body)                               # an announcement heard during the run
-    assert bench.paired_record()['printer_name'] == 'Shop H2S'
-    body['printer'] = printer_part(name=None, model='H2D')
-    bench.sync(body)                               # an announced name stays
-    assert bench.paired_record()['printer_name'] == 'Shop H2S'
-    assert bench.paired_record()['printer_model'] == 'H2D'
+    body['printer'] = printer_part(name='Other name', model='H2D')
+    bench.sync(body)                               # the group's name stays; the model moves
+    assert bench.printer_record()['name'] == 'Shop H2S'
+    assert bench.printer_record()['model'] == 'Bambu Lab H2D'
+    text = json.dumps([bench.printer_record(), bench.connector_record()])
+    assert SERIAL not in text and '192.168.1.40' not in text
 
 
 def test_the_name_stays_after_a_restart():
-    bench = paired(new_bench(), name=None, model=None,
-                   snapshot=connected(printer=printer_part(model=None, serial=H2S_SERIAL)))
-    assert bench.paired_record()['printer_name'] == 'Bambu Lab printer'
-    assert printer(bench)['name'] == 'Bambu Lab H2S'          # the table, from the serial
+    bench = paired(new_bench())
     again = bench.restarted()
-    assert printer(again)['name'] == 'Bambu Lab H2S'          # before any sync
-    body = connected(printer=printer_part(model='H2S', name='Shop H2S'))
-    again.sync(body)
-    third = again.restarted()
-    assert printer(third)['name'] == 'Shop H2S'
+    assert printer(again)['name'] == 'Shop H2S'                # before any sync
 
 
 def test_the_time_of_loss_survives_a_restart_of_the_relay(bench):
@@ -377,30 +369,15 @@ def test_the_time_of_loss_is_never_before_the_pairing():
     assert rec.seconds_of(bench.paired_record()['printer_lost_at']) == rec.seconds_of(paired_at)
 
 
-@pytest.mark.parametrize('kind', ['outage', 'outage without a last message',
-                                  'before, the same run', 'before, another run',
-                                  'before, never connected'])
-def test_the_time_of_loss_for_each_kind_of_connector(kind):
-    if kind.startswith('before'):
-        bench = paired(new_bench(), snapshot=of_before('idle'))
-        bench.agent = dict(bench.agent, **{'X-PenguinSlicer-Abilities': 'fault_codes'})
-        telemetry(bench, BOOT)
-        if kind != 'before, never connected':
-            assert bench.sync(of_before('idle')).status_code == 200
-        if kind == 'before, another run':
-            telemetry(bench, OTHER_BOOT)
-        bench.clock.advance(60)
-        bench.sync(of_before('unreachable', report_age_s=30))
-    else:
-        bench = paired(new_bench())
-        bench.clock.advance(60)
-        age = None if kind == 'outage without a last message' else 16
-        bench.sync(unreachable(last_message_age_s=age,
-                               last_message_from=None if age is None else 'run'))
+@pytest.mark.parametrize('kind', ['outage', 'outage without a last message'])
+def test_the_time_of_loss_for_each_kind_of_outage(kind):
+    bench = paired(new_bench())
+    bench.clock.advance(60)
+    age = None if kind == 'outage without a last message' else 16
+    bench.sync(unreachable(last_message_age_s=age,
+                           last_message_from=None if age is None else 'run'))
     now = bench.clock.now()
-    expected = {'outage': (now - 16, False), 'outage without a last message': (now, True),
-                'before, the same run': (now - 30, False), 'before, another run': (now, True),
-                'before, never connected': (now, True)}[kind]
+    expected = {'outage': (now - 16, False), 'outage without a last message': (now, True)}[kind]
     shown = printer(bench)['outage']
     assert (shown['lost_at'], shown['lost_at_least']) == (rec.stamp(expected[0]), expected[1])
     record = bench.paired_record()
@@ -435,38 +412,35 @@ def test_a_record_write_refused_is_a_line_and_the_next_sync_writes_it(bench):
     assert len(bench.log.events('printer_outage')) == 1
 
 
-def test_the_record_with_the_new_fields_is_read_by_a_relay_of_before(bench):
-    """Each new field is left out while unset and `format` stays 1, so the record of an
-    outage is read as the record of before was."""
+def test_the_printer_record_keeps_the_time_of_loss(bench):
     bench.sync(unreachable())
-    record = bench.paired_record()
+    record = bench.printer_record()
     assert record['format'] == 1
-    for key in ('group', 'connector', 'printer_name', 'paired_by', 'paired_at',
-                'token_collected_at'):
-        assert key in record
-    assert {'printer_serial', 'connector_os', 'printer_lost_at'} <= set(record)
-    assert 'printer_lost_at_least' not in record and 'address_entered' not in record
+    assert record['printer_lost_at'] is not None and not record.get('printer_lost_at_least')
 
 
-def test_unpairing_removes_every_new_field_with_the_record(bench):
+def test_a_removed_printer_keeps_none_of_its_outage(bench):
     bench.sync(unreachable())
-    assert bench.relay.unpair(ALEX).status == 200
-    assert 'printer/paired/' + GROUP + '.json' not in bench.store.records
+    assert bench.relay.remove_printer(ALEX, bench.printer_id).body == {'removed': True}
+    bench.sync(connected())                         # it no longer lists it: settled
+    bench.printer_id = None
+    bench.sync(connected())
+    ended = bench.store.json(f'printer/printers/{GROUP}/'
+                             f'{og.printer_id(GROUP, CONNECTOR, bench.connector_record()["paired_at"])}.json')
+    assert ended['state'] == 'ended' and 'printer_lost_at' not in ended
 
 
-# -- old and new together ------------------------------------------------------------------------
+# -- an outage with no case named -----------------------------------------------------------------
 
-def test_a_connector_of_before():
-    """`unreachable` without an `outage` is `not_known`, with the time of loss by the rule
-    for a connector of before, and its printer object has no address."""
-    bench = paired(new_bench(), snapshot=of_before('idle'))
-    bench.agent = dict(bench.agent, **{'X-PenguinSlicer-Abilities': 'fault_codes'})
+def test_an_unreachable_snapshot_with_no_outage_is_not_known():
+    """`unreachable` without an `outage` is `not_known`, with the time of loss at least
+    now."""
+    bench = paired(new_bench())
     bench.sync(of_before('unreachable'))
     shown = printer(bench)
     assert shown['state'] == 'unreachable'
     assert shown['outage'] == og.unreachable_object(None, 0, rec.stamp(bench.clock.now()), True)
-    assert (shown['address'], shown['address_source'], shown['connector_os']) == (None,) * 3
-    assert shown['serial_end'] == '4F2A'
+    assert shown['address'] is None
     [line] = bench.log.events('printer_outage')
     assert (line['case'], line.get('last_message_from')) == ('not_known', None)
 
@@ -475,10 +449,19 @@ def test_a_connector_of_before():
 
 def compared(shown):
     """The fields of the printer object the incident's examples fix and a bench can give:
-    not its id, who paired and when, its last print or the connector's code."""
-    return {key: shown[key] for key in ('state', 'name', 'pairing', 'serial_end', 'address',
-                                        'address_source', 'connector_os', 'outage',
-                                        'followed', 'connection_change')}
+    not its id, who paired and when, its last print or the connector's code; and not the
+    address, the end of the serial number or another serial's end, which no sync of several
+    printers carries (`GET /api/printer` keeps their keys, null)."""
+    kept = copy.deepcopy({key: shown[key] for key in (
+        'state', 'name', 'pairing', 'address_source', 'connector_os', 'outage', 'followed',
+        'connection_change')})
+    if kept['outage'] is not None:
+        kept['outage']['other_serial_end'] = None
+        if kept['outage'].get('computer'):
+            kept['outage']['computer'].update(address_now=None, address_then=None)
+    if kept['followed'] is not None:
+        kept['followed'].update({'from': None, 'to': None})
+    return kept
 
 
 def test_the_incidents_snapshots():
@@ -486,7 +469,7 @@ def test_the_incidents_snapshots():
     `printer_outage` line, a `printer_case` line at each change of the case, and the printer
     objects of the design's worked examples 1 and 2."""
     bench = new_bench()
-    paired(bench, model='H2S')
+    paired(bench, name='Bambu Lab H2S', model='H2S')
     bench.clock.advance(5 * 60 + 22)                         # 14:15:22: the last status
     bench.sync(connected())
     sync_body = fixture('sync-body-unreachable.json')
@@ -537,7 +520,7 @@ def test_the_incidents_snapshots():
         ('no_answer', 'access_code_rejected'), ('access_code_rejected', 'no_answer')]
     # The line's form is the contract's example's.
     expected = fixture('log-line-printer-case.json')['fields']
-    assert set(cases[0]) == set(expected)
+    assert set(cases[0]) == set(expected) | {'printer'}
     assert {key: cases[0][key] for key in ('case', 'previous', 'tries', 'last_reason')} == \
         {'case': 'no_answer', 'previous': 'access_code_rejected', 'tries': 7,
          'last_reason': 'timeout'}

@@ -67,7 +67,7 @@ test('the fake host has every method the interface names, and plays the foot and
   assert.equal(host.line, 'Its line');
 });
 
-test('the area is a stub until 2W1 builds it: never open', () => {
+test('an area with no markup to draw in never opens', () => {
   const area = createConfigArea({});
   area.open('printers');
   assert.equal(area.isOpen(), false);

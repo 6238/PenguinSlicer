@@ -178,6 +178,45 @@ To restart the printer connector on such a computer, sign out of the computer an
 again, or restart the computer. Then run the check to see that it is running. Do not start a
 second one in a terminal window beside it.
 
+## Moving the printer connector to another computer
+
+The printer connector can move to another computer on the same network as its printers
+without adding any printer again. Its settings, in the `printer-connector` folder, hold its
+own identity and each printer's serial number, IP address and access code. You copy that
+folder to the new computer and pair the printer connector there again, and PenguinSlicer
+keeps every printer it served.
+
+At the old computer:
+
+1. Stop the printer connector: click in its terminal window and press Ctrl-C (the Control
+   key and C together). The window shows `The printer connector is stopping.`
+2. Copy `connector.py` and the `printer-connector` folder beside it to a USB stick, or to a
+   shared folder the new computer can open. Copy both, side by side.
+
+At the new computer:
+
+3. Install uv if it is not there yet, as step 1 of
+   [How to pair a printer, at the computer running the printer connector](https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md#at-the-computer-running-the-printer-connector)
+   says.
+4. Make a folder for the printer connector and copy `connector.py` and the
+   `printer-connector` folder into it, side by side, as they were on the old computer.
+5. Open a terminal window in that folder, as in steps 1 and 2 of
+   [Check that it is running](#check-that-it-is-running).
+6. Type `uv run connector.py pair` on Windows, or `./connector.py pair` on macOS and Linux,
+   and press Enter. It asks nothing. It shows a pairing code, and keeps the printers.
+7. Type the start command, `uv run connector.py run` on Windows or `./connector.py run` on
+   macOS and Linux, and press Enter. Leave the window open.
+8. In PenguinSlicer, open the Printers section, choose Add a printer connector, type the
+   pairing code the window shows, and give the printer connector the same name it had.
+
+When it worked, the window shows `The printer connector is paired with PenguinSlicer`, and
+the Printers section lists the printer connector with all its printers, as before.
+
+Then, at the old computer, delete the copy of `connector.py` and its `printer-connector`
+folder. That copy still holds the access codes of the printers. Once the printer connector
+is paired again on the new computer, PenguinSlicer no longer accepts the old copy, so it
+can do nothing, but the access codes should not stay where nobody uses them.
+
 ## If a command does not work
 
 - **The terminal says `uv` is not recognized or not found.** The printer connector runs
