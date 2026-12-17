@@ -356,6 +356,50 @@ class TestTelemetryNamesThePrinter(unittest.TestCase):
         assert tm.PrinterTelling(Telling(), None).lasting('printer', 'a', 'b') == 'printer'
 
 
+from test_connector_cli import RunTestCase  # noqa: E402  (after the fakes above)
+
+
+class TestRunGivesEachPrinterItsOwnLinkAndLooking(RunTestCase):
+    """`run` (__main__.py): one PrinterLink and one Looking for each printer held, each
+    looking registered with the one search, each link's notes for a believed model naming
+    its printer (unit 2N's `on_note`), and each printer's messages tagged with its id."""
+
+    def test_two_printers_two_links_two_lookings_one_search(self):
+        from penguin_delivery_connector import __main__ as main_mod
+        cfg.save_config(cfg.ConnectorConfig(
+            backend_url='https://example.test', token='signed',
+            connector_id='d3f8a61c09b27e450', pairing=dict(PAIRED),
+            printers=[printer_entry(P1, SERIAL1, '192.168.1.41', name='Shop H2S'),
+                      printer_entry(P2, SERIAL2, '192.168.1.42', name='Garage P1S'),
+                      printer_entry(P3, '01S00C000000003', '192.168.1.43', unknown=True)]),
+            path=self.path)
+        self.assertEqual(self.run_run(), 0)
+        loop = self.loops[-1]
+        self.assertEqual([run.id for run in loop.runs], [P1, P2])
+        links = [run.printer for run in loop.runs]
+        self.assertEqual([(link.ip, link.serial) for link in links],
+                         [('192.168.1.41', SERIAL1), ('192.168.1.42', SERIAL2)])
+        lookings = [run.looking for run in loop.runs]
+        self.assertIsNot(lookings[0], lookings[1])
+        self.assertIs(lookings[0].searcher, lookings[1].searcher)
+        self.assertEqual(lookings[0].searcher.lookings, lookings)
+        self.assertEqual([lk.printer_id() for lk in lookings], [P1, P2])
+        self.assertEqual(lookings[1].last_path,
+                         os.path.join(self.dir, f'last-connection-{P2}.json'))
+        self.assertEqual(loop.runs[1].start_record_path,
+                         os.path.join(self.dir, f'start-{P2}.json'))
+        self.assertTrue(callable(links[1].on_note))
+        store = loop.telemetry.printer_messages
+        links[1].kwargs['on_printer_message'](b'{"print": {}}', 1.0)
+        store.told(True)
+        links[1].kwargs['on_printer_message'](b'{"print": {}}', 2.0)
+        self.assertEqual([e.get('printer') for e in store.waiting(1 << 20)], [P2])
+        self.assertIn('for 2 printers', self.out.getvalue())
+        for link in links:
+            self.assertEqual(link.disconnects, 1)
+        self.assertIsInstance(loop.runs[0].looking, main_mod.looking.Looking)
+
+
 class TestTheAdditionsIntervals(unittest.TestCase):
     def test_the_serial_check_and_the_first_status_are_settings_the_help_does_not_show(self):
         import io
