@@ -6,10 +6,11 @@ import urllib.parse
 
 def phase_2_printer(message):
     """The browser's own line for the 404 front.no_such_request that a front server of phase 2
-    answers to the page's one ask for the printer's status (conftest.py's Wizard leaves it out
-    alike): the answer that hides the icon, not a problem of the page."""
+    answers to the page's one ask for the printer's status, and to its first ask for the printers
+    list (conftest.py's Wizard leaves them out alike): the answers that hide the icon, not a
+    problem of the page."""
     url = (message.location or {}).get("url", "")
-    return urllib.parse.urlsplit(url).path == "/api/printer"
+    return urllib.parse.urlsplit(url).path in ("/api/printer", "/api/printers")
 
 
 def open_page(page, front_server):
@@ -50,12 +51,13 @@ def test_the_page_asks_only_for_itself_its_assets_and_what_it_opens_with(page, f
     open_page(page, front_server)
     page.wait_for_selector('html[data-opened="true"]', state="attached")
     # from phase 5 the opened page asks for the printer's status, which a front server of phase 2
-    # answers 404 front.no_such_request, hiding the icon
+    # answers 404 front.no_such_request, hiding the icon; from several printers it asks for the
+    # printers list first, once, and on its 404 for the printer's status as built
     page.wait_for_selector("#pstat", state="hidden")
     assert front_server.requests[0] == "/"
     assert len(front_server.requests) > 1
     others = [path.split("?")[0] for path in front_server.requests[1:] if not path.startswith("/assets/") and path != "/favicon.ico"]
-    assert sorted(others) == ["/api/catalog/entries", "/api/configuration", "/api/me", "/api/printer", "/api/settings-table"]
+    assert sorted(others) == ["/api/catalog/entries", "/api/configuration", "/api/me", "/api/printer", "/api/printers", "/api/settings-table"]
 
 
 def test_an_opening_that_throws_is_sent_as_a_page_failed_report_and_marks_the_page_failed(page, front_server):
