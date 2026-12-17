@@ -35,12 +35,12 @@ one way to save it and one document with room for their data.
 
 ## Terms
 
-- A **printer type** is what PenguinSlicer slices for, a Bambu Lab model with one nozzle
-  ("Bambu Lab H2S, 0.6 mm High Flow nozzle",
-  [the catalog's terms](2026-12-15-wider-profile-catalog-design.md#terms)); a **nozzle** is a
-  size and a flow, standard or High Flow. A **printer** is a real machine
+- A **printer type** is a Bambu Lab model with one nozzle, what is sliced for
+  ([the catalog's terms](2026-12-15-wider-profile-catalog-design.md#terms)); a **nozzle** is a
+  size and a flow, standard or High Flow. A **printer** is a real machine, reached by a
+  **printer connector**, a program on a computer of its network
   ([several printers](2026-12-15-several-printers-design.md)); a **printer type for
-  download** is one an Onshape group added with no printer behind it.
+  download** has no printer behind it.
 - A **catalog filament** is one row of Orca's filament page ("Bambu PETG HF"); a
   **filament** is what the Filament menu lists ("Black PETG"), each on one catalog filament.
 - **Print settings** are Orca's named settings for one printer type ("0.30mm Standard @BBL
@@ -113,7 +113,7 @@ while a form has changes not saved.
 
 | Section | What it holds | Screens designed by |
 |---|---|---|
-| Printers | Printer connectors with their printers under them, the tasks to add each, then the printer types for download | [several printers](2026-12-15-several-printers-design.md#the-printers-screen-in-the-configuration-area), with the catalog's lines |
+| Printers | Printer connectors with their printers under them, the tasks to add each, then the printer types for download | [several printers](2026-12-15-several-printers-design.md#the-printers-section-in-the-configuration-area), with the catalog's lines |
 | A filament (one section each) | Its profiles, each opening its screen, the task Add a profile, then "This filament" | [A filament's section](#a-filaments-section); profiles by [Onshape group profiles](2026-12-15-group-profiles-design.md#a-profiles-screen-and-its-advanced-settings) |
 | Add a filament | The search of the catalog filaments | [the wider profile catalog](2026-12-15-wider-profile-catalog-design.md#in-the-configuration-area) |
 | History | The configuration's history | [The history](#the-history) |
@@ -167,11 +167,12 @@ One rule for every save of every design: a save is written only if the configura
 changed since the screen read it. Otherwise nothing is merged silently: the form keeps the
 user's entries and shows an amber message naming who saved and when. In the area:
 
-- Another item changed: "Alex Chen saved a change at 4:32 pm, after you opened this screen."
+- Something else changed: "Alex Chen saved a change at 4:32 pm, after you opened this screen."
   / "Save again to add your change to theirs, or Revert to see theirs." with **Save again**
   and **Revert**.
-- The same item changed: "Alex Chen changed Structural of PETG at 4:32 pm, after you opened
-  this screen." / "Save again to replace their change with yours, or Revert to see theirs."
+- The same filament or profile changed: "Alex Chen changed Structural of PETG at 4:32 pm,
+  after you opened this screen." / "Save again to replace their change with yours, or Revert
+  to see theirs."
 - It was removed: "Alex Chen removed Structural of PETG at 4:32 pm, after you opened this
   screen." / "Your change is not saved. The button at the top goes back." (on a section's own
   form, "Your change is not saved. Choose another section."), with no button.
@@ -290,8 +291,8 @@ the reason under **Details**; that save keeps the unusable file in the history.
   id, the time and the lines; for each save, the differences after it and the built-in
   default's version it was made on.
 - **A downloaded file** rests on the user's computer; of a file put back only its save is kept.
-- **Every user of the Onshape group sees both, and nobody else.** No second copy is on the
-  server; losing the state bucket stays the item "A second copy of the state".
+  **Every user of the Onshape group sees both, and nobody else.** No second copy is on the
+  server ("A second copy of the state" stays open in the plan).
 
 ## New entities and identifiers
 
@@ -306,10 +307,9 @@ the reason under **Details**; that save keeps the unusable file in the history.
 ## Limits
 
 At most 20 filaments and 20 profiles of one filament, as today, counted in the configuration
-a user sees (a filament PenguinSlicer adds may take an Onshape group past 20; it then adds
-none until it removes one); 10 printer types for download; 256 kB for the document and for a
-file put back; 100 history entries, at most about 27 MB for an Onshape group at every limit;
-20 saves a minute by one user.
+a user sees (one PenguinSlicer adds may take an Onshape group past 20); 10 printer types for
+download; 256 kB for the document and for a file put back; 100 history entries, at most about
+27 MB for an Onshape group at every limit; 20 saves a minute by one user.
 
 ## Older pages, restarts and deploys
 
@@ -362,8 +362,8 @@ look** of the configuration area and the new wizard screens, at 320, 480 and 640
 
 ## Risks and what is not known
 
-- **Save again on the same item replaces the other user's change;** the message says so.
-  Reading at every step move and menu opening is believed cheap (a few kilobytes).
+- **Save again on the same filament or profile replaces the other user's change;** the
+  message says so. Reading at each step move and menu opening is believed cheap.
 - **A history entry lost at a restart** before it is written, with no repeat from the page,
   leaves a save that cannot be put back. Accepted.
 - **A field an Onshape group changed** no longer follows the built-in default's later

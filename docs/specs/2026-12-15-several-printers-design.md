@@ -19,11 +19,11 @@ for download** has no printer behind it. **Supported** is defined in
 [other Bambu Lab models](2026-12-15-other-bambu-models-design.md#terms). The **printer
 choice** lists the supported printers and printer types for download; the **plate's target**
 is the one the parts are laid out and sliced for, and the **nozzle chosen** the nozzle they
-are sliced for. **Not connected** means its printer connector is offline or cannot reach it.
-A **last ending** is how a printer's last print ended; a **print stop** is a user stopping a
-print from the page. The **configuration area**, its **sections**, **items** and **tasks**,
-and the **configuration's history** are
-[the editing design's](2026-12-15-editing-a-groups-configuration-design.md#the-configuration-area).
+are sliced for; a profile's **quality** (Draft, Standard, Fine) is the profiles design's.
+**Not connected** means its printer connector is offline or cannot reach it. A **last
+ending** is how its last print ended; a **print stop**, a user stopping a print from the page.
+The **configuration area**, its **sections**, **items** and **tasks**, and the
+**configuration's history** are [the editing design's](2026-12-15-editing-a-groups-configuration-design.md#the-configuration-area).
 
 ## The problem
 
@@ -95,7 +95,7 @@ with **Download the sliced file**. Nothing in the steps links into the configura
 
 ### The printer choice at the Send step
 
-The card's first row is **Printer**, a menu of the printer choice (with one item, plain text),
+The card's first row is **Printer**, a menu of the printer choice (with one choice, plain text),
 the plate's target chosen; under it "Nozzle chosen: 0.6 mm High Flow" and "On Shop H2S now:
 0.4 mm standard", amber when they differ (or "not reported yet"). Each row names its fitted
 nozzle, or "Has a 0.4 mm standard nozzle, not the 0.6 mm High Flow chosen." The Send button
@@ -150,7 +150,7 @@ free, has the nozzle chosen fitted and holds the filament, one blue line says so
 is free and can print these parts as they are laid out." with **Choose Garage H2S**. **The
 nozzle chosen stays** across a change of printer, which does one of four things:
 
-| The other item | What happens |
+| The other choice | What happens |
 |---|---|
 | Same printer type (same model, nozzle chosen) | The same sliced file is sent. Nothing is sliced again. |
 | Another model that has no such nozzle | "A Bambu Lab A1 has no High Flow nozzle. Choose a nozzle for Alex's A1 on the Settings step." with **Change settings** |
@@ -173,7 +173,7 @@ sliced plate is kept until 4:15 pm. You can download the file now.", with Downlo
 ### The order of the Send step's lines
 
 In this order: the nozzle's line and a refusal with Send off (a storage card missing or not
-writable, sliced for another model); the chosen item's line; the change line; the blue line;
+writable, sliced for another model); the chosen printer's line; the change line; the blue line;
 the amber warning that a printer "may not take commands from PenguinSlicer"; the plate-clear
 line, only while Send is on, with the nozzle's grey line under it. The plate-clear line keeps
 its built words, which name the printer's own plate, and names the printer connector when
@@ -199,7 +199,7 @@ printer details** list every supported printer with its dot, word, one line ("Al
 10 min left") and badge; a row opens its details as built, headed "Bambu Lab H2S with a 0.6 mm
 High Flow nozzle · Printer connector: Shop · Serial number ending 7Q2X".
 
-### The printers' screen, in the configuration area
+### The Printers section, in the configuration area
 
 The section **Printers** lists each printer connector as a row ("Shop", "Printer connector ·
 Online") with its printers under it ("Shop H2S", "Bambu Lab H2S · Free · 3 nozzles") and "Add a

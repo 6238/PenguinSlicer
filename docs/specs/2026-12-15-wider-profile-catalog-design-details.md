@@ -289,7 +289,7 @@ reads it at start, does not start when it fails these rules, and marks each cata
   sentences being the authority; `<flow>` is "High Flow" or "standard", always written (one
   on-screen form for a printer type, "<model>, <d> mm <flow> nozzle"): "Not for this
   printer"; "<alias> cannot be printed on a <model>."; "None of this Onshape group's filaments
-  fits <printer name>. Add one under Filaments in the configuration."; the count line's three
+  fits <printer name>. Add one with Add a filament in the configuration."; the count line's three
   forms "<n> filaments fit your printers.", "<n> filaments fit a <model>.", "<n> filaments."
   with "<n> shown."; "In use as <filament>"; "Not for <printer names>."; "Not for a <model>.";
   "Not for your printers."; "No filament matches. Change the search or the menus.";

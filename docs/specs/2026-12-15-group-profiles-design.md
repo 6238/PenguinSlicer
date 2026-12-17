@@ -40,7 +40,8 @@ height, speeds, walls), "0.30mm Standard @BBL H2S 0.6 nozzle", the same for both
 - The **built-in default** is the configuration PenguinSlicer ships; an Onshape group's
   configuration is stored as its differences from it
   ([editing an Onshape group's configuration](2026-12-15-editing-a-groups-configuration-design.md#differences-from-the-built-in-default)).
-  The **configuration area**, its **sections**, **items** and **tasks** are that design's.
+  The **configuration area**, its **band** (the one navigation line), **sections**, **items**
+  and **tasks** are that design's. A printer's **fitted** nozzle is the one it reports on it.
 
 ## What the work does
 
@@ -247,7 +248,7 @@ and wrong for two spools. The backlog entries on that preselection and on an Ons
 own label for a filament source stay. The report of sends names each send's filament and
 profile beside the catalog filament, so it shows how often this arises.
 
-## G-Flex PETG, an item of the built-in default
+## G-Flex PETG, a profile of the built-in default
 
 G-Flex PETG works as a profile an Onshape group makes. The built-in default's filament "G-Flex
 PETG" is on the catalog filament Generic PETG. Its one profile, "Standard", has PETG

@@ -31,8 +31,8 @@ family table cell by cell, every source with its date and mark) is in
   **printer type** is a model with one nozzle,
   [the catalog's terms](2026-12-15-wider-profile-catalog-design.md#terms)). The nozzle it
   reports never makes a printer unsupported: a printer whose nozzle is not yet known can be
-  chosen, with Send off, and counts as not free; a fitted nozzle the catalog lacks is only not
-  offered ([which printer type the parts are sliced for](2026-12-15-wider-profile-catalog-design.md#which-printer-type-the-parts-are-sliced-for)).
+  chosen, with Send off, and counts as not free; a reported (fitted) nozzle the catalog lacks
+  is only not offered ([which printer type the parts are sliced for](2026-12-15-wider-profile-catalog-design.md#which-printer-type-the-parts-are-sliced-for)).
   Every other printer is **not supported**: model not known, outside the profile catalog (no
   offered printer type there for its model), two nozzles, or the P2S. Where such a printer shows is
   [several printers](2026-12-15-several-printers-design.md#a-printer-penguinslicer-does-not-support)'.
@@ -198,7 +198,7 @@ a user can search for.
 
 ## One reading for every model
 
-Each item is a requirement with how it is shown. The technique is the builder's.
+Each point is a requirement with how it is shown. The technique is the builder's.
 
 - **Nothing held is dropped on a belief.** A report the printer marks whole replaces what
   is held; one marked as changes is merged onto it, lists of AMS units and slots by their

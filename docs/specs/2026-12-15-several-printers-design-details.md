@@ -92,7 +92,7 @@ components is fixed here and in the contracts.
   printer type of `model`; false otherwise (`model_standing` `model_not_known`,
   `not_in_catalog`, `two_nozzles` or `slicing_only`, or a model with no offered printer type).
   The fitted nozzle never makes a printer unsupported. A printer that is not supported is left
-  out of all four and shown only on the printers' screen and in the addition's result, with
+  out of all four and shown only in the Printers section, on its screen and in the addition's result, with
   its line. Tested by a table with a row for every standing.
 - **States** of a supported printer map from the printer object, first match wins, and the
   table names every `state` the printer object can hold: `nozzle` `null` ("Nozzle not known",
@@ -106,7 +106,7 @@ components is fixed here and in the contracts.
   [other Bambu Lab models](2026-12-15-other-bambu-models-design-details.md)' field, which
   owns its values; the words are its and the catalog's, copied into the page's text table,
   never rebuilt. A `model_standing` of `believed` changes nothing at the Send step; that design's
-  first-prints line shows in the addition's result and on the printers' screen.
+  first-prints line shows in the addition's result and on the printer's screen.
 - **The Printing line** reads "<name> can take a new print once this one ends. PenguinSlicer
   does not queue prints." A user with a print on one printer may send another plate to
   another at once.
@@ -197,7 +197,7 @@ components is fixed here and in the contracts.
   screen, and the warning of one printer on two printer connectors cannot compare it; removing
   it and adding it again gives it one.
 
-## The printers' screen
+## The Printers section
 
 The frame, the entry point and the section **Printers** are
 [editing an Onshape group's configuration](2026-12-15-editing-a-groups-configuration-design-details.md)'s.
@@ -662,7 +662,7 @@ reached the relay that answered the gate or the connector.
 | A rename (two users at once) | A rename after a write of each other field of the record (accepted); two renames at once (the later wins, two history entries) |
 | A removal (rule 6) | The connector offline when it is asked, back after one deploy and after two; a new relay before the connector's next contact, during the overlap with the removal written by the other relay; the answer carrying `forget` lost (the next answer carries it again); the connector's next sync, not listing the printer, lost; the connector restarting between forgetting and its next sync; the removal asked twice, and on two relays |
 | A removal and sending (rules 6, 8) | A send asked of relay B after relay A wrote the removal (refused, `printer_was_removed`); a job collected before it and its start asked after, of either relay (refused at the gate); the gate granted, then `forget` arriving before the start is sent (no start is sent; the sender reads the `starting` ending, which asks to check the printer's screen); a start sent before the removal (goes on unfollowed, the sender reads `starting`); a print going (`printing`); a print stop not yet taken (`stop_after_removal`) |
-| A removal and the history ([written once](#the-printers-screen)) | A front server stopped between the record's write and the history entry, with and without a repeat of the removal; the removal written on both relays at once: one entry each time |
+| A removal and the history ([written once](#the-printers-section)) | A front server stopped between the record's write and the history entry, with and without a repeat of the removal; the removal written on both relays at once: one entry each time |
 | A removal then an addition | The same printer added again before the connector's next contact, before and after a deploy: the connector ends with the new id only |
 | A connector removed (rule 9) | Online, offline, offline across a deploy; back after any time with its token (`403 removed` naming its pairing: every printer of that pairing forgotten, no record of its printers left); a sync held by relay B when relay A removes the connector (`403 removed` at the end of the hold, never `200` with a job); the acknowledgement, the start gate and telemetry with the removed token at relay B (each `403`); removed while offline, then `pair` run before any contact, into the same Onshape group and into another (`earlier_removed`: printers cleared); removed, paired again and a printer added, then the old token's answer arriving (ignored: nothing forgotten); removed, paired again, then a late repeat of the removal naming the earlier pairing (`200 {"removed": false}`, nothing changed); the old token tried after the new pairing (bare `403`, nothing forgotten) |
 | The settings file (rule 10) | A followed IP address written while `forget` is applied; while an addition is written: neither write loses or restores a printer |
@@ -913,7 +913,7 @@ pairing codes keep their own 10.
 
 - **`GET /api/printers`** (`?slice=` as `GET /api/printer` has it): `{"printers": [...],
   "connectors": [...], "additions": [...], "removed": [...]}`, listing records as
-  [the printers' screen](#the-printers-screen) says (`removed`: `{"printer", "name", "by"}`).
+  [the Printers section](#the-printers-section) says (`removed`: `{"printer", "name", "by"}`).
   A printer is the printer object as built less the
   fields named above, plus `printer_connector` `{"id", "name"}`, `model`, `nozzle`, `nozzles`,
   `revision`;
@@ -945,7 +945,7 @@ pairing codes keep their own 10.
 | Pairing | What a user sees |
 |---|---|
 | A page of before, a front server of now | `GET /api/printer` gives the first printer by name; a send without `printer` goes to the only printer or is `delivery.printer_not_named`; the pairing form gets `404` until the page reloads |
-| A page of now, a front server of before | `GET /api/printers` is `404`: the page reads `GET /api/printer` as one printer, shows no menu, and the printers' screen reads "PenguinSlicer is being updated. Open this screen again in a minute." until an answer of now |
+| A page of now, a front server of before | `GET /api/printers` is `404`: the page reads `GET /api/printer` as one printer, shows no menu, and the Printers section reads "PenguinSlicer is being updated. Open this screen again in a minute." until an answer of now |
 | Two front servers during a deploy | The page keeps the last printers list until two answers in a row lack it, but drops a printer at once when an answer lists it under `removed` or a send answers `printer_was_removed`; records are read from the store before either relay says a printer is unknown |
 | A connector of before, a relay of now | The case `connector_needs_restart`; jobs not started end |
 
@@ -1025,13 +1025,13 @@ pairing codes keep their own 10.
   tab memory and its resend; each sentence passing `check_user_words.py`; the old and new
   pairings above against the fake front servers.
 - **Joined** (`together/`): one test changed, not added. `tests/test_browser_printer.py` pairs
-  through the printers' screen and adds a second simulated printer from the page, then sends to
+  through the Printers section and adds a second simulated printer from the page, then sends to
   the second while the first prints. What it shows that no faster test can: the real page,
   front server, relay and connector agree on which printer a send goes to across real
   processes, and a serial number typed in Chromium reaches the connector's settings file and no
   state bucket record or front server line, while the access code is in no file of the log
   folder and not on the connector's screen. `tests/test_browser_printer_unreachable.py` keeps
-  its connection change, now from the printers' screen.
+  its connection change, now from the Printers section.
 
 ## Fakes and what each must do
 
@@ -1116,7 +1116,7 @@ pairing codes keep their own 10.
 - `front/`: the routes in `printer.py`, the log's withheld names, the history entries, the
   guide pages.
 - `wizard/`: `state.js` (`printerStatus` to a list), `printer.js`, `panel/printer-icon.js`,
-  `pairing.js` and `connection-change.js` (moved to the printers' screen), `sending.js`,
+  `pairing.js` and `connection-change.js` (moved to the Printers section), `sending.js`,
   `printing.js`, `panel/send-step.js`, `storage.js` (`target`, `nozzle`, `slices`,
   `lastPrinter`), the Settings step's Printer and Nozzle menus, the summary's third line, the
   Layout step's line of figures with the sizes only, the nozzle's lines at Send, the
@@ -1127,7 +1127,7 @@ pairing codes keep their own 10.
   printer choice; `supported` depending on the fitted nozzle selecting a printer type; Nozzle
   not known greyed; "PenguinSlicer cannot send to <name> with the nozzle it now reports.";
   "No printer of this Onshape group can be sent to." with its link Printers; the printer
-  details' link Printers; the printers' screen with Rename, Change the access code and Change
+  details' link Printers; the Printers section with Rename, Change the access code and Change
   the IP address acting at once; `rename_printer`.
 - Contracts: the three above, their examples, `check_to_be_built.py`'s rules for the new examples.
 - The plan's Known future work gains the entry retiring `GET /api/printer`.

@@ -18,7 +18,8 @@ they are and names them so:
 
 - The **profile catalog** is the set of Orca's Bambu Lab profiles the slice service can slice
   with, built again from Orca's files when an Orca version is taken.
-- A **nozzle** is a size and a **flow**, "standard" or "High Flow". An **Orca printer profile**
+- A **nozzle** is a size and a **flow**, "standard" or "High Flow"; a printer's **fitted**
+  nozzle is the one it reports on it now. An **Orca printer profile**
   is Orca's description of one printer model with one nozzle size ("Bambu Lab H2S 0.6
   nozzle"). A **printer type** is an Orca printer profile with a flow: a Bambu Lab model with
   one nozzle, what PenguinSlicer slices for. On screen it reads "Bambu Lab H2S, 0.6 mm High
@@ -39,11 +40,14 @@ they are and names them so:
   ([Onshape group profiles](2026-12-15-group-profiles-design.md#terms)).
 - The **table of settings** is the list of settings a user may change in advanced settings,
   with their bounds, which the page reads from the slice service.
-- The **offered list** is the file in the repository that names the items of the profile
-  catalog PenguinSlicer does not offer, each with its reason. Every other item is offered.
-- An item an Onshape group's configuration names is **no longer offered** when the offered
-  list has dropped it, or the built-in default has dropped it and the Onshape group keeps it;
-  it still slices either way. It is **lost** when the profile catalog no longer holds it.
+- A **catalog entry** is one profile of the profile catalog (a printer type, a filament
+  profile or print settings). The **offered list** is the file in the repository that names
+  the catalog entries PenguinSlicer does not offer, each with its reason. Every other is
+  offered.
+- A catalog entry an Onshape group's configuration names is **no longer offered** when the
+  offered list has dropped it, or the built-in default has dropped it and the Onshape group
+  keeps it; it still slices either way. It is **lost** when the profile catalog no longer
+  holds it.
 
 ## The problem
 
@@ -55,7 +59,7 @@ they are and names them so:
 - **27 H2S filaments are missing** because they have no High Flow form. All are addnorth's.
 - **Orca 2.4.2 ships far more:** 48 Bambu Lab Orca printer profiles (12 models, four nozzle
   sizes each), 198 print settings and 1,997 filament profiles.
-- **Nothing notices a lost item.** The Onshape group meets it as a refused slice.
+- **Nothing notices a lost catalog entry.** The Onshape group meets it as a refused slice.
 
 ## What the work does
 
@@ -63,7 +67,7 @@ The catalog holds Orca 2.4.2's Bambu Lab profiles for every model with one nozzl
 unless the offered list says otherwise. The parts are sliced for the printer type of the
 chosen printer's model and the nozzle chosen at the Settings step; a profile's quality takes
 its print settings there by one table. An Onshape group adds a filament by searching. A lost
-item, and a filament that does not fit, are marked before a slice.
+catalog entry, and a filament that does not fit, are marked before a slice.
 
 ## What the catalog holds on Orca 2.4.2
 
@@ -136,17 +140,17 @@ catalog filament fits.
 ## The offered list
 
 Everything Orca ships is available, so the offered list names only what is not offered, to
-keep an item known to slice badly, or never shown to slice, out of the lists a user adds
-from. A later Orca's new items are offered at once.
+keep a catalog entry known to slice badly, or never shown to slice, out of the lists a user
+adds from. A later Orca's new catalog entries are offered at once.
 
 - **At each build of the catalog,** a small part is sliced once on every printer type with
   the real Orca, as a calibration run outside every suite. A printer type whose slice fails or
   names another nozzle goes into the offered list with what the slice showed.
-- **An item taken off the list** leaves "Add a filament", the Size and Flow menus of a
+- **A catalog entry taken off the list** leaves "Add a filament", the Size and Flow menus of a
   printer's nozzles, the choice of printer types for download and the quality table (which
   takes the next print settings by its rule). A configuration that names it keeps it: it
   still slices, marked "No longer offered".
-- **To stop an item from slicing,** the build leaves it out of the catalog: it becomes lost.
+- **To stop a catalog entry from slicing,** the build leaves it out of the catalog: it becomes lost.
   A change to the list is a pull request; a name the catalog lacks fails the build.
 
 ## What a user sees
@@ -158,7 +162,7 @@ from. A later Orca's new items are offered at once.
   "Bambu PPA-CF cannot be printed on a Bambu Lab A1.", which names the catalog filament, since
   that is what does not fit. Choosing a printer it fits makes it available again.
 - **When no filament fits,** the Settings step says "None of this Onshape group's filaments
-  fits Shop H2S. Add one under Filaments in the configuration."
+  fits Shop H2S. Add one with Add a filament in the configuration."
 - **A stored plate** whose filament no longer fits or is lost moves by the
   [editing design's](2026-12-15-editing-a-groups-configuration-design.md) rule for a removed
   filament, except when the printer is changed at the Send step: there the page never
@@ -208,9 +212,9 @@ otherwise.
 
 ## Lost and no longer offered
 
-Only a lost item stops slicing. "No longer offered" asks nothing of the user.
+Only a lost catalog entry stops slicing. "No longer offered" asks nothing of the user.
 
-| Item named | No longer offered | Lost |
+| The configuration names | No longer offered | Lost |
 |---|---|---|
 | A filament | Its section reads "No longer offered. It still slices." | Its section reads "PenguinSlicer can no longer slice with this filament. Add another filament and remove this one." In the Filament menu it is greyed with "Can no longer be sliced". |
 | A printer type for download | Its row reads "No longer offered. It still slices." | Its row reads "PenguinSlicer can no longer slice for this printer type. Remove it and add another." It is absent from the printer choice. |
@@ -244,7 +248,7 @@ says what the Send step shows.
   and submits nothing that does not fit.
 - **The slice service checks again** that the printer type is in the catalog and the filament
   profile and print settings fit it, with today's refusal sentences. It does not refuse by the
-  offered list, and does not start on one that names an item the catalog lacks.
+  offered list, and does not start on one that names a catalog entry the catalog lacks.
 - **Printer delivery's check at Send stays** as the backstop: the nozzle sliced for must be
   the nozzle the printer reports, the diameter alone for a 0.2 mm nozzle or a printer that
   reports no flow.
@@ -277,7 +281,7 @@ connectors are untouched by this design.
 - **A catalog filament** is identified by Orca's alias, its filament profiles' name before
   " @" ("Bambu PETG HF"); on 2.4.2 the 233 aliases match the 233 filament ids one to one.
 - **Print settings** are identified by Orca's whole name.
-- **Rename story.** Every name is Orca's. An item a later Orca renames is lost, and the
+- **Rename story.** Every name is Orca's. A catalog entry a later Orca renames is lost, and the
   Onshape group picks again; following Orca's own record of renames is for the work of taking it.
 
 ## Security
@@ -331,7 +335,7 @@ type (57 on 2.4.2), with its record.
   slice service works them out, and the page reads its Onshape group's part.
 - A plate configuration gains the flow, the fit check the flow, and the sliced file's summary
   the model. Printer delivery stops comparing the flow for 0.2 mm.
-- Nothing compares a configuration with the catalog; the page marks lost items.
+- Nothing compares a configuration with the catalog; the page marks lost catalog entries.
 - The guides, details, contracts and backlog entries that say the catalog is the H2S only
   change with it; the details list each.
 - **From the text before the mockup rounds:** a printer selecting its printer type from the

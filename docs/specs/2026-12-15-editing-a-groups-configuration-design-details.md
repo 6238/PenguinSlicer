@@ -425,7 +425,7 @@ name, own value), and a group made after the element's date.
 relay runs there), `configuration_history.record_printers(group, user, entry, lines)`
 (*proposed*), with lines `{"what": "printer" | "printer_connector" | "nozzle", "how": "added" |
 "renamed" | "removed", "name", "old_name"?, "connector_name"?, "nozzle"?}`, the one shape of
-[several printers' details](2026-12-15-several-printers-design-details.md#the-printers-screen).
+[several printers' details](2026-12-15-several-printers-design-details.md#the-printers-section).
 `entry` is the identifier the relay makes from the record and the change; an entry already
 written answers done and writes nothing, so a repeated call writes one entry. Never a serial
 number, IP address or access code: the function takes no other field. A printer entry is not
