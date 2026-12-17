@@ -90,10 +90,18 @@ FRONT_REPORTS = {
         "remedy": "Reload the configuration and make the change again.",
     },
     "front.configuration_invalid": {
+        # A failure of the service: every case a screen can cause is prevented there, so one
+        # that still arrives is the service's; the rule and the path go to the detail and
+        # `where.path` (configuration.py).
+        "status": 422, "retryable": False, "kind": SERVICE,
+        "own": "The configuration breaks a rule, so it was not saved.",
+    },
+    "front.configuration_file_invalid": {
+        # A file chosen for Put back from a file: the message names the file
+        # (configuration.file_message); this is its frame.
         "status": 422, "retryable": False, "kind": USER,
-        # The message names the first rule broken; this is its frame (configuration.py).
-        "message": "The configuration was not saved, because it breaks a rule.",
-        "remedy": "Correct the configuration and save it again.",
+        "message": "The file is not a PenguinSlicer configuration, so nothing was put back.",
+        "remedy": "Choose another file, or put back a save from the History.",
     },
     "front.slice_unreachable": {
         "status": 503, "retryable": True, "kind": SERVICE,

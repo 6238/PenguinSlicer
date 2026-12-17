@@ -91,6 +91,8 @@ def submit():
     if len(body) > limit:
         raise passed(413, over_size(f"a plate configuration of more than {limit:,} bytes, "
                                     "sent without Content-Length"))
+    body, ids = without_configuration_ids(body)
+    names = configuration_names(ctx["state_bucket"], group, ids)
     try:
         # Safe twice: a repeated submission is answered with the first attempt's slice job.
         raw = ctx["slice"].send("POST", "/slices", again=True, content=body, headers={
@@ -120,7 +122,9 @@ def submit():
     ctx["log"].write("slice_submitted", user_key=identity.user_id, group=group, slice=job,
                      plate_id=accepted.get("plate_id"),
                      submission_id=accepted.get("submission_id"), state=progress.get("state"),
-                     repeat=not started)
+                     repeat=not started, process=plate["process"] if plate else None,
+                     filament_overrides=filament_overrides_count(body),
+                     **names)
     return {"slice": {"id": job, "plate_id": accepted.get("plate_id"),
                       "submission_id": accepted.get("submission_id"),
                       "progress": progress}}, 202
@@ -155,6 +159,67 @@ def plate_profile(body):
     return {"printer": text("printer"), "filament": text("filament"),
             "process": text("process"),
             "overrides": overrides if isinstance(overrides, dict) else {}}
+
+
+def filament_overrides_count(body):
+    """How many filament settings a plate configuration (bytes) changes: 0 for none, or for
+    bytes that are not a plate configuration."""
+    try:
+        plate = json.loads(body)
+    except (ValueError, RecursionError):
+        return 0
+    values = plate.get("filament_overrides") if isinstance(plate, dict) else None
+    return len(values) if isinstance(values, dict) else 0
+
+
+#: The submit's two fields of the configuration's ids, the front server's own: removed before
+#: the plate configuration reaches the slice service, which refuses a field it does not list.
+CONFIGURATION_IDS = ("config_filament_id", "config_profile_id")
+NAME_NOT_KNOWN = "name not known"
+
+
+def without_configuration_ids(body):
+    """(the plate configuration as the slice service is sent it, the submit's two ids or None
+    each): bytes without either id are passed unchanged."""
+    try:
+        plate = json.loads(body)
+    except (ValueError, RecursionError):
+        return body, (None, None)
+    if not isinstance(plate, dict) or not any(name in plate for name in CONFIGURATION_IDS):
+        return body, (None, None)
+    ids = tuple(plate.pop(name, None) for name in CONFIGURATION_IDS)
+    return json.dumps(plate).encode(), tuple(i if isinstance(i, str) else None for i in ids)
+
+
+def configuration_names(bucket, group, ids):
+    """The slice job's line's fields of the configuration: the two ids as the page sent them,
+    and the filament's and the profile's names and the profile's Layers from the Onshape
+    group's merged configuration (its stored differences, else the built-in default), never
+    the page's text; "name not known" (and no Layers) for an id it does not hold, or when the
+    configuration cannot be read."""
+    from .configuration import differences_name
+    from .configuration_formats import parse_differences
+    from .configuration_merge import DEFAULT_2, merged
+
+    filament_id, profile_id = ids
+    fields = {"config_filament_id": filament_id, "filament_name": NAME_NOT_KNOWN,
+              "config_profile_id": profile_id, "profile_name": NAME_NOT_KNOWN, "layers": None}
+    if filament_id is None and profile_id is None:
+        return fields
+    try:
+        differences, _broken = parse_differences(bucket.get(differences_name(group))[0])
+    except NotFound:
+        differences = None
+    except BucketUnavailable:
+        return fields
+    for filament in merged(DEFAULT_2, differences)["filaments"]:
+        if filament["id"] != filament_id:
+            continue
+        fields["filament_name"] = filament["name"]
+        for profile in filament["profiles"]:
+            if profile["id"] == profile_id:
+                fields.update(profile_name=profile["name"], layers=profile["layers"])
+    return fields
 
 
 def accepted_profile(bucket, group, plate):

@@ -9,6 +9,8 @@ be given a new token after the relay's secret key is replaced.
     uv run --project front python -m penguin_front check-deploy --url URL --expect COMMIT \\
         --expect-slice COMMIT
     uv run --project front python -m penguin_front sentry-test --mark MARK
+    uv run --project front python -m penguin_front profile-to-default --group ID \\
+        --filament NAME --profile NAME [--state-dir FOLDER] [--slice-url ADDRESS]
 
 The settings come from the environment (settings.py); a setting it refuses stops the command
 before it does anything, with a message naming the setting on standard error and exit
@@ -50,6 +52,8 @@ def parse_args(argv):
     commands.add_parser("check-deploy", help="check the hosted service after a deploy")
     commands.add_parser("check-credentials",
                         help="try the owner's R2 credentials on the two buckets")
+    commands.add_parser("profile-to-default",
+                        help="copy a profile an Onshape group made into the built-in default")
     commands.add_parser("sentry-test",
                         help="send one test error and one test line to Sentry, each ending "
                              "in --mark (12 hexadecimal digits)")
@@ -69,13 +73,14 @@ def main(argv=None, environ=None, stdout=None, stderr=None, clock=None):
         return sentry.test_command(list(argv[1:]),
                                    environ=os.environ if environ is None else environ,
                                    stdout=stdout, stderr=stderr)
-    if argv and argv[0] in ("log", "check-deploy", "check-credentials"):
+    if argv and argv[0] in ("log", "check-deploy", "check-credentials", "profile-to-default"):
         # Their arguments, options among them, are read by their own modules.
-        from . import credentials_check, deploy_check, log_reading
+        from . import credentials_check, deploy_check, log_reading, profile_to_default
         from .clock import RealClock
 
         run = {"log": log_reading.main, "check-deploy": deploy_check.main,
-               "check-credentials": credentials_check.main}[argv[0]]
+               "check-credentials": credentials_check.main,
+               "profile-to-default": profile_to_default.main}[argv[0]]
         return run(list(argv[1:]), environ=os.environ if environ is None else environ,
                    stdout=stdout, stderr=stderr, clock=clock or RealClock())
     args = parse_args(argv)

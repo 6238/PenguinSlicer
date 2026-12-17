@@ -1,7 +1,8 @@
-"""The configuration: the built-in default, reading, the default served in place of an
-invalid document with its log line, and the conditional write (README-details.md, "The
-configuration"; contracts/configuration.md; contracts/wizard-front-server.md, "`GET` and
-`PUT /api/configuration`")."""
+"""The configuration as a page of before reads it, format 1: the built-in default, reading,
+and the default served in place of an invalid document with its log line (README-details.md,
+"The configuration"; contracts/configuration.md; contracts/wizard-front-server.md, "`GET`
+/api/configuration`"). Format 1 is never written: a save is format 2's
+(test_configuration_save.py)."""
 
 import copy
 import hashlib
@@ -11,15 +12,13 @@ from pathlib import Path
 import pytest
 
 from front_helpers import KEY, Lines, front, sign_in
+from penguin_front import configuration
 from penguin_front.cookie import COOKIE_NAME, CookieKey, Identity
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
 PACKAGE = Path(__file__).resolve().parents[1] / "src" / "penguin_front"
 DEFAULT = json.loads((EXAMPLES / "configuration-default.json").read_text())
 HAND_WRITTEN = json.loads((EXAMPLES / "configuration-hand-written.json").read_text())
-WRITE_REQUEST = json.loads((EXAMPLES / "wizard-front" / "configuration-write-request.json")
-                           .read_text())
-WRITTEN = json.loads((EXAMPLES / "wizard-front" / "configuration-written.json").read_text())
 GROUP = {"X-PenguinSlicer-Group": "dev-group"}
 
 
@@ -59,11 +58,6 @@ def read(client, **headers):
     return client.get("/api/configuration", headers={**GROUP, **headers})
 
 
-def write(client, based_on, configuration, **extra):
-    return client.put("/api/configuration", headers=GROUP,
-                      json={"based_on": based_on, "configuration": configuration, **extra})
-
-
 # The built-in default.
 
 def test_the_front_servers_copy_of_the_default_is_the_contracts_file():
@@ -78,9 +72,9 @@ def test_a_group_with_no_document_gets_the_default(client):
                                  "name": "PenguinSlicer default", "revision": None}
 
 
-def test_the_default_is_valid_by_the_front_servers_own_rules(client):
-    answer = write(client, None, DEFAULT)
-    assert answer.status_code == 200
+def test_the_default_is_valid_by_the_front_servers_own_rules():
+    assert configuration.parse((PACKAGE / "default_configuration.json").read_bytes()) == \
+        (DEFAULT, None)
 
 
 # Reading.
@@ -134,7 +128,10 @@ def test_a_state_bucket_that_cannot_be_read_is_a_quiet_retry(tmp_path, clock):
     app = front(tmp_path, clock, PENGUIN_STATE_DIR=str(tmp_path / "blocked"))
     client = app.test_client()
     sign_in(client)
-    for answer in (read(client), write(client, None, DEFAULT)):
+    save = client.put("/api/configuration", headers=GROUP, json={
+        "based_on": None, "save": "w2n8k4q7x1m5c9v3b6zt", "differences": {"format": 2}})
+    for answer in (read(client), client.get("/api/configuration?shape=new", headers=GROUP),
+                   save):
         assert answer.status_code == 503
         report = answer.get_json()
         assert report["code"] == "front.state_bucket_unreachable"
@@ -277,40 +274,14 @@ def test_an_invalid_saved_document_is_answered_as_the_default_left_untouched_and
     assert log.events("error") == []
 
 
-def as_json(document):
-    """The document as a value a write can carry, or None for bytes that are not JSON (a
-    body that is not JSON is `front.bad_request`, tested below)."""
-    if not isinstance(document, bytes):
-        return document
-    try:
-        return json.loads(document)
-    except (ValueError, RecursionError):
-        return None
-
-
-#: The invalid documents a write can carry.
-WRITABLE = [(rule, where, as_json(document)) for rule, where, document in INVALID
-            if as_json(document) is not None]
-
-
-@pytest.mark.parametrize("rule, where, document", WRITABLE, ids=[case_id(c) for c in WRITABLE])
-def test_a_write_of_an_invalid_document_is_refused_naming_the_rule_and_nothing_is_written(
-        client, tmp_path, rule, where, document):
-    answer = write(client, None, document)
-    assert answer.status_code == 422
-    report = answer.get_json()
-    assert report["code"] == "front.configuration_invalid" and report["retryable"] is False
-    assert report["message"].startswith("The configuration was not saved, because ")
-    assert f"rule {rule}" in report["detail"] and where in report["detail"]
-    assert not (tmp_path / "state" / "config" / "dev-group.json").exists()
-
-
 def test_a_body_too_large_to_be_read_is_refused_as_a_configuration_too_large_is(client):
-    # Under the web server's bound on every body the write's own check refuses it; at the
+    # Under the web server's bound on every body the save's own check refuses it; at the
     # bound and over it, the web server's refusal is the same report but for its detail.
     from penguin_front.server import MAX_BODY_BYTES, large_body_refusal
 
-    read_and_refused = write(client, None, {"format": 1, "note": "x" * 262_144})
+    read_and_refused = client.put("/api/configuration", headers=GROUP, json={
+        "based_on": None, "save": "w2n8k4q7x1m5c9v3b6zt",
+        "differences": {"format": 2, "filaments": {"removed": ["d"] * 100_000}}})
     assert read_and_refused.status_code == 422
     status, report = large_body_refusal("PUT", "/api/configuration", MAX_BODY_BYTES + 1)
     expected = read_and_refused.get_json()
@@ -345,8 +316,6 @@ def test_the_lowest_rule_broken_is_named_though_the_checks_meet_a_higher_one_fir
     read(client)
     line = log.events("configuration_invalid")[0]
     assert (line["rule"], line["path"]) == (4, where)
-    detail = write(client, None, document).get_json()["detail"]
-    assert detail.startswith(f"rule 4, at {where}:")
 
 
 def test_a_wrong_format_of_a_list_or_an_object_is_shown_by_its_kind(client, saved, log):
@@ -391,11 +360,6 @@ def test_a_document_at_each_upper_limit_is_read_as_the_groups_own(client, saved,
     assert answer["source"] == "group" and answer["configuration"] == document
 
 
-@pytest.mark.parametrize("which", LIMITS)
-def test_a_document_at_each_upper_limit_is_written(client, which):
-    assert write(client, None, at_the_limits(which)).status_code == 200
-
-
 def test_among_one_rule_the_earlier_filament_in_the_list_is_named(client, saved, log):
     document = changed(setting("", "filaments", 2, "name"))
     document["filaments"][1]["colour"] = "red"
@@ -433,8 +397,6 @@ def test_a_long_field_name_is_cut_in_the_line_and_the_answer(client, saved, log)
     read(client)
     line = log.events("configuration_invalid")[-1]
     assert line["rule"] == 3 and len(line["path"]) <= 201 and len(line["why"]) <= 300
-    report = write(client, None, document).get_json()
-    assert len(report["detail"]) <= 600 and len(report["message"]) <= 400
 
 
 def test_a_long_format_is_cut_in_the_line(client, saved, log):
@@ -465,172 +427,13 @@ def test_a_document_of_exactly_256_kb_is_read(client, saved, log):
     assert log.events("configuration_invalid")[0]["rule"] == 4
 
 
-# Writing.
+# Writing: format 1 is never written; a save of format 2 is held by
+# test_configuration_save.py, its rules by test_configuration_rules.py.
 
-def revision_of(client):
-    return read(client).get_json()["revision"]
-
-
-def test_a_write_based_on_null_creates_the_document_and_answers_its_revision(client, tmp_path):
-    answer = write(client, None, HAND_WRITTEN)
-    assert answer.status_code == 200 and answer.headers["Cache-Control"] == "no-store"
-    body = answer.get_json()
-    assert set(body) == set(WRITTEN) and body["source"] == WRITTEN["source"] == "group"
-    assert all(type(body[key]) is type(WRITTEN[key]) for key in WRITTEN)
-    assert body["name"] == "Development Group"
-    stored = (tmp_path / "state" / "config" / "dev-group.json").read_bytes()
-    assert body["revision"] == hashlib.sha256(stored).hexdigest()
-    assert json.loads(stored) == HAND_WRITTEN
-    assert read(client).get_json() == {"configuration": HAND_WRITTEN, "source": "group",
-                                       "name": "Development Group",
-                                       "revision": body["revision"]}
-
-
-def test_the_contracts_example_request_is_written(client):
-    answer = write(client, None, WRITE_REQUEST["configuration"])
-    assert answer.status_code == 200
-
-
-def test_a_second_write_based_on_null_is_front_configuration_changed(client):
-    assert write(client, None, HAND_WRITTEN).status_code == 200
-    answer = write(client, None, DEFAULT)
-    assert answer.status_code == 409
-    assert answer.get_json()["code"] == "front.configuration_changed"
-    assert read(client).get_json()["configuration"] == HAND_WRITTEN
-
-
-def test_of_two_writes_based_on_one_revision_the_first_is_written_and_the_second_refused(
-        client):
-    write(client, None, HAND_WRITTEN)
-    revision = revision_of(client)
-    first = changed(setting("mm", "upload_units"))
-    second = changed(setting("Draft only", "note"))
-    assert write(client, revision, first).status_code == 200
-    answer = write(client, revision, second)
-    assert answer.status_code == 409
-    assert answer.get_json()["code"] == "front.configuration_changed"
-    assert read(client).get_json()["configuration"] == first
-
-
-def test_a_write_repeated_after_its_first_attempt_was_written_answers_200(client):
-    write(client, None, HAND_WRITTEN)
-    revision = revision_of(client)
-    document = changed(setting("mm", "upload_units"))
-    first = write(client, revision, document)
-    again = write(client, revision, document)
-    assert again.status_code == 200 and again.get_json() == first.get_json()
-
-
-def test_a_create_repeated_after_its_first_attempt_was_written_answers_200(client, log):
-    first = write(client, None, HAND_WRITTEN)
-    again = write(client, None, HAND_WRITTEN)
-    assert again.status_code == 200 and again.get_json() == first.get_json()
-    assert len(log.events("configuration_edited")) == 1
-
-
-def test_a_write_based_on_a_revision_of_a_document_now_gone_is_refused(client):
-    answer = write(client, "0" * 64, HAND_WRITTEN)
-    assert answer.status_code == 409
-
-
-def test_a_write_may_replace_an_invalid_saved_document(client, saved):
-    saved(b"{not json")
-    revision = revision_of(client)
-    assert write(client, revision, HAND_WRITTEN).status_code == 200
-    assert read(client).get_json()["source"] == "group"
-
-
-def test_an_edit_writes_a_line_with_the_users_name_and_the_fields_that_changed(client, log):
-    write(client, None, HAND_WRITTEN)
-    [created] = log.events("configuration_edited")
-    assert created["user_name"] == "Development User" and created["group"] == "dev-group"
-    assert {"path": "upload_units", "old": None, "new": "in"} in created["changes"]
-    document = changed(setting("mm", "upload_units"))
-    document["filaments"][0]["profiles"][0]["overrides"]["wall_loops"] = "5"
-    del document["note"]
-    write(client, revision_of(client), document)
-    edited = log.events("configuration_edited")[-1]
-    assert edited["user_key"] == "dev-user" and edited["revision"]
-    assert sorted(edited["changes"], key=lambda c: c["path"]) == [
-        {"path": "filaments[0].profiles[0].overrides.wall_loops", "old": "4", "new": "5"},
-        {"path": "note", "old": HAND_WRITTEN["note"], "new": None},
-        {"path": "upload_units", "old": "in", "new": "mm"},
-    ]
-
-
-def test_an_edit_of_an_unreadable_document_lists_every_field_as_new(client, saved, log):
-    saved(b"{not json")
-    write(client, revision_of(client), DEFAULT)
-    changes = log.events("configuration_edited")[0]["changes"]
-    assert {"path": "printer", "old": None, "new": DEFAULT["printer"]} in changes
-
-
-def test_a_write_over_a_document_nested_too_deeply_to_read_is_written(client, saved, log):
-    saved(b"[" * 20_000 + b"]" * 20_000)
-    answer = write(client, revision_of(client), DEFAULT)
-    assert answer.status_code == 200
-    changes = log.events("configuration_edited")[0]["changes"]
-    assert {"path": "printer", "old": None, "new": DEFAULT["printer"]} in changes
-
-
-def test_a_write_over_a_readable_document_nested_deeply_is_written(client, saved, log):
-    # Read by Python's reader, but deeper than Python's own limit of calls.
-    saved(b'{"format": 1, "deep": ' + b"[" * 5_000 + b"]" * 5_000 + b"}")
-    answer = write(client, revision_of(client), DEFAULT)
-    assert answer.status_code == 200
-    changes = log.events("configuration_edited")[0]["changes"]
-    assert {"path": "printer", "old": None, "new": DEFAULT["printer"]} in changes
-    assert any(c["path"].startswith("deep[0][0]") and c["new"] is None for c in changes)
-
-
-def test_an_edit_that_changes_nothing_writes_a_line_with_no_changes(client, log):
-    write(client, None, HAND_WRITTEN)
-    write(client, revision_of(client), HAND_WRITTEN)
-    assert log.events("configuration_edited")[-1]["changes"] == []
-
-
-def test_lists_that_change_length_are_listed_by_element(client, log):
-    write(client, None, HAND_WRITTEN)
-    document = copy.deepcopy(HAND_WRITTEN)
-    document["filaments"].pop()
-    document["filaments"][0]["profiles"][0]["overrides"] = {}
-    write(client, revision_of(client), document)
-    paths = {c["path"] for c in log.events("configuration_edited")[-1]["changes"]}
-    assert "filaments[2].name" in paths
-    assert "filaments[0].profiles[0].overrides" in paths
-
-
-@pytest.mark.parametrize("body", [
-    [], {"configuration": DEFAULT}, {"based_on": None}, {"based_on": 5, "configuration": DEFAULT},
-    {"based_on": "", "configuration": DEFAULT},
-])
-def test_a_write_of_the_wrong_form_is_front_bad_request(client, body):
-    answer = client.put("/api/configuration", headers=GROUP, json=body)
-    assert answer.status_code == 400 and answer.get_json()["code"] == "front.bad_request"
-
-
-def test_a_write_whose_body_is_not_json_is_front_bad_request(client):
-    answer = client.put("/api/configuration", headers=GROUP, data=b"{not json")
-    assert answer.get_json()["code"] == "front.bad_request"
-
-
-def test_a_write_for_a_group_the_cookie_does_not_list_is_refused(client, tmp_path):
+def test_a_save_for_a_group_the_cookie_does_not_list_is_refused(client, tmp_path):
     answer = client.put("/api/configuration",
                         headers={"X-PenguinSlicer-Group": "61a9c0d2e4b7f80012345678"},
-                        json={"based_on": None, "configuration": DEFAULT})
+                        json={"based_on": None, "differences": {"format": 2},
+                              "save": "w2n8k4q7x1m5c9v3b6zt"})
     assert answer.get_json()["code"] == "front.group_not_allowed"
-    assert not (tmp_path / "state" / "config").exists()
-
-
-def test_a_write_carries_the_format_number(client, tmp_path):
-    write(client, None, HAND_WRITTEN)
-    stored = json.loads((tmp_path / "state" / "config" / "dev-group.json").read_bytes())
-    assert stored["format"] == 1
-
-
-def test_a_written_document_larger_than_256_kb_is_refused_by_rule_1(client):
-    document = copy.deepcopy(HAND_WRITTEN)
-    document["filaments"][0]["profiles"][0]["overrides"] = {
-        f"setting_{n:05d}": "v" * 90 for n in range(3000)}
-    answer = write(client, None, document)
-    assert answer.status_code == 422 and "rule 1" in answer.get_json()["detail"]
+    assert not (tmp_path / "state" / "config-2").exists()

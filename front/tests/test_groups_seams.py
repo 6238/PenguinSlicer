@@ -1,6 +1,7 @@
 """The front server's seams of unit 1A of the plan before other Onshape groups
 (docs/plans/2026-12-17-before-other-groups-plan.md, "1A Contracts, seams and the words"):
-the formats of `records.FORMATS` with today's format 1 read and write unchanged; the three
+the formats of `records.FORMATS` with today's format 1 read unchanged (its write retired by
+unit 1F); the three
 functions of `configuration_history`, which do nothing until 1H fills them; the two routes
 modules registered through `app.py`'s one tuple; and the Sentry row of
 `configuration_history_failed`."""
@@ -42,16 +43,16 @@ def test_todays_write_refuses_a_format_2_document_by_rule_2(client, tmp_path):
     assert answer.status_code == 422
     report = answer.get_json()
     assert report["code"] == "front.configuration_invalid"
-    assert report["detail"].startswith("rule 2, at format:")
+    assert "\nrule 2, at format:" in report["detail"]
     assert not (tmp_path / "state" / "config" / "dev-group.json").exists()
 
 
-def test_todays_write_stores_a_format_1_document_as_format_1(client, tmp_path):
+def test_a_format_1_document_is_no_longer_written(client, tmp_path):
+    # Unit 1F: `config/<group>.json` is never written; a body of format 1 breaks rule 2.
     answer = client.put("/api/configuration", headers=GROUP,
                         json={"based_on": None, "configuration": HAND_WRITTEN})
-    assert answer.status_code == 200
-    stored = json.loads((tmp_path / "state" / "config" / "dev-group.json").read_bytes())
-    assert stored == HAND_WRITTEN and stored["format"] == 1
+    assert answer.status_code == 422
+    assert not (tmp_path / "state" / "config" / "dev-group.json").exists()
 
 
 def test_todays_read_serves_the_default_for_a_stored_format_2_document(client, tmp_path):

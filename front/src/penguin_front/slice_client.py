@@ -244,6 +244,53 @@ def user_key_header(user_key):
     return {USER_KEY_HEADER: user_key}
 
 
+class NotOffered(Exception):
+    """The slice service answered a route of the wider catalog and profiles `404`: a slice
+    service of before, which the front server takes as one that cannot answer (`503`
+    `front.slice_unreachable`, nothing written)."""
+
+
+def ask_json(client, method, path, body=None):
+    """`method path` (with `body`, an object sent as JSON) to the slice service, safe to make
+    twice: each route of the wider catalog and profiles reads and starts nothing. Gives the
+    raw answer of a `200`; `SliceUnreachable` when the slice service does not answer (or
+    answers `503`, stopping),
+    `NotOffered` for its `404`; any other answer is a failure inside the front server (the
+    front server's own request, of the contract's form, was refused)."""
+    content = None if body is None else json.dumps(body).encode()
+    headers = None if body is None else {"Content-Type": "application/json"}
+    raw = client.send(method, path, again=True, content=content, headers=headers)
+    if raw.status == 404:
+        raise NotOffered(f"{method} {path}: the slice service answered 404")
+    if raw.status == 503:
+        # Stopping, as at a deploy, after the client's own second try: not answering now.
+        raise SliceUnreachable(f"{method} {path}: the slice service answered 503")
+    if raw.status != 200 or json_object(raw.body) is None:
+        raise RuntimeError(f"{method} {path}: the slice service answered {raw.status}: "
+                           f"{raw.body[:200]!r}")
+    return raw
+
+
+def settings_table_2(client):
+    """The table of settings in format 2 (`GET /settings-table?format=2`), as an object. A
+    slice service of before serves format 1 whatever it is asked: `NotOffered` too."""
+    table = json_object(ask_json(client, "GET", "/settings-table?format=2").body)
+    if table.get("format") != 2:
+        raise NotOffered("GET /settings-table?format=2: the slice service answered format "
+                         f"{table.get('format')!r}")
+    return table
+
+
+def catalog_entries(client, body):
+    """`POST /catalog/entries` with `body`, its answer as an object."""
+    return json_object(ask_json(client, "POST", "/catalog/entries", body).body)
+
+
+def profiles_check(client, body):
+    """`POST /profiles/check` with `body`: its raw `200` answer, `{"problems": [...]}`."""
+    return ask_json(client, "POST", "/profiles/check", body)
+
+
 def json_object(body):
     """`body` read as one JSON object, or None when it is not one."""
     try:

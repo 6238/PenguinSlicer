@@ -38,6 +38,11 @@ BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/
          # Phase 4: a pick into a part, the page's lines and the small scripts.
          ("POST", "/api/onshape/parts"), ("POST", "/api/onshape/lines"),
          ("GET", "/open/<file>")}
+#: The rows of the contract's "The requests to be built" that are built, while stage 1 of the
+#: plan before other Onshape groups is built: each unit adds its own (1F the two below).
+BUILT_TO_BE_BUILT = {("POST", "/api/configuration/file-preview"),
+                     ("POST", "/api/profiles/check")}
+BUILT |= BUILT_TO_BE_BUILT
 #: The phase 4 rows of the contract's table, every one built.
 BUILT_PHASE_4 = {("POST", "/api/onshape/parts"), ("POST", "/api/onshape/lines"),
                  ("GET", "/open/<file>")}
@@ -176,7 +181,17 @@ def test_the_requests_offered_are_every_phase_2_request_and_the_built_phase_3_on
     rows = contract_requests()
     phase_2 = {request for request, phase in rows.items() if phase.startswith("2")}
     assert BUILT_PHASE_3 <= {request for request, phase in rows.items() if "3" in phase}
-    assert offered(application) == BUILT == phase_2 | BUILT_PHASE_3 | BUILT_PHASE_4
+    assert BUILT_TO_BE_BUILT <= to_be_built_requests()
+    assert offered(application) == BUILT == \
+        phase_2 | BUILT_PHASE_3 | BUILT_PHASE_4 | BUILT_TO_BE_BUILT
+
+
+def to_be_built_requests():
+    """The rows of the contract's table "The requests to be built", as {(method, path)}, the
+    query left out of the path."""
+    text = CONTRACT.read_text().split("### The requests to be built", 1)[1].split("\n### ", 1)[0]
+    rows = re.findall(r"^\| `([A-Z]+)` \| `([^`?]+)[^`]*` \|", text, re.M)
+    return set(rows)
 
 
 @pytest.mark.parametrize("method, path", [
