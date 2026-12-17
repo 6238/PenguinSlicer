@@ -491,3 +491,26 @@ once.
   (Agent's reading: one compact header that says "Configuration" once, with the section
   switcher doing the work of the first breadcrumb step, and an opened item named the same
   way on every screen.)
+- **The return button "‹ Profiles" is navigation redundant with the breadcrumbs.** On an
+  opened profile the screen shows, top to bottom: the heading "Configuration", the
+  breadcrumb line ending "Pulley of PETG", the pills with "Profiles" lit, the button
+  "‹ Profiles", and the title "Pulley of PETG".
+- **The navigation has not been thought through** (owner): it throws several interface
+  ideas together and repeats itself. It needs one point of view on how to navigate
+  concisely and consistently.
+
+(Agent's proposal for the next mockup, for the owner to overrule. One rule: the
+configuration area has exactly one navigation line, every word on it is a control, and
+nothing on it is repeated below it.
+
+- At a section: `Configuration · Profiles ▾` on the left, `Close` on the right. "Profiles ▾"
+  opens the list of sections. No pills, no separate breadcrumb, no heading under it that
+  repeats the section's name.
+- At an opened item: `‹ Profiles · Pulley (PETG)` on the left, `Close` on the right. The
+  section's name with its arrow is the one way back; the item's name on the line is the
+  screen's title, so there is no return button and no title under it.
+- An item is always named the same way: its name, then what it belongs to in brackets.
+- From 480 px the list of sections stands down the left side in place of "▾"; the line and
+  its rules are the same. The line never wraps: a long item name is cut with "…".
+- The Onshape group's name is said once, where the wizard already says it, and the button
+  reads "Close", since the line already says "Configuration".)
