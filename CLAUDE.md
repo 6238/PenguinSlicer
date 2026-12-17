@@ -331,6 +331,11 @@ file, nothing else.
   from the project's environment under a time limit and a memory limit. A timeout placed
   on a wrapper such as `uv run` kills the wrapper and leaves pytest running; a test that
   loops on a fake clock can then grow to gigabytes.
+- **A main thread that waits for a signal's handler never waits without a bound.** A signal
+  arriving in the instant before an unbounded queue or lock wait blocks is taken by Python's
+  C-level handler, but its Python handler runs only when the main thread runs Python again,
+  so the wait can never end; it showed only on a busy machine. Wait in short bounded waits and
+  wait again (`slice/src/penguin_slice/__main__.py`, `SIGNAL_CHECK_S`).
 - **Chromium cannot start under an address-space limit** (`prlimit --as`, 4 GB): it dies on
   `SIGTRAP` at launch and leaves a core file in the working folder. A suite that drives a
   browser puts the limit on the servers it starts, not on pytest (`together/`,
