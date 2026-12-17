@@ -81,22 +81,27 @@ EVENTS = {
     'connector_stopping': ('info', True, ('why', 'ran_s')),
     'connector_unpaired': ('warning', True, ()),
     'pairing_offered': ('info', True, ('code_valid_s',)),
-    'printer_connecting': ('info', True, ('attempt', 'printer_address', 'found_by')),
-    'printer_connected': ('info', True, ('attempt', 'took_ms', 'tls_version')),
+    # Each printer event names the printer's id (`printer`), the several printers design.
+    'printer_connecting': ('info', True, ('printer', 'attempt', 'printer_address',
+                                          'found_by')),
+    'printer_connected': ('info', True, ('printer', 'attempt', 'took_ms', 'tls_version')),
     'printer_connect_failed': ('warning', True,
-                               ('attempt', 'reason', 'took_ms', 'next_try_s', 'detail')),
+                               ('printer', 'attempt', 'reason', 'took_ms', 'next_try_s',
+                                'detail')),
     'printer_connection_lost': ('warning', True,
-                                ('connected_s', 'reason', 'last_document_age_s', 'detail')),
-    'printer_reconnected': ('info', True, ('out_of_reach_s', 'attempts')),
+                                ('printer', 'connected_s', 'reason', 'last_document_age_s',
+                                 'detail')),
+    'printer_reconnected': ('info', True, ('printer', 'out_of_reach_s', 'attempts')),
     'relay_unreachable': ('warning', True, ('for_s', 'failures', 'last_reason', 'detail')),
     'computer_slept': ('info', True, ('slept_s',)),
     'connector_late': ('warning', True, ('asked_s', 'took_s', 'doing')),
     'reports_dropped': ('warning', True, ('count', 'why', 'since')),
     'printer_messages_dropped': ('warning', True, ('count', 'bytes', 'reason')),
-    'printer_report_cut': ('warning', True, ('bytes',)),
+    'printer_report_cut': ('warning', True, ('printer', 'bytes')),
     'connection_checked': ('warning', True,
-                           ('step', 'outcome', 'reason', 'took_ms', 'system', 'command')),
-    'job_received': ('info', False, ('delivery', 'size_bytes')),
+                           ('printer', 'step', 'outcome', 'reason', 'took_ms', 'system',
+                            'command')),
+    'job_received': ('info', False, ('delivery', 'printer', 'size_bytes')),
     'fetch_done': ('info', False, ('delivery', 'took_ms', 'bytes', 'attempts')),
     'fetch_failed': ('warning', False, ('delivery', 'attempt', 'reason', 'detail')),
     'upload_done': ('info', False, ('delivery', 'took_ms', 'bytes', 'attempts', 'tls_version')),
@@ -112,16 +117,21 @@ EVENTS = {
     'file_removed': ('info', False, ('delivery', 'outcome', 'detail')),
     # A printer that cannot be connected to (outage.py, looking.py, connection_change.py).
     'printer_probe': ('info', False,
-                      ('case', 'tries', 'last_reason', 'status_port', 'status_port_ms',
+                      ('printer', 'case', 'tries', 'last_reason', 'status_port',
+                       'status_port_ms',
                        'file_port', 'file_port_ms', 'ping', 'ping_ms', 'device',
                        'device_digest_now', 'device_digest_then', 'address_now',
                        'address_then', 'same_network', 'same_router', 'router_digest_now',
                        'router_digest_then', 'other_serial_end', 'search_addresses',
                        'search_found', 'search_ms')),
-    'printer_certificate': ('info', False, ('port', 'serial_end', 'issuer', 'key_digest')),
-    'printer_followed': ('info', False, ('from', 'to', 'found_by')),
-    'printer_follow_refused': ('warning', False, ('address', 'found_by', 'other_serial_end')),
-    'connection_change': ('info', False, ('change_id', 'value', 'result')),
+    'printer_certificate': ('info', False, ('printer', 'port', 'serial_end', 'issuer',
+                                            'key_digest')),
+    'printer_followed': ('info', False, ('printer', 'from', 'to', 'found_by')),
+    'printer_follow_refused': ('warning', False, ('printer', 'address', 'found_by',
+                                                  'other_serial_end')),
+    'connection_change': ('info', False, ('printer', 'change_id', 'value', 'result')),
+    # The answer for a printer's three values: the ask and the printer, never a value.
+    'printer_values_given': ('info', False, ('printer', 'ask')),
     'error': ('error', True, ('doing', 'kind', 'message', 'where', 'trace', 'delivery')),
     'note': ('info', True, ('kind',)),
 }
@@ -418,7 +428,10 @@ class Telemetry:
 
     def secrets(self):
         config = self.config
-        found = [getattr(config, 'access_code', None), getattr(config, 'token', None),
+        # Every printer's access code (the several printers design), and the token.
+        codes = [getattr(entry, 'access_code', None)
+                 for entry in list(getattr(config, 'printers', None) or ())]
+        found = [*codes, getattr(config, 'access_code', None), getattr(config, 'token', None),
                  getattr(self.relay, 'token', None), self._refused_token]
         found += pairing_code_forms(getattr(config, 'pairing_code', None))
         found += self._more_secrets
@@ -654,10 +667,15 @@ class Telemetry:
                     getattr(self.relay, 'printer_messages_through', None))
             self._backoff = retrying.FIRST_WAIT_S
             self._next_at = now + EVERY_S
-        elif outcome in ('repair', 'unpaired'):
+        elif outcome in ('repair', 'removed'):
             # From now on unproven: the reports go again, without the token.
             self._refused_token = token
             self._next_at = now
+        elif outcome == 'unpaired':
+            # A bare 403 (rule 8): no record named the token's pairing, which may pass (a
+            # front server of before during a deploy). The token is kept, and the reports go
+            # again with it after the one retry policy's wait.
+            self._wait_after_failure(now)
         elif outcome == 'refused':
             sent = body['reports']
             if sent:
@@ -689,12 +707,55 @@ class Telemetry:
 #: when it begins (telling.SINCE becomes the time of day), one when it ends.
 RELAY_SILENT = 'PenguinSlicer has not answered since {since}.'
 RELAY_BACK = 'PenguinSlicer is answering again, {after}.'
-PRINTER_SILENT = 'The printer has not answered since {since}.'
-PRINTER_BACK = 'The printer is answering again, {after}.'
+#: `{printer}` is the printer's name in the Onshape group, or "The printer" before the relay
+#: has named it.
+PRINTER_SILENT = '{printer} has not answered since {since}.'
+PRINTER_BACK = '{printer} is answering again, {after}.'
+THE_PRINTER = 'The printer'
 
 
 def _ended(telling, words):
     return lambda seconds: words.replace('{after}', telling.after(seconds))
+
+
+class PrinterTelling:
+    """The connector's telling (telling.py) as one printer's code uses it: every note names
+    the printer's id (`printer`, the several printers design), and a lasting condition is this
+    printer's own. `printer_id` may be set later (the printer of before, once assigned)."""
+
+    def __init__(self, telling, printer_id=None):
+        self.telling = telling
+        self.printer_id = printer_id or None
+
+    @property
+    def wall(self):
+        return self.telling.wall
+
+    @property
+    def telemetry(self):
+        return getattr(self.telling, 'telemetry', None)
+
+    def after(self, seconds):
+        return self.telling.after(seconds)
+
+    def say(self, text):
+        self.telling.say(text)
+
+    def note(self, kind, text, /, **fields):
+        if fields.get('printer') is None:
+            fields['printer'] = self.printer_id
+        self.telling.note(kind, text, **fields)
+
+    def note_error(self, doing, error, *, delivery=None, said=None):
+        self.telling.note_error(doing, error, delivery=delivery, said=said)
+
+    def add_secret(self, value):
+        told = getattr(self.telling, 'add_secret', None)
+        if told is not None:
+            told(value)
+
+    def lasting(self, key, began, ended):
+        return self.telling.lasting(f'{key} {self.printer_id or ""}'.strip(), began, ended)
 
 
 class RelayWatch:
@@ -739,13 +800,15 @@ class PrinterWatch:
     screen when the printer stops answering (or does not answer at the start) and one when
     it answers again (`telling.lasting`). Called on the library's own thread."""
 
-    def __init__(self, telling, clock, *, address, found_by):
+    def __init__(self, telling, clock, *, address, found_by, name=''):
         self.telling = telling
         self.clock = clock
         self.address = address
         self.found_by = found_by
-        self.silence = telling.lasting('printer', PRINTER_SILENT,
-                                       _ended(telling, PRINTER_BACK))
+        named = name or THE_PRINTER
+        self.silence = telling.lasting('printer', PRINTER_SILENT.replace('{printer}', named),
+                                       _ended(telling, PRINTER_BACK.replace('{printer}',
+                                                                            named)))
         self._lock = threading.Lock()
         self.attempt = 0
         self._attempt_at = None

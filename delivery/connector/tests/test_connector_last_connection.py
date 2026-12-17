@@ -132,3 +132,27 @@ def test_the_file_written_by_pair_gives_the_second_last_connected_sentences_sour
     assert looking.outage.report()['last_message_from'] == 'pair'
     assert looking.outage.report()['last_message_age_s'] == 300
     assert BACKEND
+
+
+def test_each_printer_has_its_own_file_and_the_printer_of_before_keeps_the_old_name(tmp_path):
+    """The several printers design: the file of the last connection becomes one per printer,
+    by printer id; the printer of a home of before (no id yet) keeps the file's old name,
+    which `moved` renames once the relay assigns its id."""
+    home = str(tmp_path)
+    assert last_connection.path_in(home) == os.path.join(home, 'last-connection.json')
+    assert last_connection.path_in(home, 'p2179899153f1b1a3') == os.path.join(
+        home, 'last-connection-p2179899153f1b1a3.json')
+    assert last_connection.path_in(home, '') == last_connection.path_in(home)
+    last_connection.save(last_connection.path_in(home), at=5.0, by='run')
+    assert last_connection.moved(home, 'p2179899153f1b1a3') is True
+    assert last_connection.load(last_connection.path_in(home, 'p2179899153f1b1a3'))['at'] == 5.0
+    assert not os.path.exists(last_connection.path_in(home))
+    assert last_connection.moved(home, 'p2179899153f1b1a3') is False
+
+
+def test_a_forgotten_printers_file_is_removed(tmp_path):
+    home = str(tmp_path)
+    path = last_connection.path_in(home, 'p2179899153f1b1a3')
+    last_connection.save(path, at=5.0, by='run')
+    assert last_connection.remove(path) is True and not os.path.exists(path)
+    assert last_connection.remove(path) is True
