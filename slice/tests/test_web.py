@@ -26,7 +26,7 @@ HEADERS = {USER_KEY_HEADER: USER_KEY}
 # A failure of the service (contracts/error-report.md): the user reads these, and the slice
 # service's own sentence leads the detail.
 SERVICE_MESSAGE = "Something went wrong inside PenguinSlicer."
-SERVICE_REMEDY = "Tell the PenguinSlicer team what you were doing when it happened."
+SERVICE_REMEDY = "Tell PenguinSlicer developers what you were doing when it happened."
 NOT_READ = "This plate configuration could not be read: "
 TOO_LARGE_TO_READ = NOT_READ + "it is larger than 1,048,576 bytes.\n"
 

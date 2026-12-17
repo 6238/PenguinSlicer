@@ -466,7 +466,7 @@ test('an answer that is not a part\'s record is the wizard\'s bad_answer, and th
   await page.parts.idle();
   assert.deepEqual(page.parts.rows(), []);
   assert.equal(page.panel.notices[0].what, 'odd: Something went wrong inside PenguinSlicer.');
-  assert.equal(page.panel.notices[0].todo, 'Tell the PenguinSlicer team what you were doing when it happened.');
+  assert.equal(page.panel.notices[0].todo, 'Tell PenguinSlicer developers what you were doing when it happened.');
 });
 
 const BAD_RECORDS = [
@@ -844,5 +844,5 @@ test('every listener is told of each change', async () => {
 
 test('the sentences of the Parts step say no role words', () => {
   const all = Object.values(sentences).map((v) => JSON.stringify(typeof v === 'function' ? v('X', 2, 3) : v)).join(' ');
-  assert.doesNotMatch(all.replaceAll('the PenguinSlicer team', ''), /student|mentor|team/i);
+  assert.doesNotMatch(all, /student|mentor|team/i);
 });

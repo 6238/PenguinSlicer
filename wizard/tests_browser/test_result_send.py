@@ -196,7 +196,7 @@ def test_a_sliced_file_the_preview_cannot_read_is_an_amber_message_in_place_of_t
         w.page.clock.run_for(50)
     box = w.page.locator(".preview-view-message .msg.warn")
     assert box.locator(".what").inner_text() == "Something went wrong inside PenguinSlicer."   # the service's words
-    assert box.locator(".todo").inner_text() == "Tell the PenguinSlicer team what you were doing when it happened."
+    assert box.locator(".todo").inner_text() == "Tell PenguinSlicer developers what you were doing when it happened."
     assert box.locator("button").all_inner_texts() == ["Slice again"]
     assert not w.page.locator(".preview-view-box").is_visible()
     assert w.page.locator("#layer-readout").get_attribute("aria-busy") == "false"
@@ -320,7 +320,7 @@ def test_a_download_answered_without_the_details_is_a_red_message_and_nothing_is
     w.page.click("#btn-do")
     w.until("return Boolean(document.querySelector('#send-errors .msg.error'));")
     assert w.page.locator("#send-errors .what").inner_text() == "Something went wrong inside PenguinSlicer."   # the service's words
-    assert w.page.locator("#send-errors .todo").inner_text() == "Tell the PenguinSlicer team what you were doing when it happened."
+    assert w.page.locator("#send-errors .todo").inner_text() == "Tell PenguinSlicer developers what you were doing when it happened."
     assert w.page.locator("#final-action").is_visible()
     assert w.page.locator("#notices .notice").count() == 0
     assert [p for (m, p, _) in front_server.bodies if p.startswith(FILE)] == [FILE]      # the preview's fetch only

@@ -329,7 +329,7 @@ TWO = [{"ref": "box", "orientation": "+z", "angle": 0, "x": 50.0, "y": 50.0},
 SPACED = [dict(TWO[0]), dict(TWO[1], x=80.0)]
 # A failure of the service: the user reads the service's words, and the slice service's own
 # sentence (an Expected's `message` for these codes) leads its detail, for the log.
-SERVICE_REMEDY = "Tell the PenguinSlicer team what you were doing when it happened."
+SERVICE_REMEDY = "Tell PenguinSlicer developers what you were doing when it happened."
 SERVICE_MESSAGE = "Something went wrong inside PenguinSlicer."
 # Written out, not imported, so a change to the remedies fails a test.
 TOO_CLOSE_REMEDY = ("Spread the instances out (or press Arrange), or remove some and print them later; then "
@@ -662,11 +662,10 @@ def test_no_report_says_new_plate_and_printing_another_time_is_later(code, tmp_p
 @pytest.mark.parametrize("code", list(EXPECTED))
 def test_no_report_names_a_role_or_the_server_by_an_old_or_internal_name(code, tmp_path, monkeypatch):
     """The plan's standing requirement "Words": no sentence a user sees says student, mentor or
-    team, but for "the PenguinSlicer team" of the service's words; and none calls the slice
-    service "the print server" or by its internal name, since the wizard shows every sentence as
-    it is. "The slicer" and "the server" are the words."""
+    team; and none calls the slice service "the print server" or by its internal name, since the
+    wizard shows every sentence as it is. "The slicer" and "the server" are the words."""
     _exc, report = produce(code, tmp_path, monkeypatch)
-    words = (report["message"] + " " + report["remedy"]).replace("the PenguinSlicer team", "")
+    words = report["message"] + " " + report["remedy"]
     assert not re.search(r"student|mentor|\bteam|print server|slice service|ask an? ", words, re.I), words
     assert "`" not in words and "upgrade-orca" not in words          # no command of the code's
 

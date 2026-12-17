@@ -39,7 +39,7 @@ PLACES = 5
 GATHER_BOUND_S = 10
 #: The service's words (contracts/error-report.md, "The service's words").
 SERVICE_MESSAGE = "Something went wrong inside PenguinSlicer."
-SERVICE_REMEDY = "Tell the PenguinSlicer team what you were doing when it happened."
+SERVICE_REMEDY = "Tell PenguinSlicer developers what you were doing when it happened."
 FINAL_STATES = ("done", "failed", "cancelled")
 ID_CHARACTERS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
 INCH_MM = 25.4

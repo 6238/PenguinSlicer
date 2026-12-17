@@ -52,9 +52,9 @@ for character:
 | Field | Words |
 |---|---|
 | `message` | Something went wrong inside PenguinSlicer. |
-| `remedy` | Tell the PenguinSlicer team what you were doing when it happened. |
+| `remedy` | Tell PenguinSlicer developers what you were doing when it happened. |
 
-They name the PenguinSlicer team and give no means of reaching it: no address, page or
+They name PenguinSlicer developers and give no means of reaching them: no address, page or
 link. They never offer to try again, nor hint at it, since for many of these failures trying
 again cannot help; they say the failure was PenguinSlicer's, and they name no component
 and never blame the user. A user interface offers to try again only where it can: for a failure of the service
@@ -87,7 +87,7 @@ go to the `detail`, and so to the log, for whoever runs PenguinSlicer:
   "the computer running the printer connector", never "the computer the printer
   connector runs on";
 - asking an administrator ("Ask an administrator to …"): an administrator is every user of
-  a group, so the reader is told directly what to do ("Restart the printer connector").
+  an Onshape group, so the reader is told directly what to do ("Restart the printer connector").
 
 A sentence may still say "the slicer" for what slices a plate and "the server" for
 PenguinSlicer's end of the connection, as in a busy slicer or a server being slow, where
@@ -249,6 +249,28 @@ layout's worker, `wizard.preview_failed` for the layer preview's).
 `wizard.geometry`, `wizard.parts` and `wizard.settings` are not codes: they are names the
 running wizard exports for its tests.
 
+### To be built: the codes of the build before other Onshape groups
+
+Fixed by the specs of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#units)
+and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)); each row names the
+unit that builds it. Until then the tables above hold: `check_user_words.py` reads these rows
+only for the examples under [examples/to-be-built/](examples/to-be-built/README.md), where they
+stand over the rows above. The unit that builds a code moves its row into its component's
+table.
+
+| Code | Kind | Note | Built in |
+|---|---|---|---|
+| `slice.bad_filament_overrides` | Can act on | "The filament setting <name> cannot be changed here." for a setting not offered (the reason in the `detail`), or a value's sentence as for `slice.bad_overrides`; its remedy and `action` are `slice.bad_overrides`' | 1C |
+| `slice.unknown_filament` | Can act on | "PenguinSlicer does not have the filament <alias> for this printer." / "Choose a filament from the list." | 1C |
+| `slice.setting_past_printer_limit` | Can act on | Only in a problem of the slice service's check for one printer type and nozzle: "<setting> must be at most <limit> on a <model> with a <d> mm nozzle, not <value>." / "Change that setting, or choose another printer." | 1C |
+| `front.configuration_invalid` | The service's | Changed from "Can act on": every case a screen can cause is prevented there, so one that still arrives is a failure of the service; the rule and the path go to the `detail` and `where.path` | 1F |
+| `front.configuration_save_unknown` | Can act on | "That earlier configuration is no longer kept." / "Choose a newer save from the History." | 1H |
+| `front.configuration_file_invalid` | Can act on | "<file name> is not a PenguinSlicer configuration, so nothing was put back." (`where.why` `"rule"`) or "<file name> holds a value PenguinSlicer does not accept, so nothing was put back." (`where.why` `"value"`, with `where.problem`), each with "Choose another file, or put back a save from the History." | 1F |
+
+The error report's `where` gains, for these codes only, `path` (the place in a configuration a
+rule or the check refused, `filaments.changed[0].profiles.changed[0].layers`), `why` (`"rule"`
+or `"value"`) and `problem` (the line "<profile> of <filament>: <the check's sentence>").
+
 ## Actions
 
 The names an error report's `action` may carry, and what a user interface does with each. An
@@ -328,6 +350,12 @@ itself, by these codes, so each is never renamed once released
   slice."; rewording them, and a check that refuses the word, wait in
   [the backlog](../docs/plans/penguin-slicer-plan.md#plate-in-the-users-words). A new
   sentence does not say it.
+- **"Onshape group", never "group" alone.** The users who share a configuration and a printer
+  are an Onshape group in every sentence a user reads ("No printer is paired with this
+  Onshape group yet.").
+- **A name stands as it is, never in quotation marks.** A printer's, a printer connector's or
+  a part's name is written plainly ("Unpair Shop H2S in the printer details first"), with no
+  straight or typographic quotation marks around it or any other words.
 - **A first meeting with a term explains it.** A sentence a user may read before ever
   setting up a printer connector says what one is, or sits beside a link that does ("How to
   pair a printer").
@@ -383,10 +411,14 @@ itself, by these codes, so each is never renamed once released
   "PenguinSlicer's printer program", or the computer placed by its distance from the
   printer, as the rule above lists the words), when any
   example's `message`, `remedy` or hint holds a retired phrase (the script's
-  `RETIRED_PHRASES`: "the computer the printer connector runs on", asking an administrator)
-  or a contraction, and when the code that writes a user's sentences (the script's
-  `SENTENCE_SOURCES`) holds a retired phrase. Contractions are checked in the examples only,
-  since Orca's and the printers' own words, quoted in the code, hold them.
+  `RETIRED_PHRASES`: "the computer the printer connector runs on", asking an administrator,
+  "the PenguinSlicer team"), a contraction, "group" or "groups" not right after "Onshape ",
+  or words in quotation marks, and when the code that writes a user's sentences (the
+  script's `SENTENCE_SOURCES`) holds a retired phrase, or a string literal there that is not
+  a name says "group" alone, but for the exceptions the script's `GROUP_ALLOWED` names, each
+  with its reason (a detail, a log line, a header's name). Contractions and quotation marks
+  are checked in the examples only, since Orca's and the printers' own words, quoted in the
+  code, hold them.
   Printer delivery's fast suite runs the script's check over the repository's examples,
   and over a copy with one such word planted; the front server's runs its `--self-test`,
   which plants each retired phrase and a contraction and checks that each is refused.

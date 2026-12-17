@@ -95,10 +95,10 @@ export const HOW_TO_UPDATE = 'How to update it';
 export const CLOSE_DETAILS = 'Close the printer details';
 
 // Pairing and unpairing, in the printer details (wizard/README.md, "Pairing a printer"). A group
-// is named by its name from GET /api/me, "your group" when none is known.
+// is named by its name from GET /api/me, "your Onshape group" when none is known.
 export const PAIRING_CODE = 'Pairing code';
 export const PAIR = 'Pair';
-export const YOUR_GROUP = 'your group';
+export const YOUR_GROUP = 'your Onshape group';
 export const PAIRED = (name, group) => `Paired with ${name}. Everyone in ${group} can now send to it.`;
 export const UNPAIR_LINK = 'Unpair this printer';
 export const UNPAIR_QUESTION = (name, group) => `Unpair ${name}? Nobody in ${group} can send to it until it is paired again.`;

@@ -94,7 +94,7 @@ def test_every_failure_of_the_service_the_stand_in_gives_carries_the_services_wo
     # contracts/error-report.md, "Every code and its kind": the stand-in answers as the slice
     # service does, so a failure of the service carries the service's words.
     service = {"message": "Something went wrong inside PenguinSlicer.",
-               "remedy": "Tell the PenguinSlicer team what you were doing when it happened."}
+               "remedy": "Tell PenguinSlicer developers what you were doing when it happened."}
     answers = [
         http.get("/nothing"),                                                # bad_request
         http.post("/parts?units=cm", content=BRACKET, headers=KEY),          # bad_units

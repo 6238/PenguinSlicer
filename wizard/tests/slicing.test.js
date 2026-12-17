@@ -206,7 +206,7 @@ test('a body over 1 MB is not sent: a failure of the service in the service\'s w
   assert.equal(view.kind, 'failed');
   assert.equal(view.report.code, 'wizard.plate_configuration_over_size');
   assert.equal(view.what, 'Something went wrong inside PenguinSlicer.');
-  assert.equal(view.todo, 'Tell the PenguinSlicer team what you were doing when it happened.');
+  assert.equal(view.todo, 'Tell PenguinSlicer developers what you were doing when it happened.');
   assert.match(view.report.detail, /^plate configuration \d+ bytes, cap 1048576$/);
   assert.deepEqual(view.actions.map((a) => a.id), []);
 });
@@ -752,7 +752,7 @@ for (const code of SERVICE_ON_A_SLICE) {
   test(`a slice that fails with ${code}, a failure of the service, shows the component's sentences as they are, no Details`, async () => {
     const page = await openPage();
     const error = errorReport(code, {
-      message: 'Something went wrong inside PenguinSlicer.', remedy: 'Tell the PenguinSlicer team what you were doing when it happened.',
+      message: 'Something went wrong inside PenguinSlicer.', remedy: 'Tell PenguinSlicer developers what you were doing when it happened.',
       retryable: true, orca_sentence: 'Object can\'t be printed for empty layer between 9.9 and 11.34.',
     });
     feedStream(page, events.progress(progress()), events.progress(failedReport(error)));
