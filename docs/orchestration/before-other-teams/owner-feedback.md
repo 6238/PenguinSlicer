@@ -546,3 +546,21 @@ nothing on it is repeated below it.
   Drawn in `docs/mockups/before-other-groups/navigation-concept-a.html`: each filament a
   section, a dark band with Close always at its right, a task named as an item is. The
   owner's reaction is awaited.
+- **On concept A in more states (owner):**
+  - **Design target: fewer than 10 filaments, most commonly fewer than 5.**
+  - **The way back from a printer or a profile (a lone "‹" before the title) is too
+    subtle;** users will not discover it.
+  - **Save and Revert on a profile are clear, but the printer's screen is inconsistent
+    with it** (buttons that act at once, no Save).
+  - **A profile's screen must say which filament it belongs to, on the form itself,** even
+    though the list on the left says it too: users will not carry that from the list to the
+    form, and two filaments may each have a profile of the same name ("Structural").
+  - **Liked: the filaments in the menu, and the darker blue.**
+  - **Asked to see "Add a nozzle" and "Change the access code",** since each is another
+    level of depth.
+  (Agent's reading, drawn in the same file: the way back is a bordered button that names
+  where it goes; every item's title has a line under it saying what it is and what it
+  belongs to; every item's screen is one form with Save and Revert at its foot and Remove
+  at the right, the printer's included; a nozzle is added and the access code changed in
+  place on the printer's form, so nothing opens below an item. The last two differ from the
+  configuration spec, where the printers' screen has no Save.)
