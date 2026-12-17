@@ -94,6 +94,16 @@ setup" opens in whichever setup is chosen.
 
 ### The Parts, Settings, Layout and Preview steps
 
+**The summary at the top of every step from Settings on** (Settings, Layout, Preview with its
+slicing card, and Send) is three short lines in the same place and form at every width: "5
+parts, 16 instances"; the filament and the profile, "PETG · Structural" (with the amber chip of
+changes from advanced settings when there are any); then the printer and the nozzle, "Shop H2S ·
+0.6 mm High Flow nozzle". With no printer the printer is the printer type, "Bambu Lab H2S · 0.6
+mm High Flow nozzle"; with no nozzle chosen the nozzle reads "Nozzle not known". It follows every
+choice as it is made, on the Settings step and in the printer choice of the Send step. No other
+line of these steps repeats the printer and the nozzle as a status line; the Settings step's
+menus and the Send step's "Nozzle chosen" and "On Shop H2S now" lines stay, since they compare.
+
 - In a browser tab (Width 800 px), the Parts step's upload area with the switch "Read STL
   files in: inches / millimetres", kept by the browser, as the built page has it
   (`parts-upload`, any setup). Inside Onshape the prompt stands in its place.
@@ -114,14 +124,14 @@ setup" opens in whichever setup is chosen.
 - A profile that sets a value for one nozzle flow only (`settings-flow`, Warm on a standard
   nozzle); a filament that does not fit the printer, greyed (`settings-notfit`); a profile
   holding a setting PenguinSlicer no longer has (`settings-lost`, Low fan).
-- The Layout step's line of figures names the printer and the nozzle as plain text, "Shop H2S
-  · 0.6 mm High Flow nozzle: 340 × 320 mm, …" (`layout-line`, any setup); redrawn for a
-  smaller printer, for the built-in default, and after another user removed the target
-  (`layout-redrawn`, `layout-default`, `layout-removed`). The printer is chosen at the
-  Settings and Send steps, not here. Arrange packs the parts so that they fit a 256 mm
-  printer.
-- The Preview step's slicing card and result name the printer and the nozzle the same way
-  (`preview-line`, any setup).
+- The Layout step's line of figures under the view holds only the sizes, "340 × 320 mm, up to
+  340 mm tall, 12 mm apart"; the printer and the nozzle are in the summary (`layout-line`, any
+  setup); redrawn for a smaller printer, for the built-in default, and after another user
+  removed the target (`layout-redrawn`, `layout-default`, `layout-removed`). The printer is
+  chosen at the Settings and Send steps, not here. Arrange packs the parts so that they fit a
+  256 mm printer.
+- The Preview step's slicing card reads "Slicing" with its share, and its result shows the
+  figures; the printer and the nozzle are in the summary (`preview-line`, any setup).
 
 ### The Send step
 
@@ -195,6 +205,13 @@ the area on Printers.
 - **Leaving a form with changes not saved** (by the back button, by another section, by
   Close) shows the amber question at the top of the form: "Structural of PETG has changes that
   are not saved." with Save, Leave without saving and Keep editing.
+- **Leaving a task once something was typed in it** (Add a printer connector, Add a printer,
+  Add a filament, Add a profile; by the back button, by another section, by Close) shows the
+  same amber question at the top of the task: "Leave Add a printer connector? What you typed
+  is not kept." with **Leave** and **Keep going**. Keep going stays with what was typed. A task
+  with nothing typed leaves at once. In Add a filament, words in the search or a filament
+  ticked count as typed; the three menus do not. Below 480 px a task has no list of sections,
+  so it is left by the back button or Close.
 
 Each screen, its link name in brackets:
 
@@ -240,7 +257,8 @@ Each screen, its link name in brackets:
   and its quality, **Add a profile**, then "This filament" (its Name and the catalog filament
   it comes from). Removing a filament (`filament-remove`).
 - Leaving with changes not saved: a profile by its back button (`leave-back`), PETG for
-  another section (`leave-section`), PETG by Close (`leave-close`). Any setup.
+  another section (`leave-section`), PETG by Close (`leave-close`). Any setup. Leaving the task
+  Add a printer connector with a code typed, by Close (`leave-task`, any setup).
 - Add a filament: the search, typed, All printers, nothing matching (`search`, `search-typed`,
   `search-all`, `search-empty`, any setup). Search and the menus filter as you type; the
   Printer menu names models.

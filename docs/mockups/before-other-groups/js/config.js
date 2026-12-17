@@ -125,6 +125,8 @@
   PS.cfgRender = function () { if (!$('#config').hidden) render(); };
   PS.cfgReset = function () { C.results = {}; C.form = null; C.leaving = null; C.confirm = null; C.menuOpen = false; C.flash = null; };
   function formDirty() { return !!(C.form && C.form.dirty && C.form.dirty()); }
+  /* whether anything was typed in a task's fields */
+  function typed() { for (var i = 0; i < arguments.length; i++) if (String(arguments[i] || '').trim()) return true; return false; }
   /* every way off a form with changes not saved asks first, at the top of the form */
   function guarded(fn) {
     C.menuOpen = false;
@@ -260,9 +262,18 @@
   /* the question when leaving a form with changes not saved */
   function askBox() {
     var a = el('div', 'cfg-ask');
-    a.appendChild(el('b', null, C.form.name + ' has changes that are not saved.'));
     var acts = el('div', 'cfg-foot');
     var then = C.leaving;
+    /* a task (Add a printer connector, Add a printer, Add a filament, Add a profile) has nothing to
+       save: once something was typed in it, leaving asks only whether to drop what was typed */
+    if (C.form.task) {
+      a.appendChild(el('b', null, 'Leave ' + C.form.name + '? What you typed is not kept.'));
+      acts.appendChild(bt('Leave', 'pri', function () { C.leaving = null; C.form = null; then(); }));
+      acts.appendChild(bt('Keep going', null, function () { C.leaving = null; render(); }));
+      a.appendChild(acts);
+      return a;
+    }
+    a.appendChild(el('b', null, C.form.name + ' has changes that are not saved.'));
     var sv = bt('Save', 'pri', function () {
       C.leaving = null;
       C.form.save(function () { then(); });
@@ -692,8 +703,9 @@
 
   /* ---- the task Add a printer connector (pairing) */
   function renderPair(col) {
-    var F = form('pair', function () { return { code: '', name: '' }; }); F.name = TASKS.pair; F.dirty = null;
+    var F = form('pair', function () { return { code: '', name: '' }; }); F.name = TASKS.pair;
     var d = F.d;
+    F.task = true; F.dirty = function () { return typed(d.code, d.name); };
     col.appendChild(kindLine(['A new printer connector for ', [PS.GROUP]]));
     var ol = el('ol', 'cfg-steps');
     var s1 = el('li'); s1.appendChild(document.createTextNode('On a computer on the same network as the printer, run the printer connector. ')); s1.appendChild(lk('How to run it', 'cfg-txtlk', function () {})); ol.appendChild(s1);
@@ -728,8 +740,9 @@
   function renderAddPrinter(col) {
     var c = connectorById(C.sub.conn) || S.connectors[0];
     if (!c) { go('printers'); return; }
-    var F = form('add:' + c.id, function () { return { name: '', serial: '', ip: '', code: '' }; }); F.name = TASKS.add; F.dirty = null;
+    var F = form('add:' + c.id, function () { return { name: '', serial: '', ip: '', code: '' }; }); F.name = TASKS.add;
     var d = F.d;
+    F.task = true; F.dirty = function () { return typed(d.name, d.serial, d.ip, d.code); };
     col.appendChild(kindLine(['A new printer on ', [c.name]]));
     var s = el('p', 'cfg-note'); s.appendChild(document.createTextNode('PenguinSlicer reaches a printer only when LAN Only Mode and Developer Mode are both on. ')); s.appendChild(lk('What this changes on the printer', 'cfg-txtlk', function () {})); col.appendChild(s);
     var w = el('p', 'cfg-note'); w.appendChild(lk('Where to find these on the printer\'s screen', 'cfg-txtlk', function () {})); col.appendChild(w);
@@ -1115,8 +1128,9 @@
   /* ---- the task Add a profile: a new profile of this filament, starting as a copy of one of its own */
   function renderAddProfile(col) {
     var cfg = PS.config(), f = PS.findFilament(cfg, filId(C.section));
-    var F = form('addProfile:' + f.id, function () { return { name: '', purpose: '', from: f.profiles[0].id }; }); F.name = TASKS.addProfile; F.dirty = null;
+    var F = form('addProfile:' + f.id, function () { return { name: '', purpose: '', from: f.profiles[0].id }; }); F.name = TASKS.addProfile;
     var d = F.d;
+    F.task = true; F.dirty = function () { return typed(d.name, d.purpose); };
     col.appendChild(kindLine(['A new profile of ', [f.name]]));
     var bad = el('div', 'cfg-bad');
     col.appendChild(fld('Name', input(d.name, function (v) { d.name = v; upd(); }, { max: 40 }), bad));
@@ -1145,8 +1159,10 @@
   /* ================================================================ Add a filament: the search of the catalog filaments */
   function renderSearch(col) {
     var cfg = PS.config(), keys = PS.groupKeys(cfg), models = PS.groupModels();
-    var sb = form('add-filament', function () { return { ticked: {}, q: '', brand: '', material: '', printer: 'yours' }; }); sb.name = 'Add a filament'; sb.dirty = null;
+    var sb = form('add-filament', function () { return { ticked: {}, q: '', brand: '', material: '', printer: 'yours' }; }); sb.name = 'Add a filament';
     var st = sb.d;
+    /* typed: words in the search, or a filament ticked; the three menus are not typing */
+    sb.task = true; sb.dirty = function () { return typed(st.q) || Object.keys(st.ticked).length > 0; };
     var noPrinter = !models.length && !cfg.downloads.filter(function (x) { return !x.lost; }).length;
     var brands = [], materials = [];
     PS.CATALOG.forEach(function (c) { if (brands.indexOf(c.brand) < 0) brands.push(c.brand); if (materials.indexOf(c.material) < 0) materials.push(c.material); });

@@ -251,12 +251,16 @@
     s.hidden = false; s.innerHTML = '';
     var cfg = PS.config(), f = PS.findFilament(cfg, S.plate.filamentId), pr = f && PS.findProfile(cfg, f.id, S.plate.profileId);
     s.appendChild(el('div', 'sum-line', '5 parts, 16 instances'));
+    /* what the parts are sliced with, the same two lines at every width on every step from Settings on:
+       the filament and the profile, then the printer (the printer type with no printer) and the nozzle */
     var set = el('div', 'sum-line sum-set');
     set.appendChild(el('span', 'sum-text', (f ? f.name : '') + ' · ' + (pr ? pr.name : '')));
     var n = Object.keys(S.plate.changes).length;
     if (n) set.appendChild(el('span', 'chip adv', '+' + n + (n === 1 ? ' change' : ' changes')));
     s.appendChild(set);
+    s.appendChild(el('div', 'sum-line sum-target', PS.targetLine()));
   }
+  PS.renderSummary = renderSummary;
 
   /* ---- Parts: the list, faked. Outside Onshape (in a browser tab) the upload area and the switch
      "Read STL files in", kept by the browser as the built page keeps it, in place of the prompt */
@@ -385,7 +389,7 @@
   /* ---- Layout: the line of figures with the printer choice, and the plate from above */
   PS.figuresLine = function () {
     var key = PS.targetKey(), size = PS.psize(key);
-    return ': ' + size[0] + ' × ' + size[1] + ' mm, up to ' + size[2] + ' mm tall, 12 mm apart';
+    return size[0] + ' × ' + size[1] + ' mm, up to ' + size[2] + ' mm tall, 12 mm apart';
   };
   function renderLayout() {
     var key = PS.targetKey(), size = PS.psize(key), box = $('#layout-body'); box.innerHTML = '';
@@ -422,10 +426,8 @@
     var msgs = el('div'); msgs.id = 'layout-errors';
     if (S.plate.targetGone) msgs.appendChild(msg('info', S.plate.targetGone, null, null));
     box.appendChild(msgs);
-    /* the line of figures names the printer and the nozzle chosen at the Settings step, as plain text */
-    var info = el('p', 'hint figures');
-    info.appendChild(el('strong', null, PS.targetLine()));
-    info.appendChild(document.createTextNode(PS.figuresLine()));
+    /* the line of figures holds only the sizes: the printer and the nozzle are in the summary at the top */
+    var info = el('p', 'hint figures', PS.figuresLine());
     box.appendChild(info);
   }
 
@@ -436,7 +438,7 @@
     if (S.plate.slices[key]) { showResult(box); return; }
     var card = el('div', 'slice-card');
     var top = el('div', 'slice-top'), tx = el('div', 'slice-text');
-    var title = el('div', 'slice-title'); var pct = el('span', null, '0%'); title.appendChild(pct); title.appendChild(document.createTextNode(' Slicing for ' + PS.targetLine()));
+    var title = el('div', 'slice-title'); var pct = el('span', null, '0%'); title.appendChild(pct); title.appendChild(document.createTextNode(' Slicing'));
     tx.appendChild(title); var bar = el('div', 'slice-bar'), fill = el('div'); fill.id = 'slice-bar-fill'; bar.appendChild(fill); tx.appendChild(bar);
     top.appendChild(tx); card.appendChild(top); box.appendChild(card);
     var t = 0; clearInterval(sliceTimer);
@@ -448,7 +450,6 @@
   function showResult(box) {
     var st = el('div', 'stats');
     [['2 h 35 min', 'print time'], ['86 g', 'filament'], ['412', 'layers']].forEach(function (x) { var d = el('div', 'stat'); d.appendChild(el('strong', null, x[0])); d.appendChild(document.createTextNode(x[1])); st.appendChild(d); });
-    st.appendChild(el('div', 'stat-line', 'Sliced for ' + PS.targetLine() + '.'));
     box.appendChild(st);
     if (S.plate.configChangedAfter) box.appendChild(configChangedLine());
     var v = el('div', 'gl-view preview-ph'); v.appendChild(el('div', 'view-note', 'The layer preview is not drawn in this mockup')); box.appendChild(v);
@@ -603,7 +604,7 @@
     /* 4. the blue line: another printer is free and takes the parts as they are */
     if (p && sliced && (!PS.connected(p) || p.state !== 'free')) {
       var other = sp.filter(function (x) { return x !== p && freeNow(x) && takesAsIs(x, key); })[0];
-      if (other) lines.appendChild(msg('info', other.name + ' is free and can print these parts as they are laid out.', null, [link('Choose ' + other.name, function () { S.plate.target = 'p:' + other.id; renderSend(); })]));
+      if (other) lines.appendChild(msg('info', other.name + ' is free and can print these parts as they are laid out.', null, [link('Choose ' + other.name, function () { S.plate.target = 'p:' + other.id; renderSend(); renderSummary(); })]));
     }
     /* 5. the amber warning of a printer that may not take commands */
     if (p && S.plate.signedWarn && p.model === 'P1S') {

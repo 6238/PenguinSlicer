@@ -204,11 +204,11 @@
       ['settings-flow', 'Settings: a profile that sets a value for one nozzle flow only (Warm)', 'several', function () { target('Garage H2S'); nozzle(0.4, 'std'); S.plate.profileId = 'g-warm0001'; step('settings'); }],
       ['settings-notfit', 'Settings: a filament that does not fit, greyed in the Filament menu', 'several', function () { target('Alex\'s A1'); step('settings'); openPick('#settings-body .field:nth-child(1)'); }],
       ['settings-lost', 'Settings: a profile holding a setting PenguinSlicer no longer has', 'several', function () { S.plate.profileId = 'g-lowfan1'; step('settings'); }],
-      ['layout-line', 'Layout: the line naming the printer and the nozzle', 'several', function () { step('layout'); }, ALL],
+      ['layout-line', 'Layout: the printer and the nozzle in the summary, the sizes under the view', 'several', function () { step('layout'); }, ALL],
       ['layout-redrawn', 'Layout: redrawn for Alex\'s X1C, instances kept from the centre', 'several', function () { target('Alex\'s X1C'); step('layout'); }],
       ['layout-default', 'Layout: no printer, the built-in default\'s printer type', 'none', function () { step('layout'); }],
       ['layout-removed', 'Layout: the target removed by another user', 'several', function () { target('Garage H2S'); step('layout'); PS.event('remove_target'); }],
-      ['preview-line', 'Preview: sliced for the printer and the nozzle', 'several', function () { sliceNow(); step('preview'); }, ALL]
+      ['preview-line', 'Preview: sliced, the printer and the nozzle in the summary', 'several', function () { sliceNow(); step('preview'); }, ALL]
     ]],
     ['The Send step', [
       ['send-printing', 'Chosen printer printing (another user\'s print), with the blue line', 'several', function () { sliceNow(); step('send'); }],
@@ -286,6 +286,7 @@
       ['leave-back', 'Leaving a profile with changes not saved by its back button: the question', 'several', function () { profile('d-petg', 'd-petg-structural'); draft(function (d) { d.name = 'Structural 2'; }); clickText('‹ PETG', $('#config')); }, ALL],
       ['leave-section', 'Leaving PETG with changes not saved for another section: the same question', 'several', function () { petgChanged(); PS.cfgGuarded(function () { PS.cfgGo('history'); }); }, ALL],
       ['leave-close', 'Leaving PETG with changes not saved by Close: the same question', 'several', function () { petgChanged(); clickText('Close', $('#config')); }, ALL],
+      ['leave-task', 'Leaving the task Add a printer connector with a code typed: Leave or Keep going', 'several', function () { cfg('printers', { type: 'pair' }); draft(function (d) { d.code = 'K7M2Q9'; }); clickText('Close', $('#config')); }, ALL],
       ['search', 'Add a filament: the search', 'several', function () { search({}); }, ALL],
       ['search-typed', 'Add a filament: "petg bambu" typed, one ticked', 'several', function () { search({ ticked: { 'Bambu PETG HF': true }, q: 'petg bambu' }); }, ALL],
       ['search-all', 'Add a filament: All printers', 'several', function () { search({ material: 'PA-CF', printer: 'all' }); }, ALL],

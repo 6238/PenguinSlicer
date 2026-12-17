@@ -324,8 +324,8 @@
     return pkey(model, n.size, n.flow);
   };
   PS.targetName = function (t) { var p = PS.targetPrinter(t); return p ? p.name : 'Bambu Lab ' + parts(PS.targetKey(t)).model; };
-  /* "Shop H2S · 0.6 mm High Flow nozzle": the line of the Layout and Preview steps */
-  PS.targetLine = function () { return PS.targetName() + ' · ' + PS.nozzleWords(S.plate.nozzle); };
+  /* "Shop H2S · 0.6 mm High Flow nozzle": the printer and nozzle line of the summary at the top of each step */
+  PS.targetLine = function () { return PS.targetName() + ' · ' + (S.plate.nozzle ? PS.nozzleWords(S.plate.nozzle) : 'Nozzle not known'); };
   /* the printer choice: supported printers by name, then For download */
   PS.choiceItems = function () {
     var cfg = PS.config(), items = [];
