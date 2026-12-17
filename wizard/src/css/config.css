@@ -1,0 +1,133 @@
+/* The gear in the header and the configuration area, taken from the mockup "before other Onshape
+   groups" (docs/mockups/before-other-groups/css/config.css, its fourth round), whose colours and
+   sizes are the approved navigation's (navigation-concept-a.html). The area is a view over the
+   panel like advanced settings (panel.css, .advanced). Container queries on the panel's width, as
+   the built style sheets use: one band row and the list of sections from 480 px; two band rows and
+   the menu of sections below. Nothing scrolls sideways at 320 px. */
+
+/* ---- the header's configuration line: the Onshape group's name, cut before the gear, never the gear ---- */
+#wizard .config-status { display: flex; align-items: center; min-width: 0; }
+#wizard .config-status .cfg-label { flex: none; white-space: pre; }
+#wizard .config-status .cfg-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wizard .config-status .group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wizard .gear-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin: -2px 0 -2px 3px; padding: 0;
+                    background: none; border: 1px solid transparent; border-radius: 4px; color: var(--muted); cursor: pointer; opacity: 0.7; }
+#wizard .gear-btn svg { width: 13px; height: 13px; }
+#wizard .gear-btn:hover { opacity: 1; color: var(--ink); background: var(--panel-2); border-color: var(--line); }
+#wizard .gear-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
+
+/* ---- the area: one dark band directly under the title, the same on every screen ---- */
+#wizard .config-area .adv-brand { border-bottom: 0; }
+#wizard .config-area { font-size: 14px; line-height: 20px; }
+#wizard .cfg-band { flex: none; position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "cap cap" "line close";
+                    column-gap: 8px; align-items: center; padding: 6px 14px 8px; background: #0b3a66; color: #fff; }
+#wizard .cfg-cap { grid-area: cap; font-size: 11px; line-height: 16px; letter-spacing: .05em; text-transform: uppercase; color: #b9d6f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-line { grid-area: line; display: flex; align-items: center; gap: 8px; height: 32px; min-width: 0; white-space: nowrap; }
+#wizard .cfg-line-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 15px; }
+#wizard .cfg-close { grid-area: close; font: inherit; font-size: 13px; line-height: 20px; color: #0b2a4a; background: #fff; border: 0; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+#wizard .cfg-close:hover { background: #e7f0fe; }
+#wizard .cfg-b.cfg-menu-btn { font-weight: 600; font-size: 14px; color: #0b2a4a; background: #fff; border: 0; border-radius: 6px; padding: 3px 9px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-b.cfg-back { font-weight: 600; font-size: 13px; line-height: 20px; color: #1d63d8; background: #fff; border: 1px solid #9cc8ea; border-radius: 6px; padding: 2px 9px; flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-b.cfg-back:hover { background: #f1f7ff; }
+#wizard .cfg-caret { display: inline-block; width: 16px; height: 10px; margin-left: 8px; vertical-align: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%230b2a4a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 16px 10px; }
+@container wiz (min-width: 480px) {
+  #wizard .cfg-band { grid-template-areas: "cap close"; padding: 8px 14px; }
+  #wizard .cfg-line, #wizard .cfg-menu { display: none !important; }
+}
+
+/* the menu of sections, below 480 px: it opens from the section's name in the band and scrolls
+   within the panel's height, the current section kept in view */
+#wizard .cfg-menu { position: absolute; left: 14px; top: calc(100% - 4px); width: 220px; max-width: calc(100% - 28px); background: #fff; color: #333; border: 1px solid #c4c9d0;
+                    border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); padding: 4px; max-height: 420px; overflow-y: auto; }
+#wizard .cfg-mn-it, #wizard .cfg-rail-it { display: block; width: 100%; text-align: left; font: inherit; font-size: 14px; line-height: 20px; padding: 6px 10px; border: 0; border-radius: 6px;
+                    background: none; color: #333; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-mn-it:hover, #wizard .cfg-rail-it:hover { background: #eef0f3; }
+#wizard .cfg-mn-it.add, #wizard .cfg-rail-it.add { color: #1d63d8; }
+#wizard .cfg-mn-it.on { background: #e7f0fe; font-weight: 600; }
+#wizard .cfg-rail-it.on { background: #2f7df6; color: #fff; font-weight: 600; }
+#wizard .cfg-mn-lab, #wizard .cfg-rail-lab { font-size: 11px; line-height: 16px; letter-spacing: .05em; text-transform: uppercase; color: #6b7480; padding: 8px 10px 2px; }
+#wizard .cfg-rail-sep, #wizard .cfg-mn-sep { height: 0; border-top: 1px solid #d5d9df; margin: 8px 4px; }
+
+/* the list of sections from 480 px, scrolling within its column; the head of the right column */
+#wizard .cfg-main { flex: 1; min-height: 0; display: flex; }
+#wizard .cfg-nav { display: none; }
+#wizard .cfg-right { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+#wizard .cfg-head { display: none; }
+@container wiz (min-width: 480px) {
+  #wizard .cfg-nav { display: block; width: 156px; flex: none; background: #fff; border-right: 1px solid #d5d9df; padding: 8px; overflow-y: auto; }
+  #wizard .cfg-head:not([hidden]) { display: flex; align-items: center; gap: 10px; padding: 12px 14px 0; white-space: nowrap; flex: none; }
+  #wizard .cfg-head .cfg-b.cfg-back { max-width: 45%; }
+}
+#wizard .cfg-ttl { font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#wizard .cfg-body { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 12px 14px 16px; }
+#wizard .cfg-col { max-width: 520px; }
+#wizard .cfg-col .msg { margin-top: 0; margin-bottom: 10px; }
+
+/* the line under an item's title: what it is and what it belongs to */
+#wizard .cfg-kind { color: #57606a; font-size: 13px; margin-bottom: 10px; overflow-wrap: anywhere; }
+#wizard .cfg-kind[hidden] { display: none; }
+#wizard .cfg-grp { font-weight: 600; margin: 14px 0 6px; }
+#wizard .cfg-note { font-size: 12px; line-height: 16px; color: #57606a; margin: 3px 0 0; overflow-wrap: anywhere; }
+#wizard p.cfg-note { margin: 0 0 8px; }
+#wizard .cfg-note.amber, #wizard .cfg-row small.amber { color: #9a6700; }
+#wizard .cfg-bad { font-size: 12px; line-height: 16px; color: #cf222e; margin-top: 3px; }
+#wizard .cfg-bad:empty { display: none; }
+
+/* rows: a white bordered row, opening an item (with a chevron) or holding a link at its right */
+#wizard .cfg-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; background: #fff; border: 1px solid #d5d9df; border-radius: 6px;
+                   padding: 7px 10px; margin-bottom: 6px; font: inherit; color: #1f2328; text-align: left; }
+#wizard button.cfg-row { cursor: pointer; }
+#wizard button.cfg-row:hover { border-color: #8c959f; }
+#wizard button.cfg-row:focus-visible { outline: 2px solid #2f7df6; outline-offset: 1px; }
+#wizard .cfg-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+#wizard .cfg-row-text b { font-weight: 400; }
+#wizard .cfg-row small { display: block; color: #57606a; font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+#wizard .cfg-row.asking { display: block; }
+#wizard .cfg-row.asking .cfg-confirm { margin: 8px 0 2px; }
+
+/* links: blue words; Remove at the foot in red */
+#wizard .cfg-lk { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: #1d63d8; cursor: pointer; text-align: left; }
+#wizard .cfg-lk:hover:not(:disabled) { text-decoration: underline; }
+#wizard .cfg-lk:disabled { color: #8b949e; cursor: not-allowed; }
+#wizard .cfg-lk.cfg-add { display: block; padding: 2px 0 8px; }
+#wizard .cfg-lk.cfg-rm { color: #cf222e; margin-left: auto; }
+#wizard .cfg-lk.cfg-rm:disabled { color: #8b949e; }
+#wizard .cfg-lk.cfg-rowlk { flex: none; }
+
+/* fields: a small label over a white box */
+#wizard .cfg-fld { margin-bottom: 8px; min-width: 0; }
+#wizard .cfg-fld > label { display: block; font-size: 12px; line-height: 16px; color: #57606a; margin-bottom: 2px; }
+#wizard .cfg-in { display: block; width: 100%; min-width: 0; background: #fff; border: 1px solid #c4c9d0; border-radius: 5px; padding: 5px 8px; font: inherit; font-size: 14px; line-height: 20px; color: #1f2328; }
+#wizard input.cfg-in:focus, #wizard select.cfg-in:focus { outline: none; border-color: #2f7df6; box-shadow: 0 0 0 1px #2f7df6; }
+#wizard select.cfg-in { appearance: none; -webkit-appearance: none; height: 32px; text-overflow: ellipsis; background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%232b3440' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 16px 10px; padding: 5px 36px 5px 8px; }
+#wizard .cfg-in.ro { background: #eef0f3; color: #57606a; min-height: 32px; overflow-wrap: anywhere; }
+@media (forced-colors: active) {
+  #wizard select.cfg-in { appearance: auto; -webkit-appearance: auto; background-image: none; }
+}
+
+/* the one foot of a form: Save and Revert at the left, the note, Remove at the right */
+#wizard .cfg-foot { display: flex; gap: 8px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
+#wizard .cfg-b { appearance: none; border: 1px solid #c4c9d0; background: #fff; color: #1f2328; border-radius: 6px; padding: 5px 12px; font: inherit; font-size: 13px; line-height: 20px; cursor: pointer; white-space: nowrap; }
+#wizard .cfg-b:hover:not(:disabled) { background: #f3f4f6; }
+#wizard .cfg-b:disabled { cursor: not-allowed; }
+#wizard .cfg-b.pri { background: #2f7df6; border-color: #2f7df6; color: #fff; font-weight: 600; }
+#wizard .cfg-b.pri:hover:not(:disabled) { background: #1f6fe0; }
+#wizard .cfg-b.pri:disabled { background: #e6e8eb; border-color: #e6e8eb; color: #8b949e; font-weight: 600; }
+#wizard .cfg-b:disabled:not(.pri) { color: #8b949e; }
+#wizard .cfg-b.danger { background: #fff; border-color: #e6a5a9; color: #cf222e; font-weight: 600; }
+#wizard .cfg-dirty { font-size: 12px; color: #9a6700; }
+#wizard .cfg-dirty[hidden] { display: none; }
+
+/* the question about changes not saved, at the top of the form */
+#wizard .cfg-ask { background: #fff8e1; border: 1px solid #e3b341; border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; }
+#wizard .cfg-ask b { font-weight: 600; }
+#wizard .cfg-ask .cfg-foot { margin-top: 6px; }
+
+/* a confirmation, in place of the foot */
+#wizard .cfg-confirm { margin-top: 12px; padding: 8px 10px; border: 1px solid #d5d9df; border-radius: 6px; background: #fff; font-size: 13px; }
+#wizard .cfg-confirm p { margin: 0 0 4px; }
+#wizard .cfg-confirm .cfg-foot { margin-top: 8px; }
+#wizard .cfg-dl-none { margin-bottom: 6px; }

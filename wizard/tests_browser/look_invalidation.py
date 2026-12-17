@@ -99,7 +99,7 @@ def configuration_read_again(browser, server, width):
             profile["overrides"] = {**(profile.get("overrides") or {}), "wall_loops": "5"}
     server.configuration_new = edited
     server.script("GET", EVENTS, stream(version_event(server.version), progress_event(running()), hold=True))
-    w.page.evaluate("() => document.getElementById('config-refresh').click()")
+    w.run("wizard.panel.reloadConfiguration();")
     w.until("return wizard.store.get().step === 'preview' && wizard.slicing.model().kind === 'card' "
             "&& wizard.slicing.model().card.pct === '42%';")
     shoot(page, f"{width}-configuration-read-again.png")

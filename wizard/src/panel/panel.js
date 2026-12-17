@@ -1,6 +1,7 @@
 // The panel as a whole (wizard/README-details.md, "The panel as a whole"), drawn into the
 // markup of index.html, which is the mockup's from #wizard down: the header (the name, the
-// configuration line with its reload glyph, the step tabs, the panel line), the plate summary
+// configuration line with its gear, which the configuration area binds, the step tabs, the panel
+// line), the plate summary
 // and its change details, the notifications, each step's body, and Back and Next. Every part is
 // drawn from the store, so the panel shows one state.
 import { createPanelLine } from './panel-line.js';
@@ -109,7 +110,6 @@ export function createPanel(root, { api, clock, store }) {
     const i = stepIndex(store.get().step);
     if (i > 0) store.set({ step: STEPS[i - 1].id });
   });
-  $('#config-refresh').addEventListener('click', (event) => { event.preventDefault(); reloadConfiguration(); });
 
   // ---- drawing
   function drawHeader(state) {
@@ -255,6 +255,9 @@ export function createPanel(root, { api, clock, store }) {
     showInPlace,
     clearInPlace,
     onReloadConfiguration(listener) { reloadConfiguration = listener; },
+    // a read of the configuration, as a move between steps makes one: the configuration area's on
+    // leaving it and after each save (config/area.js), where the reload glyph made one before
+    reloadConfiguration: () => reloadConfiguration(),
     // the printer details close the change details when they open (decision 44)
     closeChangeDetails() { if (changeDetails) changeDetails.close(); },
     tell: {

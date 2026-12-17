@@ -8,6 +8,7 @@
 <link rel="icon" href="favicon.svg">
 <link rel="stylesheet" href="css/panel.css">
 <link rel="stylesheet" href="css/wizard.css">
+<link rel="stylesheet" href="css/config.css">
 <script type="module" src="main.js"></script>
 </head>
 <body>
@@ -26,7 +27,7 @@
       </button>
     </div>
     <div class="config-info" id="config-info">
-      <p class="config-status" id="config-status" hidden>Config: <span id="config-name"></span><button type="button" id="group-name" class="group-name" aria-haspopup="true" aria-expanded="false" aria-controls="group-pop" hidden></button><a href="#" class="config-refresh" id="config-refresh" role="button" title="Reload the configuration" aria-label="Reload the configuration">↻</a></p>
+      <p class="config-status" id="config-status" hidden><span class="cfg-label">Config: </span><span id="config-name" class="cfg-name"></span><button type="button" id="group-name" class="group-name" aria-haspopup="true" aria-expanded="false" aria-controls="group-pop" hidden></button><button type="button" id="config-open" class="gear-btn" title="Configuration" aria-label="Configuration"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.9 1h2.2l.35 1.85 1.2.5 1.55-1.07 1.56 1.56-1.07 1.55.5 1.2L15 6.9v2.2l-1.85.35-.5 1.2 1.07 1.55-1.56 1.56-1.55-1.07-1.2.5L9.1 15H6.9l-.35-1.85-1.2-.5-1.55 1.07-1.56-1.56 1.07-1.55-.5-1.2L1 9.1V6.9l1.85-.35.5-1.2-1.07-1.55 1.56-1.56 1.55 1.07 1.2-.5zM8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"/></svg></button></p>
     </div>
     <ol id="stepbar" aria-label="Steps">
       <li data-step="parts" data-num="1" class="active" role="button" tabindex="0" title="1. Parts" aria-label="Step 1: Parts"><span class="sn">Parts</span></li>
@@ -230,6 +231,28 @@
     <!-- below 480 px of panel an accordion of the sections; from 480 px a rail of sections -->
     <div class="adv-body" id="adv-body"></div>
     <div class="adv-foot"><button type="button" class="btn primary" id="adv-done">Back to Settings</button></div>
+  </div>
+
+  <!-- the configuration area (the mockup "before other Onshape groups"): fills the whole panel, as
+       advanced settings does. One dark band says where the user is, with Close at its right end;
+       below 480 px its second row holds the section's menu, or the way back and the item's title.
+       From 480 px the sections stand down the left, and an item's way back and title head the
+       right column. Drawn by config/area.js. -->
+  <div id="config" class="advanced config-area" hidden>
+    <div class="brand-row adv-brand"><div class="brand">PenguinSlicer</div></div>
+    <div class="cfg-band" id="cfg-band">
+      <div class="cfg-cap"></div>
+      <div class="cfg-line" id="cfg-line"></div>
+      <button type="button" class="cfg-close" id="cfg-close">Close</button>
+      <div class="cfg-menu" id="cfg-menu" role="menu" hidden></div>
+    </div>
+    <div class="cfg-main">
+      <nav class="cfg-nav" id="cfg-nav"></nav>
+      <div class="cfg-right">
+        <div class="cfg-head" id="cfg-head" hidden></div>
+        <div class="cfg-body" id="cfg-body"></div>
+      </div>
+    </div>
   </div>
 </div>
 </body>

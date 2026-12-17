@@ -72,7 +72,7 @@ def test_the_configuration_read_again_on_the_send_step_takes_the_old_sliced_file
     # The card shows as the submission starts, before it reaches the front server: the
     # submission's answer is the event that says the front server has it.
     with w.page.expect_response(submitted):
-        w.page.click("#config-refresh")
+        w.run("wizard.panel.reloadConfiguration();")
     w.until("return wizard.store.get().step === 'preview' && wizard.slicing.model().kind === 'card';")
     sent = submissions(front_server)
     assert len(sent) == 2

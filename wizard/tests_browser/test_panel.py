@@ -69,22 +69,24 @@ def test_a_panel_widened_across_480_px_changes_its_tabs_with_no_reload(wizard):
 
 # ---- the header
 
-def test_the_header_names_the_product_and_the_configuration_with_its_reload_glyph(wizard):
+def test_the_header_names_the_product_and_the_configuration_with_its_gear(wizard):
     w = wizard(320)
     assert w.page.locator("#wiz-header .brand").inner_text() == "PenguinSlicer"
     w.set({"configName": None})
     assert not visible(w.page, "#config-status")
     w.set({"configName": "6238 (Popcorn Penguins)"})
-    assert w.page.locator("#config-status").inner_text() == "Config: 6238 (Popcorn Penguins)↻"
+    # one line on the screen; the browser's innerText puts each flex item of the line on its own
+    assert w.page.locator("#config-status").inner_text().replace("\n", "") == "Config: 6238 (Popcorn Penguins)"
+    assert visible(w.page, "#config-open")
     w.set({"configName": "PenguinSlicer default"})
     assert w.page.locator("#config-name").inner_text() == "PenguinSlicer default"
 
 
-def test_the_reload_glyph_asks_its_listener(wizard):
+def test_a_read_of_the_configuration_asks_its_listener(wizard):
     w = wizard(320)
     w.set({"configName": "6238 (Popcorn Penguins)"})
     w.run("window.reloads = 0; wizard.panel.onReloadConfiguration(() => { window.reloads += 1; });")
-    w.page.click("#config-refresh")
+    w.run("wizard.panel.reloadConfiguration();")
     assert w.page.evaluate("window.reloads") == 1
 
 
