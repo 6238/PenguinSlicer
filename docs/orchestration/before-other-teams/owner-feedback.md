@@ -514,3 +514,8 @@ nothing on it is repeated below it.
   its rules are the same. The line never wraps: a long item name is cut with "…".
 - The Onshape group's name is said once, where the wizard already says it, and the button
   reads "Close", since the line already says "Configuration".)
+- **Keep all the navigation at the top of the tab** (owner likes this): not some at the top
+  and a separate "Close configuration" button at the bottom. (Agent's reading: the way out
+  stays on the one navigation line at the top, at every width; nothing that navigates sits
+  at the foot of a configuration screen. Buttons that act on the screen's content, such as
+  Save, are not navigation and may stay with the content.)
