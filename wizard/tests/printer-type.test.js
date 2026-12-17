@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { DIAMETER_TOLERANCE_MM, nozzlesOf, printerTypeAndNozzle } from '../src/printer-type.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const TABLE = JSON.parse(readFileSync(join(HERE, '..', '..', 'contracts', 'examples', 'to-be-built', 'settings-table-2.json'), 'utf8'));
+const TABLE = JSON.parse(readFileSync(join(HERE, '..', '..', 'contracts', 'examples', 'settings-table-2.json'), 'utf8'));
 
 const row = (model, d, flow, offered = true) => ({
   name: `${model} ${d} nozzle`, nozzle_flow: flow, model, nozzle_diameter_mm: d, offered,
