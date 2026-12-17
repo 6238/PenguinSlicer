@@ -78,7 +78,7 @@ function fakeApi({ check = { problems: [] }, send = { ok: true, status: 202, bod
 function setUp({
   printers = [printer(SHOP, 'Shop H2S'), printer(GARAGE, 'Garage H2S'), printer(X1C, 'Alex X1C', { model: 'Bambu Lab X1 Carbon' })],
   connectors = [{ id: 'd3f8a61c09b27e450', name: 'Shop' }], removed = [], target = { printer: SHOP, name: 'Shop H2S', model: 'Bambu Lab H2S' },
-  nozzle = ST4, api = fakeApi(), fitCheck = null, targetGone = null,
+  nozzle = ST4, api = fakeApi(), fitCheck = null, targetGone = null, sliceFor = H2S_ST4,
 } = {}) {
   const clock = new FakeClock();
   const store = createStore();
@@ -87,7 +87,7 @@ function setUp({
   const kept = [];
   store.set({
     group: GROUP, step: 'send', settingsTable: TABLE, catalogEntries: ENTRIES, configuration: CONFIGURATION,
-    plate: { filament: 'PETG', profile: 'Structural', filamentId: 'dpetg', profileId: 'dpetgstruct', target, nozzle, sliceFor: H2S_ST4, targetGone },
+    plate: { filament: 'PETG', profile: 'Structural', filamentId: 'dpetg', profileId: 'dpetgstruct', target, nozzle, sliceFor, targetGone },
     printers: { printers, connectors, additions: [], removed, answeredAt: clock.now(), slice: SLICE, before: false },
   });
   // the printer's status follows the plate's target, as printer.js's does
@@ -186,6 +186,43 @@ test('another printer type with instances that do not fit as laid out: Lay out f
   c.lines.change.actions[0].run();
   assert.deepEqual(p.went, ['layout']);
   assert.equal(p.lines.at(-1).outcome, 'lay_out');
+  // the Layout step's line and its Go back, kept in the store's plate until a sliced file is made
+  assert.deepEqual(p.store.get().plate.laidOutFor, {
+    name: 'Alex X1C', fromName: 'Shop H2S', from: { target: { printer: SHOP, name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: ST4 },
+  });
+  p.store.set({ plate: { sliceFor: { printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' } } });
+  p.slicing.set({ kind: 'done', slice: '7a1c0d22', body: {}, details: {} });
+  assert.equal(p.store.get().plate.laidOutFor, null);
+});
+
+test('a printer type with no such nozzle: the nozzle chosen stays, its line with Change settings and Go back, and nothing is sliced', async () => {
+  const A1 = 'p1000000000000004';
+  const shop = { printer: SHOP, name: 'Shop H2S', model: 'Bambu Lab H2S' };
+  const p = setUp({ printers: [printer(SHOP, 'Shop H2S', { nozzle: HF6, nozzles: [HF6] }), printer(A1, 'Garage A1', { model: 'Bambu Lab A1' })], target: shop, nozzle: HF6,
+    sliceFor: { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' } });
+  p.sending.choosePrinter(`p:${A1}`);
+  await settle();
+  // the plate's target and nozzle are not changed until Change settings, so nothing settles the
+  // nozzle chosen to the other printer type's own
+  assert.deepEqual([p.store.get().plate.target, p.store.get().plate.nozzle], [shop, HF6]);
+  const c = choice(p);
+  assert.equal(c.chosen, `p:${A1}`);
+  assert.equal(c.lines.change.what, 'A Bambu Lab A1 has no High Flow nozzle. Choose a nozzle for Garage A1 on the Settings step.');
+  assert.deepEqual(c.lines.change.actions.map((a) => a.label), ['Change settings', 'Go back to Shop H2S']);
+  assert.equal(p.sending.model().button.disabled, true);
+  assert.equal(p.lines.at(-1).outcome, 'change_settings');
+  assert.equal(p.api.calls.filter(([, path]) => path === '/api/profiles/check').length, 0);
+  // Go back: the printer before, as it was
+  c.lines.change.actions[1].run();
+  assert.equal(choice(p).chosen, `p:${SHOP}`);
+  assert.equal(choice(p).lines.change, undefined);
+  // Change settings: the other printer becomes the target, and the Settings step opens
+  p.sending.choosePrinter(`p:${A1}`);
+  await settle();
+  assert.deepEqual(choice(p).lines.change.actions.map((a) => a.label), ['Change settings', 'Go back to Shop H2S']);
+  choice(p).lines.change.actions[0].run();
+  assert.equal(p.store.get().plate.target.printer, A1);
+  assert.deepEqual(p.went, ['settings']);
 });
 
 test('a printer type for download: Download only, no caret', async () => {

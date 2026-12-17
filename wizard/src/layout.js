@@ -24,6 +24,7 @@ import { instanceTurn, layOnFace, rotateVector } from './geometry/turn.js';
 import * as W from './layout-sentences.js';
 import { contextOf, goneSentence, targetLabel } from './plate-target.js';
 import { LAYOUT_SIZES } from './sentences/settings-sentences.js';
+import { GO_BACK_TO, LAID_OUT_FOR } from './sentences/send-sentences.js';
 
 const DOWN = [0, 0, -1];
 const SAME_FACE = 1 - 1e-6;
@@ -434,8 +435,19 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     return { kind: 'info', what: goneSentence(plate.targetGone, targetLabel(plate.target, ctx)), actions: [], instances: [] };
   }
 
+  // Laid out for a printer chosen on the Send step (several printers' details, "Lay out for"): the
+  // line with Go back to the printer before, which restores it and its nozzle chosen (the centre
+  // move then puts every instance back where it was measured from the plate's centre). The Send
+  // step keeps `laidOutFor` in the store's plate until a sliced file is made for the plate.
+  function laidOutNote() {
+    const { laidOutFor } = store.get().plate;
+    if (!laidOutFor) return null;
+    const back = () => store.set({ plate: { target: laidOutFor.from.target, nozzle: laidOutFor.from.nozzle, laidOutFor: null, targetGone: null } });
+    return { kind: 'info', what: LAID_OUT_FOR(laidOutFor.name), actions: [{ label: GO_BACK_TO(laidOutFor.fromName), run: back }], instances: [] };
+  }
+
   function shownNotes() {
-    return [targetNote(), notes.slice, shownNote('lay'), shownNote('arrange')].filter(Boolean);
+    return [targetNote(), laidOutNote(), notes.slice, shownNote('lay'), shownNote('arrange')].filter(Boolean);
   }
 
   // Whether the plate's instances wait for their first check: the stored plate's, from the
@@ -950,7 +962,8 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       || state.configuration !== before.configuration || state.settingsTable !== before.settingsTable || state.printer !== before.printer) {
       if (instances.length) recheck();
     }
-    if (state.plate.targetGone !== before.plate.targetGone || state.plate.target !== before.plate.target) tell();
+    if (state.plate.targetGone !== before.plate.targetGone || state.plate.target !== before.plate.target
+      || state.plate.laidOutFor !== before.plate.laidOutFor) tell();
   });
   // The Send step's fit (several printers' details, "Fit"): the plate's instances, each moved by
   // the difference of the two plates' centres, checked by the placement check against another

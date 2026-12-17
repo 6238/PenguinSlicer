@@ -1647,6 +1647,26 @@ test('the fit on another printer type checks each instance moved by the differen
   assert.equal(page.layout.model().figures.startsWith('340 × 320 mm'), true);
 });
 
+test('laid out for a printer chosen on the Send step: the line with Go back, which restores the printer before', async () => {
+  const page = await openPage();
+  await enterLayout(page);
+  const shop = { printer: 'p1000000000000001', name: 'Shop H2S', model: 'Bambu Lab H2S' };
+  const hf6 = { diameter_mm: 0.6, flow: 'high_flow' };
+  page.store.set({ plate: {
+    target: { printer: 'p1000000000000003', name: 'Alex X1C', model: 'Bambu Lab X1 Carbon' }, nozzle: { diameter_mm: 0.4, flow: 'standard' },
+    laidOutFor: { name: 'Alex X1C', fromName: 'Shop H2S', from: { target: shop, nozzle: hf6 } },
+  } });
+  await settleAll(page);
+  const [note] = page.layout.model().notes;
+  assert.deepEqual([note.kind, note.what, note.actions.map((a) => a.label)],
+    ['info', 'Laid out for Alex X1C, chosen on the Send step.', ['Go back to Shop H2S']]);
+  note.actions[0].run();
+  await settleAll(page);
+  const { plate } = page.store.get();
+  assert.deepEqual([plate.target, plate.nozzle, plate.laidOutFor], [shop, hf6, null]);
+  assert.deepEqual(page.layout.model().notes, []);
+});
+
 test('the fit on another printer type with no instance is every instance fitting', async () => {
   const page = await openPage();
   await enterLayout(page);
