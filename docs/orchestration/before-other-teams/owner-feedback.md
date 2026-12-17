@@ -568,3 +568,43 @@ nothing on it is repeated below it.
   concept A, and update the prototype to show it all together. Everything in this section
   is applied to the mockup by [the third round's brief](mockup-round-3-brief.md). The specs
   are still not changed.
+
+## 10. On the third mockup (owner, Wed 2026-12-16 evening; collected, not yet applied)
+
+Held until the owner says to act.
+
+- **Moving a printer connector to another computer** must not mean setting up its printers
+  again: a new pairing code, the same network, the same printers. (Agent's note: the
+  printers' serial numbers, addresses and access codes live only in the printer
+  connector's settings file, so either that file moves with it, or the page offers
+  "Replace this printer connector" and the printers are handed to the new one; the second
+  needs the old one's values to reach the new one, which is a design question.)
+- **A printer's edit screen shows the access code, the IP address and the serial number,**
+  fetched by a message to the printer connector, which is always connected. (Agent's note:
+  this relaxes two earlier rules of the owner's, section 6: only the last four characters
+  of a serial on the page, and never an IP address on the page. The values would pass
+  through the server without being kept. To confirm with the owner before applying.)
+- **Asked: where does each printer's list of nozzle options come from; is it Orca's
+  information?**
+- **The arrows on the dropdowns are too small and too narrow.**
+- **A filament has no colour and no "place in the Filament menu":** filaments are listed
+  alphabetically.
+- **"Kept nozzle" is not understood.**
+- **A profile's screen must lead to an advanced configuration screen where the profile
+  itself is edited:** presumably a variation of the wizard's advanced settings with a
+  different bar at the top; it may replace the whole screen, since it needs the left side
+  for its own groups of settings.
+- **History: download any entry to a local file, and upload a file to put the settings
+  back to a version saved locally,** as protection against another user's changes.
+- **Remove "Uploaded files" from configuration.** It matters only when uploading STL files
+  outside Onshape. Leave it as built: a sticky checkbox on that one screen.
+- **The Settings step needs to choose the printer and the nozzle.** The user knows which
+  nozzles exist (0.2 or 0.6, High Flow or standard) and wants to pick one, and also to see
+  what is on the printer now, since often the fitted nozzle is simply what to use. Order:
+  material, nozzle, then the profile, then any advanced changes. The Send step also shows
+  what is on the printer, and makes it easy to swap the nozzle and then print with the one
+  chosen earlier. The Layout and Preview steps show the chosen printer and nozzle.
+- **Unsettled (owner): how profiles interact with nozzles.** Worry about combinatorics:
+  three printer models, each with two or three nozzles, times filaments, must not leave a
+  user maintaining dozens of profiles. Orca must have an answer; how it works is to be
+  found out.
