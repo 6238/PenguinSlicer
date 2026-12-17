@@ -38,7 +38,7 @@ OUT = ROOT / "docs" / "orchestration" / "before-other-teams" / "look" / "printer
 MOCKUP = ROOT / "docs" / "mockups" / "before-other-groups" / "screens"
 WIDTHS = [320, 640]
 HEIGHT = 720
-X1C = {"printer": "Bambu Lab X1 Carbon 0.4 nozzle", "nozzle_flow": "standard"}
+X1C = {"printer": "Bambu Lab X1 Carbon 0.6 nozzle", "nozzle_flow": "high_flow"}
 HF6 = {"diameter_mm": 0.6, "flow": "high_flow"}
 NONE = {"printers": [], "connectors": [], "additions": [], "removed": []}
 
@@ -68,8 +68,26 @@ def with_x1c_fits():
         for f in answer["filaments"]:
             for p in f["profiles"]:
                 p["fits"] = p["fits"] + [X1C]
+        # its row of layers, the H2S's of the same nozzle (the fake's table has none of its own)
+        h2s = answer["layers"].get("Bambu Lab H2S 0.6 nozzle")
+        if h2s:
+            answer["layers"][X1C["printer"]] = h2s
         return answer
     return fits
+
+
+def with_x1c_row():
+    """The fake's table with an X1 Carbon of a 0.6 mm High Flow nozzle, the nozzle a plate starts
+    on, so that choosing it for download keeps the nozzle chosen."""
+    table = fake_front_server.settings_table_2
+
+    def rows():
+        answer = table()
+        answer["catalog"]["printers"].append({
+            "name": X1C["printer"], "nozzle_flow": "high_flow", "model": "Bambu Lab X1 Carbon", "nozzle_diameter_mm": 0.6,
+            "usable_area": [[0, 0], [256, 0], [256, 256], [0, 256]], "usable_height": 250, "offered": True})
+        return answer
+    return rows
 
 
 def setup(server, printers):
@@ -187,7 +205,7 @@ SCREENS = [
     ("send", "several-send-free", "The Send step's printer choice with the nozzle's lines", several, send_step),
     ("send-menu", "several-send-menu", "The Send step's printer choice, its menu open", several, send_menu),
     ("send-no-hf", "several-send-no-hf", "A printer type with no High Flow nozzle chosen: its line, Change settings and Go back", several, send_no_high_flow),
-    ("send-download", "several-send-download", "A printer type for download chosen", several, send_download),
+    ("send-download", "several-send-download", "A printer type for download of another plate size chosen: the page moves the parts at once and slices again on the Preview step (unit 2J2's record, doubts)", several, send_download),
     ("layout-line", "several-layout-line", "The Layout step's line of figures, the sizes only", several, layout_line),
     ("layout-laid-out-for", "several-layout-redrawn", "The Layout step after Lay out for: its line and Go back", several, layout_laid_out_for),
     ("icon", "several-settings", "The printer-status icon for several printers (the mockup's header)", several, icon),
@@ -200,6 +218,7 @@ SCREENS = [
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     fake_front_server.catalog_entries_for = with_x1c_fits()
+    fake_front_server.settings_table_2 = with_x1c_row()
     rows = []
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)

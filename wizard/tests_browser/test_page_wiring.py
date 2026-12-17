@@ -20,7 +20,7 @@ from tests_browser.test_preview_step import PARTS
 from tests_browser.test_result_send import sliced_stream
 
 HF6 = {"diameter_mm": 0.6, "flow": "high_flow"}
-X1C = {"printer": "Bambu Lab X1 Carbon 0.4 nozzle", "nozzle_flow": "standard"}
+X1C = {"printer": "Bambu Lab X1 Carbon 0.6 nozzle", "nozzle_flow": "high_flow"}
 HANG_GUARD_S = 60   # a hang guard: each request is an event, never waited out
 
 
@@ -71,8 +71,10 @@ def test_the_settings_step_asks_the_check_and_writes_printer_type_none(page, ser
 
 
 def x1c_fits(monkeypatch):
-    """The fake's catalog entries with every filament fitting the X1 Carbon's 0.4 mm nozzle too."""
-    entries = fake_front_server.catalog_entries_for
+    """The fake's table with an X1 Carbon of a 0.6 mm High Flow nozzle, the nozzle chosen (so that
+    the change is to another printer type with the same nozzle, never the Send step's line of a
+    nozzle it lacks), and its catalog entries with every filament fitting it."""
+    entries, table = fake_front_server.catalog_entries_for, fake_front_server.settings_table_2
 
     def with_x1c(request):
         answer = entries(request)
@@ -80,7 +82,15 @@ def x1c_fits(monkeypatch):
             for p in f["profiles"]:
                 p["fits"] = p["fits"] + [X1C]
         return answer
+
+    def table_with_x1c():
+        answer = table()
+        answer["catalog"]["printers"].append({
+            "name": X1C["printer"], "nozzle_flow": "high_flow", "model": "Bambu Lab X1 Carbon", "nozzle_diameter_mm": 0.6,
+            "usable_area": [[0, 0], [256, 0], [256, 256], [0, 256]], "usable_height": 250, "offered": True})
+        return answer
     monkeypatch.setattr(fake_front_server, "catalog_entries_for", with_x1c)
+    monkeypatch.setattr(fake_front_server, "settings_table_2", table_with_x1c)
 
 
 def test_the_send_step_checks_another_printer_type_with_the_changes_and_the_fit_and_writes_its_line(page, server, monkeypatch):
