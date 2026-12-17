@@ -178,9 +178,12 @@ def test_a_pairing_code_typed_just_after_the_restart_gets_the_wrong_code_answer(
     first = restarts.start()
     restarts.stop(first)
     second = restarts.start()
-    relay_of(second).answer("pair", "printer-pairing-code-unknown.json")
-    answer = signed_in(second).post("/api/printer/pairing", headers=DEV_GROUP,
-                                    data=json.dumps(example("printer-pairing-request.json")))
+    # A pairing of several printers: the code as typed, and the printer connector's name.
+    relay_of(second).answer_with("pair_connector", relay_fake.Answer(
+        404, example("printer-pairing-code-unknown.json")))
+    answer = signed_in(second).post("/api/printer/connectors", headers=DEV_GROUP,
+                                    data=json.dumps({**example("printer-pairing-request.json"),
+                                                     "name": "Shop"}))
     assert answer.status_code == 404
     assert answer.get_json() == example("printer-pairing-code-unknown.json")
 

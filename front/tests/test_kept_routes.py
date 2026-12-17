@@ -77,9 +77,15 @@ def test_a_refused_request_is_counted_with_its_status(app, log):
                           "status": 401}]
 
 
-def test_every_kept_route_names_a_request_the_front_server_offers(app):
+def test_every_kept_route_names_a_request_the_front_server_offers(tmp_path, clock, standin):
+    import relay_fake
+
+    # With a relay, since `GET /api/printer` is offered only with one.
+    app = front(tmp_path, clock, Lines(), PENGUIN_SLICE_URL=standin.url,
+                relay_package=relay_fake)
     offered = {(method, rule.rule) for rule in app.url_map.iter_rules()
                for method in rule.methods}
+    app.extensions["penguin_front"]["slice"].close()
     assert {(route.method, route.path) for route in kept_routes.KEPT} <= offered
     assert len({route.name for route in kept_routes.KEPT}) == len(kept_routes.KEPT)
 
@@ -136,6 +142,7 @@ def test_the_report_counts_each_kept_routes_requests_and_names_one_with_none(tmp
         "16:42:00.000 PT; statuses 200 3, 401 1; 2 users; page versions "
         "20261127T221405Z-1a2b3c4, 20261201T000000Z-aaaaaaa",
         "GET /api/settings-table without format=2: no request",
+        "GET /api/printer: no request",
         "printer_before: 1 request, the last Sat 12-05 16:43:00.000 PT; statuses 200 1; "
         "1 user; no page version"]
 

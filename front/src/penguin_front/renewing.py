@@ -61,10 +61,20 @@ def _list(relay, relay_package, settings, log, stdout, stderr):
         noun = "connector" if len(connectors) == 1 else "connectors"
         print(f"{len(connectors)} {noun} still to be given a new token:", file=stdout)
         for connector in connectors:
-            print(f"  group {connector['group']}  connector {connector['connector']}  printer "
-                  f"{connector['printer_name']}", file=stdout)
+            print(_listed(connector), file=stdout)
         print("Each is given one at its next sync and leaves this list at its next request; "
               "one still listed when the previous key is removed must be paired again.",
               file=stdout)
     stdout.flush()
     return 0
+
+
+def _listed(connector):
+    """A listed connector's line: with the printer connector record's own `name` (several
+    printers), or, from a relay that still reads the paired-printer records, the paired
+    printer's `printer_name`."""
+    if "name" in connector:
+        return (f"  Onshape group {connector['group']}  printer connector "
+                f"{connector['connector']}  named {connector['name']}")
+    return (f"  group {connector['group']}  connector {connector['connector']}  printer "
+            f"{connector['printer_name']}")
