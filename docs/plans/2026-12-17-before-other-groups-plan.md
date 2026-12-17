@@ -108,6 +108,11 @@ shipped yet.
     'press "Unpair this printer" below', which the details for several printers do not hold:
     those fields are on the printer's screen in the Printers section (found by 2D reading the
     code; not changed).
+  - The real-Orca printer walk of the joined suite (`make -C together test-orca`) still pairs
+    with a helper 2J2 replaced, so it fails at collection until it pairs and adds through the
+    Printers section; and one test of the slice service's fast suite fails in a worktree with
+    no Orca linked, believed because its subprocess runs the start-up slice
+    ([2D's record](../orchestration/before-other-teams/build/2D.md#gaps-between-documents-and-code-recorded-not-changed)).
   - **A printer's whole serial number in the log (open finding).** The printer connector
     writes the line `printer_certificate` at each working connection
     (`delivery/connector/penguin_delivery_connector/looking.py`, `Looking.certificate`), with
