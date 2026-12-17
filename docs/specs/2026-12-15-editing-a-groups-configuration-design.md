@@ -6,47 +6,44 @@ of [the six designs](../plans/2026-12-15-before-other-groups.md#editing-an-onsha
 The builders' names, shapes and tests are in
 [the details](2026-12-15-editing-a-groups-configuration-design-details.md). The screens' look,
 order and words at 320, 480 and 640 px are
-[the mockup's at its fourth round](../mockups/before-other-groups/README.md).
+[the mockup's at its fourth round](../mockups/before-other-groups/README.md); where a sentence
+quoted here differs, it stands over the mockup's.
 
 ## The problem
 
 An **Onshape group** is the Onshape company or classroom whose users share one configuration
 and its printers. Its **configuration** is what everyone in it shares: its filaments, each
-filament's profiles and the printer types it slices for with no printer. No screen changes
-it, and a file placed by hand is a whole copy no later change to the built-in default
-reaches. The other designs all add to the configuration, so they need one place to edit it,
-one way to save it and one document with room for their data.
+filament's profiles and its printer types for download. No screen changes it, and a file
+placed by hand is a whole copy no later change to the built-in default reaches. The other
+designs all add to it, so they need one place to edit it and one way to save it.
 
 ## What the work does
 
 - **One button opens all configuration**, a small gear in the header, into the
   **configuration area**, a view that fills the panel, as advanced settings does.
-- **Every user of an Onshape group may change its configuration;** no user has more rights than
-  another. Every change, to the configuration or to printers, is kept with who made it and
-  when; the Onshape group reads that record, saves any entry of it as a file, and puts back
-  its own changes from an entry or from such a file.
-- **One form, one save.** When another user saved first, the user is told who and when.
+- **Every user of an Onshape group may change its configuration;** every change, to the
+  configuration or to printers, is kept with who made it and when, and any entry can be saved
+  as a file and put back. **One form, one save;** when another user saved first, the user is
+  told who and when. Someone else's change never throws away a slice.
 - **The configuration stores an Onshape group's differences from the built-in default,** so
   what PenguinSlicer adds to the default reaches every Onshape group.
-- **Someone else's change never throws away a slice;** the user is told one waits.
 - **Text on the page says "Onshape group", never "group" alone**, naming it ("6238 (Popcorn
-  Penguins)") or, when the page does not know the name, "your Onshape group"; built
-  sentences are reworded ([Differences](#differences-from-the-code-as-built)).
+  Penguins)") or "your Onshape group"; built sentences are reworded.
 
 ## Terms
 
-- A **printer type** is a Bambu Lab model with one nozzle, what is sliced for
-  ([the catalog's terms](2026-12-15-wider-profile-catalog-design.md#terms)); a **nozzle** is a
-  size and a flow, standard or High Flow. A **printer** is a real machine, reached by a
-  **printer connector**, a program on a computer of its network
-  ([several printers](2026-12-15-several-printers-design.md)); a **printer type for
-  download** has no printer behind it.
+- A **printer type** is a Bambu Lab model as the Settings step lists it ("Bambu Lab H2S");
+  parts are sliced for a printer type and a **nozzle**, a size and a flow
+  ([the catalog's terms](2026-12-15-wider-profile-catalog-design.md#terms)). A **printer** is
+  a real machine, reached by a **printer connector**
+  ([several printers](2026-12-15-several-printers-design.md)); a **printer type for download**
+  has no printer behind it.
 - A **catalog filament** is one row of Orca's filament page ("Bambu PETG HF"); a
   **filament** is what the Filament menu lists ("Black PETG"), each on one catalog filament.
-- **Print settings** are Orca's named settings for one printer type ("0.30mm Standard @BBL
-  H2S 0.6 nozzle"). A **profile** is what the Settings step's Profile menu lists: under one
-  filament, a name, what it is for, a **quality** in words (Draft, Standard or Fine) and its
-  **changes**, serving every printer type
+- **Orca print settings** are Orca's named set of settings for one model and nozzle size
+  ("0.30mm Standard @BBL H2S 0.6 nozzle"). A **profile** is what the Settings step's Profile
+  menu lists: under one filament, a name, what it is for, a **quality** in words (Draft,
+  Standard or Fine) and its **changes**, serving every printer type and nozzle
   ([Onshape group profiles](2026-12-15-group-profiles-design.md#terms)).
 - The **built-in default** is the configuration PenguinSlicer ships. An Onshape group's
   **differences** are the filaments, profiles and printer types for download it added to the
@@ -68,7 +65,7 @@ all five steps, in Onshape's panel and in a browser tab. At 320 px a long name i
 before the gear, never the gear. Its tooltip is "Configuration"; a screen reader hears
 "Configuration of 6238 (Popcorn Penguins)". The page reads the configuration again at every
 step move, on leaving the area, on the tab's return and when the Filament or Profile menu
-opens.
+opens, which is believed cheap.
 
 ## The configuration area
 
@@ -83,7 +80,9 @@ on every screen and at every width:
    the Onshape group, alphabetically, then **Add a filament**; then, below a thin line,
    History. From 480 px the list stands down the left side; below 480 px it is the menu
    behind the current section's name, which the band shows in a second row with ▾. A section
-   has no title of its own: the list, or the menu's button, names it.
+   has no title of its own: the list, or the menu's button, names it. The list and the menu
+   are designed for fewer than 10 filaments, most often fewer than 5; up to the limit of 20
+   each scrolls within its own place.
 3. **The way back is a button that names where it goes.** An item or a task opens one step
    below its section, with a bordered button before its title, "‹ Printers" or "‹ PETG": in
    the band's second row below 480 px, at the head of the right column from 480 px. Nothing
@@ -105,11 +104,12 @@ on every screen and at every width:
 
 **Leaving a form with changes not saved**, by the back button, another section or Close,
 shows an amber question at the top of the form: "Structural of PETG has changes that are not
-saved." with **Save**, **Leave without saving** and **Keep editing**. **A task asks before
-leaving once something was typed in it:** "Leave Add a printer? What you typed is not
-kept." with **Leave** and **Keep going**. Escape closes the menu of sections only. A slice in
-progress keeps going, and the user returns to the same step. The page never reloads itself
-while a form has changes not saved.
+saved." with **Save**, **Leave without saving** and **Keep editing**. **A task, and the
+section Add a filament, ask before leaving once a box is ticked or a word typed:** "Leave Add
+a printer? What you typed is not kept." with **Leave** and **Keep going**; nothing there can
+be saved half done. Escape closes the menu of sections only. A slice in progress keeps going,
+and the user returns to the same step. The page never reloads itself while a form has changes
+not saved.
 
 | Section | What it holds | Screens designed by |
 |---|---|---|
@@ -119,17 +119,14 @@ while a form has changes not saved.
 | History | The configuration's history | [The history](#the-history) |
 
 **Uploaded files are not configured here:** the Parts step's switch "Read STL files in:
-inches / millimetres" stays as built, kept by the browser.
-
-**The area belongs to the Onshape group it was opened for:** if the current Onshape group
-changes (in Onshape's panel it follows the document), the area closes, asking first when a
-form has changes not saved.
+inches / millimetres" stays as built. **The area belongs to the Onshape group it was opened
+for:** if the current Onshape group changes, the area closes, asking first as above.
 
 ## A filament's section
 
 A filament's section lists its profiles first, in the Profile menu's order, each a row with
-its name, what it is for and its quality ("Strong parts: 6 walls, 40% infill · Standard");
-a row opens the profile's screen. **Add a profile** follows, a task. Then "This filament":
+its name, what it is for and its quality ("Strong parts: 6 walls, 40% infill · Fine"); a row
+opens the profile's screen. **Add a profile** follows, a task. Then "This filament":
 **Name**, and **From PenguinSlicer's catalog**, the catalog filament it is on, read-only, with
 any line the wider profile catalog gives it ("Standard nozzle values on a High Flow nozzle.",
 "No longer offered. It still slices." or its lost line). Its foot: Save, Revert and **Remove
@@ -141,18 +138,16 @@ Each catalog filament ticked becomes a filament under its own name with one prof
 "Standard", its quality Standard and no changes; one visit is one save, and the first opens
 its section. A second filament on one catalog filament is added again and renamed.
 
-**Remove this filament** names what goes with it and asks once: "Remove PETG and its profiles
-Structural, Pulley and Draft? Everyone in 6238 (Popcorn Penguins) loses them." with
-**Remove** and **Cancel**. It is off for the only filament, with "The configuration needs at
-least one filament."
+**Remove this filament** asks once: "Remove PETG and its profiles Structural, Pulley and
+Draft? Everyone in 6238 (Popcorn Penguins) loses them." It is off for the only filament, with
+"The configuration needs at least one filament."
 
 ## Saving
 
 Every form that changes the configuration has its own **Save**, reading "Saving…" while it
 sends, retried by PenguinSlicer's one retry policy. Once saved, a green message in the
 history's words shows at the top ("Renamed the filament PETG to Black PETG."), and the page
-takes the new configuration at once. A printer's and a printer connector's forms save
-printers, not the configuration ([several printers](2026-12-15-several-printers-design.md#a-printers-screen)).
+takes the new configuration at once. A printer's form saves printers, not the configuration.
 **A form prevents every refusal it can cause,** with the reason under the field and Save off
 ("Another filament is already named PETG.", "A name has 1 to 40 characters.", "The
 configuration holds at most 20 filaments."); one that still arrives is shown as a failure of
@@ -207,23 +202,25 @@ The section History has **Put back from a file** at the top, then the entries ne
 muted line, "Alex Chen · Tue Dec 15, 4:32 pm", with **Download** at its end (and **Put back**,
 below), then one line per change: "Added the filament Generic PETG.", "Renamed the profile
 Draft of PETG to Quick.", "Changed the quality of Structural of PETG to Fine.", "Changed what
-Structural of PETG is for.", "Changed the settings of Structural of PETG.", "Added Bambu Lab
-X1 Carbon, 0.4 mm standard nozzle under For download." Other designs add lines; anything else
-reads "Changed <section>." The front server works the lines out from the configuration before
-and after, so they always say what the save did. The save that replaced an unusable
-configuration reads "Replaced the saved configuration that could not be used." With no entry
-the section reads "No changes yet."
+Structural of PETG is for.", "Changed the settings of Structural of PETG." (naming the
+filament, over the mockup's "…of Low fan."), "Added Bambu Lab X1 Carbon, 0.4 mm standard
+nozzle under For download." Other designs add lines; anything else reads "Changed
+<section>." The front server works the lines out from the configuration before and after. The
+save that replaced an unusable configuration reads "Replaced the saved configuration that
+could not be used." With no entry the section reads "No changes yet."
 
 **PenguinSlicer's own changes** to the built-in default are entries too ("PenguinSlicer · Mon
 Dec 14", "Added the filament G-Flex PETG."), shown only where the change reached the Onshape
-group's configuration and after its first entry, outside the 100. **Changes to printers** are
-entries written by the several printers design ("Added a 0.4 mm standard nozzle to Shop
-H2S."). All carry names only, never a serial number, an IP address or an access code.
+group's configuration and after its first entry, not counted among the 100 entries kept.
+**Changes to printers** are entries written by the several printers design ("Added a 0.4 mm
+standard nozzle to Shop H2S."). All carry names only, never a serial number, an IP address or
+an access code.
 
-**Download** saves that entry's configuration (the differences as they were after it) as a
-file through the browser, and the entry shows "Saved penguinslicer-6238-2026-12-15.json to
-this computer." The file names the Onshape group, who saved and when, and never holds a
-printer: a user's own protection against another user's changes.
+**Download**, on every entry, saves the configuration as it was after that entry (the
+differences of the newest save at or before it, for an entry that is not a save) as a file
+through the browser, and the entry shows "Saved penguinslicer-6238-2026-12-15.json to this
+computer." The file names the Onshape group, who saved and when, and never holds a printer: a
+user's own protection against another user's changes.
 
 **Put back.** The newest 100 entries are kept, and each save's entry keeps the Onshape group's
 differences after it. Every save's entry but the newest has **Put back**; PenguinSlicer's
@@ -235,27 +232,35 @@ entries and those for printers have none. It asks, in place under the entry:
 When the built-in default changed since that save, the question adds "PenguinSlicer's own
 changes since then stay." **Put back** and **Cancel**; Put back is a new save, whose entry reads
 "Put back this Onshape group's changes as they were on Tue Dec 15, 4:32 pm." It restores that
-entry's differences over the built-in default as it is now, and never changes printers or
-their nozzles. It is not checked by the slice service nor refused by a limit, since it
-restores what was once accepted; what the catalog has lost since shows its mark. If someone
-saves in between, the question shows again under "Sam Rivera saved a change at 4:40 pm,
-after you opened the History."
+entry's differences over the built-in default as it is now, never printers, unchecked since it
+restores what was once accepted. If someone saves in between, the question shows again under
+"Sam Rivera saved a change at 4:40 pm, after you opened the History."
 
 **Put back from a file** opens the browser's file chooser and takes any PenguinSlicer
 configuration file, another Onshape group's included. It must be a PenguinSlicer
-configuration of a form the front server reads, at most 256 kB, breaking none of the
-configuration's rules; its changes are checked by the slice service as a save's are, since a
-file may be edited by hand. Then the page says what the file holds and asks:
+configuration of a form the front server reads, its configuration at most 256 kB as a saved
+one is, breaking none of the configuration's rules; its changes are checked by the slice
+service as a save's are, since a file may be edited by hand. Then the page says what the file
+holds and asks; these words stand over the mockup's, which name no Onshape group:
 
 > penguinslicer-6238-2026-12-15.json holds the configuration of 6238 (Popcorn Penguins) after
 > Alex Chen's change of Tue Dec 15, 4:32 pm: the filaments PA6-CF, PETG and TPU, with 9
 > profiles. Put back this Onshape group's changes as they were in this file? Put back undoes
 > later changes. The History keeps them.
 
-**Put back** is a new save, whose entry reads "Put back this Onshape group's changes from the
-file penguinslicer-6238-2026-12-15.json."; printers are never touched. A file that is not
-one reads "notes.txt is not a PenguinSlicer configuration, so nothing was put back." A file
-whose changes the slice service refuses reads as any save it refuses.
+For another Onshape group's file the question says what is replaced:
+
+> penguinslicer-northside-2026-12-10.json holds the configuration of Northside Makers after
+> Jo Park's change of Thu Dec 10, 9:05 am: the filaments PETG and PLA, with 4 profiles.
+> Replace the filaments and profiles of 6238 (Popcorn Penguins) with those in this file?
+> Printers stay as they are. The History keeps what is replaced.
+
+Either is a new save, its button **Put back** or **Replace**, its entry "Put back this Onshape
+group's changes from the file penguinslicer-6238-2026-12-15.json." or "Replaced this Onshape
+group's filaments and profiles with those of Northside Makers, from the file
+penguinslicer-northside-2026-12-10.json." A file that is not one reads "notes.txt is not a
+PenguinSlicer configuration, so nothing was put back."; one the slice service refuses reads as
+any save it refuses.
 
 ## A plate that is open when the configuration changes
 
@@ -263,8 +268,7 @@ whose changes the slice service refuses reads as any save it refuses.
 - **A slice running or finished:** the page keeps the configuration the parts are sliced
   with, so the slice can still be sent. When a newer one waits, one muted line shows on the
   result and on the Send step: "The configuration changed after these parts were sliced."
-  with **Slice again**, which takes it, as going back to an earlier step does. The user's own
-  save is taken at once.
+  with **Slice again**, which takes it. The user's own save is taken at once.
 
 **A rename** only changes the name shown: the parts find their filament and profile by a
 hidden identifier. **A removed filament or profile** is replaced by the first filament that
@@ -290,9 +294,9 @@ the reason under **Details**; that save keeps the unusable file in the history.
 - **The history** sits beside the configuration: for each entry, the user's name and Onshape
   id, the time and the lines; for each save, the differences after it and the built-in
   default's version it was made on.
-- **A downloaded file** rests on the user's computer; of a file put back only its save is kept.
-  **Every user of the Onshape group sees both, and nobody else.** No second copy is on the
-  server ("A second copy of the state" stays open in the plan).
+- **A downloaded file** rests on the user's computer; of a file put back only its save is
+  kept. **Every user of the Onshape group sees both, and nobody else.** No second copy is on
+  the server ("A second copy of the state" stays open in the plan).
 
 ## New entities and identifiers
 
@@ -301,15 +305,16 @@ the reason under **Details**; that save keeps the unusable file in the history.
 | A filament | A short random identifier made when it is added, never shown, unique among the filaments; the built-in default's are fixed in the repository, of a form the page never makes, and never reused | While it exists | Kept across a rename; parts in a browser find their filament by it |
 | A profile | The same kind, unique within its filament | While it exists | The same |
 | A save | A random identifier the page makes once for each press of Save (or Put back) and sends with every try, so a repeated try is recognised as done | Until its entry falls outside the newest 100 | Never renamed |
-| A history entry | The save's identifier, or for a change to a printer one the front server makes | Until it falls outside the newest 100 | Never renamed |
+| A history entry | The save's identifier, or for a change to a printer one the relay makes in the same form | Until it falls outside the newest 100 | Never renamed |
 | A configuration file | Its name, "penguinslicer-", the Onshape group's id and the entry's date; inside, the Onshape group and the save it came from | On the user's computer | Never renamed by PenguinSlicer |
 
 ## Limits
 
 At most 20 filaments and 20 profiles of one filament, as today, counted in the configuration
 a user sees (one PenguinSlicer adds may take an Onshape group past 20); 10 printer types for
-download; 256 kB for the document and for a file put back; 100 history entries, at most about
-27 MB for an Onshape group at every limit; 20 saves a minute by one user.
+download; 256 kB for the document and for the configuration in a file put back, 300 kB for
+the file itself; 100 history entries, at most about 27 MB for an Onshape group at every limit;
+20 saves a minute by one user.
 
 ## Older pages, restarts and deploys
 
@@ -322,11 +327,14 @@ name beside today's document, which is never written again.
   differences written then; there is no way back (the owner's decision for early
   development). What matches a built-in default filament by name and catalog filament becomes
   that filament with its changed fields, the rest becomes added; a field equal to today's
-  built-in default is never a difference. **A profile that named print settings** takes Fine
-  where their layer height is finer than Orca's Standard for that printer type, Draft where
-  coarser, else Standard, and keeps that layer height as a change where it differs; nothing
-  else of the named print settings is carried over. A test converts today's default file
-  and the contract's example and checks that every filament and profile is kept.
+  built-in default is never a difference. **A profile that named Orca print settings** takes
+  the quality word whose Orca print settings those are on its printer type and nozzle, else
+  the word nearest in layer height, and keeps as changes every other value in which the two
+  differ. **The requirement:** each built-in default profile then slices as before on the
+  printer type and nozzle it was made for (the test that holds G-Flex PETG's sliced output
+  equal still passes), and every filament and profile of today's default file and of the
+  contract's example is kept. An Onshape group's own saved profile converts by the same rule;
+  a document the conversion cannot read is served as unusable.
 - **During a deploy's overlap** a front server of before, and a page loaded before, read
   today's document as they always have; such a page never saves and reloads itself at its
   next quiet moment, and serving it ends in the first release after 7 days with no request
@@ -336,39 +344,33 @@ name beside today's document, which is never written again.
 
 Every user of an Onshape group may edit the configuration, as the architecture accepts. No
 secret, no new outbound channel. A save's identifier names a history entry, so one not of its
-exact form is refused before anything is read. **A file put back is hostile input:** read
-only as the configuration's form and refused otherwise, its changes pass the slice service's
-check, so it reaches Orca only as a checked save can.
+exact form is refused before anything is read. **A file put back is hostile input:** read only
+as the configuration's form, its changes pass the slice service's check, and its name is held
+to the rule every name follows before another user sees it in the History.
 
 ## What this design needs from the others
 
-[Several printers](2026-12-15-several-printers-design.md): the section Printers and its forms,
-the rule for the plate's target, the history's lines for printers and nozzles. [Wider profile
-catalog](2026-12-15-wider-profile-catalog-design.md): the search Add a filament opens, the
-lines of a filament and of a printer type, "No longer offered" and lost. [Onshape group
-profiles](2026-12-15-group-profiles-design.md): a profile's screen and its advanced settings,
-the quality's rule, writing through this design's save, conflict message and history, the
-copy into the built-in default. [Sentry](2026-12-15-sentry-design.md): an unusable saved
-configuration and a history entry that cannot be written are failures of the service; a
-refused file is a user's error, and its contents never go to the log or Sentry.
-
-## Decided while aligning with the mockup
-
-Proposed by the agent and approved by the owner on Wed 2026-12-16; each can be overruled
-here. **A task asks before leaving once something was typed** (it has nothing to save, so it
-offers Leave and Keep going). **A configuration saved before this work is converted when
-first read, with no way back.** **The mockup at its fourth round is the reference for the
-look** of the configuration area and the new wizard screens, at 320, 480 and 640 px.
+[Several printers](2026-12-15-several-printers-design.md): the section Printers, the plate's
+target, the history's lines for printers. [Wider profile catalog](2026-12-15-wider-profile-catalog-design.md):
+the search, the lines of a filament and a printer type, "No longer offered" and lost.
+[Onshape group profiles](2026-12-15-group-profiles-design.md): a profile's screen and
+advanced settings, the quality's rule and the conversion's, the copy into the built-in
+default. [Sentry](2026-12-15-sentry-design.md): an unusable saved configuration and a history
+entry not written are failures of the service; a refused file is a user's error, and its
+contents never go to the log or Sentry.
 
 ## Risks and what is not known
 
 - **Save again on the same filament or profile replaces the other user's change;** the
-  message says so. Reading at each step move and menu opening is believed cheap.
-- **A history entry lost at a restart** before it is written, with no repeat from the page,
-  leaves a save that cannot be put back. Accepted.
+  message says so. **A history entry lost at a restart** before it is written, with no repeat
+  from the page, leaves a save that cannot be put back. Accepted.
 - **A field an Onshape group changed** no longer follows the built-in default's later
-  improvements to that field. **A converted profile prints differently** from the print
-  settings it named, but for the layer height; how much is known only from test prints.
+  improvements to that field. **A profile whose layer height no quality word reaches** on its
+  nozzle prints at the word's layer height once converted: of the built-in default, Pulley
+  (0.18 mm on the 0.6 mm nozzle) prints at Fine's 0.24 mm.
+- **Inside Onshape's panel,** Download works as the sliced file's download already does
+  (seen); the file chooser of Put back from a file is believed and tried during the build. If
+  it fails there, a user puts a file back from PenguinSlicer opened in a browser tab.
 
 ## What the owner must do
 
@@ -376,25 +378,23 @@ Nothing beyond approving this design: no choice is left here.
 
 ## Differences from the code as built
 
-- The header's faint reload glyph becomes the gear; it reads "Config: PenguinSlicer default"
-  for an Onshape group that never saved. The area, its screens and the extra reads are new.
+- The header's faint reload glyph becomes the gear; today the line reads "Config:
+  PenguinSlicer default" for an Onshape group that never saved. The area and reads are new.
 - Today's document is a whole copy naming one printer, and one filament profile and one set
-  of print settings in every profile, with a colour for each filament and no identifiers. The
-  differences under a new name, profiles with a quality, and the built-in default's fixed
+  of Orca print settings in every profile, with a colour for each filament and no identifiers.
+  The differences under a new name, profiles with a quality, and the built-in default's fixed
   identifiers and list of changes are new. The save is used by no screen, writes no history,
   takes no save identifier and has no rate limit; Download and Put back from a file are new.
 - The plate keeps its choice by name; a newer configuration read on the Preview or Send step
   always slices again; the notification reads "The plate now uses PLA · Standard.". The
-  contract and guides describe a fixed set changed by hand. The wizard's guide leaves open
-  whether the upload switch stays: it stays.
-- Built sentences reworded to say "Onshape group" (the relay's "No printer is paired with this
-  group yet." and two more, the front server's "You are not in that group.", the printer
-  connector's, and the wizard's "your group"); and the service's "Tell the PenguinSlicer team
-  what you were doing when it happened." becomes "Tell PenguinSlicer developers what you were
-  doing when it happened." everywhere. The details list each.
+  contract and guides describe a fixed set changed by hand; the upload switch stays.
+- Built sentences reworded to say "Onshape group" ("No printer is paired with this group
+  yet.", "You are not in that group." and others), and "Tell the PenguinSlicer team what you
+  were doing when it happened." becomes "Tell PenguinSlicer developers what you were doing
+  when it happened." everywhere. The details list each.
 - **From the text before the mockup rounds:** the header, card rows, "Close configuration" and
   "Back to configuration" became the band, the one list and the named back button; one
   section per filament replaced Filaments and Profiles; Uploaded files, a filament's colour
-  and place, and a profile's print settings per printer type are gone; every item is one form
-  with Save and Revert; the conflict's second button is Revert; History gained Download and
-  Put back from a file.
+  and place, and a profile's Orca print settings per printer type are gone; every item is one
+  form with Save and Revert; the conflict's second button is Revert; History gained Download
+  and Put back from a file.

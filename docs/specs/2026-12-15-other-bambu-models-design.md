@@ -27,15 +27,15 @@ family table cell by cell, every source with its date and mark) is in
   is believed. A model is **not yet seen** while its standing is anything but seen.
 - **Supported**, defined here once for every spec, since this design owns which models
   PenguinSlicer sends to: a printer is supported when its model's standing is seen or believed
-  and the profile catalog holds and offers at least one printer type of its model (a
-  **printer type** is a model with one nozzle,
-  [the catalog's terms](2026-12-15-wider-profile-catalog-design.md#terms)). The nozzle it
+  and its model is a **printer type** PenguinSlicer slices for, one for which the profile
+  catalog holds and offers at least one nozzle
+  ([the catalog's terms](2026-12-15-wider-profile-catalog-design.md#terms)). The nozzle it
   reports never makes a printer unsupported: a printer whose nozzle is not yet known can be
   chosen, with Send off, and counts as not free; a reported (fitted) nozzle the catalog lacks
-  is only not offered ([which printer type the parts are sliced for](2026-12-15-wider-profile-catalog-design.md#which-printer-type-the-parts-are-sliced-for)).
+  is only not offered ([which printer type and nozzle the parts are sliced for](2026-12-15-wider-profile-catalog-design.md#which-printer-type-and-nozzle-the-parts-are-sliced-for)).
   Every other printer is **not supported**: model not known, outside the profile catalog (no
-  offered printer type there for its model), two nozzles, or the P2S. Where such a printer shows is
-  [several printers](2026-12-15-several-printers-design.md#a-printer-penguinslicer-does-not-support)'.
+  offered nozzle there for its model), two nozzles, or the P2S. Where such a printer shows is
+  [several printers](2026-12-15-several-printers-design.md#the-printer-choice-at-the-send-step)'.
 - The **main state** is the one word a printer reports for what it is doing (idle, running,
   finished, failed). The **AMS** is Bambu Lab's unit of four filament slots.
 - The **serial prefix** is the first three characters of a serial number, which name the
@@ -140,7 +140,7 @@ Printers section and on its own screen.
 |---|---|---|
 | A believed model | Can be chosen, as any printer: "Free", "Printing 61%" | The first-prints line below |
 | Model not known | Absent | "Alex's printer has not told PenguinSlicer which Bambu Lab model it is.", or when its answer and its serial number disagree, "PenguinSlicer cannot tell which Bambu Lab model Alex's printer is." |
-| No printer type: outside the profile catalog, or none offered | Absent | [The wider profile catalog](2026-12-15-wider-profile-catalog-design.md#rows-for-the-printer-choice)'s line, with the model as the printer names it, a model no table of PenguinSlicer's lists included |
+| Not a printer type PenguinSlicer slices for: outside the profile catalog, or no nozzle offered | Absent | [The wider profile catalog](2026-12-15-wider-profile-catalog-design.md#rows-for-the-printer-choice)'s line, with the model as the printer names it, a model no table of PenguinSlicer's lists included |
 | Two nozzles | Absent | "PenguinSlicer cannot slice for or send to a printer with two nozzles yet." |
 | The P2S | Absent | "PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download." |
 

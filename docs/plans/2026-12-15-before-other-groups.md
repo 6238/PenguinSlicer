@@ -38,8 +38,8 @@ The evidence is in five briefs, each item there with its file and heading:
   own lines about reaching a printer), never the access code, which it replaces first. Editing
   an Onshape group's configuration is the second, and every user of an Onshape group may,
   since every user of an Onshape group is an administrator and no user has more rights than another. The wider profile catalog
-  is the third. Profiles an Onshape group makes for itself, holding the print settings and the
-  filament settings they change, are the fourth. Sending to other Bambu Lab models, taken from how Orca talks to
+  is the third. Profiles an Onshape group makes for itself, each a quality in words and the
+  changes it makes, filament settings among them, are the fourth. Sending to other Bambu Lab models, taken from how Orca talks to
   them, is the fifth. Errors, logs and
   background work recorded in Sentry are the sixth, and part of this work. A clickable
   [mockup](../mockups/before-other-groups/README.md), taken through four rounds of the
@@ -55,9 +55,10 @@ The evidence is in five briefs, each item there with its file and heading:
   have other Bambu Lab printers, so some calibration runs are possible. It is the largest
   unknown: printer delivery has read the H2S only, and some models' firmware needs signed
   commands the printer connector cannot make.
-- **The slice service stays on Orca 2.4.2.** Every printer, process and filament profile it
-  ships for the Bambu Lab models with one nozzle becomes available, standard and High Flow, but for the entries the
-  offered list names; the catalog is built again when Orca 2.5.x is taken.
+- **The slice service stays on Orca 2.4.2.** Every profile it ships for the Bambu Lab
+  single-nozzle models (each of Orca's printer, filament and print profiles) becomes
+  available, standard and High Flow, but for the entries the offered list names (a file in
+  the repository, below); the catalog is built again when Orca 2.5.x is taken.
 - **Until the Onshape app is public,** calls to Onshape count against a yearly allowance
   of 2,500 (257 used on Sun 2026-12-06 08:22 PT); which calls count is not yet known.
 - **Much that is built has never met the real printer or real Onshape:** at the printer, a
@@ -207,30 +208,32 @@ what a user sees of a configuration that names a profile the catalog has lost.
 
 ### More printers, nozzles and filaments, from the profiles Orca ships
 
-Every Bambu Lab printer, print settings and filament profile Orca 2.4.2 ships is available,
-for standard and High Flow nozzles alike (the owner, Tue 2026-12-15), but for the entries the
-offered list names, each with its reason, and but for the printers with two nozzles, left
-out for now (the owner, Wed 2026-12-16). An Onshape group needs about a dozen and searches a much
-larger set, so searching the catalog must be efficient; the design looks at how Orca Slicer
-presents that choice. An Onshape group adds filaments and printer types (a model with one
-nozzle) for download; Orca's named print settings are picked by no user anywhere: a
-profile's quality in words takes them for the printer type (the owner, Wed 2026-12-16). The
-catalog is a tree of files, profiles grouped into one file where the design finds it helps,
-with no very large file.
+Every Bambu Lab profile Orca 2.4.2 ships is available, for standard and High Flow nozzles
+alike (the owner, Tue 2026-12-15), but for the entries the offered list names, each with its
+reason, and but for the printers with two nozzles, left out for now (the owner, Wed
+2026-12-16). An Onshape group needs about a dozen and searches a much larger set, so
+searching the catalog must be efficient; the design looks at how Orca Slicer presents that
+choice. A **printer type** is a Bambu Lab model as the page lists it ("Bambu Lab H2S"); parts
+are sliced for a printer type and a nozzle. An Onshape group adds filaments, and printer types
+for download; **Orca print settings**, Orca's named sets of settings for printing, are picked
+by no user anywhere: a profile's quality in words takes them for the printer type and nozzle
+(the owner, Wed 2026-12-16). The catalog is a tree of files, profiles grouped into one file
+where the design finds it helps, with no very large file.
 
-Today the profile catalog holds the four H2S Orca printer profiles, each forced to its High
-Flow nozzle, 137 filament profiles and 16 print settings. The pinned Orca 2.4.2 ships, for
-Bambu Lab, 48 Orca printer profiles (12 models, four nozzles each), which make 78 printer
-types once each has its flow, 198 print settings and 1,997 filament profiles; without the
-three models with two nozzles, 57 printer types, 150 print settings and 1,467 filament
-profiles. The script that builds the catalog takes the H2S alone and leaves out 27 filaments that have
-no High Flow form.
+Today the profile catalog holds the four H2S Orca's printer profiles (Orca's description of
+one model with one nozzle size), each forced to its High Flow nozzle, 137 filament profiles and
+16 Orca print settings. The pinned Orca 2.4.2 ships, for Bambu Lab, 48 Orca's printer profiles
+(12 models, four nozzle sizes each), which make 78 nozzles across the 12 printer types once
+each has its flow, 198 Orca print settings and 1,997 filament profiles; without the three
+models with two nozzles, 57 nozzles across nine printer types, 150 Orca print settings and
+1,467 filament profiles. The script that builds the catalog takes the H2S alone and leaves out
+27 filaments that have no High Flow form.
 
 Settled in the spec:
 
-- **The table of settings, growing with the catalog:** the part holding each print
-  settings' values is 366 kB today for 16 print settings, and its size for the whole
-  catalog is not measured. The build plate stays the backlog entry
+- **The table of settings, growing with the catalog:** the part holding the values of each
+  Orca print settings is 366 kB today for 16 of them; the wider catalog's stored table is
+  calculated at about 175 kB, not yet built. The build plate stays the backlog entry
   [The build plate a slice is for](penguin-slicer-plan.md#known-future-work).
 - **The search, and what is offered.** The catalog entries PenguinSlicer offers to every
   Onshape group are the offered list, a file in the repository (the owner, Tue 2026-12-15):
@@ -242,7 +245,7 @@ Settled in the spec:
 - **Editing an Onshape group's configuration** is a design of its own, above.
 - **Orca 2.4.2.** What follows from staying on the pinned Orca 2.4.2: the models and
   profiles Orca added after 2.4.2 are absent; on a High Flow nozzle five of the sixteen
-  H2S print settings slice at the standard nozzle's speeds (an outer wall at 120 mm/s
+  H2S Orca print settings slice at the standard nozzle's speeds (an outer wall at 120 mm/s
   where the profile asks 500), as today; and the catalog is built again when Orca 2.5.x is taken
   ([Taking Orca 2.5.x](penguin-slicer-plan.md#known-future-work)), since 2.5 packs the
   Bambu Lab profiles in a file the catalog script cannot read.
@@ -254,35 +257,34 @@ Settled in the spec:
 
 The backlog entry is
 [Profiles made and edited from advanced settings, and advanced settings turned off for some users](penguin-slicer-plan.md#known-future-work).
-An Onshape group's profiles hold the filament settings and the print settings they change
-(the owner, Wed 2026-12-16). A profile is a filament's, with a quality in words (Draft,
-Standard, Fine) and its changes, and serves every printer type and nozzle: PenguinSlicer
-takes Orca's print settings for the printer type and nozzle size by the quality, applies the
-changes, and shows which print settings it took, with no per-nozzle exceptions (the owner,
-Wed 2026-12-16).
+An Onshape group's profiles hold the changes they make, to filament settings and to the other
+settings alike (the owner, Wed 2026-12-16). A profile is a filament's, with a quality in words
+(Draft, Standard, Fine) and its changes, and serves every printer type and nozzle:
+PenguinSlicer takes the Orca print settings for the printer type and nozzle size by the
+quality, applies the changes, and shows which Orca print settings it took, with no per-nozzle
+exceptions (the owner, Wed 2026-12-16).
 
-Today advanced settings change print settings only (334 of them), for one plate, kept in
+Today advanced settings change 334 settings, none a filament setting, for one plate, kept in
 the browser until 12 hours after the plate was last used and cleared when the filament or
 the profile changes. A profile in an Onshape group's configuration is a name, three Orca profile
-names and a list of replaced print settings, so a saved profile fits the
-configuration as it is. A filament's own settings (temperature, fan, flow limit) cannot be
-replaced by a configuration. An **own filament profile** is a filament profile
+names and a list of replaced settings, so a saved profile fits the configuration as it is. A
+filament's own settings (temperature, fan, flow limit) cannot be replaced by a configuration. An **own filament profile** is a filament profile
 PenguinSlicer ships, written as an Orca filament profile plus the settings it replaces;
 G-Flex PETG is the only one. It is a file in the repository, checked and built into the
 profile catalog when a release is made.
 
 Settled in the spec:
 
-- **Filament changes as the Onshape group's data.** A profile holds the filament settings it
-  changes beside its print settings, in the Onshape group's configuration, and the slice
+- **Filament changes as the Onshape group's data.** A profile holds its changes to filament
+  settings beside its other changes, in the Onshape group's configuration, and the slice
   service builds them over the catalog filament when a plate is sliced, where an own filament
   profile is built into a release today; G-Flex PETG becomes such a profile of the built-in
   default, and a profile made on the page can be copied into the built-in default (the owner,
   Wed 2026-12-16). The checks the build makes now (a setting the parent lacks, a value of the
   wrong form) are made when a user saves.
-- **Filament settings in the table of settings and in advanced settings,** which hold
-  print settings only.
-- **Profiles free of nozzles:** a quality in words and its changes, Orca's print settings
+- **Filament settings in the table of settings and in advanced settings,** which hold no
+  filament setting today.
+- **Profiles free of nozzles:** a quality in words and its changes, the Orca print settings
   taken by a table made from the catalog, and a profile's own screen and advanced settings in
   the configuration area.
 - **What the printer is told.** A send compares the plate's filament with the printer's
@@ -575,29 +577,31 @@ are corrected with the first spec's pull request.
 One spec for each of the six designs, in `docs/specs/`, each with a details document beside
 it, and each written, reviewed and approved alone; their changes to the printer connector
 are released together, as the several printers spec says. No owner's choice is left in the
-six. The list is in no order:
+six. Each entry says what to read before it; a reader new to the set starts with editing,
+which defines the configuration area and the terms the others share:
 
-- [Several printers](../specs/2026-12-15-several-printers-design.md): printer connectors
-  named and several for an Onshape group, printers added, changed and chosen on the page, each with
-  its own delivery job, print stop and last ending.
 - [Editing an Onshape group's configuration](../specs/2026-12-15-editing-a-groups-configuration-design.md):
   the configuration area, its edit screens open to every user of an Onshape group, saving, the
   configuration stored as differences from the built-in default, and the record of who
-  changed what with Put back; the two specs after it rest on it.
+  changed what with Put back. Rests on no other spec.
+- [Several printers](../specs/2026-12-15-several-printers-design.md): printer connectors
+  named and several for an Onshape group, printers added, changed and chosen on the page, each
+  with its own delivery job, print stop and last ending. Read editing first.
 - [The wider profile catalog](../specs/2026-12-15-wider-profile-catalog-design.md): every
   Bambu Lab profile of Orca 2.4.2, the offered list, the search, and a configuration that
-  names a profile the catalog has lost.
+  names a profile the catalog has lost. Read editing and several printers first.
 - [Profiles an Onshape group makes for itself](../specs/2026-12-15-group-profiles-design.md):
-  profiles holding the print and filament settings they change, saved from advanced settings,
-  G-Flex PETG as such a profile of the built-in default, and a profile copied into the
-  built-in default.
+  profiles holding a quality and their changes, saved from advanced settings, G-Flex PETG as
+  such a profile of the built-in default, and a profile copied into the built-in default. Read
+  the catalog first.
 - [Sending to other Bambu Lab models](../specs/2026-12-15-other-bambu-models-design.md):
   each model's tables from Orca's source, and the calibration run a first printer of a
-  model becomes.
+  model becomes. Read several printers first.
 - [Errors, logs and background work in Sentry](../specs/2026-12-15-sentry-design.md): the
   alert the service lacks, what is withheld and what stays in R2; the monitor that notices
   the service is down waits
   ([One uptime monitor for PenguinSlicer and the statbotics mirror](penguin-slicer-plan.md#known-future-work)).
+  Built; rests on no other spec.
 
 The six specs are these backlog entries: the three entries on several printers, "Edit
 screens for the configuration", "Nozzle options, and a test with each of the owner's
