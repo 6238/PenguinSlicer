@@ -18,7 +18,7 @@ from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_connector import telemetry as tm
 from penguin_delivery_connector import telling as tl
 from penguin_delivery_connector.relay_client import (ChallengeDetected, RelayClient, RelayError,
-                                                  RelayUnreachable, Unpaired)
+                                                  RelayUnreachable, Removed, Unpaired)
 
 import connector_fakes
 from connector_fakes import (FakeBambuPrinter, FakeClock, FakeMqtt, FakePrinter, FakeRelay,
@@ -530,11 +530,13 @@ def test_an_exception_of_the_loop_while_pairing_and_one_saving_the_settings(tmp_
     assert paired.reports('error')[0]['doing'] == 'saving_settings'
 
 
-def test_an_unpairing_is_noted_once(connector):
+def test_a_removal_is_noted_once(connector):
     loop = connector.loop()
-    connector.relay.sync_error = Unpaired('sync answered 403: this connector has been unpaired')
+    loop.writer.config.pairing = {'group': 'g', 'paired_at': '2026-11-21T16:04:52Z'}
+    token = connector.relay.token
+    connector.relay.sync_error = Removed('sync answered 403', '2026-11-21T16:04:52Z', token)
     loop.tick()
-    loop._on_unpaired()
+    loop._on_removed(Removed('ack answered 403', '2026-11-21T16:04:52Z', token))
     assert connector.events().count('connector_unpaired') == 1
 
 

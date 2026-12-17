@@ -72,8 +72,8 @@ class TestRunPutsTheLookingTogether(RunTestCase):
         looking = self.loops[-1].looking
         self.assertEqual(looking.found_by, 'entered')
         keys = looking.snapshot_keys({'state': 'idle'})
-        self.assertEqual(keys['printer']['found_by'], 'entered')
-        self.assertEqual(keys['printer']['found_age_s'], 300)
+        self.assertEqual(keys['found_by'], 'entered')
+        self.assertEqual(keys['found_age_s'], 300)
 
 
 def a_link():

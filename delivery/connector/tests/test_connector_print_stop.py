@@ -45,14 +45,17 @@ class StoppingRelay(FakeRelay):
     def relay_can(self, ability):
         return ability in self.relays_abilities
 
-    def sync_answer(self, snapshot, progress=None, *, hold=False):
-        self.bodies.append(dict(snapshot))
+    def sync_answer(self, body, progress=None, *, hold=False):
+        """`bodies` keeps the one printer's entry of each sync body; the print stop given is
+        answered in `print_stops`, naming no printer (the connector's only one)."""
+        self.bodies.append(dict((body.get('printers') or [{}])[0]))
         if self.fail_next:
             self.fail_next = False
             raise RelayError('the network dropped the answer')
         stop, dropped = print_stop.read(self.give)
-        return {'job': None, 'holds': False, 'stopping': False, 'printer_messages': False,
-                'print_stop': stop, 'print_stop_dropped': dropped, 'token': None}
+        return {'jobs': [], 'holds': False, 'stopping': False, 'printer_messages': False,
+                'print_stops': [dict(stop, printer=None)] if stop else [],
+                'print_stops_dropped': int(dropped), 'token': None}
 
 
 class PrintStopCase(unittest.TestCase):
@@ -206,7 +209,7 @@ class TestTheRule(PrintStopCase):
         # and the relay gives each the same print stop: the claim must be one step.
         self.sync(running(OURS))
         stop = {'id': STOP_ID, 'watch': self.watch().id, 'job': JOB_ID}
-        answer = {'print_stop': stop, 'print_stop_dropped': False}
+        answer = stop                       # the printer's print stop of each answer
         entered, release = threading.Event(), threading.Event()
         plain_stop = self.printer.stop
 

@@ -90,7 +90,7 @@ class TestExchange(unittest.TestCase):
         self.assertEqual(client.token, 'signed')
         method, url, kwargs = session.calls[0]
         self.assertEqual((method, url), ('POST', 'https://example.test/printer/connector/pair'))
-        self.assertEqual(kwargs['json'], {'code': '7K3MQ9XW'})
+        self.assertEqual(kwargs['json'], {'code': '7K3MQ9XW', 'pairing': None})
 
     def test_a_404_means_wait_for_the_code_to_appear(self):
         session = FakeSession(FakeResponse(404, payload={'error': 'not paired'}))
@@ -159,7 +159,7 @@ class TestSync(unittest.TestCase):
     def test_a_job_is_returned(self):
         job = {'id': 'j8f3a2c1', 'download_path': '/download/tok',
                'filename': 'sample_part.gcode.3mf', 'state': 'handed_out'}
-        session = FakeSession(FakeResponse(payload={'job': job}))
+        session = FakeSession(FakeResponse(payload={'jobs': [job]}))
         client = RelayClient('https://example.test', token='signed', session=session)
         self.assertEqual(client.sync(self.SNAPSHOT)['id'], 'j8f3a2c1')
 
@@ -420,8 +420,8 @@ class TestErrorPathsTheOriginalDidNotReach(unittest.TestCase):
         """A proxy that answers JSON, but not ours: never an AttributeError."""
         for payload, call in (([1, 2], lambda c: c.sync({})),
                               ('a string', lambda c: c.ack('j1', True)),
-                              ({'job': 'not a job'}, lambda c: c.sync({})),
-                              ({'job': {'no': 'id'}}, lambda c: c.sync({})),
+                              ({'jobs': ['not a job']}, lambda c: c.sync({})),
+                              ({'jobs': [{'no': 'id'}]}, lambda c: c.sync({})),
                               ({'outcome': 'maybe'}, lambda c: c.start_gate('j1', 'i')),
                               ([], lambda c: c.ping())):
             session = FakeSession(FakeResponse(payload=payload))
@@ -434,12 +434,12 @@ class TestErrorPathsTheOriginalDidNotReach(unittest.TestCase):
         with self.assertRaisesRegex(ChallengeDetected, 'captive portal'):
             RelayClient('https://example.test', token='t', session=session).sync({})
 
-    def test_the_sync_carries_the_job_progress_beside_the_snapshot(self):
-        session = FakeSession(FakeResponse(payload={'job': None}))
-        RelayClient('https://example.test', token='t', session=session).sync(
-            {'state': 'idle'}, {'id': 'j1', 'stage': 'uploading'})
-        self.assertEqual(session.calls[0][2]['json'],
-                         {'state': 'idle', 'job_progress': {'id': 'j1', 'stage': 'uploading'}})
+    def test_the_sync_carries_the_body_it_is_given(self):
+        session = FakeSession(FakeResponse(payload={'jobs': []}))
+        body = {'printers': [{'printer': None, 'state': 'idle',
+                              'job_progress': {'id': 'j1', 'stage': 'uploading'}}]}
+        RelayClient('https://example.test', token='t', session=session).sync(body)
+        self.assertEqual(session.calls[0][2]['json'], body)
 
     def test_the_ack_carries_the_code_and_the_detail(self):
         session = FakeSession(FakeResponse(payload={'ok': True}))

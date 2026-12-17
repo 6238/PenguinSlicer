@@ -182,13 +182,13 @@ class TestBackendUrlPolicy(ConfigTempFile):
 
     def test_the_file_holds_exactly_the_documented_keys(self):
         """`path` is where the file lives, not part of it, and a pairing code is never in
-        it (its own file holds it until the token is collected)."""
+        it (its own file holds it until the token is collected). The printer is one table of
+        `printers` (test_connector_settings_file.py holds the rest of the form)."""
         import tomllib
         self.write(pairing_code='7K3MQ9XW')
         with open(self.path, 'rb') as fh:
             self.assertEqual(set(tomllib.load(fh)),
-                             {'backend_url', 'connector_id', 'printer_ip', 'printer_serial',
-                              'access_code', 'printer_name', 'printer_model', 'token'})
+                             {'backend_url', 'connector_id', 'printers', 'token'})
 
 
 class TestWaitForConfig(ConfigTempFile):

@@ -550,3 +550,46 @@ def search(tools, addresses, serial, *, port=STATUS_PORT, at_once=SEARCH_AT_ONCE
             pool.shutdown(wait=True)
     result.took_ms = max(0, int(round((tools.clock() - began) * 1000)))
     return result
+
+
+def search_many(tools, addresses, serials, *, port=STATUS_PORT, at_once=SEARCH_AT_ONCE,
+                limit_s=SEARCH_LIMIT_S, pool=None):
+    """One pass of the network for several printers (the several printers design: each
+    printer's serial in turn on one pass): the certificate at each address is read once and
+    checked against every serial. A Search for each serial, in their order; a device that
+    sends another of the serials searched for is no stranger to any of them, so it is in no
+    Search's `others`. The pass stops once every serial is found."""
+    began = tools.clock()
+    results = [Search(addresses=len(addresses)) for _ in serials]
+
+    def look(address):
+        try:
+            return address, tools.read_certificate(address, port, limit_s)
+        except (OSError, ValueError):
+            return address, None
+
+    pool = pool or tools.pool
+    own_pool = pool is None
+    pool = pool or ThreadPoolExecutor(max_workers=max(1, at_once))
+    try:
+        for start in range(0, len(addresses), at_once):
+            for address, found in pool.map(look, addresses[start:start + at_once]):
+                if found is None:
+                    continue
+                matched = [i for i, serial in enumerate(serials)
+                           if certificate_module.same_serial(found, serial)]
+                for i in matched:
+                    if results[i].found is None:
+                        results[i].found = address
+                if not matched and found.common_name:
+                    for result in results:
+                        result.others.append((address, found.serial_end))
+            if all(result.found is not None for result in results):
+                break
+    finally:
+        if own_pool:
+            pool.shutdown(wait=True)
+    took = max(0, int(round((tools.clock() - began) * 1000)))
+    for result in results:
+        result.took_ms = took
+    return results

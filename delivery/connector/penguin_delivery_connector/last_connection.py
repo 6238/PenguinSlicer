@@ -22,8 +22,34 @@ NAME = 'last-connection.json'
 _KEYS = ('at', 'by', 'address', 'prefix', 'router_mac', 'printer_mac', 'printer_address')
 
 
-def path_in(home):
+def path_in(home, printer=None):
+    """The file of one printer: `last-connection-<printer id>.json`, one per printer (the
+    several printers design); the printer of a home of before, with no id yet, keeps the
+    file's old name, `last-connection.json`."""
+    if printer:
+        return os.path.join(home, f'last-connection-{printer}.json')
     return os.path.join(home, NAME)
+
+
+def moved(home, printer):
+    """The printer of before was given its id (`assign`): its file takes the printer's own
+    name. True when a file was moved."""
+    try:
+        os.replace(path_in(home), path_in(home, printer))
+    except OSError:
+        return False
+    return True
+
+
+def remove(path):
+    """A forgotten printer's file goes with it. True when it is gone (or was never there)."""
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return True
 
 
 def load(path):
