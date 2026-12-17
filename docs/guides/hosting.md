@@ -310,8 +310,8 @@ Sentry not answering never stops a deploy or changes its outcome; without the DS
 
 **A deploy that ships a fix** for a fault Sentry reported: once it passes, mark the fault's
 issue resolved with `make -C deploy sentry-resolve ISSUE=<issue>`. Sentry mails again only for
-an error on an issue marked resolved (believed), so a fault that comes back after an issue
-left open mails nobody; the regular look for errors would still find it, since it lists open
+an error on an issue marked resolved (seen, [Sentry](#sentry)), so a fault that comes back
+after an issue left open mails nobody; the regular look for errors would still find it, since it lists open
 issues that received an error after the last deploy.
 
 Nothing is rolled back by itself.
@@ -554,10 +554,14 @@ Sentry is where faults are heard; the log bucket is where everything is kept. Bo
 send to one Sentry project, `penguinslicer`, in the Sentry organisation the owner already
 uses for the statbotics mirror. The organisation's free plan allows 5,000 errors a month,
 shared by both projects, and 5 GB of log lines. Sentry mails the owner when an error starts a
-new issue and, believed, when one arrives on an issue marked resolved (such an error reopens
-the issue, which was seen; whether it also mails has not been read, since no command reads
-the alert's fire history: [the backlog's entry](../plans/penguin-slicer-plan.md#reading-the-alerts-fire-history));
-a log line never mails.
+new issue, and again when an error arrives on an issue marked resolved: such an error reopens
+the issue, which Sentry calls "regressed", and mails as a new issue does. Both were seen in
+the owner's mailbox after the calibration run of Wed 2026-12-16. One exception was seen too:
+an issue resolved within a couple of minutes of its error, as a test error's issue is when it
+is resolved straight after the test, may never mail at all. So resolve a test's issue only
+once its mail has arrived. No command reads when the mail rule fired
+([the backlog's entry](../plans/penguin-slicer-plan.md#reading-the-alerts-fire-history)); a
+log line never mails.
 What is sent, and what never is, is under
 [the architecture's "Reading what happened"](../architecture.md#reading-what-happened) and
 [its "Security"](../architecture.md#security).
