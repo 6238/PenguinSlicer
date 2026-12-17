@@ -360,6 +360,44 @@ def test_planted_values_never_kept(capfd, monkeypatch):
         'other_serial_end': None})).status_code == 200
     assert not {typed['access_code'], typed['address']} & bench.relay.values_in_hand()
 
+    # 1b. In an addition of a printer (`add_printer`, several printers' rule 1): in hand while
+    # the call passes and while the relay holds them for the connector, gone once the
+    # connector has collected the addition and reported it.
+    added = made_up_values()
+    planted += added.values()
+    seen_in_call = []
+    real_refusal = bench.relay._values_refusal
+
+    def watched(values):
+        seen_in_call.append(bench.relay.values_in_hand())
+        return real_refusal(values)
+
+    monkeypatch.setattr(bench.relay, '_values_refusal', watched)
+    addition = bench.relay.add_printer(ALEX, CONNECTOR, 'Garage H2S', dict(added),
+                                       'c' + '7' * 16)
+    assert addition.status == 202, addition.body
+    new_printer = addition.body['printer']
+    assert seen_in_call and set(added.values()) <= seen_in_call[0]
+    assert set(added.values()) <= bench.relay.values_in_hand()        # held for the connector
+    handed = bench.sync_body(bench.body()).get_json()['connection_changes']
+    assert [c['values'] for c in handed if c.get('add')] == [added]
+    reported = dict(bench.body(), checking=[], connection_changes=[
+        {'id': 'c' + '7' * 16, 'printer': new_printer, 'results': {'add': 'applied'},
+         'existing': None}])
+    assert bench.sync_body(reported).status_code == 200
+    assert not set(added.values()) & bench.relay.values_in_hand()
+    # An exception whose message holds them, raised while an addition's call passes.
+    broken = made_up_values()
+    planted += broken.values()
+
+    def raising(values):
+        raise ValueError(f'a fault with {values["serial"]} at {values["address"]}')
+
+    monkeypatch.setattr(bench.relay, '_values_refusal', raising)
+    with pytest.raises(ValueError):
+        bench.relay.add_printer(ALEX, CONNECTOR, 'Bench H2S', dict(broken), 'c' + '8' * 16)
+    assert not set(broken.values()) & bench.relay.values_in_hand()
+
     # 2. In the connector's answer: in hand while the answer is taken and while the request
     # gives them to the page.
     given = made_up_values()
