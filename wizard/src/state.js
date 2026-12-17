@@ -33,11 +33,21 @@
 //                 above, which is the configuration's printer model from the catalog
 //   printers      the current Onshape group's printers list as GET /api/printers last gave it
 //                 (several printers; printer.js's createPrintersList fills it): null before the
-//                 first answer; else {printers, connectors, additions, removed, answeredAt}, the
-//                 first four the answer's lists as given (printers by the page's rules: kept until
-//                 two answers lack one, dropped at once when listed under `removed`), answeredAt
-//                 the moment the answer arrived, on the page's clock
-export const EMPTY_PRINTERS = Object.freeze({ printers: [], connectors: [], additions: [], removed: [], answeredAt: null });
+//                 first answer; else {printers, connectors, additions, removed, answeredAt, slice,
+//                 before}, the first four the answer's lists as given (printers by the page's
+//                 rules: kept until two answers lack one, dropped at once when listed under
+//                 `removed` or refused delivery.printer_was_removed), answeredAt the moment the
+//                 answer arrived, on the page's clock, slice the sliced plate it was asked with
+//                 (each printer's `for_plate` is for it) or null, before true against a front
+//                 server of before, whose GET /api/printer printer is the list's one printer
+//   chosenPrinter the printer id the Send step has chosen (the plate's target, when a printer),
+//                 or null: the printer whose status `printerStatus` shows when the printers list
+//                 is read (sending.js sets it, printer.js follows it)
+//   configOpen    whether the configuration area is open over the panel (config/area.js sets it;
+//                 the printer-status icon moves into its band while it is)
+//   configDirty   whether a form of the configuration area has changes not saved (config/area.js
+//                 sets it; reloading.js waits while it is true)
+export const EMPTY_PRINTERS = Object.freeze({ printers: [], connectors: [], additions: [], removed: [], answeredAt: null, slice: null, before: false });
 
 export function createStore() {
   let state = {
@@ -59,6 +69,7 @@ export function createStore() {
     expired: false,
     printerStatus: null,
     printers: null,
+    chosenPrinter: null,
   };
   const listeners = new Set();
   return {
