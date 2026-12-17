@@ -7,6 +7,7 @@
 // details, "The table of layers" and "The check on the Settings step").
 
 // The Settings step's fields, between Filament and Profile.
+export const FILAMENT_FIELD = 'Filament';
 export const PRINTER_FIELD = 'Printer';
 export const PRINTER_TYPE_FIELD = 'Printer type';
 export const NOZZLE_FIELD = 'Nozzle';

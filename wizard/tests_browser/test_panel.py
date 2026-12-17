@@ -169,13 +169,18 @@ def test_on_the_send_step_the_one_button_is_download_the_sliced_file(wizard):
 
 # ---- the plate summary
 
-def test_no_summary_on_the_parts_step_and_two_lines_from_the_settings_step(wizard):
+def test_no_summary_on_the_parts_step_and_three_lines_from_the_settings_step(wizard):
+    # the third, the plate's target and the nozzle chosen, from several printers (unit 2W3): with no
+    # printers list, the built-in default's printer type and nozzle
     w = wizard(320)
     w.set({"plate": PLATE})
     assert not visible(w.page, "#wiz-summary")
     for step in STEPS[1:]:
         w.set({"step": step, "sliced": True})
-        assert w.page.locator("#wiz-summary .sum-line").all_inner_texts() == ["1 part · 1 instance", "PETG · Structural"]
+        assert w.page.locator("#wiz-summary .sum-line").all_inner_texts() == [
+            "1 part · 1 instance", "PETG · Structural", "Bambu Lab H2S · 0.6 mm High Flow nozzle"]
+        third = w.page.locator("#wiz-summary .sum-target")
+        assert third.evaluate("e => e.scrollWidth <= e.clientWidth && getComputedStyle(e).whiteSpace === 'nowrap'")
 
 
 def test_the_summary_updates_at_once(wizard):
