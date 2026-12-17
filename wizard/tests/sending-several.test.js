@@ -209,11 +209,14 @@ test('a printer type with no such nozzle: the nozzle chosen stays, its line with
   assert.equal(c.chosen, `p:${A1}`);
   assert.equal(c.lines.change.what, 'A Bambu Lab A1 has no High Flow nozzle. Choose a nozzle for Garage A1 on the Settings step.');
   assert.deepEqual(c.lines.change.actions.map((a) => a.label), ['Change settings', 'Go back to Shop H2S']);
-  assert.equal(p.sending.model().button.disabled, true);
+  assert.deepEqual(p.sending.model().button, { label: 'Send to Garage A1', disabled: true, caret: true });
+  // the summary names the printer chosen (panel/summary.js reads `heldTarget`)
+  assert.deepEqual(p.store.get().plate.heldTarget, { printer: A1, name: 'Garage A1', model: 'Bambu Lab A1' });
   assert.equal(p.lines.at(-1).outcome, 'change_settings');
   assert.equal(p.api.calls.filter(([, path]) => path === '/api/profiles/check').length, 0);
   // Go back: the printer before, as it was
   c.lines.change.actions[1].run();
+  assert.equal(p.store.get().plate.heldTarget, null);
   assert.equal(choice(p).chosen, `p:${SHOP}`);
   assert.equal(choice(p).lines.change, undefined);
   // Change settings: the other printer becomes the target, and the Settings step opens
@@ -222,6 +225,7 @@ test('a printer type with no such nozzle: the nozzle chosen stays, its line with
   assert.deepEqual(choice(p).lines.change.actions.map((a) => a.label), ['Change settings', 'Go back to Shop H2S']);
   choice(p).lines.change.actions[0].run();
   assert.equal(p.store.get().plate.target.printer, A1);
+  assert.equal(p.store.get().plate.heldTarget, null);
   assert.deepEqual(p.went, ['settings']);
 });
 

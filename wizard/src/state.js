@@ -23,7 +23,11 @@
 //                 target, nozzle, sliceFor and targetGone, the plate's target, the nozzle chosen,
 //                 the printer type and nozzle sliced for, and a target that went ({name, by}),
 //                 which plate-target.js keeps in step with the stored plate (a step that changes
-//                 the target writes {target, nozzle, targetGone: null} here)
+//                 the target writes {target, nozzle, targetGone: null} here); and the Send
+//                 step's (sending.js), in memory only: laidOutFor ({name, fromName, from: {target,
+//                 nozzle}}, the Layout step's line after Lay out for, until a sliced file is
+//                 made) and heldTarget (a printer chosen whose printer type lacks the nozzle
+//                 chosen, held until Change settings, which the summary names)
 //   advanced      whether advanced settings is open, over the Settings step (settings.js)
 //   layoutProblem the Layout step's first problem, which holds Next, or null
 //   layoutChecking whether the plate's instances wait for their first check (the stored plate's,

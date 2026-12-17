@@ -234,6 +234,16 @@ export function createSending({
   // target would then settle to that printer type's own nozzle, plate-target.js), until Change
   // settings writes it; Go back or another choice drops it.
   let pending = null;
+  // The held row is also the store's plate `heldTarget`, which the summary names (panel/summary.js);
+  // written after the drawing (`later`) when the held row is dropped while the model is worked out.
+  function setPending(next, { later = false } = {}) {
+    pending = next;
+    const held = next ? targetOfEntry(next.entry) : null;
+    const write = () => {
+      if (JSON.stringify(store.get().plate.heldTarget ?? null) !== JSON.stringify(held)) store.set({ plate: { heldTarget: held } });
+    };
+    if (later) queueMicrotask(write); else write();
+  }
 
   const nozzleKeyOf = (n) => (n ? `${n.diameter_mm}|${n.flow}` : '');
   // A sliced file shown: what it was sliced for (the plate's `sliceFor` then), so that a change of
@@ -331,7 +341,7 @@ export function createSending({
       rows.push(rowOf(e, { nozzle, catalog, compare: true, filament: filament ? filament.name : null, filamentFits: filamentFitsHere }));
     }
     const current = entryOf(entries, target, catalog, c.printers);
-    if (pending && !entries.some((e) => entryKey(e) === entryKey(pending.entry))) pending = null;
+    if (pending && !entries.some((e) => entryKey(e) === entryKey(pending.entry))) setPending(null, { later: true });
     const entry = pending ? pending.entry : current;
     noteDone();
     const done = doneSlice();
@@ -344,6 +354,7 @@ export function createSending({
       rows, chosen: entry ? entryKey(entry) : null, single: entries.length < 2, label: entry ? entryName(entry) : null,
       nozzleLines: entry && nozzle ? nozzleLinesOf(entry, nozzle) : [], lines, noPrinter,
       download: Boolean(noPrinter || (entry && entry.type)), holdsCard: false, sendOff: false, printer: entry && entry.printer ? entry.printer.id : null,
+      held: Boolean(pending),
     };
     if (!entry || !nozzle || !slicedKey) return base;
     const type = typeOf(entry, nozzle, catalog);
@@ -428,19 +439,19 @@ export function createSending({
     const now = entryOf(entries, state.plate.target, c.catalogPrinters, c.printers);
     if (!entry) return;
     if (now && entryKey(now) === key) {
-      if (pending) { pending = null; tell(); }
+      if (pending) { setPending(null); tell(); }
       return;
     }
     const back = previous ? entryOf(entries, previous.target, c.catalogPrinters, c.printers) : null;
-    if (back && entryKey(back) === key) { pending = null; goBack(); return; }
+    if (back && entryKey(back) === key) { setPending(null); goBack(); return; }
     // the nozzle chosen stays: a printer type with no such nozzle is held, not written (`pending`)
     if (state.plate.nozzle && typeOf(entry, state.plate.nozzle, c.catalogPrinters).reason === 'nozzle_not_in_catalog') {
-      pending = { entry };
+      setPending({ entry });
       choiceView(null);
       tell();
       return;
     }
-    pending = null;
+    setPending(null);
     if (!previous && state.plate.target) previous = { target: state.plate.target, nozzle: state.plate.nozzle };
     store.set({ plate: { target: targetOfEntry(entry), nozzle: state.plate.nozzle ?? entry.nozzle ?? null, targetGone: null } });
     // the change's outcome is worked out at once, whoever draws it
@@ -470,10 +481,10 @@ export function createSending({
     pending = null;
     const state = store.get();
     if (!previous && state.plate.target) previous = { target: state.plate.target, nozzle: state.plate.nozzle };
-    store.set({ plate: { target: targetOfEntry(entry), targetGone: null } });
+    store.set({ plate: { target: targetOfEntry(entry), heldTarget: null, targetGone: null } });
   }
   function goBack() {
-    if (pending) { pending = null; tell(); return; }
+    if (pending) { setPending(null); tell(); return; }
     if (!previous) return;
     const back = previous;
     previous = null;
@@ -528,6 +539,8 @@ export function createSending({
     else if (live) button = { label: live.label, disabled: true, caret };
     else if (sent && v.kind !== 'mine') button = { label: T.MINE_BUTTON.sending, disabled: true, caret };
     else button = { label: v.label, disabled: !slice || v.sendOff || waitsForChoice || busy || rateTimer !== null || Boolean(choice && choice.sendOff), caret };
+    // a change held for a nozzle its printer type lacks: the button, off, names the row chosen
+    if (choice && choice.held && button.label === v.label) button = { ...button, label: T.SEND_TO(choice.label), disabled: true };
     return {
       printerChoice: choice,
       view: v,
@@ -652,7 +665,7 @@ export function createSending({
       picked = null;
       told = null;
       previous = null;
-      pending = null;
+      setPending(null, { later: true });
       outcome = null;
       lastDone = null;
       slices.clear();

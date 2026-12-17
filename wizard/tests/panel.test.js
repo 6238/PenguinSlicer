@@ -196,6 +196,9 @@ test('a third line names the plate\'s target and the nozzle chosen, a printer ty
     'Bambu Lab H2S · 0.6 mm High Flow nozzle');
   assert.equal(summaryModel('settings', plate({ target: { printer: 'p1', name: 'Shop H2S' }, nozzle: null }), { printers, catalogPrinters }).third,
     'Shop H2S · Nozzle not known');
+  // a change held at the Send step for a nozzle its printer type lacks names the printer chosen
+  assert.equal(summaryModel('send', plate({ target: { printer: 'p1', name: 'Shop H2S' }, heldTarget: { printer: 'p2', name: 'Garage A1' }, nozzle: HF6 }), { printers, catalogPrinters }).third,
+    'Garage A1 · 0.6 mm High Flow nozzle');
 });
 
 test('while there are changes, the pill counts them, and the change details hold one line for each', () => {
