@@ -615,3 +615,21 @@ Held until the owner says to act.
   server.
 - **Asked (owner): put any questions, then make a new cut of the mockup.** The owner likes
   iterating on the mockup because it firms up what is being built.
+- **Answered (owner, to four questions put by the agent):**
+  - **A profile is not tied to a nozzle.** It is a filament plus its changes and a quality
+    in words; it works on every printer type and nozzle. PenguinSlicer takes Orca's print
+    settings for the printer and nozzle chosen at the Settings step and applies the changes.
+    No per-nozzle exceptions.
+  - **Moving a printer connector: copy its file.** No new screen; the guide says to copy
+    the printer connector's settings file to the new computer and pair again.
+  - **Nozzles have no names.** Only size and flow, which the printer reports and
+    PenguinSlicer can check.
+  - **At Send with a different nozzle fitted: wait for the swap.** Send is off with one
+    line saying which nozzle to fit, turns on by itself when the printer reports it, and a
+    second choice slices for the fitted nozzle instead.
+- **What Orca does** is in
+  [the brief on Orca's presets and nozzles](orca-presets-and-nozzles-brief.md): one printer
+  profile a model and nozzle size; process and filament profiles list the printer profiles
+  they fit; High Flow is a second value in the same profile, not a profile of its own; a
+  user's preset stores differences from its parent. Orca itself does not remove the
+  combinatorics.
