@@ -269,7 +269,7 @@ whose changes the slice service refuses reads as any save it refuses.
 hidden identifier. **A removed filament or profile** is replaced by the first filament that
 fits the printer type, or the filament's first profile: "PETG is no longer in the
 configuration." / "The parts now use PLA · Structural." A removed printer type for download
-that is the parts' target goes by the several printers design's rule.
+that is the plate's target goes by the several printers design's rule.
 
 ## A saved configuration that cannot be used
 
@@ -343,7 +343,7 @@ check, so it reaches Orca only as a checked save can.
 ## What this design needs from the others
 
 [Several printers](2026-12-15-several-printers-design.md): the section Printers and its forms,
-the rule for the parts' target, the history's lines for printers and nozzles. [Wider profile
+the rule for the plate's target, the history's lines for printers and nozzles. [Wider profile
 catalog](2026-12-15-wider-profile-catalog-design.md): the search Add a filament opens, the
 lines of a filament and of a printer type, "No longer offered" and lost. [Onshape group
 profiles](2026-12-15-group-profiles-design.md): a profile's screen and its advanced settings,

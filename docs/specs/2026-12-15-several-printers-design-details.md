@@ -17,62 +17,86 @@ components is fixed here and in the contracts.
 | the printer record | `printer/printers/<group>/<printer>.json` |
 | an addition | a connection change with `add: true` whose `values` hold `serial`, `address` and `access_code`, under the printer's id; its own id `addition`, `c` + 16 lowercase hex, made by the page at the press of Add printer and sent with every repeat |
 | supported | `supported(printer)`, the one function below; the definition is [other Bambu Lab models](2026-12-15-other-bambu-models-design.md#terms)' |
-| printer profile | `{"printer": <Orca printer profile name>, "nozzle_flow": "standard" or "high_flow"}`, the catalog design's two fields |
-| the plate's target | the page's `plates/<plate_id>.target` in the browser's storage: `{"printer": <id>, "name": <the name it last showed>}` or `{"printer_profile": {...}}` |
+| printer type | `{"printer": <Orca printer profile name>, "nozzle_flow": "standard" or "high_flow"}`, the catalog design's two fields (the Orca printer profile's name carries the model and the nozzle's size) |
+| nozzle | `{"diameter_mm": 0.4, "flow": "standard" or "high_flow"}`; `flow` `null` only in a report from a printer that does not report it |
+| a printer's list of nozzles | the printer record's `nozzles`, a list of nozzles, unique by `(diameter_mm, flow)`, in the order added |
+| fitted | the printer record's and the printer object's `nozzle`, the last reported, or `null` |
+| the plate's target | the page's `plates/<plate_id>.target` in the browser's storage: `{"printer": <id>, "name": <the name it last showed>}` or `{"printer_type": {...}}` |
+| the nozzle chosen | the page's `plates/<plate_id>.nozzle`, a nozzle; with the target's model it makes the plate configuration's printer type |
 | model | the printer object's and the printer record's `model`: "Bambu Lab " and the relay's model name ("Bambu Lab H2S", "Bambu Lab X1 Carbon"), the profile catalog's words, or `null` |
 | not connected | the printer object's `state` `offline` or `unreachable`, as built |
 
 ## Which printer a plate starts on (the wizard)
 
-- **The rule** is one pure function of the printers list, the configuration's printer profiles
+- **The rule** is one pure function of the printers list, the configuration's printer types
   for download, the built-in default and `lastPrinter/<group>` (the printer id of the user's
   last accepted send in that Onshape group). Steps in the design's order; "by name" compares after
   Unicode case folding; "connected" is `state` neither `offline`, `unreachable` nor
   `not_heard_from`. A printer for which `supported` (below) is false is skipped at every step;
-  a supported printer whose `nozzle` is `null` is kept in the rule's steps (it can be a target,
-  greyed until its nozzle is known). Tested by table. The editing design's and the catalog
-  design's details call it and keep no rule of their own.
-- **A stored plate** keeps `target`. A target printer removed from the Onshape group, no longer
-  supported, or a printer profile no longer enabled, falls back by the rule at the next read
-  of `GET /api/printers` (each poll). The page then shows the design's sentence: on the Layout
-  step before a slice, "<remover> removed <name>. The parts are now laid out for <new
-  target>." (the remover from the printer's `ended` record in `GET /api/printers`'s
-  `removed`, below), or "PenguinSlicer cannot send to <name> with the nozzle it now
-  reports. The parts are now laid out for <new target>."; at the Send step with a slice,
-  "<remover> removed <name>. <new target> is chosen in its place.", then the change goes by
-  the table of changes. A printer that went with no `ended` record (aged out) gives
-  "<name> is no longer among this Onshape group's printers." in place of the first sentence,
-  the name taken from the stored target's `name`.
-- **No supported printer:** the icon and the Send step show their built state for no printer,
-  and the Send step's line reads "No printer of this Onshape group can be sent to." with the link
-  **Printers** to the printers' screen.
-- **Plate size** comes from the printer profile the target selects (a printer through the
-  catalog's selection from `model` and `nozzle`; a printer profile for download directly). The
-  selection is [the wider profile catalog](2026-12-15-wider-profile-catalog-design-details.md)'s;
+  a supported printer whose `nozzle` is `null` is kept in the rule's steps. Tested by table.
+  The editing design's and the catalog design's details call it and keep no rule of their own.
+- **The nozzle chosen** is set whenever `target` is set, by one pure function
+  (*proposed* `defaultNozzle(target)`): the printer's fitted `nozzle` when it is one the
+  catalog holds a printer type for (with a `flow` of `null` read as standard); else the first
+  of its `nozzles` the catalog holds; else, for a printer with an empty list, the first of the
+  model's sizes and flows; for a printer type for download, its own nozzle; for the built-in
+  default, 0.6 mm High Flow. The user's choice on the Nozzle menu then stands until the target
+  changes. Tested by table, a printer that does not report its flow among the rows.
+- **A stored plate** keeps `target` and `nozzle`. A target printer removed from the Onshape
+  group, no longer supported, or a printer type no longer enabled, falls back by the rule at
+  the next read of `GET /api/printers` (each poll). The page then shows the design's sentence:
+  on the Layout step before a slice, "<remover> removed <name>. The parts are now laid out for
+  <new target>." (the remover from `GET /api/printers`'s `removed`, below); at the Send step
+  with a slice, "<remover> removed <name>. <new target> is chosen in its place.", then the
+  change goes by the table of changes. A printer that went with no `ended` record (aged out)
+  gives "<name> is no longer among this Onshape group's printers." in place of the first
+  sentence, the name taken from the stored target's `name`.
+- **No supported printer:** the icon shows its built "No printer"; the Settings step shows
+  **Printer type** (the catalog's offered models, "Bambu Lab <model>") with "For a download.
+  This Onshape group has no printer yet."; the Send step shows the built heading "Sliced file
+  cannot be sent directly to printer." with the two lines "This Onshape group has no printer
+  yet." and "To add one, press No printer at the top of the panel.", and no link.
+- **The Settings step's menus** (`settings-step.js`), in the order Filament, Printer, Nozzle,
+  Profile, each the wizard's own menu of rows as the mockup draws it (`PS.pickMenu`): Printer's
+  rows are the printer choice's, each with its state on the right and the line "Has a <nozzle>
+  nozzle." under it when the printer is connected and has reported one; Nozzle's rows are
+  `nozzles` in list order, plus the fitted nozzle at the end when it is not among them, each
+  "0.6 mm High Flow" (a 0.2 mm nozzle reads "0.2 mm standard"), the fitted one marked "on <name>
+  now" in green; when a printer does not report its flow, only the first row of its size is
+  marked. A printer with `nozzle` `null` adds the line "<name> has not reported its nozzle
+  yet." A fitted nozzle the catalog holds no printer type for is not a row. The quiet line
+  under Profile is [the profiles design's](2026-12-15-group-profiles-design-details.md#the-quality-table).
+- **The summary** (`#wiz-summary`) on the Settings, Layout, Preview and Send steps: "5 parts,
+  16 instances", then "<filament> · <profile>" with the chip "+<n> changes", then "<target
+  name> · <nozzle> nozzle", where the target name is the printer's `name` or "Bambu Lab
+  <model>" for a printer type. One line each, cut with "…" at 320 px, never wrapping.
+- **Plate size** comes from the printer type: the target's model with the nozzle chosen, from
+  the catalog's entry ([the wider profile catalog](2026-12-15-wider-profile-catalog-design-details.md));
   this design holds no table of its own.
-- **The line of figures** names the target: the printer's `name`, or the printer profile's name
-  in the catalog's on-screen form (`wizard/README.md`, phase 5 item "not built"), and drops the
-  built label before the figures, so the line reads "Shop H2S: 340 × 320 mm, …". The name is a menu of the printer choice's entries
-  (the same list and states as the Send step's) until a slice is accepted for the plate; a
-  change sets `target`, applies the centre move below and redraws the plate. After a slice the
-  name is plain text.
+- **The line of figures** on the Layout step holds the sizes only, "340 × 320 mm, up to 340 mm
+  tall, 12 mm apart", the built label before them dropped. The target is changed on the
+  Settings and Send steps only; a change on the Settings step sets `target` and `nozzle`,
+  applies the centre move below and redraws the plate.
 
 ## The printer choice at the Send step
 
 - **Entries.** The supported printers from `GET /api/printers` by name, then the
-  configuration's printer profiles for download under "For download". Two or more entries: a
-  menu; one: plain text.
+  configuration's printer types for download under "For download". Two or more entries: a
+  menu; one: plain text. Under the menu, "Nozzle chosen: <nozzle>" and, for a connected
+  printer, "On <name> now: <fitted>" (amber when it differs) or "On <name> now: not reported
+  yet". In the Send step's menu a row whose fitted nozzle differs reads "Has a <fitted>
+  nozzle, not the <chosen> chosen."
 - **`supported(printer)`**, the one pure function, shared by the plate's target, the printer
   choice on both steps, the icon and the printer details, stated here once: true when
-  `model_standing` is `seen` or `believed` and either `nozzle` is `null` or the catalog's
-  selection gives an offered printer profile for `model` and `nozzle`; false otherwise
-  (`model_standing` `model_not_known`, `not_in_catalog`, `two_nozzles` or `slicing_only`, or a
-  known nozzle that selects no offered printer profile). A printer that is not supported is
-  left out of all four and shown only on the printers' screen and in the addition's result,
-  with its line. Tested by a table with a row for every standing and each nozzle case.
+  `model_standing` is `seen` or `believed` and the catalog holds and offers at least one
+  printer type of `model`; false otherwise (`model_standing` `model_not_known`,
+  `not_in_catalog`, `two_nozzles` or `slicing_only`, or a model with no offered printer type).
+  The fitted nozzle never makes a printer unsupported. A printer that is not supported is left
+  out of all four and shown only on the printers' screen and in the addition's result, with
+  its line. Tested by a table with a row for every standing.
 - **States** of a supported printer map from the printer object, first match wins, and the
-  table names every `state` the printer object can hold: `nozzle` `null` (greyed, "Nozzle not
-  known"; the icon counts it as not free); `state` `not_heard_from` (Send off with the built
+  table names every `state` the printer object can hold: `nozzle` `null` ("Nozzle not known",
+  can be chosen, Send off; the icon counts it as not free); `state` `not_heard_from` (Send off with the built
   line "Waiting to hear from Shop H2S.", the grey dot and "…"; counted neither free nor
   connected); `state` `offline` or `unreachable` (Not connected); `state` `sending`,
   `starting`, `preparing`, `printing` or `waiting_for_person` (Printing, with the built word of
@@ -87,18 +111,22 @@ components is fixed here and in the contracts.
   does not queue prints." A user with a print on one printer may send another plate to
   another at once.
 - **A filament that does not fit:** when the plate's catalog filament has no filament profile
-  for the printer profile another printer selects, that printer's row is greyed for this plate,
-  reading "<printer name> · Not for <filament name>", with the catalog's tooltip sentence as the
-  line; the plate's filament is never changed.
-- **Takes the plate as it is:** the printer profile the other printer selects equals the plate
-  configuration's (`printer`, `nozzle_flow`), and that printer's `for_plate.refusal` is `null`
-  (nozzle and filament sources). Then the page sends the same `slice` with the other `printer`.
+  for the other printer's printer type (its model with the nozzle chosen), that printer's row
+  is greyed for this plate, reading "<printer name> · Not for <filament name>", with the
+  catalog's tooltip sentence as the line; the plate's filament is never changed.
+- **Takes the plate as it is:** the other printer's model with the nozzle chosen gives the plate
+  configuration's printer type, its fitted `nozzle` matches the nozzle chosen (by diameter
+  alone when it reports no flow), and its `for_plate.refusal` is `null` (filament sources).
+  Then the page sends the same `slice` with the other `printer`.
+- **The nozzle chosen across a change of printer** stays. When the other model's printer types
+  hold no such nozzle (High Flow on an A1 or A1 mini, by the catalog), the change line is "A
+  Bambu Lab <model> has no High Flow nozzle. Choose a nozzle for <name> on the Settings step."
+  with Change settings, and nothing is sliced.
 - **Slice for** reads the configuration again (as entering the Preview step does), writes a new
-  plate configuration with the other printer profile, the profile's form for it (filled by the
-  catalog's rule where none was chosen), the same parts, placements and overrides, and opens the
-  Preview step.
+  plate configuration with the other printer type and the print settings the profile's quality
+  gives there, the same parts, placements and overrides, and opens the Preview step.
 - **Overrides out of bounds.** Before offering Slice for, each override is checked against the
-  other printer profile's bounds by the page's existing reading of the table of settings, which
+  other printer type's bounds by the page's existing reading of the table of settings, which
   `contracts/scripts/make_settings_bounds.py` holds in agreement with the slice service. Any
   refused gives **Change settings** and one line per setting, from the table's own name and
   bound.
@@ -106,33 +134,44 @@ components is fixed here and in the contracts.
   difference of the two centres (`new = old − old_centre + new_centre`, plate millimetres). Any
   broken rule gives Lay out for. The check is the existing one
   (`contracts/scripts/make_nesting_plates.py`); no new rule.
-- **Sliced plates per printer profile.** The stored plate gains `slices`, a map from a printer
-  profile's key (`<printer>|<nozzle_flow>`) to the slice id, each kept under the two-hour rule as
-  any sliced plate. Choosing an entry whose printer profile has a live slice uses it.
+- **Sliced plates per printer type.** The stored plate gains `slices`, a map from a printer
+  type's key (`<printer>|<nozzle_flow>`) to the slice id, each kept under the two-hour rule as
+  any sliced plate. Choosing an entry whose printer type has a live slice uses it.
 - **Lay out for** sets the target, applies the centre move and opens the Layout step. The status
   line adds "Laid out for <name>, chosen on the Send step." and **Go back to <previous name>**,
   which stay until a slice is accepted for the plate; Go back restores the previous target and
   placements. A new slice reads the configuration again first.
-- **A failed slice** for the other printer profile: the Preview step's failure as built, with
+- **A failed slice** for the other printer type: the Preview step's failure as built, with
   **Go back to <name>** restoring the previous target and its slice from `slices`.
-- **A send refused because the printer's nozzle changed** since the slice: the printer now
-  selects another printer profile, so the menu offers **Slice for <name>** at once.
+- **The nozzle's line** (`send-step.js`), only once `slices` holds a slice for the target's
+  printer type: fitted `null`, "<name> has not reported its nozzle yet, so PenguinSlicer
+  cannot check it." / "Send turns on when it does. You can download the file now."; fitted
+  differing, "<name> has a <fitted> nozzle. Fit the <chosen> nozzle." with **Slice for the
+  <fitted> nozzle instead** when the catalog holds a printer type for the fitted nozzle (it
+  sets `nozzle`, clears nothing else and opens the Preview step); fitted matching by diameter
+  with `flow` `null`, the grey line "<name> does not report its nozzle flow. Check that it has
+  a <chosen> nozzle." under the plate-clear line. Send turns on at the first status poll whose
+  `nozzle` matches; the poll is the built one (every ten seconds), so the swap shows within
+  about ten seconds of the printer's report. The relay's refusal `delivery.nozzle_mismatch`
+  stays as the backstop and is shown, should it arrive, as the same amber line.
 - **The free-printer line** shows when the chosen printer's `state` is not `free` and another
   printer that takes the plate as it is has `state` `free`; the first such by name.
 - **The order of lines**, one table in the page (`send-step.js`), rows in the design's order:
-  refusal (`for_plate.refusal`, the other-models design's storage-card refusals), state line,
-  change line, free line, that design's signed-commands warning, plate-clear line (only while
-  Send is on). Each row tested present and absent, and the order tested with all present.
+  the nozzle's line, refusal (`for_plate.refusal`, the other-models design's storage-card
+  refusals), state line, change line, free line, that design's signed-commands warning,
+  plate-clear line (only while Send is on), the nozzle's grey line. Each row tested present
+  and absent, and the order tested with all present.
 - **The plate-clear line** is the built line, naming the printer: "Check that
   the plate of <printer name> is clear and <material> is loaded.", gaining
   ` at "<connector name>"` after the printer's name when `GET /api/printers` lists more than
   one printer connector, then the built "Send starts the print at once." It keeps the word
   "plate", which there names the printer's own plate, not the user's work.
 - **The page's line `printer_chosen`** (new `what` of `POST /api/reports/failure`): sent when a
-  user picks another entry, with `where` (`layout`, `send`), `from`, `to` (printer ids or
-  `download`), `outcome` (`same_slice`, `slice_again`, `lay_out`, `change_settings`,
-  `kept_slice`, `download_only`, `redrawn`) and `slice`. It counts how often changing printers
-  happens and how often the plate fits. Not an error.
+  user picks another entry, with `where` (`settings`, `send`), `from`, `to` (printer ids or
+  `download`), `nozzle` (the nozzle chosen), `fitted` (the target's, or `null`), `outcome`
+  (`same_slice`, `slice_again`, `lay_out`, `change_settings`, `kept_slice`, `download_only`,
+  `redrawn`, `wait_for_swap`, `slice_instead`) and `slice`. It counts how often changing
+  printers happens, how often the parts fit, and how often a swap is waited for. Not an error.
 
 ## The printer-status icon
 
@@ -148,8 +187,11 @@ components is fixed here and in the contracts.
   free" is no longer than "Not connected", which fits the narrowest panel.
 - **The printer details:** rows of the supported printers from `GET /api/printers`; a row opens
   the printer details for that printer object, less the pairing form, Unpair and the two
-  connection fields, with the second line "<model>, <nozzle> · Printer connector: <name> ·
-  Serial number ending <serial_end>" in place of the built serial number's end and address.
+  connection fields, with the second line "<model> with a <fitted> nozzle · Printer connector:
+  <name> · Serial number ending <serial_end>" ("with a … nozzle" left out while `nozzle` is
+  `null`) in place of the built serial number's end and address. The details' foot has no
+  link; with no supported printer, the built "How to pair a printer" opens the configuration
+  area on the task Add a printer connector.
   A printer whose `serial_end` is `null` (the printer of the upgrade whose paired-printer
   record held no serial) shows no "Serial number ending" part, here and on the printers'
   screen, and the warning of one printer on two printer connectors cannot compare it; removing
@@ -209,6 +251,93 @@ configuration document and does not go through the configuration's save.
   sentence and its links to the guide page, which says where each value is on each family's
   screen (the H2S's places seen: Settings, then LAN Only, Thu 2026-12-03; Settings, then
   Device, believed). The page itself explains nothing of the printer.
+- **The Printers section's rows** (as the mockup's `renderPrinters`): a connector row "<name>"
+  with "Printer connector · Online" or "Printer connector · Offline since <time>"; under it each
+  printer, "<name>" with "Bambu Lab <model> · <state word> · <n> nozzles" ("1 nozzle"), or the
+  amber line of a printer not supported, and the amber line of one printer on two printer
+  connectors; "Add a printer to <connector>"; then "Add a printer connector"; then "For
+  download", its rows or "None. Add a printer type to slice for a printer PenguinSlicer does
+  not send to.", each row's Remove opening "Remove <printer type> from For download?" in the
+  row; "Add a printer type for download", off with the tooltip "For download holds at most 10
+  printer types." at 10.
+- **A printer's form** (`printer-screen.js` *proposed*): the draft is `{name, nozzles,
+  access_code: null, address: null}`; `dirty()` when the name differs, `nozzles` differs from
+  the record's in content or order, or a non-blank access code or address is typed. Save
+  sends one `PATCH /api/printer/printers/<id>` with only what changed (`name`, `nozzles` as
+  the whole new list) and, when typed, one connection change (`access_code`, `address`) as
+  built, under the same press; the record's write answers at once, the change's result word
+  later. The field notes, from the change's result as built: `trying` (access code) "Saved.
+  <connector> is trying the new access code on <name>."; (IP address) "Saved. <connector> is
+  trying the new IP address for <name>."; `accepted` "<name> accepted the new access code." /
+  "<name> is connected at the new IP address."; `rejected` "<name> rejected the new access
+  code. Check it on the printer's screen, then change it again."; the connector offline,
+  "Saved. <connector> is offline. PenguinSlicer keeps trying to pass the new access code to
+  <connector> for 10 minutes." (or "…the new IP address…"). Idle: "Only <connector> keeps
+  it."; while typing: "PenguinSlicer passes it to <connector> and does not keep it."
+- **The list of nozzles.** `nozzles` in the printer record (1 to 8 *proposed*; an empty list
+  only before the first report): the relay writes the first report's nozzle into an empty
+  list, and the upgrade writes the paired-printer record's last reported nozzle, or nothing.
+  A `PATCH` with `nozzles` is refused `422 delivery.nozzles_invalid` when the list is empty, a
+  pair repeats, a diameter is not 0.2, 0.4, 0.6 or 0.8, or a flow is `high_flow` at 0.2 mm or
+  for a model whose printer types are standard only; the page prevents each (Size and Flow
+  menus from the catalog's entries for the model; Remove off on the last row with "A printer
+  has at least one nozzle."; a repeated row refused with "<name> already has a <nozzle>
+  nozzle."). The lines above the rows: `nozzle` `null`, "<name> has not reported the nozzle
+  fitted now. PenguinSlicer reads it when <connector> reaches the printer."; a fitted nozzle
+  not in the list, "<name> reports a <nozzle> nozzle fitted now. It is not in this list."; a
+  row matching a fitted nozzle with no flow adds ". It does not report the flow." to "On
+  <name> now". Each added and removed nozzle is a history line `{"what": "nozzle", "how":
+  "added" | "removed", "name": <printer name>, "nozzle": {...}}`, read "Added a 0.4 mm
+  standard nozzle to Shop H2S." and "Removed the 0.6 mm standard nozzle from Shop H2S.". A
+  rename is "Renamed the printer Shop H2S to Garage H2S." `PATCH` is last write wins, as a
+  rename is.
+- **The three values fetched for a printer's screen.** Each time the screen opens (not again
+  after its own Save), the page sends `GET /api/printer/printers/<id>/values` (*proposed*),
+  marked as every printer request. The relay checks the printer record is `added` in the
+  asker's Onshape group, writes the line `printer_values_asked` (`group`, `printer`,
+  `connector`, `user_key`, `user_name`; then `outcome`, one of `shown`, `not_connected`,
+  `needs_restart`, `no_answer`), and with the printer connector online and holding the ability
+  `printer_values` puts `{"ask": <id>, "printer": <id>}` in the connector's next sync answer
+  (a held sync is answered at once). The connector answers on its next request, `POST
+  /api/connector/printer-values` (*proposed*), `{"ask", "printer", "values": {"serial",
+  "address", "access_code"}}` read from its settings file, or `{"ask", "printer", "missing":
+  true}` for a printer it does not hold. The relay hands the values to the waiting page
+  request, held at most 15 s *proposed* (`RelaySettings.values_wait_s`), and keeps nothing:
+  no store, no line field, no Sentry attribute. The page answer is `200 {"serial",
+  "address", "access_code"}`; `409 delivery.connector_offline`; `409
+  delivery.connector_needs_restart` for a connector without the ability; `504
+  delivery.values_no_answer` after the wait. The front server's log withholds the whole body
+  of both routes (not only fields named `access_code` or `serial`, since `address` is not
+  otherwise withheld), and its request lines for them carry no body. The page holds the
+  three in the form's memory only, drops them when the screen closes or the Onshape group
+  changes, never writes them to storage, a report or a line. The sentences: "Asking
+  <connector>…"; "<connector> is not connected, so these cannot be shown."; "<connector>
+  needs a restart to take PenguinSlicer's update, so these cannot be shown."; "<connector> did
+  not answer, so these cannot be shown."
+- **The tasks' words** (as the mockup's `renderPair` and `renderAddPrinter`): Add a printer
+  connector, under "A new printer connector for <Onshape group>", the steps "On a computer on
+  the same network as the printer, run the printer connector. How to run it" and "Type the
+  code the printer connector shows.", the fields **Code** and **Name for this printer
+  connector**, Pair; a taken name "Another printer connector of this Onshape group is named
+  <name>." / "Choose another name."; paired: "The printer connector <name> is paired. Add its
+  printers next." Add a printer, under "A new printer on <connector>": the other-models
+  design's sentence and its two links, **Name**, **Serial number** ("A serial number has 8 to
+  32 letters and digits." under it while it does not), **IP address**, **Access code**, Add
+  printer ("Adding…" while it runs), "<connector> is connecting to the printer." with the
+  spinner; the results below with the connector named without quotation marks, as the
+  mockup's configuration screens name it; the added printer's success lines: "<name> is
+  added. Everyone in <Onshape group> can now send to it.", the first-prints line for a
+  believed model, "It reports a <nozzle> nozzle, now in its list of nozzles. Add its other
+  nozzles on its screen.", and the warning of one printer on two printer connectors.
+- **Moving a printer connector to another computer:** the printer connector's screen in the
+  Printers section links the guide
+  page [the printer connector](../guides/printer-connector.md) at a new section, "Moving the
+  printer connector to another computer", to be written: stop the printer connector on the
+  old computer; copy its folder's settings file to the same place on the new computer; start
+  it there; pair it again from Add a printer connector with the same name. Its id travels in
+  the file, so the pairing keeps its printers by the rule for pairing the same id again
+  (rule 9 below); nothing is typed again. The old copy is then deleted, since it holds the
+  access codes.
 - **History.** On a pairing, a rename, a removal of a connector or a printer, and an addition
   reaching `added`, the relay calls the caller's history writer (below), and the front server
   writes an entry in the configuration's history: `document` `null`, `revision` `null`,
@@ -241,11 +370,13 @@ that produces it on purpose; each passes `check_user_words.py`
 | `delivery.name_invalid` | `422` | pair, add, renames | false | By the rule broken: "A name has 1 to 40 characters." "Type a shorter name." / "A name cannot be empty." "Type a name." / "A name cannot hold that character." "Type the name again without it." |
 | `delivery.serial_invalid` | `422` | add | false | "A serial number has 8 to 32 letters and digits." "Copy it again from the printer's screen." |
 | `delivery.connector_unknown` | `404` | add, rename connector | false | "This printer connector is no longer in this Onshape group." "Look at the list of printers again." |
-| `delivery.connector_offline` | `409` | add | true | "The printer connector "Shop" is offline." "Start it, then press Add printer again." |
+| `delivery.connector_offline` | `409` | add, a printer's three values | true | "The printer connector Shop is offline." "Start it, then press Add printer again." (for the three values, the page's own sentence "Shop is not connected, so these cannot be shown.") |
+| `delivery.nozzles_invalid` | `422` | a printer's form | false | "A printer has at least one nozzle, each of a size and flow its model has." "Look at the list of nozzles again." (the page prevents every case) |
+| `delivery.values_no_answer` | `504` | a printer's three values | true | "Shop did not answer, so these cannot be shown." "Open the printer's screen again in a moment." |
 | `delivery.printer_removed` | final report of a delivery job | its printer, or its printer's connector, removed | false | By how far the job had gone, from the job's record at the ending's own conditional write: no start granted at the gate, "Sam Rivera removed Garage H2S before the print started." "Choose another printer, then send again."; a start granted and the print not yet seen, "Sam Rivera removed Garage H2S as the print was starting." "Check the printer's screen to see whether it started."; the print seen, "Sam Rivera removed Garage H2S, and PenguinSlicer no longer follows this print." "Check the printer's screen to see how it ends." `detail` names which (`not_started`, `starting`, `printing`). For a removed connector, "Sam Rivera removed the printer connector "Alex's house"" stands for "Sam Rivera removed Garage H2S" |
 | `delivery.stop_after_removal` | the print stop's result | a print stop not yet taken by the connector when its printer was removed | false | "Sam Rivera removed Garage H2S before the stop reached it." "Stop the print on the printer's screen." |
 | `delivery.printer_was_removed` | `404` | send, rename printer, add (a repeat whose record is `removing` or `ended` by removal) | false | "Sam Rivera removed Garage H2S." "Choose another printer, then send." (for a rename or add, "Look at the list of printers again."); carries the printer's id so the page drops it from its menu at once |
-| `delivery.too_many_printers` | `409` | add | false | "The printer connector "Shop" already serves 10 printers." "Remove one before adding another." |
+| `delivery.too_many_printers` | `409` | add | false | "The printer connector Shop already serves 10 printers." "Remove one before adding another." |
 | `delivery.too_many_connectors` | `409` | pair | false | "This Onshape group already has 20 printer connectors." "Remove one before pairing another." |
 | `delivery.printer_not_named` | `409` | send without `printer`, several printers | false | "This Onshape group has several printers, and this page did not say which." "Reload the page to choose a printer." |
 | `delivery.connector_needs_restart` | final report of a delivery job | not started at the upgrade | false | "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update." "Send it again once it has restarted." |
@@ -278,9 +409,9 @@ page's `additions[].result`:
 | `rejected` | the printer refused the login | "The printer rejected the access code." "Check the access code on the printer's screen, then press Add printer again." |
 | `address_silent` | nothing passed the serial check within 15 s and no certificate was read | "Nothing answered at that IP address within 15 seconds." "Check the IP address on the printer's screen, and that the printer is on." |
 | `address_other_serial` | a certificate with another serial was read | "The printer at that IP address has another serial number." "Check the serial number and the IP address on the printer's screen." |
-| `already_added` | this serial is held under another printer id | "The printer connector "Shop" already has this printer, as Garage H2S." (`existing`, that id) |
+| `already_added` | this serial is held under another printer id | "The printer connector Shop already has this printer, as Garage H2S." (`existing`, that id) |
 | `not_accepting` | the typed serial's certificate was read, then the status port refused or no first status came within 20 s | "The printer answered, but the printer connector could not connect to it." "Check that LAN Only Mode and Developer Mode are on." |
-| `not_added` | 10 minutes from the press (the addition's `asked_at`, never moved by a repeat), with no result | "The printer connector "Shop" did not finish adding Garage H2S within 10 minutes." "Press Add printer again." |
+| `not_added` | 10 minutes from the press (the addition's `asked_at`, never moved by a repeat), with no result | "The printer connector Shop did not finish adding Garage H2S within 10 minutes." "Press Add printer again." |
 | `removed` | the record became `removing` before a result (a user pressed Remove) | "Sam Rivera removed Garage H2S before it was added." "Add it again to send to it." |
 
 No `pending` for an addition (`pending` stays a result word of a connection change, as built).
@@ -587,7 +718,8 @@ The token's claims stay `{connector, group, paired}`.
 `revision`, `added_by` `{user_key, name}`, `added_at`, `serial_end` (the last 4 characters of
 the serial number, upper case, from the typed serial at the addition or from the
 paired-printer record at the upgrade), `model`, `nozzle` `{diameter_mm, flow}` or null
-(written when it differs), and the fields that move from the paired-printer record unchanged
+(written when it differs), `nozzles` (the list of nozzles, above), `changed_by` and
+`changed_at` (the last save of the printer's form), and the fields that move from the paired-printer record unchanged
 in meaning: `last_ending`, `print_stop`, `printer_lost_at`, `printer_lost_at_least`,
 `address_entered` (who and when, never the address). No whole serial, address or access code
 in any record.
@@ -600,7 +732,11 @@ in any record.
 verified key. `_live(group)` becomes `_live(group, printer)`. The snapshot keeps no
 `serial_mark` and no `address`; the outage keeps no `computer.address_now`/`address_then` and no
 `other_serial_end`; `followed` keeps `age_s` only. An addition's or change's `values` stay until
-collected.
+collected. A fetch of a printer's three values is held as the waiting page request and its
+ask id only; the connector's answer is handed to that request and dropped, and a fetch whose
+request has gone is dropped on arrival. A test plants made-up values in the connector's
+answer and searches the store, every line written and the Sentry stand-in's records for
+them.
 
 **The printer object** keeps `serial_end`, read from the printer record, and loses `address`
 and the address parts of `followed`, `outage.computer` and `connection_change`; the wizard's
@@ -696,7 +832,16 @@ To be built, since a command reads them.
 
 ### `contracts/connector-relay.md`, To be built
 
-- **Ability** `several_printers`, listed by both halves.
+- **Abilities** `several_printers` and `printer_values`, listed by both halves (one release
+  carries both; the second is named apart so a later connector may be told from one that
+  cannot answer for the three values).
+- **The three values:** the sync answer gains `values_asked` (a list of `{"ask", "printer"}`);
+  the connector answers each on `POST /api/connector/printer-values`, body `{"ask",
+  "printer", "values": {"serial", "address", "access_code"}}` or `{"ask", "printer",
+  "missing": true}`, with its token, at most 1,024 bytes; answered `204`, or `404` for an ask
+  the relay no longer holds. A held sync is answered at once for an ask. The connector writes
+  no line and sends no `note` of it beyond `printer_values_given` (`printer`, `ask`), with no
+  value.
 - **Pair offer**: `printer_name` and `printer_model` retired; gains `pairing` (the earlier
   pairing's `group` and `paired_at`, or `null`). **The answer that gives the token** gains
   `kept` (printer ids `added` for this connector in this Onshape group) and `earlier_removed`
@@ -748,7 +893,8 @@ To be built, since a command reads them.
 | `rename_connector(asker, connector, name)` | `PATCH /api/printer/connectors/<id>` | `200` (last write wins); `404`; `409` taken; `422`; `429` |
 | `remove_connector(asker, connector, pairing)` | `DELETE /api/printer/connectors/<id>?pairing=<paired.at>` | `200`, whatever the connector's printers are doing; `429`; `StoreUnavailable` as every call. Unknown, already removed, or a `pairing` that is not the current one is `200` with nothing changed |
 | `add_printer(asker, connector, name, values, addition)` | `POST /api/printer/printers` | `202` `{"addition", "printer", "result"?}` (a repeat of one addition answers with the same ids); `404` connector, `printer_was_removed`; `409` taken, too many, `connector_offline`; `422` name, serial, access code, address; `429`; `StoreUnavailable` as every call |
-| `rename_printer(asker, printer, name)` | `PATCH /api/printer/printers/<id>` | as `rename_connector`, plus `404` `delivery.printer_was_removed` |
+| `update_printer(asker, printer, name=None, nozzles=None)` | `PATCH /api/printer/printers/<id>` | as `rename_connector`, plus `404` `delivery.printer_was_removed` and `422` `delivery.nozzles_invalid`; one history entry with a line for each change |
+| `printer_values(asker, printer)` | `GET /api/printer/printers/<id>/values` | `200` `{"serial", "address", "access_code"}`; `404` unknown or removed; `409` `delivery.connector_offline`, `delivery.connector_needs_restart`; `504` `delivery.values_no_answer`; `429`. Writes `printer_values_asked` with its outcome, never a value |
 | `remove_printer(asker, printer)` | `DELETE /api/printer/printers/<id>` | `200`, whatever the printer is doing; unknown or already removed is `200`; `429`; `StoreUnavailable` as every call |
 | `send(asker, sliced_file, print_from=None, printer=None)` | `POST /api/printer/deliveries` | as built, plus `404` `delivery.printer_was_removed` and `delivery.printer_unknown` and `409` `delivery.printer_not_named` before `delivery.not_paired` |
 | `mine(asker)` | `GET /api/printer/mine` | gains `lives`, every live delivery job of the user; `live` stays, the latest sent |
@@ -769,12 +915,16 @@ pairing codes keep their own 10.
   "connectors": [...], "additions": [...], "removed": [...]}`, listing records as
   [the printers' screen](#the-printers-screen) says (`removed`: `{"printer", "name", "by"}`).
   A printer is the printer object as built less the
-  fields named above, plus `printer_connector` `{"id", "name"}`, `model`, `nozzle`, `revision`;
+  fields named above, plus `printer_connector` `{"id", "name"}`, `model`, `nozzle`, `nozzles`,
+  `revision`;
   its `name` is the Onshape group's. A connector: `id`, `name`, `revision`, `state` (`online`,
   `offline`, `not_heard_from`, `pairing`), `silent_for_s`, `silent_at_least`, `connector_os`,
   `paired` `{by, at}`, `connector` (`code_of`, `build_time`, `outdated`). An addition: `id`,
   `printer`, `connector`, `name`, `state`, `result`, `existing`, `by`, `asked_at`; never a value.
-- **The six writes**, each with the mark, the Onshape group and the rules of every printer request.
+- **The six writes and the one fetch**, each with the mark, the Onshape group and the rules of
+  every printer request. `PATCH /api/printer/printers/<id>` body: `name`? and `nozzles`? (a
+  list of `{"diameter_mm", "flow"}`, at most 8). `GET /api/printer/printers/<id>/values` takes
+  no query; its answer carries `Cache-Control: no-store`.
   `POST /api/printer/printers` body: `connector`, `name`, `values` (exactly `serial`, `address`,
   `access_code`, each a string of at most 256 characters, trimmed by the page) and `addition`,
   the page's id, on the first request and every repeat. Removals take no body; a connector's
@@ -784,7 +934,8 @@ pairing codes keep their own 10.
   exactly one.
 - **`GET /api/printer`** kept for pages of before until its retirement; `POST` and `DELETE
   /api/printer/pairing` answer `404` `front.no_such_request`.
-- **The page's lines**: `printer_case_shown` gains `printer`; `printer_chosen` is new.
+- **The page's lines**: `printer_case_shown` gains `printer`; `printer_chosen` is new. No page
+  line carries any of the three values.
 - **Examples**: every printer object example loses and gains the fields above; new examples for
   the list, each write, each refusal and each addition result, under
   `contracts/examples/to-be-built/wizard-front/`, held by `check_to_be_built.py`.
@@ -831,7 +982,13 @@ pairing codes keep their own 10.
   retired record's removal refused once and tried again; no record, answer or relay line
   holding a whole serial number, an IP address or an access code the test made up, outside the
   telemetry lines, with the values planted in refused additions too (too long, a control
-  character, an IP address that is not one); `supported` and the states' mapping by table.
+  character, an IP address that is not one); `supported` and the states' mapping by table;
+  `nozzles` written from the first report into an empty list and at the upgrade, each refusal
+  of `delivery.nozzles_invalid`, the history lines of a `PATCH`; the three values' fetch: the
+  ask in the next sync answer, a held sync answered at once, the answer handed to the waiting
+  call, `no_answer` at the wait's end on a fake clock, a connector without `printer_values`,
+  an answer arriving after the call has gone dropped, and no value in the store, any line or
+  the Sentry stand-in.
 - **Connector** (fake printers, fake relay): a home of before read and written anew; an
   addition against a fake printer for each result; a repeated addition id answered `applied`;
   the same addition handed out twice while checked (one check); `already_added`; forgetting
@@ -840,7 +997,10 @@ pairing codes keep their own 10.
   three answers to a new pairing (`kept`, `earlier_removed`, neither); an answer leaving a printer out changing nothing; a `forget` during a check (no
   write); the one writer of the settings file; one link and one `Looking` per printer; the
   search for two serials on one pass; the model from `model_marks`, in the short form; no
-  serial characters in any sync body; the check off the sync loop.
+  serial characters in any sync body; the check off the sync loop; an ask for the three values
+  answered from the settings file, `missing` for a printer it does not hold, and no value in
+  its log file or on its screen; a settings file copied into a new home and paired again
+  keeping its printers.
 - **Both halves together**: the orderings listed under
   [Adding and removing across a restart](#adding-and-removing-across-a-restart); two printers
   printing at once; a removal reaching an offline connector at its return.
@@ -852,8 +1012,15 @@ pairing codes keep their own 10.
 - **Wizard** (Node): the rule of the plate's target as a table, skipping printers that are not
   supported; the icon's rules as a table; the states' table; a printer that is not supported
   absent from both steps' choice, the icon and the printer details and present on the printers'
-  screen; the warning of one printer on two printer connectors; the Layout step's menu before
-  and after a slice; the menu's entries and each outcome of a change; overrides out of bounds; the
+  screen; the warning of one printer on two printer connectors; the Settings step's Printer and
+  Nozzle menus in each setup (no printer, one, several), `defaultNozzle` by table, the fitted
+  nozzle preselected at each change of printer and a nozzle missing from the list offered,
+  the summary's three lines; the nozzle's line at Send in each case (another fitted, none
+  reported, no flow reported, a fitted nozzle the catalog lacks) and Send turning on at the
+  poll that reports the nozzle chosen; Slice for … instead; a change of printer to a model
+  without High Flow; the printer's form (dirty, valid, one `PATCH`, the two-part result's
+  notes); the three values' four answers and their absence from storage and every line; the
+  menu's entries and each outcome of a change; overrides out of bounds; the
   fit check with the centre move; `slices` and the way back; the order of lines; the addition's
   tab memory and its resend; each sentence passing `check_user_words.py`; the old and new
   pairings above against the fake front servers.
@@ -876,8 +1043,11 @@ pairing codes keep their own 10.
   other model; the serial's form for other models is believed.
 - **The relay's fake for the wizard** (`wizard/tests/fakes/printer-cases.json` and the fake front
   servers): cases of one, two and three printers, one not connected, one of each state of the
-  table, printer profiles for download, additions in each state and result. Every printer
-  object field in every example.
+  table, printer types for download, additions in each state and result, each printer with
+  its `nozzles` and a fitted nozzle in and out of its list, and the four answers of the three
+  values' fetch. Every printer object field in every example.
+- **The fake connector in the relay's suite** answers an ask for the three values at once,
+  late, never, or with `missing`.
 - **The fake printer in the connector's suite** gains a list of printers, each with serial,
   address and access code.
 
@@ -892,7 +1062,8 @@ pairing codes keep their own 10.
 | Retrying | plan | Conforms: the tab's resend uses the one retry policy's figures; no new policy |
 | Errors | plan | Conforms: every new refusal an error report with a test |
 | Words | plan | Conforms: no "team", "student", "mentor" in any new sentence |
-| The printer's access code stays out of the buckets and the log | architecture, Security, "Printers" | Conforms; the whole serial number and the IP address leave the state bucket, the records, the relay's memory and the page, the last four characters of the serial number resting in the printer record, and both stay in the log bucket's telemetry by the owner's word |
+| The printer's access code stays out of the buckets and the log | architecture, Security, "Printers" | Conforms; the whole serial number and the IP address leave the state bucket, the records and the page but a printer's own screen, the last four characters of the serial number resting in the printer record, and both stay in the log bucket's telemetry by the owner's word |
+| Only the last four characters of a serial number and no IP address on the page (the owner, section 6 of the feedback) | the earlier text of this design | Amended for one screen, by the owner on Wed 2026-12-16: a printer's own screen shows the three whole values, fetched when it opens and kept nowhere |
 | Nothing read from the state bucket can start a print | architecture, Security | Conforms: no record holds a token or a secret |
 | Sending needs a sign-in to the Onshape group | architecture, Security | Amended in wording: "a printer record of the group naming the connector" for "a paired-printer record" |
 | Inside an Onshape group there is no further limit | architecture, Security | Conforms: the owner chose no limit on who sends to a printer at a home |
@@ -902,7 +1073,7 @@ pairing codes keep their own 10.
 | Mechanism | Adversary | Kept |
 |---|---|---|
 | The serial check before the access code goes (now at an addition too) | A device on the printer's network posing as the printer to collect its access code | Yes |
-| Whole serial, address and access code out of the state bucket, the relay's memory and the page | Whoever reads the state bucket, the relay's memory or a page (a leaked credential, the Railway project's members). The last four characters of a serial number rest in the state bucket by the owner's choice, to tell printers apart; a reader of the log bucket still gets serial numbers and addresses beside printer ids, by the owner's choice to keep evidence for calibration runs | Yes, the owner's direction |
+| Whole serial, address and access code out of the state bucket, the relay's memory (but in passing) and the page (but a printer's own screen, while open) | Whoever reads the state bucket, the relay's memory or a page (a leaked credential, the Railway project's members). The last four characters of a serial number rest in the state bucket by the owner's choice, to tell printers apart; a reader of the log bucket still gets serial numbers and addresses beside printer ids, by the owner's choice to keep evidence for calibration runs | Yes, the owner's direction |
 | The connector clears a pairing's printers only on the explicit word that this pairing was removed (a `403 removed` or a pairing's `earlier_removed`), a removed printer on `forget`, and never writes a printer it was told to forget | A former Onshape group whose printer connector stays on a computer it no longer controls | Partly, by the owner's bias to keep: a computer that never reaches PenguinSlicer again, or whose record the server lost, keeps its values until its folder is deleted; the removal's confirmation says so |
 | A removal names the pairing it removes; a `403` is acted on only for the token held now | No adversary: a late or repeated message after the same computer is paired again | Yes, correctness |
 | Records written before the connector acts; forgetting only on an explicit word | No adversary: restarts and deploys | Yes, correctness |
@@ -919,10 +1090,12 @@ pairing codes keep their own 10.
 | A Bambu Lab printer's certificate names its serial number | The H2S, Sat 2026-12-05 (`printer_certificate` lines) | Seen on the H2S; believed for other models | An addition is refused `address_other_serial` or `address_silent`; the other-models design owns the fix |
 | The serial number, IP address and access code are on the printer's screen | The H2S's setup, Thu 2026-12-03 | Seen on the H2S (LAN Only), believed for Device | The words beside the fields are wrong for that model |
 | The printer answers the model question | The 2026-12-07 design; the hosted log, Sun 2026-12-13 (`get_version`, module `ota`, `product_name` "Bambu Lab H2S") | Seen once on the H2S; believed for every other model | The connector falls back to `model_marks`; failing both, `model` is `null`, and the printer reads Model not known and cannot be chosen |
-| The printer reports its nozzle in its status | The H2S's report, `device.nozzle.info` | Seen on the H2S | `nozzle` stays `null`; the printer is greyed |
+| The printer reports its nozzle in its status | The H2S's report, `device.nozzle.info` | Seen on the H2S | `nozzle` stays `null`: the printer reads Nozzle not known and Send stays off |
+| A printer's nozzle sizes and flows are those of its model's Orca printer profiles | Orca 2.4.2's files ([the brief](../orchestration/before-other-teams/orca-presets-and-nozzles-brief.md), item 1) | Seen in the files; whether a real P1S or X1 Carbon takes a High Flow nozzle not known | The Flow menu offers High Flow for a printer that cannot take one; nothing worse, since the fitted nozzle is checked at Send |
+| The printer connector can read its settings file and answer for the three values within a second or two | The connector's run loop as built answers a sync at once | Believed | The page waits up to 15 s and says the printer connector did not answer |
 | One printer accepts several logins on its status port | Not tested | Believed | Two printer connectors on one printer fight; a stated risk |
 | A printer refuses a second print command while one is going | Not tested | Believed | Two printer connectors serving one printer could start a print over a running one; a stated risk |
-| Orca slices the same plate configuration for another printer profile with the placements moved | The slice service's checks | Seen for the H2S's four profiles only | The slice service refuses with its sentence; the Preview step shows it with Go back |
+| Orca slices the same plate configuration for another printer type with the placements moved | The slice service's checks | Seen for the H2S's four profiles only | The slice service refuses with its sentence; the Preview step shows it with Go back |
 | Railway keeps the relay's memory between requests of one process | The connection change as built | Seen | Unchanged risk; the records written first cover a restart |
 
 ## Differences from the code as built
@@ -931,22 +1104,31 @@ pairing codes keep their own 10.
   `--fresh`, discovery at `pair`, `run` pairing when unpaired, `status` per printer, `403`
   handling), `looking.py` and `observe.py` (per printer), `last_connection.py` (per printer),
   the run loop (several links, additions off the sync loop), telemetry (`printer`), the model
-  from `model_marks`, no `serial_mark` or address in the sync body.
+  from `model_marks`, no `serial_mark` or address in the sync body, the answer to an ask for
+  a printer's three values.
 - `delivery/relay`: `service.py` (keys, `_live`, records and states, pairing, send, calls, the
   upgrade, `forget`, `assign`), `telemetry.py`, `outage.py` (address and serial fields dropped
   from what is kept), `printer_reading.py` and `faults.py` (keyed by model in place of the
   serial's first three characters), the day's ceiling per printer with `printer_messages_day`,
-  removal at any time with `delivery.printer_removed`, `serial_end` in the printer record, the
-  store's paths; tests `test_relay_one_group_per_connector.py` and `test_relay_two_groups.py`
+  removal at any time with `delivery.printer_removed`, `serial_end` and `nozzles` in the
+  printer record, `update_printer` and `printer_values` with its line, the store's paths; tests `test_relay_one_group_per_connector.py` and `test_relay_two_groups.py`
   rewritten.
 - `front/`: the routes in `printer.py`, the log's withheld names, the history entries, the
   guide pages.
 - `wizard/`: `state.js` (`printerStatus` to a list), `printer.js`, `panel/printer-icon.js`,
   `pairing.js` and `connection-change.js` (moved to the printers' screen), `sending.js`,
-  `printing.js`, `panel/send-step.js`, `storage.js` (`target`, `slices`, `lastPrinter`), the
-  Layout step's line of figures and its menu, the troubleshooting sentences without addresses,
-  the plate-clear line, the printers that are not supported left out of the main screens, and the
-  warning of one printer on two printer connectors.
+  `printing.js`, `panel/send-step.js`, `storage.js` (`target`, `nozzle`, `slices`,
+  `lastPrinter`), the Settings step's Printer and Nozzle menus, the summary's third line, the
+  Layout step's line of figures with the sizes only, the nozzle's lines at Send, the
+  troubleshooting sentences without addresses, the plate-clear line, the printers that are not
+  supported left out of the main screens, the warning of one printer on two printer
+  connectors, the printer's form with its nozzles and its three fetched values.
+- **From the text before the mockup rounds** (none of it built): the Layout step's menu of the
+  printer choice; `supported` depending on the fitted nozzle selecting a printer type; Nozzle
+  not known greyed; "PenguinSlicer cannot send to <name> with the nozzle it now reports.";
+  "No printer of this Onshape group can be sent to." with its link Printers; the printer
+  details' link Printers; the printers' screen with Rename, Change the access code and Change
+  the IP address acting at once; `rename_printer`.
 - Contracts: the three above, their examples, `check_to_be_built.py`'s rules for the new examples.
 - The plan's Known future work gains the entry retiring `GET /api/printer`.
 - Documents (the narrative sweep): `delivery/README.md` ("A group has one printer", pairing,
@@ -954,8 +1136,9 @@ pairing codes keep their own 10.
   printer details, Pairing a printer, the Send step, the troubleshooting sentences),
   `front/README.md`, `docs/architecture.md` (Printers, Security), the plan's terms (group, "one
   printer") and its three backlog entries, `docs/guides/how-to-pair-a-printer.md`,
-  `docs/guides/printer-connector.md`, `docs/guides/session-at-the-h2s.md`, `CLAUDE.md`'s
-  component table and gotchas.
+  `docs/guides/printer-connector.md` (with the new section "Moving the printer connector to
+  another computer", and its guide page rendered again), `docs/guides/session-at-the-h2s.md`,
+  `CLAUDE.md`'s component table and gotchas.
 
 ## Adversarial review (folded in)
 

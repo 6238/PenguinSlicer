@@ -520,7 +520,7 @@ Sentry.
   which takes the waiting one, as does moving to the Parts, Settings or Layout step. A read
   with a revision and `default_version` equal to the held ones changes nothing.
 - The plate's target and nozzle follow the
-  [several printers design's rule](2026-12-15-several-printers-design.md#which-printer-the-parts-start-on);
+  [several printers design's rule](2026-12-15-several-printers-design.md#which-printer-a-plate-starts-on);
   this design states none. The page takes the plate size from the table of settings' entry
   for the printer type, as today.
 - The filament and profile notifications are today's, reworded: `CONFIG_NOW_USES` reads "The
