@@ -19,6 +19,21 @@ const QUIET_CODES = new Set([
   'onshape.still_reading',
 ]);
 
+// The refusals a front server older than the page gives, during a deploy's overlap, to what only
+// the page's own release takes (the review of the whole of stage 1, finding 4): the catalog's
+// entries, a route it lacks, and a submit carrying the configuration's ids, which it passes
+// unchanged to the slice service of now, deployed first, which refuses them. Each is retried
+// quietly until the page's own front server answers; from a front server as new as the page, each
+// is its caller's to show.
+const OLDER_REFUSALS = new Map([
+  ['POST /api/catalog/entries', 'front.no_such_request'],
+  ['POST /api/slices', 'slice.bad_plate_configuration'],
+]);
+
+export function isOlderServersRefusal(method, path, report) {
+  return OLDER_REFUSALS.get(`${method} ${path.split('?')[0]}`) === report.code;
+}
+
 // Whether an error report is one the page retries by itself, quietly (the contract's list).
 // front.onshape_unreachable is a quiet retry on an /api/ request only.
 export function isQuietRetry(report, path) {

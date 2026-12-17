@@ -1495,6 +1495,14 @@ configuration, it is retried quietly too. "Heard" counts every answer's version 
 `api.onVersion` from the opening on, and the configuration answer's own. A format 1 answer that
 is neither is the wizard's `wizard.bad_answer`, shown. The page's own version and clock are
 parameters of `openWizard` with defaults (the `<meta>` as `main.js` reads it, `realClock`).
+Two refusals from a front server older than the page are retried quietly by the request module
+itself (`api.js`, `retry.isOlderServersRefusal`, the answer's version against the page's own by
+`reloading.isNewer`), like any quiet failure, until the page's own front server answers:
+`front.no_such_request` to `POST /api/catalog/entries`, and `slice.bad_plate_configuration` to
+`POST /api/slices` (a front server of before passes the submit's configuration ids to the slice
+service of now, which refuses them). So the entries' read and a submit during the overlap show
+nothing to the user. From a front server as new as the page, each is its caller's, as before
+(`tests/api.test.js`, `tests/config-read.test.js`).
 
 The **table of settings** comes from `GET /api/settings-table?format=2`, as the slice service
 that is running supplies it ([format 2](../contracts/settings-table.md#format-2)): the settings,

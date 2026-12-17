@@ -2679,6 +2679,12 @@ are unusable.
 answer in format 1 to a `shape=new` read, from a front server older than the page, is retried
 quietly; an answer from a front server older than one the page has already heard from is
 ignored, so a filament a newer release adds never comes and goes during a deploy's overlap.
+Two refusals from a front server older than the page are retried quietly too, by the one retry
+policy, until the page's own front server answers: `404 front.no_such_request` to
+`POST /api/catalog/entries` (a route it lacks), and `400 slice.bad_plate_configuration` to
+`POST /api/slices` (it passes the submit's `config_filament_id` and `config_profile_id` to the
+slice service of now, which refuses them). From a front server as new as the page, each is
+shown as before.
 
 ### `PUT /api/configuration`, format 2
 

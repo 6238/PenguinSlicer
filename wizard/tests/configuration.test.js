@@ -178,6 +178,18 @@ test('a filament with no filament profile for the nozzle, or a printer type with
   assert.deepEqual([profile.filament, profile.process], ['Generic PETG @BBL X1C', null]);
 });
 
+test('a row lacking a word gives no Orca print settings for a profile of that word, never another word\'s', () => {
+  // Every row of the real table holds three sets today; a row that lacks one must leave the
+  // profile without Orca print settings (refused at the submit), not slice it as Medium.
+  const entries = structuredClone(ENTRIES);
+  delete entries.layers[H2S_06.printer].thin;
+  const resolved = resolveConfiguration(NEW, entries, H2S_06);
+  const [structural, pulley] = resolved.filaments.find((f) => f.id === 'dpetg').profiles;
+  assert.equal(pulley.layers, 'thin');
+  assert.equal(pulley.process, null);
+  assert.equal(structural.process, '0.30mm Standard @BBL H2S 0.6 nozzle');
+});
+
 test('a fit with no High Flow form of its own counts only when no other filament profile fits', () => {
   const entries = structuredClone(ENTRIES);
   entries.filaments[0].profiles.unshift({ name: 'Generic PETG @BBL H2S 0.6 nozzle', fits: [{ ...H2S_06, no_high_flow_form: true }] });
