@@ -22,7 +22,9 @@ const GROUP_NOT_ALLOWED = 'front.group_not_allowed';
 // The requests that act for no group (the contract's "Group: none"; the catalog's two
 // pass-throughs are "none" in its table of the requests of stage 1).
 const NO_GROUP = new Set(['/api/me', '/api/settings-table', '/api/signout', '/api/onshape/lines', '/api/catalog/entries', '/api/catalog/offered']);
-const CHANGING = new Set(['POST', 'PUT', 'DELETE']);
+// The requests that change something carry the wizard's mark; PATCH from several printers (a
+// printer's form, a printer connector's rename).
+const CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 // The page's own polling of the printer (phase 5): a 429 delivery.rate_limited to one of these is
 // asked again once its Retry-After has passed, shown nowhere, never counted toward RETRY_TOTAL_S and
 // never bringing up the panel line (the contract's table of the printer's codes). The same code to
@@ -152,7 +154,9 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
 //     again (or for another request's answer). Options: json (a body sent as JSON), bytes (a
 //     body sent as it is), upload (the longer attempt time), expect ('json' or 'bytes'),
 //     onSlow (called once, ROW_SLOW_S after the first failure), once (the page's reports about
-//     itself: one attempt, and {ok: false, dropped: true} on any failure), signal (an
+//     itself: one attempt, and {ok: false, dropped: true} on any failure), single (one attempt
+//     whose answer, a success or a refusal, is given as it is, and {ok: false, dropped: true}
+//     when none came: the fetch of a printer's three values, never retried), signal (an
 //     AbortSignal: its caller no longer wants the request, as when a part is removed while its
 //     upload is retried; the attempt being made is aborted, no other is made, the request leaves
 //     the panel line and resolves to {ok: false, stopped: true}), failingSince (a moment, in
@@ -217,7 +221,7 @@ export function createApi({ transport, clock, version, currentGroup = () => null
   }
 
   async function request(method, path, options = {}) {
-    const { json, bytes, upload = false, expect = 'json', onSlow = null, slowAfterS = ROW_SLOW_S, once = false, signal = null, failingSince = null, onAttempt = null, timeoutS = null, keepalive = false, trip = true } = options;
+    const { json, bytes, upload = false, expect = 'json', onSlow = null, slowAfterS = ROW_SLOW_S, once = false, single = false, signal = null, failingSince = null, onAttempt = null, timeoutS = null, keepalive = false, trip = true } = options;
     // Whether the attempt just made could spend a call to Onshape (rule 5), from its own headers.
     let spends = false;
     const attempt = () => {
@@ -249,9 +253,10 @@ export function createApi({ transport, clock, version, currentGroup = () => null
     const stopped = () => board.stop(entry);
     if (signal) signal.addEventListener('abort', stopped, { once: true });
     try {
-      if (once) {
+      if (once || single) {
         const outcome = await attempt();
         if (outcome.answer) board.answered();
+        if (single) return outcome.answer ?? { ok: false, dropped: true };
         return outcome.answer && outcome.answer.ok ? outcome.answer : { ok: false, dropped: true };
       }
       let index = 0;

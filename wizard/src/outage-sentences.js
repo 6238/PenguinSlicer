@@ -10,11 +10,17 @@
 // ---- the names a sentence takes (several printers)
 // The sentences below that name the printer or the printer connector take `names`,
 // {printer, connector}, each the name to write or null. A null name writes the words of before
-// ("the printer", "the printer connector"), which every call site gives today through namesOf.
-// Unit 2W2 changes namesOf to give the printer object's `name` and `printer_connector.name`, and
-// the words; the signatures stay. A name is never put in quotation marks.
+// ("the printer", "the printer connector"). namesOf gives a printer of GET /api/printers (one that
+// carries `printer_connector`) its `name` and its printer connector's name; a printer of
+// GET /api/printer, the one printer of a front server of before, keeps the words of before. A name
+// is never put in quotation marks.
 export const NO_NAMES = Object.freeze({ printer: null, connector: null });
-export const namesOf = (/* printer */) => NO_NAMES;
+const nameText = (v) => (typeof v === 'string' && v.trim() ? v : null);
+export function namesOf(printer) {
+  const connector = printer && typeof printer === 'object' ? printer.printer_connector : null;
+  if (!connector || typeof connector !== 'object') return NO_NAMES;
+  return { printer: nameText(printer.name), connector: nameText(connector.name) };
+}
 const printerWord = (names, capital = false) => names?.printer ?? (capital ? 'The printer' : 'the printer');
 const connectorWord = (names, capital = false) => names?.connector ?? (capital ? 'The printer connector' : 'the printer connector');
 
