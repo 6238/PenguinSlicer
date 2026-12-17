@@ -282,10 +282,71 @@ def events_first():
     raise AssertionError("the events example holds no progress report")  # pragma: no cover
 
 
-_ANSWERS = example_answers()
+_AS_BUILT = example_answers()
+
+# The calls of several printers (contracts/relay-caller.md and contracts/wizard-front-server.md,
+# "To be built: several printers and other Bambu Lab models"), answered from the examples to be
+# built (contracts/examples/to-be-built/wizard-front/) until 2D moves them: each call's request
+# and every example the contract gives as its answer, with its status. The first success of
+# each call is its default.
+TO_BE_BUILT = EXAMPLES.parent / "to-be-built" / "wizard-front"
+STAGE_2_REQUESTS = {
+    "printers": {("GET", "/api/printers")},
+    "pair_connector": {("POST", "/api/printer/connectors")},
+    "rename_connector": {("PATCH", "/api/printer/connectors/<id>")},
+    "remove_connector": {("DELETE", "/api/printer/connectors/<id>")},
+    "add_printer": {("POST", "/api/printer/printers")},
+    "update_printer": {("PATCH", "/api/printer/printers/<id>")},
+    "printer_values": {("GET", "/api/printer/printers/<id>/values")},
+    "remove_printer": {("DELETE", "/api/printer/printers/<id>")},
+}
+STAGE_2_ANSWERS = {
+    ("printers", "printers.json"): 200, ("printers", "printers-for-plate.json"): 200,
+    ("printers", "printers-needs-restart.json"): 200,
+    ("pair_connector", "printer-connector-paired.json"): 201,
+    ("pair_connector", "printer-connector-name-taken.json"): 409,
+    ("pair_connector", "printer-name-invalid.json"): 422,
+    ("pair_connector", "printer-too-many-connectors.json"): 409,
+    ("rename_connector", "printer-connector-renamed.json"): 200,
+    ("rename_connector", "printer-connector-name-taken.json"): 409,
+    ("rename_connector", "printer-connector-unknown.json"): 404,
+    ("rename_connector", "printer-name-invalid.json"): 422,
+    ("remove_connector", "printer-removed.json"): 200,
+    ("remove_connector", "printer-remove-nothing.json"): 200,
+    ("add_printer", "printer-add-accepted.json"): 202,
+    ("add_printer", "printer-add-applied.json"): 202,
+    ("add_printer", "printer-name-taken.json"): 409,
+    ("add_printer", "printer-name-invalid.json"): 422,
+    ("add_printer", "printer-serial-invalid.json"): 422,
+    ("add_printer", "printer-connector-unknown.json"): 404,
+    ("add_printer", "printer-connector-offline.json"): 409,
+    ("add_printer", "printer-too-many-printers.json"): 409,
+    ("add_printer", "printer-was-removed.json"): 404,
+    ("update_printer", "printer-updated.json"): 200,
+    ("update_printer", "printer-name-taken.json"): 409,
+    ("update_printer", "printer-name-invalid.json"): 422,
+    ("update_printer", "printer-nozzles-invalid.json"): 422,
+    ("update_printer", "printer-was-removed.json"): 404,
+    ("printer_values", "printer-values.json"): 200,
+    ("printer_values", "printer-connector-offline.json"): 409,
+    ("printer_values", "printer-values-no-answer.json"): 504,
+    ("remove_printer", "printer-removed.json"): 200,
+    ("remove_printer", "printer-remove-nothing.json"): 200,
+    ("send", "printer-was-removed.json"): 404,
+    ("send", "printer-send-printer-not-named.json"): 409,
+    ("send", "printer-send-model-cannot-be-sent-to.json"): 409,
+    ("send", "printer-send-plate-for-another-model.json"): 409,
+    ("send", "printer-send-storage-card-missing.json"): 409,
+    ("send", "printer-send-storage-card-problem.json"): 409,
+}
+#: {(call, file): (status, headers, folder)}: every answer a test may script.
+_ANSWERS = {**{key: (status, headers, EXAMPLES)
+               for key, (status, headers) in _AS_BUILT.items()},
+            **{key: (status, {}, TO_BE_BUILT) for key, status in STAGE_2_ANSWERS.items()}}
+
 
 def _default(call):
-    for (c, file), (status, _headers) in _ANSWERS.items():
+    for (c, file), (status, _headers, _folder) in _ANSWERS.items():
         if c == call and status < 300:
             return file
     return None
@@ -327,7 +388,7 @@ class Relay:
         #: Whether `stand_down()` was called, and no `take_up()` since: a newer front server
         #: holds the buckets.
         self.stood_down = False
-        self._scripts = {call: _default(call) for call in REQUESTS}
+        self._scripts = {call: _default(call) for call in [*REQUESTS, *STAGE_2_REQUESTS]}
         self.uses = {}
         self.firsts = {}
         #: delivery id -> reports (None among them: the relay stopping) handed to a new
@@ -356,7 +417,8 @@ class Relay:
     # Scripting.
 
     def answer(self, call, file):
-        assert (EXAMPLES / file).is_file(), f"{file} is not an example"
+        assert (EXAMPLES / file).is_file() or (TO_BE_BUILT / file).is_file(), \
+            f"{file} is not an example"
         if (call, file) not in _ANSWERS:
             raise AssertionError(f"{file} is not an answer of {call} in the contract's "
                                  "examples" if any(f == file for _c, f in _ANSWERS)
@@ -389,8 +451,8 @@ class Relay:
         file = self._run(call, arguments)
         if isinstance(file, Answer):
             return Answer(file.status, copy.deepcopy(file.body), dict(file.headers))
-        status, headers = _ANSWERS[(call, file)]
-        return Answer(status, json.loads((EXAMPLES / file).read_text()), dict(headers))
+        status, headers, folder = _ANSWERS[(call, file)]
+        return Answer(status, json.loads((folder / file).read_text()), dict(headers))
 
     # The page's calls.
 
@@ -408,9 +470,55 @@ class Relay:
     def unpair(self, asker):
         return self._answer("unpair", {"asker": asker})
 
-    def send(self, asker, sliced_file, print_from=None):
-        return self._answer("send", {"asker": asker, "sliced_file": sliced_file,
-                                     "print_from": print_from})
+    def send(self, asker, sliced_file, print_from=None, printer=None):
+        arguments = {"asker": asker, "sliced_file": sliced_file, "print_from": print_from}
+        if printer is not None:
+            arguments["printer"] = printer      # several printers: the printer the send names
+        return self._answer("send", arguments)
+
+    # The calls of several printers (contracts/relay-caller.md, "To be built: several
+    # printers and other Bambu Lab models").
+
+    def printers(self, asker, plate=None):
+        return self._answer("printers", {"asker": asker, "plate": plate})
+
+    def pair_connector(self, asker, code, name):
+        normal = re.sub(r"[^0-9A-Za-z]", "", code).upper()
+        for form in (code, normal, f"{normal[:4]} {normal[4:]}"):
+            secret_watch.current.secret(form)
+        return self._answer("pair_connector", {"asker": asker, "code": code, "name": name})
+
+    def rename_connector(self, asker, connector, name):
+        return self._answer("rename_connector", {"asker": asker, "connector": connector,
+                                                 "name": name})
+
+    def remove_connector(self, asker, connector, pairing):
+        return self._answer("remove_connector", {"asker": asker, "connector": connector,
+                                                 "pairing": pairing})
+
+    def add_printer(self, asker, connector, name, values, addition):
+        # The three typed values are secrets: in no line and no answer of the front server.
+        if isinstance(values, dict):
+            for value in values.values():
+                if isinstance(value, str) and value:
+                    secret_watch.current.secret(value)
+        return self._answer("add_printer", {"asker": asker, "connector": connector,
+                                            "name": name, "values": values,
+                                            "addition": addition})
+
+    def update_printer(self, asker, printer, save, name=None, nozzles_added=None,
+                       nozzles_removed=None):
+        return self._answer("update_printer", {
+            "asker": asker, "printer": printer, "save": save, "name": name,
+            "nozzles_added": nozzles_added, "nozzles_removed": nozzles_removed})
+
+    def printer_values(self, asker, printer):
+        # The three values reach the page in this answer alone (2F's tests hold that no line
+        # of the front server carries them).
+        return self._answer("printer_values", {"asker": asker, "printer": printer})
+
+    def remove_printer(self, asker, printer):
+        return self._answer("remove_printer", {"asker": asker, "printer": printer})
 
     def delivery(self, asker, delivery_id):
         return self._answer("delivery", {"asker": asker, "delivery_id": delivery_id})

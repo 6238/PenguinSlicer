@@ -852,6 +852,11 @@ def test_the_stops_waits_share_one_deadline_of_its_own_bound(tmp_path, clock, mo
 #: test_users_at_once.py (ten users of four streams, so ten followings), with short
 #: requests still answered by the threads left over.
 HELD, SPARE = 50, 7
+#: A held sync waits, by design, through everything the test does before the stop (forty
+#: streams opened, the short requests), so its client's timeout is a hang guard on that whole
+#: stretch, not BACKSTOP_S, which bounds one event: with BACKSTOP_S a slow run (a 7.5-minute
+#: suite) cut 14 held syncs client-side before the stop answered them.
+HELD_SYNC_BACKSTOP_S = 300.0
 
 
 def test_fifty_held_syncs_beside_forty_progress_streams_leave_short_requests_answered(
@@ -884,7 +889,7 @@ def test_fifty_held_syncs_beside_forty_progress_streams_leave_short_requests_ans
 
             def sync(token=token):
                 with httpx.Client(base_url=f"http://127.0.0.1:{port}",
-                                  timeout=BACKSTOP_S) as http:
+                                  timeout=HELD_SYNC_BACKSTOP_S) as http:
                     answer = http.post("/printer/connector/sync", json=dict(IDLE, hold=True),
                                        headers=dict(AGENT, Authorization=f"Bearer {token}"))
                     held_answers.append((answer.status_code, answer.json()))
@@ -913,7 +918,7 @@ def test_fifty_held_syncs_beside_forty_progress_streams_leave_short_requests_ans
         tmp_path, clock, use, PENGUIN_FRONT_THREADS=str(HELD + STREAMS + USERS + SPARE),
         PENGUIN_COOKIE_KEY=KEY, PENGUIN_SLICE_URL=standin.url)
     for thread in held_threads:
-        thread.join(BACKSTOP_S)
+        thread.join(HELD_SYNC_BACKSTOP_S)
     assert result == [0]
     assert short_answers == [200] * SHORT
     # At the stop, every held sync was answered at once, and the answers were sent.

@@ -61,6 +61,21 @@ def contract_calls():
     return calls
 
 
+def contract_calls_to_be_built():
+    """{call: argument names} from the calls table of the contract's "To be built: several
+    printers and other Bambu Lab models", for each call whose arguments it lists whole: the
+    stand-in offers those arguments already, so that 2F builds against them."""
+    text = section(CONTRACT.read_text(), "To be built: several printers and other Bambu Lab "
+                                         "models")
+    calls = {}
+    for line in text.splitlines():
+        match = re.match(r"^\| `(\w+)\(([^)]*)\)` \|", line)
+        if match and "..." not in match.group(2):
+            calls[match.group(1)] = [a.split("=")[0].strip()
+                                     for a in match.group(2).split(",") if a.strip()]
+    return calls
+
+
 def contract_own_calls():
     text = section(CONTRACT.read_text(), "What the front server asks of the relay for itself")
     return re.findall(r"^\| `(\w+)", text, re.M)
@@ -100,7 +115,12 @@ def test_the_stand_in_offers_every_name_the_contract_imports():
 
 def test_every_call_of_the_contract_is_offered_with_its_arguments():
     stand_in = relay()
+    to_be_built = contract_calls_to_be_built()
     for name, (arguments, _requests, _statuses) in contract_calls().items():
+        offered = list(inspect.signature(getattr(stand_in, name)).parameters)
+        assert offered == to_be_built.get(name, arguments), name
+    # the calls of several printers, offered before the relay has them
+    for name, arguments in to_be_built.items():
         offered = list(inspect.signature(getattr(stand_in, name)).parameters)
         assert offered == arguments, name
     for name in contract_own_calls():
