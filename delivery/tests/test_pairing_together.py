@@ -61,10 +61,14 @@ class Shop:
         self.wall.advance(seconds)
         self.mono.advance(seconds)
 
+    #: The connector's relay client (a test of a connector that lists no abilities gives
+    #: another).
+    client_class = RelayClient
+
     def start_connector(self):
         """A connector process starting from the files on disk, as `run` does."""
         config = cfg.load_config(self.config_path)
-        client = RelayClient(BASE, token=config.token or None, session=self.session)
+        client = self.client_class(BASE, token=config.token or None, session=self.session)
         return RunLoop(config, client, None, clock=self.mono, sleep=self.advance,
                        log=lambda *a: self.logged.append(' '.join(str(x) for x in a)),
                        executor=InlineExecutor(),

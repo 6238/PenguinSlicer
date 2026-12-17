@@ -8,10 +8,11 @@ import hashlib
 import pytest
 
 from penguin_delivery_connector import config as cfg
+from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_relay import SecretKeys
 
 from no_abilities_connector import NoAbilitiesClient
-from service_fakes import ALEX, SAM, Bench
+from service_fakes import SAM, Bench
 from test_pairing_together import BASE, CONNECTOR, Shop
 from together.transport import InProcessSession
 
@@ -58,31 +59,33 @@ def test_a_planned_replacement_renews_the_connectors_token_and_interrupts_nothin
     assert shop.lines('pairing code:')[1:] == []  # never asked to pair again
 
 
-def test_a_connector_that_lists_no_abilities_is_given_the_new_token_as_any_other(shop):
+def test_a_connector_that_lists_no_abilities_keeps_its_token_until_it_restarts(shop):
     """A connector started before a deploy that lists no abilities (no_abilities_connector)
-    takes the new token the replacement gives it, as one listing every ability does: the token
-    is no ability. It is no longer listed among the connectors still to be given a new token,
-    a send is printed, and the previous key's removal leaves it paired."""
+    lacks `several_printers`: its syncs are answered 200 with nothing but the word that it
+    must restart, so no new token either. Its old token is still taken while the previous key
+    is kept, and it stays listed among the connectors still to be given a new token; once it
+    restarts with the current code its next sync gives it the new token. (It is given no job
+    either: test_abilities_together.py.)"""
     old_key = shop.relay_bench.keys.current
     old_token = shop.loop.relay.token
     deployed(shop, SecretKeys(current=NEW_KEY, previous=old_key))
+    current_client = shop.loop.relay
     shop.loop.relay = NoAbilitiesClient(BASE, token=old_token, session=shop.session)
-    shop.tick(5)                                  # a sync with the old token, answered
+    for _ in range(3):
+        shop.tick(5)
+    assert shop.loop.relay.token == old_token
+    assert cfg.load_config(shop.config_path).token == old_token
+    assert {line['status'] for line in shop.relay_bench.log.events('connector_request')} \
+        == {200}
+    assert [c['connector'] for c in shop.relay.previous_key_connectors()] == [CONNECTOR]
+    # Started again with the current code: the new token at its first sync.
+    current_client.token = old_token
+    shop.loop.relay = current_client
+    shop.tick(5)
     new_token = cfg.load_config(shop.config_path).token
-    assert new_token and new_token != old_token
-    assert shop.loop.relay.token == new_token
-    shop.tick(5)                                  # the first sync with the new one
+    assert new_token and new_token != old_token and shop.loop.relay.token == new_token
+    shop.tick(5)
     assert shop.relay.previous_key_connectors() == []
-    assert not shop.relay.connector_can(CONNECTOR, 'printer_messages')
-    assert shop.send().status == 202
-    for _ in range(10):
-        shop.tick(5)
-    assert len(shop.printer.started) == 1
-    deployed(shop, SecretKeys(current=NEW_KEY))
-    for _ in range(3):                            # syncs ten seconds apart while it prints
-        shop.tick(5)
-    heard = shop.relay_bench.log.events('connector_request')
-    assert heard and {line['status'] for line in heard} == {200}
 
 
 def test_a_connector_restarted_after_the_renewal_starts_with_the_new_token(shop):
@@ -116,16 +119,19 @@ def test_after_an_emergency_replacement_the_connector_says_it_must_be_paired_aga
     shop.tick(5)
     assert shop.relay_bench.log.events('connector_request')[-1]['status'] == 401
     said = shop.lines('no longer accepts')
-    assert len(said) == 1 and 'Unpair the printer in PenguinSlicer' in said[0]
+    assert said == [rl.TOKEN_REFUSED]
     new_code = shop.lines('Pairing code:')[-1]
     assert 'NEWC-0DE1' in new_code
-    assert cfg.load_config(shop.config_path).token == ''
-    # What the connector's screen says to do: unpair, then type the new code.
-    assert shop.relay.unpair(SAM).status == 200
+    settings = cfg.load_config(shop.config_path)
+    assert settings.token == '' and [p.printer for p in settings.printers] == [shop.printer_id]
+    # What the connector's screen says to do: type the new code. Pairing the same printer
+    # connector again keeps its printers (rule 9: its record is `paired`).
     shop.tick(30)
-    assert shop.relay.pair(ALEX, 'NEWC-0DE1').status == 201
+    assert shop.relay.pair_connector(SAM, 'NEWC-0DE1', 'Shop').status == 201
     shop.tick(30)
     shop.tick()
+    assert shop.loop.relay.last_paired['kept'] == [shop.printer_id]
     assert shop.printer_object()['state'] == 'free'
-    assert shop.relay_bench.paired_record()['token_key'] == \
+    assert shop.relay_bench.connector_record()['token_key'] == \
         hashlib.sha256(NEW_KEY).hexdigest()[:16]
+    assert [p.printer for p in cfg.load_config(shop.config_path).printers] == [shop.printer_id]

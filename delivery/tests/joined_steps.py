@@ -18,6 +18,12 @@ from together.stand_in import IDENTITY
 #: and an access code of the printer's form. Made up; nothing real.
 STAND_IN_VALUES = {'serial': IDENTITY['serial'], 'address': '127.0.0.1',
                    'access_code': 'not-a-code'}
+#: The stand-in printer as a connector's settings file holds it once added (the fields of
+#: config.PrinterSettings but its id and pairing).
+STAND_IN_SETTINGS = {'printer_serial': STAND_IN_VALUES['serial'],
+                     'printer_ip': STAND_IN_VALUES['address'],
+                     'access_code': STAND_IN_VALUES['access_code'], 'printer_model': 'H2S',
+                     'name': 'Shop H2S'}
 #: The page's addition id of the stand-in printer (`c` and sixteen hexadecimal digits).
 ADDITION = 'c00000000000000a1'
 #: What the page names the printer connector and the printer.

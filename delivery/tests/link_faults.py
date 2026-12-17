@@ -835,8 +835,14 @@ class Shop:
                                         joined_steps.ADDITION)
         assert answer.status == 202, answer.body
         self.printer_id = answer.body['printer']
-        assert self.drive(seconds, lambda: self.status()['state'] not in UNHEARD), \
-            ('never came online', self.status())
+        assert self.drive(seconds, lambda: (self.listed() or {}).get('state') not in
+                          (None, *UNHEARD)), ('never came online', self.listed())
+
+    def listed(self):
+        """The printer object of the shop's printer as `GET /api/printers` lists it (which,
+        unlike `GET /api/printer`, lists a printer of any model), or None."""
+        body = self.relay.printers(ALEX).body
+        return next((p for p in body['printers'] if p['id'] == self.printer_id), None)
 
     def observe(self, job_ids):
         """Note each job's state and stage as the relay reports it now (the property

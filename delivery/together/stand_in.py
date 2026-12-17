@@ -17,9 +17,12 @@ def _stem(remote_name):
 
 
 class StandInPrinter:
-    #: The model as PrinterLink gives it once the printer answered the model question (the
-    #: connector reports it in each sync body's `model`, which the relay's send reads).
-    model = 'Bambu Lab H2S'
+    @property
+    def model(self):
+        """The model as PrinterLink gives it once the printer answered the model question
+        (the connector reports it in each sync body's `model`, which the relay's send reads);
+        None for a printer that did not answer."""
+        return IDENTITY['model']
 
     def __init__(self, on_change=None):
         self._lock = threading.Lock()
