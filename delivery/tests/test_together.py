@@ -65,7 +65,7 @@ class Bench:
         self.printer = printer or StandInPrinter()
         self.logged = []
         self.config = ConnectorConfig(backend_url=BASE, pairing_code=CODE, connector_id=CONNECTOR,
-                                   printer_name='Stand-in printer', printer_model='Stand-in',
+                                   printer_name='Stand-in printer', printer_model='H2S',
                                    path=str(tmp_path / 'config.toml'))
         self.loop = self.new_connector(executor)
 

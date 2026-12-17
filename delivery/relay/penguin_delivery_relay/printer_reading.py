@@ -294,18 +294,77 @@ SERIAL_PREFIXES: dict[str, tuple[str, str]] = {
 }
 
 
+#: The maker's name before a model in the one form ("Bambu Lab H2S"), as the printer's answer
+#: to the model question gives it (`product_name`, seen once on the H2S, Sun 2026-12-13).
+MAKER = 'Bambu Lab '
+#: The most characters kept of a model no table lists, for its line.
+MAX_UNLISTED_CHARS = 40
+_NAMES = {name.upper(): name for name, _mark in MODEL_IDS.values()}
+
+
+def listed_model(model) -> Optional[str]:
+    """A model the relay's table lists, in its short form ("H2S", "A1 mini"), from its model
+    id ("O1S"), its name ("h2s") or the name after the maker's ("Bambu Lab H2S"); None for
+    anything else."""
+    if not isinstance(model, str):
+        return None
+    given = model.strip().upper()
+    if given.startswith(MAKER.upper()):
+        given = given[len(MAKER):].strip()
+    if given in MODEL_IDS:
+        return MODEL_IDS[given][0]
+    return _NAMES.get(given)
+
+
 def model_name(model, serial) -> Optional[str]:
     """The printer's model as a person knows it ("H2S"): from its model id, or the model's
     own name, when the table lists it, else from its serial number's first three characters;
-    None when neither names one."""
-    if isinstance(model, str) and model.strip().upper() in MODEL_IDS:
-        return MODEL_IDS[model.strip().upper()][0]
-    names = {name.upper(): name for name, _mark in MODEL_IDS.values()}
-    if isinstance(model, str) and model.strip().upper() in names:
-        return names[model.strip().upper()]          # a model given by its name ("H2S")
+    None when neither names one. (The name shown for a printer; its standing reads
+    `model_identity`.)"""
+    listed = listed_model(model)
+    if listed is not None:
+        return listed
     if isinstance(serial, str) and serial[:3].upper() in SERIAL_PREFIXES:
         return SERIAL_PREFIXES[serial[:3].upper()][0]
     return None
+
+
+class ModelIdentity(NamedTuple):
+    """Which model a printer is (the other models' details, "The model's identity"):
+    `model`, the short form, None when not known; the model the answer names and the one the
+    serial's prefix names, each None when it names none; whether the two disagree; and an
+    answer no table lists, cleaned and cut to MAX_UNLISTED_CHARS (else None)."""
+    model: Optional[str]
+    answer_model: Optional[str]
+    prefix_model: Optional[str]
+    disagrees: bool
+    unlisted: Optional[str]
+
+
+def model_identity(answer, serial=None) -> ModelIdentity:
+    """The printer's answer to the model question first; the serial's prefix only with no
+    answer. Both known and different: no model, and `disagrees`. An answer no table lists is
+    `unlisted`, and the prefix is not read in its place."""
+    given = _text(answer, MAX_UNLISTED_CHARS * 4) if isinstance(answer, str) \
+        and answer.strip() else None
+    answer_model = listed_model(answer)
+    prefix_model = SERIAL_PREFIXES[serial[:3].upper()][0] \
+        if isinstance(serial, str) and serial[:3].upper() in SERIAL_PREFIXES else None
+    if given is None:
+        return ModelIdentity(prefix_model, None, prefix_model, False, None)
+    if answer_model is None:
+        return ModelIdentity(None, None, prefix_model, False,
+                             given.strip()[:MAX_UNLISTED_CHARS] or None)
+    if prefix_model is not None and prefix_model != answer_model:
+        return ModelIdentity(None, answer_model, prefix_model, True, None)
+    return ModelIdentity(answer_model, answer_model, prefix_model, False, None)
+
+
+def model_marks() -> dict:
+    """The sync answer's `model_marks`: each serial prefix of the one table, to its model in
+    the short form, from which the connector names a printer's model when the printer does
+    not answer the model question."""
+    return {prefix: name for prefix, (name, _mark) in SERIAL_PREFIXES.items()}
 
 
 def message_filter() -> dict:
@@ -393,6 +452,14 @@ class Reading:
     #: What the report gave, for the log's `printer_ending`: `gcode_state`, `print_error` and
     #: `fail_reason` as given (None when absent; a text cut to MAX_FAIL_REASON_CHARS * 4).
     given: Optional[dict] = field(default=None, compare=False)
+    #: The storage card's state (CARD_STATES), and the field it was read from (`aux` or
+    #: `home_flag`); None when the report gives neither.
+    card: Optional[int] = None
+    card_field: Optional[str] = None
+    #: Whether the report suggests the printer takes only signed commands, and the field
+    #: that says so (`fun` or `flag3`); None when not known.
+    signed_only: Optional[bool] = None
+    signed_field: Optional[str] = None
 
 
 NOTHING = Reading()
@@ -435,6 +502,8 @@ def read(printer_report, serial, log: Callable[[str, object], None]) -> Reading:
     fault, serious, codes = _faults(printer_report, serial, log)
     name = printer_report.get(NAME_FIELD)
     found = sources(printer_report, log)
+    values['card'], values['card_field'] = card(printer_report, log)
+    values['signed_only'], values['signed_field'] = signed_only(printer_report, log)
     return Reading(
         stage=stage, stage_number=number, main=main,
         waiting=main in PAUSED_MAIN_STATES or number in WAITING_STAGES,
@@ -813,6 +882,7 @@ MAX_MATERIAL_CHARS, MAX_SPOOL_NAME_CHARS, MAX_PROFILE_ID_CHARS = 16, 40, 16
 MAX_UNITS, MAX_SLOTS = 16, 16
 _HEX_COLOUR = re.compile(r'[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?')
 _HEX = re.compile(r'[0-9A-Fa-f]{1,16}')
+_HEX_ANY = re.compile(r'[0-9A-Fa-f]{1,32}')
 _EXTERNAL = {'kind': 'external'}
 
 
@@ -992,8 +1062,67 @@ def sources(report, log: Callable[[str, object], None] = lambda path, value: Non
     if not found:
         return None
     loaded = _loaded(report, body, log)
+    # A loaded place no listed source has (the X1 Carbon's `snow` 0xFF, claim) marks none
+    # loaded, and writes no line: it is a form of nothing loaded, not a value not known.
     return [replace(source, loaded=True) if source.place == loaded else source
             for source in found]
+
+
+# -- the storage card and the signing bits (the other models' details, "The relay's
+# reading"; every row believed: Orca's source, and a community library for the signing) ---
+
+#: The storage card's states, as Orca 2.4.2's `SdcardState` (DevStorage.h) numbers them:
+#: src, read Wed 2026-12-16; believed for every printer.
+CARD_STATES = {0: 'none', 1: 'normal', 2: 'abnormal', 3: 'read_only'}
+#: Where the state is: two bits of `aux` when the report sends `aux`, else two bits of
+#: `home_flag` (Orca 2.4.2 DeviceManager.cpp, src; believed). The H2S sends both (`aux` as
+#: hexadecimal text, `home_flag` as a signed integer, seen Sat 2026-12-05), and needs no card.
+CARD_FIELDS = (('aux', 12), ('home_flag', 8))
+CARD_MASK = 0b11
+#: The bit of `fun` that ha-bambulab reads as "signed commands required", and the bit of
+#: `flag3` read in its place when `fun` is empty (claim: ha-bambulab pybambu, main, read Wed
+#: 2026-12-16). The H2S's `fun` has the bit clear (seen Sat 2026-12-05, in Developer Mode).
+FUN_SIGNED_BIT = 0x20000000
+FLAG3_SIGNED_BIT = 0x10
+_SIGNED_32 = range(-(2 ** 31), 0)
+
+
+def card(report, log: Callable[[str, object], None] = lambda path, value: None) -> tuple:
+    """(the storage card's state, the field it was read from), or (None, None) when the
+    report gives neither field, or gives the first it holds in a form not known (a line)."""
+    if not isinstance(report, dict):
+        return None, None
+    for name, shift in CARD_FIELDS:
+        if name not in report:
+            continue
+        value = report.get(name)
+        if _int(value) and value in _SIGNED_32:
+            value += 2 ** 32                          # a signed 32-bit integer, as the H2S's
+        bits = _bits(value, f'print.{name}', log) if value is not None else None
+        if bits is None:
+            if value is None:
+                log(f'print.{name}', value)
+            return None, None
+        return (bits >> shift) & CARD_MASK, name
+    return None, None
+
+
+def signed_only(report, log: Callable[[str, object], None] = lambda path, value: None) -> tuple:
+    """(whether the report suggests the printer takes only signed commands, the field that
+    says so): `fun`, read as hexadecimal, when it is given and not empty; else `flag3`.
+    (None, None) when neither says, or `fun` is of another form (a line)."""
+    if not isinstance(report, dict):
+        return None, None
+    fun = report.get('fun')
+    if fun is not None and fun != '':
+        if not (isinstance(fun, str) and _HEX_ANY.fullmatch(fun)):
+            log('print.fun', fun)
+            return None, None
+        return bool(int(fun, 16) & FUN_SIGNED_BIT), 'fun'
+    flag3 = report.get('flag3')
+    if _int(flag3) and flag3 >= 0:
+        return bool(flag3 & FLAG3_SIGNED_BIT), 'flag3'
+    return None, None
 
 
 # -- only this print's figures ------------------------------------------------------------
