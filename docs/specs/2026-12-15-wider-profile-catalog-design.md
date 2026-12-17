@@ -14,7 +14,7 @@ where a sentence quoted here differs, it stands over the mockup's.
 ## Terms
 
 Orca describes a print with three kinds of profile, each one of its files: one for the
-printer, one for the filament and one for the print settings. PenguinSlicer takes them as
+printer, one for the filament and one for how to print. PenguinSlicer takes them as
 they are and names them so:
 
 - The **profile catalog** is the set of Orca's Bambu Lab profiles the slice service can slice
@@ -344,8 +344,8 @@ type and nozzle (57 on 2.4.2), with its record.
 - Nothing compares a configuration with the catalog; the page marks lost catalog entries.
 - The guides, details, contracts and backlog entries that say the catalog is the H2S only
   change with it; the details list each.
-- **From the text before the mockup rounds:** a printer selecting its printer type from the
-  nozzle it reports; a profile's Orca print settings chosen for each printer type and the rule
+- **From the text before the mockup rounds:** a printer selecting what it is sliced for from
+  the nozzle it reports; a profile's Orca print settings chosen for each printer type and the rule
   that filled them, with its grey fallback line; the list of Orca print settings this design
   supplied to the Profiles section; the line of a printer's printer type on the printers'
   screen; a filament's colour; Orca print settings shown by the name before " @"; and several

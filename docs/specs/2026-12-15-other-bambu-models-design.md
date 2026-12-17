@@ -371,6 +371,6 @@ For a calibration run sooner, the owner can ask someone with a P1S or A1 to add 
   the X1, P1 or A1. This work replaces the backlog entry "Other Bambu Lab models"; the entry on
   two-nozzle printers is
   [one nozzle of a two-nozzle printer](../plans/penguin-slicer-plan.md#one-nozzle-of-a-two-nozzle-printer).
-- **From the text before the mockup rounds:** a printer whose reported nozzle selects no
-  printer type was not supported, and a printer whose nozzle is not known was greyed; the
+- **From the text before the mockup rounds:** a printer whose reported nozzle
+  PenguinSlicer did not slice for was not supported, and a printer whose nozzle is not known was greyed; the
   nozzle's refusal at Send is now the several printers design's wait for the swap.

@@ -16,14 +16,18 @@ Orca was not run.
 
 | Spec's term | In code and contracts |
 |---|---|
-| Orca printer profile | a machine profile of Orca's tree, by its `name` ("machine" is Orca's folder and kind) |
-| printer type | the pair (`printer`, `nozzle_flow`): the machine profile's name and `"standard"` or `"high_flow"`, the words of the sliced file's summary (`contracts/sliced-file.md`) |
+| printer type | a model, Orca's `printer_model` ("Bambu Lab H2S"); nine in the catalog |
+| Orca's printer profile | a machine profile of Orca's tree, by its `name` ("machine" is Orca's folder and kind): one model with one nozzle size |
+| a printer type and nozzle | the pair (`printer`, `nozzle_flow`): the name of Orca's printer profile and `"standard"` or `"high_flow"`, the words of the sliced file's summary (`contracts/sliced-file.md`); 57 in the catalog |
+| single-nozzle model | a model not in `TWO_NOZZLE_MODELS` |
 | nozzle, flow | the several printers design's `{diameter_mm, flow}`; `flow` is `nozzle_flow`, on screen "standard" and "High Flow" |
+| setting | one key of a profile |
 | catalog filament | `alias`: the part of a filament profile's `name` before `" @"` (Orca's own word for it, `Preset::label`) |
 | the Onshape group's filament | a configuration's filament entry, which names one alias ([editing an Onshape group's configuration](2026-12-15-editing-a-groups-configuration-design-details.md) owns the shape) |
 | filament profile | a filament profile's full Orca `name` |
-| print settings | a process profile of Orca's tree, by its full `name`, shown whole on screen ("0.30mm Standard @BBL H2S 0.6 nozzle") |
-| profile | the entry of a profile in a configuration, with its `quality` and no print settings named (the editing design's shape) |
+| Orca print settings | a process profile of Orca's tree, by its full `name`, shown whole on screen ("0.30mm Standard @BBL H2S 0.6 nozzle") |
+| profile | the entry of a profile in a configuration, with its `quality` and no Orca print settings named (the editing design's shape) |
+| printer type for download | a configuration's `download_printers` entry: one per model, `{printer, nozzle_flow}` naming the nozzle a new plate starts with (the editing design owns the shape) |
 | the quality table | the profiles design's `quality-table.json`, written by this design's build ([its section](2026-12-15-group-profiles-design-details.md#the-quality-table)) |
 | offered list | `slice/src/penguin_slice/profiles/offered.json` (*proposed* path) |
 | lost | a name a configuration holds that the entries answer lists under `lost` |
@@ -49,11 +53,14 @@ them were counted on Wed 2026-12-16 from the same tree.
   `25x0,350x0,350x320,25x320` (the second, the main nozzle's, is 325 mm wide of the 350 of
   `printable_area`); X2D `0x0,256x0,256x256,0x256` (the main nozzle's) and
   `20.5x0,256x0,256x256,20.5x256`, heights 261 and 256.
-- Printer types of the catalog: for each of the 7 models with one nozzle and a High Flow
-  variant (H2S, P1P, P1S, P2S, X1, X1 Carbon, X1E), 0.4/0.6/0.8 × 2 flows + 0.2 standard = 7,
-  so 49; A1 and A1 mini 4 each, so 8; 57 in all, from 36 machine profiles of 9 models. Left
-  out: the 12 machine profiles (21 printer types) of the H2D, H2D Pro and X2D, the 530
-  filament profiles and 48 process profiles whose `compatible_printers` name only those
+- Printer types and nozzles of the catalog: for each of the 7 single-nozzle models with a
+  High Flow variant (H2S, P1P, P1S, P2S, X1, X1 Carbon, X1E), 0.4/0.6/0.8 × 2 flows + 0.2
+  standard = 7, so 49; A1 and A1 mini 4 each, so 8; 57 pairs in all, from 36 machine profiles
+  of 9 printer types. Orca's files carry both flows for the 0.2 mm machine profiles of the
+  two-flow models (`Bambu Lab H2S 0.2 nozzle` resolves `printer_extruder_variant` to Standard
+  and High Flow); the 0.2 mm nozzle is standard only by `Plater.cpp` (below), believed. Left
+  out: the 12 machine profiles (21 pairs) of the H2D, H2D Pro and X2D, the 530
+  filament profiles and 48 Orca print settings whose `compatible_printers` name only those
   machines, and those machines' names in every other profile's `compatible_printers`.
 - Filament profiles: 2,198 files, 1,997 instantiable in the BBL tree. Every one has a
   non-empty `compatible_printers` naming only machine profiles of the tree, and none has a
@@ -68,10 +75,10 @@ them were counted on Wed 2026-12-16 from the same tree.
   Numakers 1, eSUN 1. Materials (`filament_type[0]`): 35, PLA 100, PETG 29, TPU 18, PA-CF
   10, PETG-CF 8, ABS 8, PA 8, ASA 6, then 27 with 1 to 4 each.
 - For every machine profile, no alias has two filament profiles that fit it, and no
-  process name before `" @"` has two process profiles that fit it.
-- Aliases that fit a model of the catalog (any printer type): A1 198, A1 mini 171, H2S 109,
+  process name before `" @"` has two Orca print settings that fit it.
+- Aliases that fit a printer type of the catalog (any nozzle): A1 198, A1 mini 171, H2S 109,
   P1P 209, P1S 220, P2S 100, X1 202, X1 Carbon 220, X1E 213.
-- Aliases fitting each printer type by `compatible_printers` alone (the rule taken: a
+- Aliases fitting each printer type and nozzle by `compatible_printers` alone (the rule taken: a
   filament with no High Flow form is offered on a High Flow nozzle with its standard values),
   and of those, the ones with a form for the flow (the variant string present): every
   standard form and every A1 form has all. High Flow forms: H2S and P2S 82 of 109 (the 27
@@ -82,7 +89,7 @@ them were counted on Wed 2026-12-16 from the same tree.
   form include Generic ABS, ASA, PA, PA-CF, PETG, PLA, PLA Silk, PLA-CF, PVA, SBS and TPU (and
   Generic PC on the X1 and X1 Carbon); on the X1E all of those but ABS, ASA and PA-CF. Each
   such fit carries `no_high_flow_form`.
-- Aliases with a form for every one of the 57 printer types: 21, `Bambu PETG
+- Aliases with a form for every one of the 57 printer type and nozzle pairs: 21, `Bambu PETG
   Basic`, `Bambu PETG HF`, `Bambu PETG Translucent`, `Bambu PLA Basic`, `Bambu PLA Dynamic`,
   `Bambu PLA Galaxy`, `Bambu PLA Glow`, `Bambu PLA Lite`, `Bambu PLA Matte`, `Bambu PLA
   Metal`, `Bambu PLA Silk`, `Bambu PLA Silk+`, `Bambu PLA Tough`, `Bambu PLA Tough+`,
@@ -97,7 +104,7 @@ them were counted on Wed 2026-12-16 from the same tree.
   fit three.
 - Orca 2.4.2 `print_options_with_variant` (`PrintConfig.cpp`) holds only
   `print_extruder_id` and `print_extruder_variant`; every speed is commented out. So a
-  process profile's list of speeds is read as one value, its first. Process profiles
+  Orca print settings' list of speeds is read as one value, its first. Orca print settings
   whose High Flow speed differs from the standard one: H2S 5 of 16 (`0.16mm Standard`,
   `0.20mm Standard`, `0.24mm Standard` @BBL H2S, `0.30mm Standard @BBL H2S 0.6 nozzle`,
   `0.40mm Standard @BBL H2S 0.8 nozzle`), P2S 8; A1, A1 mini,
@@ -108,7 +115,8 @@ them were counted on Wed 2026-12-16 from the same tree.
   the flow starts as standard and is taken from the printer only when the printer supports
   flow types; where it supports them and a nozzle's flow is unset, Orca warns and does not
   sync; a 0.2 mm nozzle is always treated as standard. Read on the web, Tue 2026-12-15
-  ([the research note](../research/2026-12-15-how-orca-presents-profiles.md)).
+  ([the research note](../research/2026-12-15-how-orca-presents-profiles.md)), not in the
+  installed files, so the catalog's 0.2 mm standard-only rule is believed.
 
 ### What the build takes
 
@@ -121,19 +129,19 @@ them were counted on Wed 2026-12-16 from the same tree.
   profile (`nozzle_diameter` 0.2) is standard only. The main extruder is
   `extruder_type[master_extruder_id - 1]` (index 0 when the key is absent). The slice
   service writes `nozzle_volume_type` with `F` for every extruder, and `curr_bed_type` and
-  `default_bed_type` as today, when it assembles a printer type, not into the stored file
-  (one stored profile serves both flows). The index records each printer type's usable
+  `default_bed_type` as today, when it assembles a printer type and nozzle, not into the
+  stored file (one stored profile serves both flows). The index records each pair's usable
   area: the main extruder's `extruder_printable_area` and height where present, else
   `printable_area` and `printable_height`.
 - **Filaments and processes:** every instantiable one of the BBL tree whose
   `compatible_printers` names at least one machine profile the build takes; the names of
   skipped machines are dropped from its fits. Its fits are the
-  printer types `(P, F)` with `P` in its `compatible_printers`. The variant
+  pairs `(P, F)` with `P` in its `compatible_printers`. The variant
   `"<P's main extruder type> <F>"` is looked for by its string in the profile's own list
   (`filament_extruder_variant`, `print_extruder_variant`), so the "dropped" check of today
   (index against index) becomes this string check: a filament profile whose list lacks it
   still fits `(P, F)`, and the index marks that fit `no_high_flow_form` (Orca believed to use
-  index 0, the standard values). A process profile fits `(P, F)` only with its string
+  index 0, the standard values). Orca print settings fit `(P, F)` only with its string
   present.
 - **The own filament profile of G-Flex PETG** stays, as built, while today's built-in default
   is served to pages of before, and leaves in the release after that read is retired
@@ -141,7 +149,7 @@ them were counted on Wed 2026-12-16 from the same tree.
   Meanwhile it fits exactly what it fits today (the H2S 0.4 and 0.6 mm nozzles, High Flow, as
   built), stands in the offered list's `not_offered` from the first release (reason "kept for
   pages of before only"), so "Add a filament" never lists it, and is counted in none of the
-  figures (233 catalog filaments, the counts for each printer type). A fast test on the
+  figures (233 catalog filaments, the counts for each printer type and nozzle). A fast test on the
   catalog entries answer holds that it is absent from every list a user adds from.
 - **The OrcaFilamentLibrary's own instantiable profiles** (empty `compatible_printers`)
   stay out, as today: the BBL tree holds its own form of each generic filament for every
@@ -154,9 +162,9 @@ them were counted on Wed 2026-12-16 from the same tree.
 
 | Folder | One file for | Holds | Figures |
 |---|---|---|---|
-| `printer/` | each `printer_model` | `format`, `model`, `shared` (the settings every printer type of the model has with one value), `profiles` (each machine profile's name to its other settings) | 9 files; under 611 kB, the size measured with the three left-out models, largest 104 kB |
+| `printer/` | each `printer_model` (printer type) | `format`, `model`, `shared` (the settings every machine profile of the model has with one value), `profiles` (each machine profile's name to its other settings) | 9 files; under 611 kB, the size measured with the three left-out models, largest 104 kB |
 | `filament/` | each alias | `format`, `alias`, `vendor`, `material`, `shared`, `profiles` (each filament profile's name to its other settings and its fits) | 233 (and the G-Flex own file meanwhile); under 5.77 MB, the size measured with the left-out models' 530 profiles; largest at most 110 kB (`Bambu PC`), median 16 kB measured with them |
-| `process/` | each process profile | the flattened profile, as today | 150 files, about 7.5 kB each (198 files and 1.49 MB with the left-out models) |
+| `process/` | each Orca print settings | the flattened profile, as today | 150 files, about 7.5 kB each (198 files and 1.49 MB with the left-out models) |
 | `index.json` | the catalog | `orca_version`, printers (name, model, nozzle diameter, flows, usable area and height, file), aliases (alias, file), processes (name, fits, `standard_speeds_on_high_flow`, file), `skipped` | about 60 kB, *estimated* |
 
 With the index and the offered list, 394 files (395 while the G-Flex own file stays). Their size was measured only
@@ -179,16 +187,17 @@ the standing requirement "Deploys" allows for the health check.
 `slice/src/penguin_slice/settings/table.json` keeps `settings` and gains each setting's
 Orca default as written in a profile (`make_settings_table.py` already reads it,
 `default_value`). It loses `process_values` and `catalog`. At its start the slice service
-works out each process profile's value of each setting exactly as `build_table` does now
+works out each Orca print settings' value of each setting exactly as `build_table` does now
 (the profile's value, its first list value for a setting with no variant, else the default).
 About 10 kB each as compact JSON (calculated: 1.98 MB and 21.9 kB compressed for the 198 with
 the left-out models), so about 1.5 MB for the catalog's 150; the 16 of today are 160 kB and
 4.8 kB.
 
-### The one-off slice per printer type
+### The one-off slice per printer type and nozzle
 
 A target of the slice service (*proposed:* `make -C slice catalog-calibration`), run by the
-agent who builds a catalog, never by a suite. For each of the 57 printer types it slices
+agent who builds a catalog, never by a suite. For each of the 57 printer type and nozzle
+pairs it slices
 `sample_part.stl` with the machine profile's `default_print_profile` (fitting both flows)
 and the profile of the alias `Generic PLA High Speed` that fits (one of the 21 that fit all
 57), under the real-Orca lock, one at a time. It records for each: success or Orca's
@@ -197,28 +206,33 @@ and the profile of the alias `Generic PLA High Speed` that fits (one of the 21 t
 on `Bambu Lab P1S 0.4 nozzle` High Flow and records whether the G-code carries its standard
 values (the check behind offering such a filament on a High Flow nozzle; if it does not, the
 build stops marking those fits and leaves them out). The record is a dated file under
-`docs/orchestration/catalog/records/` (*proposed*). A printer type that fails, or whose
-summary names another nozzle, goes into the offered list's `not_offered` with the record's
-words.
+`docs/orchestration/catalog/records/` (*proposed*). A pair that fails, or whose summary
+names another nozzle, goes into the offered list's `not_offered` with the record's words.
 
-## Which printer type the parts are sliced for
+## Which printer type and nozzle the parts are sliced for
 
 In the wizard (*proposed:* `wizard/src/printer-type.js`), two pure functions over
 `catalog.printers` of the table of settings and the offered list's printers:
 
-- **`printerType(model, nozzle)`**, from a model and a nozzle (the nozzle chosen, or a fitted
-  or listed one), to a printer type or a reason: no model, `model_not_known`; a model not in
+- **`printerType(model, nozzle)`**, from a printer type (model) and a nozzle (the nozzle
+  chosen, or a fitted or listed one), to the pair `(printer, nozzle_flow)` or a reason: no
+  model, `model_not_known`; a model not in
   the catalog, `model_not_in_catalog` (for a model of `TWO_NOZZLE_MODELS` the page shows other
   Bambu Lab models' line for two nozzles); flow `"standard"` when the diameter is 0.2 (within
   0.01 mm) or the flow is `null`; the catalog printer whose `model` equals the model, whose
   `nozzle_diameter_mm` equals the diameter within 0.01 mm (printer delivery's tolerance) and
   whose `nozzle_flows` holds the flow, else `nozzle_not_in_catalog` (an A1 reporting High
   Flow); not offered, `printer_type_not_offered`.
-- **`nozzlesOf(model)`**, the sizes and flows the model's offered printer types give, in the
-  order 0.2, 0.4, 0.6, 0.8 mm, standard before High Flow: the Size and Flow menus of a
-  printer's nozzles, the Nozzle menu for a printer type for download or a printer with an
-  empty list, and the model check of a change of printer at Send. A model for which it is
-  empty is not supported.
+- **`nozzlesOf(model)`**, the offered nozzles of a printer type, in the order 0.2, 0.4, 0.6,
+  0.8 mm, standard before High Flow: the Size and Flow menus of a printer's nozzles and of Add
+  a printer type for download, the Nozzle menu for a printer type for download or a printer
+  with an empty list, and the check of a change of printer at Send. A model for which it is
+  empty is not a printer type PenguinSlicer slices for, so not supported.
+- **A supported printer whose fitted nozzle gives `nozzle_not_in_catalog` or
+  `printer_type_not_offered`** stays supported: its Printers row reads its model, state and
+  count of nozzles like any other, and the catalog's line stands above its nozzles on its
+  screen. The mockup's rows "Shop A1" and "Old P1P", which show the line alone, are of an
+  earlier text.
 
 The model is compared in the form [several printers](2026-12-15-several-printers-design-details.md#terms-in-code)
 fixes for the printer object, which is Orca's `printer_model` form ("Bambu Lab H2S"): the relay
@@ -233,14 +247,18 @@ and the plate configuration all take their answer.
 `nozzle_diameter_mm` rounds to 0.2, the flow is not compared. A fast test for each side of
 the rule. The relay runs in the front server; the printer connector does not change.
 
-## The print settings a profile slices with
+## The Orca print settings a profile slices with
 
-The catalog's build writes the quality table beside the catalog, by
-[the profiles design's rule](2026-12-15-group-profiles-design-details.md#the-quality-table),
-from the machine profiles' `default_print_profile` and the process profiles'
-`compatible_printers` and `layer_height` it already reads. The wizard reads the rows of the
-Onshape group's printer types from the catalog entries answer and writes the name a row
-gives into the plate configuration's `process`; nothing is saved in the configuration.
+The catalog's build writes the quality table beside the catalog, one row per Orca's printer
+profile, by [the profiles design's rule](2026-12-15-group-profiles-design-details.md#the-quality-table):
+Standard is the machine profile's `default_print_profile`; Draft and Fine are Orca's
+general-purpose sets at the next thicker and the next thinner `layer_height` among the process
+profiles whose `compatible_printers` name that machine profile, any family word but
+"Strength" and "High Quality", Standard's family winning a tie at one height; where none
+exists the word takes Standard's (`only`). The build reads nothing it does not already read.
+The wizard reads the rows of the Onshape group's printer types and nozzles from the catalog
+entries answer and writes the name a row gives into the plate configuration's `process`;
+nothing is saved in the configuration.
 
 ## The offered list
 
@@ -256,9 +274,9 @@ gives into the plate configuration's `process`; nothing is saved in the configur
 }
 ```
 
-Each entry of `not_offered` and `removed` is a printer type (`printer`, `nozzle_flow`), a
-filament (`alias`) or print settings (`process`), with a `reason`; print settings not offered
-are never a value of the quality table. The real file starts
+Each entry of `not_offered` and `removed` is a printer type and nozzle (`printer`,
+`nozzle_flow`), a filament (`alias`) or Orca print settings (`process`), with a `reason`; Orca
+print settings not offered are never a value of the quality table. The real file starts
 with only what the one-off slices left out. Rules the build and the fast suite check, each
 failing with the entry's name: a name the catalog (before `removed`) does not hold, an entry
 twice, an entry in both lists, a field not listed above, an empty reason. The slice service
@@ -283,11 +301,15 @@ reads it at start, does not start when it fails these rules, and marks each cata
   name, no colour, and one profile "Standard", purpose "<alias> as Orca ships it", quality
   `standard`, no changes.
 - **Add a printer type for download** (a task of the editing design's): Model (the offered
-  models), Nozzle and Flow from `nozzlesOf(model)`, Add, off with "<printer type> is already
-  under For download." when it is there.
+  printer types), Nozzle and Flow from `nozzlesOf(model)`, the nozzle a new plate starts
+  with, Add. One entry per printer type: Add is refused with "<model> is already under For
+  download." ("Bambu Lab X1 Carbon is already under For download.") when the model has an
+  entry, whatever its nozzle. Rows under "For download" and in the Settings and Send steps'
+  menus read the model alone. What the Settings step's menu lists with no printer is
+  [several printers](2026-12-15-several-printers-design-details.md)'.
 - **Words**, each checked by `contracts/scripts/check_user_words.py`, the design's quoted
   sentences being the authority; `<flow>` is "High Flow" or "standard", always written (one
-  on-screen form for a printer type, "<model>, <d> mm <flow> nozzle"): "Not for this
+  on-screen form for a printer type and nozzle, "<model>, <d> mm <flow> nozzle"): "Not for this
   printer"; "<alias> cannot be printed on a <model>."; "None of this Onshape group's filaments
   fits <printer name>. Add one with Add a filament in the configuration."; the count line's three
   forms "<n> filaments fit your printers.", "<n> filaments fit a <model>.", "<n> filaments."
@@ -296,8 +318,8 @@ reads it at start, does not start when it fails these rules, and marks each cata
   "Standard nozzle values on a High Flow nozzle."; "No longer offered. It still slices.";
   "PenguinSlicer can no longer slice with this filament. Add another filament and remove this
   one."; "Can no longer be sliced"; "PenguinSlicer can no longer slice for this printer type.
-  Remove it and add another."; "Remove <model>, <d> mm <flow> nozzle from For download?";
-  "Added <model>, <d> mm <flow> nozzle under For download."; "None. Add a printer type to
+  Remove it and add another."; "Remove <model> from For download?"; "<model> is already
+  under For download."; "Added <model>, <d> mm <flow> nozzle under For download."; "None. Add a printer type to
   slice for a printer PenguinSlicer does not send to."; and the lines of the rows for the
   printer choice: "PenguinSlicer cannot slice for a <model>." and "PenguinSlicer does not
   slice for a <model> yet." for a printer that is not supported, shown at its addition and on
@@ -313,28 +335,28 @@ reads it at start, does not start when it fails these rules, and marks each cata
 
 | Check | Refusal |
 |---|---|
-| `(printer, nozzle_flow)` is a catalog printer type | `slice.unknown_printer`, today's message |
+| `(printer, nozzle_flow)` is a catalog printer type and nozzle | `slice.unknown_printer`, today's message |
 | the filament profile fits `(printer, nozzle_flow)` | `slice.profiles_not_offered`, today's message; `detail` names which and the flow |
-| the process profile fits `(printer, nozzle_flow)` | the same |
+| the Orca print settings fit `(printer, nozzle_flow)` | the same |
 | `nozzle_flow` is `"standard"` or `"high_flow"` when present | `slice.bad_plate_configuration` |
 
-`nozzle_flow` left out means `"high_flow"`, but `"standard"` when the Orca printer profile's
-diameter is 0.2 mm. The slice job's line gains `nozzle_flow`, so a slice's printer type is
-read from the log (standing requirement "Supportable from the server").
+`nozzle_flow` left out means `"high_flow"`, but `"standard"` when Orca's printer profile's
+diameter is 0.2 mm. The slice job's line gains `nozzle_flow`, so a slice's printer type and
+nozzle are read from the log (standing requirement "Supportable from the server").
 
 ## The contracts, to be built
 
 ### The plate configuration
 
 `printer` gains a companion `nozzle_flow`: string, `"standard"` or `"high_flow"`, allowed only
-with `printer`, left out meaning `"high_flow"` (`"standard"` for a 0.2 mm printer type).
+with `printer`, left out meaning `"high_flow"` (`"standard"` for a 0.2 mm nozzle).
 The default set is unchanged. The text "on every printer in the catalog as built, x from 0 to
-340 and y from 0 to 320" and "340 mm on every printer" become "the printer type's usable
-area" (A1 mini 180 × 180 × 180 mm, the smallest; H2S 340 × 320 mm, the largest of the catalog).
+340 and y from 0 to 320" and "340 mm on every printer" become "the usable area of the printer
+type and nozzle" (A1 mini 180 × 180 × 180 mm, the smallest; H2S 340 × 320 mm, the largest of the catalog).
 
 ### The sliced file
 
-The summary gains `printer_model`: Orca's `printer_model` of the printer type sliced for
+The summary gains `printer_model`: Orca's `printer_model`, the printer type sliced for
 ("Bambu Lab H2S"), or null. [Several printers](2026-12-15-several-printers-design.md)' rule
 and the relay's check of another model read it.
 
@@ -349,11 +371,11 @@ accepted):
 | `format` | `2` |
 | `orca_version` | as in format 1 |
 | `settings` | as in format 1 |
-| `catalog.printers` | every catalog printer type: `name`, `nozzle_flow`, `model` (Orca's `printer_model`), `nozzle_diameter_mm`, `usable_area`, `usable_height`, `default_process`, `offered` |
+| `catalog.printers` | every catalog printer type and nozzle: `name`, `nozzle_flow`, `model` (Orca's `printer_model`), `nozzle_diameter_mm`, `usable_area`, `usable_height`, `default_process`, `offered` |
 
 About 150 kB compact, about 28 kB compressed (the settings measured at 139,340 bytes and
-27,370 compressed, the printer types calculated for the whole tree's 78; the catalog's 57
-make it smaller). Format 1 (`GET /settings-table` with
+27,370 compressed, the pairs calculated for the whole tree's 78; the catalog's 57 make it
+smaller). Format 1 (`GET /settings-table` with
 no `format`) answers today's table, the H2S High Flow entries and their process values,
 from a copy of today's stored table kept beside the new one, and is retired by the rule the
 editing design states for shapes kept for pages of before, with its tests.
@@ -362,28 +384,30 @@ editing design states for shapes kept for pages of before, with its tests.
 
 `POST /catalog/entries` on the slice service, `POST /api/catalog/entries` on the front server,
 passed through unchanged. Body: `{"printers": [{"printer", "nozzle_flow"}], "filaments":
-[alias]}`, at most 40 printer types (an Onshape group's printers' nozzles and its printer types
-for download) and 100 aliases, each name at most 120 characters (`slice.bad_request` past
+[alias]}`, at most 57 printer type and nozzle pairs (the catalog's own count, which the
+build writes; an Onshape group's printers' nozzles and its printer types for download can
+name them all) and 100 aliases, each name at most 120 characters (`slice.bad_request` past
 them, or for a field not listed). These are the route's own bounds, above the configuration's
 limits, which the editing design holds. Answer:
 
 | Field | Meaning |
 |---|---|
 | `filaments` | for each alias asked that the catalog holds: `alias`, `vendor`, `material`, `offered`, `profiles` (each with `name` and `fits` as `[{"printer", "nozzle_flow"}]`, a fit carrying `no_high_flow_form: true` where the filament has no form for that flow) |
-| `quality` | for each printer type asked, its Orca printer profile's row of the quality table: `draft`, `standard`, `fine`, `only` |
-| `processes` | each print settings the rows name: `name`, `fits`, `standard_speeds_on_high_flow` |
-| `process_values` | for each print settings of `processes`, as format 1's |
+| `quality` | for each pair asked, its Orca's printer profile's row of the quality table: `draft`, `standard`, `fine`, `only` |
+| `processes` | each Orca print settings the rows name: `name`, `fits`, `standard_speeds_on_high_flow` |
+| `process_values` | for each Orca print settings of `processes`, as format 1's |
 | `lost` | `{"printers": [...], "filaments": [...]}`: the names asked that the catalog does not hold |
 
-For an Onshape group with one H2S and three nozzles (five print settings named: three for the
-0.4 mm nozzle, one for each other size held) the answer is about 50 kB, *calculated* from the
-values' 10 kB each.
+For an Onshape group with one H2S and three nozzles, 0.4, 0.6 and 0.8 mm (seven Orca print
+settings named: three for the 0.4 mm nozzle, two each for the 0.6 and 0.8 mm, whose Draft is
+Standard's) the answer is about 50 kB, *calculated* from the
+values' 10 kB each (about 70 kB of values).
 
 ### The offered catalog filaments, for "Add a filament"
 
 `GET /catalog/offered` on the slice service, `GET /api/catalog/offered` on the front server,
 passed through unchanged: every offered alias with `vendor`, `material` and `profiles`
-(`name`, `fits` as Orca printer profile names, and `no_high_flow_form`, the names of two-flow
+(`name`, `fits` as names of Orca's printer profiles, and `no_high_flow_form`, the names of two-flow
 printers whose High Flow form it lacks, present only when not empty). 344,609 bytes compact,
 13,323 compressed (calculated on the 2.4.2 files in that shape). The page drops it when the
 search closes.
@@ -392,8 +416,8 @@ search closes.
 
 Hand-written and short, as `examples/settings-table.json` is: format 2 with five printer
 profiles (H2S 0.4 standard and High Flow, H2S 0.6 High Flow, A1 0.4, X1 Carbon 0.4 standard); an
-entries answer with one lost alias and the quality rows of two printer types, one with
-`only`; an offered answer with four
+entries answer with one lost alias and the quality rows of two Orca's printer profiles, one
+with `only`; an offered answer with four
 aliases, one with `no_high_flow_form`. The real catalog's counts are asserted from the real
 files, never retyped in a test.
 
@@ -408,7 +432,7 @@ files, never retyped in a test.
 
 | Entity | Identifier | Durability | Documented | Rename and lifecycle |
 |---|---|---|---|---|
-| printer type | `(printer, nozzle_flow)`, two fields | until Orca renames the machine profile | the plate configuration, the table of settings, the configuration | a renamed machine profile enabled for download is lost; the Onshape group adds the new one |
+| printer type and nozzle | `(printer, nozzle_flow)`, two fields | until Orca renames the machine profile | the plate configuration, the table of settings, the configuration | a renamed machine profile under For download is lost; the Onshape group adds the new one |
 | catalog filament | `alias` | until Orca renames the profiles | the catalog entries contract, the configuration | a renamed alias is lost; Orca's `renamed_from` (12 files at 2.4.2, 11 filament and 1 process) is not followed |
 | offered list entry | the names above | until a pull request changes the file | the offered list's rules here, then the slice service's details | removed from `not_offered`: offered again |
 
@@ -431,14 +455,14 @@ profile tree.
 
 - **Slice service, fast,** on a made-up tree: printer flows from the variant list (a
   standard-only model, a two-flow model, a two-nozzle model skipped and listed in `skipped`
-  with its filament and process profiles, a 0.2 mm profile standard only); filament and process fits by variant string
-  (a standard-only filament fits a High Flow printer type with `no_high_flow_form`, a
-  standard-only process profile does not); grouped files, where every assembled profile
+  with its filament profiles and Orca print settings, a 0.2 mm profile standard only); filament and process fits by variant string
+  (a standard-only filament fits a High Flow nozzle with `no_high_flow_form`, a
+  standard-only Orca print settings do not); grouped files, where every assembled profile
   equals the flattened one; the offered list's every
   refusal and `removed` leaving the catalog; no catalog file over 256 kB, checked on the
   real checked-in catalog (a size check, not a time check); the checked-in offered list
   against the checked-in index; process values worked out at start equal the values of
-  today's stored table for the 16 H2S process profiles; each refusal of the fit check
+  today's stored table for the 16 H2S Orca print settings; each refusal of the fit check
   including the flow; `nozzle_flow` left out means High Flow, and standard for 0.2 mm;
   format 1 equals the kept copy; the entries answer with lost names, the limits and a name
   past 120 characters; the offered answer; the summary's `printer_model`.
@@ -455,10 +479,13 @@ profile tree.
 - **Wizard, fast:** `printerType` and `nozzlesOf`, row by row; the fit marks and the
   sentence; a stored plate following the editing design's rule; "Add a filament"'s filter,
   search by models, order, count, one save and the first new filament opened; Add a printer
-  type for download's menus and its refusal; the lost and "No longer offered" marks of each
+  type for download's menus and its refusal of a second entry of one model whatever the
+  nozzle; the lost and "No longer offered" marks of each
   kind; the entries request failing; the two page lines.
 - **Slice service, fast, the quality table:** written by the build from the made-up tree with
-  a family of three layer heights, one of one, and an A1-like "Strength" default; held by the
+  a family of three layer heights, a machine whose coarser and finer sets carry other family
+  words ("Draft", "Optimal"), a "High Quality" and a "Strength" set the rule skips, a tie at
+  one height, one machine with nothing thinner, and an A1-like "Strength" default; held by the
   profiles design's test.
 - **Joined:** no new test. The existing joined walk reads the table through the real front
   server and slice service; it moves to format 2 and the entries route, which shows that the
@@ -471,7 +498,7 @@ profile tree.
 - The wizard's fake front servers answer format 2, the entries and the offered routes from
   the contract's examples.
 - The front server's fake slice service passes the same examples.
-- No fake of Orca changes. What a fake cannot show (Orca accepting each printer type,
+- No fake of Orca changes. What a fake cannot show (Orca accepting each printer type and nozzle,
   standard values on a High Flow nozzle) is the one-off slice's record.
 
 ## The three lists
@@ -493,7 +520,7 @@ profile tree.
 - The offered list is not enforced at the slice service or at a save: it would defend only
   against a user of the same Onshape group enabling a catalog entry by hand, who can already slice
   with any catalog entry. So nothing refuses it.
-- The entries route's limits (40, 100, 120 characters a name) and the slice service's
+- The entries route's limits (57, 100, 120 characters a name) and the slice service's
   existing body limit stop a signed-in client from asking for the whole catalog's process
   values in one request, and bound what the page writes back into its log; the offered
   route is the same size for everyone and is compressed.
@@ -504,11 +531,11 @@ profile tree.
 | Assumption | Rests on | Seen or believed | If wrong |
 |---|---|---|---|
 | Orca's command line slices with the flow named in `nozzle_volume_type` and takes each profile's values at that flow's variant string | `flatten_orca_profiles.py`'s reading of `update_values_to_printer_extruders` | Believed for standard; High Flow seen on the H2S 0.6 mm | The one-off slice and the new real-Orca slice of the 0.4 mm standard show it |
-| A filament profile with no High Flow variant, on a High Flow printer type, is sliced with its standard values (variant index 0) | the build script's reading of Orca's variant lookup | Believed | The one-off check shows it; such fits are then left out on a High Flow nozzle |
+| A filament profile with no High Flow variant, on a High Flow nozzle, is sliced with its standard values (variant index 0) | the build script's reading of Orca's variant lookup | Believed | The one-off check shows it; such fits are then left out on a High Flow nozzle |
 | Speeds are read as one value on 2.4.2 | `print_options_with_variant` in the pinned `PrintConfig.cpp` | Seen in source; the phase 2 review guide's section "The High Flow speeds Orca does not use" reports the 120 mm/s outer wall | Plates on High Flow are faster than the spec says |
-| A 0.2 mm nozzle is standard in Orca | `Plater.cpp` at v2.4.2 on the web | Seen in source, not at a printer | Harmless: the check at Send compares only the diameter for 0.2 mm |
+| A 0.2 mm nozzle is standard in Orca | `Plater.cpp` at v2.4.2 on the web; Orca's installed files carry both flows for 0.2 mm | Believed: read in source on the web, not in the files, not at a printer | Harmless: the check at Send compares only the diameter for 0.2 mm |
 | The P1 and X1 families report their nozzle's flow | nothing | Not known | Printer delivery's check skips a flow the printer does not report (`plate_fit.py` lines 82 to 86), so a nozzle chosen with the wrong flow is sent; the Send step's grey line asks the user to check the flow |
-| The relay's model names plus "Bambu Lab " equal Orca's `printer_model` | the relay's table and the 12 models | Seen for the names, believed for the printers' answers | A printer's model has no printer type and shows "cannot slice for" |
+| The relay's model names plus "Bambu Lab " equal Orca's `printer_model` | the relay's table and the 12 models | Seen for the names, believed for the printers' answers | A printer's model is no printer type of the catalog and shows "cannot slice for" |
 
 ## Differences from the code as built
 
@@ -520,7 +547,7 @@ profile tree.
   `profiles/printer.json`, `filament.json` and `process.json` (the default set) stay.
 - `slice/src/penguin_slice/print_config.py`: `Catalog` reads the grouped files and fits by
   flow; `choose_profiles` takes `nozzle_flow`; `write_process_with_overrides` and the
-  printer type's assembly write `nozzle_volume_type`.
+  assembly of a printer type and nozzle write `nozzle_volume_type`.
 - `slice/scripts/make_settings_table.py` and `settings_table.py`: the stored table loses
   `process_values` and `catalog` and gains defaults, with a kept copy of today's table for
   format 1; values worked out at start; formats 1 and 2; the two new routes in `web.py`.
@@ -540,9 +567,10 @@ profile tree.
 - **From the text before the mockup rounds** (none built): `printerProfile` from the reported
   nozzle, the process function with `chosen`, `same_name` and `default` and its fallback
   line and page line `process_fallback_shown`, the entries route's `processes` asked and its
-  lost print settings, the offered route's print settings, a new filament's colour
-  `#9aa0a6`, the Printers line of a printer that reports no flow, and print settings shown by
-  the name before `" @"`.
+  lost Orca print settings, the offered route's Orca print settings, a new filament's colour
+  `#9aa0a6`, the Printers line of a printer that reports no flow, Orca print settings shown
+  by the name before `" @"`, the entries route's bound of 40, and more than one entry of a
+  printer type under For download.
 - Documents: `slice/README.md` ("Offer profiles: the profile catalog", "Who notices a
   configuration that names a profile the catalog has lost", "Taking a new Orca version"),
   `slice/README-details.md` ("Profiles"), `front/README.md` ("The list of settings and the

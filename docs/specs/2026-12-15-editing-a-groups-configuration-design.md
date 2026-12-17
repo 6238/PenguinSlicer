@@ -272,7 +272,7 @@ any save it refuses.
 
 **A rename** only changes the name shown: the parts find their filament and profile by a
 hidden identifier. **A removed filament or profile** is replaced by the first filament that
-fits the printer type, or the filament's first profile: "PETG is no longer in the
+fits the printer type and nozzle, or the filament's first profile: "PETG is no longer in the
 configuration." / "The parts now use PLA · Structural." A removed printer type for download
 that is the plate's target goes by the several printers design's rule.
 

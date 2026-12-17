@@ -55,7 +55,7 @@ line of their own for the printer, which the summary above them names.
 
 **The Settings step** asks, in this order:
 
-1. **Filament**, alphabetically; one that does not fit the printer type is greyed with "Not
+1. **Filament**, alphabetically; one that does not fit the printer and nozzle is greyed with "Not
    for this printer" ([the catalog](2026-12-15-wider-profile-catalog-design.md#on-the-main-screen)).
 2. **Printer**, a menu of the supported printers, each row with its state and "Has a 0.6 mm
    High Flow nozzle.", then under "For download" the printer types for download, each row
@@ -392,7 +392,7 @@ that add or change a printer or fetch its three values; a fetch's line carries w
   of a serial number on the page, and never an IP address there, now hold everywhere but a
   printer's own screen, which shows the three whole values (the owner, Wed 2026-12-16).
 - **From the text before the mockup rounds:** the Layout step's menu of printers, a printer
-  selecting its printer type from its reported nozzle, Nozzle not known greyed, the Printers
+  selecting what it is sliced for from its reported nozzle, Nozzle not known greyed, the Printers
   links, a Printers screen of buttons that act at once, a changed setting checked by the table
   of settings' bounds alone, and several entries of one printer type for download are gone.
 - Known future work gains the retirement of the route kept for pages of before; the guide page
