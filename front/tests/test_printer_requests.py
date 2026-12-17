@@ -3,10 +3,9 @@
 "The printer, from phase 5"; contracts/relay-caller.md, "The calls for a page's requests"),
 against the stand-in relay, whose answers are the page's example files.
 
-The stand-in here is a relay of before several printers (`relay_fake.package_of_before()`),
-with which the front server serves the pairing routes as built; with a relay of several
-printers they are retired (test_printer_routes_before.py) and the routes of several printers
-are offered (test_printer_routes.py)."""
+The pairing routes of one printer are retired (test_printer_routes_before.py) and the routes
+of several printers offered (test_printer_routes.py); these are the requests kept from
+before them."""
 
 import json
 import re
@@ -23,16 +22,13 @@ from test_rules import BUILT, contract_requests, offered
 
 @pytest.fixture
 def app(tmp_path, clock, log, standin, bucket):
-    app = printer_app(tmp_path, clock, log, standin, bucket,
-                      relay_package=relay_fake.package_of_before())
+    app = printer_app(tmp_path, clock, log, standin, bucket)
     yield app
     shut(app, standin)
 
 #: Each page's request: its method, path (with a delivery job's id), body, and its call.
 REQUESTS = {
     "printer": ("GET", "/api/printer", None),
-    "pair": ("POST", "/api/printer/pairing", {"code": "b6mq dn77"}),
-    "unpair": ("DELETE", "/api/printer/pairing", None),
     "delivery": ("GET", "/api/printer/deliveries/j5b20e7c4", None),
     "cancel": ("POST", "/api/printer/deliveries/j5b20e7c4/cancel", None),
     "stop_following": ("POST", "/api/printer/deliveries/j5b20e7c4/stop-following", None),
@@ -40,7 +36,7 @@ REQUESTS = {
     "stop_print": ("POST", "/api/printer/print-stop", {"print": "j5b20e7c4"}),
 }
 #: What each call is given beside the asker.
-ARGUMENTS = {"printer": {"plate": None}, "pair": {"code": "b6mq dn77"},
+ARGUMENTS = {"printer": {"plate": None},
              "delivery": {"delivery_id": "j5b20e7c4"},
              "cancel": {"delivery_id": "j5b20e7c4"},
              "stop_following": {"delivery_id": "j5b20e7c4"},
@@ -70,7 +66,8 @@ def test_with_a_relay_every_phase_2_and_phase_5_request_of_the_contract_is_offer
     assert ("POST", "/api/printer/connection-change") in phase_5
     assert phase_5 - {(m, p) for m, p in phase_5 if p.startswith("/api/printer")} == {
         ("GET", "/connector.py"), ("GET", "/connector/<wheel>")}
-    assert offered(app) == BUILT | phase_5
+    # Beside the routes of several printers (test_printer_routes.py holds the whole list).
+    assert BUILT | phase_5 <= offered(app)
 
 
 def test_without_a_relay_no_printer_request_is_offered(tmp_path, clock):
@@ -94,14 +91,6 @@ def test_each_request_answers_the_relays_answer_unchanged(client, relay, call, f
     assert answer.headers.get("Retry-After") == headers.get("Retry-After")
     [arguments] = calls(relay, call)
     assert arguments == {"asker": ASKER, **ARGUMENTS.get(call, {})}
-
-
-def test_the_pairing_code_reaches_the_relay_as_the_page_typed_it_and_no_line_holds_it(
-        client, relay, log):
-    relay.answer("pair", "printer-pairing-code-unknown.json")
-    ask(client, "pair", data=json.dumps({"code": "  b6mq-DN77 ", "other": 1}))
-    assert calls(relay, "pair")[0]["code"] == "  b6mq-DN77 "
-    assert "DN77" not in json.dumps(log.lines)
 
 
 def test_an_error_report_of_the_relay_writes_the_error_line_with_its_code_and_status(
@@ -153,8 +142,7 @@ def test_without_a_cookie_no_request_reaches_the_relay(app, relay, call):
     assert relay.calls == []
 
 
-@pytest.mark.parametrize("path, field", [("/api/printer/pairing", "code"),
-                                         ("/api/printer/deliveries", "slice"),
+@pytest.mark.parametrize("path, field", [("/api/printer/deliveries", "slice"),
                                          ("/api/printer/print-stop", "print")])
 @pytest.mark.parametrize("body", [b"", b"not json", b"[1]", b'"a string"', b"{}",
                                   b'{"code": 7, "slice": 7, "print": 7}',
@@ -280,10 +268,3 @@ def test_the_last_ending_passes_through(client, relay):
     relay.answer_with("printer", relay_fake.Answer(200, body, {}))
     answer = ask(client, "printer")
     assert (answer.status_code, answer.get_json()) == (200, body)
-
-
-def test_a_pairing_without_a_code_is_the_examples_bad_request(client, relay):
-    answer = ask(client, "pair", data=json.dumps({"kode": "b6mq dn77"}))
-    assert (answer.status_code, answer.get_json()) == \
-        (400, example("printer-pairing-bad-request.json"))
-    assert relay.calls == []

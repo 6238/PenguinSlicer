@@ -27,8 +27,8 @@ def example(name):
 
 
 def printer_app(tmp_path, clock, log, standin, bucket, relay_package=relay_fake, **extra):
-    """The front server's application with the stand-in relay (by default one of several
-    printers; `relay_fake.package_of_before()` for one of before), on `bucket`."""
+    """The front server's application with the stand-in relay (or the package given), on
+    `bucket`."""
     return create_app(Settings.from_environ(environ(tmp_path, PENGUIN_SLICE_URL=standin.url,
                                                     **extra)),
                       clock=clock, log=log, state_bucket=bucket, version=VERSION,

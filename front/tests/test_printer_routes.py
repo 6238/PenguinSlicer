@@ -101,20 +101,6 @@ def _contract_paths():
             if path not in ("/printer/deliveries", "/printer", "/printer/pairing")}
 
 
-def test_with_a_relay_of_before_no_route_of_several_printers_is_offered(
-        tmp_path, clock, log, standin, bucket):
-    from front_helpers import shut
-    from printer_helpers import printer_app
-    from test_rules import offered
-
-    app = printer_app(tmp_path, clock, log, standin, bucket,
-                      relay_package=relay_fake.package_of_before())
-    try:
-        assert offered(app) & SEVERAL == set()
-    finally:
-        shut(app, standin)
-
-
 @pytest.mark.parametrize("call", sorted(ROUTES))
 def test_each_route_reaches_its_call_with_the_asker_and_what_the_page_sent(client, relay,
                                                                           call):

@@ -672,27 +672,3 @@ class Relay:
         status, answer_headers, answer_body = answer
         start_response(status, list(answer_headers))
         return [answer_body]
-
-
-# A relay of before several printers.
-
-class RelayOfBefore(Relay):
-    """The stand-in as a relay without the calls of several printers (printer delivery's real
-    relay until its unit of several printers is merged), with which the front server serves
-    the pairing routes of before (`printer.several_printers`)."""
-
-
-for _call in STAGE_2_REQUESTS:
-    setattr(RelayOfBefore, _call, None)
-
-
-def package_of_before():
-    """A relay package like this module, whose `Relay` is `RelayOfBefore`."""
-    import sys
-    import types
-
-    package = types.ModuleType("relay_fake_of_before")
-    package.__dict__.update((name, value) for name, value in vars(sys.modules[__name__]).items()
-                            if not name.startswith("__"))
-    package.Relay = RelayOfBefore
-    return package
