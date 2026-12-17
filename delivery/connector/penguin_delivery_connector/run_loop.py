@@ -1629,10 +1629,15 @@ class PrinterRun:
     of this printer (None keeps none)."""
 
     #: What a printer's run reads of the connector's.
-    SHARED = frozenset({'clock', 'sleep', 'stopping', 'rand', 'relay', 'retry_seconds',
+    SHARED = frozenset({'clock', 'sleep', 'stopping', 'rand', 'retry_seconds',
                         'tick_seconds', 'start_poll_seconds', 'instance', 'download_dir',
                         'acked_job_ids', 'pending_acks', 'commands', 'telemetry',
                         '_jittered', '_relay_can', '_remember_acked'})
+
+    @property
+    def relay(self):
+        """The connector's relay client (its token may change while this run lives)."""
+        return self.loop.relay
 
     def __init__(self, loop, entry, link, *, looking=None, executor=None,
                  start_record_path=None):
