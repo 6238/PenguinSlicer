@@ -126,6 +126,8 @@ def sliced_to_send(w, paths):
 
 def press_send(w):
     """Press Send on the Send step (the button names the printer) and wait for the print card."""
+    w.until("const b = document.querySelector('#btn-do'); return b && !b.disabled;",
+            what=f"Send on: {w.run('const m = wizard.sending.model(); return JSON.stringify({button: m.button, view: m.view && m.view.kind, choice: m.printerChoice && {chosen: m.printerChoice.chosen, lines: m.printerChoice.lines, sendOff: m.printerChoice.sendOff}});')}")
     w.page.click("#btn-do")
     w.until("return wizard.printing.model().card !== null;", what="the print card")
     return w.run("return wizard.printing.model().card.id;")
