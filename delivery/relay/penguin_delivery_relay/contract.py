@@ -181,6 +181,10 @@ class RelaySettings:
     #: neither; the relay's suite sets them near zero.
     connection_change_hold_s: float = 600.0
     connection_change_kept_s: float = 3600.0
+    #: The longest a page's request for a printer's three values waits for its connector's
+    #: answer (printer_values.py), then `504 delivery.values_no_answer`. The front server
+    #: does not set it; the relay's suite moves the fake clock past it.
+    values_wait_s: float = 15.0
     #: Connector telemetry's limits (README-details.md, "Connector telemetry"). A paired connector:
     #: requests a minute (`429` past them), reports kept a minute (the rest sent later) and
     #: reports kept a day (the rest dropped, with one line).
