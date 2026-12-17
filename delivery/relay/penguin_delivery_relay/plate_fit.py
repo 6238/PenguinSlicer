@@ -5,7 +5,9 @@ the nozzle, the filament sources and the verdict on a plate").
 
 A send is refused when the printer reports a diameter and the plate needs another, or reports
 a flow and the plate needs another; whatever either side lacks is not checked. The two
-diameters are compared after each is rounded to 0.01 mm.
+diameters are compared after each is rounded to 0.01 mm. A plate for a 0.2 mm nozzle is
+checked by its diameter only: Orca slices a 0.2 mm nozzle as standard whatever the printer
+reports.
 
 The filament source (PR-14): which sources can be chosen, the one preselected, the warnings,
 and the refusals of a send naming one, all from the relay's reading of the printer's report
@@ -23,6 +25,8 @@ from . import errors
 from .contract import PlateNeeds
 from .printer_reading import DIAMETER_PLACES, UNIT_KINDS, Nozzle
 
+#: A plate for a nozzle of this diameter (after rounding) is checked by its diameter only.
+STANDARD_ONLY_MM = 0.2
 #: The flow as a sentence says it.
 FLOW_WORDS = {'standard': 'standard', 'high_flow': 'high-flow'}
 #: Why a source cannot be chosen.
@@ -81,6 +85,10 @@ def nozzle_refusal(needs: Optional[PlateNeeds], nozzle: Optional[Nozzle]) -> Opt
         return None
     needed_mm, needed_flow = _rounded(needs.nozzle_diameter_mm), _flow(needs.nozzle_flow)
     has_mm, has_flow = _rounded(nozzle.diameter_mm), _flow(nozzle.flow)
+    if needed_mm == STANDARD_ONLY_MM:
+        # A 0.2 mm nozzle is standard in Orca whatever the printer reports, so its flow is
+        # not compared (the wider catalog's details, "Printer delivery at Send").
+        needed_flow = has_flow = None
     if not ((needed_mm is not None and has_mm is not None and needed_mm != has_mm)
             or (needed_flow is not None and has_flow is not None
                 and needed_flow != has_flow)):
