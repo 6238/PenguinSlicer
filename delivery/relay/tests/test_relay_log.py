@@ -25,7 +25,7 @@ CALLERS = {'time', 'component', 'event'}
 def whole(bench):
     """A whole delivery with a refusal, a cancel and a failure in it."""
     bench.paired()
-    bench.relay.pair(SAM, 'ZZZZZZZZ')
+    bench.relay.pair_connector(SAM, 'ZZZZZZZZ', 'Shop')
     first = bench.send()
     bench.relay.cancel(ALEX, first)
     job = bench.printing()
@@ -93,7 +93,7 @@ def test_a_sends_lines_carry_the_user_key_and_the_group(bench):
 def test_every_error_a_user_is_shown_is_logged_with_its_code_the_user_and_the_group(bench):
     whole(bench)
     for _ in range(11):
-        bench.relay.pair(SAM, 'ZZZZZZZZ')
+        bench.relay.pair_connector(SAM, 'ZZZZZZZZ', 'Shop')
     refused = [fields for _c, _e, fields in bench.log
                if isinstance(fields.get('code'), str) and fields.get('status', 0) >= 400
                and 'user_key' in fields]
@@ -207,8 +207,8 @@ def test_every_relay_line_with_a_delivery_code_carries_its_kind(bench):
     refusal word, which is no code of the error report's."""
     whole(bench)
     for _ in range(11):
-        bench.relay.pair(SAM, 'ZZZZZZZZ')
-    big = b'{"x": "' + b'y' * 70_000 + b'"}'
+        bench.relay.pair_connector(SAM, 'ZZZZZZZZ', 'Shop')
+    big = b'{"x": "' + b'y' * 600_000 + b'"}'
     assert bench.client.post('/printer/connector/sync', data=big,
                              content_type='application/json').status_code == 413
     assert bench.client.post('/printer/connector/sync', json={}).status_code == 401
@@ -340,7 +340,7 @@ def test_a_record_that_cannot_be_read_writes_its_exceptions_fields(bench):
 
 def test_a_removal_the_store_refuses_writes_its_exceptions_fields(bench):
     assert bench.offer().status_code == 404
-    assert bench.relay.pair(ALEX, 'b6mq dn77').status == 201
+    assert bench.relay.pair_connector(ALEX, 'b6mq dn77', 'Shop').status == 201
     bench.clock.advance(bench.relay.settings.token_collection_s + 1)
     bench.store.fail_writes = True
     bench.relay.tick()
@@ -380,7 +380,8 @@ def test_each_step_is_a_line_with_the_user(bench):
     """Each step of a print stop (asked, given, sent, lapsed, not stopped, dropped) is one
     line with the user who asked, the group, the connector, the print stop and the delivery
     job (the design of Thu 2026-12-03, "Stopping a print")."""
-    bench.agent = dict(bench.agent, **{'X-PenguinSlicer-Abilities': 'print_stop,printer_messages'})
+    bench.agent = dict(bench.agent, **{'X-PenguinSlicer-Abilities':
+                                       'print_stop,printer_messages,several_printers'})
     bench.paired()
 
     def going(job, sent=()):

@@ -69,8 +69,9 @@ def printer_snapshot(entry, body):
     object `printer` made again from the flattened `model`, `found_by` and `found_age_s` (no
     name, serial or address: none travels), and the connector's `boot` and `os`."""
     snapshot = {key: value for key, value in entry.items() if key not in _ENTRY_SKIPPED}
-    snapshot['printer'] = {'model': entry.get('model'), 'found_by': entry.get('found_by'),
-                           'found_age_s': entry.get('found_age_s')}
+    if any(key in entry for key in _ENTRY_SKIPPED[1:]):
+        snapshot['printer'] = {'model': entry.get('model'), 'found_by': entry.get('found_by'),
+                               'found_age_s': entry.get('found_age_s')}
     for key in ('boot', 'os'):
         if key in body:
             snapshot[key] = body[key]
