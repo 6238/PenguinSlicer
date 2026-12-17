@@ -470,3 +470,24 @@ the configuration area looks different from the wizard at a glance; a nozzle is 
 its own, listed for a printer as the nozzles kept for it, each with an optional name, with
 the fitted one as the printer reports it, and the nozzle a print is made for is chosen with
 the profile, not fixed by the printer.)
+
+## 9. On the second mockup (owner, from Wed 2026-12-16 evening; collected, not yet applied)
+
+Collected until the owner says the feedback is finished, then applied to the mockup all at
+once.
+
+- **Uploaded files: do not change how the preferences for uploaded files are handled.** It
+  can be the same as what was there before. (Agent's reading: the section "Uploaded files"
+  goes back to what the built page and the first mockup did, and is not a section newly
+  designed in this round.)
+- **The row of pills for the sections takes too much space, and must never be two rows.**
+  A dropdown, or another idiom that shows only the current section and lets the user switch,
+  is likely to work better than one pill a section.
+- **The line that says where the user is: good in theory, but redundant and too large for
+  the space.** "Configuration" appears three times in a very small area (the heading, the
+  line, the button "Close configuration"). The owner likes breadcrumbs for context and is
+  not sure there is room. The line is also inconsistent between screens: on Printers it
+  ends with the section; on a profile it wraps to a second line and ends "Pulley of PETG".
+  (Agent's reading: one compact header that says "Configuration" once, with the section
+  switcher doing the work of the first breadcrumb step, and an opened item named the same
+  way on every screen.)
