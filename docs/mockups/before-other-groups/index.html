@@ -247,24 +247,25 @@
       <div class="adv-foot"><button type="button" class="btn primary" id="adv-done">Back to Settings</button></div>
     </div>
 
-    <!-- ===== the configuration area: fills the whole panel, as advanced settings does. A band of
-         its own with the one way out, the line that says where the user is, the sections always
-         in view (a row below 480 px, a list down the left from 480 px), and the section's or
-         item's content. ===== -->
+    <!-- ===== the configuration area: fills the whole panel, as advanced settings does. One dark
+         band says where the user is, with Close at its right end; below 480 px its second row holds
+         the section's menu, or the way back and the item's title. From 480 px the sections stand
+         down the left, and an item's way back and title head the right column. ===== -->
     <div id="config" class="advanced config-area" hidden>
       <div class="brand-row adv-brand"><div class="brand">PenguinSlicer</div></div>
-      <div class="cfg-band">
-        <div class="cfg-band-top">
-          <span class="cfg-band-title">Configuration</span>
-          <button type="button" class="btn small cfg-close" id="cfg-close">Close configuration</button>
-        </div>
-        <p class="cfg-where" id="cfg-where"></p>
+      <div class="cfg-band" id="cfg-band">
+        <div class="cfg-cap">Configuration · 6238 (Popcorn Penguins)</div>
+        <div class="cfg-line" id="cfg-line"></div>
+        <button type="button" class="cfg-close" id="cfg-close">Close</button>
+        <div class="cfg-menu" id="cfg-menu" role="menu" aria-label="Sections of the configuration" hidden></div>
       </div>
       <div class="cfg-main">
         <nav class="cfg-nav" id="cfg-nav" aria-label="Sections of the configuration"></nav>
-        <div class="cfg-body" id="cfg-body"></div>
+        <div class="cfg-right">
+          <div class="cfg-head" id="cfg-head" hidden></div>
+          <div class="cfg-body" id="cfg-body"></div>
+        </div>
       </div>
-      <div class="adv-foot cfg-foot" id="cfg-foot" hidden></div>
     </div>
   </div>
 

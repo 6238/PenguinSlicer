@@ -105,7 +105,7 @@
   };
   function closeOverlays() { $('#config').hidden = true; $('#advanced').hidden = true; PS.placeIcon($('#wiz-header')); $('#notices').innerHTML = ''; }
   function start(name) {
-    closeOverlays(); C = PS.C; C.results = {}; C.additions = []; C.form = null; S.ppOpen = null;
+    closeOverlays(); PS.cfgReset(); S.ppOpen = null;
     PS.startScenario(name); PS.startPanel(); PS.syncBar();
   }
   PS.start = start;
@@ -137,19 +137,27 @@
   function packed() { S.plate.places = PS.PACKED_PLACES.map(function (p) { return p.slice(); }); }
   function step(n) { PS.gotoStep(n); }
   function pop(row) { PS.openPop(); if (row) { var p = byName(row); S.ppOpen = p.id; if (p.ending) S.seenEndings[p.ending.id] = true; PS.renderIcon(); } }
-  function cfg(sec, sub) { PS.openConfig(sec); if (sub) PS.cfgGo(sec, sub); }
-  function form(f) { PS.C.form = f; PS.cfgRender(); }
+  function cfg(sec, sub) { PS.openConfig(sec, sub); }
+  /* change the open form's draft as a user would by typing, then draw the screen again */
+  function draft(fn) { fn(PS.C.form.d); PS.cfgRender(); }
+  function ask(key) { PS.C.confirm = key; PS.cfgRender(); }
   function conn(n) { var c = S.connectors.filter(function (x) { return x.name === n; })[0] || S.connectors[0]; return c.id; }
   function pid(n) { return (byName(n) || PS.supportedPrinters()[0]).id; }
-  /* an item of the configuration: a printer's screen, a printer connector's screen */
+  /* an item of the configuration: a printer's screen, a printer connector's screen, a profile's screen */
   function printerItem(n) { cfg('printers', { type: 'printer', id: pid(n) }); }
   function connItem(n) { cfg('printers', { type: 'connector', id: conn(n) }); }
   function profileOf(fid, pidv) { S.plate.filamentId = fid; S.plate.profileId = pidv; }
   function openPick(sel) { setTimeout(function () { var b = document.querySelector(sel + ' .pick-btn'); if (b) { b.click(); var l = b.parentNode.querySelector('.pick-list'); if (l) l.scrollIntoView({ block: 'nearest' }); } }, 0); }
   function addPrinter(connName, name, serial) {
-    cfg('printers'); form({ type: 'add', conn: conn(connName), name: name, serial: serial, ip: '192.168.1.52', code: '31415926' }); clickText('Add printer');
+    cfg('printers', { type: 'add', conn: conn(connName) });
+    draft(function (d) { d.name = name; d.serial = serial; d.ip = '192.168.1.52'; d.code = '31415926'; });
+    PS.C.form.run();
   }
-  function profile(fid, pidv) { cfg('profiles', { type: 'profile', fid: fid, pid: pidv }); }
+  function profile(fid, pidv) { cfg('f:' + fid, { type: 'profile', pid: pidv }); }
+  function search(d) { cfg('add-filament'); draft(function (x) { for (var k in d) x[k] = d[k]; }); }
+  /* a change to the filament PETG's own values, not saved */
+  function petgChanged() { cfg('f:d-petg'); draft(function (d) { d.name = 'Blue PETG'; }); }
+  function saveNow() { PS.C.form.save(); }
   function setTyped(sel, v) { var i = document.querySelector(sel); if (i) { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); } }
 
   /* each entry: id, label, the scenario it starts, what it does, and the setups it also opens in
@@ -176,7 +184,7 @@
       ['details-offline-row', 'Printer details: a printer whose printer connector is offline, opened', 'offline', function () { pop('Alex\'s X1C'); }]
     ]],
     ['Settings and Layout steps', [
-      ['settings-nozzle', 'Settings: the grey line naming the nozzle the profile is for (PA6-CF, Strong)', 'one', function () { profileOf('g-pa6cf001', 'g-pa6-strong'); step('settings'); }],
+      ['settings-nozzle', 'Settings: the grey line naming the nozzle the profile is for (PA6-CF, Structural)', 'one', function () { profileOf('g-pa6cf001', 'g-pa6-strong'); step('settings'); }],
       ['settings-flow', 'Settings: the grey line of a profile set for one nozzle flow only (Warm)', 'several', function () { target('Alex\'s X1C'); S.plate.profileId = 'g-warm0001'; step('settings'); }],
       ['settings-notfit', 'Settings: a filament that does not fit, greyed in the Filament menu', 'several', function () { target('Alex\'s A1'); step('settings'); openPick('#settings-body'); }],
       ['settings-lost', 'Settings: a profile holding a setting PenguinSlicer no longer has', 'several', function () { S.plate.profileId = 'g-lowfan1'; step('settings'); }],
@@ -210,68 +218,70 @@
       ['send-storage', 'A model that needs a storage card reports none (Shop P1S)', 'several', function () { PS.event('nozzle_known'); profileOf('d-petg', 'g-warm0001'); target('Shop P1S'); sliceNow(); PS.event('storage_card'); step('send'); }],
       ['send-signed', 'The amber warning: may not take commands from PenguinSlicer', 'several', function () { PS.event('nozzle_known'); profileOf('d-petg', 'g-warm0001'); target('Shop P1S'); sliceNow(); PS.event('signed'); step('send'); }],
       ['send-download', 'A printer type for download chosen: Download only', 'several', function () { S.plate.target = 'd:X1 Carbon|0.4|std'; sliceNow(); step('send'); }],
-      ['send-none', 'No printer of this Onshape group can be sent to', 'none', function () { sliceNow(); step('send'); }],
+      ['send-none', 'No printer: "This Onshape group has no printer yet.", Download on', 'none', function () { sliceNow(); step('send'); }],
       ['send-card', 'After Send: the print card naming the printer', 'several', function () { target('Garage H2S'); sliceNow(); step('send'); clickText('Send to Garage H2S', $('#wiz-nav')); }],
       ['send-target-removed', 'The chosen printer removed by another user at the Send step', 'several', function () { target('Garage H2S'); sliceNow(); step('send'); PS.event('remove_target'); }],
       ['send-config-changed', 'The configuration changed after these parts were sliced', 'several', function () { target('Garage H2S'); sliceNow(); step('send'); PS.event('config_changed'); }]
     ]],
     ['The configuration area', [
-      ['area', 'The area opens on Printers: its band, the line of where you are, the sections', 'several', function () { cfg(); }, ALL],
+      ['area', 'The area opens on Printers: the band, the list of sections', 'several', function () { cfg(); }, ALL],
+      ['area-menu', 'Below 480 px: the menu of sections, opened from the section\'s name in the band', 'several', function () { cfg(); setTimeout(function () { var b = document.querySelector('#cfg-line .cfg-menu-btn'); if (b) b.click(); }, 0); }, ALL],
       ['area-empty', 'The area of an Onshape group with nothing changed', 'none', function () { cfg(); }],
       ['area-unusable', 'A saved configuration that cannot be used', 'one', function () { S.unusable = true; cfg(); }, ALL],
       ['printers', 'Printers: the printer connectors and their printers, For download', 'several', function () { cfg('printers'); }, ALL],
       ['printers-empty', 'Printers: no printer connector yet', 'none', function () { cfg('printers'); }],
       ['printers-offline', 'Printers: a printer connector offline', 'offline', function () { cfg('printers'); }],
       ['printers-unsupported', 'Printers: printers PenguinSlicer does not support, a lost printer type', 'unsupported', function () { cfg('printers'); }],
-      ['printer', 'A printer\'s screen: the nozzles kept for it, the one fitted now', 'one', function () { printerItem('Shop H2S'); }, PRN],
-      ['printer-fitted-two', 'A printer\'s screen: the fitted nozzle matches two kept nozzles', 'one', function () { PS.event('fit:0.6:std'); printerItem('Shop H2S'); }],
-      ['printer-fitted-unknown', 'A printer\'s screen: no nozzle reported yet (Shop P1S)', 'several', function () { printerItem('Shop P1S'); }],
-      ['printer-unsupported', 'A printer\'s screen: a printer PenguinSlicer does not support', 'several', function () { printerItem('Shop H2D'); }],
-      ['nozzle-add', 'Adding a nozzle to a printer', 'one', function () { printerItem('Shop H2S'); form({ type: 'addNozzle', id: pid('Shop H2S'), size: '0.4', flow: 'hf', name: '' }); }, PRN],
-      ['nozzle-remove', 'Removing a kept nozzle: the question', 'one', function () { printerItem('Shop H2S'); form({ type: 'removeNozzle', id: pid('Shop H2S'), i: 1 }); }],
-      ['connector', 'A printer connector\'s screen', 'several', function () { connItem('Shop'); }, PRN],
-      ['pair', 'Pairing a printer connector: the form', 'several', function () { cfg('printers'); form({ type: 'pair', code: '', name: '' }); }, ALL],
-      ['pair-wrong', 'Pairing: a wrong code', 'several', function () { S.nextPair = 'wrong'; PS.syncBar(); cfg('printers'); form({ type: 'pair', code: 'K7M2Q9', name: 'Library' }); clickText('Pair'); }, ALL],
-      ['pair-done', 'Pairing: paired', 'several', function () { cfg('printers'); form({ type: 'pair', code: 'K7M2Q9', name: 'Library' }); clickText('Pair'); }, ALL],
-      ['add', 'Adding a printer: the form', 'several', function () { cfg('printers'); form({ type: 'add', conn: conn('Shop'), name: '', serial: '', ip: '', code: '' }); }, PRN],
-      ['add-checking', 'Adding a printer: the check running, then added (H2S)', 'several', function () { addPrinter('Shop', 'Shop H2S 2', '0938AC5H4J8P'); }],
+      ['printer', 'A printer: its form, the nozzles kept for it, the one fitted now', 'one', function () { printerItem('Shop H2S'); }, PRN],
+      ['printer-fitted-two', 'A printer: the fitted nozzle matches two kept nozzles', 'one', function () { PS.event('fit:0.6:std'); printerItem('Shop H2S'); }],
+      ['printer-fitted-unknown', 'A printer: no nozzle reported yet (Shop P1S)', 'several', function () { printerItem('Shop P1S'); }],
+      ['printer-unsupported', 'A printer PenguinSlicer does not support', 'several', function () { printerItem('Shop H2D'); }],
+      ['nozzle-add', 'Adding a nozzle: a new row of the list, Changes not saved', 'one', function () { printerItem('Shop H2S'); draft(function (d) { d.kept.push({ size: '0.4', flow: 'std', name: 'Fine detail' }); }); }, PRN],
+      ['nozzle-remove', 'Removing a kept nozzle: the row gone, Changes not saved', 'one', function () { printerItem('Shop H2S'); draft(function (d) { d.kept.splice(2, 1); }); }],
+      ['rename', 'A printer\'s name taken', 'several', function () { printerItem('Garage H2S'); draft(function (d) { d.name = 'Shop H2S'; }); }],
+      ['change-code', 'Changing the access code in its field', 'one', function () { printerItem('Shop H2S'); draft(function (d) { d.code = '4188027'; }); }, PRN],
+      ['change-code-saved', 'After Save: the printer connector trying the new access code, then the result', 'one', function () { printerItem('Shop H2S'); draft(function (d) { d.code = '4188027'; }); saveNow(); }, PRN],
+      ['change-ip', 'Changing the IP address in its field', 'one', function () { printerItem('Shop H2S'); draft(function (d) { d.ip = ''; }); }, PRN],
+      ['remove-printer', 'Removing a printer: the question in place of the foot', 'several', function () { printerItem('Garage H2S'); ask('removePrinter'); }, PRN],
+      ['remove-printing', 'Removing a printer that is printing: the question', 'several', function () { printerItem('Shop H2S'); ask('removePrinter'); }],
+      ['removed-printer', 'Removed: the message, the printer gone, back on Printers', 'several', function () { printerItem('Garage H2S'); ask('removePrinter'); clickText('Remove', $('.cfg-confirm')); }, PRN],
+      ['connector', 'A printer connector: its form', 'several', function () { connItem('Shop'); }, PRN],
+      ['remove-conn', 'Removing a printer connector (online): the question', 'several', function () { connItem('Alex\'s house'); ask('removeConn'); }, PRN],
+      ['remove-conn-offline', 'Removing a printer connector that is offline: the question', 'offline', function () { connItem('Alex\'s house'); ask('removeConn'); }],
+      ['removed-conn', 'Removed a printer connector: the message', 'offline', function () { connItem('Alex\'s house'); ask('removeConn'); clickText('Remove', $('.cfg-confirm')); }],
+      ['pair', 'The task Add a printer connector', 'several', function () { cfg('printers', { type: 'pair' }); }, ALL],
+      ['pair-wrong', 'Add a printer connector: a wrong code', 'several', function () { S.nextPair = 'wrong'; PS.syncBar(); cfg('printers', { type: 'pair' }); draft(function (d) { d.code = 'K7M2Q9'; d.name = 'Library'; }); PS.C.form.run(); }, ALL],
+      ['pair-done', 'Add a printer connector: paired, back on Printers', 'several', function () { cfg('printers', { type: 'pair' }); draft(function (d) { d.code = 'K7M2Q9'; d.name = 'Library'; }); PS.C.form.run(); }, ALL],
+      ['add', 'The task Add a printer', 'several', function () { cfg('printers', { type: 'add', conn: conn('Shop') }); }, PRN],
+      ['add-checking', 'Add a printer: the check running, then added (H2S)', 'several', function () { addPrinter('Shop', 'Shop H2S 2', '0938AC5H4J8P'); }],
       ['add-believed', 'Added: a believed model, with the first-prints line', 'several', function () { S.addModel = 'P1S'; PS.syncBar(); addPrinter('Shop', 'Garage P1S', '01P00A3B9K22'); }],
       ['add-two', 'Added: a printer with two nozzles (not supported)', 'several', function () { S.addModel = 'H2D'; PS.syncBar(); addPrinter('Shop', 'Garage H2D', '0948BB1C2D3E'); }],
       ['add-unknown', 'Added: a printer that has not told its model', 'several', function () { S.addModel = 'not_known'; PS.syncBar(); addPrinter('Shop', 'Garage printer', 'ZZ9000ABCD12'); }],
-      ['add-rejected', 'Adding: the access code rejected', 'several', function () { S.nextAdd = 'rejected'; PS.syncBar(); addPrinter('Shop', 'Garage X1C', '00M09A1B2C3D'); }],
-      ['add-offline', 'Adding: the printer connector offline', 'offline', function () { addPrinter('Alex\'s house', 'Alex\'s P1S', '01P00A3B9K22'); }],
-      ['add-timeout', 'Adding: not finished in 10 minutes', 'several', function () { S.nextAdd = 'timeout'; PS.syncBar(); addPrinter('Shop', 'Garage X1C', '00M09A1B2C3D'); }],
+      ['add-rejected', 'Add a printer: the access code rejected', 'several', function () { S.nextAdd = 'rejected'; PS.syncBar(); addPrinter('Shop', 'Garage X1C', '00M09A1B2C3D'); }],
+      ['add-offline', 'Add a printer: the printer connector offline', 'offline', function () { addPrinter('Alex\'s house', 'Alex\'s P1S', '01P00A3B9K22'); }],
+      ['add-timeout', 'Add a printer: not finished in 10 minutes', 'several', function () { S.nextAdd = 'timeout'; PS.syncBar(); addPrinter('Shop', 'Garage X1C', '00M09A1B2C3D'); }],
       ['dup', 'The warning that one printer may be on two printer connectors', 'several', function () { S.addModel = 'H2S'; PS.syncBar(); addPrinter('Alex\'s house', 'Big H2S', '0938AC5H3K9D'); }],
-      ['rename', 'Renaming a printer, the name taken', 'several', function () { printerItem('Garage H2S'); form({ type: 'renamePrinter', id: pid('Garage H2S'), value: 'Shop H2S' }); }],
-      ['change-code', 'Changing the access code', 'several', function () { printerItem('Garage H2S'); form({ type: 'code', id: pid('Garage H2S'), value: '' }); }, PRN],
-      ['change-ip', 'Changing the IP address', 'several', function () { printerItem('Garage H2S'); form({ type: 'ip', id: pid('Garage H2S'), value: '' }); }, PRN],
-      ['remove-printer', 'Removing a printer: the question', 'several', function () { printerItem('Garage H2S'); form({ type: 'removePrinter', id: pid('Garage H2S') }); }, PRN],
-      ['remove-printing', 'Removing a printer that is printing: the question', 'several', function () { printerItem('Shop H2S'); form({ type: 'removePrinter', id: pid('Shop H2S') }); }],
-      ['removed-printer', 'Removed: the message, the printer gone, back on Printers', 'several', function () { printerItem('Garage H2S'); form({ type: 'removePrinter', id: pid('Garage H2S') }); clickText('Remove', $('.cfg-confirm')); }, PRN],
-      ['remove-conn', 'Removing a printer connector (online): the question', 'several', function () { connItem('Alex\'s house'); form({ type: 'removeConn', id: conn('Alex\'s house') }); }, PRN],
-      ['remove-conn-offline', 'Removing a printer connector that is offline: the question', 'offline', function () { connItem('Alex\'s house'); form({ type: 'removeConn', id: conn('Alex\'s house') }); }],
-      ['removed-conn', 'Removed a printer connector: the message', 'offline', function () { connItem('Alex\'s house'); form({ type: 'removeConn', id: conn('Alex\'s house') }); clickText('Remove', $('.cfg-confirm')); }],
-      ['download-add', 'Adding a printer type for download', 'several', function () { cfg('printers'); form({ type: 'addDl', model: 'A1 mini', nozzle: '0.4', flow: 'std' }); }],
-      ['download-remove', 'Removing a printer type for download: the question', 'several', function () { cfg('printers'); form({ type: 'removeDl', key: 'X1 Carbon|0.4|std' }); }],
-      ['filaments', 'Filaments: the list', 'several', function () { cfg('filaments'); }, ALL],
-      ['filament', 'A filament\'s screen', 'several', function () { cfg('filaments', { type: 'filament', id: 'd-petg' }); }, ALL],
-      ['filament-leave', 'Leaving an item with an unsaved change by "‹ Filaments": the question', 'several', function () { cfg('filaments', { type: 'filament', id: 'd-petg' }); setTyped('#cfg-body input[type=text]', 'Blue PETG'); clickText('‹ Filaments'); }, ALL],
-      ['filament-leave-section', 'Leaving it by another section (History): the same question', 'several', function () { cfg('filaments', { type: 'filament', id: 'd-petg' }); setTyped('#cfg-body input[type=text]', 'Blue PETG'); clickText('History', $('#cfg-nav')); }, ALL],
-      ['filament-leave-close', 'Leaving it by Close configuration: the same question', 'several', function () { cfg('filaments', { type: 'filament', id: 'd-petg' }); setTyped('#cfg-body input[type=text]', 'Blue PETG'); clickText('Close configuration', $('#config')); }, ALL],
-      ['filament-remove', 'Removing a filament: the question', 'several', function () { cfg('filaments', { type: 'filament', id: 'g-blackppa' }); clickText('Remove this filament'); }],
-      ['search', 'Add a filament: the search', 'several', function () { cfg('filaments', { type: 'add', ticked: {}, q: '', brand: '', material: '', printer: 'yours' }); }, ALL],
-      ['search-typed', 'Add a filament: "petg bambu" typed, one ticked', 'several', function () { cfg('filaments', { type: 'add', ticked: { 'Bambu PETG HF': true }, q: 'petg bambu', brand: '', material: '', printer: 'yours' }); }, ALL],
-      ['search-all', 'Add a filament: All printers', 'several', function () { cfg('filaments', { type: 'add', ticked: {}, q: '', brand: '', material: 'PA-CF', printer: 'all' }); }, ALL],
-      ['search-empty', 'Add a filament: nothing matches', 'several', function () { cfg('filaments', { type: 'add', ticked: {}, q: 'nylon glow', brand: '', material: '', printer: 'yours' }); }, ALL],
-      ['profiles', 'Profiles: the list, each profile with its nozzle', 'several', function () { cfg('profiles'); }, ALL],
-      ['profile', 'A profile\'s screen: its nozzle, print settings for each printer type', 'several', function () { profile('d-petg', 'd-petg-structural'); }, ALL],
-      ['profile-nozzle', 'A profile for a kept nozzle (PA6-CF, Strong: PA6-CF only)', 'one', function () { profile('g-pa6cf001', 'g-pa6-strong'); }],
+      ['download-add', 'The task Add a printer type for download', 'several', function () { cfg('printers', { type: 'addDl' }); draft(function (d) { d.model = 'A1 mini'; }); }],
+      ['download-remove', 'Removing a printer type for download: the question in its row', 'several', function () { cfg('printers'); ask('dl:X1 Carbon|0.4|std'); }],
+      ['filament', 'A filament: its profiles, then This filament', 'several', function () { cfg('f:d-petg'); }, ALL],
+      ['filament-remove', 'Removing a filament: the question in place of the foot', 'several', function () { cfg('f:g-blackppa'); ask('removeFilament'); }],
+      ['leave-back', 'Leaving a profile with changes not saved by its back button: the question', 'several', function () { profile('d-petg', 'd-petg-structural'); draft(function (d) { d.name = 'Structural 2'; }); clickText('‹ PETG', $('#config')); }, ALL],
+      ['leave-section', 'Leaving PETG with changes not saved for another section: the same question', 'several', function () { petgChanged(); PS.cfgGuarded(function () { PS.cfgGo('history'); }); }, ALL],
+      ['leave-close', 'Leaving PETG with changes not saved by Close: the same question', 'several', function () { petgChanged(); clickText('Close', $('#config')); }, ALL],
+      ['search', 'Add a filament: the search', 'several', function () { search({}); }, ALL],
+      ['search-typed', 'Add a filament: "petg bambu" typed, one ticked', 'several', function () { search({ ticked: { 'Bambu PETG HF': true }, q: 'petg bambu' }); }, ALL],
+      ['search-all', 'Add a filament: All printers', 'several', function () { search({ material: 'PA-CF', printer: 'all' }); }, ALL],
+      ['search-empty', 'Add a filament: nothing matches', 'several', function () { search({ q: 'nylon glow' }); }, ALL],
+      ['profile', 'A profile: its form, its nozzle, print settings for each printer type', 'several', function () { profile('d-petg', 'd-petg-structural'); }, ALL],
+      ['profile-same-name', 'Structural of PA6-CF: the other profile named Structural', 'several', function () { profile('g-pa6cf001', 'g-pa6-strong'); }, PRN],
+      ['profile-nozzle', 'A profile for a kept nozzle (Structural of PA6-CF, the nozzle named PA6-CF only)', 'one', function () { profile('g-pa6cf001', 'g-pa6-strong'); }],
       ['profile-flow', 'A profile\'s filament setting, one field for each nozzle flow (Warm)', 'several', function () { profile('d-petg', 'g-warm0001'); }],
-      ['profile-ceiling', 'The temperature ceiling\'s refusal and the range note', 'several', function () { profile('d-petg', 'g-warm0001'); var i = document.querySelectorAll('.cfg-flow-field input'); if (i[0]) { i[0].value = '2400'; i[0].dispatchEvent(new Event('input')); } if (i[1]) { i[1].value = '280'; i[1].dispatchEvent(new Event('input')); } }],
+      ['profile-ceiling', 'The temperature ceiling\'s refusal and the range note', 'several', function () { profile('d-petg', 'g-warm0001'); draft(function (d) { d.fv.nozzle_temperature.std = '2400'; d.fv.nozzle_temperature.hf = '280'; }); }],
       ['profile-lost', 'A saved setting PenguinSlicer no longer has, Drop this setting', 'several', function () { profile('d-petg', 'g-lowfan1'); }],
       ['profile-gflex', 'G-Flex PETG\'s Standard, a profile of the same shape', 'several', function () { profile('d-gflex', 'd-gflex-standard'); }],
-      ['profile-remove', 'Removing a profile: the question', 'several', function () { profile('d-petg', 'g-lowfan1'); clickText('Remove this profile'); }],
-      ['files', 'Uploaded files', 'several', function () { cfg('files'); }, ALL],
+      ['profile-remove', 'Removing a profile: the question in place of the foot', 'several', function () { profile('d-petg', 'g-lowfan1'); ask('removeProfile'); }],
+      ['add-profile', 'The task Add a profile, from a filament', 'several', function () { cfg('f:d-petg', { type: 'addProfile' }); }, ALL],
+      ['files', 'Uploaded files, as the first mockup had it', 'several', function () { cfg('files'); }, ALL],
       ['history', 'History: printers, PenguinSlicer\'s entry, saves with Put back', 'several', function () { cfg('history'); }, PRN],
       ['history-putback', 'Put back: the question', 'several', function () { cfg('history'); clickText('Put back'); }],
       ['history-putback-done', 'Put back: done', 'several', function () { cfg('history'); clickText('Put back'); clickText('Put back'); }],
@@ -287,11 +297,11 @@
       ['adv-fail', 'The Filament tab when its values cannot be read', 'several', function () { S.filamentFail = true; step('settings'); PS.openAdvanced('filament'); }]
     ]],
     ['Saving', [
-      ['conflict-other', 'Another user saved first (another item): Save again, Leave without saving', 'conflict', function () { S.nextSave = 'conflict_other'; PS.syncBar(); cfg('filaments', { type: 'filament', id: 'd-petg' }); setTyped('#cfg-body input[type=text]', 'Blue PETG'); clickText('Save'); }, ALL],
-      ['conflict-same', 'Another user changed the same item', 'one', function () { S.nextSave = 'conflict_same'; PS.syncBar(); cfg('filaments', { type: 'filament', id: 'd-petg' }); setTyped('#cfg-body input[type=text]', 'Blue PETG'); clickText('Save'); }, ALL],
-      ['conflict-removed', 'Another user removed the item', 'several', function () { S.nextSave = 'conflict_removed'; PS.syncBar(); cfg('filaments', { type: 'filament', id: 'g-blackppa' }); setTyped('#cfg-body input[type=text]', 'Black PPA-CF'); clickText('Save'); }],
-      ['save-refused', 'A save refused by the slice service\'s check', 'several', function () { S.nextSave = 'refused'; PS.syncBar(); profile('d-petg', 'd-petg-structural'); var s = document.querySelector('.cfg-proc-row select'); if (s) { s.value = s.options[2].value; s.dispatchEvent(new Event('change')); } setTimeout(function () { var b = document.querySelector('.cfg-proc-row .btn.primary'); if (b) b.click(); }, 0); }],
-      ['save-unreachable', 'The slice service not reachable during a save', 'several', function () { S.nextSave = 'unreachable'; PS.syncBar(); profile('d-petg', 'd-petg-structural'); var s = document.querySelector('.cfg-proc-row select'); if (s) { s.value = s.options[2].value; s.dispatchEvent(new Event('change')); } setTimeout(function () { var b = document.querySelector('.cfg-proc-row .btn.primary'); if (b) b.click(); }, 0); }],
+      ['conflict-other', 'Another user saved first (another item): Save again, Leave without saving', 'conflict', function () { S.nextSave = 'conflict_other'; PS.syncBar(); petgChanged(); saveNow(); }, ALL],
+      ['conflict-same', 'Another user changed the same item', 'one', function () { S.nextSave = 'conflict_same'; PS.syncBar(); petgChanged(); saveNow(); }, ALL],
+      ['conflict-removed', 'Another user removed the item', 'several', function () { S.nextSave = 'conflict_removed'; PS.syncBar(); cfg('f:g-blackppa'); draft(function (d) { d.name = 'Black PPA-CF'; }); saveNow(); }],
+      ['save-refused', 'A save refused by the slice service\'s check', 'several', function () { S.nextSave = 'refused'; PS.syncBar(); profile('d-petg', 'd-petg-structural'); draft(function (d) { var k = Object.keys(d.procs)[0]; d.procs[k] = '0.30mm Standard'; }); saveNow(); }],
+      ['save-unreachable', 'The slice service not reachable during a save', 'several', function () { S.nextSave = 'unreachable'; PS.syncBar(); profile('d-petg', 'd-petg-structural'); draft(function (d) { var k = Object.keys(d.procs)[0]; d.procs[k] = '0.30mm Standard'; }); saveNow(); }],
       ['save-as-conflict', 'Save as profile when another user saved first', 'conflict', function () { S.plate.changes.fan_min_speed = 5; step('settings'); PS.openAdvanced('filament'); clickText('Save as profile'); clickText('Replace Structural'); var r = document.querySelectorAll('.save-dialog input[type=radio]'); if (r[1]) { r[1].checked = true; r[1].dispatchEvent(new Event('change')); } setTimeout(function () { clickText('Save', $('.save-dialog')); }, 0); }]
     ]]
   ];

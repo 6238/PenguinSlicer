@@ -144,6 +144,8 @@
     warm: op(function (cfg) { PS.findFilament(cfg, 'd-petg').profiles.push(prof('g-warm0001', 'Warm', 'Better layer bonding: hotter nozzle', nz(0.4, 'std'), {}, { nozzle_temperature: { hf: 260 } })); }),
     silkLost: op(function (cfg) { cfg.filaments.push({ id: 'g-silkblue', name: 'Silk Blue', catalog: 'Bambu PLA Silk', colour: '#3b6fd8', lost: true, profiles: [prof('g-silk-std', 'Standard', 'As Orca ships it', nz(0.6, 'hf'))] }); }),
     redPLA: op(function (cfg) { cfg.filaments.push({ id: 'g-redpla01', name: 'Red PLA', catalog: 'Bambu PLA Basic', colour: '#d0312d', profiles: [prof('g-redpla-std', 'Standard', 'Bambu PLA Basic as Orca ships it', nz(0.6, 'hf'))] }); }),
+    /* the Several printers setup's fifth filament, so that PETG and PA6-CF each have a profile named Structural */
+    pa6cf: op(function (cfg) { cfg.filaments.push({ id: 'g-pa6cf001', name: 'PA6-CF', catalog: 'Bambu PA6-CF', colour: '#3d3d3d', profiles: [prof('g-pa6-strong', 'Structural', 'Gearbox plates: 5 walls, 50% infill', nz(0.4, 'std'), { wall_loops: 5, sparse_infill_density: 50 })] }); }),
     tough: op(function (cfg) { var p = PS.findProfile(cfg, 'd-pla', 'd-pla-structural') || PS.findProfile(cfg, 'd-petg', 'd-petg-structural'); p.changes.wall_loops = 6; }),
     /* the One printer setup: PETG, TPU and PA6-CF, their profiles spread across the H2S's three nozzles */
     oneFilaments: op(function (cfg) {
@@ -153,7 +155,7 @@
         prof('g-tpu-bump', 'Bumper', 'Bumpers: dense and slow', nz(0.6, 'std', 'TPU'), { sparse_infill_density: 60 }, { filament_max_volumetric_speed: { std: 4 } })
       ] });
       cfg.filaments.push({ id: 'g-pa6cf001', name: 'PA6-CF', catalog: 'Bambu PA6-CF', colour: '#3d3d3d', profiles: [
-        prof('g-pa6-strong', 'Strong', 'Gearbox plates: 5 walls, 50% infill', nz(0.6, 'std', 'PA6-CF only'), { wall_loops: 5, sparse_infill_density: 50 }),
+        prof('g-pa6-strong', 'Structural', 'Gearbox plates: 5 walls, 50% infill', nz(0.6, 'std', 'PA6-CF only'), { wall_loops: 5, sparse_infill_density: 50 }),
         prof('g-pa6-light', 'Light', 'Brackets: 3 walls, 25% infill', nz(0.6, 'std', 'PA6-CF only'), { wall_loops: 3, sparse_infill_density: 25 }),
         prof('g-pa6-draft', 'Draft', 'Quick test fits', nz(0.6, 'std', 'PA6-CF only'), { sparse_infill_density: 10 })
       ] });
@@ -197,7 +199,7 @@
         prn('Alex Chen', 'Fri Dec 11', '7:46 pm', ['Added the printer Shop H2S to the printer connector Shop.']),
         prn('Alex Chen', 'Fri Dec 11', '7:50 pm', ['Added a 0.6 mm standard nozzle named TPU to Shop H2S.', 'Added a 0.6 mm standard nozzle named PA6-CF only to Shop H2S.']),
         dflt('Mon Dec 14', ['Added the filament G-Flex PETG.']),
-        save('Sam Rivera', 'Tue Dec 15', '4:32 pm', ['Added the filament TPU, with the profiles Grip and Bumper.', 'Added the filament PA6-CF, with the profiles Strong, Light and Draft.', 'Removed the filaments PLA and G-Flex PETG.'], [OPS.oneFilaments])
+        save('Sam Rivera', 'Tue Dec 15', '4:32 pm', ['Added the filament TPU, with the profiles Grip and Bumper.', 'Added the filament PA6-CF, with the profiles Structural, Light and Draft.', 'Removed the filaments PLA and G-Flex PETG.'], [OPS.oneFilaments])
       ]);
       S.lastSent = S.printers[0].id;
       if (name === 'conflict') S.nextSave = 'conflict_other';
@@ -220,6 +222,7 @@
         prn('Sam Rivera', 'Sun Dec 13', '6:20 pm', ['Added the printer Shop H2D to the printer connector Shop.']),
         dflt('Mon Dec 14', ['Added the filament G-Flex PETG.']),
         save(PS.ME, 'Mon Dec 14', '3:10 pm', ['Added the filament Black PPA.'], [OPS.blackPPA]),
+        save('Sam Rivera', 'Mon Dec 14', '5:25 pm', ['Added the filament PA6-CF, with the profile Structural.'], [OPS.pa6cf]),
         save('Alex Chen', 'Tue Dec 15', '4:32 pm', ['Added Bambu Lab X1 Carbon, 0.4 mm standard nozzle under For download.', 'Added Bambu Lab P1P, 0.2 mm standard nozzle under For download.'], [OPS.dlX1C, OPS.dlP1P]),
         prn('Alex Chen', 'Tue Dec 15', '5:02 pm', ['Paired the printer connector Alex\'s house.']),
         prn('Alex Chen', 'Tue Dec 15', '5:10 pm', ['Added the printer Alex\'s X1C to the printer connector Alex\'s house.']),

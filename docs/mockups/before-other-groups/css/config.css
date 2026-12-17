@@ -121,126 +121,163 @@
 #wizard .sd-choice { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 0; cursor: pointer; }
 #wizard .sd-fields { padding: 6px 0 2px 22px; }
 #wizard .sd-fields .field { margin-bottom: 8px; }
-#wizard .sd-acts, #wizard .cfg-form .acts, #wizard .cfg-inline .acts, #wizard .cfg-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#wizard .sd-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 #wizard .field-bad { font-size: 12px; color: var(--danger); margin: -10px 0 10px; }
 #wizard .field-bad:empty { display: none; }
 #wizard input[type="search"] { width: 100%; padding: 8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; color: var(--ink); font: inherit; }
 
-/* ---- the configuration area: advanced settings' overlay, with a band of its own (tinted, the
-   one way out at its right, the line that says where the user is), then the sections always in
-   view: one wrapping row of buttons below 480 px, advanced settings' rail down the left from
-   480 px. The content is one column at most 480 px wide. ---- */
+/* ---- the configuration area, on the approved design (navigation-concept-a.html): its colours
+   and sizes are that page's. One dark band directly under the title, the same on every screen:
+   the caption and Close in one row from 480 px; below 480 px two rows, the second holding the
+   section's menu, or the way back and the item's title. From 480 px the sections stand down the
+   left and an item's way back and title head the right column. ---- */
 #wizard .config-area .adv-brand { border-bottom: 0; }
-#wizard .cfg-band { flex: none; padding: 8px 14px 9px; background: #ddf4ff; border-top: 1px solid #b6e3ff; border-bottom: 1px solid #b6e3ff; }
-#wizard .cfg-band-top { display: flex; align-items: center; gap: 8px; }
-#wizard .cfg-band-title { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; color: #0a3069; }
-#wizard .cfg-close { flex: none; background: var(--panel); border-color: #54aeff; color: #0a3069; }
-#wizard .cfg-close:hover:not(:disabled) { background: #f6fbff; }
-#wizard .cfg-where { margin: 4px 0 0; font-size: 12px; line-height: 1.4; color: #0a3069; overflow-wrap: anywhere; }
-#wizard .cfg-where-group { color: #3e5a7a; }
-#wizard .cfg-where-sep { color: #57606a; }
-#wizard .cfg-where-now { font-weight: 600; }
-#wizard .cfg-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-#wizard .cfg-nav { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
-#wizard .cfg-nav-btn { font: inherit; font-size: 13px; padding: 3px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; color: var(--ink); cursor: pointer; white-space: nowrap; }
-#wizard .cfg-nav-btn:hover { background: var(--hover); }
-#wizard .cfg-nav-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-#wizard .cfg-nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#wizard .config-area { font-size: 14px; line-height: 20px; }
+#wizard .cfg-band { flex: none; position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "cap cap" "line close";
+                    column-gap: 8px; align-items: center; padding: 6px 14px 8px; background: #0b3a66; color: #fff; }
+#wizard .cfg-cap { grid-area: cap; font-size: 11px; line-height: 16px; letter-spacing: .05em; text-transform: uppercase; color: #b9d6f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-line { grid-area: line; display: flex; align-items: center; gap: 8px; height: 32px; min-width: 0; white-space: nowrap; }
+#wizard .cfg-line-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 15px; }
+#wizard .cfg-close { grid-area: close; font: inherit; font-size: 13px; line-height: 20px; color: #0b2a4a; background: #fff; border: 0; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+#wizard .cfg-close:hover { background: #e7f0fe; }
+#wizard .cfg-b.cfg-menu-btn { font-weight: 600; font-size: 14px; color: #0b2a4a; background: #fff; border: 0; border-radius: 6px; padding: 3px 9px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-caret { margin-left: 6px; font-size: 11px; }
+#wizard .cfg-b.cfg-back { font-weight: 600; font-size: 13px; line-height: 20px; color: #1d63d8; background: #fff; border: 1px solid #9cc8ea; border-radius: 6px; padding: 2px 9px; flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-b.cfg-back:hover { background: #f1f7ff; }
 @container wiz (min-width: 480px) {
-  #wizard .cfg-main { flex-direction: row; }
-  #wizard .cfg-nav { width: 140px; flex-direction: column; flex-wrap: nowrap; gap: 4px; padding: 8px; border-bottom: 0; border-right: 1px solid var(--line); overflow-y: auto; }
-  #wizard .cfg-nav-btn { text-align: left; border: 0; border-radius: 6px; padding: 6px 8px; color: var(--muted); }
-  #wizard .cfg-nav-btn:hover { color: var(--ink); }
-  #wizard .cfg-nav-btn.on { color: #fff; }
+  #wizard .cfg-band { grid-template-areas: "cap close"; padding: 8px 14px; }
+  #wizard .cfg-line, #wizard .cfg-menu { display: none !important; }
 }
-#wizard .cfg-body { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding: 10px 14px 14px; }
-#wizard .cfg-col { max-width: 480px; }
+/* the menu of sections, below 480 px: it opens from the section's name in the band */
+#wizard .cfg-menu { position: absolute; left: 14px; top: calc(100% - 4px); width: 220px; max-width: calc(100% - 28px); background: #fff; color: #333; border: 1px solid #c4c9d0;
+                    border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); padding: 4px; max-height: 420px; overflow-y: auto; }
+#wizard .cfg-mn-it, #wizard .cfg-rail-it { display: block; width: 100%; text-align: left; font: inherit; font-size: 14px; line-height: 20px; padding: 6px 10px; border: 0; border-radius: 6px;
+                    background: none; color: #333; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-mn-it:hover, #wizard .cfg-rail-it:hover { background: #eef0f3; }
+#wizard .cfg-mn-it.add, #wizard .cfg-rail-it.add { color: #1d63d8; }
+#wizard .cfg-mn-it.on { background: #e7f0fe; font-weight: 600; }
+#wizard .cfg-rail-it.on { background: #2f7df6; color: #fff; font-weight: 600; }
+#wizard .cfg-mn-lab, #wizard .cfg-rail-lab { font-size: 11px; line-height: 16px; letter-spacing: .05em; text-transform: uppercase; color: #6b7480; padding: 8px 10px 2px; }
+#wizard .cfg-main { flex: 1; min-height: 0; display: flex; }
+#wizard .cfg-nav { display: none; }
+#wizard .cfg-right { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+#wizard .cfg-head { display: none; }
+@container wiz (min-width: 480px) {
+  #wizard .cfg-nav { display: block; width: 156px; flex: none; background: #fff; border-right: 1px solid #d5d9df; padding: 8px; overflow-y: auto; }
+  #wizard .cfg-head:not([hidden]) { display: flex; align-items: center; gap: 10px; padding: 12px 14px 0; white-space: nowrap; flex: none; }
+  #wizard .cfg-head .cfg-b.cfg-back { max-width: 45%; }
+}
+#wizard .cfg-ttl { font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#wizard .cfg-body { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding: 12px 14px 16px; }
+#wizard .cfg-col { max-width: 520px; }
 #wizard .cfg-col > .msg { margin-top: 0; margin-bottom: 10px; }
-#wizard .cfg-backrow { margin: 0 0 6px; }
-#wizard .cfg-back { font-size: 13px; font-weight: 600; }
-#wizard .cfg-foot { flex: none; flex-wrap: wrap; justify-content: flex-start; background: #fff8c5; }
-#wizard .cfg-foot[hidden] { display: none; }
-#wizard .cfg-foot .foot-q { flex-basis: 100%; margin: 0; font-size: 13px; }
-#wizard .cfg-list { list-style: none; margin: 0 0 10px; padding: 0; }
-#wizard .cfg-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; margin-bottom: 8px; background: var(--panel); border: 1px solid var(--line);
-                   border-radius: 6px; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
-#wizard .cfg-row:hover { border-color: var(--muted); }
+/* the line under an item's title: what it is and what it belongs to */
+#wizard .cfg-kind { color: #57606a; font-size: 13px; margin-bottom: 10px; overflow-wrap: anywhere; }
+#wizard .cfg-kind b { color: #1f2328; font-weight: 400; }
+#wizard .cfg-under-kind { margin: -6px 0 10px; }
+#wizard .cfg-grp { font-weight: 600; margin: 14px 0 6px; }
+#wizard .cfg-col > .cfg-grp:first-child { margin-top: 0; }
+#wizard .cfg-grp small { font-weight: 400; color: #57606a; margin-left: 6px; }
+#wizard .cfg-note { font-size: 12px; line-height: 16px; color: #57606a; margin: 3px 0 0; overflow-wrap: anywhere; }
+#wizard p.cfg-note { margin: 0 0 8px; }
+#wizard .cfg-note.amber, #wizard .cfg-row small.amber, #wizard .amber { color: #9a6700; }
+#wizard .cfg-note.ok, #wizard .cfg-row small.ok { color: #1a7f37; }
+#wizard .cfg-note.bad { color: #cf222e; }
+#wizard .cfg-bad { font-size: 12px; line-height: 16px; color: #cf222e; margin-top: 3px; }
+#wizard .cfg-bad:empty { display: none; }
+/* rows: a white bordered row, opening an item (with a chevron) or holding a link at its right */
+#wizard .cfg-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; background: #fff; border: 1px solid #d5d9df; border-radius: 6px;
+                   padding: 7px 10px; margin-bottom: 6px; font: inherit; color: #1f2328; text-align: left; }
+#wizard button.cfg-row { cursor: pointer; }
+#wizard button.cfg-row:hover { border-color: #8c959f; }
+#wizard button.cfg-row:focus-visible { outline: 2px solid #2f7df6; outline-offset: 1px; }
 #wizard .cfg-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-#wizard .cfg-row-name { font-weight: 600; }
-#wizard .cfg-row-sum { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#wizard .cfg-row-line { font-size: 12px; color: var(--muted); }
-#wizard .cfg-row-line.amber, #wizard .amber { color: var(--warn); }
-#wizard .cfg-swatch { flex: none; width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(31, 35, 40, 0.3); }
-#wizard .cfg-h { font-size: 14px; margin: 14px 0 6px; }
-#wizard .cfg-col > .cfg-h:first-child { margin-top: 0; }
-#wizard .cfg-empty { margin: 8px 0 14px; color: var(--muted); }
-#wizard .cfg-none { margin: 6px 0; }
-#wizard .cfg-top { margin-bottom: 12px; }
-#wizard .cfg-card { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 10px 12px; margin-bottom: 12px; }
-#wizard .cfg-c-name { font-weight: 700; }
-#wizard .cfg-c-line { font-size: 12px; }
-#wizard .cfg-c-line.ok { color: var(--ok); }
-#wizard .cfg-c-line.muted, #wizard .cfg-p-line.muted { color: var(--muted); }
-#wizard .cfg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; }
-#wizard .cfg-acts .linkish { font-size: 12px; }
-#wizard .cfg-printer { border-top: 1px solid var(--panel-2); margin-top: 10px; padding-top: 8px; }
-#wizard .cfg-card > .cfg-printer:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
-/* a row that opens an item (a printer connector's head, a printer): the whole row is the button, with a chevron */
-#wizard .cfg-open { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; border-radius: 4px; }
-#wizard button.cfg-printer { border-top: 1px solid var(--panel-2); margin-top: 8px; padding: 8px 4px 4px; }
-#wizard .cfg-c-head.cfg-open { padding: 0 4px 2px; }
-#wizard .cfg-open:hover { background: var(--panel-2); }
-#wizard .cfg-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-#wizard .cfg-open .cfg-p-line { display: block; }
-#wizard .cfg-c-head .cfg-c-line { display: block; }
-#wizard .cfg-info { margin: -2px 0 6px; }
-#wizard .cfg-info > div { margin-bottom: 2px; }
-#wizard .cfg-acts-first { margin-top: 0; }
-#wizard .cfg-empty-how { max-width: 420px; }
-#wizard .cfg-dl-none { margin: 0; }
-/* the nozzles kept for a printer */
-#wizard .cfg-fitted { font-size: 13px; padding-bottom: 8px; border-bottom: 1px solid var(--panel-2); }
-#wizard .cfg-fitted .hint { margin-top: 2px; }
-#wizard .cfg-nozzles { list-style: none; margin: 0; padding: 0; }
-#wizard .cfg-nozzle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 7px 0; border-bottom: 1px solid var(--panel-2); }
-#wizard .cfg-nozzle .cfg-nz-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 13px; }
-#wizard .cfg-nz-what { font-weight: 600; }
-#wizard .cfg-nz-name { font-size: 12px; padding: 0 6px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); }
-#wizard .cfg-nozzle > .linkish { font-size: 12px; }
-#wizard .cfg-nozzle > .linkish:disabled { color: var(--muted); cursor: not-allowed; text-decoration: none; }
-#wizard .cfg-nozzle .cfg-confirm { flex-basis: 100%; }
-#wizard .cfg-nz-grid { display: flex; flex-wrap: wrap; gap: 0 10px; }
-#wizard .cfg-nz-grid .field { flex: 1 1 110px; min-width: 0; margin-bottom: 8px; }
-#wizard .cfg-nz-hint { margin-top: -4px; }
-#wizard .cfg-nozzle-row .hint { margin: 2px 0 0; }
+#wizard .cfg-row-text b { font-weight: 400; }
+#wizard .cfg-row small { display: block; color: #57606a; font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+#wizard .cfg-row.unsupported b { color: #57606a; }
+#wizard .cfg-conn .cfg-row-text b { font-weight: 600; }
+#wizard .cfg-under { margin-left: 14px; }
+#wizard .cfg-chev { color: #57606a; font-size: 16px; flex: none; }
+#wizard .cfg-tag { font-size: 11px; line-height: 16px; background: #eef0f3; border: 1px solid #d5d9df; border-radius: 10px; padding: 0 7px; margin-left: 6px; color: #444; white-space: nowrap; }
+#wizard .cfg-row.new { display: block; border-color: #2f7df6; box-shadow: 0 0 0 1px #2f7df6; }
+#wizard .cfg-row.asking { display: block; }
+#wizard .cfg-row.asking .cfg-confirm { margin: 8px 0 2px; }
+/* links: blue words; Remove at the foot in red */
+#wizard .cfg-lk { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: #1d63d8; cursor: pointer; text-align: left; }
+#wizard .cfg-lk:hover:not(:disabled) { text-decoration: underline; }
+#wizard .cfg-lk:disabled { color: #8b949e; cursor: not-allowed; }
+#wizard .cfg-lk.cfg-add { display: block; padding: 2px 0 8px; }
+#wizard .cfg-lk.cfg-rm { color: #cf222e; margin-left: auto; }
+#wizard .cfg-lk.cfg-rm:disabled { color: #8b949e; }
+#wizard .cfg-lk.cfg-rowlk { flex: none; }
+#wizard .cfg-lk.cfg-txtlk { font-size: inherit; }
+#wizard .cfg-lk.cfg-inlk { flex: none; font-size: 14px; }
+/* fields: a small label over a white box */
+#wizard .cfg-fld { margin-bottom: 8px; min-width: 0; }
+#wizard .cfg-fld > label { display: block; font-size: 12px; line-height: 16px; color: #57606a; margin-bottom: 2px; }
+#wizard .cfg-in { display: block; width: 100%; min-width: 0; background: #fff; border: 1px solid #c4c9d0; border-radius: 5px; padding: 5px 8px; font: inherit; font-size: 14px; line-height: 20px; color: #1f2328; }
+#wizard select.cfg-in { padding: 5px 4px; height: 32px; }
+#wizard input.cfg-in:focus, #wizard select.cfg-in:focus, #wizard .cfg-sec.edit:focus-within { outline: none; border-color: #2f7df6; box-shadow: 0 0 0 1px #2f7df6; }
+#wizard input.cfg-in[type="search"], #wizard input.cfg-in[type="text"], #wizard select.cfg-in { background: #fff; border: 1px solid #c4c9d0; border-radius: 5px; padding: 5px 8px; font-size: 14px; line-height: 20px; }
+#wizard select.cfg-in { appearance: none; -webkit-appearance: none; padding: 5px 26px 5px 8px; height: 32px; text-overflow: ellipsis;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6z' fill='%231f2328'/%3E%3C/svg%3E") no-repeat right 10px center / 8px 5px; }
+#wizard input.cfg-sec-input[type="text"] { width: auto; flex: 1; min-width: 0; border: 0; padding: 0; background: none; border-radius: 0; font-size: 14px; }
+#wizard input.cfg-in.big[type="text"] { font: 600 20px/28px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .2em; }
+#wizard input.cfg-in[type]:focus, #wizard select.cfg-in:focus { outline: none; border-color: #2f7df6; box-shadow: 0 0 0 1px #2f7df6; }
+#wizard .cfg-in.ro { background: #eef0f3; color: #57606a; min-height: 32px; overflow-wrap: anywhere; }
+#wizard .cfg-in.big { font: 600 20px/28px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .2em; }
+#wizard .cfg-sec { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+#wizard .cfg-sec.ro .cfg-sec-val { min-width: 0; overflow: hidden; }
+#wizard .cfg-sec.edit { border-color: #2f7df6; box-shadow: 0 0 0 1px #2f7df6; }
+#wizard .cfg-sec-input { flex: 1; min-width: 0; border: 0; padding: 0; background: none; font: inherit; color: #1f2328; outline: none; }
+#wizard .cfg-sec-input.code { letter-spacing: .2em; }
+#wizard .cfg-pair { display: flex; gap: 6px; align-items: flex-end; }
+#wizard .cfg-pair > * { flex: 1 1 0; min-width: 0; }
+#wizard .cfg-pair.three { flex-wrap: wrap; }
+#wizard .cfg-pair.three > * { flex: 1 1 90px; }
+#wizard .cfg-pair.cfg-menus > * { flex: 1 1 150px; }
+#wizard .cfg-row.new .cfg-pair { margin-bottom: 6px; }
+#wizard .cfg-fld.tight { margin: 0; }
+#wizard .cfg-colour { display: block; width: 56px; height: 32px; padding: 2px; border: 1px solid #c4c9d0; border-radius: 5px; background: #fff; cursor: pointer; }
+#wizard .cfg-unit { min-width: 0; }
+#wizard .cfg-unit-l { display: block; font-size: 12px; line-height: 16px; color: #57606a; }
+#wizard .cfg-unit-w { display: flex; align-items: center; gap: 6px; }
+#wizard .cfg-unit-u { font-size: 12px; color: #57606a; flex: none; }
+#wizard .cfg-nz-note { margin-top: -2px; }
+#wizard .cfg-fitline { margin: 0 0 6px; }
+#wizard .cfg-steps { margin: 0 0 10px; padding-left: 20px; }
+#wizard .cfg-steps li { margin-bottom: 6px; }
+#wizard .cfg-lost { border: 1px solid #eedc82; border-left: 4px solid var(--warn-line); border-radius: 6px; background: #fff; padding: 8px 10px; margin-bottom: 8px; font-size: 13px; }
+/* the one foot of a form: Save and Revert at the left, the note, Remove at the right */
+#wizard .cfg-foot { display: flex; gap: 8px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
+#wizard .cfg-b { appearance: none; border: 1px solid #c4c9d0; background: #fff; color: #1f2328; border-radius: 6px; padding: 5px 12px; font: inherit; font-size: 13px; line-height: 20px; cursor: pointer; white-space: nowrap; }
+#wizard .cfg-b:hover:not(:disabled) { background: #f3f4f6; }
+#wizard .cfg-b:disabled { cursor: not-allowed; }
+#wizard .cfg-b.pri { background: #2f7df6; border-color: #2f7df6; color: #fff; font-weight: 600; }
+#wizard .cfg-b.pri:hover:not(:disabled) { background: #1f6fe0; }
+#wizard .cfg-b.pri:disabled, #wizard .cfg-b.off { background: #e6e8eb; border-color: #e6e8eb; color: #8b949e; font-weight: 600; }
+#wizard .cfg-b:disabled:not(.pri) { color: #8b949e; }
+#wizard .cfg-b.danger { background: #fff; border-color: #e6a5a9; color: #cf222e; font-weight: 600; }
+#wizard .cfg-dirty { font-size: 12px; color: #9a6700; }
+#wizard .cfg-foot.sticky { position: sticky; bottom: -16px; background: var(--bg); padding: 8px 0 12px; margin-bottom: -12px; }
+/* the question about changes not saved, at the top of the form */
+#wizard .cfg-ask { background: #fff8e1; border: 1px solid #e3b341; border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; }
+#wizard .cfg-ask b { font-weight: 600; }
+#wizard .cfg-ask .cfg-foot { margin-top: 6px; }
+/* a confirmation, in place of the foot */
+#wizard .cfg-confirm { margin-top: 12px; padding: 8px 10px; border: 1px solid #d5d9df; border-radius: 6px; background: #fff; font-size: 13px; }
+#wizard .cfg-confirm p { margin: 0 0 4px; }
+#wizard .cfg-confirm .cfg-foot { margin-top: 8px; }
+#wizard .cfg-empty { margin: 0 0 6px; }
+#wizard .cfg-dl-none { margin-bottom: 6px; }
+#wizard .cfg-list { list-style: none; margin: 0 0 10px; padding: 0; }
 /* the Send step's grey lines of the nozzle */
 #wizard .send-grey { margin: 0 0 10px; }
-#wizard .cfg-printer.unsupported .cfg-p-name { color: var(--muted); }
-#wizard .cfg-p-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-#wizard .cfg-p-name { font-weight: 600; }
-#wizard .cfg-p-state { font-size: 12px; color: var(--muted); }
-#wizard .cfg-p-line { font-size: 12px; overflow-wrap: anywhere; }
-#wizard .cfg-p-line.bad { color: var(--danger); }
-#wizard .cfg-p-line.amber { color: var(--warn); }
-#wizard .cfg-card .msg { margin: 10px 0 0; }
-#wizard .cfg-card .msg .todo.amber { color: var(--warn); }
-#wizard .cfg-form { margin: 10px 0 0; background: var(--bg); }
-#wizard .cfg-form .field { margin-bottom: 10px; }
-#wizard .cfg-step { margin: 0 0 8px; font-size: 13px; }
-#wizard .cfg-step .linkish { font-size: 13px; }
-#wizard .cfg-inline { margin-top: 6px; }
-#wizard .cfg-inline .field { margin-bottom: 10px; }
-#wizard .cfg-confirm { margin-top: 8px; padding: 8px 12px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); box-shadow: 0 6px 18px rgba(31, 35, 40, 0.10); font-size: 13px; }
-#wizard .cfg-confirm p { margin: 0 0 4px; }
-#wizard .cfg-confirm .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 8px; }
 #wizard .msg .acts .linkish { font-size: 13px; align-self: center; margin-left: 4px; }
 
 /* Add a filament */
 #wizard .cfg-count { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
-#wizard .cfg-search { margin-bottom: 10px; }
-#wizard .cfg-menus { display: grid; grid-template-columns: 1fr; gap: 0 8px; }
-@container wiz (min-width: 480px) { #wizard .cfg-menus { grid-template-columns: 1fr 1fr 1fr; } }
-#wizard .cfg-menus .field { margin-bottom: 8px; }
+#wizard .cfg-search { margin-bottom: 8px; }
 #wizard .cfg-results { list-style: none; margin: 4px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
 #wizard .cfg-result { border-top: 1px solid var(--panel-2); }
 #wizard .cfg-result:first-child { border-top: 0; }
@@ -251,26 +288,6 @@
 #wizard .cfg-r-sub, #wizard .cfg-r-line { font-size: 12px; color: var(--muted); }
 #wizard .cfg-r-line.amber { color: var(--warn); }
 #wizard .cfg-results .cfg-none { padding: 10px; }
-#wizard .cfg-buttons.sticky { position: sticky; bottom: -14px; background: var(--bg); padding: 8px 0 10px; margin-bottom: -10px; }
-
-/* Profiles */
-#wizard .cfg-foot-line { margin-top: 4px; }
-#wizard .cfg-field-row { margin-bottom: 14px; }
-#wizard .cfg-field-row .field { margin-bottom: 4px; }
-#wizard .cfg-field-row .acts, #wizard .cfg-flow-row .acts, #wizard .cfg-proc-row .acts { display: flex; gap: 6px; margin-top: 6px; }
-#wizard .cfg-changes { font-size: 13px; }
-#wizard .cfg-flow-row, #wizard .cfg-proc-row { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 8px 10px; margin-bottom: 8px; }
-#wizard .cfg-flow-name, #wizard .cfg-proc-name { font-size: 13px; font-weight: 600; margin-bottom: 6px; overflow-wrap: anywhere; }
-#wizard .cfg-flow-grid { display: flex; flex-wrap: wrap; gap: 6px 14px; }
-#wizard .cfg-flow-field { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
-#wizard .cfg-flow-field input { width: 120px; padding: 4px 6px; font-size: 13px; text-align: right; }
-#wizard .cfg-flow-row .field-bad { margin: 6px 0 0; }
-#wizard .cfg-flow-row .hint { margin-top: 4px; }
-#wizard .cfg-proc-row .hint { margin-top: 4px; display: block; }
-#wizard .cfg-proc-row .hint:empty { display: none; }
-#wizard .cfg-lost { border: 1px solid #eedc82; border-left: 4px solid var(--warn-line); border-radius: 6px; background: var(--panel); padding: 8px 10px; margin-bottom: 12px; font-size: 13px; }
-#wizard .cfg-lost .acts-inline { display: inline-flex; margin-left: 4px; }
-#wizard .colour-input { width: 56px; height: 32px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; }
 
 /* History */
 #wizard .cfg-history { list-style: none; margin: 0; padding: 0; }

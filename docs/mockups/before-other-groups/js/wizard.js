@@ -145,7 +145,7 @@
     pop.appendChild(head);
     if (!sp.length) {
       var n = el('div', 'pp-note', 'PenguinSlicer needs to be paired with a printer. ');
-      n.appendChild(link('How to pair a printer', function () { closePop(); PS.openConfig('printers'); PS.C.form = { type: 'pair', code: '', name: '' }; PS.cfgRender(); }));
+      n.appendChild(link('How to pair a printer', function () { closePop(); PS.openConfig('printers', { type: 'pair' }); }));
       pop.appendChild(n);
     }
     var ul = el('ul', 'pp-list');
@@ -310,7 +310,7 @@
         box.appendChild(el('p', 'grey-line', pr.name + ' sets the ' + PS.SETTING[k].label.toLowerCase() + ' for a ' + (v.hf != null ? 'High Flow' : 'standard') + ' nozzle only. ' + PS.targetName() + ' prints ' + f.catalog + '\'s.'));
       }
     });
-    if (pr.lost) box.appendChild(msg('error', pr.name + ' holds ' + pr.lost.label + ', a setting PenguinSlicer no longer has.', 'Choose another profile, or drop the setting in the configuration\'s Profiles.'));
+    if (pr.lost) box.appendChild(msg('error', pr.name + ' holds ' + pr.lost.label + ', a setting PenguinSlicer no longer has.', 'Choose another profile, or drop the setting on ' + pr.name + '\'s screen in the configuration.'));
     var n = Object.keys(S.plate.changes).length;
     if (n) {
       var ch = el('div', 'adv-effect');
@@ -492,7 +492,7 @@
     var sp = PS.supportedPrinters();
     if (!sp.length) {
       var nm = msg('warn', 'Sliced file cannot be sent directly to printer.', null);
-      nm.appendChild(el('div', 'todo', 'No printer of this Onshape group can be sent to.'));
+      nm.appendChild(el('div', 'todo', 'This Onshape group has no printer yet.'));
       nm.appendChild(el('div', 'todo', 'To add one, press No printer at the top of the panel.'));
       lines.appendChild(nm); box.appendChild(lines); setSendButton(null, true); return;
     }
@@ -698,7 +698,7 @@
       ctl.appendChild(input); ctl.appendChild(el('span', 'unit', s.unit && !s.toggle && !s.choices ? s.unit : ''));
       row.appendChild(ctl); row.setAttribute('data-k', s.key);
       if (changed) { var was = el('div', 'was', 'Profile ' + fmt(pv, s) + ' '); was.appendChild(link('Reset', function () { delete S.plate.changes[s.key]; renderAdvanced(); }, 'reset')); row.appendChild(was); }
-      if (s.perFlow && changed) row.appendChild(el('div', 'was flow-note', flow === 'hf' ? 'For a High Flow nozzle. Set the standard nozzle\'s in Profiles.' : 'For a standard nozzle. Set the High Flow nozzle\'s in Profiles.'));
+      if (s.perFlow && changed) row.appendChild(el('div', 'was flow-note', flow === 'hf' ? 'For a High Flow nozzle. Set the standard nozzle\'s on ' + pr.name + '\'s screen in the configuration.' : 'For a standard nozzle. Set the High Flow nozzle\'s on ' + pr.name + '\'s screen in the configuration.'));
       if (s.key === 'nozzle_temperature' && (changed || pr.fchanges[s.key] != null)) {
         var range = rangeOf(pr, f);
         if (range && (v < range[0] || v > range[1])) row.appendChild(el('div', 'was', v + ' °C is outside the ' + range[0] + ' to ' + range[1] + ' °C that ' + f.catalog + ' recommends.'));
@@ -744,7 +744,7 @@
     upd();
     save.addEventListener('click', function () {
       PS.saveFlow({
-        msgHost: msgHost, buttons: acts, saveBtn: save, itemName: d.choice === 'new' ? f.name : pr.name, check: true,
+        msgHost: msgHost, buttons: acts, saveBtn: save, wizardButtons: true, itemName: d.choice === 'new' ? f.name : pr.name, check: true,
         leave: function () { adv.dialog = null; renderAdvanced(); },
         lines: d.choice === 'new' ? ['Added the profile ' + d.name.trim() + ' of ' + f.name + '.'] : ['Changed the settings of ' + pr.name + '.'],
         op: function () {
