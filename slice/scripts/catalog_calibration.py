@@ -72,7 +72,10 @@ def slice_once(work, printer, flow, filament, process, area):
         job = answer.get_json()["job"]
         report = None
         for chunk in client.get(f"/slices/{job}/events", headers=headers, buffered=False).response:
-            report = json.loads((chunk.decode() if isinstance(chunk, bytes) else chunk).split("data: ", 1)[1])
+            text = chunk.decode() if isinstance(chunk, bytes) else chunk
+            if "data: " not in text:
+                continue            # the stream's keep-alive comment
+            report = json.loads(text.split("data: ", 1)[1])
             if report["state"] in FINAL:
                 break
         if report["state"] != "done":
