@@ -13,7 +13,7 @@ from penguin_slice.errors import error_report
 from penguin_slice.profile_check import FilamentOverrideError, check_profiles, filament_problems, override_problems
 from profile_catalog import A1, H2S_06, small_catalog
 
-TO_BE_BUILT = CONTRACTS / "examples" / "to-be-built" / "slice-http"
+SLICE_HTTP = CONTRACTS / "examples" / "slice-http"
 
 
 @pytest.fixture
@@ -96,6 +96,15 @@ class TestAFilamentChange:
         assert problem.message == ("Nozzle temperature must be given for the standard nozzle, the High Flow nozzle "
                                    "or both.")
 
+    def test_a_profile_gives_a_per_variant_setting_by_flow_never_one_plain_value(self):
+        # contracts/configuration.md, `filament_overrides` and rule 10: a plain string for a
+        # per_variant setting is refused in a profile, which serves every nozzle flow.
+        problem = one(filament_problems({"nozzle_temperature": "240"}, per_flow=True))
+        assert problem.message == ("Nozzle temperature must be given for the standard nozzle, the High Flow nozzle "
+                                   "or both.")
+        assert problem.detail == ("filament_overrides: nozzle_temperature is one value, and a profile gives it "
+                                  "for each nozzle flow")
+
     def test_a_plate_never_gives_one_value_for_each_flow(self):
         problem = one(filament_problems({"nozzle_temperature": {"standard": "230"}}))
         assert problem.message.startswith("Nozzle temperature must be given as text, not {")
@@ -123,7 +132,7 @@ class TestAPlatesFilamentChanges:
                       "filament_overrides: nozzle_temperature 999 is above the table's max 350"}
 
     def test_the_contracts_example_of_a_setting_not_offered(self):
-        example = json.loads((TO_BE_BUILT / "bad-filament-overrides.json").read_text())
+        example = json.loads((SLICE_HTTP / "bad-filament-overrides.json").read_text())
         with pytest.raises(FilamentOverrideError) as caught:
             profile_check.plate_filament_overrides({"filament_start_gcode": "G28"})
         assert error_report(caught.value) == example
@@ -148,7 +157,7 @@ class TestAProfilesOverrides:
         assert problem.detail == "overrides: override 'wall_loops' is 1001, above max 1000"
 
     def test_the_built_in_defaults_changes_pass(self):
-        default = json.loads((CONTRACTS / "examples" / "to-be-built" / "configuration-default-2.json").read_text())
+        default = json.loads((CONTRACTS / "examples" / "configuration-default-2.json").read_text())
         for filament in default["filaments"]:
             for profile in filament["profiles"]:
                 assert override_problems(profile["overrides"]) == [], profile["id"]
@@ -163,14 +172,21 @@ def request(printers=(), **profile):
 class TestTheCheckOfProfiles:
     def test_the_contracts_example_for_the_settings_step(self, catalog):
         """profiles-check-request.json and profiles-check.json: a value past the table's bound,
-        whatever the printer, and one past the A1's acceleration. Each report also carries the
-        stage, as every report of the slice service does."""
-        body = json.loads((TO_BE_BUILT / "profiles-check-request.json").read_text())
-        example = json.loads((TO_BE_BUILT / "profiles-check.json").read_text())
-        answer = check_profiles(body, catalog)
-        for problem in answer:
-            assert problem["report"].pop("where") == {"stage": "checking"}
-        assert {"problems": answer} == example
+        whatever the printer, and one past the A1's acceleration, each report with its stage."""
+        body = json.loads((SLICE_HTTP / "profiles-check-request.json").read_text())
+        example = json.loads((SLICE_HTTP / "profiles-check.json").read_text())
+        assert {"problems": check_profiles(body, catalog)} == example
+
+    def test_a_plain_value_of_a_per_flow_setting_is_refused_at_a_save_and_read_as_the_flows_with_one(
+            self, catalog):
+        body = request(filament_overrides={"nozzle_temperature": "240"})
+        problem = one(check_profiles(body, catalog))
+        assert (problem["setting"], problem["value"], problem["report"]["code"], problem["report"]["message"]) == (
+            "nozzle_temperature", "240", "slice.bad_filament_overrides",
+            "Nozzle temperature must be given for the standard nozzle, the High Flow nozzle or both.")
+        # The Settings step names the printer type and nozzle: one value is that flow's.
+        body["printers"] = [{"printer": H2S_06, "nozzle_flow": "high_flow"}]
+        assert check_profiles(body, catalog) == []
 
     def test_at_a_save_no_printers_limit(self, catalog):
         assert check_profiles(request(overrides={"default_acceleration": "15000"}), catalog) == []
@@ -234,4 +250,4 @@ class TestTheFormOfABody:
         assert profile_check.body_problem(body) == problem
 
     def test_the_contracts_example_is_of_the_form(self):
-        assert profile_check.body_problem(json.loads((TO_BE_BUILT / "profiles-check-request.json").read_text())) is None
+        assert profile_check.body_problem(json.loads((SLICE_HTTP / "profiles-check-request.json").read_text())) is None

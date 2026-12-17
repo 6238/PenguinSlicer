@@ -86,10 +86,10 @@ test('an answer to /api/settings-table the page cannot use is named', () => {
 
 // ---- the configuration's new form (stage 1 of the plan before other Onshape groups)
 
-const NEW = example('to-be-built/wizard-front/configuration-new.json');
-const UNUSABLE = example('to-be-built/wizard-front/configuration-unusable.json');
-const TABLE_2 = example('to-be-built/settings-table-2.json');
-const ENTRIES = example('to-be-built/slice-http/catalog-entries.json');
+const NEW = example('wizard-front/configuration-new.json');
+const UNUSABLE = example('wizard-front/configuration-unusable.json');
+const TABLE_2 = example('settings-table-2.json');
+const ENTRIES = example('slice-http/catalog-entries.json');
 const H2S_06 = { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' };
 
 test('the page slices for the built-in default\'s printer type and nozzle, the H2S with its 0.6 mm High Flow nozzle', () => {
@@ -176,6 +176,18 @@ test('a filament with no filament profile for the nozzle, or a printer type with
   const noRow = resolveConfiguration(NEW, ENTRIES, { printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' });
   const profile = noRow.filaments.find((f) => f.id === 'dpetg').profiles[0];
   assert.deepEqual([profile.filament, profile.process], ['Generic PETG @BBL X1C', null]);
+});
+
+test('a row lacking a word gives no Orca print settings for a profile of that word, never another word\'s', () => {
+  // Every row of the real table holds three sets today; a row that lacks one must leave the
+  // profile without Orca print settings (refused at the submit), not slice it as Medium.
+  const entries = structuredClone(ENTRIES);
+  delete entries.layers[H2S_06.printer].thin;
+  const resolved = resolveConfiguration(NEW, entries, H2S_06);
+  const [structural, pulley] = resolved.filaments.find((f) => f.id === 'dpetg').profiles;
+  assert.equal(pulley.layers, 'thin');
+  assert.equal(pulley.process, null);
+  assert.equal(structural.process, '0.30mm Standard @BBL H2S 0.6 nozzle');
 });
 
 test('a fit with no High Flow form of its own counts only when no other filament profile fits', () => {

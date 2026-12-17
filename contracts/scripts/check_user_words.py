@@ -739,8 +739,18 @@ _CASES = [
 ]
 
 
-#: The kind tables' plantings: (name, the file, the text replaced, its replacement). Each moves
-#: one code to the other kind in a table that must agree with the contract.
+#: A subsection "To be built" of "Every code and its kind", planted: `front.configuration_changed`
+#: (as built, a code the user can act on) changed to the service's kind, and `front.planted_later`,
+#: a code with a kind only there.
+_PLANTED_TO_BE_BUILT_KINDS = (
+    "contracts/error-report.md", "\n## Actions\n",
+    "\n### To be built: a planted build\n\n| Code | Kind | Note | Built in |\n|---|---|---|---|\n"
+    "| `front.configuration_changed` | The service's | planted | 9Z |\n"
+    "| `front.planted_later` | Can act on | planted | 9Z |\n\n## Actions\n")
+
+#: The kind tables' plantings: (name, the file, the text replaced, its replacement), or (name,
+#: [(the file, the text replaced or None for a new file, its replacement or content), ...]).
+#: Each moves one code to the other kind in a table that must agree with the contract.
 _KIND_CASES = [
     ("a slice service code of the service's kind left out of SERVICE_CODES",
      _SLICE_ERRORS, '"slice.unexpected",\n)', ")"),
@@ -750,15 +760,19 @@ _KIND_CASES = [
      _WIZARD_TABLE, "'wizard.layout_failed', ", ""),
     ("a wizard code the user can act on put in the wizard's table",
      _WIZARD_TABLE, "'wizard.bad_answer', ", "'wizard.bad_answer', 'wizard.part_over_size', "),
-    # A kind "To be built" holds for the examples under to-be-built/ only.
+    # A kind "To be built" holds for the examples under to-be-built/ only. No contract has a
+    # "To be built" section while every shape is built, so these plant one, with its example.
     ("an example to be built of a code whose kind to be built is the service's, without its words",
-     "contracts/examples/to-be-built/wizard-front/configuration-invalid.json",
-     '"message": "Something went wrong inside PenguinSlicer."', '"message": "The configuration was not saved."'),
+     [_PLANTED_TO_BE_BUILT_KINDS,
+      ("contracts/examples/to-be-built/wizard-front/planted-configuration-changed.json", None,
+       '{"code": "front.configuration_changed", "message": "The configuration was not saved.", '
+       '"remedy": "Read it again and save again.", "retryable": false, "detail": ""}')]),
     ("an as-built example of a code that has a kind only to be built",
-     "contracts/examples/wizard-front/configuration-written.json", '"source": "group"',
-     '"source": "group", "error": {"code": "front.configuration_save_unknown", "message": "That earlier '
-     'configuration is no longer kept.", "remedy": "Choose a newer save from the History.", "retryable": false, '
-     '"detail": ""}'),
+     [_PLANTED_TO_BE_BUILT_KINDS,
+      ("contracts/examples/wizard-front/configuration-written.json", '"source": "group"',
+       '"source": "group", "error": {"code": "front.planted_later", "message": "That earlier '
+       'configuration is no longer kept.", "remedy": "Choose a newer save from the History.", '
+       '"retryable": false, "detail": ""}')]),
 ]
 
 
@@ -813,14 +827,21 @@ def self_test():
     wrong = []
     with tempfile.TemporaryDirectory() as folder:
         copy = _copy(here, folder)
-        for name, path, old, new in _KIND_CASES:
+        for name, *case in _KIND_CASES:
+            plantings = case[0] if len(case) == 1 else [tuple(case)]
             with _Planting(copy) as planting:
-                text = (copy / path).read_text(encoding="utf-8")
-                if text.count(old) != 1:
-                    wrong.append(f"{name}: the planting's text is not once in {path}")
-                    continue
-                planting.write(copy / path, text.replace(old, new))
-                if not check(copy):
+                planted = True
+                for path, old, new in plantings:
+                    if old is None:
+                        planting.write(copy / path, new)
+                        continue
+                    text = (copy / path).read_text(encoding="utf-8")
+                    if text.count(old) != 1:
+                        wrong.append(f"{name}: the planting's text is not once in {path}")
+                        planted = False
+                        break
+                    planting.write(copy / path, text.replace(old, new))
+                if planted and not check(copy):
                     wrong.append(f"{name} was not refused")
         for name, message, remedy, source, hint, wanted in _CASES:
             with _Planting(copy) as planting:

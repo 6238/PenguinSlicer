@@ -14,7 +14,7 @@ from front_helpers import DEV_GROUP, Lines, front, shut, sign_in
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
 PLATE = json.loads((EXAMPLES / "plate-configuration-phase-2.json").read_text())
-SUBMIT = json.loads((EXAMPLES / "to-be-built" / "wizard-front" / "slice-submit.json")
+SUBMIT = json.loads((EXAMPLES / "wizard-front" / "slice-submit.json")
                     .read_text())
 PARTS = {"bracket": (EXAMPLES / "parts" / "bracket.stl").read_bytes(),
          "spacer": (EXAMPLES / "parts" / "spacer.stl").read_bytes()}

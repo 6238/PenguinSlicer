@@ -23,7 +23,6 @@ SLICED_FILE_DOC = (CONTRACTS / "sliced-file.md").read_text()
 PLATE_CONFIGURATION_EXAMPLE = CONTRACTS / "examples" / "plate-configuration-before-phase-2.json"
 EXAMPLE_PARTS = CONTRACTS / "examples" / "parts"          # the files the example's `stl` names are sent from
 SLICED_FILE_EXAMPLE = CONTRACTS / "examples" / "sliced-file.json"
-SLICED_FILE_EXAMPLE_TO_BE_BUILT = CONTRACTS / "examples" / "to-be-built" / "sliced-file.json"
 
 
 def as_built(doc):
@@ -129,8 +128,7 @@ class TestPlateConfigurationDocument:
         """Every code the contract names as built; a code under "To be built" is not yet one."""
         named = set(re.findall(r"`(slice\.[a-z_]+)`", as_built(PLATE_CONFIGURATION_DOC)))
         assert named and named <= set(CODES)
-        assert "slice.unknown_filament" not in as_built(PLATE_CONFIGURATION_DOC)
-        assert "slice.unknown_filament" in PLATE_CONFIGURATION_DOC
+        assert {"slice.bad_filament_overrides", "slice.unknown_filament"} <= named
 
 
 class TestPlateConfigurationExample:
@@ -168,7 +166,13 @@ class TestPlateConfigurationExample:
             if isinstance(data, dict) and "plate_configuration" in data:
                 configuration, expected = data["plate_configuration"], data["expected"].get("code")
             elif isinstance(data, dict) and {"parts", "instances"} <= set(data) and isinstance(data["parts"], dict):
-                configuration, expected = data, None
+                # A page's submit (wizard-front/slice-submit.json) carries the configuration's
+                # two ids, which the front server removes before passing the plate configuration
+                # on (contracts/wizard-front-server.md, "Submitting a plate, with the
+                # configuration's ids").
+                configuration = {k: v for k, v in data.items()
+                                 if k not in ("config_filament_id", "config_profile_id")}
+                expected = None
             else:
                 continue
             if "before-phase-2" in path.name or "to-be-built" in path.relative_to(CONTRACTS).parts:
@@ -195,18 +199,10 @@ class TestSlicedFile:
         return slice_plate_configuration(configuration, tmp_path / "out")
 
     def test_summary_fields(self, sliced):
-        """The body's fields and `printer_model`, built by unit 1B of the build before other
-        Onshape groups and still under "To be built" until its documents unit closes the
-        contract (the plan's decision 9), after `nozzle_flow` as its example has it."""
-        built = names(SLICED_FILE_DOC, "## Summary")
-        to_be_built = names(SLICED_FILE_DOC, "## To be built: the printer type sliced for")
-        assert to_be_built == ["printer_model"]
-        at = built.index("nozzle_flow") + 1
-        assert built[:at] + to_be_built + built[at:] == list(service.SUMMARY_FIELDS) == list(sliced.summary)
+        assert names(SLICED_FILE_DOC, "## Summary") == list(service.SUMMARY_FIELDS) == list(sliced.summary)
 
     def test_example_matches_the_summary_the_code_writes(self, sliced):
-        """The example to be built, with `printer_model` (the plan's decision 9)."""
-        example = json.loads(SLICED_FILE_EXAMPLE_TO_BE_BUILT.read_text())
+        example = json.loads(SLICED_FILE_EXAMPLE.read_text())
         assert list(example) == list(sliced.summary)
         assert example["printer_model"] == sliced.summary["printer_model"] == "Bambu Lab H2S"
         assert example["file"] == sliced.summary["file"] == sliced.path.name

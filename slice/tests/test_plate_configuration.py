@@ -66,12 +66,42 @@ def test_names_match_passes_with_the_slice_jobs_own_process_file(configuration, 
     # A plate configuration with no time limit of its own slices under PLATE_SLICE_TIMEOUT_S;
     # no stop and no progress callback given
     assert (args, kwargs) == ((), {"stop": None, "on_progress": None, "memory_ceiling_mb": None, "timeout_s": 240})
-    # The process file is the slice job's own, written in scratch with the overrides merged.
-    assert (profiles.printer, profiles.filament) == (DEFAULT_PROFILES.printer, DEFAULT_PROFILES.filament)
+    # The three files are the slice job's own, in scratch: the printer and filament profiles
+    # copied as they are, the process written with the overrides merged.
+    assert (profiles.printer, profiles.filament) == (scratch / 'printer.json', scratch / 'filament.json')
+    assert profiles.printer.read_bytes() == DEFAULT_PROFILES.printer.read_bytes()
+    assert profiles.filament.read_bytes() == DEFAULT_PROFILES.filament.read_bytes()
     assert profiles.process == scratch / 'process.json'
     merged = json.loads(profiles.process.read_text())
     original = json.loads(DEFAULT_PROFILES.process.read_text())
     assert merged == dict(original, wall_loops='4')
+
+
+@pytest.mark.parametrize('filament_overrides', [{}, {'nozzle_temperature': '240'}])
+def test_every_file_orca_is_given_is_inside_the_slice_jobs_scratch_folder(configuration, scratch, filament_overrides):
+    """The slice container's rule ("Orca as a Unix user of its own" in README-details.md):
+    Orca runs as its own user with no group but its own, and reaches only what
+    share_with_orca passes through to it, the slice job's folder under the work folder; /tmp is
+    the slice service's alone (mode 1770). An assembled printer or filament profile handed to
+    Orca from the catalog's folder in /tmp crashed every slice in the container (Thu
+    2026-12-17, boost::filesystem::status: Permission denied), while a machine of one user
+    sliced. The catalog's printer type and nozzle, so the printer and filament profiles are
+    assembled ones."""
+    from penguin_slice.print_config import choose_profiles
+    configuration.profiles = choose_profiles('Bambu Lab H2S 0.6 nozzle', 'Generic PETG @BBL H2S',
+                                             '0.24mm Balanced Quality @BBL H2S 0.6 nozzle', nozzle_flow='high_flow')
+    configuration.filament_overrides = filament_overrides
+    calls = []
+    with mock.patch.object(plate_configuration, 'slice_plate',
+                           fake_slice_plate(['Peg #1', 'Box #2', 'Box #1'], calls)):
+        run_plate_configuration(configuration, scratch)
+    model, profiles, _output_dir, _args, _kwargs = calls[0]
+    inside = scratch.resolve()
+    for given in (model, profiles.printer, profiles.filament, profiles.process):
+        assert Path(given).resolve().is_relative_to(inside), given
+    assert profiles.printer.read_bytes() == configuration.profiles.printer.read_bytes()
+    if not filament_overrides:
+        assert profiles.filament.read_bytes() == configuration.profiles.filament.read_bytes()
 
 
 def test_a_setting_of_each_kind_and_form_reaches_the_process_file(configuration, scratch):

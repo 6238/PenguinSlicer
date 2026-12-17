@@ -19,6 +19,11 @@ slice job's report, `GET`, `events`, `file`, `summary` and `DELETE` of one slice
 service's details file). *Phase 3 added, built:* `GET /health`, the field `version` of the
 lines `slice_service_started` and `slice_service_load`, and a stop that does not wait for its
 lines to be gathered when the stop's own bound is set ([Gathered before it exits](#gathered-before-it-exits)).
+*Added Thu 2026-12-17, built:* `GET /health` answering `503` until the start-up slice has
+sliced ([The health route](#the-health-route)).
+*Stage 1 of the plan before other Onshape groups added, built:* the table of settings in format 2
+and the four requests of [The wider catalog and profiles](#the-wider-catalog-and-profiles), with
+their three codes.
 The slice service's builder and the front
 server's builder both build to this file; neither settles a name or a shape of it alone. A
 change to it changes this file, its examples in [examples/slice-http/](examples/slice-http/)
@@ -50,9 +55,13 @@ and both components' tests in one commit ([the contracts' rules](README.md#rules
 | `GET` | `/slices/<job>/summary` | The sliced file's summary | yes |
 | `DELETE` | `/slices/<job>/file` | The front server has stored the sliced file; the slice service deletes its own copy | yes |
 | `DELETE` | `/slices/<job>` | Cancel a slice job: kept as built, and sent by no component of PenguinSlicer | yes |
-| `GET` | `/settings-table` | The table of settings, with the profile catalog's names | no |
+| `GET` | `/settings-table` | The table of settings, with the profile catalog's names; `?format=2` the table in format 2 ([The wider catalog and profiles](#the-wider-catalog-and-profiles)) | no |
+| `POST` | `/catalog/entries` | The catalog's entries for one configuration ([The wider catalog and profiles](#the-wider-catalog-and-profiles)) | no |
+| `GET` | `/catalog/offered` | Every offered catalog filament, for Add a filament | no |
+| `GET` | `/filament-values?alias=&printer=&nozzle_flow=` | One catalog filament's values for one printer type and nozzle | no |
+| `POST` | `/profiles/check` | The one check of profiles' changes | no |
 | `GET` | `/log?after=<n>` | The log lines written after line `n` | no |
-| `GET` | `/health` | Phase 3: Railway's health check; answers at once with the version | no |
+| `GET` | `/health` | Phase 3: Railway's health check; answers with the version once the start-up slice has sliced, `503` with its state before | no |
 
 Any other path answers `404` `slice.bad_request`, and a method a path does not take `405`
 `slice.bad_request`, as built.
@@ -71,7 +80,8 @@ and ignore the header.
 
 **Answers.** A successful answer is a JSON object (`Content-Type: application/json`), except
 the sliced file, the progress stream and a compressed table of settings. Every failure is an
-[error report](error-report.md) as the whole JSON body, with the status the tables below give.
+[error report](error-report.md) as the whole JSON body, with the status the tables below give,
+but the health route's `503` ([The health route](#the-health-route)).
 Every answer carries `Cache-Control: no-store`.
 
 **Times and ids.** A time is a string in UTC, RFC 3339, to the second
@@ -272,7 +282,9 @@ already deleted. See [examples/slice-http/file-deleted.json](examples/slice-http
 this slice service runs, `gzip`-encoded (`Content-Encoding: gzip`) when the request's
 `Accept-Encoding` allows it. The front server passes it to the page as it is, compressed or not
 ([`GET /api/settings-table`](wizard-front-server.md#get-apisettings-table)). See
-[examples/settings-table.json](examples/settings-table.json).
+[examples/settings-table.json](examples/settings-table.json). That is format 1, from the kept
+copy; `?format=2` answers [format 2](settings-table.md#format-2), and any other `format` is
+`400 slice.bad_request` ([The wider catalog and profiles](#the-wider-catalog-and-profiles)).
 
 ## The log
 
@@ -407,14 +419,32 @@ nothing.
 moves the slice service's name to that container (added in phase 3). The front server makes
 no request of it.
 
-**Answer.** `200` at once, `{"version": <the slice service's version, or null>}`: the version
-is `<the build moment in UTC, YYYYMMDDTHHMMSSZ>-<the first 7 characters of the commit>`, which
-the slice container's build writes, and `null` on one machine, where it has none. The route
-does nothing else: it writes no log line (a check every few seconds would fill the log), reads
-no file and takes no lock a slice, a stop or a gathering may hold, so it answers while the
-slice service slices and while it stops. It answers for the whole slice service and ignores the
-user key. See [examples/slice-http/health.json](examples/slice-http/health.json). A slice
-service of phase 2 has no such route and answers it `404` `slice.bad_request`.
+**Answer when healthy.** `200`, `{"version": <the slice service's version, or null>}`: the
+version is `<the build moment in UTC, YYYYMMDDTHHMMSSZ>-<the first 7 characters of the
+commit>`, which the slice container's build writes, and `null` on one machine, where it has
+none. See [examples/slice-http/health.json](examples/slice-http/health.json).
+
+**Not healthy until its start-up slice has sliced** (built Thu 2026-12-17). A slice service
+process slices one small built-in plate at start, the way a slice job is sliced
+([the start-up slice](../slice/README-details.md#the-start-up-slice)), and answers healthy only
+once that slice has succeeded; with the setting `PENGUIN_SLICE_START_SLICE` `0` it answers
+healthy at once. Until then it answers `503` with
+`{"version": <as above>, "state": <state>, "reason": <one line for a person>}`, `state` one of
+`starting` (the start-up slice has not ended,
+[health-starting.json](examples/slice-http/health-starting.json)), `failed` (it failed: the
+reason names the error code and Orca's words, at most 500 characters, and the answer stays so
+for as long as the process lives, so the host keeps the previous release,
+[health-failed.json](examples/slice-http/health-failed.json)) and `stopped` (asked to stop before
+it ended). This `503` is the one failure of this interface that is not an error report: its
+only reader is the host's health check, which reads the status alone, and a person reading
+the reason. A reader takes any status other than `200` as not healthy and never relies on
+`state` or `reason` beyond showing them.
+
+The route does nothing else: it writes no log line, its `503` included (a check every few
+seconds would fill the log), reads no file and takes no lock a slice, a stop or a gathering
+may hold, so it answers while the slice service slices and while it stops. It answers for the
+whole slice service and ignores the user key. A slice service of phase 2 has no such route and
+answers it `404` `slice.bad_request`.
 
 ## Error codes
 
@@ -433,6 +463,9 @@ checks and of a slice, are listed in the slice service's details file
 | `slice.file_gone` | `410` | The sliced file or its summary after the sliced file was deleted, or a sliced file gone from the disk |
 | `slice.not_ready` | `409` | The sliced file, its summary or its deletion asked of a slice job that has not finished |
 | `slice.unknown_job` | `404` | A slice job never known, expired, of another process, or of another user key |
+| `slice.bad_filament_overrides` | `400` | A plate configuration's `filament_overrides`, or a profile's in `POST /profiles/check`, with a setting not offered, of the wrong form, out of its bounds, past an exclusive bound, `nil` where not allowed, a per-flow object for a plain setting, or a name outside `filament_settings` with a value no profile of the built-in default holds ([bad-filament-overrides.json](examples/slice-http/bad-filament-overrides.json)) |
+| `slice.unknown_filament` | `404` | `GET /filament-values` for an alias the catalog lacks, or with no filament profile for that printer type and nozzle ([unknown-filament.json](examples/slice-http/unknown-filament.json)) |
+| `slice.setting_past_printer_limit` | (in a problem of `POST /profiles/check`) | A value past a limit of the printer profile that the check holds, with a printer only ([profiles-check.json](examples/slice-http/profiles-check.json)) |
 
 ## Examples
 
@@ -449,6 +482,16 @@ In [examples/slice-http/](examples/slice-http/):
 | [no-user-key.json](examples/slice-http/no-user-key.json) | The error report for a request without the user key |
 | [stopping.json](examples/slice-http/stopping.json) | The error report answered to a submission while the slice service stops |
 | [health.json](examples/slice-http/health.json) | The answer to `GET /health` from a slice service built at a commit (phase 3) |
+| [health-starting.json](examples/slice-http/health-starting.json) | The `503` answer to `GET /health` while the start-up slice has not ended |
+| [health-failed.json](examples/slice-http/health-failed.json) | The `503` answer to `GET /health` after the start-up slice failed, Orca unable to read its printer profile |
+| [catalog-entries-request.json](examples/slice-http/catalog-entries-request.json) | The body of `POST /catalog/entries`, with `process_names` |
+| [catalog-entries.json](examples/slice-http/catalog-entries.json) | Its answer: one lost alias, one lost set of Orca print settings, two rows of the table of layers, one with `thin_as_medium` |
+| [catalog-offered.json](examples/slice-http/catalog-offered.json) | The answer to `GET /catalog/offered`: four aliases, one with `no_high_flow_form` |
+| [filament-values.json](examples/slice-http/filament-values.json) | The answer to `GET /filament-values`, shortened |
+| [unknown-filament.json](examples/slice-http/unknown-filament.json) | `slice.unknown_filament` |
+| [bad-filament-overrides.json](examples/slice-http/bad-filament-overrides.json) | `slice.bad_filament_overrides` for a setting not offered |
+| [profiles-check-request.json](examples/slice-http/profiles-check-request.json) | The body of `POST /profiles/check` for the Settings step |
+| [profiles-check.json](examples/slice-http/profiles-check.json) | Its answer: a value past the table's bound and one past the A1's limit (`slice.setting_past_printer_limit`) |
 
 The answers that carry a data contract whole have their examples beside that contract: the
 summary is [examples/sliced-file.json](examples/sliced-file.json), the table of settings
@@ -459,30 +502,28 @@ two over-size refusals
 [examples/error-report-plate-configuration-over-size.json](examples/error-report-plate-configuration-over-size.json).
 Each component's tests assert their answers against these files.
 
-## To be built: the wider catalog and profiles
+## The wider catalog and profiles
 
-Fixed by [the wider profile catalog](../docs/specs/2026-12-15-wider-profile-catalog-design-details.md#the-contracts-to-be-built)
+The requests of [the wider profile catalog](../docs/specs/2026-12-15-wider-profile-catalog-design-details.md#the-contracts-to-be-built)
 and [profiles an Onshape group makes for itself](../docs/specs/2026-12-15-group-profiles-design-details.md#the-slice-services-http-interface-contractsslice-http-interfacemd),
 with `process_names` by decision 6 of
-[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#decisions-made-while-planning),
-and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)). Each row names the
-unit of that plan that builds it. Until then the body above holds. Every request here only
-adds to the interface ([Old and new versions together](#rules-for-every-request)); none needs
-the user key. Their examples are under
-[examples/to-be-built/slice-http/](examples/to-be-built/README.md); the format 2 table's is
-[to-be-built/settings-table-2.json](examples/to-be-built/settings-table-2.json).
+[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#decisions-made-while-planning).
+Every request here only adds to the interface
+([Old and new versions together](#rules-for-every-request)); none needs the user key. Their
+examples are in [Examples](#examples); the format 2 table's is
+[examples/settings-table-2.json](examples/settings-table-2.json).
 
-| Method | Path | For | Built in |
-|---|---|---|---|
-| `GET` | `/settings-table?format=2` | The [table of settings in format 2](settings-table.md#to-be-built-format-2), compressed when accepted as format 1 is. Without `format` (or with `format=1`), format 1 as above, from the kept copy. Any other `format` is `400 slice.bad_request` | 1B |
-| `POST` | `/catalog/entries` | The catalog's entries for one configuration: its catalog filaments, the table of layers' rows of its printer types and nozzles, their Orca print settings with their values; and, for the front server's conversion of a format 1 configuration, Orca print settings asked by name | 1B |
-| `GET` | `/catalog/offered` | Every offered catalog filament, for Add a filament | 1B |
-| `GET` | `/filament-values?alias=&printer=&nozzle_flow=` | One catalog filament's values for one printer type and nozzle, for advanced settings' Filament tab | 1C |
-| `POST` | `/profiles/check` | The one check of profiles' changes, at a save (no printer) and for the Settings step (one printer type and nozzle) | 1C |
+| Method | Path | For |
+|---|---|---|
+| `GET` | `/settings-table?format=2` | The [table of settings in format 2](settings-table.md#format-2), compressed when accepted as format 1 is. Without `format` (or with `format=1`), format 1 as above, from the kept copy. Any other `format` is `400 slice.bad_request` |
+| `POST` | `/catalog/entries` | The catalog's entries for one configuration: its catalog filaments, the table of layers' rows of its printer types and nozzles, their Orca print settings with their values; and, for the front server's conversion of a format 1 configuration, Orca print settings asked by name |
+| `GET` | `/catalog/offered` | Every offered catalog filament, for Add a filament |
+| `GET` | `/filament-values?alias=&printer=&nozzle_flow=` | One catalog filament's values for one printer type and nozzle, for advanced settings' Filament tab |
+| `POST` | `/profiles/check` | The one check of profiles' changes, at a save (no printer) and for the Settings step (one printer type and nozzle) |
 
 ### `POST /catalog/entries`
 
-**Body** ([catalog-entries-request.json](examples/to-be-built/slice-http/catalog-entries-request.json)):
+**Body** ([catalog-entries-request.json](examples/slice-http/catalog-entries-request.json)):
 `{"printers": [{"printer", "nozzle_flow"}], "filaments": [<alias>], "process_names": [<Orca print settings>]}`.
 `printers` and `filaments` are required (either may be empty); `process_names` is optional,
 left out meaning none. Bounds, the route's own and above the configuration's limits: at most as
@@ -493,7 +534,7 @@ slice.bad_request`. `process_names` is the front server's own, sent only by its 
 format 1 configuration; the front server removes it from a page's request before passing that
 on. A name past these bounds is never sent: the conversion reads it as lost.
 
-**Answer** `200` ([catalog-entries.json](examples/to-be-built/slice-http/catalog-entries.json)):
+**Answer** `200` ([catalog-entries.json](examples/slice-http/catalog-entries.json)):
 
 | Field | Meaning |
 |---|---|
@@ -508,7 +549,7 @@ on. A name past these bounds is never sent: the conversion reads it as lost.
 
 ### `GET /catalog/offered`
 
-**Answer** `200` ([catalog-offered.json](examples/to-be-built/slice-http/catalog-offered.json)),
+**Answer** `200` ([catalog-offered.json](examples/slice-http/catalog-offered.json)),
 compressed when accepted: `{"format": 1, "orca_version", "filaments": [...]}`, every offered
 alias sorted by alias, each with `alias`, `vendor`, `material` and `profiles`; each profile
 `name`, `fits` (names of Orca's printer profiles) and `no_high_flow_form` (the names of
@@ -520,50 +561,49 @@ two-flow printer profiles whose High Flow form it lacks, present only when not e
 **Query:** `alias`, `printer` (Orca's printer profile) and `nozzle_flow`, each required; a
 missing one, or a `nozzle_flow` that is neither word, is `400 slice.bad_request`.
 
-**Answer** `200` ([filament-values.json](examples/to-be-built/slice-http/filament-values.json)):
+**Answer** `200` ([filament-values.json](examples/slice-http/filament-values.json)):
 `{"format": 1, "orca_version", "alias", "filament_profile", "variants", "values"}`: the filament
 profile of the alias that fits the printer type and nozzle; `variants`, its
 `filament_extruder_variant` list; `values`, every entry of `filament_settings` and the two
 range settings (`nozzle_temperature_range_low`, `nozzle_temperature_range_high`), each a
 string, or, for a `per_variant` setting, a list in the order of `variants`; Orca's default
 where the profile holds none. `404 slice.unknown_filament`
-([unknown-filament.json](examples/to-be-built/slice-http/unknown-filament.json)) for an alias
+([unknown-filament.json](examples/slice-http/unknown-filament.json)) for an alias
 the catalog lacks or one with no filament profile for that printer type and nozzle.
 
 ### `POST /profiles/check`
 
-**Body** ([profiles-check-request.json](examples/to-be-built/slice-http/profiles-check-request.json)),
+**Body** ([profiles-check-request.json](examples/slice-http/profiles-check-request.json)),
 at most 524,288 bytes (512 kB; larger is `413 slice.bad_request`):
 `{"printers": [{"printer", "nozzle_flow"}], "profiles": [{"path", "alias", "overrides", "filament_overrides"}]}`.
 `path` is the profile's place in the configuration (`filaments[0].profiles[2]`), returned as
 it is; `alias` its filament's catalog filament; `overrides` and `filament_overrides` as in a
-profile's entry, a `per_variant` filament value as a string or as the object of
-[the configuration](configuration.md#to-be-built-format-2-an-onshape-groups-differences).
+profile's entry, a `per_variant` filament value as the object of
+[the configuration](configuration.md#format-2-an-onshape-groups-differences); as a string
+only with `printers` named, where it is that nozzle flow's.
 
 - **For a save** the front server sends only the profiles the save adds or changes, and
   `printers` empty. The check then holds what is wrong whatever the printer: `filament_overrides`
   against `filament_settings` (names, the per-flow form, each value within its entry's own
-  bounds) and `overrides` against `settings` (the same, and no name of `follows_nozzle`). Never
-  a printer's limit.
+  bounds; a plain string for a `per_variant` setting refused, `slice.bad_filament_overrides`,
+  "<setting> must be given for the standard nozzle, the High Flow nozzle or both.", the
+  configuration's rule 10) and `overrides` against `settings` (the same, and no name of
+  `follows_nozzle`). Never a printer's limit.
 - **For the Settings step**, one profile (the plate's changes on top) and one printer type and
   nozzle: the same, and, where the profile's alias fits that printer type and nozzle, each value
   against that printer profile's limits the check holds (`printer_limits`). An alias that does
   not fit is skipped there, not refused.
 
 **Answer** `200 {"problems": []}`, or `200 {"problems": [...]}`
-([profiles-check.json](examples/to-be-built/slice-http/profiles-check.json)), at most 50,
+([profiles-check.json](examples/slice-http/profiles-check.json)), at most 50,
 each `{"path", "printer", "nozzle_flow", "setting", "value", "limit", "report"}`: `printer` and
 `nozzle_flow` null for a problem that holds whatever the printer; `setting`, `value` and
 `limit` (strings, `limit` null when none applies) for the page's sentence; `report` an
 [error report](error-report.md) whose code is `slice.bad_overrides`,
 `slice.bad_filament_overrides`, `slice.profiles_not_offered`, `slice.unknown_printer` or
 `slice.setting_past_printer_limit` (only with a printer). It reads no part and starts
-nothing: the same functions the slice path runs.
+nothing: the same functions the slice path runs. Every report carries `where` `{"stage":
+"checking"}`, as every report of the slice service does.
 
-### The codes to be built
-
-| Code | Status | When | Built in |
-|---|---|---|---|
-| `slice.bad_filament_overrides` | `400` | A plate configuration's `filament_overrides`, or a profile's in `POST /profiles/check`, with a setting not offered, of the wrong form, out of its bounds, past an exclusive bound, `nil` where not allowed, a per-flow object for a plain setting, or a name outside `filament_settings` with a value no profile of the built-in default holds ([bad-filament-overrides.json](examples/to-be-built/slice-http/bad-filament-overrides.json)) | 1C |
-| `slice.unknown_filament` | `404` | `GET /filament-values` for an alias the catalog lacks, or with no filament profile for that printer type and nozzle ([unknown-filament.json](examples/to-be-built/slice-http/unknown-filament.json)) | 1C |
-| `slice.setting_past_printer_limit` | (in a problem of `POST /profiles/check`) | A value past a limit of the printer profile that the check holds, with a printer only ([profiles-check.json](examples/to-be-built/slice-http/profiles-check.json)) | 1C |
+Its codes, `slice.bad_filament_overrides`, `slice.unknown_filament` and
+`slice.setting_past_printer_limit`, are in [Error codes](#error-codes).

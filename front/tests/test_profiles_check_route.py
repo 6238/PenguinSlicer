@@ -11,9 +11,9 @@ import pytest
 from front_helpers import Lines, front, shut, sign_in
 from penguin_front.configuration_merge import DEFAULT_2
 
-TO_BE_BUILT = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "to-be-built"
-REQUEST = json.loads((TO_BE_BUILT / "wizard-front" / "profiles-check-request.json").read_text())
-PROBLEMS = (TO_BE_BUILT / "slice-http" / "profiles-check.json").read_bytes()
+EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
+REQUEST = json.loads((EXAMPLES / "wizard-front" / "profiles-check-request.json").read_text())
+PROBLEMS = (EXAMPLES /"slice-http" / "profiles-check.json").read_bytes()
 GROUP = {"X-PenguinSlicer-Group": "dev-group"}
 
 

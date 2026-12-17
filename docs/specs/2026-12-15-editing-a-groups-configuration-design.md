@@ -382,17 +382,13 @@ Nothing beyond approving this design: no choice is left here.
 
 - The header's reload glyph becomes the gear; the line reads "Config: PenguinSlicer default"
   for an Onshape group that never saved. The area and reads are new.
-- Today's document is a whole copy naming one printer, and one filament profile and one set
-  of Orca print settings in every profile, with a colour for each filament and no identifiers.
-  The differences under a new name, profiles with Layers, and the built-in default's fixed
-  identifiers and list of changes are new. The save is used by no screen, writes no history,
-  takes no save identifier and has no rate limit; Download and Put back from a file are new.
-- The plate keeps its choice by name; a newer configuration read on the Preview or Send step
-  always slices again; the notification reads "The plate now uses PLA · Standard.". The
-  contract and guides describe a fixed set changed by hand; the upload switch stays.
-- Built sentences reworded to say "Onshape group" ("No printer is paired with this group
-  yet." and others), and "Tell the PenguinSlicer team…" becomes "Tell PenguinSlicer
-  developers what you were doing when it happened." everywhere. The details list each.
+- Built in stage 1 of [the plan](../plans/2026-12-17-before-other-groups-plan.md) (Thu
+  2026-12-17), under the screens: the differences, the conversion, profiles with Layers, the
+  built-in default's identifiers and changes, the save with its identifier, limit and
+  history, the history and file routes, the page's read by id and "The parts now use …", and
+  the reworded sentences. What remains: no screen saves, and Download and Put back from a
+  file have no page; a newer configuration read on the Preview or Send step still always
+  slices again; the upload switch stays.
 - **From the text before the mockup rounds:** the header, card rows, "Close configuration" and
   "Back to configuration" became the band, the list and the named back button; one section per
   filament replaced Filaments and Profiles; Uploaded files, a filament's colour and place, a

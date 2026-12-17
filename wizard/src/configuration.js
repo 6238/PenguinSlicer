@@ -8,7 +8,7 @@
 //
 // From stage 1 of the plan before other Onshape groups the page reads the configuration's new form
 // (`GET /api/configuration?shape=new`: the built-in default merged with the Onshape group's
-// differences, contracts/configuration.md "To be built"), whose profiles name no printer profile,
+// differences, contracts/configuration.md "Format 2, an Onshape group's differences"), whose profiles name no printer profile,
 // filament profile or Orca print settings. The page works each profile out for the printer type
 // and nozzle it slices for, from the catalog entries (`POST /api/catalog/entries`): its filament
 // profile, the one of its catalog filament that fits the printer type and nozzle; its Orca print

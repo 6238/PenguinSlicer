@@ -1,5 +1,5 @@
-"""POST /catalog/entries and GET /catalog/offered (contracts/slice-http-interface.md, "To be
-built: the wider catalog and profiles"), against the real checked-in catalog: the answers held
+"""POST /catalog/entries and GET /catalog/offered (contracts/slice-http-interface.md, "The
+wider catalog and profiles"), against the real checked-in catalog: the answers held
 to their examples' shapes, lost names, the route's bounds, and G-Flex PETG's own filament
 profile in no list a user adds from."""
 import gzip
@@ -13,10 +13,10 @@ from penguin_slice.catalog import load_catalog
 from penguin_slice.settings_table import load
 from test_web import app_with, assert_error_report, work  # noqa: F401 - a fixture
 
-TO_BE_BUILT = CONTRACTS / "examples" / "to-be-built" / "slice-http"
-REQUEST = json.loads((TO_BE_BUILT / "catalog-entries-request.json").read_text())
-ENTRIES = json.loads((TO_BE_BUILT / "catalog-entries.json").read_text())
-OFFERED = json.loads((TO_BE_BUILT / "catalog-offered.json").read_text())
+SLICE_HTTP = CONTRACTS / "examples" / "slice-http"
+REQUEST = json.loads((SLICE_HTTP / "catalog-entries-request.json").read_text())
+ENTRIES = json.loads((SLICE_HTTP / "catalog-entries.json").read_text())
+OFFERED = json.loads((SLICE_HTTP / "catalog-offered.json").read_text())
 G_FLEX = "Polymaker G-Flex PETG"
 
 

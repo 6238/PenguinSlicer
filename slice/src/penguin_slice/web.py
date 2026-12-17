@@ -67,7 +67,7 @@ from pathlib import Path
 from flask import Flask, Response, g, jsonify, request, send_file
 from werkzeug.exceptions import HTTPException
 
-from . import catalog_routes, limits, part_store, profile_routes
+from . import catalog_routes, limits, part_store, profile_routes, start_slice
 from . import sentry as sentry_sender
 from .errors import error_report, frames_of, of_the_service, report_for_code
 from .jobs import FINAL, KEEP_ALIVE, JobPool, QueueFull, RepeatedSubmission, SafeLog, Stopping, exception_text
@@ -173,7 +173,8 @@ def remove_job_files(configuration):
         shutil.rmtree(configuration.work_dir, ignore_errors=True)
 
 
-def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, environ=None, store=None, sentry=None):
+def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, environ=None, store=None, sentry=None,
+               start_up_slice=False):
     """The app. `work_dir` holds every slice job's files and the part store (a new temporary
     folder when None); `pool` is a JobPool whose worker is slice_worker (made here when
     None); `store` is the part store (made here, in a new folder of `work_dir`, when None);
@@ -181,11 +182,14 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     changes an answer or a slice job: the pool made here counts those failures
     (JobPool.log_failures). `sentry` is the Sentry sender serve made before any setting was
     read (made here on `work_dir` when None); it registers on the SafeLog's hooks, so every
-    line passes its gate. Raises limits.SettingError, before anything else, for a setting
-    it refuses."""
+    line passes its gate. `start_up_slice` (serve's): the health check answers healthy only
+    once the start-up slice (start_slice.py, which serve runs) has succeeded, unless
+    PENGUIN_SLICE_START_SLICE is 0; an app made without it answers healthy at once. Raises
+    limits.SettingError, before anything else, for a setting it refuses."""
     limits.max_peak_mb(environ)          # a bad setting stops the service at start
     limits.time_limit_s(environ)
     limits.stop_bound_s(environ)         # read again by serve, which uses it
+    wanted = limits.start_slice(environ)
     sentry_settings = limits.sentry_settings(environ)
     version = limits.release_version(environ)
     places = {"max_running": limits.max_running(environ), "max_queued": limits.max_waiting(environ)}
@@ -224,7 +228,11 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     app.extensions["penguin_slice_log_buffer"] = buffer
     app.extensions["penguin_slice_version"] = version
     app.extensions["penguin_slice_sentry"] = sentry
-    health = json.dumps({"version": version})     # made once: the route reads nothing
+    app.extensions["penguin_slice_work_dir"] = work_dir
+    # The health check's answer, which the start-up slice decides (made once: the route reads
+    # one attribute and nothing else).
+    start = start_slice.StartSlice(version, pending=start_up_slice and wanted)
+    app.extensions["penguin_slice_start"] = start
     every_line = log
 
     def log(entry):
@@ -525,10 +533,14 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
 
     @app.get("/health")
     def healthy():
-        """Railway's health check of the slice service at Railway (phase 3): 200 at once with
-        the version, for any caller. It reads nothing, takes no lock a slice, a stop or a
-        gathering holds, and writes no line, so a check every few seconds fills no log."""
-        return Response(health, mimetype="application/json")
+        """Railway's health check of the slice service at Railway (phase 3): 200 with the
+        version once the start-up slice has succeeded (at once without one), 503 with its
+        state and reason until then and for good after it failed, for any caller. It reads
+        nothing, takes no lock a slice, a stop or a gathering holds, and writes no line (a 503
+        included), so a check every few seconds fills no log."""
+        status, body = start.health()
+        g.penguin_line_written = True            # no refusal line for a 503: the check is no refusal
+        return Response(body, status=status, mimetype="application/json")
 
     # GET /settings-table is catalog_routes', registered below.
 

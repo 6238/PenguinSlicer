@@ -112,6 +112,18 @@ joints and the deploy check's reading of it ([Running hosted](#running-hosted)),
 `PENGUIN_SENTRY_DSN`, `PENGUIN_SENTRY_REQUIRED`, `PENGUIN_SENTRY_LOG_FLUSH_S`,
 `PENGUIN_SENTRY_SLOW_S` and `PENGUIN_SENTRY_SUMMARY_S`
 ([Secrets and settings](#secrets-and-settings)), each with the tests its section names.
+Of [stage 1 before other Onshape groups](#before-other-onshape-groups-stage-1), built
+Thu 2026-12-17 against the fake slice service and joined with the real slice service: the
+configuration's format 2, its merge over the built-in default, the conversion of format 1,
+the format 2 save, the file's preview, the Settings step's check and the copy command
+([The configuration](#the-configuration)); [the configuration's history](#the-configurations-history);
+the table's `format` passed on, the catalog's three pass-throughs and the routes kept for
+pages of before ([The table of settings](#the-table-of-settings)); the submit's two ids and
+the slice job's line naming the configuration's filament and profile
+([Submitting a plate configuration](#submitting-a-plate-configuration)); the reports `sends`
+with those names and `kept-routes` ([The log](#the-log), "Reading"); and the codes
+`front.configuration_file_invalid` and `front.configuration_save_unknown` with
+`front.configuration_invalid` a failure of the service ([Error reports](#error-reports)).
 What this file says of those is true of the code in `front/` and `together/`;
 every other sentence is design: it restates each requirement of the guide in the builder's
 terms, with the code-level names (requests, settings, constants, error codes, records) and
@@ -169,6 +181,7 @@ printer.
 - [The sliced file's details and the sliced file](#the-sliced-files-details-and-the-sliced-file)
 - [Two hours, the sweep, and the backstop](#two-hours-the-sweep-and-the-backstop)
 - [The configuration](#the-configuration)
+- [The configuration's history](#the-configurations-history)
 - [The table of settings](#the-table-of-settings)
 - [The bucket interface](#the-bucket-interface)
 - [The log](#the-log)
@@ -241,9 +254,9 @@ syncs) belongs to one process.
 | With | What passes | Contract |
 |---|---|---|
 | The wizard | Pages; parts and plate configurations going up; progress, the sliced file's details and the sliced file coming down; the group's configuration; the table of settings; the page's reports about itself; from phase 5, sends and the printer's status | [The wizard and the front server](../contracts/wizard-front-server.md); [error reports](../contracts/error-report.md); [progress reports](../contracts/progress-report.md) |
-| The slice service | Parts and [plate configurations](../contracts/plate-configuration.md) in; progress, the [sliced file](../contracts/sliced-file.md) and its summary, the [table of settings](../contracts/settings-table.md), the list of slice jobs and log lines out | [The slice service's HTTP interface](../contracts/slice-http-interface.md) |
+| The slice service | Parts and [plate configurations](../contracts/plate-configuration.md) in; progress, the [sliced file](../contracts/sliced-file.md) and its summary, the [table of settings](../contracts/settings-table.md), the catalog's entries, the offered list, a catalog filament's values, the check of profiles, the list of slice jobs and log lines out | [The slice service's HTTP interface](../contracts/slice-http-interface.md) |
 | Onshape | Who a user is and their companies and classrooms; from phase 4, the parts a user selected, on behalf of the Onshape integration | Onshape's public interface |
-| The state bucket | Configurations, sliced files and their records; from phase 5 the relay's records | [The configuration](../contracts/configuration.md) for the configuration |
+| The state bucket | Configurations (format 1 kept, format 2 differences) and the configuration's history, sliced files and their records; from phase 5 the relay's records | [The configuration](../contracts/configuration.md) for the configuration |
 | The relay, from phase 5 | Who is asking; a store for its records; the sliced file | [The interface the relay offers its caller](../delivery/README-details.md#the-interface-the-relay-offers-its-caller) |
 
 **Open:** [the cost](README.md#the-cost); nothing to build depends on it.
@@ -305,13 +318,17 @@ below: [The cookie](#the-cookie), [Groups and the current group](#groups-and-the
   `errors.FRONT_REPORTS` with its status, `retryable` and its two sentences, added in the
   commit that first produces it. So far: `front.bad_request`, `front.no_such_request`,
   `front.unexpected`, `front.not_signed_in`, `front.group_not_allowed`,
-  `front.configuration_changed`, `front.configuration_invalid`, `front.slice_unreachable`,
+  `front.configuration_changed`, `front.configuration_invalid`,
+  `front.configuration_file_invalid`, `front.configuration_save_unknown`,
+  `front.slice_unreachable`,
   `front.state_bucket_unreachable`, `front.too_many_requests`, `front.slice_unknown`,
   `front.sliced_file_not_ready`, `front.sliced_file_expired`, `front.too_many_streams`,
   `front.delivery_unknown` (phase 5) and
   `front.sliced_file_too_large` (whose status is `None`: it is only ever the `error` of a
   `failed` report). A report whose sentence must say what in particular
-  went wrong (`front.configuration_invalid`) passes its own `message`; a refusal that needs
+  went wrong (`front.configuration_file_invalid`, naming the file) passes its own `message`;
+  one that must say where passes `where` (`path`, and for a file `why` and `problem`); a
+  refusal that needs
   a header beside its report passes `headers` (`Retry-After` on `front.too_many_requests`).
   Another component's report is passed by raising `PassedReport(status, body, report)`,
   answered with its bytes unchanged, with `headers` beside it when it has any (the relay's
@@ -350,8 +367,10 @@ below: [The cookie](#the-cookie), [Groups and the current group](#groups-and-the
 - The application's requests, enumerated from the application, are exactly the contract's
   for the phase built: the test reads the contract's table "The requests at a glance" from
   [the contract](../contracts/wizard-front-server.md#the-requests-at-a-glance) and holds the
-  application to `BUILT` in `tests/test_rules.py`, the requests built so far, every one of
-  them a phase 2 row. Each item that builds a request adds it to `BUILT`.
+  application to `BUILT` in `tests/test_rules.py`, the requests built so far, no more and no
+  fewer. Each item that builds a request adds it to `BUILT`; stage 1 before other Onshape
+  groups added its eleven rows (three of them new shapes of requests already offered:
+  `shape=new`, the format 2 save and `format=2`).
 - A path and a method the front server does not offer each answer `404`
   `front.no_such_request`.
 - A request whose JSON body is not JSON answers `400` `front.bad_request`.
@@ -855,11 +874,15 @@ in the query parameter `group`, and when both are present they must be equal. Th
 server accepts it only when the cookie lists it among the user's groups. A request that acts
 for a group and names none, names one the cookie does not list, or names two that differ is
 answered `403` `front.group_not_allowed` and the refusal is logged. The requests that act
-for a group: `GET` and `PUT /api/configuration`; `POST /api/parts`; `POST /api/slices`;
+for a group: `GET` and `PUT /api/configuration`; `POST /api/configuration/file-preview`;
+`POST /api/profiles/check`; `GET /api/configuration/history`, `/history/<entry>` and
+`/history/<entry>/file`; `GET /api/filament-values`; `POST /api/parts`; `POST /api/slices`;
 `GET /api/slices/<slice>`, its `/events`, `/summary` and `/file`; and from phase 5 every
 `/api/printer` request. The page's reports carry the group when the page has one and are
-never refused for it. `/api/me`, `/api/settings-table`, the page files and the sign-in
-requests act for no group.
+never refused for it. `/api/me`, `/api/settings-table`, `POST /api/catalog/entries`,
+`GET /api/catalog/offered`, the page files and the sign-in requests act for no group, and an
+Onshape group header sent with one of them is ignored, neither checked nor refused
+(`tests/test_catalog_routes.py::test_an_onshape_group_sent_with_the_entries_is_ignored`).
 
 **`GET /api/me`** answers from the cookie, with no call to Onshape: `user` (`id`, the user
 key, and `name`) and `groups` (at least one, each `id` and `name`, in a fixed order; "the
@@ -1588,9 +1611,10 @@ for another user key.
 - Asking about, following, and fetching the details or the file of another user's slice
   job each answer `404` `front.slice_unknown`, the same body as for one that never existed,
   and write a refusal line.
-- No request to the stand-in for the slice service lacks the user key, except the three that
+- No request to the stand-in for the slice service lacks the user key, except those that
   answer for the whole slice service (the table of settings, the list of slice jobs, the
-  log).
+  log, and from stage 1 before other Onshape groups the catalog's entries, the offered list,
+  a catalog filament's values and the check of profiles).
 
 ## The slice service's requests
 
@@ -1611,7 +1635,10 @@ own default. The requests it uses, with every answer's shape, status and code, a
 | `GET /slices/<job>/events` | [Following](#following-slice-jobs-and-storing-sliced-files) each unfinished slice job |
 | `GET /slices/<job>/file`, `GET /slices/<job>/summary` | Collecting the sliced file and its summary |
 | `DELETE /slices/<job>/file` | Telling the slice service the sliced file is stored |
-| `GET /settings-table` | [The table of settings](#the-table-of-settings) |
+| `GET /settings-table` (`format` as the page asked) | [The table of settings](#the-table-of-settings); with `format=2`, also the conversion of format 1 ([The configuration](#the-configuration)) |
+| `POST /catalog/entries` | [The catalog's pass-throughs](#the-catalogs-pass-throughs), the conversion (with `process_names`) and the copy command |
+| `GET /catalog/offered`, `GET /filament-values` | [The catalog's pass-throughs](#the-catalogs-pass-throughs) |
+| `POST /profiles/check` | The check at a save, with no printer, and the Settings step's check, with one ([The configuration](#the-configuration)) |
 | `GET /log?after=<n>` | [Gathering](#the-log) the slice service's log lines |
 
 The front server never uses the slice service's request to cancel a slice job
@@ -1661,11 +1688,25 @@ is never sent twice whatever `again` says. `renewals` counts the sets given up.
 | `POST /slices` | `True` | A repeated submission is answered with the first attempt's slice job |
 | `GET /slices`, `GET /slices/<job>`, `GET /slices/<job>/events`, `GET /slices/<job>/summary`, `GET /slices/<job>/file` | `True` | The listing and asking about a slice job, which change nothing |
 | `GET /settings-table`, `GET /log?after=<n>` | `True` | The table and the gathering, which change nothing the next asking does not repeat |
+| `POST /catalog/entries`, `GET /catalog/offered`, `GET /filament-values`, `POST /profiles/check` | `True` | Each reads the catalog or checks values and starts nothing |
 | `DELETE /slices/<job>/file` | `False` | Made again it would reach the new process, whose `slice.unknown_job` the following takes for a delete done while the old process still holds its copy; a failure is tried again as a step of storing, after a wait |
 | `POST /parts` | `False` | The upload is passed on as it comes and not kept; its failure is answered to the page, which uploads again by itself |
 
 A progress stream open on the old process ends when that process is killed; the page, asking
 about its slice job, is told the slice job is unknown and submits again.
+
+**The front server's own calls of the wider catalog** (stage 1 before other Onshape groups,
+built): `slice_client.ask_json(client, method, path, body)` makes one with `again=True` and
+gives the raw `200`; the slice service not answering, or answering `503` after the client's
+own second try, is `SliceUnreachable`; its `404` is `NotOffered` (a slice service of before),
+which every caller answers as `503` `front.slice_unreachable` with nothing written; any other
+answer is a failure inside the front server. `settings_table_2` asks
+`GET /settings-table?format=2` and takes a table not of format 2 (a slice service of before
+serves format 1 whatever it is asked) as `NotOffered` too; `catalog_entries` and
+`profiles_check` ask their routes. The pass-throughs answer through
+`settings_table.pass_through` instead ([The catalog's pass-throughs](#the-catalogs-pass-throughs)).
+The requests' timing (`requests_timing._SLICE_OPERATIONS`) names none of these routes, so the
+slow-request and summary lines count them as `slice:other`.
 
 ### Tests
 
@@ -1841,7 +1882,24 @@ A `202` whose body is not a slice job (no `job` of the id's form, no `progress` 
 stored, as on the stream. The slice service's `part_warnings` are not in the answer, since
 the contract's slice job has none; they reach the page in the summary. Each acceptance
 writes a line `slice_submitted` (`user_key`, `group`, `slice`, `plate_id`, `submission_id`,
-`state`, and `repeat`, true when the slice job was already followed).
+`state`, and `repeat`, true when the slice job was already followed; and from stage 1 before
+other Onshape groups `process`, `filament_overrides`, the count of the plate's filament
+changes, and the configuration's fields below).
+
+**The configuration's ids** (stage 1 before other Onshape groups, built). The submit's body
+may carry two top-level fields of the front server's own, `config_filament_id` and
+`config_profile_id` (`slices.CONFIGURATION_IDS`), the ids of the configuration's filament and
+profile the plate was made with. The front server removes them before the plate configuration
+reaches the slice service, which refuses a field it does not list; a body holding neither is
+passed byte for byte (`without_configuration_ids`). `configuration_names` then writes into
+`slice_submitted` `config_filament_id`, `filament_name`, `config_profile_id`, `profile_name`
+and `layers`, the names and the Layers taken from the Onshape group's merged configuration
+(its stored differences held to the rules, else the built-in default), never from the page's
+text; an id it does not find, a submit with neither id (a page of before) and a state bucket
+that does not answer give `None` ids as sent and the names "name not known"
+(`NAME_NOT_KNOWN`), with no Layers. The submit converts nothing: a format 1 document not yet
+converted reads as the built-in default here. Tests: `tests/test_slices_configuration_ids.py`
+(`test_a_submit_without_the_ids_is_passed_on_byte_for_byte` among them).
 
 ### Tests
 
@@ -2528,20 +2586,30 @@ phase 5 test below but the R2 form's check of the new upload time, which is phas
 ## The configuration
 
 Guide: [The configuration](README.md#the-configuration).
-Contract: [the configuration](../contracts/configuration.md),
+Contract: [the configuration](../contracts/configuration.md) and its
+[format 2](../contracts/configuration.md#format-2-an-onshape-groups-differences),
 [`GET /api/configuration`](../contracts/wizard-front-server.md#get-apiconfiguration--read-it),
-[`PUT /api/configuration`](../contracts/wizard-front-server.md#put-apiconfiguration--write-it).
+[`PUT /api/configuration`](../contracts/wizard-front-server.md#put-apiconfiguration--write-it),
+[the configuration format 2, its history and the catalog](../contracts/wizard-front-server.md#the-configuration-format-2-its-history-and-the-catalog).
+Design: [editing an Onshape group's configuration](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md)
+and [profiles an Onshape group makes for itself](../docs/specs/2026-12-15-group-profiles-design-details.md).
 
-A group's **configuration** is the settings everyone in the group shares: one JSON document
-for each group, in the state bucket under the group's id (*proposed* name:
-`config/<group id>.json`), read whole and written whole. Its fields are the contract's:
-`format`, `printer`, `upload_units`, `filaments` (each `name`, `colour`, `profiles`, each
-profile `name`, `purpose`, `printer`, `filament`, `process`, `overrides`), and `note`. It
-holds no secret.
+An Onshape group's **configuration** is the settings everyone in the Onshape group shares. It
+holds no secret. The state bucket holds it in two forms, each read whole and written whole:
 
-**Reading.** `GET /api/configuration` answers the current group's configuration whenever
-the wizard asks (when a page opens, and so after every sign-in, and when the user presses
-the reload glyph): `configuration`, `source` (`"group"` or `"default"`), `name` (the
+- **Format 1**, `config/<group id>.json`: the whole document as pages of before read it.
+  Never written by this release or any later one. It is read as it is for a page of before
+  (a `GET` without `shape=new`), and read once to start an Onshape group's differences
+  ([The conversion of format 1](#the-conversion-of-format-1)).
+- **Format 2**, `config-2/<group id>.json`, kind `configuration`, format 2 in
+  `records.FORMATS`: the Onshape group's **differences** from the **built-in default**. Read
+  only with `shape=new`; written only by a save or by the conversion.
+
+**Format 1, for pages of before.** Its fields are the contract's: `format`, `printer`,
+`upload_units`, `filaments` (each `name`, `colour`, `profiles`, each profile `name`,
+`purpose`, `printer`, `filament`, `process`, `overrides`), and `note`.
+`GET /api/configuration` without `shape=new` answers exactly as before, never reading
+`config-2/`: `configuration`, `source` (`"group"` or `"default"`), `name` (the Onshape
 group's name, or `"PenguinSlicer default"`) and `revision` (the state bucket's marker of the
 saved document as it stands, invalid or not, or `null` when there is none). **The front
 server never gives the wizard a configuration it cannot use:**
@@ -2567,43 +2635,28 @@ server never gives the wizard a configuration it cannot use:**
   overrides against the table of settings; the slice service does, when a plate
   configuration arrives.
 
-**Writing.** `PUT /api/configuration` takes `{"based_on": <revision>, "configuration": …}`
-and writes the whole document only if the saved one is still `based_on` (a conditional
-write; `null` creates one only if none exists). Answers: `200` `{"revision", "source":
-"group", "name"}`; `409` `front.configuration_changed` when someone else changed it first,
-nothing written or merged; `422` `front.configuration_invalid` for a document that breaks
-the six rules, its sentence naming the first rule broken. **A repeat** whose first attempt
-was written finds `based_on` stale: when the condition fails and the saved document is the
-one this request carries, the answer is `200` with the current `revision` (*proposed*: the
-front server writes the document in one canonical form, and compares that form). Every edit
-writes a log line with the user's name and what changed (*proposed*: the paths of the fields
-that changed, with old and new values). An edit replaces the document; nothing else deletes
-it.
+**Format 1 is never written.** A `PUT /api/configuration` whose body holds `configuration`
+and no `differences` (a page of before's write) is `422` `front.configuration_invalid` by
+rule 2 at the path `format`, "format 1 is not a format this server writes", and nothing is
+written; `config/<group id>.json` changes only by hand, through Cloudflare's console,
+following [the annotated example](../contracts/configuration.md#an-annotated-example-for-writing-one-by-hand).
 
-**The fixed set, until the edit screens exist.** The edit screens are a feature of their
-own, in no phase yet ([the plan](../docs/plans/penguin-slicer-plan.md#known-future-work)).
-Until they exist every group gets the built-in default, unless the owner places a document by
-hand in the state bucket through Cloudflare's console, following
-[the annotated example](../contracts/configuration.md#an-annotated-example-for-writing-one-by-hand).
-`PUT` is built in phase 2 all the same, with nothing in the wizard using it, to prove the
-conditional write on a folder and then on R2.
-
-**A format number.** The front server reads every format up to its own. A change that raises
-the configuration's format is served only to a page whose `X-PenguinSlicer-Page` reads it;
-an older page is answered in the format it reads
-([the contract](../contracts/wizard-front-server.md#a-page-loaded-before-a-deploy)). Nothing
-is built for it while there is one format.
+**A format the page asks for.** A page states which format it reads, and the front server
+keeps no table of versions: `shape=new` asks for format 2, and a request without it is
+answered format 1 ([the contract](../contracts/wizard-front-server.md#a-page-loaded-before-a-deploy)).
+The routes kept in that form for pages of before are counted for their retirement
+([Routes kept for pages of before](#routes-kept-for-pages-of-before)).
 
 **Open:** [a configuration that names a profile the catalog has lost](README.md#a-configuration-that-names-a-profile-the-catalog-has-lost),
 settled at the first Orca upgrade; build no comparison.
 
-**As built** (`penguin_front.configuration`): the built-in default is
-`penguin_front/default_configuration.json`, the contract's example file byte for byte. A
+**As built, format 1** (`penguin_front.configuration`, `parse`): the built-in default of
+format 1 is `penguin_front/default_configuration.json`, the contract's example file byte for
+byte; the conversion compares with it (`DEFAULT_1`). A
 saved document over `MAX_CONFIGURATION_BYTES` (262,144) is not read. The line for an invalid
 one is `configuration_invalid` (`group`, `user_key`, `rule` 1 to 6, `path`, empty for the
 whole document, `why` in plain words, `revision`). Bytes nested deeper than Python's
-reader goes (it raises `RecursionError`) are rule 1's "not JSON", on a read and where a
-write reads the old document alike. A field's name is shown cut to 200 characters in a
+reader goes (it raises `RecursionError`) are rule 1's "not JSON". A field's name is shown cut to 200 characters in a
 `path`, a `why` and an answer, and a wrong `format` by its kind or as JSON cut to 40. The
 first rule broken is the lowest number broken, and within it the first mistake the checks
 meet. The checks run in a fixed order of fields, not in the document's order: in each
@@ -2614,63 +2667,463 @@ then the document's `printer`, `upload_units`, `note` and `filaments`; each fila
 order. So a document whose `note` is too long and whose `upload_units` is `"cm"` is named at
 `upload_units`, whichever comes first in it. The rules are those
 of the contract and no more: a `note` is text of at most 2,000 characters, a colour's
-hexadecimal digits may be of either case, names are compared exactly. A write checks the
-document as sent, its own `format` included, and writes it with `records.record_bytes`, the
-one canonical form; a write whose condition fails is answered `200` with the saved marker
-when the saved bytes are exactly the bytes it would write, `409` otherwise (a `based_on`
-of a document that is gone included). A body that is not an object holding `based_on` (a
-revision of at least one character, or null) and `configuration` is `400`
-`front.bad_request`. `configuration_edited` holds `group`, `user_key`, `user_name`,
-`revision` and `changes`, each `{"path", "old", "new"}` for a leaf that differs, null for a
-field not there; an old document that cannot be read counts as empty, and one read but nested
-deeply is walked whole (the walk keeps a list of its own, not Python's calls). A state bucket that
-fails is `503` `front.state_bucket_unreachable` on either request.
+hexadecimal digits may be of either case, names are compared exactly. A state bucket that
+fails is `503` `front.state_bucket_unreachable`.
+
+### Format 2: the built-in default and the merge
+
+Built (stage 1 before other Onshape groups, Thu 2026-12-17). Contract:
+[format 2, an Onshape group's differences](../contracts/configuration.md#format-2-an-onshape-groups-differences).
+
+**The built-in default** of format 2 is `penguin_front/default_configuration_2.json`, equal to
+[examples/configuration-default-2.json](../contracts/examples/configuration-default-2.json)
+(`tests/test_default_configuration_2.py`), read once at start (`configuration_merge.DEFAULT_2`).
+Its ids are `dpetg`, `dpla`, `dgflex` and the profiles `dpetgstruct`, `dpetgpulley`,
+`dpetgmount`, `dpetgdraft`, `dplastd`, `dgflexstd`: each begins with `d` and is never 8
+characters long, so it never meets an id the page or the conversion makes, which are exactly
+8. Each profile writes `filament_overrides` (`{}` when empty). Its `default_version` is
+derived from `changes` (`default_version_of`: the last item's `at` and the count of items,
+`2026-12-14.1`), and a fast test recomputes it. Its printer type and nozzle, for a plate of an
+Onshape group with no printer and none for download, is `DEFAULT_PRINTER`, the H2S with the
+0.6 mm High Flow nozzle.
+
+**The differences** are the Onshape group's changes to the built-in default, by id:
+`upload_units` when it differs, `download_printers`, and `filaments` with `added`, `removed`
+and `changed` (each optional, left out meaning none), and `saved`, written by the front server
+at every save. `configuration_formats.parse_differences(raw)` holds them to the rules 1 to 4,
+6 and 7 to 12 of the contract and gives the differences and `None`, or `None` and the first
+rule broken (`Broken(rule, path, why)`). Where the rules overlap:
+
+- a missing `id` is rule 7 and a missing `layers` of an added profile rule 9, never rule 3; a
+  field not listed is rule 11, but inside `saved` rule 12 and inside a `download_printers`
+  entry rule 8, a missing field of those two objects likewise;
+- the printer type of a `download_printers` entry (rule 8, two entries of one printer type)
+  is the name of Orca's printer profile before its " <size> nozzle" ending (`model_of`);
+- only a changed entry's `overrides` or `filament_overrides` may map a name, or one flow, to
+  null (removing the built-in default's change of it); an added entry may not (rules 6 and 10);
+- a plain string for a setting Orca keeps for each nozzle flow (rule 10) and a setting that
+  follows the nozzle in `overrides` are not refused here but by the slice service's check at a
+  save: the front server reads no table of settings at a save.
+
+**The merge** (`configuration_merge.merged(default, differences)`, in the front server only;
+the wizard never merges) starts from the built-in default's filaments, drops the ids in
+`removed`, applies `changed` at the grain of a field (`overrides` and `filament_overrides`
+name by name, a per-flow value flow by flow, null removing), adds `added`, brings back an
+entry of `dropped` the differences still use, marked `no_longer_offered`, settles names in one
+place (of two of one name, the one holding no differences is left out; when both hold
+differences the built-in default's shows with `display_suffix` " (PenguinSlicer)"), and sorts
+the filaments by name after Unicode case folding (`sort_key`); a filament's profiles keep the
+built-in default's order, the Onshape group's added ones after. Every merged profile carries
+`overrides` and `filament_overrides` (`{}` when empty), as the contract's merged example does.
+`merged` takes differences already held to the rules and never raises: every caller holds
+stored differences to the rules with `parse_differences` first, and differences that break
+one count as none.
+
+### Reading format 2
+
+`GET /api/configuration?shape=new` answers `configuration` (the merged configuration),
+`differences` (the stored ones, the converted ones, or `null`), `default_version`, `name`
+(always the Onshape group's name, never "PenguinSlicer default"), `revision` (the marker of
+`config-2/<group id>.json`, or `null`) and `unusable`. `configuration.current` reads, in
+order: `config-2/<group id>.json` held to the rules; else a valid `config/<group id>.json`
+turned into differences and written ([The conversion of format 1](#the-conversion-of-format-1));
+else no differences. Stored differences that break a rule (rule 4's no filament or a filament
+with no profile held on their merged configuration, `configuration_formats.merged_problem`),
+or a format 1 document that does, are **unusable**: the answer is the built-in default alone with `unusable`
+`{"why": "<the reason> (rule N)"}` (`why_unusable`), the stored file is left as it is, and
+the line `configuration_invalid` (`group`, `user_key`, `rule`, `path`, `why`, `revision`) is
+written. A document over 262,144 bytes is not read (rule 1). A state bucket that fails is `503`
+`front.state_bucket_unreachable`.
+
+### The conversion of format 1
+
+At the first `shape=new` read of an Onshape group with a valid `config/<group id>.json` and no
+`config-2/<group id>.json`, the front server turns the document into differences
+(`configuration_formats.conversion`) and writes them at once with `if_absent`. A lost race
+reads the winner's differences. Nothing is written back to `config/`, no history entry is
+written, and nothing converts back. The written `config-2/<group id>.json` is its record; its
+one line, `configuration_converted_left_out` (`group`, `revision`, `left_out`, each item
+`{"filament", "profile", "why"}`, `profile` null for a whole filament), is written only when
+it left something out, an error to Sentry. A save sent before any read converts the same way
+([Saving](#saving), step 2).
+
+**What it asks the slice service** (`configuration._convert`): `GET /settings-table?format=2`
+for the catalog's printers, then `POST /catalog/entries` with the one printer type and nozzle
+the document names (`target`), no filament, and the document's `process` names in document
+order as `process_names` (`catalog_request`), each once. A `process` longer than 120
+characters, or past the 100 names the route takes (`MAX_PROCESS_NAME_CHARS`,
+`MAX_PROCESS_NAMES`), is never sent and is read as one the catalog lacks, so a hand-written
+document never fails its read for ever. A slice service that does not answer, one that is
+stopping (`503`) and one of before (`404`, or a table of format 1) are answered `503`
+`front.slice_unreachable` with nothing written; the page retries.
+
+**The rules it applies**, as the editing design's details give them, with what was settled
+while building:
+
+- `printer` becomes `download_printers`: none for the built-in default's printer profile or
+  one the catalog lacks; else one entry, `high_flow`, but `standard` for a 0.2 mm nozzle or a
+  model with one flow.
+- Each profile's `process` becomes a Layers word on that printer type and nozzle: the word
+  whose row of the table of layers names exactly those Orca print settings, an exact set
+  preferring Medium, then Thin, then Thick (so a set that is both Thin and Medium converts to
+  Medium); else the word whose set's layer height is nearest, a tie to Medium. `overrides`
+  gains every value in which the named Orca print settings differ from the word's, but for
+  the settings that follow the nozzle (`follows_nozzle` in the format 2 table); a user's own
+  override of any name is kept as it was, so the profile slices as before. A `process` the
+  catalog lacks gives `medium` and no added override.
+- A filament whose profiles name filament profiles of two catalog filaments is split into one
+  filament per catalog filament, the later ones named "<name> 2", "<name> 3"; the colour and a
+  top-level `note` are dropped.
+- Compared with today's format 1 default file (`DEFAULT_1`): name by name for `overrides`,
+  field by field for `purpose`, by the `process` string for `layers`; the format 1 default's
+  filament is found by the old filament's name, else by the matched default filament's name.
+  A field equal to that file is no difference. A filament matching a built-in default filament
+  by `name` and `catalog_filament` is a `changed` entry of that id, its profiles matched by
+  name; every other is `added`, with an id derived as the first 8 characters of a base-32
+  SHA-256 of `"f\n" + name` (or `"p\n" + profile name`), a collision broken by a digit
+  (`derived_id`). Notes of matched items are dropped; an added item keeps its note. A built-in
+  default filament or profile the old document lacks is not put in `removed`.
+- **G-Flex PETG's own filament profile** (`OWN_FILAMENT_PROFILES`): a format 1 filament whose
+  profiles name `Polymaker G-Flex PETG @BBL H2S` matches `dgflex` whatever its name (a
+  different name becomes a changed `name`) and is never `added`; a profile added under it
+  carries `dgflexstd`'s `filament_overrides`, so it slices as before.
+
+**Its result is always valid** (`conversion_problem`: `parse_differences` on the bytes stored,
+the 262,144-byte limit with it, and `merged_problem` on the merged configuration). Format 1
+asks less than format 2, so where a valid format 1 document would give differences that break
+a rule, these rules apply, in order, and the stored document never reads as unusable later:
+
+- a split filament's later names take the next number free among every filament name of the
+  document and the split names given before ("A" split beside a filament "A 2" gives "A 3"),
+  the name cut so that it and its number fit in 40 characters;
+- a catalog filament longer than 80 characters (a profile's `filament` before `" @"`) is cut
+  to 80, and reads as lost where the catalog has no such name;
+- a profile whose `filament` names no catalog filament (empty, or beginning `" @"`) is left
+  out (`why` "its filament profile names no catalog filament"), and a filament left with no
+  profile with it;
+- then, while the result still breaks a rule (above all its size: each converted profile
+  gains the values its set carries), the last added filament, else the last changed one, is
+  left out (`why` "the converted configuration broke rule N: …").
+
+`front/tests/test_configuration_conversion_valid.py` feeds the conversion 300 documents
+generated from format 1's rules on fixed seeds, with the extremes of each, and the largest
+documents with heavy sets, asserting each result passes; and shows a read after converting the
+review's shapes never answering `unusable`.
+
+**Proven, and believed.** Today's default file converts to no differences, and every built-in
+default profile, converted, slices to G-code equal to `main`'s but for the lines naming
+profiles on the H2S with the 0.6 mm High Flow nozzle (the slice service's real-Orca
+`tests_orca/test_converted_default_profiles_slice_as_before.py`); G-Flex PETG's summary now
+names the filament profile "Generic PETG" where it named "Polymaker G-Flex PETG", with the
+same `filament_id` PMPE20, so a send's choice of spool is unchanged. The first conversion in
+production is believed: whether the owner's Onshape group has a saved format 1 document at
+all is not known until the state bucket's `config/` is listed; if it has none, production
+reads the built-in default and never runs the conversion.
+
+### Saving
+
+`PUT /api/configuration` takes `{"differences", "based_on", "save"}` and optionally
+`put_back` (an entry's id) or `from_file` (`{"file_name", "group", "group_name", "entry",
+"at", "by"}`), never both (`SAVE_FIELDS`, `FROM_FILE_FIELDS`). Before any read: a field not
+listed, a missing one, a `save` not of 20 characters of `[a-z0-9]`, a `based_on` neither a
+revision nor null, or a `from_file` of another form is `400` `front.bad_request`. A name the
+file carries (`file_name`, `group_name`, `by.name`) is held to the rule every name follows
+before it is stored (`plain_name`: 1 to 120 characters after trimming, none a control, format
+or direction character); `from_file.group` to an Onshape group id's form (1 to 200
+characters, no control, space or path separator, `MAX_GROUP_ID_CHARS`); `from_file.entry` to
+the entry id's form; `at` to a time in UTC. Past `SAVES_PER_MINUTE` (20) saves in any minute
+by one user, `429` `front.too_many_requests` with `Retry-After`; the counter is made on first
+use in the application's context (`configuration_saves`), and the file's preview, the Settings
+step's check and printer entries of the history are not counted.
+
+Then, in order (`configuration.Save`):
+
+1. The differences are held to the rules (`checked`), the page's `saved` set aside; a rule
+   broken is `422` `front.configuration_invalid` (`where.path`), or with `from_file`
+   `front.configuration_file_invalid`.
+2. The stored configuration the save replaces is read as a read reads it
+   (`configuration.current`): the stored differences, or an unusable one (its bytes kept for
+   the history's copy), or none; a usable format 1 document with no `config-2/` yet (a save
+   sent before any read, by hand) is converted and written first, so the save then meets the
+   converted revision, `409` for `based_on` null, and the conversion is never skipped.
+3. **A repeat** is answered before anything else: the stored document's `saved.save` equal to
+   `save` is `200` with its revision (the history's entry written if missing, with the save's
+   own lines only, since the configuration it replaced is no longer known); a history entry of
+   that id while the stored document has moved on is `200` with the current revision and
+   `"repeated": true`.
+4. A stale `based_on` is `409` `front.configuration_changed`.
+5. Rule 4's no filament and a filament with no profile, held on the merged configuration at
+   every save, a Put back's too, and at a file's preview (`whole_enough`; `422` with the path
+   `filaments`, or the filament's differences path and `.profiles`). Then, unless
+   `put_back`: the limits of 20 filaments and 20 profiles of one filament, held on the
+   merged configuration at a save that adds an entry (`within_limits`; rule 4 at the path
+   `filaments.added`, or the filament's differences path and `.profiles`); then **the slice
+   service's check** (`check_with_slice_service`): every profile whose `overrides` or
+   `filament_overrides` the save adds or changes, compared by id with the merged
+   configuration it replaces, is sent to `POST /profiles/check` with `printers` empty, so
+   only names, forms and the table of settings' own bounds are held, never a printer's or a
+   nozzle's limit. A new profile whose two maps are empty is not sent. The first problem is
+   `422` `front.configuration_invalid` with `where.path`, or with `from_file`
+   `front.configuration_file_invalid` (`where` `why` `"value"`, `path` and `problem`
+   "<profile> of <filament>: <the check's sentence>"); a slice service that does not answer,
+   or of before, is `503` `front.slice_unreachable` with nothing written. A save with
+   `put_back` is never checked and never held to the limits: it restores differences once
+   accepted.
+6. The conditional write of `config-2/<group id>.json`, `if_absent` for `based_on` null, else
+   `if_marker`, with `saved` (`save`, `by.name` the user's name cut to 120 characters, `at`)
+   written over the page's, by `records.record_bytes`. A failed condition is checked for a
+   repeat again, else `409`.
+7. The history's entry (`configuration_history.record_save`), with the save's own lines
+   first, then the lines between the two merged configurations
+   ([The configuration's history](#the-configurations-history)). The save's own lines:
+   `unusable_replaced` when the save replaced an unusable document; `put_back`, its `value`
+   the put-back entry's `at` read from its head when it can be; `put_back_file` for a file of
+   this Onshape group and `replaced_from_file` (`value` the file's `group_name`) for another's;
+   each `how` `changed`, `name` the Onshape group's name.
+8. The line `configuration_edited` (`group`, `user_key`, `user_name`, `revision`, `save`,
+   `put_back`, `lines` without `file_name`, and `from_file_group` and `from_file_entry` for a
+   file), so neither a file's contents nor its name reach the log or Sentry. Then `200`
+   `{"revision", "name"}`.
+
+A save whose body the web server would not read is `422` `front.configuration_invalid` by
+rule 1 (`configuration.over_size`).
+
+### The file's preview and the Settings step's check
+
+**`POST /api/configuration/file-preview`** (Put back from a file) takes exactly
+`{"differences", "from_file": {"group", "entry"}}`; any other form is `400`
+`front.bad_request`. It runs the save's rules, limits and the slice service's check (steps 1,
+2 and 5 above) as for a save with `from_file`, merges over the built-in default as it is now,
+writes nothing, and answers `200 {"filaments": [<names, sorted by case-folded name>],
+"profiles": <count>}`. Every refusal is `422` `front.configuration_file_invalid`, whose
+message names "The file", the page putting the file's own name in its sentence.
+
+**`POST /api/profiles/check`** (the Settings step) takes exactly `printer` (1 to 120
+characters, `MAX_PRINTER_CHARS`), `nozzle_flow` (`standard` or `high_flow`),
+`config_filament_id`, `config_profile_id` (each of the id's form), `plate_overrides` and
+`plate_filament_overrides` (objects of text); any other form is `400` `front.bad_request`. It
+takes the profile from the Onshape group's merged configuration by id (an id it does not hold
+is `400` `front.bad_request`), puts the plate's changes on top and asks `POST /profiles/check`
+for that one printer type and nozzle, answering its `200 {"problems": [...]}` as the slice
+service gave it; the slice service not answering, or of before, is `503`
+`front.slice_unreachable`.
+
+### A profile copied into the built-in default
+
+`python -m penguin_front profile-to-default --group <id> --filament <name> --profile <name>
+[--state-dir <folder>] [--slice-url <address>]` (`make -C front profile-to-default ARGS=...`;
+`penguin_front.profile_to_default`) is run by an agent, outside every suite, to ship a profile
+an Onshape group made with PenguinSlicer. It reads the Onshape group's merged configuration
+from the state bucket (a folder by `--state-dir`, else R2 by `PENGUIN_R2_ENDPOINT`,
+`PENGUIN_STATE_BUCKET`, `PENGUIN_R2_ACCESS_KEY_ID` and `PENGUIN_R2_SECRET_ACCESS_KEY`),
+converting a format 1 document first as a read would; asks the slice service (`--slice-url`,
+else `PENGUIN_SLICE_URL`, else the address on this machine) whether the catalog still offers
+the profile's catalog filament; and writes the built-in default's file and its contract
+example, which the fast suite holds equal, as `json.dumps(indent=2)`: the profile's entry
+unchanged but for a new id of the built-in default's form (`d` and nine base-32 characters,
+`new_default_id`), under the built-in default's filament of the same name and catalog
+filament, else as a new filament with a new id; and appends to `changes` the line `profile`
+`added` (`id`, `name`, `filament`) dated in Pacific time, so `default_version` moves, naming no
+Onshape group and no person. It prints the change for the pull request. Whoever runs it reads
+the profile's name and purpose first: a user typed them, and they reach every Onshape group.
+Its refusals, each one sentence on its output, exit status 2 and nothing written: "The Onshape
+group has no profile named <profile> under <filament>."; "The built-in default already has a
+profile named <profile> under <filament>."; "The built-in default already has a filament named
+<filament> on another catalog filament (<catalog filament>)."; "The catalog no longer holds the
+filament <catalog filament> that <profile> prints with." (or "does not offer"); and "The written
+file would break a rule of the built-in default: <the rule>." after checking the result by the
+built-in default's own rules (`configuration_formats.default_problem`). A state bucket or slice
+service that cannot be reached is status 1, "stopped: …". Tests:
+`tests/test_profile_to_default.py`.
+
+### A deploy, and rolling back
+
+During a deploy's overlap no front server serves the built-in default, or a document it
+cannot slice with, because of a document's format, and no order of releases is relied on:
+a page of before reads `config/` as before, a page of now reads `config-2/`, and the page
+ignores a configuration answer from a front server older, by `X-PenguinSlicer-Version`, than
+one it has already heard (the wizard's). **A redeploy of the commit before stage 1 loses
+nothing**: the conversion writes only `config-2/<group id>.json`, conditionally, and
+`config/<group id>.json` is never written, so the configuration of before is kept untouched,
+and stage 1's page cannot save. **A wrong conversion is recovered** by shipping the corrected
+conversion, then deleting `config-2/<group id>.json` of the Onshape groups it touched in the
+bucket `penguinslicer-state` (within [the limits at Cloudflare](../CLAUDE.md#limits-at-railway-and-cloudflare)),
+so the next read converts again from the kept format 1 document; before the Onshape group's
+first save this loses nothing, and from stage 2 on it loses the saves made since the
+conversion ([the plan's "Rollback and recovery"](../docs/plans/2026-12-17-before-other-groups-plan.md#rollback-and-recovery)).
 
 ### Tests
 
-Built: `tests/test_configuration.py`.
+Built. Format 1, `tests/test_configuration.py` (its write tests turned into "refused by
+rule 2"):
 
-- A group with no document gets `source` `"default"`, `name` `"PenguinSlicer default"`,
-  `revision` `null`, and a configuration equal to the contract's default example file.
-- A group's valid document is answered with `source` `"group"`, the group's name and its
-  revision; [the hand-written example](../contracts/examples/configuration-hand-written.json)
+- An Onshape group with no document gets `source` `"default"`, `name`
+  `"PenguinSlicer default"`, `revision` `null`, and a configuration equal to the contract's
+  default example file.
+- An Onshape group's valid document is answered with `source` `"group"`, the Onshape group's
+  name and its revision; [the hand-written example](../contracts/examples/configuration-hand-written.json)
   is read as valid.
 - For each of the six rules, a document breaking it is answered as the default, is left byte
-  for byte as it was, and writes the error line with the group, the rule and the field's
-  path.
-- A read for a group the cookie does not list is refused `front.group_not_allowed`.
-- Two writes based on the same revision: the first is written, the second answers `409`
-  `front.configuration_changed`, and the document holds the first.
-- A write breaking a rule answers `422` `front.configuration_invalid` naming the rule, and
-  nothing is written.
-- A write repeated after its first attempt was written answers `200` with the current
-  revision.
-- A saved document nested deeper than Python's reader goes is answered as the default
-  (rule 1), and a write over it, or over one read but nested deeper than Python's limit of
-  calls, is written.
-- Among one rule, the checks' fixed order of fields decides which mistake is named.
-- The lowest rule broken is named even where the checks meet a higher one first: rule 6 in
-  the first filament before rule 4 in the third, and rule 5 before rule 4 in one profile.
-- A document at each upper limit (a 40-character name, a 120-character purpose, a
-  2,000-character note, 20 filaments, 20 profiles, a 100-character override name) is read
-  as the group's own and accepted on a write; a document of exactly 256 kB is read, not
-  refused by rule 1.
-- A wrong `format` that is a list or an object is shown by its kind.
-- A write with `based_on` `null` creates the document; a second such write answers `409`.
-- An edit writes a line with the user's name and the changed fields.
+  for byte as it was, and writes the error line with the Onshape group, the rule and the
+  field's path; the checks' fixed order of fields and the lowest rule broken decide which
+  mistake is named; a document at each upper limit, and one of exactly 256 kB, is read.
+- A read for an Onshape group the cookie does not list is refused `front.group_not_allowed`.
+- A format 1 write is `422` `front.configuration_invalid` by rule 2, and nothing is written.
+
+Format 2:
+
+- The merge, names in one place in each order the design names, `dropped` brought back,
+  sorting by case-folded name (`tests/test_configuration_merge.py`); every rule 1 to 12 with
+  its overlaps (`tests/test_configuration_rules.py`).
+- The conversion: today's default file converts to no differences, with G-Flex PETG the
+  built-in default's entry; each shape format 1 allows that the catalog does not; the Layers
+  word of each of today's profiles; a `process` past the route's bounds read as one the
+  catalog lacks; a slice service of before or not answering writes nothing; a read after a
+  restart reads the written differences and converts no more
+  (`test_a_read_after_a_restart_reads_the_written_differences_and_converts_no_more`); a lost
+  race reads the winner's (`tests/test_configuration_formats.py`).
+- Storage across a deploy (`tests/test_configuration_storage.py`): after every kind of save,
+  Put back and repeat, the bytes of `config/<group id>.json` are unchanged and no other key
+  under `config/` is written; a read without `shape=new` answers as before byte for byte and
+  never reads `config-2/`
+  (`test_a_read_without_shape_new_answers_as_before_byte_for_byte`,
+  `test_a_save_with_nothing_kept_under_config_writes_nothing_there`).
+- The save (`tests/test_configuration_save.py`): its form refused before any read, the 20
+  saves a minute, both kinds of repeat, `409`, the limits of 20, the slice service's check
+  sent only what changed and never with `put_back` (a Put back holding a setting the check
+  refuses is written), "Add a filament" written while the slice service does not answer, and
+  the save's own lines.
+- Put back from a file and the preview, with hostile files (`tests/test_configuration_file.py`);
+  the Settings step's check (`tests/test_profiles_check_route.py`); the copy command
+  (`tests/test_profile_to_default.py`).
+
+## The configuration's history
+
+Guide: [The configuration's history](README.md#the-configurations-history).
+Contract: [the configuration format 2, its history and the catalog](../contracts/wizard-front-server.md#the-configuration-format-2-its-history-and-the-catalog).
+Design: [the history](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#the-history).
+
+Built (stage 1 before other Onshape groups, Thu 2026-12-17; `penguin_front.configuration_history`,
+`penguin_front.history_routes`). Each save of an Onshape group's configuration, and from
+stage 2 each change of its printers, is an **entry** of its history, kept in the state bucket,
+kind `configuration_history`, format 1, under `config-history/<group id>/`:
+
+- `<entry>.json`, the **head**: `format`, `entry`, `at`, `user` (`{"id", "name"}`), `kind`
+  (`"save"` or `"printers"`), `revision`, `based_on` and `default_version` (saves only),
+  `put_back`, `from_file` (`{"group", "entry"}`, never the file's bytes or name) and `lines`;
+  at most `MAX_HEAD_BYTES` (16,384).
+- `<entry>.document.json`: the differences as saved, for every save.
+- `<entry>.unusable`: an unusable document's bytes, copied unchanged on the save that replaced
+  it, at most `MAX_UNUSABLE_BYTES` (262,144), else not copied; never offered for Put back.
+
+An entry's id is its save's `save` (20 characters of `[a-z0-9]`, `ENTRY_ID`); a printer
+entry's is the relay's, in the same form. A head's `at` is the differences' `saved.at`, else
+the state bucket's own clock (`bucket.clock`), as `YYYY-MM-DDTHH:MM:SSZ`; a printer entry's is
+the clock's. Order by `at` parses the time (a hand-written head may carry milliseconds); an
+`at` that does not parse sorts oldest.
+
+**Writing.** `record_save(bucket, log, *, group, entry, user, revision, based_on,
+default_version, put_back, from_file, lines, differences, unusable)` is called after every
+written save, and on a repeat whose head is missing. It writes the document, then the unusable
+copy, then the head with `if_absent`: a head already there is left as it is (a repeat), and a
+document without its head is finished by the repeat. It never raises: any failure is the line
+`configuration_history_failed` (`group`, `entry`, `user_key`, `step` `document`, `head` or
+`retention`, and the exception fields of `errors.frames_of`), and the save still answers
+`200`; with no repeat the entry is lost (accepted). `record_printers(bucket, log, *, group,
+user, entry, lines)` checks the id's form, a user of exactly `{"id", "name"}` and each line's
+fields, `what` (`printer`, `printer_connector`, `nozzle`) and `how` (`added`, `renamed`,
+`removed`), raising `ValueError` with nothing written; writes the head with `if_absent` (a
+repeat writes nothing); and raises `BucketUnavailable` on a failed write. It takes no serial
+number, IP address or access code. Both then keep the newest `KEPT_ENTRIES` (100) heads by
+`at`, deleting the others with their files (document and unusable copy first, the head
+last); the heads are read only when more than 100 are listed, and a head this front server
+cannot read (a newer format) is neither counted nor deleted. Worst case for an Onshape group:
+100 × (16 kB + 256 kB) + 256 kB, about 27 MB.
+
+**Lines.** `lines_between(old, new)` compares two merged configurations (`old` None is an
+empty one): filaments and profiles by `id`, `download_printers` by printer type (the name of
+Orca's printer profile before " <size> nozzle"). The order: the filaments' lines by name
+(case folded); then each filament's profiles' lines (per profile layers, purpose, settings,
+renamed; added ones in place; removed ones after, naming the filament as it is now); then
+`section` lines; then `download_printer` lines by printer type, `how` `added`, `removed` or
+`changed` (same printer type, another nozzle or flow), with `printer` and `nozzle_flow` of the
+new entry (the old one when removed). A change of a filament's or a profile's `note`, or of a
+field with no line of its own, is `section` `changed` naming the filament; a change of
+`upload_units` is `section` `changed` named "the units of uploaded parts"
+(`UPLOAD_UNITS_SECTION`). The merge's marks `no_longer_offered` and `display_suffix` are no
+change. A head keeps `MAX_LINES` (50) lines, then `{"what": "more", "count": n}`, and fewer
+while the head is over 16 kB.
+
+**PenguinSlicer's entries** are worked out at each read from the built-in default's `changes`,
+never stored: `by` `{"name": "PenguinSlicer"}`, `kind` `"default"`, no document, never offered
+for Put back, not counted among the 100. Their ids are `default`, the date as `YYYYMMDD` and the
+item's place as five digits (`default2026121400001`), 20 characters of `[a-z0-9]`, so the
+routes' one form check accepts them. A line reaches the Onshape group when: `added`, its `id`
+is in the merged configuration; `removed`, its `id` is not; any other, its `id` is there and
+the Onshape group's own `changed` entry for it does not hold the field the line's `what` names
+(`name` for `filament` and `profile`, `layers`, `purpose`); a `profile_settings` line whenever
+the profile is there, since settings merge name by name. Only items dated strictly after the
+UTC date of the oldest kept head are shown, placed before that day's heads; an Onshape group
+with no head sees none. The merged configuration they are shown against is
+`history_routes.current_configuration(group)`: `config-2/<group id>.json` held to the rules
+with `parse_differences`, then merged; differences that cannot be read, break a rule or are
+of a newer format count as none (the built-in default alone). It converts no format 1 document:
+the page's `shape=new` read does that first.
+
+**The routes**, each signed in, the Onshape group checked, safe to repeat:
+
+- `GET /api/configuration/history`: `{"entries": [...]}`, newest first, every kept head and
+  PenguinSlicer's entries that reached the Onshape group (`entry`, `at`, `by`, `kind`,
+  `put_back`, `has_document`, `lines`); reads heads only.
+- `GET /api/configuration/history/<entry>`: `{"entry", "differences"}`; a form-valid id with
+  no kept document (gone by retention, a printer entry, PenguinSlicer's) is `404`
+  `front.configuration_save_unknown`; a document of a format this front server does not read
+  (a newer front server's, during a deploy's overlap) is `500` `front.unexpected`.
+- `GET /api/configuration/history/<entry>/file`: the configuration file, kind
+  `penguinslicer_configuration`, format 1 (`group`, `group_name`, `entry`, `at`, `by`,
+  `default_version`, `differences`), with `Content-Disposition` naming
+  `penguinslicer-<group id>-<YYYY-MM-DD>.json`: the Onshape group's id keeping
+  `[A-Za-z0-9._-]`, any other character a `-`, and the entry's date in Pacific time. The
+  configuration after an entry is the document of the newest save with a document at or before
+  it, as the history lists them; `default_version` is that save's head's, else the built-in
+  default's current one, and for PenguinSlicer's entry its own (its date and place). It serves
+  any PenguinSlicer entry id of `changes`, shown to the Onshape group or not; an id that is
+  neither a kept head nor such an item is `404` `front.configuration_save_unknown`.
+
+An `<entry>` not of the id's form is `400` `front.bad_request` before any read; one holding a
+path separator never reaches a view (a `/` makes another path, an encoded `%2F` is refused by
+the rule for every request), `404` `front.no_such_request`.
+
+### Tests
+
+Built: `tests/test_configuration_history.py` (heads, documents and the unusable copy, the
+repeat, retention of 100 with unreadable heads kept, every `what` and `how` of the lines, the
+caps, PenguinSlicer's entries for each kind reached and not reached and for an Onshape group
+made after an item's date, the three routes and the file's name), and through the real
+`GET /api/configuration/history` with differences in the state bucket: PenguinSlicer's entry
+shown with none, hidden when the differences remove G-Flex PETG, shown again when the stored
+document breaks rule 3 or 4, is not JSON or is of a newer format. The previous release's
+hand-written head (`tests/previous_release/state/config-history/`) is of the form this code
+writes.
 
 ## The table of settings
 
 Guide: [The list of settings and the profile catalog's names](README.md#the-list-of-settings-and-the-profile-catalogs-names).
 Contract: [`GET /api/settings-table`](../contracts/wizard-front-server.md#get-apisettings-table),
-[the table of settings](../contracts/settings-table.md).
+[the table of settings](../contracts/settings-table.md) and its
+[format 2](../contracts/settings-table.md#format-2),
+[the wider catalog and profiles](../contracts/slice-http-interface.md#the-wider-catalog-and-profiles).
 
 `GET /api/settings-table` answers `200` with the [table of settings](../contracts/settings-table.md)
 as the slice service that is running supplies it (`GET /settings-table`), unchanged and
-whole, with the profile catalog's names and each process profile's values in it. It is a few
-hundred kilobytes and goes compressed when the browser accepts it (*proposed*: the slice
-service's compressed answer passed through as it is). It needs a signed-in user and acts for
-no group. `503` `front.slice_unreachable` when the slice service does not answer.
+whole. The query's `format` is passed on as the page sent it (none, `1`, `2`, or anything
+else, which the slice service refuses with its own report, passed on): the slice service alone
+knows which formats it has. Format 2 is the one a page of now asks for; a request without
+`format=2` is a page of before's and is counted
+([Routes kept for pages of before](#routes-kept-for-pages-of-before)). It is a few
+hundred kilobytes (format 2 about 196 kB) and goes compressed when the browser accepts it. It
+needs a signed-in user and acts for no Onshape group. `503` `front.slice_unreachable` when
+the slice service does not answer.
 
 The front server keeps no copy from one start to the next. *Proposed:* it keeps none in
 memory either, since the slice service is deployed separately and a new Orca version changes
@@ -2678,7 +3131,8 @@ the table under a running front server; it asks the slice service each time, whi
 (the page asks once when it opens, and again only when a configuration read again names a
 printer its table lacks).
 
-**As built** (`penguin_front.settings_table`): the front server asks with
+**As built** (`penguin_front.settings_table`; every pass-through answers through
+`pass_through(method, path, *, params, content, headers)`): the front server asks with
 `Accept-Encoding: gzip` when the browser's `Accept-Encoding` names `gzip` with a weight
 above zero, or does not name `gzip` and names `*` with a weight above zero (`accepts_gzip`;
 a coding named explicitly overrides `*`, as RFC 9110 says; a coding named twice takes its
@@ -2699,6 +3153,52 @@ Built: `tests/test_settings_table.py`.
 - A changed table at the stand-in is answered at the next request with no restart.
 - The stand-in not answering gives `503` `front.slice_unreachable`: a refused connection,
   a slice service never there, and one that connects and then sends nothing.
+- The table's `format` is passed on as the page asked
+  (`tests/test_catalog_routes.py::test_the_tables_format_is_passed_on_as_the_page_asked`).
+
+### The catalog's pass-throughs
+
+Built (stage 1 before other Onshape groups, Thu 2026-12-17; `penguin_front.catalog_routes`).
+Each is signed in and safe to repeat, and answers as `pass_through` does: the slice service's
+`200` whole and unchanged, compressed when the browser accepts gzip; a refusal of the slice
+service's passed byte for byte with its status; `503` `front.slice_unreachable` when it does
+not answer.
+
+- **`POST /api/catalog/entries`** acts for no Onshape group. The page's body is passed on as it
+  came, but for `process_names`, the front server's own field (its conversion of format 1 asks
+  the slice service by it): a body holding it is written again without it (`json.dumps`), any
+  other is passed byte for byte. A body over `MAX_ENTRIES_REQUEST_BYTES` (65,536, *proposed*,
+  far above the slice service's own bounds for the route, about 16 kB), or that is not a JSON
+  object as `answers.json_body` reads it (not JSON, nested too deep, NaN, a number too large),
+  is `400` `front.bad_request` before the slice service is asked, so a body the front server
+  parsed one way never reaches a parser that might read it another.
+- **`GET /api/catalog/offered`** acts for no Onshape group.
+- **`GET /api/filament-values`** checks the Onshape group, then passes on `alias`, `printer`
+  and `nozzle_flow` as the page sent them (`VALUES_FIELDS`), and no other parameter.
+
+An Onshape group header sent with a request that acts for no Onshape group is ignored
+([Groups and the current group](#groups-and-the-current-group)). Tests:
+`tests/test_catalog_routes.py` (each route passed through unchanged, gzip or plain, signed in,
+the Onshape group as each row says, unreachable, `process_names` removed, hostile bodies).
+
+### Routes kept for pages of before
+
+Built (stage 1 before other Onshape groups; `penguin_front.kept_routes`, registered from
+`catalog_routes.register`). A shape kept for pages loaded before a deploy is retired in the
+first release after the log shows no request for it in 7 days ([the plan's backlog entry
+"Retiring the shapes kept for pages of before"](../docs/plans/penguin-slicer-plan.md#retiring-the-shapes-kept-for-pages-of-before)).
+So every request to a kept route (`KEPT`), whatever its status and signed in or not, writes
+one line `kept_route_request`: `route`, `status`, and when known `user_key`, `group` and
+`page_version` (`X-PenguinSlicer-Page` of a version's form). A request is a page of before's
+when it lacks the value that asks for the new shape, so a mistaken value is counted too. The
+kept routes: `configuration_format_1`, `GET /api/configuration` without `shape=new`; and
+`settings_table_format_1`, `GET /api/settings-table` without `format=2`. `GET /api/printer`
+joins `KEPT` in stage 2, when the page of stage 2 replaces it: until then every page asks it
+every ten seconds, and a line for each would only fill the log. The line routes to nothing in
+Sentry (`sentry.ROUTES`). The report `kept-routes` reads the lines ([The log](#the-log),
+"Reading"). The walk after each deploy asks both kept shapes (`deploy/penguin_deploy/walk.py`):
+it must move to the new shapes before the old ones stop answering. Tests:
+`tests/test_kept_routes.py`.
 
 ## The bucket interface
 
@@ -3084,8 +3584,15 @@ naming the oldest moment the log holds, since it keeps ninety days) and `sends`
 (`log_reading.report_sends`, from the relay's `send` lines,
 [the line of a send](../contracts/relay-caller.md#the-line-of-a-send): under the heading the
 line "Places count from 0, as the printer's report does: ams unit 0 slot 1 is the slot users
-call slot 2.", then one line a send, `Sun 12-13 08:46:02.481 PT  Generic PETG  preselected
-ams unit 0 slot 1  sent ams unit 0 slot 0  changed  accepted`: the time; the plate's
+call slot 2.", then one line a send, `Sun 12-13 08:46:02.481 PT  filament G-Flex PETG
+profile Standard  Generic PETG  preselected ams unit 0 slot 1  sent ams unit 0 slot 0
+changed  accepted`: the time; the configuration's filament and profile (stage 1 before
+other Onshape groups, built), `filament_name` and `profile_name` of the first line of the
+span and of the `SLICE_LINES_BEFORE` (7,200 s, `sliced.SLICED_FILE_KEPT_S`) before it whose
+`slice` or `job` is the send's slice and that holds `filament_name` as text (the front
+server's `slice_submitted`), looked up whatever the filters asked, else "name not known" for
+each (a slice of a page of before, a line lost or older, and today's `slice_accepted`, which
+holds no `filament_name`); the plate's
 filament profile, its `needs.filament_id` named by the relay's `FILAMENT_PROFILE_NAMES` where
 the table holds it, else the id, else `needs.material`, else `-`; the place `preselected` and
 the place `print_from` (`external spool`, `ams unit U slot S`, or `none` for `null`);
@@ -3097,8 +3604,18 @@ the plate's filament profile, "choice not known" and its answer, and is neither 
 preselected; a `429` line is left out, having reached no rule.
 The last line counts them: `5 sends (3 accepted, 1 refused, 1 repeated), 2 changed`, ending
 `, 1 with the choice not known` when there is such a line; with
-none, "No send in this time."), and `panel`
-([Reading a page's story](#reading-a-pages-story)). With `--report slicing`, `--json` prints
+none, "No send in this time."), `kept-routes` (stage 1 before other Onshape groups, built,
+`log_reading.report_kept_routes`: for each route of `kept_routes.KEPT`, by its label
+(`GET /api/configuration without shape=new`), "<route>: N requests, the last <Pacific
+time>; statuses <status count, ...>; N users; page versions ..." from the
+`kept_route_request` lines, or "<route>: no request", so a route with none is named
+outright; then any other route a line names, by its name; read over 7 days for
+the retirement rule, `make -C front log ARGS="--report kept-routes --since 7d"`), and `panel`
+([Reading a page's story](#reading-a-pages-story)). A G-Flex PETG plate's filament profile in
+`sends` reads "Generic PETG", its `filament_id` PMPE20, since the built-in default's G-Flex
+PETG prints with the catalog filament Generic PETG and its own filament changes; the
+configuration's names beside it say "G-Flex PETG" (tests:
+`tests/test_log_reading_sends_names.py`, `tests/test_kept_routes.py`). With `--report slicing`, `--json` prints
 the report as one JSON object instead (`report`, `since`, `until`,
 `test_identity_lines_left_out`, and the figures `accepted`, `behind_another`, `most_ahead`,
 `no_count_ahead`, `refused_busy`, `ran`, `ended`, `longest_wait`, `longest_slice` and
@@ -3108,7 +3625,7 @@ deploy command's read commands, `--report slicing` here, and raw lines here by `
 and `--code` (`tests/test_log_reading.py`: the two retired reports refused as unknown, and raw lines
 picked out by incident and by code). Statuses: 0, 1 the
 bucket unreadable, 2 a setting or argument refused. The reports `active`, `groups`,
-`hours` and `sends` leave out the test identity's lines (a line whose `user_key` or `group` is the
+`hours`, `sends` and `kept-routes` leave out the test identity's lines (a line whose `user_key` or `group` is the
 test identity's, `walk_identity.is_test_identity`) and say how many on their second line,
 "(N lines of the test identity, the walk after each deploy, left out)", so that the owner's
 figures count users alone; without `--report` every line is printed, and `--user
@@ -3187,7 +3704,7 @@ with no row, saying "give the event a row in `sentry.ROUTES`". The rows:
 | `slice_job_lost` | The slice job's finish line (`run`, `outcome` `lost`, `waited_s`, `duration_s`), and an error `Slice job lost with its slice service process (front server)`, fingerprint `[front, slice_job_lost]`, with `jobs` |
 | `sliced_file_lost` | Error `Sliced file lost before it was stored (front server)`, no finish line (the slice service sent the slice job's) |
 | `log_bucket_unwritable`, `log_lines_dropped`, `log_files_failed`, `slice_log_unavailable` (the slice service not answering) | Error `<Log not written, Log lines dropped, Log files or Slice service not answering> failed: <event> (front server)` |
-| `slice_log_cursor_unwritten`, `slice_log_cursor_unreadable`, `slice_log_lines_dropped`, `slice_log_lines_unreadable`, `relay_start_failed`, `relay_stop_failed`, `loop_failed`, `following_failed`, `slice_use_failed`, `slice_record_unwritten`, `sliced_file_expire_failed`, `abandoned_writes_failed`, `newest_record_unwritten`, `newest_record_unread`, `newest_record_unrefreshed`, `record_unreadable`, `plate_needs_unreadable`, `plate_needs_unread`, `slices_entry_unreadable`, `previous_key_connectors_unlisted`, `connector_py_refused`, `configuration_invalid`, `sliced_sha256_unwritten` | Error `Background work failed: <event> (front server)`, fingerprint `[front, <event>, <subject>]` |
+| `slice_log_cursor_unwritten`, `slice_log_cursor_unreadable`, `slice_log_lines_dropped`, `slice_log_lines_unreadable`, `relay_start_failed`, `relay_stop_failed`, `loop_failed`, `following_failed`, `slice_use_failed`, `slice_record_unwritten`, `sliced_file_expire_failed`, `abandoned_writes_failed`, `newest_record_unwritten`, `newest_record_unread`, `newest_record_unrefreshed`, `record_unreadable`, `plate_needs_unreadable`, `plate_needs_unread`, `slices_entry_unreadable`, `previous_key_connectors_unlisted`, `connector_py_refused`, `configuration_invalid`, `configuration_history_failed`, `configuration_converted_left_out`, `sliced_sha256_unwritten` | Error `Background work failed: <event> (front server)`, fingerprint `[front, <event>, <subject>]` |
 | `unexpected_exit`, `thread_failed` (the excepthooks, below) | An unexpected failure, as `front.unexpected`'s |
 | `loop_guard_tripped` | Error `Loop guard tripped: <where> (front server)`, fingerprint `[front, loop_guard_tripped, <where>]` |
 | `onshape_call` whose `rate_limit_remaining` is under `ONSHAPE_LEFT_ALERT` (250) | One error a Pacific year, `Onshape's allowance nearly spent: <n> calls left (front server)`, fingerprint `[front, onshape_allowance, <year>]`, kept `once` |
@@ -3199,7 +3716,7 @@ with no row, saying "give the event a row in `sentry.ROUTES`". The rows:
 | `start`, `stop`, `front_server_stood_down`, `slice_log_process_changed` | Line `container` |
 | `stop_requests_cut`, `stop_storing_cut`, `stop_background_cut`, `answer_after_stop`, `stop_connector_answers_cut`, `cookie_key_made`, `relay_key_made`, `dev_identity_reachable` | Line `container`, warning |
 | `panel_lines_dropped` | Line `user_failure`, warning, no code |
-| `slice_submitted`, `slice_unknown`, `load`, `sign_in`, `sign_in_trip`, `start_refused`, `front_server_newest`, `front_server_took_up` and every other front event | Nothing (`start_refused` because the sender may not exist yet and the DSN may be the setting refused; Railway's health check reports it) |
+| `slice_submitted`, `kept_route_request`, `configuration_edited`, `slice_unknown`, `load`, `sign_in`, `sign_in_trip`, `start_refused`, `front_server_newest`, `front_server_took_up` and every other front event | Nothing (`start_refused` because the sender may not exist yet and the DSN may be the setting refused; Railway's health check reports it) |
 | relay `record_write_failed`, `records_unread`, `record_unreadable`, `record_remove_failed`, `tick_failed`, `connector_request_failed`, `send_choice_failed`, `connector_in_two_groups` | Error `Relay work failed: <event> (relay)`, within the connector's limit when the line names a connector |
 | relay `printer_report_unread` | Error `Printer report not read: <model> (relay)`, fingerprint `[relay, printer_report_unread, <model>, <field>]`, a model or field not of the form `[A-Za-z0-9 ._-]{1,32}` read `unreadable`; for every model, since the notion of a model not yet seen comes with the design of other Bambu Lab models ([what is left before other groups](../docs/plans/2026-12-15-before-other-groups.md)) |
 | relay `send`, `202` and not a repeat | The delivery job's start line (`delivery`, `connector`, `bytes` from `size_bytes`) |
@@ -5679,6 +6196,11 @@ of time is checked by a test with a fake clock.
 | The stop as a whole | `PENGUIN_FRONT_STOP_S`, one deadline from the stop's beginning shared by its waits (`server.StopDeadline`), past which a wait gets none; the relay's `stop()` takes no bound and may run up to its own 10 s (`STOP_CEILING_S`) past it | Ending within the host's own bound | The builder's | `PENGUIN_FRONT_STOP_S` |
 | Any request's body | Under 7,864,321 bytes, refused before it is read, with the refusal its own request would give (`413` `slice.part_too_detailed` for a part, `413` `slice.bad_plate_configuration` for a plate configuration, `422` `front.configuration_invalid` naming rule 1's "larger than 256 kB" for a configuration, else `400` `front.bad_request`, a connector's request under `/printer/` among them, which then never reaches the relay; `server.large_body_refusal`). On a chunked body waitress counts the chunks' framing too, so a chunked part a few bytes under the limit of data may be refused; no page sends a body chunked | The disk and time the web server spends on a body: waitress's default is 1 GB, spooled to disk, signed in or not | The largest part | `MAX_BODY_BYTES` (`server.py`, waitress's `max_request_body_size` one more) |
 | Connections held open at once | 400 | The process's open files | The builder's: four times the default threads | `CONNECTION_LIMIT` (waitress's `connection_limit`) |
+| An Onshape group's differences | 262,144 bytes (256 kB); 20 filaments and 20 profiles of one filament, on the merged configuration at a save that adds an entry; 10 printer types for download | The front server's memory; a configuration a user can read | The editing design | `configuration_formats.MAX_CONFIGURATION_BYTES`, `MAX_FILAMENTS`, `MAX_PROFILES`, `MAX_DOWNLOAD_PRINTERS` |
+| Saves of the configuration by one user | 20 a minute; the file's preview, the Settings step's check and printer entries not counted | The state bucket and the slice service's check | The editing design | `configuration.SAVES_PER_MINUTE` |
+| The configuration's history | The newest 100 entries of an Onshape group; a head at most 16,384 bytes and 50 lines; an unusable copy at most 262,144 bytes; about 27 MB at worst | The state bucket | The editing design | `configuration_history.KEPT_ENTRIES`, `MAX_HEAD_BYTES`, `MAX_LINES`, `MAX_UNUSABLE_BYTES` |
+| A page's `POST /api/catalog/entries` | 65,536 bytes | The slice service's parser; the front server's own reading | The builder's, *proposed* | `catalog_routes.MAX_ENTRIES_REQUEST_BYTES` |
+| The names the conversion sends | 100 names of at most 120 characters | The bounds of `POST /catalog/entries` | The contract | `configuration_formats.MAX_PROCESS_NAMES`, `MAX_PROCESS_NAME_CHARS` |
 
 The relay's limits (the held wait of 55 seconds, offers of pairing codes, wrong codes, the
 rate of status requests and sends) are printer delivery's
@@ -5736,23 +6258,29 @@ Every failure a caller can see is an [error report](../contracts/error-report.md
 has a test that produces it on purpose. The front server passes the slice service's
 (`slice.*`) and, from phase 5, printer delivery's (`delivery.*`) reports unchanged, with the
 status the component gave, `slice.stopping` among them. Its own sentences say "your CAD
-program", never "Onshape", since a sentence written on a server cannot know whether the page
-is inside Onshape.
+program", never "Onshape" alone, since a sentence written on a server cannot know whether the
+page is inside Onshape; "Onshape group" is the one use of the word they make
+(`front.group_not_allowed`: "You are not in that Onshape group." / "Choose one of your own
+Onshape groups and try again."), and a sentence never says "group" without it.
 
 **Two kinds, and nothing of the inside** (the owner's feedback on the phase 2 review, item
 21; [Two kinds of failure](../contracts/error-report.md#two-kinds-of-failure)). Each code is
 either a failure the user can act on, with its own `message` and `remedy`, or a failure of
 the service, which shows every user the same two sentences, "Something went wrong inside
-PenguinSlicer." and "Tell the PenguinSlicer team what you were doing when it happened."
+PenguinSlicer." and "Tell PenguinSlicer developers what you were doing when it happened."
 (`errors.SERVICE_MESSAGE`, `errors.SERVICE_REMEDY`). The failures of the service are
 `front.bad_request`, `front.no_such_request`, `front.not_from_wizard` (phase 3),
+`front.configuration_invalid` (every case a screen can cause is prevented there, so one that
+still arrives is the service's; a person writing by hand reads the `detail`),
 `front.sliced_file_not_ready`, `front.slice_unreachable`, `front.state_bucket_unreachable`,
 `front.too_many_reports` and `front.unexpected`. Each keeps its own sentence (`own` in
 `errors.FRONT_REPORTS`), which says what went wrong and which no user reads: it is the
 first line of the `detail`, then the evidence, so the log alone tells the codes apart. No
 sentence a user reads, of either kind, says anything of the
 [inside of the service](../contracts/error-report.md#what-a-user-never-reads); the only
-`message` given in place of a code's own is the configuration's broken rule. The two reports
+`message` given in place of a code's own is `front.configuration_file_invalid`'s, which names
+the file ("<file name> is not a PenguinSlicer configuration, so nothing was put back." or
+"<file name> holds a value PenguinSlicer does not accept, so nothing was put back."). The two reports
 the front server makes in the slice service's name follow the slice service's kinds: the
 part over its limit is one the user can act on ("larger than 7.5 MB", by the rule for sizes),
 the plate configuration over its limit a failure of the service. Every size in a sentence is
@@ -5772,7 +6300,9 @@ Its own codes are the contract's, and none other:
 | `front.group_not_allowed` | `403` | No group, or one the cookie does not list, even after reading the groups again | false | [Groups](#groups-and-the-current-group) |
 | `front.not_from_wizard` | `403` | A changing request without the wizard's mark, or from another address | false | [Requests from other sites](#requests-from-other-sites) |
 | `front.configuration_changed` | `409` | A write whose `based_on` is no longer the saved document | false | [The configuration](#the-configuration) |
-| `front.configuration_invalid` | `422` | A write of a document that breaks the configuration's rules | false | [The configuration](#the-configuration) |
+| `front.configuration_invalid` | `422` | A save whose differences break a rule 1 to 12 or a limit of 20, or whose changed profile the slice service's check refuses, or a format 1 write (rule 2); a failure of the service | false | [The configuration](#the-configuration) |
+| `front.configuration_file_invalid` | `422` | A save with `from_file`, or the file's preview, whose differences break a rule or limit (`where.why` `"rule"`) or hold a value the slice service's check refuses (`"value"`, with `where.problem`); remedy "Choose another file, or put back a save from the History." | false | [The configuration](#the-configuration) (`tests/test_configuration_file.py`) |
+| `front.configuration_save_unknown` | `404` | A history entry with no kept document; "That earlier configuration is no longer kept." / "Choose a newer save from the History." | false | [The configuration's history](#the-configurations-history) |
 | `front.slice_unknown` | `404` | No such slice job for this user, or another user's | false | [Asking about a slice job](#asking-about-a-slice-job) |
 | `front.sliced_file_not_ready` | `409` | The sliced file of a slice job not finished or not yet stored | false | [The sliced file](#the-sliced-files-details-and-the-sliced-file) |
 | `front.sliced_file_expired` | `410` | The sliced file is due, or gone from the state bucket | false | [Two hours](#two-hours-the-sweep-and-the-backstop) |
@@ -5780,7 +6310,7 @@ Its own codes are the contract's, and none other:
 | `front.delivery_unknown` | `404` | No such delivery job for this user (phase 5) | false | [Running the relay](#running-the-relay-from-phase-5) |
 | `front.slice_unreachable` | `503` | The slice service did not answer | true | [The slice service's requests](#the-slice-services-requests) |
 | `front.state_bucket_unreachable` | `503` | Reading or writing the state bucket failed | true | [Asking about a slice job](#asking-about-a-slice-job) |
-| `front.too_many_requests` | `429` | Parts uploaded or plate configurations submitted faster than allowed | true | [Parts](#parts), [Submitting](#submitting-a-plate-configuration) |
+| `front.too_many_requests` | `429` | Parts uploaded, plate configurations submitted or the configuration saved faster than allowed | true | [Parts](#parts), [Submitting](#submitting-a-plate-configuration) |
 | `front.too_many_streams` | `429` | The user already holds four progress streams | true | [Progress streams](#progress-streams) |
 | `front.too_many_reports` | `429` | The page sends reports about itself faster than allowed | false | [The page's reports](#the-pages-reports-about-itself) |
 | `front.bad_request` | `400` | No `Content-Length` on a part, a body that is not JSON where JSON is required | false | [Rules](#rules-for-every-request), [Parts](#parts) |
@@ -5795,7 +6325,8 @@ only ones of the front server's that name Onshape, each produced on purpose and 
 its example but for the `detail` by `tests/test_pick_refusals.py`, and held to the rule of
 its kind by `tests/test_words.py` ([A pick into a part](#a-pick-into-a-part)).
 
-A saved configuration that is invalid is not an error: the default is served in its place.
+A saved configuration that is invalid is not an error: the built-in default is served in its
+place (to a page of now with `unusable` saying why).
 **Cancelling:** a slice cannot be cancelled by hand, and a changed plate's new slice job
 replaces that plate's earlier unfinished one in the slice service; from phase 5 a cancel of a
 print is passed to the relay. The front server has no long work of its own to cancel. **A
@@ -5806,23 +6337,24 @@ collects the result.
 
 - Every code above is produced on purpose by the test named, with its status and
   `retryable`; every report has `message`, `remedy`, `retryable` and `detail`, and no
-  `message` or `remedy` says "Onshape".
+  `message` or `remedy` says "Onshape" but in "Onshape group(s)".
 - The walk over every report the front server can produce (built, item 21:
   `tests/test_words.py`): each code's kind is the one
   [Every code and its kind](../contracts/error-report.md#every-code-and-its-kind) gives it,
   read by the contract's own check, `contracts/scripts/check_user_words.py`; a failure of the
   service carries exactly the service's words and its own sentence first in the `detail`,
-  and takes no `message` of its own; every other `message` and `remedy`, every sentence of
-  the configuration's broken rules (each case of `tests/test_configuration.py`), and the
-  two reports made in the slice service's name hold none of the check's words a user never
-  reads, nor "Onshape", "student", "mentor" or "team" but in "the PenguinSlicer team", nor
+  and takes no `message` of its own; every other `message` and `remedy`, the file's two
+  messages, and the two reports made in the slice service's name hold none of the check's
+  words a user never reads, nor "Onshape" but in "Onshape group(s)", nor "group" without
+  "Onshape" before it, nor "student", "mentor", "team" or the retired "the PenguinSlicer
+  team", nor
   the printer connector's names of before its rename (the check's list
   `NOT_THE_CONNECTORS_WORDS`: its old name, "the PenguinSlicer program", "PenguinSlicer's
   printer program", or the computer placed by its distance from the printer, such as
   beside, next to, near or at the printers), each refused when planted
   on purpose and the connector's own words allowed; and
-  only the configuration gives a `message` in place of a code's own, so the walk misses
-  none. From phase 4 the Onshape integration's codes are walked the same way, with and
+  only `front.configuration_file_invalid` gives a `message` in place of a code's own, so the
+  walk misses none. From phase 4 the Onshape integration's codes are walked the same way, with and
   without a part's name, naming Onshape allowed, and their sentences are held to the
   contract's text.
 - Every size a user reads is written by the rule, tested at each boundary it names and at
@@ -5892,7 +6424,11 @@ order, any number of times. A test that fails once is fixed at its cause, never 
   the fifteen-second repeat; `close_streams` closes a stream before its final report;
   `cut_file` cuts the sliced file partway; a job's `send_length` false sends it without a
   `Content-Length`; `answer_next` gives one request a chosen answer; `stopping`, `restart`,
-  `unreachable` and `reachable` put the service in each state; `requests` records every
+  `unreachable` and `reachable` put the service in each state; from stage 1 before other
+  Onshape groups it answers `?format=2` and the four routes of the wider catalog and profiles
+  from their examples, and its settings `before` (a slice service of before, answering those
+  routes `404` and the table in format 1), `unknown_filaments` and `profiles_check`
+  (`"yes"`, `"refused"` or `"unreachable"`) put it in each state those need; `requests` records every
   request, `refusals` counts the requests about another user key's slice job, and `cancels()`
   lists every cancel received. Its limits are the slice service's: a part of at most
   7,864,320 bytes, a plate configuration of at most 1,048,576, one slice job running and four
@@ -6076,7 +6612,8 @@ release's page and the previous slice service's stand-in, which wait for a secon
    [The current group](../contracts/wizard-front-server.md#the-current-group),
    [`GET /api/me`](../contracts/wizard-front-server.md#get-apime)).
 8. **The configuration** (built): the built-in default, reading, the default served in place of an
-   invalid document with its log line, and the conditional write
+   invalid document with its log line, and the conditional write (its format 1 write
+   replaced by the format 2 save of [stage 1 before other Onshape groups](#before-other-onshape-groups-stage-1))
    ([The configuration](#the-configuration); contract:
    [`GET` and `PUT /api/configuration`](../contracts/wizard-front-server.md#the-configuration)).
 9. **The table of settings** passed from the slice service (built)
@@ -6404,9 +6941,54 @@ moved"). The rows of the events the other designs of
 (a printer of a model not yet seen among them) come with those designs; the routing table's
 test makes each one's build add its rows.
 
+### Before other Onshape groups, stage 1
+
+Planned in [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
+from the designs [editing an Onshape group's configuration](../docs/specs/2026-12-15-editing-a-groups-configuration-design.md)
+and [profiles an Onshape group makes for itself](../docs/specs/2026-12-15-group-profiles-design.md),
+and built Thu 2026-12-17 as its units 1A (the seams), 1F, 1H and 1P, joined by 1J. Not yet
+shipped. Every item is built against the fake slice service; the joined walks of
+`together/` (`tests/test_walk.py`, `tests/test_browser_walk.py`) run the real front server and
+the real slice service on the format 2 table, the `shape=new` read and the entries route, and
+slice G-Flex PETG · Standard to the `filament_id` PMPE20 with `slice_submitted` naming G-Flex
+PETG, Standard, `dgflex` and `dgflexstd`.
+
+1. **Built: the configuration's format 2** ([The configuration](#the-configuration)): the
+   built-in default of format 2, the differences' rules 1 to 12, the merge, the read with
+   `shape=new` and `unusable`, the conversion of format 1 written once with `if_absent`
+   (no log line of its own), the format 2 save with its repeat, limits, the slice service's
+   check with no printer, `put_back` and `from_file`, the format 1 write refused by rule 2,
+   `POST /api/configuration/file-preview` and `POST /api/profiles/check`.
+2. **Built: the configuration's history** ([The configuration's history](#the-configurations-history)):
+   heads, documents and the unusable copy, retention of 100, `configuration_history_failed`,
+   the lines, PenguinSlicer's entries shown where they reached the Onshape group, held over the
+   real merge, `record_printers` for stage 2, and the three routes.
+3. **Built: the table's `format` passed on, the catalog's three pass-throughs and the routes
+   kept for pages of before** ([The table of settings](#the-table-of-settings)), with the
+   line `kept_route_request`.
+4. **Built: the submit's two ids and the slice job's line** naming the configuration's
+   filament, profile and Layers ([Submitting a plate configuration](#submitting-a-plate-configuration)).
+5. **Built: the reports `sends`, with the configuration's names, and `kept-routes`**
+   ([The log](#the-log), "Reading").
+6. **Built: the copy command** `profile-to-default`
+   ([A profile copied into the built-in default](#a-profile-copied-into-the-built-in-default)).
+7. **Built: the codes** `front.configuration_file_invalid` and
+   `front.configuration_save_unknown`, `front.configuration_invalid` a failure of the service,
+   and the service's remedy "Tell PenguinSlicer developers what you were doing when it
+   happened." ([Error reports](#error-reports)).
+
+What the owner sees that changed: `--report sends` names the configuration's filament and
+profile of each send; a G-Flex PETG plate's filament profile there reads "Generic PETG" where
+it read "Polymaker G-Flex PETG" (the `filament_id` PMPE20 unchanged, so sends are unaffected);
+filaments are listed by name, case folded; and `--report kept-routes` counts the requests of
+pages of before for the retirement rule's 7 days. **Believed until production shows it:** the
+first conversion in production, and whether the owner's Onshape group has a saved format 1
+document at all ([A deploy, and rolling back](#a-deploy-and-rolling-back)). Left for a later
+stage: several printers for an Onshape group and `GET /api/printer` in `kept_routes.KEPT`
+(stage 2), and the page's screens that save, put back and download (stages 2 and 3).
+
 ### In no phase
 
-The configuration's edit screens; permissions inside a group; more than one printer for a
-group; the different kind of server for many connections; something outside the host that
+Permissions inside an Onshape group; the different kind of server for many connections; something outside the host that
 watches the service; and, until the Onshape app is public, reading a signed-in user's groups
 once a day.

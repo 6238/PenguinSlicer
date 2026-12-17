@@ -10,7 +10,7 @@ from penguin_slice import profile_check, profile_routes, settings_table
 from profile_catalog import A1, H2S_06, small_catalog
 from test_web import app_with, work  # noqa: F401 - a fixture
 
-TO_BE_BUILT = CONTRACTS / "examples" / "to-be-built" / "slice-http"
+SLICE_HTTP = CONTRACTS / "examples" / "slice-http"
 H2S = "Bambu Lab H2S 0.6 nozzle"
 
 
@@ -22,7 +22,7 @@ class TestTheValues:
     def test_the_contracts_example(self):
         """filament-values.json is shortened: every field but `values` is the answer's, and each
         value it gives is the answer's."""
-        example = json.loads((TO_BE_BUILT / "filament-values.json").read_text())
+        example = json.loads((SLICE_HTTP / "filament-values.json").read_text())
         answer = profile_check.filament_values("Generic PETG", H2S, "high_flow")
         assert {k: v for k, v in answer.items() if k != "values"} == {k: v for k, v in example.items() if k != "values"}
         assert {name: answer["values"][name] for name in example["values"]} == example["values"]
@@ -74,11 +74,9 @@ class TestTheRoutes:
     def test_the_contracts_example_of_an_unknown_filament(self, work):  # noqa: F811
         client, _pool, _parts = app_with(work, upload_box=False)
         answer = values_of(client, alias="Northwind PETG Matte", printer=H2S, nozzle_flow="high_flow")
-        example = json.loads((TO_BE_BUILT / "unknown-filament.json").read_text())
-        body = answer.get_json()
+        example = json.loads((SLICE_HTTP / "unknown-filament.json").read_text())
         assert answer.status_code == 404
-        assert body.pop("where") == {"stage": "checking"}          # every report of the slice service has it
-        assert body == example
+        assert answer.get_json() == example
 
     @pytest.mark.parametrize("query", [{}, {"alias": "Generic PETG", "printer": H2S},
                                        {"alias": "Generic PETG", "printer": H2S, "nozzle_flow": "turbo"},
@@ -93,7 +91,7 @@ class TestTheRoutes:
     def test_profiles_check_answers_its_problems(self, work):  # noqa: F811
         client, _pool, _parts = app_with(work, upload_box=False)
         body = {"printers": [], "profiles": [{"path": "filaments[0].profiles[0]", "alias": "Generic PETG",
-                                              "filament_overrides": {"nozzle_temperature": "2400"}}]}
+                                              "filament_overrides": {"nozzle_temperature": {"standard": "2400"}}}]}
         answer = client.post("/profiles/check", json=body)
         assert answer.status_code == 200
         assert [(p["path"], p["setting"], p["limit"]) for p in answer.get_json()["problems"]] == [
@@ -117,13 +115,14 @@ class TestTheRoutes:
         client, _pool, _parts = app_with(work, upload_box=False)
         buffer = client.application.extensions["penguin_slice_log_buffer"]
         client.post("/profiles/check", json={"printers": [], "profiles": [
-            {"path": "p", "alias": "Generic PETG", "filament_overrides": {"nozzle_temperature": "2399"}}]})
+            {"path": "p", "alias": "Generic PETG", "filament_overrides": {"nozzle_temperature": {"standard": "2399"}}}]})
         values_of(client, alias="Generic PETG", printer=H2S, nozzle_flow="high_flow")
         lines = [line for line in buffer.read(0)["lines"] if line.get("event") in ("profiles_check", "filament_values")]
         assert [(line["event"], line["http_status"]) for line in lines] == [("profiles_check", 200),
                                                                           ("filament_values", 200)]
         assert lines[0]["codes"] == ["slice.bad_filament_overrides"]
-        assert lines[0]["error_detail"] == "filament_overrides: nozzle_temperature 2399 is above the table's max 350"
+        assert lines[0]["error_detail"] == \
+            "filament_overrides (standard): nozzle_temperature 2399 is above the table's max 350"
 
     def test_a_refusal_writes_the_line_of_a_refusal(self, work):  # noqa: F811
         client, _pool, _parts = app_with(work, upload_box=False)

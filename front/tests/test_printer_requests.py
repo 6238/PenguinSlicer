@@ -57,8 +57,6 @@ def test_with_a_relay_every_phase_2_and_phase_5_request_of_the_contract_is_offer
     assert ("POST", "/api/printer/connection-change") in phase_5
     assert phase_5 - {(m, p) for m, p in phase_5 if p.startswith("/api/printer")} == {
         ("GET", "/connector.py"), ("GET", "/connector/<wheel>")}
-    # BUILT holds the rows of "The requests to be built" built so far, each named
-    # (test_rules.BUILT_TO_BE_BUILT).
     assert offered(app) == BUILT | phase_5
 
 

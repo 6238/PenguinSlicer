@@ -78,8 +78,9 @@ there, with what it is and the pull request that builds it. No component's test 
 example there as built, so `main` keeps working between pull requests. The pull request
 that builds a shape moves its text out of "To be built" into the body of the contract, moves
 its example over the as-built one of the same path under `examples/`, and deletes it from
-`to-be-built/` with its row. Every shape of printer delivery after the first prints is
-built, so no contract has a "To be built" section today and the folder holds only its README;
+`to-be-built/` with its row. Every shape of printer delivery after the first prints and of
+stage 1 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)
+is built, so no contract has a "To be built" section today and the folder holds only its README;
 the rule and the check stay for the next design that fixes shapes before it builds them.
 
 `python3 contracts/scripts/check_to_be_built.py` (standard library only) holds the folder to

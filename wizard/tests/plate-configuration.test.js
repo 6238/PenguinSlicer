@@ -1,5 +1,5 @@
 // The plate configuration the page makes (src/plate-configuration.js; wizard/README-details.md,
-// "Submitting a plate"; contracts/plate-configuration.md, "To be built"): built from the stored
+// "Submitting a plate"; contracts/plate-configuration.md, "The nozzle's flow and the filament's changes"): built from the stored
 // plate, the Settings step's changes and the Layout step's instances, exactly in the contract's
 // phase 2 form, checked against the contract's example and the twenty-one shared plates.
 import { test } from 'node:test';
@@ -47,8 +47,8 @@ function configurationWith(profile) {
 
 const EXAMPLE = example('plate-configuration-phase-2.json');
 const EXAMPLE_CONFIGURATION = configurationWith({
-  printer: EXAMPLE.printer, filament: EXAMPLE.filament, process: EXAMPLE.process,
-  overrides: { sparse_infill_density: '20%', wall_loops: '3' },
+  printer: EXAMPLE.printer, nozzle_flow: EXAMPLE.nozzle_flow, filament: EXAMPLE.filament, process: EXAMPLE.process,
+  overrides: { sparse_infill_density: '20%', wall_loops: '3' }, filament_overrides: EXAMPLE.filament_overrides,
 });
 const EXAMPLE_PLATE = {
   ...storedFrom(EXAMPLE),
@@ -152,7 +152,7 @@ test('the fingerprint is the same plate\'s whatever its two ids and its time, an
 // worked out for the printer type and nozzle (configuration.js, resolveConfiguration) carries its
 // ids, the nozzle's flow and its filament changes written for the flow.
 
-const SUBMIT = example('to-be-built/wizard-front/slice-submit.json');
+const SUBMIT = example('wizard-front/slice-submit.json');
 const RESOLVED = {
   printer: SUBMIT.printer, nozzle_flow: SUBMIT.nozzle_flow, upload_units: 'mm',
   filaments: [{

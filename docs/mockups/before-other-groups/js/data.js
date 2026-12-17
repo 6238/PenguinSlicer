@@ -10,26 +10,39 @@
   PS.NOW_TEXT = 'Wed Dec 16';
 
   /* ---- models: plate size and whether the model has a High Flow nozzle ---- */
-  /* maxBed: the hottest bed the model heats (a sample, for the change of printer at the Send step) */
+  /* maxAccel: the slice service's check's limit on the outer wall acceleration, from the machine
+     limits of Orca's printer profiles (the A1's 12000 mm/s² seen in Orca 2.4.2's files; the others
+     samples), for the check of a change of printer at the Send step */
   PS.MODELS = {
-    'H2S':       { size: [340, 320, 340], flows: true, maxBed: 120 },
-    'X1 Carbon': { size: [256, 256, 256], flows: true, maxBed: 110 },
-    'X1':        { size: [256, 256, 256], flows: true, maxBed: 110 },
-    'X1E':       { size: [256, 256, 256], flows: true, maxBed: 120 },
-    'P1S':       { size: [256, 256, 256], flows: true, maxBed: 100 },
-    'P1P':       { size: [256, 256, 256], flows: true, maxBed: 100 },
-    'P2S':       { size: [256, 256, 256], flows: true, maxBed: 110 },
-    'A1':        { size: [256, 256, 256], flows: false, maxBed: 100 },
-    'A1 mini':   { size: [180, 180, 180], flows: false, maxBed: 80 }
+    'H2S':       { size: [340, 320, 340], flows: true, maxAccel: 20000 },
+    'X1 Carbon': { size: [256, 256, 256], flows: true, maxAccel: 20000 },
+    'X1':        { size: [256, 256, 256], flows: true, maxAccel: 20000 },
+    'X1E':       { size: [256, 256, 256], flows: true, maxAccel: 20000 },
+    'P1S':       { size: [256, 256, 256], flows: true, maxAccel: 20000 },
+    'P1P':       { size: [256, 256, 256], flows: true, maxAccel: 20000 },
+    'P2S':       { size: [256, 256, 256], flows: true, maxAccel: 20000 },
+    'A1':        { size: [256, 256, 256], flows: false, maxAccel: 12000 },
+    'A1 mini':   { size: [180, 180, 180], flows: false, maxAccel: 10000 }
   };
   PS.NOZZLE_SIZES = [0.2, 0.4, 0.6, 0.8];
   PS.DOWNLOAD_MODELS = ['A1', 'A1 mini', 'H2S', 'P1P', 'P1S', 'P2S', 'X1', 'X1 Carbon', 'X1E'];
 
-  /* Orca's print settings (its process profiles) for each nozzle size and quality, from Orca 2.4.2's
-     Standard family on the H2S: three layer heights for a 0.4 mm nozzle, one for each other size.
-     A quality a nozzle size has no print settings for takes the one it has. */
-  PS.QUALITIES = ['Draft', 'Standard', 'Fine'];
-  PS.ORCA_LAYERS = { '0.2': { Standard: 0.10 }, '0.4': { Draft: 0.24, Standard: 0.20, Fine: 0.16 }, '0.6': { Standard: 0.30 }, '0.8': { Standard: 0.40 } };
+  /* the table of layers: for each nozzle size, the Orca print settings each word of Layers takes,
+     a layer height and the family word, as the rule gives them on the H2S in Orca 2.4.2's files
+     (the families "Strength" and "High Quality" are never taken). A word a nozzle size has no
+     Orca print settings for (Thin on a 0.2 mm nozzle) takes Medium's. Other models use the same
+     layer heights with their own model code (samples), but for the X1 Carbon family's 0.4 mm
+     nozzle, ORCA_LAYERS_X1C (as the rule gives it on Orca's X1C files). */
+  PS.LAYERS = ['Thin', 'Medium', 'Thick'];
+  /* settings that follow the nozzle and the layers, never saved in a profile's changes */
+  PS.FOLLOWS_NOZZLE = ['layer_height', 'line_width'];
+  PS.ORCA_LAYERS = {
+    '0.2': { Medium: [0.10, 'Standard'], Thick: [0.12, 'Balanced Quality'] },
+    '0.4': { Thin: [0.16, 'Standard'], Medium: [0.20, 'Standard'], Thick: [0.24, 'Standard'] },
+    '0.6': { Thin: [0.18, 'Balanced Quality'], Medium: [0.24, 'Balanced Quality'], Thick: [0.30, 'Standard'] },
+    '0.8': { Thin: [0.24, 'Balanced Quality'], Medium: [0.32, 'Balanced Quality'], Thick: [0.40, 'Standard'] }
+  };
+  PS.ORCA_LAYERS_X1C = { '0.4': { Thin: [0.16, 'Optimal'], Medium: [0.20, 'Standard'], Thick: [0.24, 'Draft'] } };
   /* the model code in a process profile's name: the P1S and the X1 family use the X1C's */
   PS.ORCA_CODE = { 'H2S': 'H2S', 'X1 Carbon': 'X1C', 'X1': 'X1C', 'X1E': 'X1C', 'P1S': 'X1C', 'P1P': 'P1P', 'P2S': 'P2S', 'A1': 'A1', 'A1 mini': 'A1M' };
 
@@ -63,22 +76,22 @@
   PS.RANGE = { 'Generic PETG': [220, 270], 'Generic PLA': [190, 240], 'Bambu PPA-CF': [280, 320] };
 
   /* ---- the built-in default. A profile belongs to a filament and is tied to no nozzle and no
-     printer type: a name, what it is for, a quality in words and its changes. At the Settings step
-     PenguinSlicer takes Orca's print settings for the printer type, nozzle size and quality, then
+     printer type: a name, what it is for, its Layers (Thin, Medium or Thick) and its changes. At the
+     Settings step PenguinSlicer takes Orca's print settings for the printer type, nozzle size and Layers, then
      applies the profile's changes. ---- */
   PS.DEFAULT = function () {
     return { downloads: [], filaments: [
       { id: 'd-petg', name: 'PETG', catalog: 'Generic PETG', profiles: [
-        { id: 'd-petg-structural', name: 'Structural', purpose: 'Strong parts: 6 walls, 40% infill', quality: 'Standard', changes: { wall_loops: 6, sparse_infill_density: 40 }, fchanges: {} },
-        { id: 'd-petg-pulley', name: 'Pulley', purpose: 'Round parts that turn: fine layers', quality: 'Fine', changes: { wall_loops: 4 }, fchanges: {} },
-        { id: 'd-petg-draft', name: 'Draft', purpose: 'Quick test fits', quality: 'Draft', changes: { sparse_infill_density: 10 }, fchanges: {} }
+        { id: 'd-petg-structural', name: 'Structural', purpose: 'Strong parts: 6 walls, 40% infill', layers: 'Medium', changes: { wall_loops: 6, sparse_infill_density: 40 }, fchanges: {} },
+        { id: 'd-petg-pulley', name: 'Pulley', purpose: 'Round parts that turn: thin layers', layers: 'Thin', changes: { wall_loops: 4 }, fchanges: {} },
+        { id: 'd-petg-draft', name: 'Draft', purpose: 'Quick test fits', layers: 'Thick', changes: { sparse_infill_density: 10 }, fchanges: {} }
       ] },
       { id: 'd-pla', name: 'PLA', catalog: 'Generic PLA', profiles: [
-        { id: 'd-pla-structural', name: 'Structural', purpose: 'Strong parts: 5 walls, 30% infill', quality: 'Standard', changes: { wall_loops: 5, sparse_infill_density: 30 }, fchanges: {} },
-        { id: 'd-pla-draft', name: 'Draft', purpose: 'Quick test fits', quality: 'Draft', changes: { sparse_infill_density: 10 }, fchanges: {} }
+        { id: 'd-pla-structural', name: 'Structural', purpose: 'Strong parts: 5 walls, 30% infill', layers: 'Medium', changes: { wall_loops: 5, sparse_infill_density: 30 }, fchanges: {} },
+        { id: 'd-pla-draft', name: 'Draft', purpose: 'Quick test fits', layers: 'Thick', changes: { sparse_infill_density: 10 }, fchanges: {} }
       ] },
       { id: 'd-gflex', name: 'G-Flex PETG', catalog: 'Generic PETG', profiles: [
-        { id: 'd-gflex-standard', name: 'Standard', purpose: 'Polymaker G-Flex PETG', quality: 'Standard', changes: { wall_loops: 6, sparse_infill_density: 40 }, builtin: true,
+        { id: 'd-gflex-standard', name: 'Standard', purpose: 'Polymaker G-Flex PETG', layers: 'Medium', changes: { wall_loops: 6, sparse_infill_density: 40 }, builtin: true,
           fchanges: { nozzle_temperature: { std: 230, hf: 245 }, nozzle_temperature_initial_layer: { std: 235, hf: 250 }, fan_min_speed: 10, fan_max_speed: 40, filament_max_volumetric_speed: { std: 10, hf: 18 } },
           alsoSet: [['Filament id', 'PMPE20'], ['Vendor', 'Polymaker'], ['Recommended nozzle temperature', '220 to 240 °C']] }
       ] }
@@ -103,7 +116,9 @@
     { name: 'Speed', groups: [
       { name: 'Other layers speed', rows: [
         { key: 'outer_wall_speed', label: 'Outer wall', unit: 'mm/s', base: 200, step: 10 },
-        { key: 'inner_wall_speed', label: 'Inner wall', unit: 'mm/s', base: 300, step: 10 } ] } ] },
+        { key: 'inner_wall_speed', label: 'Inner wall', unit: 'mm/s', base: 300, step: 10 } ] },
+      { name: 'Acceleration', rows: [
+        { key: 'outer_wall_acceleration', label: 'Outer wall acceleration', unit: 'mm/s²', base: 10000, step: 500 } ] } ] },
     { name: 'Support', groups: [
       { name: 'Support', rows: [
         { key: 'enable_support', label: 'Enable support', toggle: true, base: false },

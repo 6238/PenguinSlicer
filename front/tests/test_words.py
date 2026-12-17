@@ -129,32 +129,10 @@ def test_the_service_words_are_the_contracts_character_for_character():
                                                          "remedy": SERVICE_REMEDY}
 
 
-#: The kinds with the rows under "To be built: the codes of the build before other Onshape
-#: groups" standing over the as-built ones.
-KINDS_TO_BE_BUILT = WORDS.kinds(CONTRACT.read_text(), to_be_built=True)
-#: The front server's codes the stages before other Onshape groups built so far added or whose
-#: kind they changed, before the documents unit moves their rows into the table as built (the
-#: plan's decision 9): each takes its kind from its row "To be built", every other code from
-#: the table as built.
-STAGE_CODES = {"front.configuration_invalid",  # 1F: its kind changed to the service's
-               "front.configuration_file_invalid",  # 1F
-               "front.configuration_save_unknown"}  # 1H
-
-
-def test_each_code_of_the_stage_is_a_front_server_code_with_a_row_to_be_built():
-    to_be_built_rows = {code for code, kind in KINDS_TO_BE_BUILT.items()
-                        if KINDS.get(code) != kind or code not in KINDS}
-    assert STAGE_CODES <= set(FRONT_REPORTS)
-    assert STAGE_CODES <= to_be_built_rows
-    # The front server's codes of the rows "To be built" are exactly the stage's.
-    assert {code for code in to_be_built_rows if code.startswith("front.")} == STAGE_CODES
-
-
 @pytest.mark.parametrize("code", sorted(FRONT_REPORTS))
 def test_each_code_is_of_the_kind_the_contract_gives_it(code):
-    table = KINDS_TO_BE_BUILT if code in STAGE_CODES else KINDS
-    assert code in table, f"{code} has no kind in contracts/error-report.md"
-    assert FRONT_REPORTS[code]["kind"] == (SERVICE if table[code] == "service" else USER)
+    assert code in KINDS, f"{code} has no kind in contracts/error-report.md"
+    assert FRONT_REPORTS[code]["kind"] == (SERVICE if KINDS[code] == "service" else USER)
 
 
 @pytest.mark.parametrize("code", sorted(FRONT_REPORTS))

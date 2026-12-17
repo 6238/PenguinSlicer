@@ -1,6 +1,7 @@
 """The one check of a profile's changes, and one catalog filament's values for one printer type
-and nozzle (contracts/slice-http-interface.md, "To be built": POST /profiles/check and
-GET /filament-values; contracts/plate-configuration.md, "To be built": `filament_overrides`).
+and nozzle (contracts/slice-http-interface.md, "The wider catalog and profiles": POST /profiles/check
+and GET /filament-values; contracts/plate-configuration.md, "The nozzle's flow and the
+filament's changes": `filament_overrides`).
 
 **A profile's changes** are its `overrides` (Orca print settings' values, checked against the
 table of settings' `settings`) and its `filament_overrides` (the filament profile's values,
@@ -227,7 +228,7 @@ def _value_problem(name, value, entry, setting, where):
     return None
 
 
-def _filament_problem(name, value, entries, per_flow):
+def _filament_problem(name, value, entries, per_flow, flow_known=False):
     """What is wrong with the filament change `name` = `value`, or None."""
     where = "filament_overrides"
     entry = entries.get(name) if isinstance(name, str) else None
@@ -258,11 +259,20 @@ def _filament_problem(name, value, entries, per_flow):
                 if problem:
                     return problem
         return None
+    if per_flow and not flow_known and entry.get("per_variant"):
+        # A profile serves every nozzle flow: a setting Orca keeps for each flow is given by
+        # flow, never as one plain value (contracts/configuration.md, rule 10).
+        return Problem("", FLOWS_MESSAGE.format(setting=setting),
+                       f"{where}: {name} is one value, and a profile gives it for each nozzle flow", name,
+                       value[:SHOWN_CHARS] if isinstance(value, str) else None)
     return _value_problem(name, value, entry, setting, where)
 
 
-def filament_problems(raw, per_flow=False):
-    """Every problem of a profile's (`per_flow`) or a plate's `filament_overrides`."""
+def filament_problems(raw, per_flow=False, flow_known=False):
+    """Every problem of a profile's (`per_flow`) or a plate's `filament_overrides`. With
+    `flow_known`, a profile's changes with a plate's on top checked for a named printer type
+    and nozzle (the Settings step's check), one plain value of a per-flow setting is that
+    flow's; otherwise a profile's must be given by flow."""
     if raw is None:
         return []
     if not isinstance(raw, dict):
@@ -272,7 +282,7 @@ def filament_problems(raw, per_flow=False):
     entries = filament_entries()
     problems = []
     for name, value in raw.items():
-        problem = _filament_problem(name, value, entries, per_flow)
+        problem = _filament_problem(name, value, entries, per_flow, flow_known)
         if problem:
             problem.code = "slice.bad_filament_overrides"
             problems.append(problem)
@@ -422,7 +432,8 @@ def check_profiles(body, catalog=None):
         found = []
         overrides = profile.get("overrides") or {}
         found += [(p, None) for p in override_problems(overrides)]
-        found += [(p, None) for p in filament_problems(profile.get("filament_overrides"), per_flow=True)]
+        found += [(p, None) for p in filament_problems(profile.get("filament_overrides"), per_flow=True,
+                                                       flow_known=bool(body["printers"]))]
         alias = profile["alias"]
         if not catalog_has(alias, catalog):
             found.append((Problem("slice.profiles_not_offered", LOST_FILAMENT_MESSAGE.format(alias=_shown(alias, False)),

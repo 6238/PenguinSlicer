@@ -9,7 +9,7 @@ from helpers import CONTRACTS
 from penguin_slice import profile_check, settings_table
 from penguin_slice.print_config import PKG
 
-DEFAULT_2 = CONTRACTS / "examples" / "to-be-built" / "configuration-default-2.json"
+DEFAULT_2 = CONTRACTS / "examples" /"configuration-default-2.json"
 G_FLEX_OWN = PKG / "profiles" / "own" / "filament" / "Polymaker_G-Flex_PETG__BBL_H2S.json"
 
 

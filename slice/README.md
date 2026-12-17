@@ -10,7 +10,11 @@ Part of what this guide describes exists and part is still to be built. Each sec
 about what the slice service does opens with a line that says which, by the phase of the
 plan that builds the rest, and elsewhere the sentence itself says it: phase 2 runs
 everything on one machine, phase 3 hosts it on Railway. Phase 4 (inside
-Onshape) and phase 5 (the real printer) change nothing in the slice service.
+Onshape) and phase 5 (the real printer) change nothing in the slice service. Stage 1 of
+[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
+built on Thu 2026-12-17, widened the profile catalog to every Bambu Lab printer with one
+nozzle, and let an Onshape group's profiles change filament settings; the sections it
+changed say so.
 
 ## What it is for
 
@@ -29,10 +33,12 @@ What goes in is a **plate configuration**: the description of one plate. It name
 parts (each a binary STL file, a list of triangles that describe a surface), says for each
 **instance** (one placement of a part on the plate; a part printed four times has four
 instances) which way up it lies, how far it is turned and where its centre sits, and
-names three **profiles** (Orca's named bundles of settings: one for the printer, one for
-the filament, one for the printing process) together with any settings that replace
-values of the process profile. A plate configuration is a description, not work. The work
-of slicing one plate configuration is a **slice job**.
+names three of Orca's named bundles of settings: **Orca's printer profile** (one printer
+type with one nozzle size), a **filament profile** and a set of **Orca print settings**
+(how a part is printed: layers, walls, infill, supports, speeds). With them come the
+nozzle's **flow** (standard or High Flow), any settings that replace values of the Orca
+print settings, and any that replace values of the filament profile. A plate configuration
+is a description, not work. The work of slicing one plate configuration is a **slice job**.
 
 What comes out is a **sliced file**: the one file Orca exports for a sliced plate, a
 `.gcode.3mf` archive, ready for the printer. The profiles it was sliced with travel inside
@@ -41,9 +47,10 @@ file's name, the number of instances, Orca's predicted print time, the filament 
 metres and in grams, the number of layers, Orca's warnings about the plate, the slice
 service's own warnings about the parts, and what the plate needs of the printer: the
 filament's material and the filament profile it was sliced for (its id, the one a Bambu
-printer reports for a spool set to that profile, and its name, such as Generic PETG), and the
-nozzle's diameter and flow (standard or high flow), each as the chosen profiles give it, so
-that printer delivery can tell whether the printer is set up for this plate. The slice
+printer reports for a spool set to that profile, and its name, such as Generic PETG), the
+nozzle's diameter and flow, and the printer type (such as Bambu Lab H2S), each as the
+profiles Orca was given state it, so that printer delivery can tell whether the printer is
+set up for this plate. The slice
 service also keeps, beside the contracts, a table of every filament profile id of its
 catalog with the profile's name, which printer delivery uses to name a printer's spool. A number Orca did not report, or a need the profiles do not state in a form
 the slice service reads, is left empty and the sliced file is still good. The wizard's Preview step draws its layers from the sliced file itself; the slice
@@ -62,9 +69,13 @@ the slice service: [the plate configuration](../contracts/plate-configuration.md
 [the progress report](../contracts/progress-report.md).
 
 From phase 2 one thing comes out that belongs to no slice job: the **table of settings**,
-which describes each setting a plate configuration may replace, supplied with the names
-of the profiles a plate configuration may name. The wizard draws its advanced settings from
-it ([Accept settings](#accept-settings)).
+which describes each setting a plate configuration may replace. The wizard draws its
+advanced settings from it ([Accept settings](#accept-settings)). Since stage 1, four more
+answers belong to no slice job, each the same for every user: the profile catalog's
+entries for one configuration, the catalog filaments a user may add, one catalog
+filament's values for one printer type and nozzle, and the check of an Onshape group's
+profiles ([Offer profiles: the profile catalog](#offer-profiles-the-profile-catalog) and
+[Check an Onshape group's profiles](#check-an-onshape-groups-profiles)).
 
 ### Why it is a component of its own
 
@@ -72,8 +83,8 @@ The slice service owns everything that touches Orca: the profiles Orca is given,
 Orca reads, Orca's process, Orca's memory, and the reading of everything Orca writes. A
 change in a new Orca version is absorbed here and nowhere else.
 
-It is kept ignorant on purpose. It knows nothing of Onshape, of sign-in, of groups, of
-printers or of the configuration. It holds no credentials at all. The reason is that Orca
+It is kept ignorant on purpose. It knows nothing of Onshape, of sign-in, of Onshape groups,
+of printers or of the configuration. It holds no credentials at all. The reason is that Orca
 reads files that strangers upload, and a program that large, reading hostile input, must
 be assumed to have flaws; a flaw in Orca, or in the slice service around it, then reaches
 no sign-in secret and no stored file of anyone's.
@@ -94,7 +105,7 @@ flowchart TB
     sl -->|"progress reports"| fr
     sl -->|"sliced file and summary"| fr
     sl -->|"error report"| fr
-    sl -->|"table of settings, profile names"| fr
+    sl -->|"table of settings, catalog entries, checks"| fr
     sl -->|"log lines"| fr
     sl --> or["Orca"]
 ```
@@ -174,7 +185,7 @@ reason nowhere the slice service can read.
 An STL file carries no units: the same numbers can mean inches or millimetres. So the
 units of a part travel beside it as a label, inches or millimetres. For a part uploaded
 from a file the label is the user's choice on the wizard's Parts step, which starts at
-the value in the group's configuration; from phase 4, for a part exported from Onshape, it
+the value in the Onshape group's configuration; from phase 4, for a part exported from Onshape, it
 is the units of the Onshape document.
 
 The rule is that exactly one place applies the scale, and it is the slice service. The
@@ -436,19 +447,86 @@ both checks and for a wizard that computes with less precision.
 
 ### Offer profiles: the profile catalog
 
-*Built.*
+*Built; widened in stage 1 to every Bambu Lab printer with one nozzle.*
 
 Orca's profiles inherit from one another, and Orca run without a window does not resolve
-that inheritance. So the slice service carries the **profile catalog**: every Bambu Lab
-H2S printer profile of the pinned Orca, and every filament and process profile that names
-one, each written out in full with nothing left to inherit. As built that is 4 printer
-profiles (one per nozzle size), 137 filament profiles and 16 process profiles; the catalog
-also lists 27 of Orca's profiles it left out, with the reason for each. The catalog records
-which printers each filament and process fits. It is regenerated from Orca's own files
-whenever the Orca version moves, by the same command that moves the version.
+that inheritance. So the slice service carries the **profile catalog**: Orca's printer
+profile of every Bambu Lab printer with one nozzle that the pinned Orca ships, and every
+filament profile and set of Orca print settings that names one, each resolved so that
+nothing is left to inherit. The three Bambu Lab printers with two nozzles (the H2D, the H2D
+Pro and the X2D) are left out
+([the wider profile catalog's design](../docs/specs/2026-12-15-wider-profile-catalog-design.md)).
 
-Of the 137 filament profiles, 136 are Orca's and one is the slice service's own: Polymaker
-G-Flex PETG, a tough PETG that bends, for which the pinned Orca has no profile. An **own
+A **printer type** is a model, such as the Bambu Lab H2S. Orca has one printer profile for
+each printer type and nozzle size (0.2, 0.4, 0.6 or 0.8 mm), and a nozzle of one size comes
+in the flows that printer profile lists: **standard**, or **High Flow**, which melts
+filament faster. A 0.2 mm nozzle is standard only, and the A1 and A1 mini list no High
+Flow nozzle. A **printer type and nozzle** is one printer profile with one flow, and is
+what a plate is sliced for. A **catalog filament** is a filament as a user names it, such
+as Generic PETG, holding a filament profile for each printer profile it fits. A filament
+profile or a set of Orca print settings **fits** a printer type and nozzle when Orca's own
+files say so for that flow. A filament profile with no High Flow form for a nozzle it fits
+is still offered there, and Orca slices it with its standard values: seen with the real
+Orca on Thu 2026-12-17, with Generic PLA on the P1S's 0.4 mm High Flow nozzle.
+
+As built from Orca 2.4.2 the catalog holds 9 printer types (the A1, A1 mini, H2S, P1P,
+P1S, P2S, X1, X1 Carbon and X1E), 36 printer profiles and 57 printer types and nozzles;
+234 catalog filaments, 233 of Orca's and one of the slice service's own, with 1,468
+filament profiles; and 150 sets of Orca print settings. It lists the 590 profiles of
+Orca's it leaves out (12 printer profiles, 530 filament profiles and 48 sets of Orca print
+settings), with the reason for each. It is 394 files, about 6.7 MB, kept in the
+repository and read once when the slice service starts. It is regenerated from Orca's own
+files whenever the Orca version moves, by the same command that moves the version.
+
+**The offered list.** Everything in the catalog is offered unless a short file in the
+repository, the **offered list**, names it with its reason: a printer type and nozzle, a
+catalog filament or a set of Orca print settings that is **no longer offered**, or one the
+build leaves out of the catalog altogether. A configuration that names an entry no longer
+offered keeps it and still slices with it; the entry only leaves the lists a user adds
+from. The list's rules (every entry a name the catalog holds, with a reason, and listed
+once) are checked when the catalog is built and again when the slice service starts, which
+does not start on a list that breaks them. As built the list names one entry: the slice
+service's own catalog filament, kept for pages of before only (below).
+
+**The one-off slice.** Each time the catalog is built, a small sample part is sliced once
+with the real Orca on every printer type and nozzle, with that printer profile's default
+Orca print settings and Generic PLA High Speed. A printer type and nozzle whose slice fails,
+or whose sliced file names another nozzle, goes into the offered list as no longer offered,
+with what the slice showed. It is a calibration run outside every suite, run by whoever
+builds the catalog. On Thu 2026-12-17 all 57 sliced, each sliced file naming its own
+nozzle, flow and printer type
+([the record](../docs/orchestration/catalog/records/2026-12-17-one-off-slice.md)), so the
+offered list names none. It shows that Orca accepts each printer type and nozzle, not that
+the prints are good.
+
+**The table of layers.** A profile of an Onshape group's configuration names its layer
+height by one of three words, its **Layers**: Thin, Medium or Thick. The catalog's build
+writes, for each of Orca's printer profiles, which set of Orca print settings each word
+means there, by one rule
+([the profiles design](../docs/specs/2026-12-15-group-profiles-design-details.md#the-table-of-layers)):
+the candidates are the general-purpose sets that fit the printer profile; with three layer
+heights among them, Thin, Medium and Thick are the three in order; with more, Medium is
+Orca's default for that printer profile and Thin and Thick the next thinner and thicker;
+with fewer, a missing word takes Medium's set. The rows that differ from Orca's own choice:
+on the A1's 0.6 mm nozzle Orca's default is no candidate, so Medium is the standard set at
+the same height; on the H2S's and the P2S's 0.6 and 0.8 mm nozzles the rule of three gives
+a Medium other than Orca's default; and on the H2S's and the P2S's 0.2 mm nozzles there is
+nothing thinner, so Thin is Medium's set. Every row's three sets fit every flow of their
+printer profile, and the real Orca slices the sample part with each row's three sets on one
+nozzle of each printer type.
+
+**The start with the whole catalog.** The slice service reads the whole catalog, works out
+every set of Orca print settings' value of every setting, and makes the answers that never
+change, once, when it starts. Measured on an aarch64 Linux machine on Thu 2026-12-17, three
+starts each answered within about 0.3 seconds (one took 1.0 second), and the started
+service's memory peaked at about 79 MB. The requirement it was held to: under 3,000 MB, half
+the slice container's 6,000 MB memory ceiling, and a start under 150 seconds, half of the
+300 seconds Railway's health check waits for a new slice container. Both are met by far.
+The same figures at Railway are not yet seen
+([Unmeasured](#unmeasured)).
+
+Of the catalog filaments, one is the slice service's own: Polymaker G-Flex PETG, a tough
+PETG that bends, for which the pinned Orca has no profile. An **own
 filament profile** is one of Orca's filament profiles, its parent, with a few settings
 replaced by figures the filament's maker publishes, and fits only printers its parent
 fits. G-Flex PETG's parent is Orca's Generic PETG: it prints at 245 °C instead of 255 °C,
@@ -457,9 +535,21 @@ and keeps Generic PETG's flow limit of 12 mm³/s, so that it prints no faster th
 does until a part has been bent by hand and held. Each own filament profile is a short
 file written by hand, listing only what it changes and where the figures come from; the
 catalog is built from it and its parent, so the catalog as checked in is still exactly
-what the build writes. A plate configuration, a group's configuration and the list of
-settings name an own filament profile exactly as they name one of Orca's, and nothing
-outside the slice service can tell the two kinds apart.
+what the build writes. A plate configuration names an own filament profile exactly as it
+names one of Orca's, and nothing outside the slice service can tell the two kinds apart.
+
+Since stage 1 the built-in default's G-Flex PETG is no longer this own filament profile:
+it is Orca's Generic PETG with G-Flex's values written over it as the profile's filament
+changes ([Accept settings](#accept-settings)), and its filament id stays G-Flex's own. The
+own filament profile stays in the catalog as a catalog filament of its own, no longer
+offered, only so that a page of before, which still names it, slices as it did; it goes
+in a later release ([the plan's Known future work](../docs/plans/penguin-slicer-plan.md#known-future-work),
+"Retiring the shapes kept for pages of before"). The two give the same G-code but for the
+lines that name the filament profile, seen with the real Orca on Thu 2026-12-17. What an
+administrator sees change: a G-Flex PETG plate's sliced file now names its filament profile
+"Generic PETG" where it named "Polymaker G-Flex PETG", in the sliced file's summary and in
+the front server's report of sends. Its filament id, which printer delivery matches against
+the printer's spool, is unchanged, so a send goes to the same spool as before.
 
 The build refuses an own filament profile that would quietly do something other than its
 file says: a setting its parent does not have (the pinned Orca ignores a setting it does
@@ -471,37 +561,59 @@ named twice, a parent the catalog does not hold, a printer the parent does not f
 the build writes itself, or a file that is not a well-formed profile file at all. Each refusal
 names the file and the fault.
 
-A plate configuration names its three profiles by Orca's own names. The printer must be in
-the catalog, and the filament and the process must be catalog entries that fit that
-printer; anything else is refused with a sentence asking the user to choose from the list.
-A plate configuration that names no printer gets the **default set**: a Bambu Lab H2S with
-the 0.6 mm High Flow nozzle, Generic PETG, the 0.24 mm Balanced Quality process and the
-Textured PEI plate, and may name no other filament or process. Two facts of that set, the nozzle variant and the plate type, are in
-none of Orca's profiles; the slice service writes them into every printer profile itself,
-because without them Orca falls back to the standard nozzle and the smooth plate without
-saying so.
+A plate configuration names its three profiles by Orca's own names, and the flow beside
+the printer profile. The printer type and nozzle must be in the catalog, and the filament
+profile and the Orca print settings must fit it; anything else is refused with a sentence
+asking the user to choose from the list. A plate configuration that leaves the flow out is
+sliced for the High Flow nozzle, or the standard one for a 0.2 mm nozzle, as pages of
+before expect. A plate configuration that names no printer gets the **default set**: a
+Bambu Lab H2S with the 0.6 mm High Flow nozzle, Generic PETG, the 0.24 mm Balanced Quality
+Orca print settings and the Textured PEI plate, and may name no other filament or Orca
+print settings. Two facts of every slice, the flow and the plate type, are in none of
+Orca's profiles; the slice service writes them into the printer profile itself, because
+without them Orca falls back to the standard nozzle and the smooth plate without saying so.
 
-Which profiles a user is offered is not the slice service's business. The group's
-configuration, which the front server keeps, holds for each profile a user can pick the
-three Orca profile names that go into a plate configuration, under a name of the group's
-own. The slice service's part is to refuse a name it does not know and, from phase 2, to
-supply the profile catalog's names to the front server along with the table of settings
-([Where the wizard gets the list of settings and the profile catalog's names](#where-the-wizard-gets-the-list-of-settings-and-the-profile-catalogs-names)).
+Which profiles a user is offered is not the slice service's business. An Onshape group's
+configuration, which the front server keeps, holds for each profile a user can pick its
+catalog filament, its Layers and its changes, under a name of the Onshape group's own; the
+page works out from them the Orca names that go into a plate configuration. In stage 1 the
+page still slices for the built-in default's printer type and nozzle, the H2S's 0.6 mm
+High Flow nozzle; choosing a nozzle comes with stage 2. The slice service's part is to
+refuse a name it does not know and to answer what the page and the front server need to
+work the names out: the table of settings with the catalog's printer types and nozzles
+([Where the wizard gets the list of settings and the profile catalog's names](#where-the-wizard-gets-the-list-of-settings-and-the-profile-catalogs-names)),
+the catalog's entries for one configuration (for each catalog filament asked, its filament
+profiles and what each fits; for each printer type and nozzle, its row of the table of
+layers; and each set of Orca print settings' values), every offered catalog filament, for
+adding a filament, and one catalog filament's values on one printer type and nozzle.
 
-The profile catalog changes only when the Orca version moves or an own filament profile is
-added or changed. Until the first upgrade of Orca, no configuration can come to name a profile the catalog has lost; who notices one
-after an upgrade is open
-([Who notices a configuration that names a profile the catalog has lost](#who-notices-a-configuration-that-names-a-profile-the-catalog-has-lost)).
+#### Who notices a configuration that names a profile the catalog has lost
+
+A catalog entry is **lost** when the catalog no longer holds it, which happens only when
+the Orca version moves (or an own filament profile is removed). Nothing compares the
+configurations with the catalog. When the page asks for a configuration's entries, the
+slice service lists every name it was asked for that it does not hold (a printer type and
+nozzle, a catalog filament, a set of Orca print settings), and the page marks each lost
+entry where it shows it; the check of an Onshape group's profiles refuses a lost catalog
+filament with "PenguinSlicer no longer has the filament Generic PETG." (the filament named
+as asked); and a plate configuration that names a lost profile is refused with the sentence
+to choose from the list. So a lost entry is met first where the configuration is read, not
+at a slice ([the wider profile catalog's design](../docs/specs/2026-12-15-wider-profile-catalog-design.md#lost-and-no-longer-offered)).
+The version stays at 2.4.2 until the catalog can be made from Orca 2.5.x, so no entry has
+been lost yet.
 
 ### Accept settings
 
-*Built in phase 2: every setting that is a parameter with a value, the table of settings
-they are checked against, and the supplying of that table to the front server.*
+*Built in phase 2: every setting of the Orca print settings that is a parameter with a
+value, the table of settings they are checked against, and the supplying of that table to
+the front server. Built in stage 1: the filament settings, checked the same way, and the
+plate's filament changes written into the slice job's own filament profile.*
 
 The slice service accepts **every setting Orca allows that is a parameter with a value**:
-a choice from a list or a number. At the pinned Orca 2.4.2 that is 334 of its 355 process
-settings. All of them are available in the wizard's advanced settings. It
-refuses every setting that is **programmatic**, of which there are three kinds:
+a choice from a list or a number. At the pinned Orca 2.4.2 that is 334 of its 355 settings
+of the Orca print settings, all of them available in the wizard's advanced settings, and
+101 of its 126 filament settings. It refuses every setting that is **programmatic**, of
+which there are three kinds:
 
 - a setting that runs a program, such as a script Orca runs on the finished file;
 - a setting that names a file on the server;
@@ -509,13 +621,15 @@ refuses every setting that is **programmatic**, of which there are three kinds:
 
 The reason for the line: a parameter can only choose among things Orca already does,
 while a programmatic setting would let a user run something on the server or direct a
-shared printer. Three of Orca's process settings are programmatic: the scripts Orca runs
-on the finished file, the name Orca gives the sliced file (which the slice service sets
-itself), and the printer commands written in at each change of what is being printed. The
-other custom printer commands belong to the printer profile and are refused with it.
+shared printer. Three of the settings of the Orca print settings are programmatic: the
+scripts Orca runs on the finished file, the name Orca gives the sliced file (which the
+slice service sets itself), and the printer commands written in at each change of what is
+being printed. Three filament settings are programmatic too, each printer commands of the
+filament profile's. The printer profile's custom printer commands are refused with every
+other setting of the printer profile.
 
-Eighteen more process settings are **not offered**: thirteen that Orca itself shows on no
-page of its process settings (among them the profile's own records of which printers it
+Eighteen more settings of the Orca print settings are **not offered**: thirteen that Orca
+itself shows on no page of its print settings (among them the profile's own records of which printers it
 fits and what it was made from), so there is nowhere in advanced settings to show them; one
 that holds a whole table of figures, which no kind of entry in the table of settings can
 describe; and four that hold text in a form of Orca's own, which no entry can check: the
@@ -523,13 +637,32 @@ profile's notes, the list of layers to make solid, and the two templates of infi
 The owner left those four out on Wed 2026-12-02 rather than give them a limit of length.
 They are refused like a programmatic setting.
 
-**A setting replaces a value of the process profile only.** The process profile holds
-everything about how a part is printed: layers, walls, infill, supports, speeds. The
-filament's and the printer's values are never replaced. The placement check trusts the
-printer profile's plate size and height, and a wrong printer value can harm a shared
-printer where a wrong process value spoils one print. A user who needs another
-temperature or flow for a filament needs another filament profile in the group's
-configuration.
+Twenty-two filament settings are not offered: those that hold text (the material, which
+printer delivery's check of the plate reads, the maker's name, the profile's own records,
+notes and lists of figures in a form of Orca's own), the two that only feed Orca's warnings
+about a temperature, and those Orca shows on no page of its filament settings. They are
+refused like a programmatic setting.
+
+**A setting replaces a value of the Orca print settings or of the filament profile, never
+of the printer profile.** A plate configuration carries two sets of changes: settings
+that replace values of the Orca print settings, which come from the wizard's advanced
+settings and from the profile's own changes, and, since stage 1, the profile's **filament
+changes**, which replace values of the filament profile (a G-Flex PETG profile is Generic
+PETG with G-Flex's temperatures, fan, retraction and flow). The slice service writes the
+filament changes into the slice job's own filament profile, so Orca slices with them and
+the sliced file's summary reads the filament id from it. The printer's values are never
+replaced: the placement check trusts the printer profile's plate size and height, and a
+wrong printer value can harm a shared printer where a wrong print setting spoils one
+print. Filament changes reached the G-code when sliced with the real Orca on Thu 2026-12-17
+(a nozzle temperature of 240 °C after the first layer, the part fan held at half).
+
+**Filament settings have rules of their own.** Some filament settings hold one value for
+each flow of nozzle; a profile's filament changes may give such a setting a value for the
+standard nozzle, the High Flow nozzle or both, and a plate configuration gives the one value
+for the nozzle it is sliced for, which the page works out. On Orca's "Setting Overrides"
+page a filament setting may be left to the printer's or the Orca print settings' own value,
+as in Orca. A few figures get a stricter bound than Orca's table gives, each where Orca
+itself refuses past it: a filament diameter of at least 1 mm, a flow ratio above 0.
 
 **Each value is checked before Orca runs.** Each value is written as Orca writes it in a
 profile. A choice is checked against its setting's list, a number against its form (a
@@ -539,21 +672,23 @@ that does not fit is refused with the setting named by Orca's own label, page an
 those limits fails at once and not minutes later inside Orca. The limits are only the ones
 Orca gives each setting on its own: Orca weighs some settings against others only while it
 slices, so a value inside them can still fail there (a layer height of 50 mm, for one),
-and that failure then carries Orca's own reason. A setting that is programmatic, not offered, of
-the filament or printer profile, or simply not one of Orca's, is refused in the same way,
-named and with the reason. Every value each catalog profile itself gives passes the checks.
+and that failure then carries Orca's own reason. A setting that is programmatic, not
+offered, of the printer profile, of the filament profile among the changes of the Orca print
+settings, or simply not one of Orca's, is refused in the same way, named and with the
+reason. Every value each catalog profile itself gives passes the checks.
 
 The table of settings can still describe a setting that holds a piece of text, checked
-against a greatest length set from the longest value in the profile catalog, for a setting
-a later Orca adds; at the pinned Orca no setting offered is of that kind.
+against a greatest length set from the length of Orca's default for it, for a setting a
+later Orca adds; at the pinned Orca no setting offered is of that kind.
 
 **Where a profile holds a value for each nozzle, Orca uses the first.** Bambu Lab's
 profiles give some speeds two values, one for the standard nozzle and one for the High
 Flow nozzle, but the pinned Orca keeps those speeds once and reads the first value, the
 standard nozzle's, even on the High Flow nozzle of the default printer. This was checked
-by slicing: five of the sixteen process profiles print some walls and infill at the
-standard nozzle's lower speeds. The table of settings gives the value Orca really slices
-with, so what a user sees as the profile's value is what is printed.
+by slicing: five of the H2S's sixteen sets of Orca print settings print some walls and
+infill at the standard nozzle's lower speeds (eight of the P2S's), and the catalog marks
+every set that does. The values the page is given are the ones Orca really slices with, so
+what a user sees as the profile's value is what is printed.
 
 **The checks that ask whether supports are on stay as they are.** The placement check's
 spacing and the two estimates go on asking that one question. Other accepted settings can
@@ -564,18 +699,26 @@ started and not at once.
 
 #### How the list of accepted settings is made
 
-*Built in phase 2.*
+*Built in phase 2; the filament settings, Orca's defaults and the settings that follow the
+nozzle built in stage 1.*
 
 The slice service knows which settings it accepts from the **table of settings**: for
-every setting of the pinned Orca, its name, its kind (a choice, a number, a text), its
-permitted values, and Orca's own label, group and explanation for it. The table is taken
-from Orca's source for the pinned version each time an Orca version is integrated, and is
-never written by hand: a program reads three of Orca's source files as data (the list of
-process settings, their definitions, and the pages Orca shows them on), and nothing of
-Orca's code is copied. The source is GitHub's archive of the version's release tag, checked
-against a checksum kept beside the version, so taking a new Orca version needs that
-version's source as well as its release. The table is about 366 kilobytes, about 33
-compressed.
+every setting of the pinned Orca's print settings and filament settings, its name, its
+kind (a choice, a number, a text), its permitted values, Orca's own default, and Orca's own
+label, group and explanation for it. The table is taken from Orca's source for the pinned
+version each time an Orca version is integrated, and is never written by hand: a program
+reads three of Orca's source files as data (the lists of settings, their definitions, and
+the pages Orca shows them on), and nothing of Orca's code is copied. It reads nothing of
+the profile catalog: each set of Orca print settings' own values are worked out from the
+catalog when the slice service starts. The source is GitHub's archive of the version's
+release tag, checked against a checksum kept beside the version, so taking a new Orca
+version needs that version's source as well as its release.
+
+Thirteen settings of the Orca print settings **follow the nozzle**: the layer height, the
+eleven line widths (Orca sizes a line in millimetres for one nozzle) and one setting Orca
+bounds by the nozzle's diameter. An Onshape group's profile never changes one of them,
+since a profile serves every nozzle; its Layers and the nozzle set them. A plate may still
+change one in advanced settings.
 
 Orca's source does not say which settings are programmatic, so each setting is
 classified, as a parameter, as programmatic or as not offered, by the agent doing the
@@ -589,14 +732,23 @@ therefore never accepted, and never offered, without someone having looked at it
 
 #### Where the wizard gets the list of settings and the profile catalog's names
 
-*Built in phase 2.*
+*Built in phase 2; its second form, with the catalog's printer types and nozzles and the
+filament settings, built in stage 1.*
 
-The slice service holds the table of settings and supplies it to the front server,
-together with the profile catalog's names and each process profile's own value of each
-setting. The front server passes them to the wizard and keeps no copy from one start to
-the next ([the front server's guide](../front/README.md#the-list-of-settings-and-the-profile-catalogs-names)).
+The slice service holds the table of settings and supplies it to the front server in two
+forms. The second form, which the page reads since stage 1, holds the accepted settings of
+the Orca print settings and the filament settings, and the catalog's 57 printer types and
+nozzles, each with its plate size and whether it is offered; it is about 196 kilobytes. A
+set of Orca print settings' own values come with the catalog's entries for a
+configuration, only for the sets that configuration can use. The first form, about 375
+kilobytes, is a kept copy of the table as it was before stage 1, with the H2S's names and
+values; it is served unchanged for pages of before, until it is retired
+([the plan's Known future work](../docs/plans/penguin-slicer-plan.md#known-future-work),
+"Retiring the shapes kept for pages of before"). The front server passes each to the wizard
+and keeps no copy from one start to the next
+([the front server's guide](../front/README.md#the-list-of-settings-and-the-profile-catalogs-names)).
 The table supplied holds the accepted settings only; a programmatic setting is not in it.
-It is sent compressed when the caller can take it so, and anyone who can reach the slice
+Each is sent compressed when the caller can take it so, and anyone who can reach the slice
 service may ask for it, since it is the same for every user.
 
 The wizard's advanced settings are drawn from the table: they show Orca's own labels,
@@ -607,6 +759,57 @@ service accepts, and after a new Orca version new settings appear and removed on
 with no change to the wizard. What this costs is a new part of the HTTP interface, a
 contract for the shape of the table, and a wizard that draws each setting from its kind
 and not from a design made by hand for that setting.
+
+### Check an Onshape group's profiles
+
+*Built in stage 1.*
+
+One check holds an Onshape group's profiles to what the slice service accepts, so that a
+profile is refused when it is made and not when someone slices with it. The front server
+asks for it at two moments: when a configuration is saved, with no printer named, and on
+the wizard's Settings step, for the printer type and nozzle the plate is sliced for. The
+answer lists every problem it finds, at most 50, each naming the profile and the setting
+with a sentence a user reads.
+
+**Whatever the printer,** it holds each profile's changes of the Orca print settings as a
+plate's are held, and refuses a change of one that follows the nozzle; it holds each
+filament change to the filament settings, a setting that takes a value for each flow
+given for the standard nozzle, the High Flow nozzle or both; it lets a filament setting
+outside the table pass only with a value one of the built-in default's own profiles
+holds, so the built-in default's own values pass and no typed text reaches Orca; and it
+refuses a catalog filament the catalog no longer holds.
+
+**For one printer type and nozzle** it also holds the changes to two limits of Orca's
+printer profile, each held only because the real Orca was seen to misbehave past it on Thu
+2026-12-17: an acceleration above the printer's greatest acceleration while printing,
+which Orca writes into the G-code unchanged (30,000 mm/s² on the H2S, whose limit is
+20,000), and a layer height above the nozzle's greatest, which Orca refuses on the 0.2 mm
+nozzle: "Layer height must be at most 0.14 on a Bambu Lab H2S with a 0.2 mm nozzle, not
+0.2." A speed above the printer's greatest is not held, since Orca's flow limit slows it
+before it reaches the G-code, and no limit on the plate's temperature is held, since none
+has a source. A profile whose catalog filament does not fit that printer type and nozzle
+is passed over there, not refused. Every profile of the built-in default meets the check on
+each of the 57 printer types and nozzles its catalog filament fits.
+
+**What the check cannot hold: the H2S's 0.8 mm nozzle and supports.** Sliced with the real
+Orca on Thu 2026-12-17, every built-in default profile slices on the H2S's 0.2 mm nozzle
+and is refused on its 0.8 mm nozzle. Each profile turns supports on, and
+Orca refuses with its own reason "Organic support tree tip diameter must not be smaller
+than support material extrusion width."; the same Orca print settings slice with supports
+off. No setting of Orca's printer profile bounds it, so the check cannot find it before
+Orca does. In stage 1 no page can choose that nozzle, so no user meets it. Once a nozzle can
+be chosen (stage 2), a user who slices a built-in default profile for the 0.8 mm nozzle is
+refused at the Preview step with "The slicer cannot use these print settings together on
+this printer.", followed by the settings the plate changes from its Orca print settings:
+for PLA · Standard, whose one change turns supports on, "This plate changes Enable support
+from the profile." and the remedy "Put that setting back to the profile's value, and slice
+again."; for a profile with more changes, up to five of them by name, "and" a count of the
+rest, and the remedy "Put one of those settings back to the profile's value, and slice
+again."; the wizard offers Back to Settings, and Orca's own reason goes to the log only.
+This is an open finding: the built-in default's profiles need supports that hold on that
+nozzle, or the built-in default must say which nozzles each profile is for
+([the plan's Known future work](../docs/plans/penguin-slicer-plan.md#known-future-work),
+"Profiles for the real printer").
 
 ### Run one slice at a time, and let a few wait
 
@@ -832,7 +1035,8 @@ The slice service's side of that bargain is three small things:
 For each slice job the slice service makes a scratch folder inside the slice job's own
 folder (which also holds the plate file and the slice job's own hold on its parts), writes the whole plate into
 one file for Orca (every part's surface once, and every instance with its exact position
-and turn), writes the process profile with the user's settings folded in, and starts Orca
+and turn), writes the Orca print settings with the user's settings folded in, and the
+filament profile with the profile's filament changes when it has any, and starts Orca
 on them. Orca is told not to arrange and not to orient: every instance stays exactly where
 the plate configuration put it. The upstream check proves this by slicing nine
 interleaved instances of three parts and finding each one's first layer within 0.25 mm of
@@ -1102,15 +1306,15 @@ under 1.8 seconds and 160 MB, where before that figure was counted 40 took 30 se
 | Limit | Figure | What it bounds, and where the figure comes from | How it is checked |
 |---|---|---|---|
 | Memory ceiling, as built | 2,000 MB | The most memory one Orca may reach. Chosen from the measurements: the Popcorn Penguins' heaviest target plate is 585 MB under it. Twelve of the largest block with supports on, and about 95 pulleys or more, pass it and are stopped, with printing some instances later as the remedy | A real slice at a 100 MB ceiling shows the stop; a real slice at a ceiling 5 percent under the plate's own peak shows the spike is caught |
-| Memory ceiling, hosted | 6,000 MB, the figure to start from on the hosted service, chosen without a measurement there and accepted by the owner as that starting figure on Wed 2026-12-02; phase 3 still measures it | The same, in the slice container, where it is a setting of the slice service. The slice container's own memory limit is set in Railway (its Hobby plan allows one service far more), and Railway stops a container that passes it, which would take the waiting slice jobs too; so that limit is set above the ceiling and what the slice service needs beside Orca. By the measurements: 6,000 MB, plus the 502 MB Orca can rise between two readings, plus 400 MB for the slice service, is 6,902 MB (the sum is a calculation, not a measurement) | Phase 3's measurements on the slice container, which confirm the figure or change it ([Unmeasured](#unmeasured)) |
-| Time limit | 240 seconds, a setting of the slice service, until measured on the host | The longest one Orca may run. It must be long enough that every plate which would finish does finish, and no longer, because a slice that hangs holds up everyone behind it. 240 seconds is about seven times the slowest real plate measured (34.3 s) and about twenty-five times the largest plate of spacers (9.4 s). A plate near 6,000 MB will take longer than anything measured. After phase 3's measurements it is set at a few times the slowest plate that finishes | A test fires the timer by hand; no test waits |
+| Memory ceiling, hosted | 6,000 MB, the figure to start from on the hosted service, chosen without a measurement and accepted by the owner as that starting figure on Wed 2026-12-02. The plates measured in the slice container at Railway on Sat 2026-12-05 reached 2,562 MB at most, so the figure is kept but untested at the top | The same, in the slice container, where it is a setting of the slice service. The slice container's own memory limit is set in Railway (its Hobby plan allows one service far more), and Railway stops a container that passes it, which would take the waiting slice jobs too; so that limit is set above the ceiling and what the slice service needs beside Orca. By the measurements: 6,000 MB, plus the 502 MB Orca can rise between two readings, plus 400 MB for the slice service, is 6,902 MB (the sum is a calculation, not a measurement). The slice container's limit at Railway is 8,000,000,000 bytes, above it | A plate between 2,600 MB and the ceiling, measured on the slice container, confirms the figure or changes it ([Unmeasured](#unmeasured)) |
+| Time limit | 240 seconds, a setting of the slice service | The longest one Orca may run. It must be long enough that every plate which would finish does finish, and no longer, because a slice that hangs holds up everyone behind it. 240 seconds is about seven times the slowest real plate measured on aarch64 (34.3 s) and eight times the slowest plate measured in the slice container at Railway (29.8 s, Sat 2026-12-05). A plate near 6,000 MB will take longer than anything measured: by the trend of that series, of the order of 70 seconds, inside the limit | A test fires the timer by hand; no test waits |
 | Slices at once | 1, a setting of the slice service | Orcas running. Decided by memory, as above | A test with two stand-in Orcas running at once |
 | Slice jobs waiting | 4, a setting of the slice service | Places behind the running slice, shared by all users with no limit for one user; the fifth to arrive while four wait is told "busy". The owner's figure (Wed 2026-12-02), so that users the slice service could serve are not turned away; a starting figure, to be changed from what is seen in use | Tests fill the queue: four wait and the fifth is told "busy" |
 | Instances on a plate | 150 | The work of the placement check and of writing the plate, not memory. 100 spacers is the plate a user needs; 150 used a third of the 2,000 MB ceiling. No real plate came near it | Tests at 150 and 151 |
 | Different parts on a plate | 25 | The upload and the disk: 25 parts of 7.5 MB each is 187.5 MB. Not a measured limit | Tests |
 | One part | 157,284 triangles; 7.5 MB (7,864,320 bytes) | The time to read and check one part, and one upload. The owner set the limit on Wed 2026-12-02 so that the two limits meet, and ruled that the times measured with parts of 150,000 triangles, 4.9 percent fewer, stand without being measured again. Reading all eight real parts (7 MB together) took 0.17 to 0.19 seconds | Tests at each limit and one past it |
 | A plate configuration without its files | 1 MB, from phase 2; chosen without a measurement, and accepted by the owner on Wed 2026-12-02 | The description alone, and with it all the settings of one plate together. No plate of 150 instances has been measured against it | Tests at the limit and one over |
-| The text of one text setting | The length of the longest text value in the profile catalog, from phase 2 | What one setting can add to the profile written for Orca and to a line of the log. The figure is read from the catalog when the check is built | Tests at the limit and one over |
+| The text of one text setting | The length of Orca's default for that setting, never under one character | What one setting can add to the profile written for Orca and to a line of the log. The figure is read from Orca's source when the table of settings is made; no setting offered at the pinned Orca holds text | Tests at the limit and one over |
 | A sliced file | 50 MB | What each preview, download and print moves, and each fetch against the 100 MB Cloudflare allows one request. The largest measured is 14.1 MB | A test with a stand-in Orca that writes a larger file |
 | Margin, spacing, least size | 3 mm; 5 mm and 12 mm; 0.1 mm | See [Check a plate before it is sliced](#check-a-plate-before-it-is-sliced). The spacings are measured between shadows, side by side and nested, with room to spare | The upstream check slices the tightest pairs exactly the spacing apart, and the nested plates that pass by a hundredth of a millimetre |
 | A part in the part store | Two hours after last use; no count for one user | Disk, and how long a stranger's model rests on the server. The part store's overall limit on disk is what bounds the number of parts: 1,024 MB on one machine, a starting figure chosen without a measurement; the slice container's is not set ([Unmeasured](#unmeasured)) | Tests that move a clock; tests that fill a small limit and see the least recently used part go |
@@ -1119,6 +1323,9 @@ under 1.8 seconds and 160 MB, where before that figure was counted 40 took 30 se
 | Grace when stopping Orca | 5 seconds, then killed | How long a stop can take to be reported | Tests with a stand-in Orca that ignores the request |
 | Retrying a submission while the slice service stops | 300 seconds; the wizard's figure | On one machine a stopping slice service finishes its running slice and turns new submissions away meanwhile ([What a user sees while the slice service stops](#what-a-user-sees-while-the-slice-service-stops)). The page goes on submitting by itself for this long before it says the server could not be reached, so the time limit and the time a new slice service takes to start must together stay under it. At Railway the new slice service is already running when the old one stops | Phase 3's trial of a deploy during a slice |
 | A stop at Railway | 20 seconds, a setting of the slice service, set only at Railway; Railway's draining time for the slice service is 30 seconds | The stop ends by itself, ending the running slice and saying what it lost, before Railway kills the container. On one machine there is no such bound | Tests of the bound reached and of a drain before it, with a clock the test moves |
+| The start with the whole profile catalog (from stage 1) | Under 3,000 MB and 150 seconds, the requirement; measured about 79 MB and about 0.3 seconds on an aarch64 Linux machine on Thu 2026-12-17 | Half the 6,000 MB ceiling and half the 300 seconds Railway's health check waits for a new slice container. Not yet seen at Railway ([Unmeasured](#unmeasured)) | A test holds the loaded service under 3,000 MB and the catalog loaded once however many requests ask; the time is reported, never a failure |
+| The start-up slice (Thu 2026-12-17) | 60 seconds at most, chosen without a measurement; measured about 0.2 seconds, the slice service healthy 0.5 seconds after it was launched, on an aarch64 Linux machine on Thu 2026-12-17 | A slice service that cannot slice never passes Railway's health check ([A new release proves it can slice before it serves](#a-new-release-proves-it-can-slice-before-it-serves)); the bound only ends a hang, far inside the 300 seconds Railway waits. Not yet seen at Railway | Tests of each failure with a stand-in slicer, one of them past the bound on a clock the test moves; one test with the real slicer, its time reported, never a failure |
+| The check of an Onshape group's profiles (from stage 1) | 50 problems in one answer; 512 kB for one request, chosen without a measurement | What one check can cost and say | Tests at each limit |
 | Near-miss warning in the log (for a slice that came close to a limit without reaching it) | 80 percent of the memory ceiling or of the time limit, chosen without a measurement | At 6,000 MB and 240 s: a peak over 4,800 MB, or Orca running over 192 s | Tests |
 
 ### What the slice service itself costs
@@ -1134,7 +1341,9 @@ a time (276 MB with three sent at the same moment). The plate is written
 part by part before Orca starts, so the slice service's peak and Orca's never coincide and
 the number of different parts adds disk, not memory. The slice service's memory creeps up
 by about 4 MB a plate as one process serves plate after plate, for a reason not found. A
-host is sized for 400 MB of it.
+host is sized for 400 MB of it. Idle, it held 48 MB in the slice container at Railway on
+Sat 2026-12-05, before stage 1; with the whole profile catalog loaded since stage 1 it
+peaks at about 79 MB at its start, measured on an aarch64 Linux machine on Thu 2026-12-17.
 
 With the built ceiling of 2,000 MB a host gives the slice service 3.5 GB: Orca at about
 2,500 MB in the worst case measured, 400 MB for the slice service, and a fifth more for
@@ -1186,7 +1395,8 @@ configuration, and every setting.
   or a log line.
 - **Settings** are the widest door. The rule is the one under
   [Accept settings](#accept-settings): every setting that is a parameter with a value is
-  accepted, for the process profile only and with its value checked before Orca runs, and
+  accepted, for the Orca print settings and the filament profile only and with its value
+  checked before Orca runs, and
   every programmatic setting (one that runs a program, one that names a file on the
   server, custom G-code) is refused. A setting that nobody has classified is refused too.
   The G-code a printer needs to start and end a print comes from Orca's own profiles in
@@ -1267,8 +1477,8 @@ the user can act on, something about the plate, a part, the settings or a busy s
 what is wrong and what to change, with no figure of the inside: "This plate is too large to
 slice." says enough, and the memory behind it goes to the log. A failure of the service,
 which nothing the user changes can fix, shows every user the same two sentences,
-"Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer team what you were
-doing when it happened.", with no action and no way of reaching the team spelled out. Its
+"Something went wrong inside PenguinSlicer." and "Tell PenguinSlicer developers what you
+were doing when it happened.", with no action and no way of reaching them spelled out. Its
 own account (files that cannot be written, a full disk, the slicer missing, crashed or
 stopped, a sliced file damaged, a question the page should never have sent) goes to the log
 with the failure's own code, first in its evidence, so whoever runs PenguinSlicer can still
@@ -1278,9 +1488,11 @@ table below, "the service's words" means those two sentences.
 | What happened | What the user is told | What they can do |
 |---|---|---|
 | A part cannot be used | What is wrong with "this part" (it arrives without a name): not an STL, a text STL, too detailed, too small, flat, nothing to print, larger than any printer; or, when a plate names it, which part is larger than the plate's printer | Export the part again, or simplify it. This arrives on the Parts step and the part is not added |
-| A part arrives without its units, or the request without its user key, or a plate that cannot be read | The service's words: faults of the page or of the front server, never of the user | Tell the team; the log says which |
+| A part arrives without its units, or the request without its user key, or a plate that cannot be read | The service's words: faults of the page or of the front server, never of the user | Tell PenguinSlicer developers; the log says which |
 | The plate is not acceptable | Which instance is off the plate or too tall, or which two instances are closer than the spacing | Move them, press Arrange, turn supports off, or remove some and print them later |
 | A profile or setting is not accepted | To choose from the lists. A setting the slice service does not take is named ("cannot be changed here"), its reason going to the log; a value that does not fit is named with what it must be | Choose again |
+| A filament change of a profile is not accepted (from stage 1) | The same, for the filament setting | Change that setting, or put it back to the profile's value |
+| A profile's change passes a limit of the printer, found by the check of an Onshape group's profiles (from stage 1) | The setting, the limit, the printer type and the nozzle ("Layer height must be at most 0.14 on a Bambu Lab H2S with a 0.2 mm nozzle, not 0.2.") | Change that setting, or choose another printer |
 | Orca refuses settings that each passed the table of settings but do not work together or on this printer (a first layer higher than the nozzle is wide, for one) | That the slicer cannot use these print settings together on this printer, naming the settings the plate changes from its profile. Orca's own reason goes to the log only | Put one of those settings back to the profile's value; the wizard offers Back to Settings |
 | The slicer is busy: all five places are taken | "The slicer is busy with other plates." | Wait a minute and slice again; the same plate may succeed unchanged. The page does not try again by itself |
 | The plate needs too much memory | "This plate is too large to slice." The memory ceiling and the peak go to the log | Remove some instances or the largest part and print them later; for a single instance, split or simplify the part |
@@ -1291,13 +1503,13 @@ table below, "the service's words" means those two sentences.
 | An instance lies partly or wholly off the plate in Orca's eyes | That it is not on the plate | Move it |
 | Orca failed and gave only a general reason | "The slicer could not slice this plate." Orca's warnings go to the log only | Try another orientation or other print settings |
 | Orca failed so, and an instance touches the plate only along an edge or at a point, too narrow there for one line of the first layer | Which instance, and that the slicer can give it no first layer | Lay the part on one of its own flat faces, or turn on supports with a raft (with supports already on, add a raft) |
-| Orca crashed, or something on the server killed it | The service's words | Tell the team; where trying again may help, the wizard offers Slice again |
+| Orca crashed, or something on the server killed it | The service's words | Tell PenguinSlicer developers; where trying again may help, the wizard offers Slice again |
 | Orca finished but its file is missing, damaged or incomplete | The service's words | The same |
 | The sliced file is larger than 50 MB | That the sliced file is too large, and how large it may be ("50 MB") | Remove some instances and print them later; for a single instance, split or simplify the part |
 | The server could not write into the slice job's folder (a full disk, for one), or could not save the sliced file, or could not read its own settings | The service's words | The same |
-| Orca is missing from the server or will not start on it | The service's words | Tell the team |
-| An uploaded part cannot be kept (a full disk, for one), or arrives without its size or cut off | The service's words, on the Parts step | Tell the team |
-| The slice service has a bug | The service's words. The full trace goes to the log | Tell the team |
+| Orca is missing from the server or will not start on it | The service's words | Tell PenguinSlicer developers |
+| An uploaded part cannot be kept (a full disk, for one), or arrives without its size or cut off | The service's words, on the Parts step | Tell PenguinSlicer developers |
+| The slice service has a bug | The service's words. The full trace goes to the log | Tell PenguinSlicer developers |
 | The slice job is not known (it expired, or the slice service restarted) | From phase 2: if the slice was waiting or running and was submitted less than two hours ago, nothing, the page submits it again by itself. If it had finished, nothing: the page finds its sliced file through the front server, which keeps it until two hours after the slice ended or two hours after its last print ended, whichever is later. Once the sliced file itself has expired, the page keeps the plate and, on its Preview or Send step, says that the slice has expired | Nothing, or slice again |
 | A part is no longer in the part store (phase 2) | Nothing: the page uploads it again and submits again | Nothing |
 
@@ -1313,8 +1525,8 @@ the first, and of the second only what
 describes.
 
 The sentences a user can act on call the slice service "the slicer", as in a busy slicer
-or one restarting. None names a person or a role; the one team named is the PenguinSlicer
-team of the service's words. Where a remedy is to print some instances another time,
+or one restarting. None names a person or a role; the only people named are the
+PenguinSlicer developers of the service's words. Where a remedy is to print some instances another time,
 the sentences say "print the rest later" or "print them later", the words of the wizard's
 panel. A test for every failure checks that the
 sentences say nothing of the inside (no disk, file or folder of the service's, memory,
@@ -1362,15 +1574,53 @@ taken for a dead one's. What the user sees, case by case, is the table "The slic
 container restarts" in [the architecture](../docs/architecture.md#what-a-restart-does). The
 one loss is time: a slice that was cut off runs again from its start.
 
+### A new release proves it can slice before it serves
+
+*Built Thu 2026-12-17.*
+
+That morning a release was deployed whose slice service started, passed Railway's health
+check and the deploy check, and then failed every real slice: in the slice container the
+slicer runs as a user of its own, and the new code had left files where that user could not
+read them. The checks never sliced anything, so nothing showed the fault until the walk after
+the deploy, when the release was already serving users; it was put back by hand three minutes
+later.
+
+So a slice service now slices one small plate of its own as it starts, before it tells
+Railway it is healthy. The plate is the smallest that still does what a user's slice does:
+one small built-in part on the built-in default's printer and nozzle (the H2S with its 0.6 mm
+High Flow nozzle), with its first filament (PETG) and the print settings its medium layers
+choose, the printer, filament and print settings put together from the profile catalog as for
+a user's plate, and the sliced file written. It goes through exactly the steps a user's slice
+takes, with the slicer run the same way, as its own user in the container, so a fault of the
+kind seen that morning fails it. Until it has sliced, the health check answers "not healthy"
+with a short reason. If it fails, the slice service stays not healthy for as long as it runs:
+Railway never moves the name to it and keeps the previous release serving, and the reason,
+with the slicer's own words, goes to the log and to Sentry as a failure at start.
+
+It costs almost nothing. On an aarch64 Linux machine the slice took about 0.2 seconds and the
+slice service was healthy half a second after it was launched, against the 300 seconds
+Railway's health check waits for a new slice container. It is bounded at 60 seconds, after
+which it counts as failed. It takes the place of one of the slices that may run at once, so
+it never runs beside a user's slice in a way the limits forbid, and nothing of it is seen by
+a user: it is no slice job, nothing of it is left behind, and nothing is stored. A request to
+stop during it ends it at once, as it ends a user's slice. A setting turns it off, for the
+test suites that start the slice service without a real slicer; it is on by default, as in
+the container.
+
+The container's own checks stay. They are run by hand in the deployed container, slice the
+same plate, and also check what the start-up slice cannot: that the slicer is confined to its
+own folder and that the slice service stops properly. The start-up slice is the part of them
+that runs at every start, by itself.
+
 ### What a user sees while the slice service stops
 
 *Built in phase 2; the stop at Railway, with its own time bound, built in phase 3.*
 
 **What Railway does at a deploy.** Railway starts the new slice container while the old one
-still runs. When the new one answers Railway's health check, a request the slice service
-answers at once with its version and nothing else, Railway moves the slice service's name to
-it, and within three seconds tells the old one to stop. A new container that cannot start
-never answers its health check and never takes over. So by the time the old slice service
+still runs. When the new one passes Railway's health check, Railway moves the slice
+service's name to it, and within three seconds tells the old one to stop. A new container
+that cannot start, or cannot slice, never passes its health check and never takes over
+([A new release proves it can slice before it serves](#a-new-release-proves-it-can-slice-before-it-serves)). So by the time the old slice service
 is asked to stop, every new request of the front server already reaches the new one. Railway
 gives the old container 30 seconds, its draining time, before it kills it; the time was
 chosen short because nothing can count on reaching the old process once the name has moved,
@@ -1449,8 +1699,8 @@ the new front server.
 *Built: one line for every change of a slice job's state, written to the process's
 output and kept for the front server to collect, with the name of the component, the time
 and the user key on every line, and from phase 3 the figures for sizing and three more kinds
-of line; and, built Wed 2026-12-16 and not yet seen working against real Sentry, the slice
-service's own errors and the lines of each slice job sent to Sentry.*
+of line; and, built Wed 2026-12-16 and its test error and line seen at the real Sentry that
+day, the slice service's own errors and the lines of each slice job sent to Sentry.*
 
 The owner runs the service alone and cannot look at a user's screen, so the log has
 to answer what went wrong and whether the service is the right size. The slice service
@@ -1476,7 +1726,7 @@ with the time to the thousandth of a second, and writes every line to its own ou
 well, so a line that falls out of memory before the front server fetches it is still in
 the host's log view; the front server is told how many it missed. The front server fetches
 the slice service's new lines every 5 seconds, up to 1,000 at a time, and writes them,
-with every other component's, into one file each minute, adding the user's group, which
+with every other component's, into one file each minute, adding the user's Onshape group, which
 the slice service never knows. Every line carries the component that wrote it, so a
 reader of the one log can pick out the slice service's lines or read them among the
 front server's in the order things happened. In phase 2 the files go into a folder on
@@ -1519,9 +1769,12 @@ deployed just then. On one machine it has no version.
 
 ### Errors and long work, in Sentry
 
-*Built Wed 2026-12-16, tested against stand-ins for Sentry; nothing has been sent to the
-real Sentry yet, so everything said here about what Sentry itself does is believed until
-the first run against it.*
+*Built Wed 2026-12-16, tested against stand-ins for Sentry, and tried against the real
+Sentry that day
+([the calibration record](../docs/orchestration/sentry/records/2026-12-16-calibration.md)):
+the slice service's test error and test line were sent from the slice container and read
+back, and the report of a restart without a stop arrived after its process was killed at
+Railway. What Sentry does beyond what that run read is believed.*
 
 The log bucket keeps everything but tells nobody anything: nothing in it mails the owner
 when the slicer breaks. So the slice service also sends to Sentry, a hosted service that
@@ -1540,9 +1793,9 @@ happened, including one that ends the process, which is sent before the process 
 setting the slice service refuses at start, sent before it exits, naming the setting. And a
 slice service that starts again and finds that the one before it never stopped cleanly:
 it says when the previous one was last seen and which slice jobs it held. That last report
-needs the work folder to outlive the process. It does on one machine; at Railway the folder
-is believed to start empty after a crash, so the report is believed not to come there, and
-the first run against real Sentry checks it. A slice service killed outright by the system
+needs the work folder to outlive the process. It does on one machine, and at Railway too:
+on Wed 2026-12-16 the slice service process was killed in the slice container, its work
+folder was still there when it served again, and the report arrived. A slice service killed outright by the system
 sends nothing itself; the front server then reports each slice job it held as lost.
 
 **What becomes a log line, which mails nobody.** A failure the user can act on, with its code
@@ -1566,7 +1819,7 @@ peak beside the ceiling, the size of the sliced file). Five seconds because the 
 measured at Railway took 4 to 30 seconds: a line a minute would show none of them, while at
 5 seconds they send up to five and a slice at the time limit 48. A shorter slice sends no
 progress line and loses nothing, since its finish line holds every stage's time. The
-interval is a setting. The slice service never learns a user's group or names, so the front
+interval is a setting. The slice service never learns a user's Onshape group or names, so the front
 server sends its own line when it accepts the slice job, and a reader joins the two by the
 slice job's id.
 
@@ -1611,8 +1864,9 @@ assumption loud.
 - **The version is stated in one place.** Everything else reads it from there.
 - **One command moves it.** It downloads the new release and verifies it against the
   publisher's checksums, installs it beside the current one so that a failed download
-  changes nothing, regenerates the profile catalog and the default set from the new Orca's
-  own profiles, with each own filament profile written again over its new parent, and runs
+  changes nothing, regenerates the profile catalog, its table of layers and the default set
+  from the new Orca's own profiles, with each own filament profile written again over its
+  new parent and the offered list checked against the new catalog, and runs
   the upstream check, whose tests pin every behaviour of Orca the
   slice service relies on. Each of those tests states
   what it protects, so a failure names the assumption that broke.
@@ -1632,9 +1886,12 @@ assumption loud.
 
 After the command passes, three things deserve a person's eye: what changed in the default
 set's values, since a changed default changes every slice; which settings appeared in or
-left the table of settings; and which profiles appeared in or left the catalog, since a
-group's configuration may name one
+left the table of settings; and which profiles appeared in or left the catalog, since an
+Onshape group's configuration may name one
 ([Who notices a configuration that names a profile the catalog has lost](#who-notices-a-configuration-that-names-a-profile-the-catalog-has-lost)).
+Then the one-off slice of every printer type and nozzle is run with the new Orca
+([Offer profiles: the profile catalog](#offer-profiles-the-profile-catalog)), and the
+offered list gains whatever no longer slices.
 
 A fourth thing stops the command instead of waiting for an eye: an own filament profile
 that fails the build. A new version in which a
@@ -1642,8 +1899,9 @@ replaced setting is gone, has changed its form, or has taken the own value as it
 stops the build at that setting, which is the moment to look at it. A new version that
 ships a profile of the same name or filament id stops it too: when Orca's values are
 acceptable, the own file is deleted, and every saved document keeps working, since the name
-is the same. Keeping the own values instead needs a new name, and a group whose saved
-configuration names the old one gets the built-in default until its document is edited.
+is the same. Keeping the own values instead needs a new name, and the old name is then
+lost to an Onshape group whose saved configuration names it
+([Who notices a configuration that names a profile the catalog has lost](#who-notices-a-configuration-that-names-a-profile-the-catalog-has-lost)).
 
 Hosted, a new Orca version is a new image of the slice container, built with the version
 after the upstream check passes, and deployed like any other change. The image installs
@@ -1724,7 +1982,21 @@ stand-in's progress lines and log line with the real ones. It fails when the pin
 has a setting that is classified nowhere or when the table of settings is not the one its
 source gives, and it slices with the table's values and with a setting of every kind
 changed, and finds each in the settings Orca says it used. It also pins the wording of the
-one sentence of Orca's that a user is shown, with supports off and on.
+one sentence of Orca's that a user is shown, with supports off and on. Since stage 1 it
+also slices the H2S's 0.4 mm standard nozzle and the A1's 0.4 mm nozzle and holds each
+sliced file's nozzle, flow and printer type; slices every built-in default profile as the
+configuration's first form named it and as converted to its second form, on the H2S's
+0.6 mm High Flow nozzle, and finds the G-code the same but for the lines that name the
+profiles; slices the sample part with each row of the table of layers on one nozzle of
+each printer type; and slices filament changes, the least filament values accepted, and
+values past the printer's limits, holding what Orca does with each. Every real-Orca run
+takes a lock, so that one real Orca runs on a machine at a time, and is bounded in time
+and memory.
+
+**The one-off slice is a calibration run, not a test.** It slices the sample part on every
+printer type and nozzle of the catalog with the real Orca, once each time the catalog is
+built, and writes its record; it was run on Thu 2026-12-17, when all 57 sliced
+([Offer profiles: the profile catalog](#offer-profiles-the-profile-catalog)).
 
 **The container's image is checked by running it.** Four checks run the image as the
 host would, outside the fast suite since they need the container tool: it answers on its
@@ -1739,7 +2011,8 @@ requests and answers and checks that the new slice service still answers them as
 previous front server expects, so that either container can be deployed before the other.
 
 **What only the host can prove.** The memory and time of plates between 2,600 MB and the
-hosted ceiling, and a stop at a deploy while a slice runs. What the host has already shown,
+hosted ceiling, a stop at a deploy while a slice runs, and the start and memory of the
+slice service with the whole profile catalog. What the host has already shown,
 on Sat 2026-12-05: Orca slices there, eleven plates measured; Railway's runtime grants the
 slice container the abilities its start command asks for; and a stopping container is given
 the draining time set for it.
@@ -1777,10 +2050,10 @@ change reads something from outside.
   store lacks listed in one answer;
 - the checks on every part and on every plate;
 - the profile catalog and the default set, for Orca 2.4.2, with one own filament profile, Polymaker G-Flex PETG;
-- every setting that is a parameter with a value, for the process profile only, each value
+- every setting that is a parameter with a value, for the Orca print settings, each value
   checked before Orca runs;
 - the table of settings, taken from Orca's source, with every setting classified, and
-  supplied to the front server with the profile catalog's names;
+  supplied to the front server;
 - slicing with Orca, with Orca's own stages and percentages as progress;
 - one slice at a time and four waiting, with "busy" beyond that, both settings of the slice
   service;
@@ -1812,8 +2085,8 @@ change reads something from outside.
   different parts said as what "can be printed together";
 - plain words in every sentence, in two kinds: a failure the user can act on says what to
   change, with nothing of how the service works inside; every failure of the service says
-  "Something went wrong inside PenguinSlicer." and "Tell the PenguinSlicer team what you were
-  doing when it happened.", the one sentence that names people to tell, its detail going to
+  "Something went wrong inside PenguinSlicer." and "Tell PenguinSlicer developers what you
+  were doing when it happened.", the one sentence that names people to tell, its detail going to
   the log; no sentence names a role, and the slice service is "the slicer";
 - finishing the running slice when asked to stop, ending the waiting ones, answering new
   submissions meanwhile with an answer of its own, and stopping the running slice too on a
@@ -1849,26 +2122,62 @@ to its own folder, slices with the real Orca, and stops cleanly at a deploy):
 - the log's figures for sizing and its three new kinds of line;
 - of the hosting design, built in the fast suite and run on Railway (its container
   deployed in the Railway project's production environment and its checks passed there,
-  Sat 2026-12-05 18:55 PT): the answer to Railway's health check, at once and with nothing
-  else done; the
+  Sat 2026-12-05 18:55 PT): the answer to Railway's health check, with nothing else done
+  (from Thu 2026-12-17 "healthy" only once the start-up slice has sliced, not yet deployed); the
   slice service's version, written when its image is built, on that answer and on its lines
   at start and once a minute; and the stop's own time bound of 20 seconds, under Railway's
   draining time of 30, at which a stop at a deploy ends the running slice and with which it
   does not wait for its log to be fetched.
 
-**Phase 3 still needs:** the ceiling, the time limit and the estimates set from the
-measurements made on the slice container, and a plate heavier than any measured so far
-([Unmeasured](#unmeasured)).
+**Phase 3 still needs:** a plate heavier than any measured so far, between 2,600 MB and
+the hosted ceiling, to confirm the ceiling and the time limit, and the estimates refitted
+on the plates measured at Railway and on aarch64 together. Eleven plates were measured in
+the slice container at Railway on Sat 2026-12-05, up to 2,562 MB and 29.8 seconds; they
+keep the ceiling at 6,000 MB, the time limit at 240 seconds and the places at one running
+and four waiting ([Unmeasured](#unmeasured)).
 
-**Errors and long work in Sentry, built Wed 2026-12-16 and tested against stand-ins only**
+**Errors and long work in Sentry, built Wed 2026-12-16**
 ([Errors and long work, in Sentry](#errors-and-long-work-in-sentry)): the slice service's own
 sending, set up before it reads any other setting so that a refused setting is sent; its
 errors and lines; the start, progress and finish lines of each slice job, with each stage's
 time and Orca's memory from the watchdog's last reading; its limits and its memory of what it
 sent; the report of a restart without a stop; the one-second wait for what is still to be
 sent at a stop; and a test command, run in the slice container, that sends one marked error
-and one marked line. Nothing has been sent to the real Sentry yet: the first run against it,
-which also checks whether the work folder survives a restart at Railway, is still to do.
+and one marked line. That test error and line were sent to the real Sentry and read back
+on Wed 2026-12-16
+([the calibration record](../docs/orchestration/sentry/records/2026-12-16-calibration.md)),
+and the same day the work folder was seen to survive the slice service process killed at
+Railway, with the report of a restart without a stop sent.
+
+**Stage 1 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
+built Thu 2026-12-17 and tested in the fast suite, not yet deployed:**
+
+- the profile catalog of every Bambu Lab printer with one nozzle, with its printer types
+  and nozzles, catalog filaments, offered list and table of layers, read once at the start
+  ([Offer profiles: the profile catalog](#offer-profiles-the-profile-catalog));
+- a plate configuration's flow, and the printer type in the sliced file's summary, with the
+  summary's needs read from the profiles Orca was given;
+- the filament settings, checked like the Orca print settings, and a plate's filament
+  changes written into the slice job's own filament profile
+  ([Accept settings](#accept-settings));
+- the table of settings in its second form, with Orca's defaults and the settings that
+  follow the nozzle, and the first form kept for pages of before;
+- the catalog's entries for a configuration, the offered catalog filaments, one catalog
+  filament's values, and the check of an Onshape group's profiles with two printer limits
+  ([Check an Onshape group's profiles](#check-an-onshape-groups-profiles));
+- three new failures a user can act on: a filament change not accepted, a catalog filament
+  the catalog lacks for a printer, and a change past a printer's limit.
+
+Tried with the real Orca on Thu 2026-12-17: the one-off slice of all 57 printer types and
+nozzles; every built-in default profile sliced as before and as converted, with the same
+G-code but for the lines that name the profiles (G-Flex PETG's summary now names "Generic
+PETG"); filament changes reaching the G-code; the two printer limits; and every built-in
+default profile refused on the H2S's 0.8 mm nozzle
+([Check an Onshape group's profiles](#check-an-onshape-groups-profiles)). The start with the
+whole catalog was measured on an aarch64 Linux machine only. Believed: that the prints are
+good on every printer type and nozzle, since the one-off slice shows only that Orca accepts
+each, and what Orca does past a printer's limits on every printer type but the H2S. No print
+has been made from a plate sliced for a printer type other than the H2S.
 
 **Phases 4 and 5 add nothing here.** Parts from Onshape arrive as any part does, and
 printing does not pass through the slice service.
@@ -1913,6 +2222,16 @@ Railway has to cover it above the ceiling, together with the 502 MB Orca can ris
 two readings and the operating system. *What depends on it:* the hosted memory ceiling, or
 the container's limit, if the true figure is much larger.
 
+**The start and the memory at Railway with the whole profile catalog.** *To be learned:*
+how long the slice service takes at Railway, from its start until it answers the health
+check, now that it reads the whole profile catalog and works out its answers at the start,
+and how much memory it then holds. *What is known:* on an aarch64 Linux machine on Thu
+2026-12-17, about 0.3 seconds and about 79 MB, against a requirement of 150 seconds and
+3,000 MB. *Why it matters:* a start longer than Railway's health check waits (300 seconds)
+never takes over from the running release, and the memory is held beside Orca's under the
+container's limit. *How it is learned:* the deploy check's health step and the slice
+service's line at start and once a minute after the first deploy of stage 1.
+
 **Disk.** *To be learned:* what the part store takes on the slice container's disk, and
 what finished slice jobs hold. The known figures are 187.5 MB of parts for one full
 plate, and 269 to 448 MB for one slice job's folder on the largest plate. *Why it
@@ -1940,16 +2259,10 @@ who submits during a stop waits for the running slice to end and then for this, 
 page submits again by itself for 300 seconds only. At Railway the new one starts before the
 old one stops, so a deploy makes no user wait for it; a restart after a crash does. *What
 depends on it:* how high the time limit may be set on one machine. *What is known:* on
-Railway a deployed slice container answered about six seconds after its image was ready.
-
-**Whether the work folder survives a restart at Railway.** *To be learned:* whether the slice
-container's work folder is still there when Railway restarts the slice service after a
-crash. *Why it matters:* the report that the slice service restarted without a stop, and its
-memory of the Sentry errors it already sent, both live in that folder. *What is believed:*
-the folder is not a volume, so it starts empty and neither works there; the report then
-comes on one machine only, and a standing fault sends one more error after each restart.
-*How it is learned:* the first run against real Sentry ends the slice service once with a
-kill while nothing slices, and looks for the report. Nothing in the code changes either way.
+Railway on Sat 2026-12-05 a deployed slice service started 6 seconds after its image was
+ready, and 14 seconds when the new container started while the old one still ran. That was
+before stage 1, whose start reads the whole profile catalog
+([The start and the memory at Railway with the whole profile catalog](#unmeasured)).
 
 **Railway's limit on the body of a request.** *To be learned:* whether a part of 7.5 MB
 passes it. *What depends on it:* the limit on one part. The item is the front server's,
@@ -1968,29 +2281,24 @@ between one Orca and two
 second Orca at once is considered, since two would share the processors. *How it is
 measured:* the line that ends each slice job records it, and so does the measuring command
 above; on the lightest reference plate, on an aarch64 machine, Orca used 11.9 seconds of
-processor time in 3.1 seconds. *What depends on it:* the same choice between one Orca and
-two.
+processor time in 3.1 seconds, and in the slice container at Railway on Sat 2026-12-05 Orca
+kept 2.4 to 3.7 of its 8 processors busy over the eleven plates (the heaviest, 81.5 seconds
+of processor time in 29.8). What is not yet known is how it behaves in use, with plates
+users send. *What depends on it:* the same choice between one Orca and two.
 
 ### Undecided
 
-#### Who notices a configuration that names a profile the catalog has lost
+Nothing of the slice service's is undecided. Who notices a configuration that names a
+profile the catalog has lost is settled by the wider profile catalog's design
+([Who notices a configuration that names a profile the catalog has lost](#who-notices-a-configuration-that-names-a-profile-the-catalog-has-lost)).
 
-*What it is.* A group's configuration names profiles by Orca's names. After an upgrade
-of Orca a name can leave the profile catalog, and nothing is designed to notice a
-configuration that still names it.
+### Open findings
 
-*What is known.* The catalog changes only when the Orca version moves, and the version
-stays at 2.4.2 until the catalog can be made from Orca 2.5.x, so until the first upgrade
-no configuration can lose a profile. If nothing notices, the first sign is a user told
-to choose a filament and print settings from the list, on a list that offered the
-missing one. The configurations are the front server's and the catalog is the slice
-service's; the slice service supplies the catalog's names, so either could make the
-comparison.
-
-*What depends on it.* Whether a lost profile is caught when Orca is upgraded, before any
-user meets it, or by a user. It is to be settled the first time Orca is upgraded, and
-nothing built before then depends on the answer. The front server's guide carries
-[the same item](../front/README.md#a-configuration-that-names-a-profile-the-catalog-has-lost).
+**Every built-in default profile is refused on the H2S's 0.8 mm nozzle.** Seen with the
+real Orca on Thu 2026-12-17; no user meets it before a nozzle can be chosen in stage 2
+([Check an Onshape group's profiles](#check-an-onshape-groups-profiles); the plan's
+[Known future work](../docs/plans/penguin-slicer-plan.md#known-future-work), "Profiles
+for the real printer").
 
 ### Known future work
 

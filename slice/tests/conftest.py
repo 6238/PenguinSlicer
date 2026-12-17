@@ -135,6 +135,14 @@ def sentry_lines(fake_sender):
 
 
 @pytest.fixture(autouse=True)
+def no_start_up_slice(monkeypatch):
+    """`serve` in the fast suite slices nothing at start (PENGUIN_SLICE_START_SLICE 0, for the
+    processes the suite starts too), so its tests of serve hold what they held; the tests of the
+    start-up slice (test_start_slice.py) turn it on."""
+    monkeypatch.setenv("PENGUIN_SLICE_START_SLICE", "0")
+
+
+@pytest.fixture(autouse=True)
 def placeholder_orca(tmp_path, monkeypatch):
     path = tmp_path / "orca-placeholder" / "orca-slicer"
     path.parent.mkdir()

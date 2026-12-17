@@ -1,7 +1,7 @@
 """The configuration's format 2, an Onshape group's differences from the built-in default: its
 rules, and format 1 turned into differences (docs/specs/2026-12-15-editing-a-groups-
 configuration-design-details.md, "An Onshape group's differences, format 2"; contracts/
-configuration.md, "To be built: format 2, an Onshape group's differences").
+configuration.md, "Format 2, an Onshape group's differences").
 
 **The rules** (`parse_differences`). Rules 1 to 4 and 6 hold as for format 1, rule 3 over the
 fields of format 2 (a field missing; a field not listed is rule 11's); rule 5 is format 1's
@@ -475,7 +475,7 @@ def default_problem(document):
 # Format 1 turned into differences.
 
 #: The bounds of `POST /catalog/entries`' `process_names` (contracts/slice-http-interface.md,
-#: "To be built"): a name past them is never sent and reads as lost.
+#: "The wider catalog and profiles"): a name past them is never sent and reads as lost.
 MAX_PROCESS_NAMES = 100
 MAX_PROCESS_NAME_CHARS = 120
 #: Own filament profiles the slice service writes itself, each with the built-in default's
@@ -580,14 +580,57 @@ class _Layers:
         return word, carried
 
 
+def merged_problem(configuration, paths=None):
+    """The rule 4 a merged configuration breaks whatever its limits, or None: it holds no
+    filament, or a filament with no profile (the page takes neither). `paths` maps a
+    filament's id to its path in the differences, for the path reported."""
+    if not configuration["filaments"]:
+        return Broken(4, "filaments", "the configuration holds no filament")
+    for item in configuration["filaments"]:
+        if not item["profiles"]:
+            path = f"{(paths or {}).get(item['id'], 'filaments')}.profiles"
+            return Broken(4, path, f"the filament {json.dumps(item['name'])} holds no profile")
+    return None
+
+
+def conversion_problem(differences, default):
+    """The first rule converted `differences` break as a read holds them (as the bytes stored,
+    with the size), or the merged configuration's rule 4 (`merged_problem`); else None."""
+    from .configuration_merge import merged
+
+    _, broken = parse_differences(json.dumps({"format": FORMAT_2, **differences}).encode())
+    return broken or merged_problem(merged(default, differences))
+
+
+#: Why a profile is left out of the conversion.
+NO_CATALOG_FILAMENT = "its filament profile names no catalog filament"
+
+
 def differences_of(document, *, default, default_1, table, entries):
-    """The differences of a valid format 1 `document` from the built-in default `default`:
-    `printer` as `download_printers`, each profile's `process` a Layers word with the values
-    it carries, filaments matched to the default's by name and catalog filament (or by the own
-    filament profile), a field equal to today's format 1 default file (`default_1`) no
-    difference, and every other filament or profile added with a derived id. `table` is the
-    format 2 table of settings (its printers and `follows_nozzle`), `entries` the slice
-    service's answer to `catalog_request`."""
+    """The differences of `conversion`, without what it left out."""
+    return conversion(document, default=default, default_1=default_1, table=table,
+                      entries=entries)[0]
+
+
+def conversion(document, *, default, default_1, table, entries):
+    """(the differences of a valid format 1 `document` from the built-in default `default`,
+    what was left out). `printer` becomes `download_printers`, each profile's `process` a
+    Layers word with the values it carries, filaments are matched to the default's by name
+    and catalog filament (or by the own filament profile), a field equal to today's format 1
+    default file (`default_1`) is no difference, and every other filament or profile is added
+    with a derived id. `table` is the format 2 table of settings (its printers and
+    `follows_nozzle`), `entries` the slice service's answer to `catalog_request`.
+
+    The result always passes the rules a read holds differences to (`conversion_problem`),
+    by these rules, in order: a split filament's later names take the next number no
+    filament of the document and no earlier split holds; a catalog filament past 80
+    characters is cut to 80; a profile whose filament profile names no catalog filament (its
+    `filament` empty or beginning `" @"`) is left out, and a filament left with no profile
+    with it; then, while the result still breaks a rule (its size above all, since each
+    converted profile gains the values its set carries), the last added filament, else the
+    last changed one, is left out. Each item left out is `{"filament", "profile" (None for a
+    whole filament), "why"}`."""
+    left_out = []
     download, printer = target(document, table)
     follows = {s["name"] for s in table.get("settings", []) if s.get("follows_nozzle")}
     layers = _Layers(printer["printer"], entries, follows)
@@ -598,7 +641,7 @@ def differences_of(document, *, default, default_1, table, entries):
         result["download_printers"] = [download]
     added, changed, matched = [], [], set()
     used = set()
-    for filament in _split(document):
+    for filament in _split(document, left_out):
         source = _match(filament, default, matched)
         if source is None:
             added.append(_added_filament(filament, layers, used))
@@ -614,23 +657,70 @@ def differences_of(document, *, default, default_1, table, entries):
         filaments["changed"] = changed
     if filaments:
         result["filaments"] = filaments
+    return _held(result, default, left_out), left_out
+
+
+def _held(result, default, left_out):
+    """`result` with entries left out from the end until it breaks no rule
+    (`conversion_problem`), each reported in `left_out`."""
+    names = {item["id"]: item["name"] for item in default["filaments"]}
+    while (broken := conversion_problem(result, default)) is not None:
+        filaments = result.get("filaments", {})
+        which = "added" if filaments.get("added") else "changed" \
+            if filaments.get("changed") else None
+        if which is None:
+            # Nothing left to leave out but the document's own fields, which always pass.
+            kept = {key: result[key] for key in ("format", "upload_units") if key in result}
+            left_out.append({"filament": None, "profile": None,
+                             "why": f"the converted configuration broke rule {broken.rule}: "
+                                    f"{broken.why}"})
+            return kept
+        item = filaments[which].pop()
+        if not filaments[which]:
+            del filaments[which]
+        if not filaments:
+            del result["filaments"]
+        left_out.append({"filament": item.get("name", names.get(item["id"])),
+                         "profile": None,
+                         "why": f"the converted configuration broke rule {broken.rule}: "
+                                f"{broken.why}"})
     return result
 
 
-def _split(document):
+def _catalog_filament(filament_profile):
+    """The catalog filament a format 1 profile's `filament` names, cut to 80 characters, or
+    None when it names none (empty, or beginning `" @"`)."""
+    alias = alias_of(filament_profile)
+    return alias[:MAX_CATALOG_FILAMENT_CHARS] if alias else None
+
+
+def _split(document, left_out):
     """The format 1 filaments, each split into one filament per catalog filament its profiles
-    name (the later ones named "<name> 2", "<name> 3"), each `(name, catalog filament, own
-    filament's default id or None, profiles, note)`."""
+    name (the later ones named "<name> 2", "<name> 3", each the next number free among the
+    document's names and the names given before it, cut to 40 characters), each `(name,
+    catalog filament, own filament's default id or None, profiles, note)`. A profile naming no
+    catalog filament is left out, reported in `left_out`."""
     split = []
+    taken = {filament["name"] for filament in document.get("filaments", [])}
     for filament in document.get("filaments", []):
         groups = {}
         for profile in filament["profiles"]:
-            groups.setdefault(alias_of(profile["filament"]), []).append(profile)
+            alias = _catalog_filament(profile["filament"])
+            if alias is None:
+                left_out.append({"filament": filament["name"], "profile": profile["name"],
+                                 "why": NO_CATALOG_FILAMENT})
+                continue
+            groups.setdefault(alias, []).append(profile)
         for place, (alias, profiles) in enumerate(groups.items()):
             name = filament["name"]
-            if place:
-                suffix = f" {place + 1}"
-                name = name[:MAX_NAME_CHARS - len(suffix)] + suffix
+            number = place + 1
+            while place:
+                suffix = f" {number}"
+                name = filament["name"][:MAX_NAME_CHARS - len(suffix)] + suffix
+                if name not in taken:
+                    taken.add(name)
+                    break
+                number += 1
             own = OWN_FILAMENT_PROFILES.get(profiles[0]["filament"])
             split.append({"name": name, "catalog_filament": alias, "own": own,
                           "profiles": profiles, "note": filament.get("note")

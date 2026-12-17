@@ -1,6 +1,6 @@
 """Format 1 turned into differences (docs/specs/2026-12-15-editing-a-groups-configuration-
-design-details.md, "Format 1 turned into differences"; contracts/configuration.md, "To be
-built: format 2"; the plan's decision 6: the conversion asks the slice service).
+design-details.md, "Format 1 turned into differences"; contracts/configuration.md, "Format
+2, an Onshape group's differences"; the plan's decision 6: the conversion asks the slice service).
 
 The pure conversion (`differences_of`) is tested on answers built here from the contract's
 examples; the read that runs it (`GET /api/configuration?shape=new`) against the stand-in for
@@ -20,11 +20,10 @@ from penguin_front.configuration_formats import (catalog_request, derived_id,
 from penguin_front.configuration_merge import DEFAULT_2, merged
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
-TO_BE_BUILT = EXAMPLES / "to-be-built"
 DEFAULT_1 = json.loads((EXAMPLES / "configuration-default.json").read_text())
 HAND_WRITTEN = json.loads((EXAMPLES / "configuration-hand-written.json").read_text())
-TABLE = json.loads((TO_BE_BUILT / "settings-table-2.json").read_text())
-ENTRIES = json.loads((TO_BE_BUILT / "slice-http" / "catalog-entries.json").read_text())
+TABLE = json.loads((EXAMPLES / "settings-table-2.json").read_text())
+ENTRIES = json.loads((EXAMPLES / "slice-http" / "catalog-entries.json").read_text())
 GROUP = {"X-PenguinSlicer-Group": "dev-group"}
 H2S_06 = "Bambu Lab H2S 0.6 nozzle"
 THIN, MEDIUM, THICK = (f"0.18mm Balanced Quality @BBL H2S 0.6 nozzle",
@@ -190,6 +189,20 @@ def test_a_printer_of_the_catalog_becomes_the_printer_type_for_download(printer,
     assert result["download_printers"] == [{"printer": printer, "nozzle_flow": flow}]
     assert catalog_request(one_profile(MEDIUM, printer=printer), table)["printers"] == \
         [{"printer": printer, "nozzle_flow": flow}]
+
+
+def test_a_set_two_words_of_the_row_name_becomes_medium():
+    # The H2S's 0.2 mm row names one set as Thin and Medium (thin_as_medium), as the real
+    # table of layers does for the H2S and P2S 0.2 mm nozzles: Medium is preferred.
+    small = "Bambu Lab H2S 0.2 nozzle"
+    row = ENTRIES["layers"][small]
+    assert row["thin"] == row["medium"] != row["thick"]
+    table = copy.deepcopy(TABLE)
+    table["catalog"]["printers"].append(
+        {**TABLE["catalog"]["printers"][1], "name": small, "nozzle_diameter_mm": 0.2,
+         "nozzle_flow": "standard"})
+    result = convert(one_profile(row["medium"], printer=small), table=table)
+    assert result["filaments"]["added"][0]["profiles"][0]["layers"] == "medium"
 
 
 def test_a_top_level_note_and_the_colours_are_dropped_and_the_result_is_valid():

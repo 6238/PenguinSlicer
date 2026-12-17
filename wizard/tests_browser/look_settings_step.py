@@ -151,7 +151,7 @@ def table_and_configuration(sample):
     # mockup's values exactly.
     values = [{k: written(k, p["values"][k]) for k in kinds} for p in sample["profiles"]]
     table = {"format": 2, "orca_version": "2.4.2", "settings": settings, "filament_settings": [],
-             "catalog": {"printers": [p for p in example("to-be-built/settings-table-2.json")["catalog"]["printers"]
+             "catalog": {"printers": [p for p in example("settings-table-2.json")["catalog"]["printers"]
                                       if p["name"] == PRINTER and p["nozzle_flow"] == FLOW]}}
     entries = {"format": 1, "orca_version": "2.4.2",
                "filaments": [{"alias": "Generic PETG", "vendor": "Generic", "material": "PETG", "offered": True,
@@ -166,7 +166,7 @@ def table_and_configuration(sample):
                 {"id": f"m{i}", "name": p["name"], "purpose": p["about"], "layers": "medium",
                  "overrides": {k: v for k, v in mine.items() if v != values[0][k]}, "filament_overrides": {}}
                 for i, (p, mine) in enumerate(zip(sample["profiles"], values), start=1)]}]},
-        "differences": None, "default_version": example("to-be-built/configuration-default-2.json")["default_version"],
+        "differences": None, "default_version": example("configuration-default-2.json")["default_version"],
         "name": "6238 (Popcorn Penguins)", "revision": "r1", "unusable": None}
     return table, entries, configuration
 

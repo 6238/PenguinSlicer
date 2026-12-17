@@ -142,8 +142,7 @@ def test_the_http_interface_slices_the_contract_example(example_slice):
     assert summary["instances"] == 3
     assert summary["print_time_s"] > 0 and summary["filament_g"] > 0 and summary["filament_m"] > 0
     assert summary["layer_count"] == 200
-    # The example to be built, with printer_model (the plan before other Onshape groups, decision 9).
-    example = json.loads((CONTRACTS / "examples" / "to-be-built" / "sliced-file.json").read_text())
+    example = json.loads((CONTRACTS / "examples" / "sliced-file.json").read_text())
     assert list(example) == list(summary)
     assert summary["printer_model"] == example["printer_model"] == "Bambu Lab H2S"
     assert {k: example[k] for k in ("file", "instances", "layer_count", "warnings", "part_warnings")} == \

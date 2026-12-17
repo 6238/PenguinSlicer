@@ -11,7 +11,7 @@ the state bucket (a folder by `--state-dir`, else R2 by `PENGUIN_R2_ENDPOINT`,
 the slice service (`--slice-url`, else `PENGUIN_SLICE_URL`, else the address on this machine)
 whether the catalog still offers the profile's catalog filament, and writes the built-in
 default's file (`default_configuration_2.json`) and its contract example
-(`contracts/examples/to-be-built/configuration-default-2.json`), which must stay equal, with
+(`contracts/examples/configuration-default-2.json`), which must stay equal, with
 the profile's entry unchanged but for a new id of the default's form: under the default's
 filament of the same name and catalog filament, else as a new filament. It appends to
 `changes` a line `profile` `added` dated in Pacific time, so `default_version` moves, naming
@@ -36,8 +36,7 @@ from .configuration_merge import default_version_of, merged
 PACIFIC = ZoneInfo("America/Los_Angeles")
 PACKAGE = Path(__file__).resolve().parent
 DEFAULT_FILE = PACKAGE / "default_configuration_2.json"
-EXAMPLE_FILE = PACKAGE.parents[2] / "contracts" / "examples" / "to-be-built" / \
-    "configuration-default-2.json"
+EXAMPLE_FILE = PACKAGE.parents[2] / "contracts" / "examples" / "configuration-default-2.json"
 R2_SETTINGS = ("PENGUIN_R2_ENDPOINT", "PENGUIN_STATE_BUCKET", "PENGUIN_R2_ACCESS_KEY_ID",
                "PENGUIN_R2_SECRET_ACCESS_KEY")
 #: The fields of a merged entry that are the merge's marks, never the entry's own.

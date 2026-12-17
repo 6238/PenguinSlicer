@@ -208,12 +208,11 @@ export function partRecordOf(path, body) {
   return { ...record, sha256: createHash('sha256').update(bodyBytes(body)).digest('hex'), units, warnings: [] };
 }
 
-// ---- stage 1 of the plan before other Onshape groups (the contract's "To be built: the
-// configuration format 2, its history and the catalog"), from contracts/examples/ and
-// contracts/examples/to-be-built/. The default answers are those a front server gives an Onshape
+// ---- stage 1 of the plan before other Onshape groups (the contract's "The configuration
+// format 2, its history and the catalog"), from contracts/examples/. The default answers are those a front server gives an Onshape
 // group with no differences, so that a page opened on the fake meets the configuration it meets
 // in production (unit 1W of that plan settled these):
-//   - shape=new: the built-in default (to-be-built/configuration-default-2.json) merged with no
+//   - shape=new: the built-in default (configuration-default-2.json) merged with no
 //     differences, its filaments sorted by name, named as the user's Onshape group the request
 //     names (me.json), with no revision; with `configurationUnusable`, the unusable example. The
 //     example with differences (configuration-new.json) is a test's to script;
@@ -232,7 +231,7 @@ const byName = (a, b) => (folded(a.name) < folded(b.name) ? -1 : (folded(a.name)
 
 // The shape=new answer for an Onshape group with no differences, named `name`.
 export function builtInDefaultAnswer(name = example('wizard-front/me.json').groups[0].name) {
-  const d = example('to-be-built/configuration-default-2.json');
+  const d = example('configuration-default-2.json');
   return {
     configuration: { format: 2, upload_units: d.upload_units, download_printers: [], filaments: [...d.filaments].sort(byName) },
     differences: null, default_version: d.default_version, name, revision: null, unusable: null,
@@ -243,7 +242,7 @@ export function builtInDefaultAnswer(name = example('wizard-front/me.json').grou
 // example's filament settings and catalog.
 export function settingsTable2() {
   const today = example('settings-table.json');
-  const two = example('to-be-built/settings-table-2.json');
+  const two = example('settings-table-2.json');
   return { format: 2, orca_version: today.orca_version, settings: today.settings, filament_settings: two.filament_settings, catalog: two.catalog };
 }
 
@@ -251,7 +250,7 @@ export function settingsTable2() {
 // head says.
 export function catalogEntriesFor(request) {
   const today = example('settings-table.json');
-  const ex = example('to-be-built/slice-http/catalog-entries.json');
+  const ex = example('slice-http/catalog-entries.json');
   const known = new Map(today.catalog.filaments.map((f) => [f.name.split(' @')[0], f]));
   const asked = Array.isArray(request?.filaments) ? request.filaments : [];
   const printers = Array.isArray(request?.printers) ? request.printers : [];
@@ -279,7 +278,7 @@ function stage1Step(method, path, body, headers, { before, configurationUnusable
   if (before) return null;
   const [route, query] = [path.split('?')[0], new URLSearchParams(path.split('?')[1] ?? '')];
   if (method === 'GET' && route === '/api/configuration' && query.get('shape') === 'new') {
-    if (configurationUnusable) return steps.answer(200, example('to-be-built/wizard-front/configuration-unusable.json'));
+    if (configurationUnusable) return steps.answer(200, example('wizard-front/configuration-unusable.json'));
     const group = example('wizard-front/me.json').groups.find((g) => g.id === headers['x-penguinslicer-group']);
     return steps.answer(200, builtInDefaultAnswer(group ? group.name : undefined));
   }
@@ -289,7 +288,7 @@ function stage1Step(method, path, body, headers, { before, configurationUnusable
     try { request = JSON.parse(String(body)); } catch { request = null; }
     return steps.answer(200, catalogEntriesFor(request));
   }
-  if (method === 'GET' && route === '/api/catalog/offered') return steps.answer(200, example('to-be-built/slice-http/catalog-offered.json'));
+  if (method === 'GET' && route === '/api/catalog/offered') return steps.answer(200, example('slice-http/catalog-offered.json'));
   return null;
 }
 

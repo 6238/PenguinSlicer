@@ -24,7 +24,7 @@ from penguin_slice.slicer import SAMPLE_STL
 from test_orca import through_the_http_interface
 
 FORMAT_1 = json.loads((CONTRACTS / "examples" / "configuration-default.json").read_text())
-FORMAT_2 = json.loads((CONTRACTS / "examples" / "to-be-built" / "configuration-default-2.json").read_text())
+FORMAT_2 = json.loads((CONTRACTS / "examples" /"configuration-default-2.json").read_text())
 H2S_06 = "Bambu Lab H2S 0.6 nozzle"
 # The lines of the G-code that name a profile, or the time it was made.
 NAMING = re.compile(r"^; (?:\w+_settings_id|inherits\w*|print_settings_id|filament_settings_id|printer_settings_id"
