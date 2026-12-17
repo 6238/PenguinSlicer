@@ -77,7 +77,7 @@ def test_the_view_draws_the_plate_and_its_instances_filling_roughly_the_expected
     assert 0.35 < shares["plate"] < 0.95, shares
     assert 0.002 < shares["coloured"] < 0.2, shares
     assert w.page.locator("#layout-alert").inner_text() == "✓ All 2 instances fit the plate."
-    assert w.page.locator("#layout-info").inner_text() == "Bambu Lab H2S 0.6 nozzle: plate 340 × 320 mm, up to 340 mm tall, 5 mm apart"
+    assert w.page.locator("#layout-info").inner_text() == "340 × 320 mm, up to 340 mm tall, 5 mm apart"
     assert w.page.locator("#layout-selection").inner_text() == "2 instances on the plate."
     assert w.problems == []
 

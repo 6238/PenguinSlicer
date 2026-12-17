@@ -73,6 +73,12 @@ test('the Layout step holds a click with its first problem, and lets one go with
   assert.equal(whyNotLeave('layout', at({ instances: 23 })), null);
 });
 
+test('the Settings step holds a click while it says why the parts cannot be sliced for the printer (unit 2W3)', () => {
+  const why = 'Structural sets Outer wall acceleration to 20000 mm/s². A Bambu Lab A1 takes at most 12000 mm/s². Choose another nozzle or profile.';
+  assert.equal(whyNotLeave('settings', at({}, { settingsHeld: why })), why);
+  assert.equal(whyNotLeave('settings', at({}, { settingsHeld: null })), null);
+});
+
 test('the Preview step holds a click until the plate is sliced; Settings and Send never do', () => {
   assert.equal(whyNotLeave('preview', at({})), 'the plate is not sliced yet.');
   assert.equal(whyNotLeave('preview', at({}, { sliced: true })), null);
@@ -174,10 +180,22 @@ test('none on the Parts step', () => {
 test('from the Settings step on, two lines: parts and instances; filament and profile', () => {
   for (const step of ['settings', 'layout', 'preview', 'send']) {
     assert.deepEqual(summaryModel(step, plate()), {
-      first: '1 part · 1 instance', second: 'PETG · Structural', secondFull: 'PETG (Bambu Basic) · Structural', pill: null,
+      first: '1 part · 1 instance', second: 'PETG · Structural', secondFull: 'PETG (Bambu Basic) · Structural', pill: null, third: null,
     });
   }
   assert.equal(summaryModel('layout', plate({ parts: 3, instances: 16 })).first, '3 parts · 16 instances');
+});
+
+test('a third line names the plate\'s target and the nozzle chosen, a printer type by its model (unit 2W3)', () => {
+  const catalogPrinters = [{ name: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow', model: 'Bambu Lab H2S', nozzle_diameter_mm: 0.6 }];
+  const printers = [{ id: 'p1', name: 'Shop H2S' }];
+  const HF6 = { diameter_mm: 0.6, flow: 'high_flow' };
+  assert.equal(summaryModel('send', plate({ target: { printer: 'p1', name: 'Old name' }, nozzle: HF6 }), { printers, catalogPrinters }).third,
+    'Shop H2S · 0.6 mm High Flow nozzle');
+  assert.equal(summaryModel('layout', plate({ target: { printer_type: { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' } }, nozzle: HF6 }), { printers, catalogPrinters }).third,
+    'Bambu Lab H2S · 0.6 mm High Flow nozzle');
+  assert.equal(summaryModel('settings', plate({ target: { printer: 'p1', name: 'Shop H2S' }, nozzle: null }), { printers, catalogPrinters }).third,
+    'Shop H2S · Nozzle not known');
 });
 
 test('while there are changes, the pill counts them, and the change details hold one line for each', () => {
