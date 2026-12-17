@@ -608,3 +608,10 @@ Held until the owner says to act.
   three printer models, each with two or three nozzles, times filaments, must not leave a
   user maintaining dozens of profiles. Orca must have an answer; how it works is to be
   found out.
+- **Confirmed (owner): the whole serial number, the IP address and the access code show
+  only on the one printer's edit screen,** fetched from its printer connector when that
+  screen is opened. No other screen shows them; elsewhere the rules of section 6 stand
+  (the last four characters of the serial, no IP address). They are still not kept on the
+  server.
+- **Asked (owner): put any questions, then make a new cut of the mockup.** The owner likes
+  iterating on the mockup because it firms up what is being built.
