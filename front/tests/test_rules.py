@@ -38,6 +38,11 @@ BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/
          # Phase 4: a pick into a part, the page's lines and the small scripts.
          ("POST", "/api/onshape/parts"), ("POST", "/api/onshape/lines"),
          ("GET", "/open/<file>")}
+#: The rows of the contract's "The requests to be built" that are built, while stage 1 of the
+#: plan before other Onshape groups is built: each unit adds its own (1F the two below).
+BUILT_TO_BE_BUILT = {("POST", "/api/configuration/file-preview"),
+                     ("POST", "/api/profiles/check")}
+BUILT |= BUILT_TO_BE_BUILT
 #: The phase 4 rows of the contract's table, every one built.
 BUILT_PHASE_4 = {("POST", "/api/onshape/parts"), ("POST", "/api/onshape/lines"),
                  ("GET", "/open/<file>")}
@@ -176,7 +181,8 @@ def test_the_requests_offered_are_every_phase_2_request_and_the_built_phase_3_on
     rows = contract_requests()
     phase_2 = {request for request, phase in rows.items() if phase.startswith("2")}
     assert BUILT_PHASE_3 <= {request for request, phase in rows.items() if "3" in phase}
-    assert BUILT == phase_2 | BUILT_PHASE_3 | BUILT_PHASE_4
+    assert BUILT_TO_BE_BUILT <= set(requests_to_be_built())
+    assert BUILT == phase_2 | BUILT_PHASE_3 | BUILT_PHASE_4 | BUILT_TO_BE_BUILT
     # While a stage of the build before other Onshape groups is built, its units offer rows
     # of "The requests to be built" before the stage's documents unit moves them into the
     # table as built (the plan's decision 9): any request offered beyond BUILT is one of them.
@@ -199,7 +205,7 @@ def test_the_requests_to_be_built_are_read_from_their_table():
     assert rows[("GET", "/api/configuration/history/<entry>/file")] == "checked"
     assert rows[("GET", "/api/catalog/offered")] == "none"
     assert ("GET", "/api/filament-values") in rows and ("GET", "/api/configuration") in rows
-    assert not set(rows) & BUILT - {("GET", "/api/configuration"),
+    assert not set(rows) & BUILT - BUILT_TO_BE_BUILT - {("GET", "/api/configuration"),
                                     ("PUT", "/api/configuration"),
                                     ("GET", "/api/settings-table")}
 

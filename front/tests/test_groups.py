@@ -26,6 +26,8 @@ ACTS_FOR_GROUP = {
     ("GET", "/api/slices/<slice>/file"),
     # Phase 4: a pick into a part.
     ("POST", "/api/onshape/parts"),
+    # Before other Onshape groups, stage 1: the file's preview and the Settings step's check.
+    ("POST", "/api/configuration/file-preview"), ("POST", "/api/profiles/check"),
 }
 #: The printer's requests (phase 5), every one of which acts for a group; offered only with
 #: a relay.
