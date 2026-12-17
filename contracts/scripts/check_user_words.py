@@ -14,7 +14,10 @@ This script checks, with nothing but the standard library:
 2. every error report among the contract's examples (any JSON object holding `code`,
    `message` and `remedy`, at any depth, in contracts/examples/) whose code is of the
    service's kind carries exactly the service's words, and every other one holds none of
-   the words below, which are the unambiguous words of "What a user never reads";
+   the words below, which are the unambiguous words of "What a user never reads"; an example
+   under contracts/examples/to-be-built/ takes its code's kind from the subsection headed "To
+   be built" of "Every code and its kind" where it has a row there, every other example and
+   table only from the rows as built;
 3. no such error report's message or remedy holds a word of before the connector's rename
    (NOT_THE_CONNECTORS_WORDS below), nor places the printer connector's computer by its
    distance from the printer ("beside", "next to", "near", "close to", "by" or "at" the
