@@ -375,13 +375,17 @@ class Subscription:
 class Relay:
     """The stand-in for `penguin_delivery_relay.Relay`."""
 
-    def __init__(self, store, sliced_files, clock, log, secret_keys, settings):
+    def __init__(self, store, sliced_files, clock, log, secret_keys, settings, history=None):
         for key in (secret_keys.current, secret_keys.previous):
             if key is not None and len(key) < MIN_KEY_BYTES:
                 raise ValueError(f"a secret key of {len(key)} bytes; at least "
                                  f"{MIN_KEY_BYTES} are needed")
         self.made_with = dict(store=store, sliced_files=sliced_files, clock=clock, log=log,
-                              secret_keys=secret_keys, settings=settings)
+                              secret_keys=secret_keys, settings=settings, history=history)
+        #: What `previous_key_connectors` gives: the printer connector records still on the
+        #: previous key, `{"group", "connector", "name"}` each (contracts/relay-caller.md, "To
+        #: be built", `previous_key_connectors()`).
+        self.previous_key = []
         self.clock = clock
         self._lock = threading.Lock()
         self.calls = []
@@ -594,7 +598,7 @@ class Relay:
 
     def previous_key_connectors(self):
         self._run("previous_key_connectors", {})
-        return []
+        return [dict(connector) for connector in self.previous_key]
 
     # Start, stop.
 
@@ -668,3 +672,27 @@ class Relay:
         status, answer_headers, answer_body = answer
         start_response(status, list(answer_headers))
         return [answer_body]
+
+
+# A relay of before several printers.
+
+class RelayOfBefore(Relay):
+    """The stand-in as a relay without the calls of several printers (printer delivery's real
+    relay until its unit of several printers is merged), with which the front server serves
+    the pairing routes of before (`printer.several_printers`)."""
+
+
+for _call in STAGE_2_REQUESTS:
+    setattr(RelayOfBefore, _call, None)
+
+
+def package_of_before():
+    """A relay package like this module, whose `Relay` is `RelayOfBefore`."""
+    import sys
+    import types
+
+    package = types.ModuleType("relay_fake_of_before")
+    package.__dict__.update((name, value) for name, value in vars(sys.modules[__name__]).items()
+                            if not name.startswith("__"))
+    package.Relay = RelayOfBefore
+    return package

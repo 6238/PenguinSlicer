@@ -1,7 +1,12 @@
 """The page's printer requests, each answered by its call of the relay with the asker
 (README-details.md, "Running the relay, from phase 5", item 5; contracts/wizard-front-server.md,
 "The printer, from phase 5"; contracts/relay-caller.md, "The calls for a page's requests"),
-against the stand-in relay, whose answers are the page's example files."""
+against the stand-in relay, whose answers are the page's example files.
+
+The stand-in here is a relay of before several printers (`relay_fake.package_of_before()`),
+with which the front server serves the pairing routes as built; with a relay of several
+printers they are retired (test_printer_routes_before.py) and the routes of several printers
+are offered (test_printer_routes.py)."""
 
 import json
 import re
@@ -9,11 +14,19 @@ import re
 import pytest
 
 import relay_fake
-from front_helpers import DEV_GROUP, KEY, Lines, front
+from front_helpers import DEV_GROUP, KEY, Lines, front, shut
 from penguin_front.cookie import COOKIE_NAME, CookieKey, Identity
-from printer_helpers import (ASKER, EXAMPLES, VERSION, app, bucket, calls, client,  # noqa: F401
-                             example, log, open_, relay)
+from printer_helpers import (ASKER, EXAMPLES, VERSION, bucket, calls, client,  # noqa: F401
+                             example, log, open_, printer_app, relay)
 from test_rules import BUILT, contract_requests, offered
+
+
+@pytest.fixture
+def app(tmp_path, clock, log, standin, bucket):
+    app = printer_app(tmp_path, clock, log, standin, bucket,
+                      relay_package=relay_fake.package_of_before())
+    yield app
+    shut(app, standin)
 
 #: Each page's request: its method, path (with a delivery job's id), body, and its call.
 REQUESTS = {

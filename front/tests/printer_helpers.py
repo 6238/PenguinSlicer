@@ -26,12 +26,13 @@ def example(name):
     return json.loads((EXAMPLES / name).read_text())
 
 
-def printer_app(tmp_path, clock, log, standin, bucket, **extra):
-    """The front server's application with the stand-in relay, on `bucket`."""
+def printer_app(tmp_path, clock, log, standin, bucket, relay_package=relay_fake, **extra):
+    """The front server's application with the stand-in relay (by default one of several
+    printers; `relay_fake.package_of_before()` for one of before), on `bucket`."""
     return create_app(Settings.from_environ(environ(tmp_path, PENGUIN_SLICE_URL=standin.url,
                                                     **extra)),
                       clock=clock, log=log, state_bucket=bucket, version=VERSION,
-                      relay_package=relay_fake)
+                      relay_package=relay_package)
 
 
 @pytest.fixture

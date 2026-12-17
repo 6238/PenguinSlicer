@@ -26,7 +26,8 @@ import traceback
 from . import sliced
 from .buckets import BadName, BucketUnavailable, NotFound
 from .keeping import Use
-from .log import as_text, jsonable
+from .configuration_history import record_printers
+from .log import WITHHELD, as_text, jsonable
 from .records import UnreadableRecord, read_record
 from .relay_store import RelayStore
 from .settings import SettingError
@@ -50,21 +51,44 @@ def secret_keys(relay_package, settings):
 #: and the connectors' telemetry it accepts.
 RELAY_COMPONENTS = ("relay", "connector")
 #: The names of fields only a secret could fill, in any case: the contract says no line
-#: holds a pairing code, a token, a download address, a secret key or the printer's access
-#: code. A field of one of these names, at any depth, is written as `WITHHELD`.
+#: holds a pairing code, a token, a download address, a secret key, the printer's access
+#: code or a whole serial number (several printers' details, "The front server's log"). A
+#: field of one of these names, at any depth, is written as `WITHHELD`.
 WITHHELD_NAMES = frozenset({"token", "access_code", "pairing_code", "secret_key", "download",
-                            "authorization", "cookie", "password"})
-#: What a withheld value is written as.
-WITHHELD = "<withheld by the front server>"
-#: The words a connection change's result is (contracts/relay-caller.md, "The log"): the
-#: relay's `connection_change` lines name each value by its name, `{"access_code":
-#: "rejected"}`, so a value under the name `access_code` that is one of these words is the
-#: result, never the access code, and is written as it is. Any other value under that name is
-#: withheld as before.
+                            "authorization", "cookie", "password", "serial"})
+#: The name of an addition's or a fetch's three values (`{"serial", "address",
+#: "access_code"}`): a field of this name holding an object, at any depth, is written as
+#: `WITHHELD` whole, since `address` is withheld by no name of its own. A list under the name
+#: (the relay's `connection_change` line names which values changed, `["access_code"]`) is
+#: written as it is.
+VALUES_NAME = "values"
+#: The words a connection change's or an addition's result is (contracts/relay-caller.md, "The
+#: log"; several printers' details, "The front server's log"): the relay's `connection_change`
+#: lines name each value by its name, `{"access_code": "rejected"}`, so a value under the name
+#: `access_code` that is one of these words is the result, never the access code, and is
+#: written as it is. Any other value under that name is withheld as before.
 RESULT_WORDS = frozenset({"applied", "rejected", "pending", "address_silent",
-                          "address_other_serial", "not_this_printer", "taken"})
+                          "address_other_serial", "not_this_printer", "taken",
+                          # an addition's results, from several printers
+                          "already_added", "not_accepting", "not_added", "removed"})
 #: The connector's line of one printer message (PR-3): kept for the file and not printed.
 PRINTER_MESSAGE = "printer_message"
+#: The connector's telemetry events whose lines are printed as well as kept (several printers'
+#: details, "The front server's log"): those whose every field is a fixed word, a number, an
+#: id or a text that cannot hold a printer's IP address or serial number. Every other event
+#: of the connector (the printer's messages, `printer_connecting`, `printer_probe`,
+#: `printer_followed` and `printer_follow_refused`, which name IP addresses, a note with its
+#: own fields, the certificate's line, and every event carrying a free text from the
+#: connector's computer: an exception's detail, message or trace, which may hold either) is
+#: written to the log files only, never to the service's own output, which Railway keeps
+#: beyond the owner's control. A list of those printed, so that an event the relay comes to
+#: accept later is kept off the output until it is named here.
+PRINTED_CONNECTOR_EVENTS = frozenset({
+    "connector_started", "connector_stopping", "connector_unpaired", "pairing_offered",
+    "printer_connected", "printer_reconnected", "computer_slept", "connector_late",
+    "reports_dropped", "printer_messages_dropped", "printer_report_cut", "job_received",
+    "fetch_done", "upload_done", "gate_answered", "start_sent", "first_status_after_start",
+    "job_ended", "print_stop_sent", "print_stop_held", "connection_change"})
 #: The only name withheld inside a printer message's `message` (the plan's decision 16): a
 #: printer's field named `download` or `token` is not the relay's secret, and a changed
 #: message would be false evidence of what the printer sent.
@@ -105,6 +129,10 @@ def relay_log(log, keys=()):
       printed. Inside its `message` only the value of a key named `access_code` (in any
       case, at any depth) is withheld; every other key and value is written as the
       connector sent it, and no key is renamed. The rest of the line is withheld as above.
+    - A field named `values` holding an object (an addition's or a fetch's three values) is
+      written as `WITHHELD` whole, at any depth.
+    - A connector's line of an event not in `PRINTED_CONNECTOR_EVENTS` is kept for the
+      minute's file and not printed, as a printer message is.
 
     It never raises, so no failure of the log reaches the relay, and it never calls the
     relay."""
@@ -133,7 +161,9 @@ def relay_log(log, keys=()):
             if withheld:
                 line["withheld"] = withheld
             event = line.pop("event")
-            log.write_as(component if own else "relay", event, not message, **line)
+            printed = not message and (component != "connector"
+                                       or event in PRINTED_CONNECTOR_EVENTS)
+            log.write_as(component if own else "relay", event, printed, **line)
         except Exception:  # noqa: BLE001 - the log never fails the relay
             pass
 
@@ -203,7 +233,9 @@ def _withhold(value, forms, where, withheld, names=WITHHELD_NAMES):
         result = (names is WITHHELD_NAMES and name.lower() == "access_code"
                   and where.rsplit(".", 1)[-1] == "results"
                   and (item is None or (isinstance(item, str) and item in RESULT_WORDS)))
-        if name.lower() in names and not result:
+        three_values = names is WITHHELD_NAMES and name.lower() == VALUES_NAME and \
+            isinstance(item, dict)
+        if (name.lower() in names and not result) or three_values:
             out[name] = WITHHELD
             withheld.append(path)
         else:
@@ -313,14 +345,54 @@ class _Reader:
         self.close()
 
 
+def history_writer(bucket, log):
+    """The relay's `history` callable (contracts/relay-caller.md, "The history callable"):
+    `history(group, user, entry, lines) -> bool`, writing one printer entry of the Onshape
+    group's history with `configuration_history.record_printers`, the relay's `user`
+    (`{"user_key", "name"}`) given as the history's (`{"id", "name"}`).
+
+    - True once the entry is written, and for a repeat of an entry already written, which
+      writes nothing.
+    - False when the state bucket does not answer (or the write fails in any other way that
+      may pass), with no line: the relay keeps the entry due and calls again at its next
+      tick, and the bucket's failure is said by every other part of the front server.
+    - For a call of another shape (`ValueError`: an entry id, a user or a line the history
+      does not take), the line `configuration_history_failed` with `step` `printers`, and
+      True: such an entry can never be written, and calling again at every tick would only
+      write the line again. It never raises."""
+
+    def history(group, user, entry, lines):
+        try:
+            if not (isinstance(user, dict) and set(user) == {"user_key", "name"}):
+                raise ValueError("the relay's user is {user_key, name}, nothing else")
+            record_printers(bucket, log, group=group,
+                            user={"id": user["user_key"], "name": user["name"]},
+                            entry=entry, lines=lines)
+        except ValueError as exc:
+            from .errors import frames_of
+
+            log.write("configuration_history_failed", group=group,
+                      entry=entry if isinstance(entry, str) else None,
+                      user_key=user.get("user_key") if isinstance(user, dict) else None,
+                      step="printers", **frames_of(exc))
+            return True
+        except Exception:  # noqa: BLE001 - the relay keeps the entry due and calls again
+            return False
+        return True
+
+    return history
+
+
 def make_relay(relay_package, *, settings, bucket, clock, log):
-    """(the relay, whether its current key was made at start)."""
+    """(the relay, whether its current key was made at start). The relay is given the history
+    writer (`history_writer`) as its `history`."""
     keys, made = secret_keys(relay_package, settings)
     relay = relay_package.Relay(
         store=RelayStore(bucket, relay_package),
         sliced_files=SlicedFiles(bucket, clock, relay_package, log),
         clock=clock,
         log=relay_log(log, keys=(keys.current, keys.previous)),
+        history=history_writer(bucket, log),
         secret_keys=keys,
         settings=relay_package.RelaySettings(printer_messages=settings.printer_messages,
                                              **relay_intervals(settings),
