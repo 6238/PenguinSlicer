@@ -168,6 +168,10 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     const name = nameOf();
     caption.textContent = AREA_CAPTION(name);
     caption.title = AREA_CAPTION(name);
+    // the band's controls are drawn afresh: the focus stays on the one of the same kind
+    const active = doc.activeElement;
+    const hadFocus = active && (line.contains(active) || head.contains(active))
+      ? (active.id === 'cfg-menu-btn' ? 'menu' : 'back') : null;
     line.replaceChildren();
     if (back) {
       line.append(backButton());
@@ -195,6 +199,10 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       head.append(t);
     }
     drawMenu();
+    if (hadFocus) {
+      const again = hadFocus === 'menu' ? $('#cfg-menu-btn') : [...view.querySelectorAll('.cfg-back')].find((b) => b.getClientRects().length > 0);
+      if (again) again.focus();
+    }
   }
 
   function drawMenu() {
