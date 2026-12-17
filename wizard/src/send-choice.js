@@ -125,9 +125,9 @@ export function nozzleLinesOf(entry, nozzle) {
   const p = entry.printer;
   if (!p) return lines;
   if (isConnected(p)) {
-    if (p.nozzle) lines.push({ text: S.ON_NOW(p.name, fittedWords(p.nozzle)), amber: !fittedMatches(p.nozzle, nozzle) });
-    else lines.push({ text: S.ON_NOW_NOT_REPORTED(p.name), amber: false });
-  } else if (p.nozzle) lines.push({ text: S.LAST_REPORTED_BY(p.name, fittedWords(p.nozzle)), amber: false });
+    if (p.nozzle) lines.push({ text: S.SEND_ON_NOW(p.name, fittedWords(p.nozzle)), amber: !fittedMatches(p.nozzle, nozzle) });
+    else lines.push({ text: S.SEND_ON_NOW_NOT_REPORTED(p.name), amber: false });
+  } else if (p.nozzle) lines.push({ text: S.SEND_LAST_REPORTED_BY(p.name, fittedWords(p.nozzle)), amber: false });
   return lines;
 }
 

@@ -11,9 +11,9 @@
 
 // The lines under the printer choice's menu, and a row whose fitted nozzle is not the one chosen.
 export const NOZZLE_CHOSEN = (words) => `Nozzle chosen: ${words}`;
-export const ON_NOW = (name, words) => `On ${name} now: ${words}`;
-export const ON_NOW_NOT_REPORTED = (name) => `On ${name} now: not reported yet`;
-export const LAST_REPORTED_BY = (name, words) => `Last reported by ${name}: ${words}`;
+export const SEND_ON_NOW = (name, words) => `On ${name} now: ${words}`;
+export const SEND_ON_NOW_NOT_REPORTED = (name) => `On ${name} now: not reported yet`;
+export const SEND_LAST_REPORTED_BY = (name, words) => `Last reported by ${name}: ${words}`;
 export const ROW_HAS_NOT_CHOSEN = (fitted, chosen) => `Has a ${fitted} nozzle, not the ${chosen} chosen.`;
 
 // The line of a printer that is printing, when it is chosen.

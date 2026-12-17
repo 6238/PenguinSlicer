@@ -131,3 +131,35 @@
 #wizard .cfg-confirm p { margin: 0 0 4px; }
 #wizard .cfg-confirm .cfg-foot { margin-top: 8px; }
 #wizard .cfg-dl-none { margin-bottom: 6px; }
+
+/* Several printers (unit 2W4), the same mockup file's rules, values unchanged: the icon's "None
+   free" in blue, the printer details as a list of printers, and the Send step's printer choice with
+   the nozzle's lines under it. */
+#wizard .pstat.s-busy .pdot { background: var(--accent); }
+#wizard .pstat.s-busy { color: #0969da; }
+.pstat-pop .pp-list { list-style: none; margin: 6px -6px 0; padding: 0; }
+.pstat-pop .pp-row { border-top: 1px solid var(--panel-2); }
+.pstat-pop .pp-row:first-child { border-top: 0; }
+#wizard .pstat-pop .pp-row-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px; background: none; border: 0; border-radius: 4px; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+#wizard .pstat-pop .pp-row-btn:hover { background: var(--panel-2); }
+.pstat-pop .pp-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #8c959f; }
+.pstat-pop .pp-dot.s-idle { background: var(--ok); }
+.pstat-pop .pp-dot.s-printing, .pstat-pop .pp-dot.s-sending { background: var(--accent); }
+.pstat-pop .pp-dot.s-waiting { background: var(--warn-line); }
+.pstat-pop .pp-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pstat-pop .pp-top { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.pstat-pop .pp-name { font-weight: 600; }
+.pstat-pop .pp-word { font-size: 12px; color: var(--muted); }
+.pstat-pop .pp-word.s-idle { color: var(--ok); }
+.pstat-pop .pp-word.s-waiting { color: var(--warn); }
+.pstat-pop .pp-word.s-printing, .pstat-pop .pp-word.s-sending { color: #0969da; }
+.pstat-pop .pp-line { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.pstat-pop .pp-badge { flex: none; width: 14px; height: 14px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
+.pstat-pop .pp-badge.b-failed { background: var(--danger); }
+.pstat-pop .pp-badge.b-done { background: var(--ok); }
+.pstat-pop .pp-badge.b-stopped { background: #8c959f; border-radius: 2px; width: 11px; height: 11px; }
+.pstat-pop .pp-detail { padding: 0 6px 8px 22px; }
+.pstat-pop .pp-detail .pp-sub { overflow-wrap: anywhere; }
+#wizard .send-sum .pick-list { left: auto; right: 0; min-width: 0; width: min(270px, calc(var(--panel-width, 320px) - 40px)); }
+#wizard .send-nozzle { margin-top: 6px; font-size: 12px; line-height: 16px; color: var(--muted); }
+#wizard .send-nozzle .amber { color: var(--warn); font-weight: 600; }

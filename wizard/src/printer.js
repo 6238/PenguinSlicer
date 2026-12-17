@@ -284,6 +284,23 @@ export function isPrintersList(body) {
   return body.printers.every((p) => isPrinter(p) && p.state !== 'no_printer' && typeof p.id === 'string');
 }
 
+// withoutAddresses(printer): a printer object of GET /api/printer as the list holds a printer: no IP
+// address anywhere (its `address`, `followed`'s `from` and `to`, and `outage.computer`'s
+// `address_now` and `address_then` left out), so that no IP address shows outside a printer's own
+// screen.
+export function withoutAddresses(p) {
+  const { address: _address, ...rest } = p;
+  if (rest.followed && typeof rest.followed === 'object') {
+    const { from: _from, to: _to, ...followed } = rest.followed;
+    rest.followed = followed;
+  }
+  if (rest.outage && typeof rest.outage === 'object' && rest.outage.computer && typeof rest.outage.computer === 'object') {
+    const { address_now: _now, address_then: _then, ...computer } = rest.outage.computer;
+    rest.outage = { ...rest.outage, computer };
+  }
+  return rest;
+}
+
 // keepPrinters({shown, lacking, answer, dropped}): the printers to show after an answer of
 // GET /api/printers, {printers, lacking}: every printer the answer lists, and each printer shown
 // before that it lacks, while fewer than two answers in a row have lacked it (`lacking`, by id, the
@@ -345,10 +362,11 @@ export function createPrintersList({ api, clock, store, pollS = PRINTER_POLL_S, 
     timer = clock.after(s * 1000, () => { timer = null; ask(); });
   }
 
-  // Against a front server of before the list is the printer's status's one printer, or none.
+  // Against a front server of before the list is the printer's status's one printer, or none,
+  // without its IP addresses (withoutAddresses).
   function fromStatus(status) {
     const p = status && status.printer;
-    const printers = p && isPrinter(p) && p.state !== 'no_printer' ? [p] : [];
+    const printers = p && isPrinter(p) && p.state !== 'no_printer' ? [withoutAddresses(p)] : [];
     return { printers, connectors: [], additions: [], removed: [], answeredAt: status ? status.answeredAt : clock.now(), slice: status && status.slice ? status.slice : null, before: true };
   }
 

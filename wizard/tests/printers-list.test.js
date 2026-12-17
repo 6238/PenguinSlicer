@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 
 import { createApi } from '../src/api.js';
 import { PRINTER_POLL_S } from '../src/page-constants.js';
-import { chosenOf, createPrinterStatus, createPrintersList, keepPrinters, printersListOf } from '../src/printer.js';
+import { chosenOf, createPrinterStatus, createPrintersList, keepPrinters, printersListOf, withoutAddresses } from '../src/printer.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
 import { FakeFrontServer, errorReport, example, printerExample, printersExample, steps } from './fakes/front_server.js';
@@ -156,11 +156,28 @@ test('against a front server of before the list is GET /api/printer\'s one print
   await clock.advance(0);
   assert.equal(list.before(), true);
   assert.equal(asked(server, '/api/printer'), 1);
-  assert.deepEqual(store.get().printers.printers, [one.printer]);
+  assert.deepEqual(store.get().printers.printers, [withoutAddresses(one.printer)]);
   assert.equal(store.get().printers.before, true);
   await clock.advance(PRINTER_POLL_S * 1000 * 3);
   assert.equal(asked(server), 1);
   assert.equal(asked(server, '/api/printer'), 4);
+});
+
+test('against a front server of before the one printer carries no IP address anywhere', async () => {
+  for (const name of ['printer-followed.json', 'printer-unreachable-no-answer.json', 'printer-free.json']) {
+    const server = new FakeFrontServer({ printersBefore: true });
+    server.setPrinter(printerExample(name));
+    const { clock, store, list, status } = setUp({ server, withStatus: true });
+    status.start();
+    list.start();
+    await clock.advance(0);
+    const [one] = store.get().printers.printers;
+    assert.equal(store.get().printers.before, true, name);
+    const text = JSON.stringify(one);
+    assert.ok(!/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/.test(text), `${name}: ${text}`);
+    assert.ok(!('address' in one), name);
+    assert.equal(one.name, printerExample(name).printer.name, name);
+  }
 });
 
 test('against a front server of before with no printer paired the list is empty', async () => {
