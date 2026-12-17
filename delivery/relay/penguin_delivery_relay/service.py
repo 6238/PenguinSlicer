@@ -327,6 +327,9 @@ class _Delivery:
     printer_file: Optional[str] = None
     #: Whether `filament_source_not_used` was written for it: once in a process.
     source_not_used_logged: bool = False
+    #: Whether its record, written before printers had ids, was read with its `printer` filled
+    #: in memory only, until the upgrade writes it.
+    printer_filled: bool = False
 
     @property
     def id(self):
@@ -1073,6 +1076,9 @@ class Relay:
         # printer record, before any delivery job is taken up (each names its printer).
         self._upgrade(group_id, group)
         restore = self._take_deliveries(group_id, group, found)
+        if group.legacy is not None:
+            # Each delivery job record of before, now held, gains its printer.
+            self._upgrade(group_id, group)
         for delivery in restore:
             self._restore(delivery)
         with self._lock:
@@ -1129,12 +1135,14 @@ class Relay:
             for record, marker in found:
                 if record['id'] in self._deliveries:
                     continue        # another request's reading took it in between
-                if not isinstance(record.get('printer'), str):
+                filled = not isinstance(record.get('printer'), str)
+                if filled:
                     record['printer'] = self._upgraded_printer(group_id, group,
                                                                record['connector'])
                 delivery = _Delivery(group=group_id, record=record, marker=marker,
                                      notified=int(record.get('sequence') or 0),
-                                     ended_logged=record.get('ended') is not None)
+                                     ended_logged=record.get('ended') is not None,
+                                     printer_filled=filled)
                 self._deliveries[delivery.id] = delivery
                 group.deliveries.add(delivery.id)
                 if delivery.ended is None and printer_key(delivery.printer):
@@ -4343,6 +4351,10 @@ class Relay:
             results = report.get('results') if isinstance(report, dict) else None
             if isinstance(results, dict) and 'add' in results \
                     and isinstance(report.get('printer'), str):
+                if results.get('add') == 'applied':
+                    # The connector holds it: never settled by this sync, so that a record
+                    # expired meanwhile is forgotten by the connector (rule 5).
+                    listed.add(report['printer'])
                 with self._lock:
                     self._additions.pop((group_id, report['printer']), None)
                 self._addition_result(group_id, connector_id, report['printer'],
@@ -4714,17 +4726,17 @@ class Relay:
         """Each delivery job record of the group without `printer` gains it."""
         with self._lock:
             deliveries = [d for d in self._deliveries.values() if d.group == group_id
-                          and d.connector == connector and d.record.get('printer') is None]
+                          and d.connector == connector
+                          and (d.printer_filled or d.record.get('printer') is None)]
         for delivery in deliveries:
             def change(record):
-                if record.get('printer') is not None:
-                    return None
                 record['printer'] = printer_id
                 return record
             try:
                 self._update(delivery, change)
             except StoreUnavailable:
-                pass                       # read as `upgraded_printer` meanwhile
+                continue                   # read as `upgraded_printer` meanwhile
+            delivery.printer_filled = False
 
     def _end_of_overlap(self, group_id, group):
         """At the end of the overlap (`overlap_s`), the moved fields are copied again from the

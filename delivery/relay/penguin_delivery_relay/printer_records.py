@@ -47,9 +47,11 @@ PRINTER_STATES = ('adding', 'added', 'removing', 'ended')
 #: The results of an addition (the sync body's `results.add`, the record's `result`).
 ADDITION_RESULTS = ('applied', 'rejected', 'address_silent', 'address_other_serial',
                     'already_added', 'not_accepting', 'not_added', 'removed')
-#: What an ended record keeps.
+#: What an ended record keeps: the contract's fields, and what `GET /api/printers` lists of
+#: an addition whose result was written within its ten minutes (`result_at`, `existing`,
+#: `added_by`, `asked_at`), never a typed value.
 ENDED_KEYS = ('format', 'group', 'printer', 'addition', 'name', 'connector', 'removed_by',
-              'removed_at', 'why', 'result')
+              'removed_at', 'why', 'result', 'result_at', 'existing', 'added_by', 'asked_at')
 #: The printer record's fields moved unchanged from the paired-printer record at the upgrade.
 MOVED = ('last_ending', 'print_stop', 'printer_lost_at', 'printer_lost_at_least',
          'address_entered')
