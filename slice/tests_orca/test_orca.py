@@ -105,7 +105,10 @@ def through_the_http_interface(work, configuration, parts):
     job_id = answer.get_json()["job"]
     stages = []
     for chunk in client.get(f"/slices/{job_id}/events", headers=headers, buffered=False).response:
-        report = json.loads((chunk.decode() if isinstance(chunk, bytes) else chunk).split("data: ", 1)[1])
+        text = chunk.decode() if isinstance(chunk, bytes) else chunk
+        if "data: " not in text:
+            continue            # the stream's keep-alive comment, sent while a slow slice says nothing new
+        report = json.loads(text.split("data: ", 1)[1])
         stages.append(report.get("stage"))
         if report["state"] in FINAL:
             break
@@ -139,8 +142,10 @@ def test_the_http_interface_slices_the_contract_example(example_slice):
     assert summary["instances"] == 3
     assert summary["print_time_s"] > 0 and summary["filament_g"] > 0 and summary["filament_m"] > 0
     assert summary["layer_count"] == 200
-    example = json.loads((CONTRACTS / "examples" / "sliced-file.json").read_text())
+    # The example to be built, with printer_model (the plan before other Onshape groups, decision 9).
+    example = json.loads((CONTRACTS / "examples" / "to-be-built" / "sliced-file.json").read_text())
     assert list(example) == list(summary)
+    assert summary["printer_model"] == example["printer_model"] == "Bambu Lab H2S"
     assert {k: example[k] for k in ("file", "instances", "layer_count", "warnings", "part_warnings")} == \
         {k: summary[k] for k in ("file", "instances", "layer_count", "warnings", "part_warnings")}
     for key in ("print_time_s", "filament_m", "filament_g"):
@@ -882,11 +887,16 @@ def test_checked_in_profiles_and_catalog_match_the_installed_orca(tmp_path):
     write_profiles(bbl_profile_dir(), tmp_path / "profiles")
     for name in ("printer.json", "filament.json", "process.json"):
         assert filecmp.cmp(tmp_path / "profiles" / name, PROFILE_DIR / name, shallow=False), name
-    catalog = build_catalog(bbl_profile_dir(), library_profile_dir(), own_filaments=OWN_FILAMENT_DIR)
-    write_catalog(catalog, tmp_path / "catalog")
+    # The grouped files, the index and the table of layers, the offered list checked and its
+    # `removed` left out (the wider profile catalog's details, "Tests", real Orca).
+    from penguin_slice.catalog import LAYERS_PATH, OFFERED_PATH
+    catalog = build_catalog(bbl_profile_dir(), library_profile_dir(), own_filaments=OWN_FILAMENT_DIR,
+                            offered=json.loads(OFFERED_PATH.read_text()))
+    write_catalog(catalog, tmp_path / "catalog", tmp_path / "layers-table.json")
     built = sorted(p.relative_to(tmp_path / "catalog").as_posix() for p in (tmp_path / "catalog").rglob("*.json"))
     committed = sorted(p.relative_to(CATALOG_OUT).as_posix() for p in CATALOG_OUT.rglob("*.json"))
     assert built == committed
     for rel in built:
         assert filecmp.cmp(tmp_path / "catalog" / rel, CATALOG_OUT / rel, shallow=False), rel
+    assert filecmp.cmp(tmp_path / "layers-table.json", LAYERS_PATH, shallow=False)
     assert catalog["index"]["skipped"]

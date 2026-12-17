@@ -23,6 +23,7 @@ SLICED_FILE_DOC = (CONTRACTS / "sliced-file.md").read_text()
 PLATE_CONFIGURATION_EXAMPLE = CONTRACTS / "examples" / "plate-configuration-before-phase-2.json"
 EXAMPLE_PARTS = CONTRACTS / "examples" / "parts"          # the files the example's `stl` names are sent from
 SLICED_FILE_EXAMPLE = CONTRACTS / "examples" / "sliced-file.json"
+SLICED_FILE_EXAMPLE_TO_BE_BUILT = CONTRACTS / "examples" / "to-be-built" / "sliced-file.json"
 
 
 def as_built(doc):
@@ -136,7 +137,7 @@ class TestPlateConfigurationExample:
     def test_example_is_a_plate_configuration_the_service_accepts(self, tmp_path):
         configuration = example_parts(tmp_path).read(phase_2_of_the_example())
         assert [c["ref"] for c in configuration.instances] == ["bracket", "bracket", "spacer"]
-        assert configuration.profiles.printer.name == "Bambu_Lab_H2S_0.4_nozzle.json"
+        assert json.loads(configuration.profiles.printer.read_text())["name"] == "Bambu Lab H2S 0.4 nozzle"
         assert configuration.overrides == {"sparse_infill_density": "20%", "wall_loops": "3", "enable_support": "0",
                                            "brim_type": "auto_brim"}
         assert configuration.delivered_name == "Bracket_plus1-20261009-1432.gcode.3mf"
@@ -194,11 +195,20 @@ class TestSlicedFile:
         return slice_plate_configuration(configuration, tmp_path / "out")
 
     def test_summary_fields(self, sliced):
-        assert names(SLICED_FILE_DOC, "## Summary") == list(service.SUMMARY_FIELDS) == list(sliced.summary)
+        """The body's fields and `printer_model`, built by unit 1B of the build before other
+        Onshape groups and still under "To be built" until its documents unit closes the
+        contract (the plan's decision 9), after `nozzle_flow` as its example has it."""
+        built = names(SLICED_FILE_DOC, "## Summary")
+        to_be_built = names(SLICED_FILE_DOC, "## To be built: the printer type sliced for")
+        assert to_be_built == ["printer_model"]
+        at = built.index("nozzle_flow") + 1
+        assert built[:at] + to_be_built + built[at:] == list(service.SUMMARY_FIELDS) == list(sliced.summary)
 
     def test_example_matches_the_summary_the_code_writes(self, sliced):
-        example = json.loads(SLICED_FILE_EXAMPLE.read_text())
+        """The example to be built, with `printer_model` (the plan's decision 9)."""
+        example = json.loads(SLICED_FILE_EXAMPLE_TO_BE_BUILT.read_text())
         assert list(example) == list(sliced.summary)
+        assert example["printer_model"] == sliced.summary["printer_model"] == "Bambu Lab H2S"
         assert example["file"] == sliced.summary["file"] == sliced.path.name
         assert example["instances"] == sliced.summary["instances"]
         for key in ("print_time_s", "filament_m", "filament_g"):

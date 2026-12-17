@@ -92,7 +92,7 @@ class TestRead:
         assert [c["ref"] for c in configuration.instances] == ["bracket", "bracket", "spacer", "bracket"]
         assert configuration.instances[3]["rotation"] == pytest.approx([0.707106781, -0.588348405, 0.39223227, 0.0],
                                                                        abs=1e-6)
-        assert configuration.profiles.printer.name == "Bambu_Lab_H2S_0.4_nozzle.json"
+        assert json.loads(configuration.profiles.printer.read_text())["name"] == "Bambu Lab H2S 0.4 nozzle"
 
     @pytest.mark.parametrize("change, detail", [
         (lambda d: d["instances"][0].update(colour="red"),
@@ -119,7 +119,8 @@ class TestRead:
         job = base.read(plate_configuration(printer=P4, filament="Bambu PLA Basic @BBL H2S",
                                             process="0.20mm Standard @BBL H2S",
                                             overrides={"sparse_infill_density": "40%", "brim_type": "no_brim"}))
-        assert job.profiles.printer.name == "Bambu_Lab_H2S_0.4_nozzle.json"
+        printer = json.loads(job.profiles.printer.read_text())
+        assert (printer["name"], printer["nozzle_volume_type"]) == (P4, ["High Flow"])
         assert job.overrides == {"sparse_infill_density": "40%", "brim_type": "no_brim"}
         assert (job.filament, job.process) == ("Bambu PLA Basic @BBL H2S", "0.20mm Standard @BBL H2S")
 
@@ -690,8 +691,8 @@ class TestSlice:
         assert sliced.summary == {"file": "Box_plus1-20261009-1432.gcode.3mf", "instances": 3, "print_time_s": 600.0,
                                   "filament_m": 1.5, "filament_g": 4.5, "layer_count": 42, "warnings": [],
                                   "part_warnings": [], "material": "PETG", "nozzle_diameter_mm": 0.6,
-                                  "nozzle_flow": "high_flow", "filament_id": "GFG99",
-                                  "filament_profile": "Generic PETG"}
+                                  "nozzle_flow": "high_flow", "printer_model": "Bambu Lab H2S",
+                                  "filament_id": "GFG99", "filament_profile": "Generic PETG"}
         assert sorted(p.name for p in out.iterdir()) == [sliced.path.name]
         assert sliced.peak_rss_kb > 0
 
@@ -945,7 +946,7 @@ class TestSlice:
             base.read(plate_configuration(printer=P4, filament="Bambu PLA Basic @BBL H2S",
                                           process="0.20mm Standard @BBL H2S"))
         assert caught.value.error_code == "slice.profile_unreadable"
-        assert caught.value.details.startswith("FileNotFoundError")
+        assert caught.value.details.startswith("CatalogError") and "FileNotFoundError" in caught.value.details
 
     def test_process_start_without_proc(self, monkeypatch):
         real_exists = Path.exists

@@ -1244,12 +1244,16 @@ def test_a_wide_brim_passes_the_placement_check_and_orca_refuses_it(tmp_path, mo
 
 def test_a_table_of_settings_that_cannot_be_read(tmp_path, monkeypatch):
     """The server's own table damaged on disk: a plate with settings is refused with the
-    server's failure, and the route that serves the table answers 500 with the same report."""
-    from penguin_slice import settings_table
+    server's failure, and the route that serves the table answers 500 with the same report
+    (format 1 from its kept copy, here damaged too)."""
+    from penguin_slice import catalog_routes, settings_table
     broken = tmp_path / "table.json"
     broken.write_text("{not a table")
     monkeypatch.setattr(settings_table, "TABLE_PATH", broken)
+    monkeypatch.setattr(settings_table, "FORMAT_1_PATH", broken)
     settings_table.load.cache_clear()
+    settings_table.load_format_1.cache_clear()
+    catalog_routes.served.cache_clear()
     try:
         scene = Scene(tmp_path, monkeypatch)
         with pytest.raises(settings_table.TableUnreadable) as caught:
@@ -1271,6 +1275,8 @@ def test_a_table_of_settings_that_cannot_be_read(tmp_path, monkeypatch):
         assert str(broken) in logs[-1]["error_detail"] and "JSONDecodeError" in logs[-1]["error_detail"]
     finally:
         settings_table.load.cache_clear()
+        settings_table.load_format_1.cache_clear()
+        catalog_routes.served.cache_clear()
 
 
 PAIR_MEETS = "Box #1 and Box #2 are too close together: the slicer found that their paths would meet"

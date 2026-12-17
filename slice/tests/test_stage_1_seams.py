@@ -68,7 +68,8 @@ class TestTheRouteModules:
             rules - {"/profiles/check", "/filament-values"})
         monkeypatch.setattr(catalog_routes, "register", lambda app, log: None)
         assert {rule.rule for rule in app_with(work, upload_box=False)[0].application.url_map.iter_rules()} == (
-            rules - {"/settings-table", "/profiles/check", "/filament-values"})
+            rules - {"/settings-table", "/profiles/check", "/filament-values",
+                     "/catalog/entries", "/catalog/offered"})
         assert web.catalog_routes is catalog_routes and web.profile_routes is profile_routes
 
 
@@ -82,11 +83,15 @@ def assert_refused(data, base, problem):  # noqa: F811
 
 
 class TestNozzleFlowAndFilamentOverridesByForm:
-    @pytest.mark.parametrize("flow", ["standard", "high_flow"])
-    def test_a_nozzle_flow_with_a_printer_is_accepted_and_changes_nothing(self, base, flow):  # noqa: F811
+    def test_a_nozzle_flow_with_a_printer_is_accepted_and_high_flow_is_its_meaning_when_left_out(self, base):  # noqa: F811
+        """Unit 1B gave the field its meaning (tests/test_print_config_flows.py): the printer
+        profile is written for the flow; left out, a 0.4 mm nozzle's is High Flow."""
         plain = base.read(plate_configuration(**CATALOG))
-        job = base.read(plate_configuration(**CATALOG, nozzle_flow=flow))
+        job = base.read(plate_configuration(**CATALOG, nozzle_flow="high_flow"))
         assert (job.profiles, job.overrides, job.printer) == (plain.profiles, plain.overrides, plain.printer)
+        standard = base.read(plate_configuration(**CATALOG, nozzle_flow="standard"))
+        assert standard.profiles.printer != plain.profiles.printer
+        assert json.loads(standard.profiles.printer.read_text())["nozzle_volume_type"] == ["Standard"]
 
     @pytest.mark.parametrize("overrides", [{}, {"nozzle_temperature": "245", "filament_flow_ratio": "0.95"}])
     def test_filament_overrides_of_strings_are_accepted_and_change_nothing(self, base, overrides):  # noqa: F811

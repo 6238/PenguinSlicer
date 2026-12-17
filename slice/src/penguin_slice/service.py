@@ -78,7 +78,7 @@ PART_FIELDS = ("name", "sha256", "units")
 INSTANCE_FIELDS = ("ref", "orientation", "rotation", "angle", "x", "y")
 # The sliced file's summary, as contracts/sliced-file.md lists it.
 SUMMARY_FIELDS = ("file", "instances", "print_time_s", "filament_m", "filament_g", "layer_count", "warnings",
-                  "part_warnings", "material", "nozzle_diameter_mm", "nozzle_flow", "filament_id",
+                  "part_warnings", "material", "nozzle_diameter_mm", "nozzle_flow", "printer_model", "filament_id",
                   "filament_profile")
 
 PART_KEY_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}\Z')        # \Z: no trailing newline, unlike $
@@ -577,7 +577,7 @@ def read_plate_configuration(data, find, environ=None):
     overrides = validate_overrides(data.get("overrides"))
 
     def choose():
-        profiles = choose_profiles(data.get("printer"), filament, process)
+        profiles = choose_profiles(data.get("printer"), filament, process, nozzle_flow=data.get("nozzle_flow"))
         supports = supports_on(profiles, overrides)
         return profiles, supports, plate_from_printer(printer_profile(profiles), supports)
     profiles, supports, plate = _server_profiles(choose)

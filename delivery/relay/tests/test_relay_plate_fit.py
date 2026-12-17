@@ -76,6 +76,25 @@ def test_the_sentence_names_what_each_side_says(needs, nozzle, message):
     assert plate_fit.nozzle_refusal(needs, nozzle)['message'] == message
 
 
+@pytest.mark.parametrize('needed', [0.2, 0.2000000029802322, 0.204, 0.196])
+@pytest.mark.parametrize('needed_flow, reported_flow', [
+    ('standard', 'high_flow'), ('high_flow', 'standard'), ('standard', 'standard')])
+def test_a_plate_for_a_0_2_mm_nozzle_never_compares_the_flow(needed, needed_flow, reported_flow):
+    """A 0.2 mm nozzle is standard in Orca whatever the printer reports (the wider catalog's
+    details, "Printer delivery at Send"): only the diameter is compared."""
+    assert plate_fit.nozzle_refusal(PlateNeeds('PLA', needed, needed_flow),
+                                    Nozzle(0.2, reported_flow)) is None
+    assert plate_fit.nozzle_refusal(PlateNeeds('PLA', needed, needed_flow),
+                                    Nozzle(0.4, reported_flow))['code'] == 'delivery.nozzle_mismatch'
+
+
+def test_a_plate_for_a_0_4_mm_nozzle_still_compares_the_flow():
+    report = plate_fit.nozzle_refusal(PlateNeeds('PLA', 0.4, 'standard'), Nozzle(0.4, 'high_flow'))
+    assert report['code'] == 'delivery.nozzle_mismatch'
+    assert report['message'] == ('This plate was sliced for a 0.4 mm standard nozzle; the printer '
+                                 'reports a 0.4 mm high-flow nozzle.')
+
+
 def test_the_nozzle_object():
     assert plate_fit.nozzle_object(Nozzle(0.6, 'high_flow')) == \
         {'diameter_mm': 0.6, 'flow': 'high_flow'}
