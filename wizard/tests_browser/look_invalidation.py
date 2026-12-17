@@ -20,7 +20,7 @@ sys.path.insert(0, str(WIZARD))
 
 from tests_browser.conftest import DIST  # noqa: E402
 from tests_browser.fake_front_server import (  # noqa: E402
-    FakeFrontServer, example, held, part_record_of, progress_event, stream, version_event)
+    FakeFrontServer, built_in_default_answer, example, held, part_record_of, progress_event, stream, version_event)
 from tests_browser.test_parts_step import choose  # noqa: E402
 from tests_browser.test_preview_step import EVENTS, PARTS, open_preview, running  # noqa: E402
 
@@ -93,11 +93,11 @@ def configuration_read_again(browser, server, width):
     w.until("return wizard.slicing.model().kind === 'done';")
     w.page.click("#btn-next")
     w.until("return wizard.store.get().step === 'send';")
-    edited = example("configuration-default.json")
-    for profile in edited["filaments"][0]["profiles"]:
-        profile["overrides"] = {**(profile.get("overrides") or {}), "wall_loops": "5"}
-    server.script("GET", "/api/configuration",
-                  (200, {"configuration": edited, "source": "group", "name": "6238 (Popcorn Penguins)", "revision": "r-2"}))
+    edited = {**built_in_default_answer(), "revision": "r-2"}
+    for filament in edited["configuration"]["filaments"]:
+        for profile in filament["profiles"]:
+            profile["overrides"] = {**(profile.get("overrides") or {}), "wall_loops": "5"}
+    server.configuration_new = edited
     server.script("GET", EVENTS, stream(version_event(server.version), progress_event(running()), hold=True))
     w.page.evaluate("() => document.getElementById('config-refresh').click()")
     w.until("return wizard.store.get().step === 'preview' && wizard.slicing.model().kind === 'card' "

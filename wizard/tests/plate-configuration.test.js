@@ -148,6 +148,63 @@ test('the fingerprint is the same plate\'s whatever its two ids and its time, an
   assert.notEqual(fingerprint(make(changed)), base);
 });
 
+// ---- the configuration's new form (stage 1 of the plan before other Onshape groups): a profile
+// worked out for the printer type and nozzle (configuration.js, resolveConfiguration) carries its
+// ids, the nozzle's flow and its filament changes written for the flow.
+
+const SUBMIT = example('to-be-built/wizard-front/slice-submit.json');
+const RESOLVED = {
+  printer: SUBMIT.printer, nozzle_flow: SUBMIT.nozzle_flow, upload_units: 'mm',
+  filaments: [{
+    id: 'k3v9q2ma', name: 'Orange PETG', catalog_filament: 'Bambu PLA Basic',
+    profiles: [{
+      id: 'r8t2w5nc', name: 'Structural', purpose: 'strong brackets and plates', layers: 'medium',
+      printer: SUBMIT.printer, nozzle_flow: SUBMIT.nozzle_flow, filament: SUBMIT.filament, process: SUBMIT.process,
+      overrides: { sparse_infill_density: '20%', wall_loops: '3' }, filament_overrides: SUBMIT.filament_overrides,
+    }],
+  }],
+};
+const SUBMIT_PLATE = {
+  ...storedFrom(SUBMIT),
+  settings: { filament: 'Orange PETG', profile: 'Structural', config_filament_id: 'k3v9q2ma', config_profile_id: 'r8t2w5nc', changes: { enable_support: '0', brim_type: 'auto_brim' } },
+};
+
+test('a profile of the new form makes the contract\'s submit example: the flow, the filament changes and the configuration\'s ids, in its order', () => {
+  const { configuration, problem } = plateConfiguration({ plate: SUBMIT_PLATE, configuration: RESOLVED, plateId: SUBMIT.plate_id, submissionId: SUBMIT.submission_id, now: AT });
+  assert.equal(problem, null);
+  assert.deepEqual(renamed(configuration, { p1: 'bracket', p2: 'spacer' }), SUBMIT);
+  assert.deepEqual(Object.keys(configuration), Object.keys(SUBMIT));
+});
+
+test('the profile is found by the stored ids first, so a renamed one is still the plate\'s', () => {
+  const renamedProfile = structuredClone(RESOLVED);
+  renamedProfile.filaments[0].name = 'Bright orange';
+  renamedProfile.filaments[0].profiles[0].name = 'Strong';
+  const { configuration } = plateConfiguration({ plate: SUBMIT_PLATE, configuration: renamedProfile, plateId: PLATE_ID, submissionId: SUBMISSION, now: AT });
+  assert.deepEqual([configuration.config_filament_id, configuration.config_profile_id], ['k3v9q2ma', 'r8t2w5nc']);
+});
+
+test('no filament changes, no field; a profile the catalog cannot slice for makes no plate configuration', () => {
+  const plain = structuredClone(RESOLVED);
+  plain.filaments[0].profiles[0].filament_overrides = {};
+  const { configuration } = plateConfiguration({ plate: SUBMIT_PLATE, configuration: plain, plateId: PLATE_ID, submissionId: SUBMISSION, now: AT });
+  assert.equal('filament_overrides' in configuration, false);
+  for (const field of ['filament', 'process']) {
+    const lost = structuredClone(RESOLVED);
+    lost.filaments[0].profiles[0][field] = null;
+    const made = plateConfiguration({ plate: SUBMIT_PLATE, configuration: lost, plateId: PLATE_ID, submissionId: SUBMISSION, now: AT });
+    assert.equal(made.configuration, null, field);
+    assert.match(made.problem, /Bambu Lab H2S 0\.4 nozzle/, field);
+  }
+});
+
+test('the fingerprint leaves out the configuration\'s ids, which name the profile and not what is sliced', () => {
+  const made = plateConfiguration({ plate: SUBMIT_PLATE, configuration: RESOLVED, plateId: PLATE_ID, submissionId: SUBMISSION, now: AT }).configuration;
+  assert.equal(fingerprint({ ...made, config_filament_id: 'other', config_profile_id: 'other' }), fingerprint(made));
+  assert.notEqual(fingerprint({ ...made, filament_overrides: { fan_max_speed: '70' } }), fingerprint(made));
+  assert.notEqual(fingerprint({ ...made, nozzle_flow: 'high_flow' }), fingerprint(made));
+});
+
 // A stored quantity over MAX_INSTANCES (a stored plate the Parts step never held, such as one
 // written by hand or by an earlier release) is laid out at MAX_INSTANCES, as the Layout step joins
 // it: the plate is then laid out, not changed for ever.

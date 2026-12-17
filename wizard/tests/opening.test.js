@@ -1,30 +1,43 @@
 // The page opening (src/opening.js; wizard/README-details.md, "The current group", "The
 // configuration and the table of settings" and "What the browser keeps"): GET /api/me, then the
-// tab's plate from the browser's storage, then GET /api/configuration for the current group, with
-// GET /api/settings-table asked beside them; the header's name; the reload glyph; every failure
-// the page meets on the way, each an error report shown as a notification. The pages here run on
-// the fake front server, the fake clock and the fakes of the browser's storage and locks.
+// tab's plate from the browser's storage, then GET /api/configuration?shape=new for the current
+// group and the catalog entries for it, with GET /api/settings-table?format=2 asked beside them;
+// the header's name; the reload glyph; every failure the page meets on the way, each an error
+// report shown as a notification. The pages here run on the fake front server, the fake clock and
+// the fakes of the browser's storage and locks. The configuration's later reads (step moves,
+// visibility, the menus, older answers) are tests/config-read.test.js's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createApi } from '../src/api.js';
+import { DEFAULT_TARGET, catalogPrinter, entriesRequest, resolveConfiguration, tableView } from '../src/configuration.js';
 import { endOpening, openWizard } from '../src/opening.js';
 import { createReports } from '../src/reports.js';
 import { createStore } from '../src/state.js';
 import { createStorage } from '../src/storage.js';
 import * as sentences from '../src/sentences.js';
 import { FakeClock, settle } from './fakes/clock.js';
-import { FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
+import {
+  FakeFrontServer, builtInDefaultAnswer, catalogEntriesFor, errorReport, example, settingsTable2, steps,
+} from './fakes/front_server.js';
 import { FakeLocks, FakeRecords, FakeTab } from './fakes/storage.js';
 
 const ME = example('wizard-front/me.json');
-const DEFAULT = example('configuration-default.json');
-const HAND = example('configuration-hand-written.json');
-const TABLE = example('settings-table.json');
+const NEW = example('to-be-built/wizard-front/configuration-new.json');
 const FIRST_GROUP = ME.groups[0].id;
+const GROUP_NAME = ME.groups[0].name;
+const TABLE_2 = settingsTable2();
 
-const configurationAnswer = (configuration = DEFAULT, source = 'default', name = 'PenguinSlicer default', revision = null) =>
-  steps.answer(200, { configuration, source, name, revision });
+// A shape=new answer: the built-in default with no differences, edited by `edit` and given
+// `revision`, so that a read of it is a change.
+function newAnswer(edit = () => {}, revision = null) {
+  const body = builtInDefaultAnswer(GROUP_NAME);
+  edit(body.configuration);
+  return steps.answer(200, { ...body, revision });
+}
+// The configuration the page holds for an answer: worked out for the printer type and nozzle from
+// the fake's catalog entries for it.
+const resolved = (body) => resolveConfiguration(body, catalogEntriesFor(entriesRequest(body.configuration, DEFAULT_TARGET)), DEFAULT_TARGET);
 
 // One browser: a storage, its locks, a clock and a front server shared by its pages.
 function browser() {
@@ -52,7 +65,7 @@ async function openPage(b, name, { tab = new FakeTab() } = {}) {
     report: (what, fields) => reports.failure(what, fields),
   });
   const panel = fakePanel();
-  const opening = openWizard({ api, store, panel, storage });
+  const opening = openWizard({ api, store, panel, storage, clock: b.clock });
   return { name, tab, store, api, storage, panel, opening, opened: await opening };
 }
 
@@ -64,58 +77,62 @@ test('the page asks who the user is and the table of settings at once, then the 
   const store = createStore();
   const api = createApi({ transport: b.server.transport, clock: b.clock, version: 'v', currentGroup: () => store.get().group, random: () => 0.5 });
   const storage = createStorage({ openRecords: () => b.records.open(), locks: b.locks.forTab('A'), tab: new FakeTab(), clock: b.clock, newId: b.newId, report: () => {} });
-  const opening = openWizard({ api, store, panel: fakePanel(), storage });
+  const opening = openWizard({ api, store, panel: fakePanel(), storage, clock: b.clock });
   await settle();
-  assert.deepEqual(apiRequests(b.server), ['GET /api/settings-table', 'GET /api/me']);
+  assert.deepEqual(apiRequests(b.server), ['GET /api/settings-table?format=2', 'GET /api/me']);
   b.server.requests[1].held.release();
   assert.equal((await opening).opened, true);
-  assert.deepEqual(apiRequests(b.server), ['GET /api/settings-table', 'GET /api/me', 'GET /api/configuration']);
-  const [table, me, configuration] = b.server.requests;
+  assert.deepEqual(apiRequests(b.server), ['GET /api/settings-table?format=2', 'GET /api/me', 'GET /api/configuration?shape=new', 'POST /api/catalog/entries']);
+  const [table, me, configuration, entries] = b.server.requests;
   assert.equal(me.headers['x-penguinslicer-group'], undefined);
   assert.equal(table.headers['x-penguinslicer-group'], undefined);
   assert.equal(configuration.headers['x-penguinslicer-group'], FIRST_GROUP);
+  assert.deepEqual(JSON.parse(entries.body), { printers: [DEFAULT_TARGET], filaments: ['Generic PETG', 'Generic PLA'] });
 });
 
-test('the opened page holds the user, the current group, the configuration, its name and the printer\'s plate from the table', async () => {
+test('the opened page holds the user, the current group, the configuration worked out for the printer type and nozzle, its name and the plate from the table', async () => {
   const b = browser();
   const a = await openPage(b, 'A');
   const state = a.store.get();
+  const body = builtInDefaultAnswer(GROUP_NAME);
+  const entries = catalogEntriesFor(entriesRequest(body.configuration, DEFAULT_TARGET));
   assert.deepEqual(state.user, ME.user);
   assert.deepEqual(state.groups, ME.groups);
   assert.equal(state.group, FIRST_GROUP);
-  assert.equal(state.configName, 'PenguinSlicer default');
-  assert.equal(state.configSource, 'default');
-  assert.deepEqual(state.configuration, DEFAULT);
-  assert.deepEqual(state.settingsTable, TABLE);
-  assert.deepEqual(state.printer, TABLE.catalog.printers.find((p) => p.name === DEFAULT.printer));
+  assert.equal(state.configName, GROUP_NAME, 'always the Onshape group\'s name, never "PenguinSlicer default"');
+  assert.deepEqual(state.configuration, resolved(body));
+  assert.deepEqual(state.settingsTable, tableView(TABLE_2, entries));
+  assert.deepEqual(state.printer, catalogPrinter(TABLE_2, DEFAULT_TARGET.printer, DEFAULT_TARGET.nozzle_flow));
+  assert.equal(state.printer.printable_height, 340);
   assert.equal(state.plateId, a.storage.plate().plate_id);
   assert.equal(state.step, 'parts');
   assert.deepEqual(a.panel.notices, []);
 });
 
-test('a new plate starts with the first filament and its first profile, shown in the plate summary and written to the stored plate', async () => {
+test('a new plate starts with the first filament by name and its first profile, shown in the plate summary and written to the stored plate with their ids', async () => {
   const b = browser();
   const a = await openPage(b, 'A');
-  assert.equal(a.store.get().plate.filament, 'PETG');
-  assert.equal(a.store.get().plate.filamentFull, 'PETG');
-  assert.equal(a.store.get().plate.profile, 'Structural');
+  assert.equal(a.store.get().plate.filament, 'G-Flex PETG');
+  assert.equal(a.store.get().plate.filamentFull, 'G-Flex PETG');
+  assert.equal(a.store.get().plate.profile, 'Standard');
   await a.storage.written();
-  assert.deepEqual(b.records.value(`plates/${a.store.get().plateId}`).settings, { filament: 'PETG', profile: 'Structural', changes: {} });
+  assert.deepEqual(b.records.value(`plates/${a.store.get().plateId}`).settings,
+    { filament: 'G-Flex PETG', profile: 'Standard', config_filament_id: 'dgflex', config_profile_id: 'dgflexstd', changes: {} });
 });
 
-test('the header names the group\'s own configuration by the name the front server gives', async () => {
+test('the header names the Onshape group\'s configuration by the name the front server gives', async () => {
   const b = browser();
-  b.server.script('GET', '/api/configuration', configurationAnswer(HAND, 'group', '6238 (Popcorn Penguins)', 'r-1'));
+  b.server.script('GET', '/api/configuration', steps.answer(200, NEW));
   const a = await openPage(b, 'A');
   assert.equal(a.store.get().configName, '6238 (Popcorn Penguins)');
-  assert.equal(a.store.get().configSource, 'group');
   assert.equal(a.store.get().plate.filament, 'Black PETG');
+  assert.equal(a.store.get().plate.profile, 'Structural');
 });
 
 test('a refreshed tab reopens its plate on its stored step, with its filament and profile', async () => {
   const b = browser();
   const a = await openPage(b, 'A');
-  a.store.set({ step: 'layout', plate: { filament: 'PLA', filamentFull: 'PLA', profile: 'Standard' } });
+  a.store.set({ step: 'layout', plate: { filament: 'PLA', filamentFull: 'PLA', profile: 'Standard', filamentId: 'dpla', profileId: 'dplastd' } });
   await a.storage.written();
   b.locks.closeTab('A');
   const again = await openPage(b, 'A', { tab: a.tab });
@@ -137,16 +154,16 @@ test('two tabs open at once have two plates; a closed tab\'s plate is taken up b
 
 test('a stored filament gone from the configuration since the plate was used is replaced on opening, and a notification says which', async () => {
   const b = browser();
-  b.server.script('GET', '/api/configuration', configurationAnswer(HAND, 'group', '6238 (Popcorn Penguins)'));
+  b.server.script('GET', '/api/configuration', steps.answer(200, NEW));
   const a = await openPage(b, 'A');
-  a.store.set({ plate: { filament: 'PETG-CF', filamentFull: 'PETG-CF', profile: 'Stiff bracket' } });
+  a.store.set({ plate: { filament: 'Orange PETG', filamentFull: 'Orange PETG', profile: 'Structural', filamentId: 'k3v9q2ma', profileId: 'r8t2w5nc' } });
   await a.storage.written();
   b.locks.closeTab('A');
-  const again = await openPage(b, 'A', { tab: a.tab });          // the default now: no PETG-CF
-  assert.equal(again.store.get().plate.filament, 'PETG');
-  assert.equal(again.store.get().plate.profile, 'Structural');
+  const again = await openPage(b, 'A', { tab: a.tab });          // the built-in default now: no Orange PETG
+  assert.equal(again.store.get().plate.filament, 'G-Flex PETG');
+  assert.equal(again.store.get().plate.profile, 'Standard');
   assert.deepEqual(again.panel.notices.map(({ kind, what, todo }) => ({ kind, what, todo })), [
-    { kind: 'warn', what: 'PETG-CF is no longer in the configuration.', todo: 'The plate now uses PETG · Structural.' },
+    { kind: 'warn', what: 'Orange PETG is no longer in the configuration.', todo: 'The parts now use G-Flex PETG · Standard.' },
   ]);
 });
 
@@ -155,55 +172,71 @@ test('a stored filament gone from the configuration since the plate was used is 
 test('the reload glyph reads the configuration again; with the choice still there nothing is said', async () => {
   const b = browser();
   const a = await openPage(b, 'A');
-  b.server.script('GET', '/api/configuration', configurationAnswer(DEFAULT, 'group', '6238 (Popcorn Penguins)', 'r-2'));
+  b.server.script('GET', '/api/configuration', steps.answer(200, { ...builtInDefaultAnswer('6238 (Popcorn Penguins), renamed'), revision: 'r-2' }));
   await a.panel.reload();
-  assert.equal(a.store.get().configName, '6238 (Popcorn Penguins)');
-  assert.equal(a.store.get().configSource, 'group');
+  assert.equal(a.store.get().configName, '6238 (Popcorn Penguins), renamed');
   assert.equal(b.server.made('GET', '/api/configuration').length, 2);
   assert.equal(b.server.made('GET', '/api/configuration')[1].headers['x-penguinslicer-group'], FIRST_GROUP);
+  assert.equal(b.server.made('POST', '/api/catalog/entries').length, 2, 'a new revision: the entries read again');
   assert.deepEqual(a.panel.notices, []);
 });
 
 test('the reload glyph with the chosen filament gone picks the first filament and its first profile, and says which', async () => {
   const b = browser();
-  b.server.script('GET', '/api/configuration', configurationAnswer(HAND, 'group', '6238 (Popcorn Penguins)'));
+  b.server.script('GET', '/api/configuration', steps.answer(200, NEW));
   const a = await openPage(b, 'A');
-  a.store.set({ plate: { filament: 'Orange PETG', filamentFull: 'Orange PETG', profile: 'Structural' } });
-  await a.panel.reload();                                       // the default: no Orange PETG
-  assert.equal(a.store.get().plate.filament, 'PETG');
-  assert.equal(a.store.get().plate.profile, 'Structural');
+  a.store.set({ plate: { filament: 'Orange PETG', filamentFull: 'Orange PETG', profile: 'Structural', filamentId: 'k3v9q2ma', profileId: 'r8t2w5nc' } });
+  await a.panel.reload();                                       // the built-in default: no Orange PETG
+  assert.equal(a.store.get().plate.filament, 'G-Flex PETG');
+  assert.equal(a.store.get().plate.profile, 'Standard');
   assert.deepEqual(a.panel.notices.map((n) => [n.kind, n.what, n.todo]),
-    [['warn', 'Orange PETG is no longer in the configuration.', 'The plate now uses PETG · Structural.']]);
+    [['warn', 'Orange PETG is no longer in the configuration.', 'The parts now use G-Flex PETG · Standard.']]);
   await a.storage.written();
-  assert.equal(b.records.value(`plates/${a.store.get().plateId}`).settings.filament, 'PETG');
+  const settings = b.records.value(`plates/${a.store.get().plateId}`).settings;
+  assert.deepEqual([settings.filament, settings.config_filament_id, settings.config_profile_id], ['G-Flex PETG', 'dgflex', 'dgflexstd']);
 });
 
 test('the reload glyph with the chosen profile gone from its filament picks the filament\'s first profile, and says which', async () => {
   const b = browser();
   const a = await openPage(b, 'A');
-  a.store.set({ plate: { filament: 'PETG', filamentFull: 'PETG', profile: 'Draft' } });
-  const withoutDraft = structuredClone(DEFAULT);
-  withoutDraft.filaments[0].profiles = withoutDraft.filaments[0].profiles.filter((p) => p.name !== 'Draft');
-  b.server.script('GET', '/api/configuration', configurationAnswer(withoutDraft));
+  a.store.set({ plate: { filament: 'PETG', filamentFull: 'PETG', profile: 'Draft', filamentId: 'dpetg', profileId: 'dpetgdraft' } });
+  b.server.script('GET', '/api/configuration', newAnswer((c) => {
+    const petg = c.filaments.find((f) => f.id === 'dpetg');
+    petg.profiles = petg.profiles.filter((p) => p.id !== 'dpetgdraft');
+  }, 'r-3'));
   await a.panel.reload();
   assert.equal(a.store.get().plate.profile, 'Structural');
   assert.deepEqual(a.panel.notices.map((n) => [n.kind, n.what, n.todo]),
-    [['warn', 'Draft is no longer offered for PETG.', 'The plate now uses PETG · Structural.']]);
+    [['warn', 'Draft is no longer offered for PETG.', 'The parts now use PETG · Structural.']]);
 });
 
-test('the reload glyph asks for the table of settings again only when the configuration names a printer the table lacks', async () => {
+test('a filament and profile renamed since are found by their ids: the plate keeps them, and nothing is said', async () => {
   const b = browser();
   const a = await openPage(b, 'A');
+  a.store.set({ plate: { filament: 'PETG', filamentFull: 'PETG', profile: 'Draft', filamentId: 'dpetg', profileId: 'dpetgdraft' } });
+  b.server.script('GET', '/api/configuration', newAnswer((c) => {
+    const petg = c.filaments.find((f) => f.id === 'dpetg');
+    petg.name = 'Black PETG';
+    petg.profiles.find((p) => p.id === 'dpetgdraft').name = 'Quick';
+  }, 'r-4'));
   await a.panel.reload();
-  assert.equal(b.server.made('GET', '/api/settings-table').length, 1);
-  const otherPrinter = { ...structuredClone(DEFAULT), printer: 'Bambu Lab X9 0.4 nozzle' };
-  const tableWithIt = structuredClone(TABLE);
-  tableWithIt.catalog.printers.push({ name: 'Bambu Lab X9 0.4 nozzle', printable_area: [[0, 0], [250, 0], [250, 250], [0, 250]], printable_height: 250 });
-  b.server.script('GET', '/api/configuration', configurationAnswer(otherPrinter));
-  b.server.script('GET', '/api/settings-table', steps.answer(200, tableWithIt));
+  assert.deepEqual([a.store.get().plate.filament, a.store.get().plate.profile], ['Black PETG', 'Quick']);
+  assert.deepEqual(a.panel.notices, []);
+  await a.storage.written();
+  const settings = b.records.value(`plates/${a.store.get().plateId}`).settings;
+  assert.deepEqual([settings.filament, settings.profile, settings.config_profile_id], ['Black PETG', 'Quick', 'dpetgdraft']);
+});
+
+test('a table of settings that lacks the printer type and nozzle is asked for again after the configuration\'s read; one that holds it is not', async () => {
+  const b = browser();
+  const lacking = structuredClone(TABLE_2);
+  lacking.catalog.printers = lacking.catalog.printers.filter((p) => !(p.name === DEFAULT_TARGET.printer && p.nozzle_flow === DEFAULT_TARGET.nozzle_flow));
+  b.server.script('GET', '/api/settings-table', steps.answer(200, lacking));
+  const a = await openPage(b, 'A');
+  assert.equal(b.server.made('GET', '/api/settings-table').length, 2);
+  assert.equal(a.store.get().printer.printable_height, 340);
   await a.panel.reload();
   assert.equal(b.server.made('GET', '/api/settings-table').length, 2);
-  assert.equal(a.store.get().printer.printable_height, 250);
 });
 
 test('the reload glyph pressed again while the configuration is being read asks once', async () => {
@@ -224,7 +257,7 @@ test('a reload whose answer is refused shows the report\'s sentences and keeps t
   const a = await openPage(b, 'A');
   b.server.script('GET', '/api/configuration', steps.report(errorReport('front.group_not_allowed')));
   await a.panel.reload();
-  assert.equal(a.store.get().configName, 'PenguinSlicer default');
+  assert.equal(a.store.get().configName, GROUP_NAME);
   assert.deepEqual(a.panel.notices.map((n) => [n.kind, n.what, n.todo]), [['error',
     "The fake front server's sentence of what happened for front.group_not_allowed.",
     "The fake front server's sentence of what to do for front.group_not_allowed."]]);
@@ -238,12 +271,12 @@ test('a quiet failure of /api/me is retried and the page opens once it is answer
   const store = createStore();
   const api = createApi({ transport: b.server.transport, clock: b.clock, version: 'v', currentGroup: () => store.get().group, random: () => 0.5 });
   const storage = createStorage({ openRecords: () => b.records.open(), locks: b.locks.forTab('A'), tab: new FakeTab(), clock: b.clock, newId: b.newId, report: () => {} });
-  const opening = openWizard({ api, store, panel: fakePanel(), storage });
+  const opening = openWizard({ api, store, panel: fakePanel(), storage, clock: b.clock });
   await b.clock.advance(1000);
   await b.clock.advance(2000);
   assert.equal((await opening).opened, true);
   assert.equal(b.server.made('GET', '/api/me').length, 3);
-  assert.equal(store.get().configName, 'PenguinSlicer default');
+  assert.equal(store.get().configName, GROUP_NAME);
 });
 
 test('the table of settings answered 503 front.slice_unreachable is retried quietly', async () => {
@@ -253,10 +286,10 @@ test('the table of settings answered 503 front.slice_unreachable is retried quie
   const api = createApi({ transport: b.server.transport, clock: b.clock, version: 'v', currentGroup: () => store.get().group, random: () => 0.5 });
   const storage = createStorage({ openRecords: () => b.records.open(), locks: b.locks.forTab('A'), tab: new FakeTab(), clock: b.clock, newId: b.newId, report: () => {} });
   const panel = fakePanel();
-  const opening = openWizard({ api, store, panel, storage });
+  const opening = openWizard({ api, store, panel, storage, clock: b.clock });
   await b.clock.advance(1000);
   assert.equal((await opening).opened, true);
-  assert.deepEqual(store.get().settingsTable, TABLE);
+  assert.deepEqual(store.get().settingsTable.settings, TABLE_2.settings);
   assert.deepEqual(panel.notices, []);
 });
 
@@ -285,18 +318,41 @@ test('an answer to /api/me the page cannot use is the wizard\'s own report, show
 
 test('a configuration the page cannot use is the wizard\'s own report, shown', async () => {
   const b = browser();
-  b.server.script('GET', '/api/configuration', steps.answer(200, { configuration: { printer: 'x', filaments: [] }, source: 'group', name: 'N', revision: null }));
+  const body = builtInDefaultAnswer('N');
+  body.configuration.filaments = [];
+  b.server.script('GET', '/api/configuration', steps.answer(200, body));
   const a = await openPage(b, 'A');
   assert.equal(a.opened.opened, true);
   assert.equal(a.store.get().configName, null);
+  assert.equal(a.store.get().configuration, null);
   assert.deepEqual(a.panel.notices.map((n) => n.what), ['Something went wrong inside PenguinSlicer.']);
+  assert.equal(b.server.made('POST', '/api/catalog/entries').length, 0);
+});
+
+test('a format 1 answer from a front server as new as the page is no answer the page can use: the wizard\'s own report, shown', async () => {
+  const b = browser();
+  b.server.script('GET', '/api/configuration', steps.answer(200, { configuration: example('configuration-default.json'), source: 'default', name: 'N', revision: null }));
+  const a = await openPage(b, 'A');
+  assert.equal(a.store.get().configuration, null);
+  assert.deepEqual(a.panel.notices.map((n) => n.what), ['Something went wrong inside PenguinSlicer.']);
+});
+
+test('catalog entries refused or of a shape the page cannot use are shown; the configuration is not taken', async () => {
+  for (const step of [steps.report(errorReport('front.bad_request')), steps.answer(200, { filaments: 'x' })]) {
+    const b = browser();
+    b.server.script('POST', '/api/catalog/entries', step);
+    const a = await openPage(b, 'A');
+    assert.equal(a.store.get().configuration, null);
+    assert.equal(a.panel.notices.length, 1);
+    assert.equal(a.panel.notices[0].kind, 'error');
+  }
 });
 
 test('a table of settings refused with a report shows its sentences; the configuration is still read', async () => {
   const b = browser();
   b.server.script('GET', '/api/settings-table', steps.report(errorReport('front.bad_request')));
   const a = await openPage(b, 'A');
-  assert.equal(a.store.get().configName, 'PenguinSlicer default');
+  assert.equal(a.store.get().configName, GROUP_NAME);
   assert.equal(a.store.get().settingsTable, null);
   assert.equal(a.store.get().printer, null);
   assert.deepEqual(a.panel.notices.map((n) => n.what), ["The fake front server's sentence of what happened for front.bad_request."]);
@@ -352,6 +408,7 @@ test('an opening that ends marks the page opened; one that throws is reported as
 test('the sentences of a choice gone are the wizard\'s own', () => {
   assert.equal(sentences.CONFIG_FILAMENT_GONE('PETG-CF'), 'PETG-CF is no longer in the configuration.');
   assert.equal(sentences.CONFIG_PROFILE_GONE('Fine', 'PETG'), 'Fine is no longer offered for PETG.');
-  assert.equal(sentences.CONFIG_NOW_USES('PETG', 'Standard'), 'The plate now uses PETG · Standard.');
+  // "plate" is not the user's word for the user's work (contracts/error-report.md, Rules)
+  assert.equal(sentences.CONFIG_NOW_USES('PETG', 'Standard'), 'The parts now use PETG · Standard.');
   assert.equal(sentences.PART_NOT_SAVED, 'This part could not be saved in this browser, so a refresh will lose it.');
 });

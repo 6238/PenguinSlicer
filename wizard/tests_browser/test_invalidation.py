@@ -7,8 +7,8 @@ input; the record of the review is
 docs/orchestration/phase-2-feedback/records/invalidation-review.md.
 
 Time in the page is Playwright's fake clock, moved by the test."""
-from tests_browser.fake_front_server import (example, held, part_record_of, progress_event, stream,
-                                             version_event)
+from tests_browser.fake_front_server import (built_in_default_answer, example, held, part_record_of, progress_event,
+                                             stream, version_event)
 from tests_browser.test_parts_step import choose
 from tests_browser.test_preview_step import PARTS, open_preview, running, submissions, submitted
 
@@ -61,11 +61,12 @@ def test_the_configuration_read_again_on_the_send_step_takes_the_old_sliced_file
     w.until("return wizard.store.get().step === 'send';")
     assert w.page.locator("#send-summary .card").is_visible()
     assert not w.page.locator("#btn-do").is_disabled()
-    edited = example("configuration-default.json")
-    for profile in edited["filaments"][0]["profiles"]:
-        profile["overrides"] = {**(profile.get("overrides") or {}), "wall_loops": "5"}
-    front_server.script("GET", "/api/configuration",
-                        (200, {"configuration": edited, "source": "group", "name": "6238 (Popcorn Penguins)", "revision": "r-2"}))
+    # every profile of the built-in default edited, from this read on
+    edited = {**built_in_default_answer(), "revision": "r-2"}
+    for filament in edited["configuration"]["filaments"]:
+        for profile in filament["profiles"]:
+            profile["overrides"] = {**(profile.get("overrides") or {}), "wall_loops": "5"}
+    front_server.configuration_new = edited
     # the next slice's stream waits, so that the step it lands on can be seen
     front_server.script("GET", EVENTS, stream(version_event(front_server.version), progress_event(running()), hold=True))
     # The card shows as the submission starts, before it reaches the front server: the

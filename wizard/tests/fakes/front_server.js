@@ -208,18 +208,87 @@ export function partRecordOf(path, body) {
   return { ...record, sha256: createHash('sha256').update(bodyBytes(body)).digest('hex'), units, warnings: [] };
 }
 
-// The answers of stage 1 of the plan before other Onshape groups (the contract's "To be built: the
-// configuration format 2, its history and the catalog"), from contracts/examples/to-be-built/,
-// which a front server of before (`before`) does not give: it ignores `shape=new` and `format=2`
+// ---- stage 1 of the plan before other Onshape groups (the contract's "To be built: the
+// configuration format 2, its history and the catalog"), from contracts/examples/ and
+// contracts/examples/to-be-built/. The default answers are those a front server gives an Onshape
+// group with no differences, so that a page opened on the fake meets the configuration it meets
+// in production (unit 1W of that plan settled these):
+//   - shape=new: the built-in default (to-be-built/configuration-default-2.json) merged with no
+//     differences, its filaments sorted by name, named as the user's Onshape group the request
+//     names (me.json), with no revision; with `configurationUnusable`, the unusable example. The
+//     example with differences (configuration-new.json) is a test's to script;
+//   - format=2: the table of settings in format 2, with today's settings (settings-table.json)
+//     and the format 2 example's filament settings and catalog;
+//   - the catalog entries: worked out from the request over today's catalog (settings-table.json's
+//     catalog: each filament profile's alias, fitting each of its printer profiles with either
+//     flow) and the rows of layers and process values of the examples, a name it does not hold
+//     under `lost`;
+//   - the offered catalog filaments: the example.
+// A front server of before (`before`) gives none of them: it ignores `shape=new` and `format=2`
 // and answers the catalog's two routes as any unknown request.
-function stage1Step(method, path, { before, configurationUnusable }) {
+
+const folded = (name) => name.toUpperCase().toLowerCase();
+const byName = (a, b) => (folded(a.name) < folded(b.name) ? -1 : (folded(a.name) > folded(b.name) ? 1 : (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0))));
+
+// The shape=new answer for an Onshape group with no differences, named `name`.
+export function builtInDefaultAnswer(name = example('wizard-front/me.json').groups[0].name) {
+  const d = example('to-be-built/configuration-default-2.json');
+  return {
+    configuration: { format: 2, upload_units: d.upload_units, download_printers: [], filaments: [...d.filaments].sort(byName) },
+    differences: null, default_version: d.default_version, name, revision: null, unusable: null,
+  };
+}
+
+// The table of settings in format 2 the fake answers: today's settings with the format 2
+// example's filament settings and catalog.
+export function settingsTable2() {
+  const today = example('settings-table.json');
+  const two = example('to-be-built/settings-table-2.json');
+  return { format: 2, orca_version: today.orca_version, settings: today.settings, filament_settings: two.filament_settings, catalog: two.catalog };
+}
+
+// The catalog entries' answer to a request ({printers, filaments}), worked out as the module's
+// head says.
+export function catalogEntriesFor(request) {
+  const today = example('settings-table.json');
+  const ex = example('to-be-built/slice-http/catalog-entries.json');
+  const known = new Map(today.catalog.filaments.map((f) => [f.name.split(' @')[0], f]));
+  const asked = Array.isArray(request?.filaments) ? request.filaments : [];
+  const printers = Array.isArray(request?.printers) ? request.printers : [];
+  const filaments = asked.filter((alias) => known.has(alias)).map((alias) => {
+    const [vendor, ...material] = alias.split(' ');
+    const profile = known.get(alias);
+    return {
+      alias, vendor, material: material.join(' '), offered: true,
+      profiles: [{ name: profile.name, fits: profile.printers.flatMap((printer) => ['standard', 'high_flow'].map((flow) => ({ printer, nozzle_flow: flow }))) }],
+    };
+  });
+  const layers = {};
+  for (const { printer } of printers) if (ex.layers[printer]) layers[printer] = ex.layers[printer];
+  const names = new Set(Object.values(layers).flatMap((row) => [row.thin, row.medium, row.thick]));
+  const values = { ...ex.process_values, ...today.process_values };
+  return {
+    format: ex.format, orca_version: ex.orca_version, filaments, layers,
+    processes: ex.processes.filter((p) => names.has(p.name)),
+    process_values: Object.fromEntries([...names].filter((n) => values[n]).map((n) => [n, values[n]])),
+    lost: { printers: printers.map((p) => p.printer).filter((p) => !ex.layers[p]), filaments: asked.filter((alias) => !known.has(alias)) },
+  };
+}
+
+function stage1Step(method, path, body, headers, { before, configurationUnusable }) {
   if (before) return null;
   const [route, query] = [path.split('?')[0], new URLSearchParams(path.split('?')[1] ?? '')];
   if (method === 'GET' && route === '/api/configuration' && query.get('shape') === 'new') {
-    return steps.answer(200, example(`to-be-built/wizard-front/configuration-${configurationUnusable ? 'unusable' : 'new'}.json`));
+    if (configurationUnusable) return steps.answer(200, example('to-be-built/wizard-front/configuration-unusable.json'));
+    const group = example('wizard-front/me.json').groups.find((g) => g.id === headers['x-penguinslicer-group']);
+    return steps.answer(200, builtInDefaultAnswer(group ? group.name : undefined));
   }
-  if (method === 'GET' && route === '/api/settings-table' && query.get('format') === '2') return steps.answer(200, example('to-be-built/settings-table-2.json'));
-  if (method === 'POST' && route === '/api/catalog/entries') return steps.answer(200, example('to-be-built/slice-http/catalog-entries.json'));
+  if (method === 'GET' && route === '/api/settings-table' && query.get('format') === '2') return steps.answer(200, settingsTable2());
+  if (method === 'POST' && route === '/api/catalog/entries') {
+    let request = null;
+    try { request = JSON.parse(String(body)); } catch { request = null; }
+    return steps.answer(200, catalogEntriesFor(request));
+  }
   if (method === 'GET' && route === '/api/catalog/offered') return steps.answer(200, example('to-be-built/slice-http/catalog-offered.json'));
   return null;
 }
@@ -262,7 +331,7 @@ export class FakeFrontServer {
   // ignored, the catalog's routes 404 front.no_such_request, every answer with BEFORE_VERSION
   // unless `version` is given; `serveAsBefore(on)` turns it on or off mid-test.
   // configurationUnusable: `GET /api/configuration?shape=new` answers the unusable form
-  // (configuration-unusable.json) in place of configuration-new.json; a field a test may set.
+  // (configuration-unusable.json) in place of the built-in default; a field a test may set.
   constructor({ version, checksMark = true, before = false, configurationUnusable = false } = {}) {
     this.before = before;
     this.newerVersion = version ?? VERSION;
@@ -382,7 +451,7 @@ export class FakeFrontServer {
     const printer = this.printer.answer(method, path, headers, body);
     if (printer && printer[0] === 'stream') return this.deliveryStream(printer[1]);
     if (printer) return steps.answer(printer[1], printer[2], printer[3]);
-    return stage1Step(method, path, this) ?? defaultStep(method, path, body);
+    return stage1Step(method, path, body, headers, this) ?? defaultStep(method, path, body);
   }
 
   receive({ method, path, headers = {}, body, signal }) {

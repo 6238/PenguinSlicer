@@ -20,7 +20,8 @@ from tests_browser.test_printer_icon import example
 from tests_browser.test_result_send import JOB, sliced_stream
 from tests_browser.test_preview_step import open_preview, until_drawn
 
-CLEAR = "Check that the plate is clear and PETG is loaded. Send starts the print at once."
+# The plate's filament is the built-in default's first by name, G-Flex PETG.
+CLEAR = "Check that the plate is clear and G-Flex PETG is loaded. Send starts the print at once."
 
 
 @pytest.fixture

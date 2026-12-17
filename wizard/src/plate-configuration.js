@@ -9,17 +9,26 @@
 //                   and the centre of its footprint (the stored plate keeps them in the form
 //                   p_plate = Rz(angle) M p_part + t, which instanceTurn writes as the contract asks)
 //   printer, filament, process   the chosen profile's
+//   nozzle_flow     the chosen profile's, when the configuration names one (its new form,
+//                   worked out for the printer type and nozzle by configuration.js)
 //   overrides       the chosen profile's own overrides, with the user's changes on top (the
 //                   Settings step leaves out a change put back to the profile's value)
+//   filament_overrides  the chosen profile's filament changes, written for the nozzle's flow; left
+//                   out when it has none
 //   local_time      the browser's clock, YYYYMMDD-HHMM
+//   config_filament_id, config_profile_id  the configuration's ids of the filament and profile,
+//                   when it names them, which the front server writes into the slice job's line
+//                   and removes before the plate configuration reaches the slice service
 // The fingerprint, by which the page knows whether the plate is already sliced as it stands, is a
-// hash of the plate configuration less its two ids and its local time (which moves every minute).
+// hash of the plate configuration less its two ids, the configuration's two ids (which name the
+// profile, not what is sliced) and its local time (which moves every minute).
 import { MAX_INSTANCES } from './geometry/constants.js';
 import { instanceTurn } from './geometry/turn.js';
 
 const NAME_CHARS = 200;
 const wholeAngle = (deg) => ((Math.round(deg) % 360) + 360) % 360;
 const two = (n) => String(n).padStart(2, '0');
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 // The browser's own clock, as YYYYMMDD-HHMM in the browser's time zone.
 export function localTime(ms) {
@@ -27,11 +36,15 @@ export function localTime(ms) {
   return `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`;
 }
 
-// The chosen profile of the configuration, by the stored plate's filament and profile names.
-function chosenProfile(configuration, settings) {
+// The chosen filament and profile of the configuration, by the stored plate's ids first, then by
+// its names (a plate stored before the ids).
+function chosen(configuration, settings) {
   if (!configuration || !Array.isArray(configuration.filaments) || !settings) return null;
-  const filament = configuration.filaments.find((f) => f.name === settings.filament);
-  return filament && Array.isArray(filament.profiles) ? filament.profiles.find((p) => p.name === settings.profile) ?? null : null;
+  const byId = (list, id) => (typeof id === 'string' && id ? list.find((x) => x.id === id) : undefined);
+  const filament = byId(configuration.filaments, settings.config_filament_id) ?? configuration.filaments.find((f) => f.name === settings.filament);
+  if (!filament || !Array.isArray(filament.profiles)) return null;
+  const profile = byId(filament.profiles, settings.config_profile_id) ?? filament.profiles.find((p) => p.name === settings.profile);
+  return profile ? { filament, profile } : null;
 }
 
 // plateConfiguration({plate, configuration, plateId, submissionId, now}) is {configuration,
@@ -39,8 +52,12 @@ function chosenProfile(configuration, settings) {
 export function plateConfiguration({ plate, configuration, plateId, submissionId, now }) {
   if (!configuration) return { configuration: null, problem: 'the configuration is not read yet' };
   const settings = plate.settings ?? {};
-  const profile = chosenProfile(configuration, settings);
-  if (!profile) return { configuration: null, problem: `the configuration has no profile ${settings.profile} of ${settings.filament}` };
+  const found = chosen(configuration, settings);
+  if (!found) return { configuration: null, problem: `the configuration has no profile ${settings.profile} of ${settings.filament}` };
+  const { filament, profile } = found;
+  if (!profile.filament || !profile.process) {
+    return { configuration: null, problem: `the catalog gives profile ${profile.name} of ${filament.name} no ${profile.filament ? 'Orca print settings' : 'filament profile'} for ${profile.printer} ${profile.nozzle_flow ?? ''}`.trim() };
+  }
 
   const byKey = new Map(plate.parts.map((p) => [`${p.sha256}.${p.units}`, p]));
   const placed = (plate.instances ?? []).filter((i) => byKey.has(i.part));
@@ -62,10 +79,14 @@ export function plateConfiguration({ plate, configuration, plateId, submissionId
       parts,
       instances,
       printer: profile.printer,
+      ...(profile.nozzle_flow ? { nozzle_flow: profile.nozzle_flow } : {}),
       filament: profile.filament,
       process: profile.process,
       overrides: { ...(profile.overrides ?? {}), ...(settings.changes ?? {}) },
+      ...(isObject(profile.filament_overrides) && Object.keys(profile.filament_overrides).length
+        ? { filament_overrides: { ...profile.filament_overrides } } : {}),
       local_time: localTime(now),
+      ...(filament.id && profile.id ? { config_filament_id: filament.id, config_profile_id: profile.id } : {}),
     },
     problem: null,
   };
@@ -87,10 +108,11 @@ export function bodyBytes(configuration) {
   return new TextEncoder().encode(JSON.stringify(configuration)).length;
 }
 
-// A hash of the plate configuration less its plate_id, submission_id and local_time: 53 bits of
-// cyrb53 over its JSON, written in hexadecimal. It tells one plate from a changed one, nothing more.
+// A hash of the plate configuration less its plate_id, submission_id, local_time and the
+// configuration's two ids: 53 bits of cyrb53 over its JSON, written in hexadecimal. It tells one
+// plate from a changed one, nothing more.
 export function fingerprint(configuration) {
-  const { plate_id: _p, submission_id: _s, local_time: _t, ...rest } = configuration;
+  const { plate_id: _p, submission_id: _s, local_time: _t, config_filament_id: _f, config_profile_id: _c, ...rest } = configuration;
   const text = JSON.stringify(rest);
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
