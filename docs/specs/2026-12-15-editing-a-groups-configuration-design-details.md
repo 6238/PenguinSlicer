@@ -50,33 +50,52 @@ fixed here and goes into its contract under "To be built" before it is built.
 
 ## The configuration button and the area
 
-- The gear replaces `#config-refresh` in the header's configuration line (*proposed* id
-  `#config-open`), an icon button with the panel's own tooltip "Configuration" and the
+- The gear replaces `#config-refresh` in the header's configuration line (id `#config-open`,
+  as the mockup has it), an icon button with the panel's own tooltip "Configuration" and the
   accessible name "Configuration of <name>". Hidden inside advanced settings and the area.
-  Its weight is settled in the mockup round. The header's name is the Onshape group's always
-  (`name` of the read), never "PenguinSlicer default".
+  Its look is [the mockup's](../mockups/before-other-groups/README.md) (`js/wizard.js`,
+  `GEAR`). The header's name is the Onshape group's always (`name` of the read), never
+  "PenguinSlicer default".
 - The area is a view over the panel like advanced settings (`wizard/README.md`, "Advanced
-  settings"): what it covers cannot be reached by keyboard; opening puts focus on the title;
-  closing returns focus to the gear. Its state (open, which section, the Onshape group it was opened
-  for) lives in the page's memory only, never the browser's storage. Its muted line is
-  `CONFIG_SHARED_BY` (*proposed*), "Shared by everyone in ${name}.", whatever the source.
+  settings"): what it covers cannot be reached by keyboard; opening puts focus on the band's
+  first control; closing returns focus to the gear. Its state (open, which section, which
+  item or task, the Onshape group it was opened for, the open form's draft) lives in the
+  page's memory only, never the browser's storage.
+- **The frame, as the mockup draws it** (`css/config.css`, `js/config.js`, rules 1 to 6 at
+  its head): the band `#0b3a66`, one row of 42 px from 480 px and two rows of 62 px below
+  480 px (container queries on the panel's width, as the built style sheets use); the list
+  156 px wide from 480 px, the current section in solid blue; below 480 px the menu opens
+  from the section's name in the band's second row, one row that never wraps, and closes on
+  a choice, a click elsewhere or Escape. A long name in the band's second row is cut with
+  "…", whole as its tooltip. Nothing scrolls sideways at 320 px.
+- **One form at a time** (*proposed* `configForm`): a draft made from the item when its screen
+  opens, `dirty()` (Save off and "Changes not saved" hidden while false), `valid()` (Save off
+  while a field shows a reason), `save()` and Revert, which makes the draft again. Every way
+  off a form (the back button, a section, Close, a change of Onshape group) goes through one
+  guard that shows the question at the top of the form when `dirty()`; Save in the question
+  saves and then goes. A task's form is `dirty()` once any field holds non-blank text (or, in
+  Add a filament, a box is ticked or a word typed); its question is "Leave <task>? What you
+  typed is not kept." with Leave and Keep going.
 - **The Onshape group's name in a sentence:** every sentence of the six designs that names the
   Onshape group takes `name` of the read, or `YOUR_GROUP`, reworded to "your Onshape group",
-  when none is known ("Shared by everyone in your Onshape group."). One constant, tested with
-  and without a name.
-- A change of current Onshape group (the Onshape group of the Onshape document, phase 4) while the area is open
-  closes it, after the leave confirmation when a section screen holds an unsaved change. A
-  save carries the Onshape group the area was opened for, never the current one.
+  when none is known. One constant, tested with and without a name.
+- A change of current Onshape group (the Onshape group of the Onshape document, phase 4)
+  while the area is open closes it, after the question when a form is dirty. A save carries
+  the Onshape group the area was opened for, never the current one.
 - The new-version reload (`wizard/README.md`, "The page reloading itself for a new
-  version") also waits while a section screen holds an unsaved change.
+  version") also waits while a form is dirty.
 - The page reads `GET /api/configuration?shape=new` (*proposed* query) at every step move,
   on closing the area, on `visibilitychange` to visible and when the Filament or Profile menu
   opens (at most once a second, *proposed*), coalesced as `reloadConfiguration` is today.
   When the revision or the built-in default's version differs from the held one, it then
   reads the catalog entries the
   [wider profile catalog](2026-12-15-wider-profile-catalog-design-details.md) defines.
-- The confirmation's buttons: the action's verb, then "Cancel". The other designs' screens
-  in the area use the same pair.
+- The confirmation's buttons: the action's verb, then "Cancel", in place of the form's foot.
+  The other designs' screens in the area use the same pair.
+- **Uploaded files** keep the built switch on the Parts step outside Onshape, starting at the
+  configuration's `upload_units` and kept in the browser's storage as built
+  (`wizard/README.md`, "Adding a part outside Onshape"). No screen writes `upload_units`; it
+  stays in both formats with its built rule.
 
 ## The built-in default and an entry
 
@@ -94,19 +113,15 @@ file, which stays for pages of before), with the example
     {
       "id": "dpetg",
       "name": "PETG",
-      "colour": "#3a7bd5",
       "catalog_filament": "Generic PETG",
       "profiles": [
         {
           "id": "dpetgstruct",
           "name": "Structural",
           "purpose": "bearing blocks, brackets and other parts that carry load",
-          "overrides": {"enable_support": "1", "wall_loops": "6"},
-          "filament_overrides": {},
-          "processes": [
-            {"printer": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "high_flow",
-             "process": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle"}
-          ]
+          "quality": "fine",
+          "overrides": {"enable_support": "1", "wall_loops": "6", "layer_height": "0.24"},
+          "filament_overrides": {}
         }
       ]
     }
@@ -122,32 +137,36 @@ file, which stays for pages of before), with the example
 |---|---|---|
 | `default_version` | Derived, never written by hand: the `at` of the last item of `changes` and the number of items (`"2026-12-14.1"`), so a change to the file that adds no item to `changes` leaves it unchanged and a fast test that recomputes it fails; the page compares it to know the configuration changed when the Onshape group's revision did not | this design |
 | `upload_units` | `"in"` or `"mm"` | this design |
-| `filaments[]` | 1 to 20; `id`, `name` (1 to 40, unique), `colour` (`#` and six hex), `catalog_filament` (the catalog's alias: 1 to 80 characters, no `" @"`), `profiles`, `note`? | this design |
+| `filaments[]` | 1 to 20; `id`, `name` (1 to 40, unique), `catalog_filament` (the catalog's alias: 1 to 80 characters, no `" @"`), `profiles`, `note`?. No colour and no order: every list of filaments is sorted by name after Unicode case folding, the Filament menu included | this design |
 | `filaments[].profiles[]` | 1 to 20; **the entry of a profile**, below | this design (shape), [Onshape group profiles](2026-12-15-group-profiles-design.md) (screens and the filament settings) |
 | `dropped[]` | Entries the built-in default dropped, each a whole filament or `{filament, profile}` with its content, kept for Onshape groups whose differences use them; never offered to others | this design |
 | `changes[]` | `at` (a date), `lines` (the history's line shape, each naming the item's `id`); newest last; the source of PenguinSlicer's entries. It never names an Onshape group or a person | this design |
-| (no `download_printers`) | The built-in default holds no printer profile for download; a group's `download_printers` is its whole list | this design |
+| (no `download_printers`) | The built-in default holds no printer type for download; a group's `download_printers` is its whole list | this design |
 
 **The entry of a profile** (the one shape, in the built-in default and in an Onshape group's
 differences alike): `id`, `name` (1 to 40, unique in the filament), `purpose` (1 to 120),
-`overrides` (print settings changed, as today's), `filament_overrides` (filament settings
-changed: each value a string, or for a setting Orca keeps for each nozzle flow an object with
-`standard` and/or `high_flow`, each a string; a flow left out keeps the catalog filament's; a
-plain string for such a setting is refused, rule 10; in the built-in default only, names the
-page does not offer are allowed, as the [profiles design's details](2026-12-15-group-profiles-design-details.md#g-flex-petg-as-an-entry-of-the-built-in-default) say),
-`processes` (0 to 20, at most one for each printer profile, kept in the order the user chose
-them, which the wider profile catalog's rule reads; `printer`, `nozzle_flow`, `process`; a
-printer profile with no entry takes that rule at slicing, unsaved), `note`?. A profile prints
-with its filament's `catalog_filament`; no other field names a filament profile.
+`quality` (`"draft"`, `"standard"` or `"fine"`, shown as Draft, Standard, Fine), `overrides`
+(print settings changed, as today's), `filament_overrides` (filament settings changed: each
+value a string, or for a setting Orca keeps for each nozzle flow an object with `standard`
+and/or `high_flow`, each a string; a flow left out keeps the catalog filament's; a plain
+string for such a setting is refused, rule 10; in the built-in default only, names the page
+does not offer are allowed, as the [profiles design's details](2026-12-15-group-profiles-design-details.md#g-flex-petg-as-an-entry-of-the-built-in-default) say),
+`note`?. No field names a printer type, a nozzle or Orca's print settings: the print settings
+come from the quality by [the profiles design's table](2026-12-15-group-profiles-design-details.md#the-quality-table).
+A profile prints with its filament's `catalog_filament`; no other field names a filament
+profile. **The built-in default's profiles** are written in this shape by PenguinSlicer
+developers by the conversion's rule below (each takes the quality nearest its print settings
+of today and keeps their layer height as an override where it differs), and the real-Orca
+suite slices each once; the example above is Structural's.
 
 **Identifiers.** `id` is 1 to 16 characters of `[a-z0-9]`. **The built-in default's ids** are
 fixed in the file and never reused, `dropped` included, and always begin with `d` and are never
-8 characters long; the wizard makes exactly 8 random characters when it adds an item, and the
-conversion exactly 8, so the two spaces never meet (a fast test over the default's file, and
-one over the wizard's id maker and the conversion). A filament's is unique among filaments, a
-profile's within its filament (the stored plate keeps both). Never shown to a user. An item
-the built-in default adds again under a new id shows again, even for an Onshape group that
-removed the earlier id.
+8 characters long; the wizard makes exactly 8 random characters when it adds a filament or a
+profile, and the conversion exactly 8, so the two spaces never meet (a fast test over the
+default's file, and one over the wizard's id maker and the conversion). A filament's is unique
+among filaments, a profile's within its filament (the stored plate keeps both). Never shown
+to a user. A filament or profile the built-in default adds again under a new id shows again,
+even for an Onshape group that removed the earlier id.
 
 ## An Onshape group's differences, format 2
 
@@ -164,18 +183,17 @@ To be built in `contracts/configuration.md`, format `2`, at `config-2/<group>.js
   ],
   "filaments": {
     "added": [
-      {"id": "k3v9q2ma", "name": "Orange PETG", "colour": "#e08a1f",
+      {"id": "k3v9q2ma", "name": "Orange PETG",
        "catalog_filament": "Generic PETG", "profiles": [ <entry of a profile> ]}
     ],
     "removed": ["dpla"],
     "changed": [
-      {"id": "dpetg", "colour": "#000000",
+      {"id": "dpetg", "name": "Black PETG",
        "profiles": {"added": [ <entry of a profile> ], "removed": ["dpetgdraft"],
-                    "changed": [{"id": "dpetgstruct", "filament_overrides": {"fan_max_speed": "50"}}]}}
+                    "changed": [{"id": "dpetgstruct", "quality": "standard",
+                                 "filament_overrides": {"fan_max_speed": "50"}}]}}
     ]
-  },
-  "order": ["dpetg", "k3v9q2ma"],
-  "profile_order": {"dpetg": ["dpetgstruct", "m2c8r5tw"]}
+  }
 }
 ```
 
@@ -183,32 +201,34 @@ To be built in `contracts/configuration.md`, format `2`, at `config-2/<group>.js
 |---|---|
 | `saved` | Written by the front server at every save, whatever the page sent: `save`, `by.name`, `at` (RFC 3339 UTC). Absent from a document placed by hand |
 | `upload_units` | Present only when it differs from the built-in default's |
-| `download_printers[]` | 0 to 10 printer profiles enabled for download, `{printer, nozzle_flow}`, `nozzle_flow` `"standard"` or `"high_flow"`, unique pairs. The built-in default has none: an Onshape group with no printer and none for download slices for the built-in default's printer profile (H2S 0.6 nozzle, High Flow) by the [several printers design's rule](2026-12-15-several-printers-design.md) |
+| `download_printers[]` | 0 to 10 printer types for download, `{printer, nozzle_flow}`, `nozzle_flow` `"standard"` or `"high_flow"`, unique pairs. The built-in default has none: an Onshape group with no printer and none for download slices for the built-in default's printer type (H2S 0.6 nozzle, High Flow) by the [several printers design's rule](2026-12-15-several-printers-design.md) |
 | `filaments.added[]` | Whole filaments, as in the built-in default |
 | `filaments.removed[]` | Ids of the built-in default's filaments |
-| `filaments.changed[]` | `id` of a built-in default filament, and only the fields changed: `name`, `colour`, and `profiles` with its own `added`, `removed` and `changed`. A changed profile carries `id` and only what changed, at the smallest grain a user changes: `name`, `purpose`; `overrides` and `filament_overrides` as maps of only the settings changed, merged name by name over the built-in default's (a per-flow value flow by flow), a name mapped to `null` removing the built-in default's change of it; `processes` as entries for only the printer profiles chosen, merged by printer profile. So one changed setting or one chosen printer profile never stops the built-in default's later values for the others |
-| `order` | Present only once a user moved a filament: filament ids in menu order; a filament it does not name (one PenguinSlicer added since) follows them in the built-in default's order; an id no longer present is skipped. Absent, the built-in default's order with added filaments after it |
-| `profile_order` | The same, for profiles, by filament id, present for a filament only once a user moved one of its profiles |
+| `filaments.changed[]` | `id` of a built-in default filament, and only the fields changed: `name`, and `profiles` with its own `added`, `removed` and `changed`. A changed profile carries `id` and only what changed, at the smallest grain a user changes: `name`, `purpose`, `quality`; `overrides` and `filament_overrides` as maps of only the settings changed, merged name by name over the built-in default's (a per-flow value flow by flow), a name mapped to `null` removing the built-in default's change of it. So one changed setting never stops the built-in default's later values for the others |
+
+**Order.** Filaments are sorted by name after Unicode case folding, wherever they are listed.
+A filament's profiles keep the built-in default's order, with the Onshape group's added
+profiles after them in the order added; no screen moves a profile.
 
 **Merging** (*proposed* `configuration_merge.merged(default, differences)`, in the front server
 only; the wizard never merges): start from the built-in default's `filaments`; drop the ids in
 `removed`; apply `changed` at the grain above; add `added`; for each filament or profile in
 `dropped` that the differences change or add a profile under, or whose leaving would leave no
 filament or a filament with no profile, add it back marked `no_longer_offered: true`; settle
-names (below); order by `order` and `profile_order`. A `removed` or `changed` id the built-in
+names (below); order as above. A `removed` or `changed` id the built-in
 default no longer holds, even in `dropped`, is ignored. The read answers the merged
 configuration with `default_version`.
 
 **Names in one place** (the filaments, or one filament's profiles), after the merge, so rule
-4's "two of one name" never arises from the merge: an item **holds differences** when it is
-added, or a built-in default item the group changed. Of two items of one name, one holding
-differences and one not, the one not holding them (always a built-in default item) is left
-out. When both hold differences (a built-in default item the group changed, renamed by a later
-default to a name the group's own item holds), both show, the built-in default's with
-`display_suffix` " (PenguinSlicer)" after its name. No item holding differences is ever left
-out. Tests, one for each order: the group renames, then the default adds that name; the
-default renames an item to a name the group's renamed item holds; the default renames an item
-the group changed to a name the group's added item holds.
+4's "two of one name" never arises from the merge: a filament or profile **holds
+differences** when it is added, or one of the built-in default's the group changed. Of two of
+one name, one holding differences and one not, the one not holding them (always the built-in
+default's) is left out. When both hold differences (one of the built-in default's the group
+changed, renamed by a later default to a name the group's own holds), both show, the built-in
+default's with `display_suffix` " (PenguinSlicer)" after its name. None holding differences
+is ever left out. Tests, one for each order: the group renames, then the default adds that
+name; the default renames one to a name the group's renamed one holds; the default renames
+one the group changed to a name the group's added one holds.
 
 **Rules added to "When a document is invalid"** (numbers continue the contract's):
 
@@ -216,42 +236,52 @@ the group changed to a name the group's added item holds.
    item's id has the built-in default's form (begins with `d` and is not 8 characters), which
    the page and the conversion never make, so a later default id cannot meet a stored one;
 8. `download_printers` breaks its form or limit, or repeats a pair;
-9. a profile's `processes` breaks its form or limit, or names one printer profile twice;
+9. a profile's `quality` is missing (in an added profile) or not one of the three words;
 10. `filament_overrides` breaks its form (a name not 1 to 100 characters, a value not of the
     form above);
-11. `filaments`, `order`, `profile_order` or a `catalog_filament` breaks its form;
+11. `filaments` or a `catalog_filament` breaks its form, or a document holds a field this
+    format does not name (a `colour`, an `order` or a profile's `processes` among them);
 12. `saved` breaks its form (in a document read from storage; a page's `saved` is replaced).
 
 The limits (20 filaments, 20 profiles of one filament) are checked on the merged
 configuration at a `PUT` that adds an entry, never at a read, so a filament PenguinSlicer adds
 never makes a stored document invalid. Rule 5 of format 1 applies to format 1 only. The front
 server checks no name against the profile catalog and no override against the table of
-settings: those are the slice service's checks, and a lost entry is the wider profile
-catalog's case. A `processes` entry for a printer profile the Onshape group no longer slices
-for is kept and unused.
+settings: those are the slice service's checks, and a lost filament is the wider profile
+catalog's case.
 
 **The slice service's check at a save.** A `PUT` whose merged configuration adds or changes a
-profile's `overrides`, `filament_overrides` or `processes` (compared by profile id with the
-merged configuration it replaces) is sent first to the slice service's check of the
+profile's `overrides` or `filament_overrides` (compared by profile id with the merged
+configuration it replaces) is sent first to the slice service's check of the
 [Onshape group profiles design](2026-12-15-group-profiles-design-details.md), for every printer
-profile the Onshape group slices for (its printers' and `download_printers`); a refusal is
-`422` with that design's code, and the slice service unreachable is today's `503
-front.slice_unreachable` (a failure of the service, retryable), with nothing written. A new
-profile whose three fields are all empty (the one profile of a filament added from the
-catalog) is not sent, so "Add a filament" goes through while the slice service is
-unreachable (a front server test). **A `PUT` with `put_back` is never sent to the check and
-never refused by the limits of 20**: it restores differences once accepted, and the lost and
-no-longer-offered marks cover an item or setting the catalog has lost since (a test: a Put back
-holding a setting the table no longer has, with the fake check refusing, is written).
+type the Onshape group slices for (each printer's model with each nozzle of its list, and
+`download_printers`); a refusal is `422` with that design's code, and the slice service
+unreachable is today's `503 front.slice_unreachable` (a failure of the service, retryable),
+with nothing written. A change of `quality` alone needs no check. A new profile whose two
+override maps are empty (the one profile of a filament added from the catalog) is not sent,
+so "Add a filament" goes through while the slice service is unreachable (a front server
+test). **A `PUT` with `put_back` is never sent to the check and never refused by the limits
+of 20**: it restores differences once accepted, and the lost and no-longer-offered marks
+cover a filament or setting the catalog has lost since (a test: a Put back holding a setting
+the table no longer has, with the fake check refusing, is written). **A `PUT` with
+`from_file` is a save like any other:** checked by the rules, the limits and the slice
+service's check of every profile whose overrides differ from the merged configuration it
+replaces.
 
-**Format 1 turned into differences** (*proposed* `configuration_formats.differences_of`), in
-memory at each read until the first save writes `config-2/<group>.json`, never written back to
-`config/<group>.json`: first upgraded as before (each filament's `catalog_filament` = its
-profiles' filament profile's name before `" @"`; each profile's `process` its one `processes`
-entry for `{printer, "high_flow"}`; `download_printers` `[]` when `printer` is the built-in
-default's, else `[{printer, "high_flow"}]`; a filament whose profiles name filament profiles of
-two catalog filaments split into one filament per catalog filament, the later ones named
-"<name> 2", "<name> 3"), then compared with the built-in default: a filament matching a
+**Format 1 turned into differences** (*proposed* `configuration_formats.differences_of`) at
+the first `shape=new` read of an Onshape group that has no `config-2/<group>.json`, written
+there at once with `if_absent` (a lost race reads the winner's), with no history entry, and
+never written back to `config/<group>.json`; nothing converts back. First upgraded as before
+(each filament's `catalog_filament` = its profiles' filament profile's name before `" @"`;
+`download_printers` `[]` when `printer` is the built-in default's, else `[{printer,
+"high_flow"}]`; a filament whose profiles name filament profiles of two catalog filaments
+split into one filament per catalog filament, the later ones named "<name> 2", "<name> 3";
+the colour dropped). **Each profile's `process`** becomes a `quality`: the layer height of
+the print settings it names is compared with that of the quality table's Standard row for
+`{printer, "high_flow"}`: equal gives `"standard"`, finer `"fine"`, coarser `"draft"`; where
+it differs from the row the quality takes, `layer_height` is added to `overrides` with it
+(a user's own override of `layer_height` wins); the other values of the named print
+settings are not carried over. Then compared with the built-in default: a filament matching a
 built-in default filament by `name` and `catalog_filament` becomes a `changed` entry of that id,
 its profiles matched by `name` the same way; every other filament or profile is `added`, with
 an id derived as the first 8 characters of a base-32 SHA-256 of `"f\n" + name` (or `"p\n" +
@@ -259,27 +289,30 @@ profile name`), a collision broken by replacing the last character by a digit in
 order (still 8 characters). **A field is a difference only where it differs from today's
 format 1 default file** (`default_configuration.json`, which stays in the repository): a field
 the old document holds equal to that file is never `changed`, so it follows the built-in
-default as it moves, and the result is the same at every read. **A built-in default item the
-old document lacks is not put in `removed`.** **The one rule for an own filament profile:** a
+default as it moves. **A built-in default filament or profile the old document lacks is not
+put in `removed`.** **The one rule for an own filament profile:** a
 format 1 filament whose profiles name an own filament profile (today only `Polymaker G-Flex
 PETG @BBL H2S`) matches, by `name` alone, the built-in default filament that replaced it
 (`dgflex`, "G-Flex PETG"), whatever its `catalog_filament`, and its fields equal to today's
 default file are no differences; it is never `added`. Tests: today's default file, saved as an
 Onshape group's format 1 document, converts to no differences, and its G-Flex PETG is the
 built-in default's entry with its `filament_overrides`; a copy of today's default file
-converted against a format 2 default whose PETG colour has changed shows the new colour.
+converted against a format 2 default whose PETG purpose has changed shows the new purpose; a
+profile on "0.24mm Balanced Quality @BBL H2S 0.6 nozzle" becomes `"fine"` with
+`layer_height` `"0.24"`, one on "0.30mm Standard @BBL H2S 0.6 nozzle" `"standard"` with no
+override; a second read after the first wrote nothing new.
 
 ## Storage, and the move during a deploy
 
 - **Today's document** `config/<group>.json` (format 1) is never written by this release or
-  any later one. It is read to start an Onshape group's differences while none exist, and
-  served as it is to a page of before.
+  any later one. It is read once to start an Onshape group's differences, and served as it is
+  to a page of before.
 - **The differences** are at `config-2/<group>.json` (*proposed*), kind `configuration`,
   format 2.
 - `GET` with `shape=new`: the merge of the built-in default with `config-2/<group>.json` when
   present (the built-in default alone, with `unusable`, when it breaks a rule), else with
-  `config/<group>.json` turned into differences (`revision: null`), else with no differences
-  (`revision: null`). `revision` is always the stored differences' marker or `null`.
+  `config/<group>.json` turned into differences and written as above, else with no
+  differences (`revision: null`). `revision` is the stored differences' marker or `null`.
 - `GET` without it (a page of before): exactly today's behaviour on `config/<group>.json`, or
   today's default file.
 - `PUT`: `based_on: null` writes `config-2/<group>.json` with `if_absent`; otherwise
@@ -299,7 +332,7 @@ today's document byte for byte; `config-2/` is never read without `shape=new`. W
 an answer in format 1 to a `shape=new` read, or a save answered `422` with rule 2, from an
 answer whose `X-PenguinSlicer-Version` is older than the page's own, is a quiet retry. **A
 configuration answer from a front server older than one the page has already heard from**
-(by the same header) is ignored, so an item the newer release adds never comes and goes
+(by the same header) is ignored, so a filament the newer release adds never comes and goes
 during the overlap: a test alternates answers of two versions, one holding a filament the
 other lacks, and the plate on it never moves.
 
@@ -319,7 +352,9 @@ understands>"}` when the stored differences break a rule. Who saved last is `sav
 read is made.
 
 **`PUT /api/configuration`** takes `{differences (format 2), based_on, save}` and optionally
-`put_back` (a save's id, only with Put back). **The wizard edits the `differences` object it
+`put_back` (a save's id, only with Put back) or `from_file` (only with Put back from a file:
+`{"file_name", "group", "group_name", "entry", "at", "by"}`, copied from the file, the file
+name 1 to 120 characters and every other field of the file's own form; never both). **The wizard edits the `differences` object it
 read directly, by id,** applying the user's one change to it; it never computes differences
 from a built-in default, which no route returns. A built-in default change arriving between a
 page's read and its save is therefore harmless (a wizard test: a save based on a read of
@@ -376,20 +411,20 @@ form.
 at each read from the built-in default's `changes`, each with `by` `{"name": "PenguinSlicer"}`,
 `kind` `"default"` and no document, never offered for Put back and outside the 100. **One is
 shown to an Onshape group only when its change appeared in that group's merged configuration:**
-an `added` line only when the item, by its `id`, is in the merged configuration and not left
-out by a name; a `removed` line only when the item left (not kept as `no_longer_offered`); a
-`changed` line only when the group's own value does not hold that field. A line that did not
-reach the group is dropped, and an item of `changes` with no line left shows nothing. Only items
-dated after the group's first entry are shown (its oldest kept head, once the 100 roll over); a
-group with no head sees none. An entry
-carries its date with no time and is placed before that day's heads. Tests in the front server:
-for each of the three kinds, one group it reached and one it did not (removed, held by its own
-name, own value), and a group made after the item's date.
+an `added` line only when the filament or profile, by its `id`, is in the merged configuration
+and not left out by a name; a `removed` line only when it left (not kept as
+`no_longer_offered`); a `changed` line only when the group's own value does not hold that
+field. A line that did not reach the group is dropped, and an element of `changes` with no
+line left shows nothing. Only elements dated after the group's first entry are shown (its
+oldest kept head, once the 100 roll over); a group with no head sees none. An entry carries
+its date with no time and is placed before that day's heads. Tests in the front server: for
+each of the three kinds, one group it reached and one it did not (removed, held by its own
+name, own value), and a group made after the element's date.
 
 **Printer entries.** The several printers design calls, in the front server's process (the
 relay runs there), `configuration_history.record_printers(group, user, entry, lines)`
-(*proposed*), with lines `{"what": "printer" | "printer_connector", "how": "added" |
-"renamed" | "removed", "name", "old_name"?, "connector_name"?}`, the one shape of
+(*proposed*), with lines `{"what": "printer" | "printer_connector" | "nozzle", "how": "added" |
+"renamed" | "removed", "name", "old_name"?, "connector_name"?, "nozzle"?}`, the one shape of
 [several printers' details](2026-12-15-several-printers-design-details.md#the-printers-screen).
 `entry` is the identifier the relay makes from the record and the change; an entry already
 written answers done and writes nothing, so a repeated call writes one entry. Never a serial
@@ -397,18 +432,22 @@ number, IP address or access code: the function takes no other field. A printer 
 counted in the 20 saves a minute.
 
 **Lines.** The front server compares the old and new merged configurations: filaments and
-profiles by `id`, `download_printers` and `processes` by printer profile. Each line is
-`{"what", "how", "name", "old_name"?, "filament"?, "printer"?, "nozzle_flow"?, "position"?,
-"value"?}` with `what` one of `filament`, `profile`, `profile_process`, `profile_settings`,
-`download_printer`, `upload_units`, `unusable_replaced`, `put_back`, `section`, `printer`,
-`printer_connector`, `more`; and `how` one of `added`, `removed`, `renamed`, `changed`,
-`moved`. A change no row covers is `section` `changed` with the section's name. The wizard
-turns lines into the design's sentences (`profile_process`: "Changed the print settings of
-Structural for <printer profile>."; `profile_settings`: "Changed the settings of Structural.";
-`unusable_replaced`: "Replaced the saved configuration that could not be used."; `put_back`:
-"Put back this Onshape group's changes as they were on <time>."); the other designs add `what`
-values and their sentences. The log line `configuration_edited` carries these lines in place of leaf paths, so
-a reorder does not write the whole document into one line.
+profiles by `id`, `download_printers` by printer type. Each line is `{"what", "how", "name",
+"old_name"?, "filament"?, "printer"?, "nozzle_flow"?, "value"?, "file_name"?}` with `what` one
+of `filament`, `profile`, `profile_quality`, `profile_purpose`, `profile_settings`,
+`download_printer`, `unusable_replaced`, `put_back`, `put_back_file`, `section`, `printer`,
+`printer_connector`, `nozzle`, `more`; and `how` one of `added`, `removed`, `renamed`,
+`changed`. A change no row covers is `section` `changed` with the section's name. The wizard
+turns lines into the design's sentences, which name a profile with its filament
+(`profile` `renamed`: "Renamed the profile Draft of PETG to Quick."; `profile_quality`:
+"Changed the quality of Structural of PETG to Fine."; `profile_purpose`: "Changed what
+Structural of PETG is for."; `profile_settings`: "Changed the settings of Structural of
+PETG."; `download_printer` `added`: "Added Bambu Lab X1 Carbon, 0.4 mm standard nozzle under
+For download."; `unusable_replaced`: "Replaced the saved configuration that could not be
+used."; `put_back`: "Put back this Onshape group's changes as they were on <time>.";
+`put_back_file`: "Put back this Onshape group's changes from the file <file_name>."); the
+other designs add `what` values and their sentences. The log line `configuration_edited`
+carries these lines in place of leaf paths.
 
 **`GET /api/configuration/history`**: `{"entries": [ {"entry", "at", "by": {"name"}, "kind",
 "put_back", "has_document", "lines"} ]}`, newest first, every kept entry and the built-in
@@ -424,24 +463,69 @@ then stay.", when the entry's head `default_version` differs from the current on
 test for both forms). A `409` on it shows the question again under "<name> saved a change at
 <time>, after you opened the History." from the newer document's `saved`.
 
+**Download.** Every entry the history route lists has Download, PenguinSlicer's and printer
+entries included: the configuration as it was after that entry is the document of the
+newest save at or before it (for an entry with none kept, the empty differences). The page
+reads `GET /api/configuration/history/<entry>/file` (*proposed*) and saves the answer through
+the browser under the name the answer gives, `penguinslicer-<group id>-<YYYY-MM-DD of the
+entry, Pacific>.json`, then shows "Saved <name> to this computer." under the entry. **The
+configuration file**, kind `penguinslicer_configuration`, format 1 (*proposed* names; its
+example `contracts/examples/to-be-built/configuration-file.json`):
+
+```json
+{
+  "kind": "penguinslicer_configuration",
+  "format": 1,
+  "group": "6238",
+  "group_name": "6238 (Popcorn Penguins)",
+  "entry": "q7m2c9xk4h8d1v6tz3pa",
+  "at": "2026-12-15T23:32:04Z",
+  "by": {"name": "Alex Chen"},
+  "default_version": "2026-12-14.1",
+  "differences": { <format 2 differences> },
+  "summary": {"filaments": ["PA6-CF", "PETG", "TPU"], "profiles": 9}
+}
+```
+
+It holds no printer, no printer connector, no nozzle and nothing of the printers' records;
+`summary` is the merged configuration's filament names and profile count at that entry,
+for the question. At most 256 kB, as the document.
+
+**Put back from a file.** The page reads the chosen file with the browser's file reader, at
+most 256 kB, and parses it as JSON: a file that is not JSON, or whose `kind` is not
+`penguinslicer_configuration`, or whose `format` the page does not read, shows "<file name>
+is not a PenguinSlicer configuration, so nothing was put back." and sends nothing. Otherwise
+it shows the question from `group_name`, `by`, `at` and `summary` (the time in the page's
+form, Pacific), and Put back sends `PUT` with the file's `differences`, `based_on` the current
+revision, a new `save` and `from_file`. The front server checks the differences by rules 1 to
+12, the limits and the slice service's check above, and refuses a file of a `group` other
+than the current one in nothing: it takes any PenguinSlicer configuration. A refusal by the
+rules is `422 front.configuration_file_invalid`, which the page shows as the same sentence; a
+refusal by the slice service's check is that design's code, shown as any save's. The
+entry's head keeps `from_file` with the file's `group` and `entry`, never its bytes; the log
+line `configuration_edited` gains `from_file_group` and `from_file_entry` and carries its
+lines without `file_name`, so neither the file's contents nor its name reach the log or
+Sentry.
+
 ## A plate that is open
 
 - The stored plate (`plates/<plate_id>`) keeps `settings.config_filament_id` and
   `settings.config_profile_id` (the configuration's identifiers, named apart from Orca's
   `filament_id`) beside the names; `settleChoice` finds by id first, then by name (a plate stored before this
   release has names only). A removed filament falls to the first filament that fits the
-  plate's printer profile, as the wider profile catalog's stored plate does.
+  plate's printer type, as the wider profile catalog's stored plate does.
 - The page keeps the configuration it took in `state.configuration`, and a newer read in
   `state.configurationWaiting` (*proposed*) while a slice runs or exists for the plate; the
   result and the Send step show `CONFIG_CHANGED_AFTER_SLICE` (*proposed*) with Slice again,
   which takes the waiting one, as does moving to the Parts, Settings or Layout step. A read
   with a revision and `default_version` equal to the held ones changes nothing.
-- The plate's printer profile follows the
-  [several printers design's rule](2026-12-15-several-printers-design.md); this design states
-  none. The page takes the plate size from the table of settings' entry for it, as today.
-- The notification for a printer profile the Onshape group no longer slices for is new
-  (`CONFIG_PRINTER_GONE`, `CONFIG_NOW_LAID_OUT`, *proposed*); the filament and profile ones
-  are today's.
+- The plate's target and nozzle follow the
+  [several printers design's rule](2026-12-15-several-printers-design.md#which-printer-the-parts-start-on);
+  this design states none. The page takes the plate size from the table of settings' entry
+  for the printer type, as today.
+- The filament and profile notifications are today's, reworded: `CONFIG_NOW_USES` reads "The
+  parts now use <filament> · <profile>." in place of "The plate now uses …", by the rule that
+  "plate" is not the user's word for the user's work.
 
 ## Error codes
 
@@ -452,6 +536,7 @@ test for both forms). A `409` on it shows the question again under "<name> saved
 | `front.too_many_requests` | 429 | Can act on, as today | Past 20 saves a minute by one user | true |
 | `front.slice_unreachable` (existing) | 503 | Failure of the service, as today | The slice service's check at a save cannot be made | true |
 | `front.configuration_save_unknown` | 404 | Can act on | A history entry with no kept document (Put back only); message "That earlier configuration is no longer kept.", remedy "Choose a newer save from the History." | false |
+| `front.configuration_file_invalid` | 422 | Can act on | A `PUT` with `from_file` whose differences break a rule; the page shows "<file name> is not a PenguinSlicer configuration, so nothing was put back.", the rule under Details | false |
 | `front.group_not_allowed` (existing) | 403 | As today | As today, its sentences reworded: "You are not in that Onshape group." / "Choose one of your own Onshape groups and try again." | false |
 
 The wizard's sentences (the conflict messages, the screens' reasons, the line after a slice)
@@ -468,12 +553,11 @@ the wizard already run joined and nothing here needs real processes to show.
   an entry added to the built-in default appearing for an Onshape group with no differences
   and for one with differences that do not name it, absent for one that removed it; a changed
   field kept over a built-in default change to that field, an unchanged field following it; a
-  changed setting or one chosen printer profile of a profile leaving the built-in default's
-  later change to another setting or printer profile of it reaching the group; an item moved
-  to `dropped` kept and marked for an Onshape group that changed it or added a profile under
-  it, and for one it would leave with no filament or a filament with no profile, gone for
-  another; the three orders of a name clash above; `order` absent following a default reorder,
-  and with an unknown and a missing id. **The conversion:** today's default and the
+  changed setting or quality of a profile leaving the built-in default's later change to
+  another setting of it reaching the group; a filament moved to `dropped` kept and marked for
+  an Onshape group that changed it or added a profile under it, and for one it would leave
+  with no filament or a filament with no profile, gone for another; the three orders of a
+  name clash above; filaments sorted by name in every answer. **The conversion:** today's default and the
   hand-written example in format 1 turned into differences, merged, give every filament and
   profile of the old document with their settings, plus any built-in default entry the old
   document lacked; a filament split by two catalog filaments; derived ids stable across reads
@@ -488,26 +572,35 @@ the wizard already run joined and nothing here needs real processes to show.
   shown only where they reached the group (the tests above) and never offered for Put back;
   `default_version` recomputed from `changes`;
   printer entries refuse any field but theirs; `429` past the limit; the slice service's check
-  called for a save that adds or changes a profile's settings and `503` with nothing written
-  when it is down; the history route newest first; the document route and `404`.
-- **Wizard, Node:** the area's navigation, Back with and without an unsaved change, Escape
-  ignored; the muted line the same with and without a save, and with no name known; each
-  section's summary in its empty and odd cases (no printer, only printer profiles for download,
-  one profile, a newest entry by PenguinSlicer or for printers, no entry); Put back absent on
-  the newest save's entry and on PenguinSlicer's and printers' entries; a change of current Onshape group
-  closing the area; each Filaments check and limit; the three conflict messages from fake
-  answers and Save again applying the one change to the new document by id; one save id
-  across the retries of one press, a new one for the next press; the plate rules: rename by
-  id, removal before and after a slice, the waiting configuration and its line, the user's own
-  save re-slicing; reads at step moves, on becoming visible and on opening a menu coalesced,
-  followed by the catalog entries' read; no self-reload with an unsaved change; the history
-  lines to sentences, an unknown `what` as "Changed <section>.".
-- **Wizard, browser:** the gear at 320 px with the longest Onshape group's name and in
-  the Onshape group details' line (the code's name for that box stays); the area and each screen of this design at 320 px, 479/480 px and wide, no
-  sideways scroll; keyboard focus in and out.
+  called for a save that adds or changes a profile's settings, not for a quality alone, and
+  `503` with nothing written when it is down; the history route newest first; the document
+  route and `404`; the file route's answer for a save, a printer entry and PenguinSlicer's
+  entry, holding no printer field; a `from_file` save: another Onshape group's file accepted,
+  a file breaking rule 11 refused with `front.configuration_file_invalid`, the check refusing
+  one with a setting out of bounds, a file of 256 kB plus one byte refused, the log line
+  without the file's name.
+- **Wizard, Node:** the guard on every way off a dirty form (back button, section, Close,
+  change of Onshape group) and its three answers; a task's question only once something was
+  typed; Escape closing only the menu; Save off until dirty and while a field shows a reason,
+  Revert making the draft again; the sections in order with the filaments sorted; Put back
+  absent on the newest save's entry and on PenguinSlicer's and printers' entries; Download on
+  every entry and its line; a chosen file that is not JSON, of another `kind` or of an unread
+  `format` refused with the sentence and nothing sent; the file's question from its fields;
+  each check and limit of a filament's form; the three conflict messages from fake answers,
+  Save again applying the one change to the new document by id and Revert taking theirs; one
+  save id across the retries of one press, a new one for the next press; the plate rules:
+  rename by id, removal before and after a slice, the waiting configuration and its line, the
+  user's own save re-slicing; reads at step moves, on becoming visible and on opening a menu
+  coalesced, followed by the catalog entries' read; no self-reload with a dirty form; the
+  history lines to sentences, an unknown `what` as "Changed <section>.".
+- **Wizard, browser:** the gear at 320 px with the longest Onshape group's name and in the
+  Onshape group details' line; the band, the list and the menu, and each screen of this
+  design at 320 px, 479/480 px and 640 px, no sideways scroll, Close always visible; keyboard
+  focus in and out.
 - **Pictures:** a `look-configuration` target draws the header with the gear and every screen
-  of this design at 320 and 480 px for the owner's look (no mockup screen exists to set beside
-  them; the nearest is advanced settings).
+  of this design at 320 and 640 px beside
+  [the mockup's pictures](../mockups/before-other-groups/README.md) of the same screen
+  (`screens/<setup>-<screen>-<width>.png`).
 - **Contracts:** the format 2 examples under `to-be-built/` held by `check_to_be_built.py`
   until built; the built-in default's file equal to its example.
 
@@ -522,7 +615,7 @@ run of Sat 2026-12-05.
 
 | Principle | Conforms or amends |
 |---|---|
-| Standing requirement "Errors": every failure an error report with a test | Conforms: one new code, one code's kind changed, each with its test |
+| Standing requirement "Errors": every failure an error report with a test | Conforms: two new codes, one code's kind changed, each with its test |
 | "Words": no student, mentor or team; "administrator" only where a permission differs | Conforms: no permission differs, so no sentence says "administrator" |
 | "Deploys": no user interrupted; a page of the previous version keeps working | Conforms: today's document never written, served to pages and front servers of before; quiet retry against an older front server; a change to the built-in default reaches every Onshape group at its deploy |
 | "Retrying": one policy | Conforms: saves and reads use the page's request module |
@@ -544,6 +637,7 @@ run of Sat 2026-12-05.
 | The history and Put back | No adversary: a user's mistake | Yes, as recovery; nothing in it stops a user of the Onshape group |
 | 100 entries, 20 saves a minute, 256 kB | Any signed-in stranger (an Onshape group of one) filling the state bucket or writing to it by a script | Yes |
 | The front server deriving the history's lines and doing the merge | No adversary of the Onshape group; it keeps the lines and the merged configuration true without trusting page text | Yes, as correctness |
+| A file put back read only as the configuration's form, checked by the rules and the slice service's check | A file crafted by anyone and handed to a user (a file "from another Onshape group") | Yes: it reaches Orca only as a checked save can; its name and contents never reach the log |
 
 Nothing defends against a user of the same Onshape group or the owner, as the owner directs.
 
@@ -555,6 +649,7 @@ Nothing defends against a user of the same Onshape group or the owner, as the ow
 | R2 lists a prefix of about 200 files (101 heads, 100 documents, an unusable copy) in one answer | The bucket interface's listing tests in the same calibration run | Seen for listing; that count not tried | Retention could skip some entries; storage grows past its bound |
 | Onshape gives a user's name at sign-in and it identifies the person to the Onshape group | The sign-in as built (`/api/me`) | Seen in real Onshape for the owner's account only | The history shows a name other users do not recognise |
 | Onshape's right panel can be as narrow as 320 px | The plan's narrowest panel | Believed | The area's rows would wrap; nothing breaks |
+| Chrome lets a page save a file it made and read a file the user chose, inside Onshape's panel | The mockup's Download and file chooser, seen in a browser tab only | Believed for the panel | Download and Put back from a file would not work inside the panel; they work in a browser tab |
 | Railway's clock is right to a second or so | Railway's hosting | Believed | Entry times are off by the clock's error; the order of heads by `at` could swap two saves made within that error |
 
 ## Differences from the code as built
@@ -566,9 +661,15 @@ Nothing defends against a user of the same Onshape group or the owner, as the ow
   save id. The built-in default gains its second file with fixed ids, `dropped` and `changes`.
 - `records.FORMATS["configuration"]` 1 → 2; a new kind `configuration_history`.
 - The wizard: the gear in place of `#config-refresh`; the header's name always the Onshape
-  group's; the area, the Filaments, Uploaded files and History screens; reads at step moves, on
-  visibility and on opening a menu; ids in the stored plate; the waiting configuration and its
-  line; new sentences.
+  group's; the area with its band, list, forms and guard, a filament's section and History
+  with Download and Put back from a file; filaments sorted by name in the Filament menu;
+  reads at step moves, on visibility and on opening a menu; ids in the stored plate; the
+  waiting configuration and its line; `CONFIG_NOW_USES` reworded; new sentences.
+- **From the text before the mockup rounds** (what the builders of an earlier reading would
+  look for): the header with its muted line `CONFIG_SHARED_BY`, the sections' summaries,
+  Close configuration and Back to configuration; `colour`, `order` and `profile_order`; a
+  profile's `processes` and rule 9's old meaning; the line kinds `profile_process`,
+  `upload_units` and `moved`; the section Uploaded files. None is built.
 - Sentences reworded to say "Onshape group": the three of the relay's listed above (those the
   [several printers design](2026-12-15-several-printers-design.md) keeps), the front server's
   `front.group_not_allowed`, the printer connector's line in `config.py`, and the wizard's
@@ -580,12 +681,14 @@ Nothing defends against a user of the same Onshape group or the owner, as the ow
 - Contracts: `configuration.md` (the built-in default's file, the differences, rules 7 to 12,
   the merge, the annotated example; the passages "after the reload glyph" and "A fixed set,
   until the edit screens exist"), `wizard-front-server.md` (the reads, the save, the history
-  routes, the new codes, the amended format rule), their examples, `error-report.md` (the
-  codes' kinds and the reworded sentences).
+  routes and the file route, `from_file`, the new codes, the amended format rule), their
+  examples and the configuration file's, `error-report.md` (the codes' kinds and the reworded
+  sentences).
 - Documents rewritten: `front/README.md` "The fixed set, until the edit screens exist" and the
   accepted risk "no second copy" (now: no second copy of the bucket, a history of saves);
-  `wizard/README.md` "The current group" (the reload glyph, "Config: PenguinSlicer default")
-  and the invalidation passage ("whatever the configuration changes when it is read again");
+  `wizard/README.md` "The current group" (the reload glyph, "Config: PenguinSlicer default"),
+  "Adding a part outside Onshape" (the switch stays: no screen of the configuration area sets
+  the units) and the invalidation passage ("whatever the configuration changes when it is read again");
   `docs/architecture.md` "The configuration"; the plan's backlog entry "Edit screens for the
   configuration", removed when built.
 
