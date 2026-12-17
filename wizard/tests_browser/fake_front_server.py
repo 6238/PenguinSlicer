@@ -20,6 +20,17 @@ the twin of the Node fake's): without it the fake is a front server of phase 2, 
 of them 404 front.no_such_request, so that the phase 2 tests meet the page as a phase 2 front server
 shows it. With it, `set_printer`, `set_mine`, `set_delivery`, `feed_delivery`, `refuse` and
 `restart` drive the printer's answers as the Node fake's methods of those names do.
+
+Stage 1 of the plan before other Onshape groups (the contract's "To be built: the configuration
+format 2, its history and the catalog"), from contracts/examples/to-be-built/, as the Node fake
+answers it: `GET /api/configuration?shape=new` the merged configuration (with
+`configuration_unusable=True`, or the attribute set later, its unusable form),
+`GET /api/settings-table?format=2` the table in format 2, `POST /api/catalog/entries` and
+`GET /api/catalog/offered` the slice service's examples. With `before=True` (or
+`serve_as_before()` mid-test) the fake is a front server of before: `shape=new` and `format=2`
+ignored, the catalog's routes 404 front.no_such_request, and every answer's
+`X-PenguinSlicer-Version` BEFORE_VERSION unless `version` is given (the page's own HTML keeps the
+version it was made with).
 """
 import hashlib
 import html
@@ -42,6 +53,10 @@ CONTENT_SECURITY_POLICY = (
 TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8",
          ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json"}
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
+VERSION = "20261127T221405Z-0000000"
+# The version a front server of before answers with (`before`), sorting before VERSION; the Node
+# fake's BEFORE_VERSION.
+BEFORE_VERSION = "20261120T090000Z-0000000"
 # The front server's signed-out page, as plain as the contract describes it: the header's first
 # line, the one sentence and Sign in with Onshape. The fake's own, standing in for the real one.
 SIGNED_OUT_PAGE = (b'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>PenguinSlicer</title></head>'
@@ -178,6 +193,22 @@ def window_end_page(report=None):
                                   report=f'<script type="application/json" id="window-end-report">{held}</script>\n')
 
 
+def stage1_answer(method, path, configuration_unusable=False):
+    """The answers of stage 1 of the plan before other Onshape groups, from
+    contracts/examples/to-be-built/, or None for any other request."""
+    route = path.split("?")[0]
+    query = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+    if method == "GET" and route == "/api/configuration" and query.get("shape") == ["new"]:
+        return 200, example(f"to-be-built/wizard-front/configuration-{'unusable' if configuration_unusable else 'new'}.json")
+    if method == "GET" and route == "/api/settings-table" and query.get("format") == ["2"]:
+        return 200, example("to-be-built/settings-table-2.json")
+    if method == "POST" and route == "/api/catalog/entries":
+        return 200, example("to-be-built/slice-http/catalog-entries.json")
+    if method == "GET" and route == "/api/catalog/offered":
+        return 200, example("to-be-built/slice-http/catalog-offered.json")
+    return None
+
+
 def default_answer(method, path, body=b""):
     route = path.split("?")[0]
     if method == "GET" and route == "/api/me":
@@ -208,7 +239,14 @@ def default_answer(method, path, body=b""):
 
 
 class FakeFrontServer:
-    def __init__(self, dist, version="20261127T221405Z-0000000", printer=False, extra_origin=None, panel_lines_s=None):
+    def __init__(self, dist, version=None, printer=False, extra_origin=None, panel_lines_s=None,
+                 before=False, configuration_unusable=False):
+        # Stage 1 (the module's docstring): a front server of before, and the unusable form of
+        # the merged configuration; both attributes a test may set later.
+        self.before = before
+        self.configuration_unusable = configuration_unusable
+        self.newer_version = version or VERSION
+        version = version or (BEFORE_VERSION if before else VERSION)
         # Phase 4, inside Onshape's panel: `extra_origin` is the fake Onshape's page's origin (the
         # front server's PENGUIN_ONSHAPE_EXTRA_ORIGIN), allowed to frame the pages and written into
         # them; `panel_lines_s` the seconds between the page's batches of lines
@@ -416,6 +454,8 @@ class FakeFrontServer:
                     scripted.arrived.set()
                     scripted.released.wait()
                     scripted = scripted.answer
+                if scripted is None and not server.before:
+                    scripted = stage1_answer(method, self.path, server.configuration_unusable)
                 answer = scripted if scripted is not None else default_answer(method, self.path, body)
                 status, content, *rest = answer
                 if isinstance(content, bytes):
@@ -534,6 +574,13 @@ class FakeFrontServer:
     def script(self, method, path, *answers):
         with self.lock:
             self.scripts.setdefault((method, path), []).extend(answers)
+
+    def serve_as_before(self, on=True):
+        """From now on a front server of before (on) or the newer one (off), its answers' version
+        with it; the page's own HTML keeps the version it was made with."""
+        with self.lock:
+            self.before = on
+            self.version = BEFORE_VERSION if on else self.newer_version
 
     # ---- the printer (with printer=True)
 

@@ -733,7 +733,10 @@ test('a failure of the service has Slice again only when it is retryable, and no
 
 test('the wizard\'s set of the service\'s codes is the contract\'s, every one of them', () => {
   const contract = readFileSync(new URL('../../contracts/error-report.md', import.meta.url), 'utf8');
-  const section = contract.slice(contract.indexOf('## Every code and its kind'), contract.indexOf('## Actions'));
+  const whole = contract.slice(contract.indexOf('## Every code and its kind'), contract.indexOf('## Actions'));
+  // the kinds as built: a subsection headed "To be built" holds kinds no component builds yet
+  const toBeBuilt = whole.indexOf('\n### To be built');
+  const section = toBeBuilt < 0 ? whole : whole.slice(0, toBeBuilt);
   const service = new Set();
   for (const row of section.split('\n')) {
     const cells = row.split('|').map((c) => c.trim());
