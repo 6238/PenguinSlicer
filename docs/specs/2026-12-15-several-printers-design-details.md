@@ -79,7 +79,7 @@ components is fixed here and in the contracts.
   marked. For a printer type for download, the catalog's sizes and flows for it, its entry's
   nozzle preselected. A printer with `nozzle` `null` adds the line "<name> has not reported its
   nozzle yet." A fitted nozzle the catalog does not hold for the printer type is not a row. The
-  quiet line under Profile is [the profiles design's](2026-12-15-group-profiles-design-details.md#the-quality-table);
+  quiet line under Profile is [the profiles design's](2026-12-15-group-profiles-design-details.md#the-table-of-layers);
   under it, the sentence of a change the slice service's check refuses for this printer type
   and nozzle, with Next off (the check and its sentence: [the printer choice at the Send step](#the-printer-choice-at-the-send-step)).
 - **The summary** (`#wiz-summary`) on the Settings, Layout, Preview and Send steps: "5 parts,
@@ -141,7 +141,7 @@ components is fixed here and in the contracts.
   with Change settings, and nothing is sliced.
 - **Slice for** reads the configuration again (as entering the Preview step does), writes a new
   plate configuration with the other printer type and nozzle and the Orca print settings the
-  profile's quality gives there, the same parts, placements and overrides, and opens the
+  profile's Layers gives there, the same parts, placements and overrides, and opens the
   Preview step.
 - **A change the other printer type and nozzle do not allow.** Before offering Slice for, the
   page asks the slice service's check of a profile's changes (the one the profiles design's
@@ -150,9 +150,11 @@ components is fixed here and in the contracts.
   checked as typed, cannot tell printer types apart. Each refusal gives **Change settings**
   and one line, "<profile> sets <setting> to <value>. A <model> takes at most <limit>. Choose
   another nozzle or profile." (the setting's name from the table of settings, the limit from
-  the check's refusal), the same sentence the Settings step shows. Which limits the check
-  holds for each Orca's printer profile is settled while building (Orca's printer profiles
-  hold machine limits such as the A1's 12,000 mm/s² acceleration, seen in Orca 2.4.2's files;
+  the check's refusal), the same sentence the Settings step shows. This check for one printer
+  type and nozzle is the only place a printer's limit is checked before slicing; a save of the
+  configuration never checks one (the profiles design's details, "Where a printer's limits are
+  checked"). Which limits the check holds for each of Orca's printer profiles is settled while
+  building (Orca's printer profiles hold machine limits such as the A1's 12,000 mm/s² acceleration, seen in Orca 2.4.2's files;
   none holds a bed temperature, so the mockup's "Bed temperature 120 °C is more than Alex's
   X1C heats, at most 110 °C." has no source and is not used). A fast wizard test with a fake
   check's refusal; a slice service test of each limit the build settles.
@@ -292,10 +294,20 @@ configuration document and does not go through the configuration's save.
   connectors. A supported printer whose fitted nozzle the catalog does not hold keeps its
   model, state and count of nozzles here (the line is on its screen); the mockup's rows for
   such a printer come from an earlier text. Then "Add a printer to <connector>"; then "Add a
-  printer connector"; then "For download", its rows (the model, "Bambu Lab X1 Carbon") or
-  "None. Add a printer type to slice for a printer PenguinSlicer does not send to.", each row's
-  Remove opening "Remove Bambu Lab <model> from For download?" in the row; "Add a printer type
-  for download", off with the tooltip "For download holds at most 10 printer types." at 10.
+  printer connector"; then "For download", its rows (the model and the nozzle a new plate
+  starts with, "Bambu Lab X1 Carbon, 0.4 mm standard nozzle", as the mockup and the history
+  line read it; the Settings and Send steps' menus name the model alone) or "None. Add a
+  printer type to slice for a printer PenguinSlicer does not send to.", each row's Remove
+  opening "Remove Bambu Lab <model> from For download?" in the row; "Add a printer type for
+  download", off once For download holds every printer type the catalog offers, with the
+  tooltip "For download already holds every printer type PenguinSlicer offers." (*proposed*
+  `DOWNLOAD_ALL_ADDED`; a wizard test with the fake catalog's printer types all added). The
+  document's bound of 10 is never reached from the page: the catalog offers nine.
+- **A printer's line under its title** (as the mockup's `renderPrinter`): "Printer on
+  <connector>", then " (offline since <time>)" while its printer connector is offline (the
+  connector row's "Offline since <time>", lower case), then " · Bambu Lab <model>", " · <state
+  word>" for a supported printer, and " · Serial number ending <serial_end>" until the three
+  values show. A wizard test for the connector online and offline.
 - **A printer's form** (`printer-screen.js` *proposed*): the draft is `{name, nozzles,
   access_code: null, address: null}`; `dirty()` when the name differs, `nozzles` differs from
   the record's in content or order, or a non-blank access code or address is typed. Save
@@ -372,7 +384,7 @@ configuration document and does not go through the configuration's save.
   each line is true of what that user did. A rename is "Renamed the printer Shop H2S to Garage
   H2S." and is last write wins.
 - **The three values fetched for a printer's screen.** Each time the screen opens (not again
-  after its own Save), the page sends `GET /api/printer/printers/<id>/values` (*proposed*),
+  after its own Save), the page sends `GET /api/printer/printers/<id>/values`,
   marked as every printer request. The relay checks the printer record is `added` in the
   asker's Onshape group, writes the line `printer_values_asked` (`group`, `printer`,
   `connector`, `user_key`, `user_name`; then `outcome`, one of `shown`, `not_connected`,
@@ -384,7 +396,7 @@ configuration document and does not go through the configuration's save.
   rhythms): an idle connector's held sync is answered at once, so about a second; while it
   takes a delivery job, a sync each second; while one of its printers prints or holds a paused
   print, every 10 s (`SYNC_PRINTING_SECONDS`); with a relay that does not hold, every 5 s. The
-  connector answers on its next request, `POST /api/connector/printer-values` (*proposed*),
+  connector answers on its next request, `POST /api/connector/printer-values`,
   `{"ask", "printer", "values": {"serial", "address", "access_code"}}` read from its settings
   file, or `{"ask", "printer", "missing": true}` for a printer it does not hold. The relay
   hands the values to the waiting page request, held at most 15 s *proposed*

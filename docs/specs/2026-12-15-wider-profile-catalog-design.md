@@ -28,45 +28,46 @@ they are and names them so:
 - **Orca's printer profile** is Orca's description of one model with one nozzle size ("Bambu
   Lab H2S 0.6 nozzle"); it never appears on the page.
 - A **filament profile** is Orca's filament settings (temperatures, fan, flow limit) for one
-  filament on the Orca's printer profiles it is written for. A **catalog filament** is what
+  filament on those of Orca's printer profiles it is written for. A **catalog filament** is what
   Orca's filament page shows as one row: every filament profile of one name ("Bambu PETG HF").
   An Onshape group's **filament** is what the Filament menu lists ("Black PETG"); it names one
   catalog filament.
-- **Orca print settings** are Orca's named set of settings for printing with one Orca's
-  printer profile: layer height, speeds, walls. The page shows the whole name, "0.30mm
+- **Orca print settings** are Orca's named set of settings for printing with one of Orca's
+  printer profiles: layer height, speeds, walls. The page shows the whole name, "0.30mm
   Standard @BBL H2S 0.6 nozzle". A **setting** is one value (wall loops, layer height).
 - A **profile** is what the Settings step's Profile menu lists (Structural, Draft), the page's
-  one use of the word: PenguinSlicer's, not Orca's, a name, a purpose, a quality in words and
-  its changes, serving every printer type and nozzle
+  one use of the word: PenguinSlicer's, not Orca's, a name, a purpose, its Layers (Thin,
+  Medium or Thick) and its changes, serving every printer type and nozzle
   ([Onshape group profiles](2026-12-15-group-profiles-design.md#terms)).
 - The **table of settings** is the list of settings a user may change in advanced settings,
   with their bounds, which the page reads from the slice service.
 - A **catalog entry** is one profile of the profile catalog (Orca's printer profile with a
   flow, a filament profile or Orca print settings). The **offered list** is the file in the
   repository that names the catalog entries PenguinSlicer does not offer, each with its
-  reason. Every other is offered.
+  reason; every entry it does not name is offered. An entry it names is "listed there" and
+  "no longer offered"; nothing is ever "taken off" or "put into" it in another sense.
 - A catalog entry an Onshape group's configuration names is **no longer offered** when the
-  offered list has dropped it, or the built-in default has dropped it and the Onshape group
-  keeps it; it still slices either way. It is **lost** when the profile catalog no longer
+  offered list names it, or the built-in default has dropped it and the Onshape group keeps
+  it; it still slices either way. It is **lost** when the profile catalog no longer
   holds it.
 
 ## The problem
 
-- **One model, one flow.** The catalog holds the four H2S Orca's printer profiles, 137 filament
-  profiles and 16 Orca print settings, and its build forces every one to High Flow. The
+- **One model, one flow.** The catalog holds four of Orca's printer profiles, the H2S's, 137 filament
+  profiles and 16 sets of Orca print settings, and its build forces every one to High Flow. The
   owner's 0.4 mm standard nozzle, an A1 or an X1 Carbon cannot be sliced for, and since
   printer delivery refuses a send for a nozzle the parts were not sliced for, every send to a
   standard nozzle is refused.
 - **27 H2S filaments are missing** because they have no High Flow form. All are addnorth's.
-- **Orca 2.4.2 ships far more:** 48 Bambu Lab Orca's printer profiles (12 models, four nozzle
-  sizes each), 198 Orca print settings and 1,997 filament profiles.
+- **Orca 2.4.2 ships far more:** 48 of Orca's printer profiles for Bambu Lab (12 models, four
+  nozzle sizes each), 198 sets of Orca print settings and 1,997 filament profiles.
 - **Nothing notices a lost catalog entry.** The Onshape group meets it as a refused slice.
 
 ## What the work does
 
 The catalog holds Orca 2.4.2's Bambu Lab profiles for every single-nozzle model, all offered
 unless the offered list says otherwise. The parts are sliced for the chosen printer's printer
-type and the nozzle chosen at the Settings step; a profile's quality takes its Orca print
+type and the nozzle chosen at the Settings step; a profile's Layers takes its Orca print
 settings there by one table. An Onshape group adds a filament by searching. A lost catalog
 entry, and a filament that does not fit, are marked before a slice.
 
@@ -86,8 +87,8 @@ Counted from Orca's profile files on Tue 2026-12-15 and Wed 2026-12-16.
 - **233 catalog filaments**, from 12 brands. 109 fit the H2S (the same 109 on each of its
   nozzles, the 0.6 mm High Flow one included), 220 the P1S, 100 the P2S; 21 have a form of
   their own for every printer type and nozzle.
-- **150 Orca print settings** under 45 names; one Orca's printer profile has 3 to 10. The same
-  Orca print settings serve both flows (seen in Orca's files).
+- **150 sets of Orca print settings** under 45 names; each of Orca's printer profiles has 3
+  to 10. The same Orca print settings serve both flows (seen in Orca's files).
 - **Folding loses nothing:** "Bambu PETG HF on this printer type and nozzle" always means
   exactly one filament profile.
 - **High Flow speeds on 2.4.2.** Orca 2.4.2 slices all Orca print settings at the standard
@@ -120,10 +121,10 @@ the nozzle a new plate starts with, added in the Printers section. What the Sett
 step's menu lists with and without printers, and which target a new plate starts on, are
 [several printers](2026-12-15-several-printers-design.md#the-steps-from-settings-on)'.
 
-**The Orca print settings a profile slices with** are those its quality takes on the printer
-type and nozzle size, by the quality table made from this catalog at each build: Orca's own
-default for Standard, Orca's general-purpose sets at the next thicker and thinner layer
-heights for Draft and Fine, owned by
+**The Orca print settings a profile slices with** are those its Layers takes on the printer
+type and nozzle size, by the table of layers made from this catalog at each build: Orca's
+general-purpose sets for that printer type and nozzle size, Thin, Medium and Thick by layer
+height, owned by
 [Onshape group profiles](2026-12-15-group-profiles-design.md#which-orca-print-settings-a-profile-slices-with).
 Nobody picks Orca print settings anywhere.
 
@@ -146,9 +147,9 @@ adds from. A later Orca's new catalog entries are offered at once.
 
 - **At each build of the catalog,** a small part is sliced once on every printer type and
   nozzle with the real Orca, as a calibration run outside every suite. One whose slice fails or
-  names another nozzle goes into the offered list with what the slice showed.
-- **A catalog entry taken off the list** leaves "Add a filament", the Size and Flow menus of a
-  printer's nozzles, the choice of printer types for download and the quality table (which
+  names another nozzle is listed there, no longer offered, with what the slice showed.
+- **A catalog entry no longer offered** leaves "Add a filament", the Size and Flow menus of a
+  printer's nozzles, the choice of printer types for download and the table of layers (which
   takes the next Orca print settings by its rule). A configuration that names it keeps it: it
   still slices, marked "No longer offered".
 - **To stop a catalog entry from slicing,** the build leaves it out of the catalog: it becomes
@@ -184,7 +185,9 @@ model has both and the nozzle is not 0.2 mm), the nozzle a new plate starts with
 "Bambu Lab X1 Carbon is already under For download." Adding it is a save, "Added Bambu Lab X1
 Carbon, 0.4 mm standard nozzle under For download.", and adds no filament: an Onshape group's
 filaments follow its spools. Each row under "For download" has Remove, asking in its row
-"Remove Bambu Lab X1 Carbon from For download?"; Add a printer type for download is off at 10.
+"Remove Bambu Lab X1 Carbon from For download?". Each printer type is there at most once, so
+once every offered one is there, Add a printer type for download is off with "For download
+already holds every printer type PenguinSlicer offers."
 
 **Add a filament** is a section of the list, the one way a filament is added: a search of the
 catalog filaments under "Filaments from PenguinSlicer's catalog, for 6238 (Popcorn Penguins)",
@@ -209,7 +212,7 @@ unless asked otherwise.
 - **Add**, in the foot, is off while nothing is ticked, and at 20 filaments with the tooltip
   "The configuration holds at most 20 filaments." It adds every ticked row in one save, one
   entry of the History, and opens the first new filament's section. Each new filament takes
-  the catalog filament's name and one profile, "Standard", of quality Standard with no changes.
+  the catalog filament's name and one profile, "Standard", with Layers Medium and no changes.
   Once a box is ticked, leaving asks first, as a task does.
 
 ## Lost and no longer offered
@@ -248,7 +251,7 @@ says what the Send step shows.
 ## What the slice service checks, and what the page knows first
 
 - **The page knows before a slice** whether the filament fits the printer type and nozzle, and
-  which Orca print settings the quality takes, from the catalog entries it reads for its
+  which Orca print settings the profile's Layers takes, from the catalog entries it reads for its
   Onshape group, and submits nothing that does not fit.
 - **The slice service checks again** that Orca's printer profile is in the catalog and the
   filament profile and Orca print settings fit it, with today's refusal sentences. It does not
@@ -264,9 +267,9 @@ Calculated from Orca 2.4.2's profile files; nothing is built yet.
 
 | | Today | The wider catalog |
 |---|---|---|
-| Catalog in the repository | 158 files, 1.12 MB | 394 files and the quality table, under 7.9 MB (counted with the two-nozzle models, so a bound), the largest about 110 kB |
-| Stored table of settings | 375 kB, with the value of every setting in each Orca print settings | about 175 kB: the settings and Orca's default of each |
-| Main screen's download | the whole table, 375 kB, 34 kB compressed | about 150 kB, plus about 10 kB for each Orca print settings the quality table names for the Onshape group's printer types and nozzles (about 180 kB for one H2S with one nozzle) |
+| Catalog in the repository | 158 files, 1.12 MB | 394 files and the table of layers, under 7.9 MB (counted with the two-nozzle models, so a bound), the largest about 110 kB |
+| Stored table of settings | 375 kB, with the value of every setting in each set of Orca print settings | about 175 kB: the settings and Orca's default of each |
+| Main screen's download | the whole table, 375 kB, 34 kB compressed | about 150 kB, plus about 10 kB for each set of Orca print settings the table of layers names for the Onshape group's printer types and nozzles (about 180 kB for one H2S with one nozzle) |
 | "Add a filament"'s download | none | about 360 kB, 14 kB compressed, while the search is open |
 
 ## Restarts, deploys, older pages and printer connectors
@@ -292,7 +295,7 @@ connectors are untouched by this design.
 
 ## Security
 
-This design touches no security rule. The catalog, the quality table and the offered list
+This design touches no security rule. The catalog, the table of layers and the offered list
 hold Orca's public data. The page's new lines hold an Onshape group's id, profile names and a
 printer's id, model and nozzle, never a serial number or a part name.
 
@@ -305,7 +308,7 @@ printer's id, model and nozzle, never a serial number or a part name.
 - [Several printers](2026-12-15-several-printers-design.md): each printer's model in one fixed
   form, its fitted nozzle and its list of nozzles; the nozzle chosen; the Settings step's menus
   and the rule for the plate's target; the table of states with this design's rows.
-- [Onshape group profiles](2026-12-15-group-profiles-design.md): the quality table, made from
+- [Onshape group profiles](2026-12-15-group-profiles-design.md): the table of layers, made from
   this catalog; a profile's filament changes over its catalog filament.
 - [Other Bambu Lab models](2026-12-15-other-bambu-models-design.md): the line for a printer
   with two nozzles, which this catalog leaves out.
@@ -330,14 +333,14 @@ type and nozzle (57 on 2.4.2), with its record.
 
 ## Differences from the code as built
 
-- The catalog build takes four H2S Orca's printer profiles forced to High Flow, skips filaments
+- The catalog build takes the H2S's four printer profiles forced to High Flow, skips filaments
   with no High Flow form and writes a file per profile; it gains every single-nozzle model's
-  Orca's printer profiles, with each flow, the grouped files, the quality table, the one-off
+  printer profiles, with each flow, the grouped files, the table of layers, the one-off
   slice and the offered list. The own filament profile of G-Flex PETG is not offered from the
   first release, is counted nowhere, and leaves the catalog as the
   [Onshape group profiles design](2026-12-15-group-profiles-design.md#differences-from-the-code-as-built)
   says.
-- The table of settings stores the values of every Orca print settings and reaches the page
+- The table of settings stores the values of every set of Orca print settings and reaches the page
   whole; the slice service works them out, and the page reads its Onshape group's part.
 - A plate configuration gains the flow, the fit check the flow, and the sliced file's summary
   the model. Printer delivery stops comparing the flow for 0.2 mm.

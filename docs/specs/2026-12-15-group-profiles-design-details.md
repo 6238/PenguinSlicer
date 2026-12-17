@@ -13,7 +13,7 @@ every save, the rule when another user saved first) and
 [the wider profile catalog](2026-12-15-wider-profile-catalog-design.md) (a printer type and
 nozzle as `(printer, nozzle_flow)`, `printer` the name of Orca's printer profile, catalog
 filaments as `alias`, the table of settings' format 2, the catalog entries answer, the Orca
-print settings each Orca's printer profile has, lost entries). Field names
+print settings each of Orca's printer profiles has, lost entries). Field names
 below that belong to those designs are theirs; where their revision renames one, theirs wins
 and this file follows.
 
@@ -57,14 +57,15 @@ Lab profile files at `slice/tools/orca/squashfs-root/resources/profiles/BBL/fila
 | Design term | Contract and code name |
 |---|---|
 | profile | the entry of a profile in the editing design's format 2 (a filament's `profiles`, in the built-in default or in `added` and `changed` of the differences) |
-| quality | `quality` of the entry, `"draft"`, `"standard"` or `"fine"` |
-| the quality table | `quality-table.json` (*proposed*), beside the catalog: one row for each Orca's printer profile (a printer type and nozzle size), below |
+| Layers (Thin, Medium, Thick) | `layers` of the entry, `"thin"`, `"medium"` or `"thick"` |
+| the table of layers | `layers-table.json` (*proposed*), beside the catalog: one row for each of Orca's printer profiles (a printer type and nozzle size), below |
 | printer type | a model, the printer object's `model` ("Bambu Lab H2S") |
 | Orca's printer profile | Orca's machine profile, named in a plate configuration's `printer` as today |
 | Orca print settings | Orca's process profile, named in a plate configuration's `process` as today |
 | a profile's changes to settings | `overrides` of the entry; `overrides` in a plate configuration, as today |
 | a profile's changes to filament settings | `filament_overrides` of the entry; `filament_overrides` in a plate configuration |
 | settings that follow the nozzle | `follows_nozzle` (*proposed*), the table's list of names never held in `overrides`: `layer_height` and the `*line_width` settings at least; the exact list is settled while building |
+| a printer's limits | `printer_limits` (*proposed*), keys of Orca's printer profile paired with the settings they bound, checked only for one printer type and nozzle (the Settings step and the slice), never at a save |
 | catalog filament | the filament's `catalog_filament`, a catalog filament's `alias` |
 | the Filament tab's settings | the table's `filament_settings` |
 | nozzle flow | `nozzle_flow`, `"standard"` or `"high_flow"`, mapped from Orca's words by `print_config.NOZZLE_FLOWS` alone |
@@ -135,9 +136,9 @@ Lab profile files at `slice/tools/orca/squashfs-root/resources/profiles/BBL/fila
   the differences:
   - *new profile:* a new entry of a profile in the current filament (`added` of the
     filament's `profiles` for a built-in default filament, or the added filament's own
-    `profiles`), with a fresh `id`, `name`, `purpose`, `quality` (the starting profile's; the
-    dialog says "It takes ${profile}'s quality, ${quality}, and serves every printer and
-    nozzle."), `overrides` (the starting profile's with the plate's changes on top, but no
+    `profiles`), with a fresh `id`, `name`, `purpose`, `layers` (the starting profile's; the
+    dialog says "It takes ${profile}'s layers, ${Thin|Medium|Thick}, and serves every printer
+    and nozzle."), `overrides` (the starting profile's with the plate's changes on top, but no
     name of `follows_nozzle`), `filament_overrides` (the starting profile's with the plate's filament changes on
     top, every value as typed, one equal to Orca's included; a `per_variant` value written
     under the nozzle chosen's flow, the other flow's kept);
@@ -150,7 +151,7 @@ Lab profile files at `slice/tools/orca/squashfs-root/resources/profiles/BBL/fila
   - the dialog shows `SAVED_FOR_FLOW` (*proposed*), "Filament settings are saved for a High
     Flow nozzle." (or "a standard nozzle"), while the plate changes a `per_variant` setting,
     and `NOT_SAVED_FOLLOWS_NOZZLE` (*proposed*), "Layer height and line widths are not saved.
-    They follow the nozzle and the quality.", while the plate changes a name of
+    They follow the nozzle and the layers.", while the plate changes a name of
     `follows_nozzle`, which neither choice writes;
   - an Onshape group with no differences writes its first document as the editing design says.
 - **On `409 front.configuration_changed`:** the editing design's message and **Save again**.
@@ -158,11 +159,11 @@ Lab profile files at `slice/tools/orca/squashfs-root/resources/profiles/BBL/fila
   taken-name line; a replaced profile gone turns the choice into a new profile with the old
   name. Only the retry policy's repeat of a lost answer otherwise.
 - **A profile's screen** (`profile-screen.js` *proposed*, the mockup's `renderProfile`) is one
-  form of the editing design's: the draft `{name, purpose, quality, values, drop}`, where
+  form of the editing design's: the draft `{name, purpose, layers, values, drop}`, where
   `values` is the profile's `overrides` and `filament_overrides` as one map (a `per_variant`
   value as `{standard, high_flow}`); Save writes them by the editing design's save, one entry
   whose lines are each that changed (`profile` `renamed`, `profile_purpose`,
-  `profile_quality`, `profile_settings`). "What it changes" lists `values` in the table's
+  `profile_layers`, `profile_settings`). "What it changes" lists `values` in the table's
   labels and units, a per-flow value as "<label> 230 °C on a standard nozzle, 245 °C on a High
   Flow nozzle". It marks from the table and the entries answer alone: a lost catalog filament
   (`lost.filaments`), one off the offered list (`offered: false`), a saved setting not in
@@ -175,7 +176,7 @@ Lab profile files at `slice/tools/orca/squashfs-root/resources/profiles/BBL/fila
 - **A profile's advanced settings** (`C.sub.adv` in the mockup) are the same form, drawn with
   the wizard's advanced settings' components: the two tabs with their counts of `values` in
   each, the table's sections as groups, each row's control the wizard's. Orca's values shown
-  are those of the Orca print settings the profile's quality gives on the plate's printer type
+  are those of the Orca print settings the profile's Layers gives on the plate's printer type
   and nozzle (the target's model with the nozzle chosen, or the built-in default's), and the
   catalog filament's filament profile there, from the answers the wizard already reads; a row
   of `follows_nozzle` shows Orca's value read-only, with no control; a value of `values` is
@@ -188,64 +189,73 @@ Lab profile files at `slice/tools/orca/squashfs-root/resources/profiles/BBL/fila
   480 px and in the band's menu below it, as the editing design's frame allows for this one
   screen. The back button returns to the profile's screen with the draft kept.
 - **Add a profile** (the mockup's `renderAddProfile`): Name, What it is for, Start from (the
-  filament's profiles, its first chosen), the note "The new profile starts with the quality
+  filament's profiles, its first chosen), the note "The new profile starts with the layers
   and changes of <profile>. Change them on its screen."; Add profile writes a new entry with
-  the starting profile's `quality`, `overrides` and `filament_overrides`, checked by the slice
+  the starting profile's `layers`, `overrides` and `filament_overrides`, checked by the slice
   service as any new profile with changes, and opens it.
 - **Before submitting,** the page refuses to submit a plate whose profile holds a saved
   setting the table lacks or a value its entry refuses, with the design's sentence (*proposed*
   `PROFILE_SETTING_LOST`); the slice service's codes are the backstop.
 
-## The quality table
+## The table of layers
 
 - **Made at each catalog build** by the catalog's build script (*proposed*
   `slice/scripts/flatten_orca_profiles.py`, beside the files it already writes), from the same
-  Orca files, into `slice/src/penguin_slice/profiles/quality-table.json` (*proposed*), and
+  Orca files, into `slice/src/penguin_slice/profiles/layers-table.json` (*proposed*), and
   committed with the catalog: `{"orca_version", "rows": {"<Orca's printer profile>":
-  {"draft": "<Orca print settings>", "standard": "...", "fine": "...", "draft_as_standard":
-  true | false, "fine_as_standard": true | false}}}`, one row for each printer type and nozzle
-  size; the flow chooses nothing, Orca print settings serving both flows.
-- **The rule.** `standard` is Orca's printer profile's `default_print_profile`, whatever its
-  family (seen in the H2S's files: 0.4 nozzle "0.20mm Standard @BBL H2S", 0.6 nozzle "0.30mm
-  Standard @BBL H2S 0.6 nozzle"; the A1's 0.6 nozzle "0.30mm Strength @BBL A1 0.6 nozzle").
-  The candidates are the Orca print settings listing that Orca's printer profile in
-  `compatible_printers`, held in the catalog (not left out by the offered list), and
+  {"thin": "<Orca print settings>", "medium": "...", "thick": "...", "thin_as_medium":
+  true | false, "thick_as_medium": true | false}}}`, one row for each printer type and nozzle
+  size; the flow chooses nothing, Orca print settings serving both flows. The table is data,
+  made and checked while building.
+- **The candidates** are the Orca print settings listing that printer profile in
+  `compatible_printers`, held in the catalog (not named in the offered list), and
   general-purpose: every family but "Strength" and "High Quality" (the **family** is the words
-  between "mm " and " @"). `draft` is the candidate whose layer height (`layer_height`,
-  resolved through `inherits`) is the least above Standard's, `fine` the one whose layer height
-  is the greatest below it, whatever its family ("0.24mm Draft", "0.16mm Optimal", "0.24mm
-  Balanced Quality"); where two candidates share that height, the one of Standard's family
-  wins, then the first by name. Where there is none, the word takes `standard` and its
-  `…_as_standard` flag is true.
-- **The H2S, seen in Orca 2.4.2's files on Thu 2026-12-17:** 0.2 nozzle Draft "0.12mm Balanced
-  Quality @BBL H2S 0.2 nozzle", Standard "0.10mm Standard @BBL H2S 0.2 nozzle", Fine as
-  Standard (its only thinner set, "0.08mm High Quality", is not general-purpose); 0.4 nozzle
-  "0.24mm Standard @BBL H2S", "0.20mm Standard @BBL H2S", "0.16mm Standard @BBL H2S" (beating
-  "0.16mm High Quality", which is not a candidate anyway); 0.6 nozzle Draft as Standard, "0.30mm
-  Standard @BBL H2S 0.6 nozzle", Fine "0.24mm Balanced Quality @BBL H2S 0.6 nozzle"; 0.8
-  nozzle Draft as Standard, "0.40mm Standard @BBL H2S 0.8 nozzle", Fine "0.32mm Balanced Quality
-  @BBL H2S 0.8 nozzle". Every other printer type's rows are believed until the table is made
-  and checked while building (on the X1 Carbon's 0.4 mm nozzle the rule is expected to give
-  "0.24mm Draft @BBL X1C" and "0.16mm Optimal @BBL X1C", seen as files, not as a built row).
-  No table of every row is written here: the build makes it.
-- **Checked** by a fast test in the slice service (*proposed*
-  `test_quality_table.py`): every row's three names are Orca print settings the catalog holds
-  and that list that Orca's printer profile; Draft's layer height is above Standard's and
-  Fine's below, unless its flag holds; no value is of the families "Strength" or "High Quality"
-  but a `standard`; the table's `orca_version` is the catalog's; and a hand-written table of
-  the four H2S rows above equals the built one. The real-Orca suite slices the sample part once
-  with each row's three on one nozzle of each printer type.
+  between "mm " and " @"), whatever the family word ("0.24mm Draft", "0.16mm Optimal",
+  "0.24mm Balanced Quality"). A layer height is `layer_height`, resolved through `inherits`.
+  Where two candidates share a layer height, one stands for it: the one of the default's
+  family, then the first by name. **The default** is the printer profile's
+  `default_print_profile` (seen in the H2S's files: 0.2 nozzle "0.10mm Standard @BBL H2S 0.2
+  nozzle", 0.4 nozzle "0.20mm Standard @BBL H2S", 0.6 nozzle "0.30mm Standard @BBL H2S 0.6
+  nozzle", 0.8 nozzle "0.40mm Standard @BBL H2S 0.8 nozzle"); where it is not a candidate (the
+  A1's 0.6 nozzle names "0.30mm Strength @BBL A1 0.6 nozzle"), the default stands for the
+  candidate at its layer height, else the nearest to it, the thinner on a tie.
+- **The rule, by the count of candidates' layer heights.** Three: `thin`, `medium` and
+  `thick` in order of layer height. More than three: `medium` is the default, `thin` the
+  candidate next thinner and `thick` the next thicker. Fewer than three: `medium` is the
+  default, the other candidate (if any) is `thin` or `thick` by being thinner or thicker, and
+  a missing word takes `medium`'s set, the nearest, with its `…_as_medium` flag true.
+- **The H2S, seen in Orca 2.4.2's files on Thu 2026-12-17.** 0.2 nozzle, two candidates (its
+  "0.08mm High Quality" is not general-purpose): Thin as Medium, Medium "0.10mm Standard @BBL
+  H2S 0.2 nozzle", Thick "0.12mm Balanced Quality @BBL H2S 0.2 nozzle". 0.4 nozzle, three
+  (its four "High Quality" sets, 0.08 to 0.20 mm, are not candidates): "0.16mm Standard @BBL
+  H2S", "0.20mm Standard @BBL H2S", "0.24mm Standard @BBL H2S". 0.6 nozzle, three: "0.18mm
+  Balanced Quality @BBL H2S 0.6 nozzle", "0.24mm Balanced Quality @BBL H2S 0.6 nozzle", "0.30mm
+  Standard @BBL H2S 0.6 nozzle". 0.8 nozzle, three: "0.24mm Balanced Quality @BBL H2S 0.8
+  nozzle", "0.32mm Balanced Quality @BBL H2S 0.8 nozzle", "0.40mm Standard @BBL H2S 0.8
+  nozzle". On the 0.6 and 0.8 mm nozzles Medium is not Orca's default; this is what makes every
+  built-in default profile convert exactly (below). Every other printer type's rows are
+  believed until the table is made and checked while building (on the X1 Carbon's 0.4 mm
+  nozzle, more than three: "0.16mm Optimal @BBL X1C", "0.20mm Standard @BBL X1C", "0.24mm
+  Draft @BBL X1C", seen as files, not as a built row). No table of every row is written here:
+  the build makes it.
+- **Checked** by a fast test in the slice service (*proposed* `test_layers_table.py`): every
+  row's three names are Orca print settings the catalog holds and that list that printer
+  profile; Thin's layer height is below Medium's and Thick's above, unless its flag holds; no
+  value is of the families "Strength" or "High Quality"; the table's `orca_version` is the
+  catalog's; and a hand-written table of the four H2S rows above equals the built one. The
+  real-Orca suite slices the sample part once with each row's three on one nozzle of each
+  printer type.
 - **Read** by the page from the catalog entries answer, which gains the rows of the Onshape
   group's printer types and nozzle sizes (a few hundred bytes), and by the slice service's
   check. The page writes the chosen name into the plate configuration's `process`, as today;
-  the slice service checks only that it is an Orca print settings of the catalog fitting the
-  plate's Orca's printer profile, as built.
+  the slice service checks only that it is a set of Orca print settings of the catalog
+  fitting the plate's printer profile, as built.
 - **The quiet line** (`ORCA_LINE` *proposed*): "Print settings: Orca's ${Orca print settings},
-  with ${profile}'s changes."; where the quality's flag holds, it adds " Orca has nothing
-  coarser for a ${size} mm nozzle, so Draft prints as Standard here." (for Fine: "nothing
-  finer … so Fine prints as Standard here.").
-- **The slice job's line** gains `quality` and `process`, so the log shows which Orca print
-  settings each slice took. **`quality` is written by the front server** from the merged
+  with ${profile}'s changes."; where the word's flag holds, it adds " Orca has nothing
+  thinner for a ${size} mm nozzle, so Thin prints as Medium here." (for Thick: "nothing
+  thicker … so Thick prints as Medium here.").
+- **The slice job's line** gains `layers` and `process`, so the log shows which Orca print
+  settings each slice took. **`layers` is written by the front server** from the merged
   configuration's profile, found by the submit's `config_profile_id` (below), never from the
   page's text.
 
@@ -311,7 +321,7 @@ Lab profile files at `slice/tools/orca/squashfs-root/resources/profiles/BBL/fila
 
 The built-in default's filament `dgflex` (*proposed* id), name "G-Flex PETG",
 `catalog_filament` `Generic PETG`, with one profile `dgflexstd`, name "Standard", purpose as
-today, `quality` `"fine"` and `overrides` as PETG's Structural in the format 2 default (the
+today, `layers` `"medium"` and `overrides` as PETG's Structural in the format 2 default (the
 conversion of its `0.24mm Balanced Quality @BBL H2S 0.6 nozzle`, below), and `filament_overrides` holding
 **every one of the 29 values the own filament profile's file replaces**, nothing left out: a
 `per_variant` one as `{standard, high_flow}` from the file's two values (`nozzle_temperature`
@@ -349,26 +359,25 @@ other than `Polymaker`, or `filament_id` other than a built-in default's, is ref
 ### The built-in default's profiles, converted
 
 The editing design converts every format 1 profile by one rule
-([its details](2026-12-15-editing-a-groups-configuration-design-details.md)): the quality is
-the word whose Orca print settings, in the quality table's row for the profile's Orca's
-printer profile, are the ones it named; else the word nearest in layer height (Fine on the
-finer side, Draft on the coarser); `overrides` gains every key in which the named Orca print
+([its details](2026-12-15-editing-a-groups-configuration-design-details.md)): its Layers is
+the word whose Orca print settings, in the table of layers' row for the profile's printer
+profile, are the ones it named; else the word nearest in layer height (Thin on the thinner
+side, Thick on the thicker); `overrides` gains every key in which the named Orca print
 settings differ from the word's, at the value Orca reads (resolved through `inherits`), but
 the names of `follows_nozzle`, the profile's own overrides on top. The requirement is the
 outcome; the technique is the builder's. For today's built-in default, on the H2S 0.6 mm
-nozzle:
+nozzle, every profile converts exactly:
 
-| Profile | Named | Quality | Changes carried from the named Orca print settings |
+| Profile | Named | Layers | Changes carried from the named Orca print settings |
 |---|---|---|---|
-| PETG Structural, PETG Mount, PLA Standard, G-Flex PETG Standard | 0.24mm Balanced Quality @BBL H2S 0.6 nozzle | Fine | None: Fine's Orca print settings are those named |
-| PETG Draft | 0.30mm Standard @BBL H2S 0.6 nozzle | Standard | None |
-| PETG Pulley | 0.18mm Balanced Quality @BBL H2S 0.6 nozzle | Fine (nearest) | Every key differing from 0.24mm Balanced Quality but `layer_height` and line widths, so it prints at 0.24 mm, not 0.18 mm: the one stated exception |
+| PETG Structural, PETG Mount, PLA Standard, G-Flex PETG Standard | 0.24mm Balanced Quality @BBL H2S 0.6 nozzle | Medium | None: Medium's Orca print settings are those named |
+| PETG Draft | 0.30mm Standard @BBL H2S 0.6 nozzle | Thick | None |
+| PETG Pulley | 0.18mm Balanced Quality @BBL H2S 0.6 nozzle | Thin | None |
 
 **Tests.** The real-Orca suite slices the sample part with each built-in default profile, as
 format 1 named it and as converted, on the H2S 0.6 mm High Flow nozzle, and holds the G-code
-equal but for the lines naming the profiles, for every profile but Pulley; for Pulley it holds
-equal every value but the layer height and what follows from it, and records the difference.
-The G-Flex PETG equality test below still passes. A fast test in the front server converts
+equal but for the lines naming the profiles, for every profile without exception, Pulley
+included. The G-Flex PETG equality test below still passes. A fast test in the front server converts
 today's default file and asserts the table above.
 
 The own filament profile, its folder and `flatten_orca_profiles.py`'s own-profile rules stay
@@ -399,22 +408,24 @@ release, so the slice service and the front server need no deploy order.
   no filament profile for that printer type and nozzle. Example under `contracts/examples/to-be-built/`.
 - **`POST /profiles/check`.** Body `{"printers": [{"printer", "nozzle_flow"}], "profiles":
   [{"path": "filaments[0].profiles[2]", "alias": "...", "overrides": {...},
-  "filament_overrides": {...}}]}`. For a save the front server sends only the profiles the save
-  adds or changes, and every printer type and nozzle the Onshape group slices for; for the
-  Settings step, one profile (the plate's changes on top) and one printer type and nozzle. For
-  each printer type and nozzle the profile's alias fits: `filament_overrides` against
-  `filament_settings` (names, values, the per-flow form); `overrides` against `settings`, no
-  name of `follows_nozzle`; and each value against the limits of that Orca's printer profile
-  the check holds (`printer_limits`, *proposed*: a key of Orca's printer profile, such as
-  `machine_max_acceleration_extruding`, 12000 on the A1 0.4 nozzle, seen, paired with the
+  "filament_overrides": {...}}]}`. **For a save** the front server sends only the profiles the
+  save adds or changes, and `printers` empty: the check then holds what is wrong whatever the
+  printer, `filament_overrides` against `filament_settings` (names, the per-flow form, each
+  value within the entry's own bounds) and `overrides` against `settings` (the same, and no
+  name of `follows_nozzle`), and never a printer's limit. **For the Settings step**, one
+  profile (the plate's changes on top) and one printer type and nozzle: the same, and, where
+  the profile's alias fits that printer profile, each value against the limits of that printer
+  profile the check holds (`printer_limits`, *proposed*: a key of Orca's printer profile, such
+  as `machine_max_acceleration_extruding`, 12000 on the A1 0.4 nozzle, seen, paired with the
   settings it bounds; a limit enters the list only where the build finds Orca refuses or
   misprints past it; which ones is settled while building). An alias that does not fit is
   skipped there, not refused. Answers `200 {"problems": []}`, or `200 {"problems": [{"path",
-  "printer", "nozzle_flow", "setting", "value", "limit", "report"}]}`, at most 50 (*proposed*),
+  "printer", "nozzle_flow", "setting", "value", "limit", "report"}]}` (`printer` and
+  `nozzle_flow` `null` for a problem found with no printer), at most 50 (*proposed*),
   `setting`, `value` and `limit` for the page's sentence. Each report is a code below or
   `slice.profiles_not_offered`, `slice.bad_overrides`, `slice.unknown_printer`,
-  `slice.setting_past_printer_limit` (*proposed*). Body at most 512 kB (*proposed*). Reads no
-  part and starts nothing; the same functions the slice path runs.
+  `slice.setting_past_printer_limit` (*proposed*; only with a printer). Body at most 512 kB
+  (*proposed*). Reads no part and starts nothing; the same functions the slice path runs.
 
 ### The plate configuration (`contracts/plate-configuration.md`)
 
@@ -427,7 +438,7 @@ One optional field:
 The rule "Only the process profile's values are ever replaced" becomes "Only the process
 profile's and the filament profile's values are ever replaced; Orca's printer profile's never
 are." Checks step 3 also checks the field. `process` must be Orca print settings of the
-catalog that list the plate's Orca's printer profile, as built: no other name reaches Orca. The summary's `filament_profile` and `material`
+catalog that list the plate's printer profile, as built: no other name reaches Orca. The summary's `filament_profile` and `material`
 stay the catalog filament profile's, and its `filament_id` too unless a built-in default
 profile sets it (G-Flex PETG's `PMPE20`).
 
@@ -446,8 +457,8 @@ New error codes (sentences follow the error report's rules):
 | `slice.bad_filament_overrides` | user | `The filament setting ${name} cannot be changed here.` (not offered) or the value's sentence as for `slice.bad_overrides` | as `slice.bad_overrides` |
 | `slice.unknown_filament` | user | `PenguinSlicer does not have the filament ${alias} for this printer.` | `Choose a filament from the list.` |
 
-`detail` names the rule broken; neither is `retryable`. A catalog filament taken off the
-offered list is not refused: the slice service does not read the offered list. A lost catalog
+`detail` names the rule broken; neither is `retryable`. A catalog filament no longer offered
+(listed in the offered list) is not refused: the slice service does not read the offered list. A lost catalog
 filament is refused by the wider catalog's fit check (`slice.profiles_not_offered`), after the
 page has marked it.
 
@@ -466,10 +477,13 @@ page has marked it.
 - **Inside the editing design's `PUT /api/configuration`:** before writing, when the merged
   configuration adds or changes (by profile `id`, compared by value) a profile's `overrides`
   or `filament_overrides`, the front server asks `POST /profiles/check` with those profiles
-  and the Onshape group's printer types and nozzles (each printer's model with each nozzle of
-  its list, and the printer types for download with their nozzle). A problem answers `422 front.configuration_invalid` with the slice
-  service's report as the sentence and `where` `{"path", "printer"}`. The slice service
-  unreachable, or answering `404` (a slice service of before), answers `503
+  and no printer, so a save is never refused for a printer's or a nozzle's limit. A problem
+  answers `422 front.configuration_invalid` with the slice service's report as the sentence
+  and `where` `{"path"}`; the page prevents every such case it can cause, since it holds each
+  typed value to the same bounds, so on a save from a screen it is the editing design's
+  failure of the service, and on Put back from a file it is that design's sentence for a file
+  refused ([the editing design's details](2026-12-15-editing-a-groups-configuration-design-details.md)).
+  The slice service unreachable, or answering `404` (a slice service of before), answers `503
   front.slice_unreachable` and writes nothing. A rename, a removal and any other change are
   written without asking.
 - **`POST /api/profiles/check`** (*proposed*), for the Settings step: body `{"printer",
@@ -501,7 +515,7 @@ page has marked it.
   break a rule of the built-in default: <the rule>." after checking the result by the built-in
   default's own rules.
 - **The tests** (front server, fast suite), the command's function on a built-in default in a
-  temporary folder: a profile saved through `PUT` with every kind of field (a quality, print
+  temporary folder: a profile saved through `PUT` with every kind of field (a Layers word, print
   and filament changes, a per-flow value) copied **under an existing filament** and **as a new
   filament** (its name and catalog filament carried); in each
   case the written file passes the built-in default's rules and the slice service's fake check,
@@ -519,13 +533,17 @@ page has marked it.
   beside `settings_table.validate_overrides`, which takes the array to check against).
 - At save, a value equal to the catalog filament's is kept as typed; the check does not refuse
   it.
-- **The quality and the name.** The quality is one of three words. The Orca print settings a
-  slice names (`process`) must be a catalog entry listing the plate's Orca's printer profile,
-  which the slice service checks as built; the page chooses it from the quality table, and no
-  other name reaches Orca. The slice job's `quality` comes from the front server.
-- **Every profile of the built-in default meets the save's checks:** a fast test in the slice
-  service runs the check function over each built-in default profile for every catalog
-  Orca's printer profile and flow its catalog filament fits (beside today's check of the
+- **The Layers and the name.** A profile's Layers is one of three words. The Orca print
+  settings a slice names (`process`) must be a catalog entry listing the plate's printer
+  profile, which the slice service checks as built; the page chooses it from the table of
+  layers, and no other name reaches Orca. The slice job's `layers` comes from the front server.
+- **Where a printer's limits are checked.** Only for one printer type and nozzle: at the
+  Settings step (and the Send step's change of printer) and at the slice. Never at a save,
+  which holds only what is wrong whatever the printer (a value outside the table of settings'
+  own bounds, a name taken).
+- **Every profile of the built-in default meets the checks, a printer's limits included:** a
+  fast test in the slice service runs the check function over each built-in default profile
+  for every catalog printer profile and flow its catalog filament fits (beside today's check of the
   configurations' profiles). The real-Orca suite slices each built-in default profile once on
   the H2S 0.6 mm High Flow nozzle (the conversion's test above) and once each on the H2S 0.2
   mm and 0.8 mm nozzles, recording what Orca does (a slice refused shows the Preview step's
@@ -550,8 +568,14 @@ page has marked it.
 ## When things fail
 
 - The page refuses nothing the slice service would accept and accepts nothing it would
-  refuse, by `settings-at-bounds.json`. A check refusal at save shows in the dialog or the
-  section with its sentence.
+  refuse, by `settings-at-bounds.json`, so a save from a screen is never refused by the
+  check: the value is refused in its row as typed ("Nozzle temperature must be at most 350,
+  not 2400."). A `422 front.configuration_invalid` on a save from a screen is therefore the
+  editing design's failure of the service; on Put back from a file, that design's sentence
+  for a file refused. Neither ever names a printer's limit. Front server test (*proposed*
+  `test_save_never_checks_printer_limits`): a save adding a profile whose value passes the
+  table's bounds and exceeds the A1's limit, in an Onshape group with an H2S and an A1, is
+  written, and the fake slice service was asked with `printers` empty.
 - Full: the page refuses before `PUT` a serialized document over 262,144 bytes; the front
   server's rules remain the backstop.
 
@@ -609,9 +633,10 @@ Each behaviour once, at the lowest level that shows it.
     (a `per_variant` value repeated for each variant), `name` and `filament_settings_id`
     untouched; the summary's `filament_profile`, `material` and `filament_id` the catalog
     filament profile's;
-  - `POST /profiles/check` for two printer types and nozzles, a name of `follows_nozzle`
-    refused in a profile's changes, a value past a held printer limit answered with
-    `setting`, `value` and `limit`, and `GET /filament-values` answers and
+  - `POST /profiles/check` with no printer (a value out of the table's bounds refused, a
+    value past a held printer limit accepted) and for one printer type and nozzle, a name of
+    `follows_nozzle` refused in a profile's changes, a value past a held printer limit
+    answered with `setting`, `value` and `limit`, and `GET /filament-values` answers and
     refusals, held to their examples; `settings-at-bounds.json` over `filament_settings`.
 - **Slice service, real-Orca suite:** one slice of the sample part with
   `filament_overrides` `{"nozzle_temperature": "240", "fan_max_speed": "50"}` over Generic
@@ -621,11 +646,11 @@ Each behaviour once, at the lowest level that shows it.
   `filament_max_volumetric_speed` at their least accepted value records what Orca does. Shows
   what no fake can: Orca takes the built file.
 - **Front server, fast suite:** the save asks the fake slice service's check only for the
-  triggering changes, with the Onshape group's printer types and nozzles; `POST
+  triggering changes, with no printer (`test_save_never_checks_printer_limits` above); `POST
   /api/profiles/check` taking the profile by id and the plate's changes on top; the slice
-  job's `quality` written from the merged configuration whatever the page sent; a profile
+  job's `layers` written from the merged configuration whatever the page sent; a profile
   `overrides` naming `layer_height` refused; writes nothing on a problem
-  (`422`, path and printer kept), on an unreachable slice service or a `404` (`503`); a rename
+  (`422`, path kept), on an unreachable slice service or a `404` (`503`); a rename
   and a removal never ask, nor a filament added with its empty profile; `GET
   /api/filament-values` passes through; `filament_overrides` breaking its form (a plain string
   for a `per_variant` setting among them) produces `configuration_invalid` with the path; the
@@ -636,11 +661,11 @@ Each behaviour once, at the lowest level that shows it.
   per-flow line shown and not shown (one variant); both nil labels; the temperature note for
   a changed value only, at and past each bound, and the ceiling's refusal; the save documents
   for new and replace, on a built-in default filament and on an added one, with and without
-  filament changes, every typed value kept, the new profile's quality, and the Replace test
+  filament changes, every typed value kept, the new profile's Layers, and the Replace test
   above; each Save again case; Save as profile leaving out a changed layer height with its
-  line; the quiet line from the quality table in each form (three qualities, Draft as
-  Standard, Fine as Standard), and the `process` written
-  into the plate configuration; a profile's screen (dirty and valid, the quality menu, What it
+  line; the quiet line from the table of layers in each form (each of the three words, Thin
+  as Medium, Thick as Medium), and the `process` written
+  into the plate configuration; a profile's screen (dirty and valid, the Layers menu, What it
   changes in both per-flow forms, marks for lost and not offered, Drop this setting and Keep
   it, the example line with and without a printer, remove with the only profile off); its
   advanced settings (changes kept on the way back, the profile's foot then dirty, Reset, both
@@ -688,7 +713,7 @@ Each behaviour once, at the lowest level that shows it.
 |---|---|---|
 | Only `filament_settings`, no text setting, values by kind, at slice | Any signed-in person, who can make an Onshape group of their own, against the slice container | Real: G-code templates go through Orca's macro processing on the server |
 | The slice service names its own files and keeps the catalog's profile name | The same, against a path or a line made of typed text | Real |
-| The check inside the save, and on the Settings step | None; it tells the user at save, for every printer type and nozzle, and before slicing | Correctness |
+| The check inside the save (the table's bounds, no printer), and on the Settings step (a printer's limits) | None; it keeps a value no Orca accepts out of the configuration, and tells the user before slicing what this printer and nozzle do not allow | Correctness |
 | The check again at slice | None; documents saved before an Orca upgrade | Correctness |
 | Material and filament id not offered | None; keeps the Send step's material check true | Correctness |
 | Temperature ceilings and note | None; a typing slip by a user of the Onshape group | A guard against a mistake, not a defence |
@@ -739,14 +764,15 @@ No mechanism defends against a user of the same Onshape group.
 - The plan: the backlog entry "Profiles made and edited from advanced settings, and advanced
   settings turned off for some users" keeps only its second half once built; "Cooling for
   stronger PETG layers" keeps its experiment and loses the feature it described.
-- No quality and no quality table exist; a profile names one set of Orca print settings, and
+- No Layers and no table of layers exist; a profile names one set of Orca print settings, and
   `flatten_orca_profiles.py` writes no table. No check runs for a printer type and nozzle at
   the Settings step, and nothing holds a printer's limits.
 - **From the text before the mockup rounds** (none built): a profile's `processes` for each
   printer type, the menu "Automatic: …" and its rule, the Profiles section saving one change
   at a time, per-flow fields only for the Onshape group's flows, "Set the standard nozzle's in
   Profiles.", the copy command's refusal for chosen Orca print settings, `/profiles/check`'s
-  `processes`, and Draft and Fine taken from Standard's family only.
+  `processes`, a choice named "quality" (`draft`, `standard`, `fine`), now `layers`, and a
+  save checked against every printer type's limits.
 
 ## Adversarial review (folded in)
 

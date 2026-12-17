@@ -20,7 +20,7 @@ for download** has no printer behind it. **Supported** is defined in
 [other Bambu Lab models](2026-12-15-other-bambu-models-design.md#terms). The **printer choice**
 lists the supported printers and the printer types for download; the **plate's target** is the
 one the parts are laid out and sliced for, the **nozzle chosen** the nozzle they are sliced
-for; a profile's **quality** (Draft, Standard, Fine) is the profiles design's. **Not
+for; a profile's **Layers** (Thin, Medium, Thick) is the profiles design's. **Not
 connected**: its printer connector is offline or cannot reach it. A **last ending** is how its
 last print ended; a **print stop**, a user stopping a print from the page. The **configuration
 area**, its **sections**, **items** and **tasks**, and the **configuration's history** are
@@ -71,7 +71,7 @@ line of their own for the printer, which the summary above them names.
    sizes and flows, its entry's nozzle preselected.
 4. **Profile**, then one quiet line naming the Orca print settings taken ("Print settings:
    Orca's 0.24mm Balanced Quality @BBL H2S 0.6 nozzle, with Structural's changes."), by
-   [the quality's rule](2026-12-15-group-profiles-design.md#which-orca-print-settings-a-profile-slices-with);
+   [the table of layers](2026-12-15-group-profiles-design.md#which-orca-print-settings-a-profile-slices-with);
    then Advanced settings, as built. A change of the profile PenguinSlicer does not allow on
    this printer type and nozzle is named, Next off ([profiles](2026-12-15-group-profiles-design.md#the-settings-step)).
 
@@ -207,17 +207,20 @@ High Flow nozzle · Printer connector: Shop · Serial number ending 7Q2X".
 
 **Printers** lists each printer connector ("Shop", "Printer connector · Online") with its
 printers under it ("Shop H2S", "Bambu Lab H2S · Free · 3 nozzles"; one not supported with its
-line instead) and "Add a printer to Shop"; then **Add a printer connector**; then under "For
-download" its entries, each with Remove, or "None. Add a printer type to slice for a printer
-PenguinSlicer does not send to."; then **Add a printer type for download**. With no printer
+line in place of them) and "Add a printer to Shop"; then **Add a printer connector**; then
+"For download", each entry "Bambu Lab X1 Carbon, 0.4 mm standard nozzle" with Remove, or
+"None. Add a printer type to slice for a printer PenguinSlicer does not send to."; then **Add a
+printer type for download**, off once all are there ("For download already holds every
+printer type PenguinSlicer offers."). With no printer
 connector: "No printer connector is paired yet." / "A printer connector is the program that
 links PenguinSlicer to the printers on its network. Pair one, then add its printers."
 
 #### A printer's screen
 
 One form, by [the area's rules](2026-12-15-editing-a-groups-configuration-design.md#the-configuration-area),
-under "Printer on Shop · Bambu Lab H2S · Free · Serial number ending 7Q2X" (and the line of a
-believed model or a printer not supported):
+under "Printer on Shop · Bambu Lab H2S · Free · Serial number ending 7Q2X" ("Printer on Alex's
+house (offline since 9:12 am) · …" while its printer connector is offline), and the line of a
+believed model or a printer not supported:
 
 - **Name**, refused when taken: "Another printer of this Onshape group is named Garage H2S."
 - **Serial number, IP address and Access code, whole,** fetched as the screen opens
@@ -290,21 +293,19 @@ access at once and clears that pairing's printers when it next reaches PenguinSl
 a mere refusal, since its settings file is the only copy of the access codes.
 
 **Moving a printer connector to another computer** has no screen: the guide page says to stop
-it, copy its settings file over, start it there and pair it again, keeping its printers.
+it, copy its settings file over, start it there and pair again, keeping its printers.
 
 ## When things fail
 
 - **A printer connector goes offline:** its printers show Not connected; a print going keeps
   printing. **A printer it cannot reach** shows [the nine cases](../../wizard/README.md#a-printer-that-cannot-be-connected-to).
-- **Two users at once:** of two saves of one printer's form, each nozzle added or removed holds
-  and each history line names what that user did; of two renames the later wins, both in the
-  history. One printer added twice is added once, the second user reading "The printer
-  connector Shop already has this printer, as Garage H2S."
+- **Two users at once:** each nozzle added or removed holds, each history line naming what that
+  user did; of two renames the later wins. One printer added twice is added once, the second
+  user reading "The printer connector Shop already has this printer, as Garage H2S."
 
 **Adding and removing hold through restarts and a network that comes and goes:** one press
-adds one printer, never half done; a removal is recorded once and completed by whichever relay
-reads it, and nothing is written or started after it; a printer connector forgets a printer
-only on an explicit word. The details' orderings are tested with fakes that drop or repeat.
+adds one printer, never half done; a removal is recorded once and completed by whichever
+relay reads it; a printer connector forgets a printer only on an explicit word.
 
 ## What is kept where, and who can see it
 
@@ -317,8 +318,8 @@ only on an explicit word. The details' orderings are tested with fakes that drop
 | Sentry | The printer's id, the last four characters of its serial number, the names the Onshape group gave, the printer's fault text. Never a whole serial number, an IP address, an access code, or the fetch's answer |
 | The page | The last four characters of each serial number in the Printers section and the printer details. The three whole values on that printer's screen only, while it is open, in the tab's memory: never in storage, a report or a line. Typed values until the printer is added |
 
-The log bucket is the one place on the server where a whole serial number or IP address rests,
-by the owner's decision, for calibration runs.
+The log bucket is the one place on the server where a whole serial number or IP address rests
+(the owner's decision, for calibration runs).
 
 ## Security
 
@@ -371,8 +372,8 @@ Restart the shop's printer connector after the deploy. No choice is left here.
 
 [Editing](2026-12-15-editing-a-groups-configuration-design.md): the area's rules, history.
 [The catalog](2026-12-15-wider-profile-catalog-design.md): each printer type's nozzles, plate
-sizes and lines. [Profiles](2026-12-15-group-profiles-design.md): the quality's rule, the
-check of a profile's changes. [Other models](2026-12-15-other-bambu-models-design.md):
+sizes and lines. [Profiles](2026-12-15-group-profiles-design.md): the table of layers, the
+check of a profile's changes for a printer type and nozzle. [Other models](2026-12-15-other-bambu-models-design.md):
 supported, its rows' words, its printer connector changes. [Sentry](2026-12-15-sentry-design.md),
 built and not changed here: nothing of the never list, nor exception messages, from the routes
 that add or change a printer or fetch its three values; a fetch's line carries who and when.
@@ -393,7 +394,7 @@ that add or change a printer or fetch its three values; a fetch's line carries w
   printer's own screen, which shows the three whole values (the owner, Wed 2026-12-16).
 - **From the text before the mockup rounds:** the Layout step's menu of printers, a printer
   selecting what it is sliced for from its reported nozzle, Nozzle not known greyed, the Printers
-  links, a Printers screen of buttons that act at once, a changed setting checked by the table
-  of settings' bounds alone, and several entries of one printer type for download are gone.
-- Known future work gains the retirement of the route kept for pages of before; the guide page
-  on the printer connector gains a section on moving it to another computer.
+  links, a Printers screen of buttons that act at once, the Settings step checking a change by
+  the table's bounds alone, and several entries of one printer type for download are gone.
+- Known future work gains the retirement of the route kept for pages of before; the guide
+  page on the printer connector gains a section on moving it.

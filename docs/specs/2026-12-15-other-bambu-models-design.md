@@ -133,8 +133,8 @@ sections for each family.
 The design for several printers holds one table of a printer's states and places each row.
 These are this design's rows, the same rows as there; it places none of them. A printer that
 is not supported is absent from the Settings and Send steps, the printer-status icon's
-counts and the printer details; its line shows when it is added, under its row in the
-Printers section and on its own screen.
+counts and the printer details; its line shows when it is added, in its row in the Printers
+section in place of its model, state and count of nozzles, and on its own screen.
 
 | Model row | In the printer choice | The line, when added and on the printer's screen |
 |---|---|---|
