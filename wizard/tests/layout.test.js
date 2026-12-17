@@ -172,7 +172,7 @@ test('a part\'s instances join the plate when the Layout step is shown, lying th
   assert.deepEqual(m.notes, []);
   assert.deepEqual(m.problems, []);
   assert.deepEqual(m.selection, { text: '3 instances on the plate.' });
-  assert.equal(m.figures, 'Bambu Lab H2S 0.6 nozzle: plate 340 × 320 mm, up to 340 mm tall, 5 mm apart');
+  assert.equal(m.figures, '340 × 320 mm, up to 340 mm tall, 5 mm apart');
   assert.equal(page.store.get().layoutProblem, null);
   // the pile about the plate's middle
   const xs = m.instances.map((i) => i.x), ys = m.instances.map((i) => i.y);
@@ -1612,6 +1612,37 @@ test('an instance Auto-orient lays down that is then too long for the plate is t
 
 // ---- supports and the spacing
 
+// ---- another printer type or nozzle (unit 2W3; several printers' details, "Which printer a plate
+// starts on (the wizard)")
+
+const SMALL = { name: 'Bambu Lab X1 Carbon 0.4 nozzle', printable_area: [[0, 0], [256, 0], [256, 256], [0, 256]], printable_height: 250 };
+
+test('another printer type keeps every instance where it was measured from the plate\'s centre, stored so, and the figures follow', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  const before = page.layout.model().instances.map(({ x, y }) => [x, y]);
+  page.store.set({ printer: SMALL });
+  await settleAll(page);
+  const after = page.layout.model().instances.map(({ x, y }) => [x, y]);
+  assert.deepEqual(after, before.map(([x, y]) => [x - 42, y - 32]));
+  assert.deepEqual(page.storage.plate().instances.map(({ x, y }) => [x, y]), after);
+  assert.equal(page.layout.model().figures, '256 × 256 mm, up to 250 mm tall, 5 mm apart');
+});
+
+test('the plate\'s target gone before a slice is said under the view, naming who removed it, until the target is chosen again', async () => {
+  const page = await openPage();
+  await enterLayout(page);
+  page.store.set({ plate: { target: { printer: 'p1', name: 'Shop H2S' }, targetGone: { name: 'Garage H2S', by: 'Sam Rivera' } } });
+  await settleAll(page);
+  assert.deepEqual(page.layout.model().notes.map((n) => [n.kind, n.what]),
+    [['info', 'Sam Rivera removed Garage H2S. The parts are now laid out for Shop H2S.']]);
+  page.store.set({ plate: { targetGone: null } });
+  await settleAll(page);
+  assert.deepEqual(page.layout.model().notes, []);
+});
+
 test('turning supports on after arranging moves nothing: the instances now too close get the usual message', async () => {
   const page = await openPage();
   await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
@@ -1627,7 +1658,7 @@ test('turning supports on after arranging moves nothing: the instances now too c
   await settleAll(page);
   assert.deepEqual(page.layout.model().instances.map(({ x, y }) => [x, y]), where);
   assert.deepEqual(problemWhats(page), ['Spacer #1 and Spacer #2 are 7 mm apart; instances need 12 mm between them with supports on.']);
-  assert.equal(page.layout.model().figures, 'Bambu Lab H2S 0.6 nozzle: plate 340 × 320 mm, up to 340 mm tall, 12 mm apart');
+  assert.equal(page.layout.model().figures, '340 × 320 mm, up to 340 mm tall, 12 mm apart');
 });
 
 // ---- the selection

@@ -138,6 +138,9 @@ export function resolveConfiguration(answer, entries, target) {
     printer: target.printer,
     nozzle_flow: target.nozzle_flow,
     upload_units: configuration.upload_units,
+    // the printer types for download, for the plate's target (unit 2W3, plate-target.js)
+    download_printers: Array.isArray(configuration.download_printers)
+      ? configuration.download_printers.filter(isObject).map((d) => ({ printer: d.printer, nozzle_flow: d.nozzle_flow })) : [],
     filaments: sortedByName(configuration.filaments).map((f) => ({
       id: f.id,
       name: f.name,

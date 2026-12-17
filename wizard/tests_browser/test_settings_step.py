@@ -29,9 +29,20 @@ def settings_page(front_server, wizard):
             front_server.script("GET", "/api/settings-table", (200, table), (200, table), (200, table))
         w = wizard(width)
         w.set({"step": "settings"})
-        w.until("return document.querySelector('#p-filament').options.length > 0;")
+        w.until("return document.querySelectorAll('#p-filament ~ .pick-list .pick-item').length > 0;")
         return w
     return open_at
+
+
+def filament_rows(page):
+    """The Filament menu's rows, the wizard's own menu of rows (unit 2W3)."""
+    return page.locator("#p-filament ~ .pick-list .pick-item .pick-top .pick-label").all_inner_texts()
+
+
+def pick_filament(page, name):
+    """A filament picked on the Filament menu: the menu opened, then its row."""
+    page.click("#p-filament")
+    page.locator("#p-filament ~ .pick-list .pick-item", has_text=name).first.click()
 
 
 def changes(w):
@@ -56,11 +67,12 @@ def test_the_filament_menu_lists_the_filaments_by_name_with_no_colour_and_the_pr
     # the configuration's new form holds no colour, so no swatch is drawn
     w = settings_page()
     page = w.page
-    assert page.locator("#p-filament option").all_inner_texts() == ["Black PETG", "Orange PETG", "PETG-CF"]
+    assert filament_rows(page) == ["Black PETG", "Orange PETG", "PETG-CF"]
     assert page.locator(".filament-swatch").is_hidden()
     assert page.locator("#p-profile option").all_inner_texts() == ["Structural", "Draft"]
     assert page.locator("#p-profile option").first.get_attribute("title") == "For strong brackets and plates"
-    page.select_option("#p-filament", "Orange PETG")
+    pick_filament(page, "Orange PETG")
+    assert page.locator("#p-filament .pick-label").inner_text() == "Orange PETG"
     assert page.locator(".filament-swatch").is_hidden()
     assert w.problems == []
 
@@ -73,7 +85,7 @@ def test_picking_a_filament_picks_its_first_profile_and_clears_the_changes_and_t
     assert page.locator("#p-profile-clears").text_content() == "⚠Changing the filament or the profile clears your change."
     page.select_option("#ov-brim", "no_brim")
     assert page.locator("#p-profile-clears").inner_text().endswith("clears your 2 changes.")
-    page.select_option("#p-filament", "PETG-CF")
+    pick_filament(page, "PETG-CF")
     assert page.locator("#p-profile").input_value() == "Stiff bracket"
     assert changes(w) == []
     assert not page.locator("#p-profile-clears").is_visible()
@@ -102,12 +114,16 @@ def test_the_quick_changes_show_the_profiles_values_and_write_into_the_shared_ch
 
 def test_a_profile_value_off_a_menus_list_is_its_top_entry_and_chosen(settings_page):
     w = settings_page()
-    w.page.select_option("#p-filament", "PETG-CF")      # Stiff bracket: 35 % infill
+    pick_filament(w.page, "PETG-CF")      # Stiff bracket: 35 % infill
     assert w.page.locator("#ov-infill option").all_inner_texts() == ["35 %", "10 %", "15 %", "20 %", "30 %", "40 %", "50 %", "90 %", "100 %"]
     assert w.page.locator("#ov-infill").input_value() == "35%"
 
 
 MENUS = ["#p-filament", "#p-profile", "#ov-infill", "#ov-walls", "#ov-supports", "#ov-brim"]
+# The menus that are the browser's own <select>, with the panel's chevron drawn on them: every menu
+# but Filament, the wizard's own menu of rows from several printers (unit 2W3), whose chevron is
+# an element of its own (test_settings_printer.py).
+SELECTS = [m for m in MENUS if m != "#p-filament"]
 
 
 @pytest.mark.parametrize("px", [320, 479, 480, 520, 680, 900])
@@ -130,7 +146,7 @@ def test_every_menu_has_room_between_its_chevron_and_its_right_edge(settings_pag
     w = settings_page(320)
     look = lambda sel: w.page.locator(sel).evaluate(
         "e => { const s = getComputedStyle(e); return [s.appearance, s.backgroundPositionX, s.backgroundImage.startsWith('url(\"data:image/svg+xml'), parseFloat(s.paddingRight)]; }")
-    for menu in MENUS:
+    for menu in SELECTS:
         assert look(menu) == ["none", "calc(100% - 12px)", True, 34], menu
     open_advanced(w)
     assert look("#adv-sparse_infill_pattern") == ["none", "calc(100% - 8px)", True, 24]
@@ -142,7 +158,7 @@ def test_in_forced_colours_every_menu_shows_the_browsers_own_chevron(settings_pa
     w = settings_page(320)
     w.page.emulate_media(forced_colors="active")
     look = lambda sel: w.page.locator(sel).evaluate("e => { const s = getComputedStyle(e); return [s.appearance, s.backgroundImage]; }")
-    for menu in MENUS:
+    for menu in SELECTS:
         assert look(menu) == ["auto", "none"], menu
     open_advanced(w)
     assert look("#adv-sparse_infill_pattern") == ["auto", "none"]
@@ -537,7 +553,7 @@ def test_hostile_words_of_the_table_and_configuration_are_shown_as_text(settings
     config["filaments"][0]["colour"] = "red; background-image: url(x)"
     w = settings_page(config=config, table=table)
     open_advanced(w)
-    assert w.page.locator("#adv-body img, #adv-body b, #p-filament i").count() == 0
+    assert w.page.locator("#adv-body img, #adv-body b, .pick i").count() == 0
     assert w.page.locator("label[for=adv-layer_height]").inner_text() == "<img src=x onerror=alert(1)>"
     w.page.click("#adv-done")
     assert w.page.locator(".filament-swatch").is_hidden()
