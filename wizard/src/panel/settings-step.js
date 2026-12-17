@@ -122,11 +122,6 @@ export function createSettingsStep({ root, settings, store, window: win = global
   const heldLine = el('p', 'caution');
   heldLine.id = 'p-settings-held';
   $('.setup-grid').after(orcaLine, heldLine);
-  // the mockup's `.grey-line`, `.field-after`, `.orca-line` and `.plain-line`, set on the elements
-  // until the wizard's style sheet holds them (an ask of unit 2W3's build record)
-  for (const line of [printerLine, nozzleLine]) Object.assign(line.style, { margin: '4px 0 0', fontSize: '12px', color: 'var(--muted)' });
-  Object.assign(orcaLine.style, { margin: '-4px 0 14px', fontSize: '12px', color: 'var(--muted)', overflowWrap: 'anywhere' });
-  Object.assign(printerPlain.style, { padding: '8px 0 2px', fontWeight: '600' });
   function choose(patch) { if (patch) store.set({ plate: patch }); }
   const watch = createSettingsWatch({ store, api, report, changes: () => Object.fromEntries(settings.changes().map((c) => [c.name, c.value])) });
 
