@@ -1,25 +1,37 @@
 // The fake front server's answers of stage 1 of the plan before other Onshape groups: the merged
-// configuration (`shape=new`), the table of settings in format 2 and the catalog's two
-// pass-throughs, each the example of contracts/examples/to-be-built/, whole; and the same fake as
-// a front server of before, which knows none of them.
+// configuration (`shape=new`) of an Onshape group with no differences, the table of settings in
+// format 2 and the catalog's two pass-throughs, made from the contract's examples as the fake's
+// head says; and the same fake as a front server of before, which knows none of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { BEFORE_VERSION, FakeFrontServer, VERSION, example } from './fakes/front_server.js';
+import {
+  DEFAULT_TARGET, configurationNewProblem, entriesProblem, settingsTableProblem,
+} from '../src/configuration.js';
+import {
+  BEFORE_VERSION, FakeFrontServer, VERSION, builtInDefaultAnswer, catalogEntriesFor, example, settingsTable2,
+} from './fakes/front_server.js';
 
 const MARKED = { 'X-PenguinSlicer-Wizard': '1' };
+const ME = example('wizard-front/me.json');
 
-async function ask(server, method, path, headers = method === 'GET' ? {} : MARKED) {
-  const answer = await server.transport.send({ method, path, headers, body: method === 'GET' ? undefined : '{}' });
+async function ask(server, method, path, headers = method === 'GET' ? {} : MARKED, body = '{}') {
+  const answer = await server.transport.send({ method, path, headers, body: method === 'GET' ? undefined : body });
   return { status: answer.status, version: answer.header('X-PenguinSlicer-Version'), cache: answer.header('Cache-Control'), body: await answer.json() };
 }
 
 const TODAYS_CONFIGURATION = () => ({ configuration: example('configuration-default.json'), source: 'default', name: 'PenguinSlicer default', revision: null });
 
-test('the merged configuration is answered to shape=new, today\'s answer to every other read', async () => {
+test('shape=new answers the built-in default with no differences, named as the Onshape group the request names; today\'s answer to every other read', async () => {
   const server = new FakeFrontServer();
-  assert.deepEqual(await ask(server, 'GET', '/api/configuration?shape=new'),
-    { status: 200, version: VERSION, cache: 'no-store', body: example('to-be-built/wizard-front/configuration-new.json') });
+  const answer = await ask(server, 'GET', '/api/configuration?shape=new', { 'X-PenguinSlicer-Group': ME.groups[1].id });
+  assert.deepEqual([answer.status, answer.version, answer.cache], [200, VERSION, 'no-store']);
+  assert.deepEqual(answer.body, builtInDefaultAnswer(ME.groups[1].name));
+  assert.equal(configurationNewProblem(answer.body), null);
+  assert.deepEqual(answer.body.configuration.filaments.map((f) => f.name), ['G-Flex PETG', 'PETG', 'PLA'], 'sorted by name');
+  assert.deepEqual([answer.body.revision, answer.body.differences, answer.body.unusable], [null, null, null]);
+  assert.equal(answer.body.default_version, example('to-be-built/configuration-default-2.json').default_version);
+  assert.equal((await ask(server, 'GET', '/api/configuration?shape=new')).body.name, ME.groups[0].name, 'no group named: the first');
   assert.deepEqual((await ask(server, 'GET', '/api/configuration')).body, TODAYS_CONFIGURATION());
   assert.deepEqual((await ask(server, 'GET', '/api/configuration?shape=old')).body, TODAYS_CONFIGURATION());
 });
@@ -29,26 +41,43 @@ test('the unusable form is answered to shape=new when the test asks for it, and 
   assert.deepEqual((await ask(unusable, 'GET', '/api/configuration?shape=new')).body, example('to-be-built/wizard-front/configuration-unusable.json'));
   assert.deepEqual((await ask(unusable, 'GET', '/api/configuration')).body, TODAYS_CONFIGURATION());
   const server = new FakeFrontServer();
-  assert.deepEqual((await ask(server, 'GET', '/api/configuration?shape=new')).body, example('to-be-built/wizard-front/configuration-new.json'));
+  assert.deepEqual((await ask(server, 'GET', '/api/configuration?shape=new')).body, builtInDefaultAnswer());
   server.configurationUnusable = true;
   assert.deepEqual((await ask(server, 'GET', '/api/configuration?shape=new')).body, example('to-be-built/wizard-front/configuration-unusable.json'));
 });
 
-test('the table of settings in format 2 is answered to format=2, format 1 to every other read', async () => {
+test('the table of settings in format 2 holds today\'s settings and the example\'s filament settings and catalog; format 1 to every other read', async () => {
   const server = new FakeFrontServer();
-  assert.deepEqual(await ask(server, 'GET', '/api/settings-table?format=2'),
-    { status: 200, version: VERSION, cache: 'no-store', body: example('to-be-built/settings-table-2.json') });
+  const answer = await ask(server, 'GET', '/api/settings-table?format=2');
+  assert.deepEqual([answer.status, answer.version, answer.body], [200, VERSION, settingsTable2()]);
+  assert.equal(answer.body.format, 2);
+  assert.deepEqual(answer.body.settings, example('settings-table.json').settings);
+  assert.deepEqual(answer.body.catalog, example('to-be-built/settings-table-2.json').catalog);
+  assert.equal(settingsTableProblem(answer.body), null);
   assert.deepEqual((await ask(server, 'GET', '/api/settings-table')).body, example('settings-table.json'));
   assert.deepEqual((await ask(server, 'GET', '/api/settings-table?format=1')).body, example('settings-table.json'));
 });
 
-test('the catalog\'s entries and offered filaments are the slice service\'s examples, passed through', async () => {
+test('the catalog entries are worked out from the request: each known alias\'s filament profile with its fits, the rows asked, their process values, the rest lost', async () => {
   const server = new FakeFrontServer();
-  assert.deepEqual(await ask(server, 'POST', '/api/catalog/entries'),
-    { status: 200, version: VERSION, cache: 'no-store', body: example('to-be-built/slice-http/catalog-entries.json') });
+  const request = { printers: [DEFAULT_TARGET, { printer: 'Bambu Lab X9 0.4 nozzle', nozzle_flow: 'standard' }], filaments: ['Generic PETG', 'Generic PLA', 'Northwind PETG Matte'] };
+  const answer = await ask(server, 'POST', '/api/catalog/entries', MARKED, JSON.stringify(request));
+  assert.deepEqual([answer.status, answer.version], [200, VERSION]);
+  assert.deepEqual(answer.body, catalogEntriesFor(request));
+  assert.equal(entriesProblem(answer.body), null);
+  assert.deepEqual(answer.body.filaments.map((f) => [f.alias, f.profiles[0].name]), [['Generic PETG', 'Generic PETG @BBL H2S'], ['Generic PLA', 'Generic PLA @BBL H2S']]);
+  assert.ok(answer.body.filaments[0].profiles[0].fits.some((fit) => fit.printer === DEFAULT_TARGET.printer && fit.nozzle_flow === 'high_flow'));
+  assert.deepEqual(answer.body.layers, { [DEFAULT_TARGET.printer]: example('to-be-built/slice-http/catalog-entries.json').layers[DEFAULT_TARGET.printer] });
+  assert.deepEqual(answer.body.process_values['0.24mm Balanced Quality @BBL H2S 0.6 nozzle'],
+    example('settings-table.json').process_values['0.24mm Balanced Quality @BBL H2S 0.6 nozzle'], 'today\'s whole values');
+  assert.deepEqual(answer.body.lost, { printers: ['Bambu Lab X9 0.4 nozzle'], filaments: ['Northwind PETG Matte'] });
+  assert.equal((await ask(server, 'POST', '/api/catalog/entries', {})).body.code, 'front.not_from_wizard', 'a POST carries the mark');
+});
+
+test('the offered catalog filaments are the slice service\'s example, passed through', async () => {
+  const server = new FakeFrontServer();
   assert.deepEqual(await ask(server, 'GET', '/api/catalog/offered'),
     { status: 200, version: VERSION, cache: 'no-store', body: example('to-be-built/slice-http/catalog-offered.json') });
-  assert.equal((await ask(server, 'POST', '/api/catalog/entries', {})).body.code, 'front.not_from_wizard', 'a POST carries the mark');
 });
 
 test('a front server of before ignores shape=new and format=2, knows no catalog route, and answers with an older version', async () => {
@@ -75,7 +104,7 @@ test('a deploy\'s overlap: the same fake answers as the newer server, then as on
   assert.deepEqual([older.version, older.body], [BEFORE_VERSION, TODAYS_CONFIGURATION()]);
   server.serveAsBefore(false);
   const newer = await ask(server, 'GET', '/api/configuration?shape=new');
-  assert.deepEqual([newer.version, newer.body], [VERSION, example('to-be-built/wizard-front/configuration-new.json')]);
+  assert.deepEqual([newer.version, newer.body], [VERSION, builtInDefaultAnswer()]);
 });
 
 test('a script still comes before the new answers', async () => {

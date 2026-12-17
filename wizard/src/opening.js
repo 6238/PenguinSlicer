@@ -1,25 +1,59 @@
-// The page opening, and the reload glyph (wizard/README-details.md, "The current group", "The
-// configuration and the table of settings", "What the browser keeps"):
-//   1. GET /api/settings-table and GET /api/me, at once: the table acts for no group, and the
-//      Layout step's plate, the plate summary and the change details are drawn from it;
+// The page opening, and every later read of the configuration (wizard/README-details.md, "The
+// current group", "The configuration and the table of settings", "What the browser keeps"; from
+// stage 1 of the plan before other Onshape groups, the configuration's new form):
+//   1. GET /api/settings-table?format=2 and GET /api/me, at once: the table acts for no group, and
+//      the Layout step's plate, the plate summary and the change details are drawn from it;
 //   2. the tab's plate from the browser's storage, for the user /api/me names (the storage module
 //      stores `owner` from the start and clears every plate for a different user) and its current
 //      group: the tab's own plate's group while the user has it, otherwise the stored current
 //      group, otherwise the first of the user's groups;
-//   3. GET /api/configuration, with X-PenguinSlicer-Group naming that group; the header names its
-//      `name`, and the plate's filament and profile are kept by name, or replaced by the first
-//      and said in a notification when they are gone.
-// The reload glyph reads the configuration again in the same way, and the table of settings
-// again only when the configuration names a printer the table lacks. Every failure on the way
-// is an error report shown as a notification: the report of the component that wrote it, or the
-// wizard's own wizard.bad_answer for an answer the page cannot use. A quiet failure is retried by
-// the module that makes every request, and is no failure here.
+//   3. GET /api/configuration?shape=new, with X-PenguinSlicer-Group naming that group: the built-in
+//      default merged with the Onshape group's differences; the header names its `name`, which is
+//      always the Onshape group's;
+//   4. POST /api/catalog/entries for the printer type and nozzle the page slices for (the built-in
+//      default's, configuration.js DEFAULT_TARGET) and every catalog filament the configuration
+//      names: each profile's filament profile and Orca print settings, and the profile values.
+//      The configuration the store holds is the merged one worked out from them
+//      (configuration.js, resolveConfiguration), and the plate's filament and profile are kept
+//      by their ids, then by name, or replaced by the first and said in a notification when gone.
+// The configuration is read again at every move between steps, when the page becomes visible
+// again, when the Filament or Profile menu opens (at most once every `menuGapMs`, 1 s) and from the
+// reload glyph, every read coalesced with one in flight. A read whose revision and built-in
+// default's version equal the held ones changes nothing; another reads the catalog entries again.
+// The table of settings is read again only when it lacks the printer type and nozzle.
+//
+// Older answers, during a deploy's overlap (contracts/wizard-front-server.md, "Older answers"): an
+// answer in the format 1 form from a front server older than the page, or from one older than a
+// front server the page has heard, is retried quietly; an answer in the new form from a front
+// server older than one the page has heard is ignored, so a filament a newer release adds never
+// comes and goes. While the page holds no configuration, an ignored answer is retried quietly too.
+//
+// Every failure on the way is an error report shown as a notification: the report of the
+// component that wrote it, or the wizard's own wizard.bad_answer for an answer the page cannot
+// use. A quiet failure is retried by the module that makes every request, and is no failure here.
 //
 // From then on the stored plate follows the store: a change of step, filament or profile is
-// written at once.
-import { catalogPrinter, configurationProblem, meProblem, settleChoice, settingsTableProblem } from './configuration.js';
+// written at once, the filament and profile with the configuration's ids beside their names.
+import {
+  DEFAULT_TARGET, catalogPrinter, configurationNewProblem, entriesProblem, entriesRequest, isFormat1Answer,
+  meProblem, resolveConfiguration, settleChoice, settingsTableProblem, tableView,
+} from './configuration.js';
 import { chooseByUser } from './home.js';
+import { isNewer } from './reloading.js';
+import { retryWaitS } from './retry.js';
+import { realClock } from './seams/clock.js';
 import { CONFIG_FILAMENT_GONE, CONFIG_NOW_USES, CONFIG_PROFILE_GONE, badAnswer } from './sentences.js';
+
+// The least time between two reads of the configuration made because a menu opened.
+export const MENU_READ_GAP_MS = 1000;
+// The Settings step's Filament and Profile menus, whose opening reads the configuration.
+const MENUS = new Set(['p-filament', 'p-profile']);
+const CONFIGURATION_PATH = '/api/configuration?shape=new';
+const TABLE_PATH = '/api/settings-table?format=2';
+const ENTRIES_PATH = '/api/catalog/entries';
+const VERSION_HEADER = 'X-PenguinSlicer-Version';
+// A version of the version's form older than any, so that isNewer tells a version of that form.
+const OLDEST = '19700101T000000Z-0';
 
 // An answer, or the wizard's own report when its body is not of the shape the page needs.
 function usable(answer, path, problem) {
@@ -27,6 +61,15 @@ function usable(answer, path, problem) {
   const fault = problem(answer.body);
   if (fault === null) return answer;
   return { ok: false, status: answer.status, report: { ...badAnswer(path, answer.status, JSON.stringify(answer.body)), detail: `${path}: ${fault}` } };
+}
+
+// The front server's version of an answer, or null.
+const versionOf = (answer) => (typeof answer.header === 'function' ? answer.header(VERSION_HEADER) : null);
+
+// The page's own version, from its <meta>, as the page's entry point reads it.
+function pageVersion() {
+  const meta = globalThis.document?.querySelector?.('meta[name="penguinslicer-version"]');
+  return meta ? meta.content : '';
 }
 
 // endOpening(opening, {report, mark}): how the page's entry point ends the opening. An opening
@@ -48,33 +91,90 @@ export async function endOpening(opening, { report, mark }) {
   }
 }
 
-// openWizard({api, store, panel, storage, choose, groupChoice}) resolves to {opened, selfReload}:
-// opened false when /api/me could not be used (its report is shown, and nothing is asked or stored
-// for a group); selfReload true when this load is the page's own reload for a new version, which
-// says nothing. `choose` is the page's home's way of choosing the current group (home.js);
-// `groupChoice` the current group's module (groups.js), whose notice of a group the user left is
-// shown on opening.
-export async function openWizard({ api, store, panel, storage, choose = chooseByUser, groupChoice = null }) {
+// openWizard({api, store, panel, storage, choose, groupChoice, clock, random, version, doc,
+// menuGapMs}) resolves to {opened, selfReload}: opened false when /api/me could not be used (its
+// report is shown, and nothing is asked or stored for a group); selfReload true when this load is
+// the page's own reload for a new version, which says nothing. `choose` is the page's home's way of
+// choosing the current group (home.js); `groupChoice` the current group's module (groups.js), whose
+// notice of a group the user left is shown on opening. `clock` and `random` time the quiet retries
+// of an older answer; `version` is the page's own version (from its <meta> unless given); `doc` the
+// document whose visibility and menus start a read (none in a test that gives none).
+export async function openWizard({
+  api, store, panel, storage, choose = chooseByUser, groupChoice = null,
+  clock = realClock, random = Math.random, version = pageVersion(), doc = globalThis.document ?? null, menuGapMs = MENU_READ_GAP_MS,
+}) {
   const tell = (report, key) => panel.notify({ kind: 'error', what: report.message, todo: report.remedy, key });
+  const target = DEFAULT_TARGET;
+
+  // What the page holds of the reads: the table and the catalog entries as answered, and of the
+  // configuration taken, its Onshape group, revision and built-in default's version.
+  let table = null;
+  let entries = null;
+  let held = null;
+  // The newest front server's version heard on any answer.
+  let newest = null;
+  const hear = (v) => { if (typeof v === 'string' && isNewer(v, newest ?? OLDEST)) newest = v; };
+  if (typeof api.onVersion === 'function') api.onVersion(hear);
+
+  // The store's table and printer, from the table and the catalog entries held.
+  const tablePatch = () => ({ settingsTable: tableView(table, entries), printer: catalogPrinter(table, target.printer, target.nozzle_flow) });
 
   async function readTable() {
-    const answer = usable(await api.get('/api/settings-table'), '/api/settings-table', settingsTableProblem);
+    const answer = usable(await api.get(TABLE_PATH), TABLE_PATH, settingsTableProblem);
     if (!answer.ok) { tell(answer.report, 'settings-table'); return false; }
-    const state = store.get();
-    store.set({ settingsTable: answer.body, printer: state.configuration ? catalogPrinter(answer.body, state.configuration.printer) : null });
+    table = answer.body;
+    store.set(tablePatch());
     return true;
   }
 
+  // Whether an answer comes from a front server older than `than` (a version), by the answer's
+  // own header; never when either is not of the version's form.
+  const olderThan = (answer, than) => {
+    const v = versionOf(answer);
+    return typeof v === 'string' && typeof than === 'string' && isNewer(than, v);
+  };
+
+  // The quiet retries of an older answer, with the one retry policy's waits.
+  let retryTimer = null;
+  let retries = 0;
+  function retryQuietly() {
+    if (retryTimer !== null) return;
+    retryTimer = clock.after(retryWaitS(retries, random) * 1000, () => { retryTimer = null; reloadConfiguration(); });
+    retries += 1;
+  }
+
+  // One read of the configuration, then of the catalog entries when the configuration changed.
+  // Resolves true when the page holds a configuration read now or before.
   async function readConfiguration() {
-    const answer = usable(await api.get('/api/configuration'), '/api/configuration', configurationProblem);
+    const raw = await api.get(CONFIGURATION_PATH);
+    if (!raw.ok) { tell(raw.report, 'configuration'); return false; }
+    hear(versionOf(raw));
+    if (isFormat1Answer(raw.body) && (olderThan(raw, version) || olderThan(raw, newest))) {
+      retryQuietly();
+      return held !== null;
+    }
+    if (olderThan(raw, newest)) {
+      if (held === null) retryQuietly();
+      return held !== null;
+    }
+    const answer = usable(raw, CONFIGURATION_PATH, configurationNewProblem);
     if (!answer.ok) { tell(answer.report, 'configuration'); return false; }
-    const { configuration, source, name } = answer.body;
-    const { plate } = store.get();
-    const choice = settleChoice(configuration, { filament: plate.filament, profile: plate.profile });
+    retries = 0;
+    const body = answer.body;
+    const { group, plate } = store.get();
+    if (held && held.group === group && held.revision === body.revision && held.defaultVersion === body.default_version) {
+      if (store.get().configName !== body.name) store.set({ configName: body.name });
+      return true;
+    }
+    const found = usable(await api.post(ENTRIES_PATH, { json: entriesRequest(body.configuration, target) }), ENTRIES_PATH, entriesProblem);
+    if (!found.ok) { tell(found.report, 'catalog-entries'); return false; }
+    entries = found.body;
+    held = { group, revision: body.revision, defaultVersion: body.default_version };
+    const configuration = resolveConfiguration(body, entries, target);
+    const choice = settleChoice(configuration, { filament: plate.filament, profile: plate.profile, filamentId: plate.filamentId, profileId: plate.profileId });
     store.set({
-      configuration, configSource: source, configName: name,
-      printer: catalogPrinter(store.get().settingsTable, configuration.printer),
-      plate: { filament: choice.filament, filamentFull: choice.filament, profile: choice.profile },
+      configuration, configName: body.name, ...tablePatch(),
+      plate: { filament: choice.filament, filamentFull: choice.filament, profile: choice.profile, filamentId: choice.filamentId, profileId: choice.profileId },
     });
     if (choice.gone) {
       const what = choice.gone.filament !== undefined && choice.gone.profile === undefined
@@ -86,21 +186,27 @@ export async function openWizard({ api, store, panel, storage, choose = chooseBy
   }
 
   let reading = null;
+  let lastReadAt = null;
   function reloadConfiguration() {
     if (reading) return reading;
+    lastReadAt = clock.now();
     reading = (async () => {
       if (!(await readConfiguration())) return;
-      const { settingsTable, configuration } = store.get();
-      if (settingsTable && !catalogPrinter(settingsTable, configuration.printer)) await readTable();
+      if (table && !catalogPrinter(table, target.printer, target.nozzle_flow)) await readTable();
     })().finally(() => { reading = null; });
     return reading;
   }
+  // A menu opening reads the configuration at most once every menuGapMs.
+  function menuOpened() {
+    if (lastReadAt !== null && clock.now() - lastReadAt < menuGapMs) return;
+    reloadConfiguration();
+  }
 
-  const table = readTable();
+  const tableRead = readTable();
   const me = usable(await api.get('/api/me'), '/api/me', meProblem);
   if (!me.ok) {
     tell(me.report, 'me');
-    await table;
+    await tableRead;
     return { opened: false };
   }
   const { user, groups } = me.body;
@@ -112,26 +218,39 @@ export async function openWizard({ api, store, panel, storage, choose = chooseBy
     plate: {
       parts: plate.parts.length, instances: plate.instances.length,
       filament: plate.settings.filament, filamentFull: plate.settings.filament, profile: plate.settings.profile,
+      filamentId: plate.settings.config_filament_id ?? null, profileId: plate.settings.config_profile_id ?? null,
     },
   });
 
-  // The stored plate follows the store from here on.
+  // The stored plate follows the store from here on; a move between steps reads the configuration.
   store.subscribe((state, before) => {
     const patch = {};
     if (state.step !== before.step) patch.step = state.step;
-    if (state.plate.filament !== before.plate.filament || state.plate.profile !== before.plate.profile) {
-      patch.settings = { ...storage.plate().settings, filament: state.plate.filament, profile: state.plate.profile };
+    const now = state.plate;
+    const was = before.plate;
+    if (now.filament !== was.filament || now.profile !== was.profile || now.filamentId !== was.filamentId || now.profileId !== was.profileId) {
+      patch.settings = {
+        ...storage.plate().settings, filament: now.filament, profile: now.profile,
+        config_filament_id: now.filamentId ?? null, config_profile_id: now.profileId ?? null,
+      };
     }
     if (Object.keys(patch).length) storage.update(patch);
+    if (state.step !== before.step) reloadConfiguration();
   });
   panel.onReloadConfiguration(reloadConfiguration);
+  if (doc && typeof doc.addEventListener === 'function') {
+    doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') reloadConfiguration(); });
+    const onMenu = (event) => { if (event && event.target && MENUS.has(event.target.id)) menuOpened(); };
+    doc.addEventListener('pointerdown', onMenu, true);
+    doc.addEventListener('focusin', onMenu, true);
+  }
 
   // A group the user no longer belongs to (groups.js): after the page opened again in the first
   // group, or found on opening that the group it was working in is gone, it says so.
   const notice = groupChoice ? (groupChoice.takeNotice() ?? await groupChoice.lostOnOpening(lost, group)) : null;
   if (notice) panel.notify({ kind: 'warn', what: notice.what, todo: notice.todo, key: 'group' });
 
-  await readConfiguration();
-  await table;
+  await reloadConfiguration();
+  await tableRead;
   return { opened: true, selfReload };
 }

@@ -22,11 +22,12 @@ shows it. With it, `set_printer`, `set_mine`, `set_delivery`, `feed_delivery`, `
 `restart` drive the printer's answers as the Node fake's methods of those names do.
 
 Stage 1 of the plan before other Onshape groups (the contract's "To be built: the configuration
-format 2, its history and the catalog"), from contracts/examples/to-be-built/, as the Node fake
-answers it: `GET /api/configuration?shape=new` the merged configuration (with
-`configuration_unusable=True`, or the attribute set later, its unusable form),
-`GET /api/settings-table?format=2` the table in format 2, `POST /api/catalog/entries` and
-`GET /api/catalog/offered` the slice service's examples. With `before=True` (or
+format 2, its history and the catalog"), from contracts/examples/ and contracts/examples/to-be-built/,
+as the Node fake answers it: `GET /api/configuration?shape=new` the built-in default merged with no
+differences, named as the Onshape group the request names (with `configuration_unusable=True`, or
+the attribute set later, the unusable example), `GET /api/settings-table?format=2` today's settings
+in format 2, `POST /api/catalog/entries` worked out from the request over today's catalog, and
+`GET /api/catalog/offered` the slice service's example. With `before=True` (or
 `serve_as_before()` mid-test) the fake is a front server of before: `shape=new` and `format=2`
 ignored, the catalog's routes 404 front.no_such_request, and every answer's
 `X-PenguinSlicer-Version` BEFORE_VERSION unless `version` is given (the page's own HTML keeps the
@@ -193,17 +194,108 @@ def window_end_page(report=None):
                                   report=f'<script type="application/json" id="window-end-report">{held}</script>\n')
 
 
-def stage1_answer(method, path, configuration_unusable=False):
-    """The answers of stage 1 of the plan before other Onshape groups, from
-    contracts/examples/to-be-built/, or None for any other request."""
+def _folded_key(item):
+    # by name after case folding as the page folds it (upper then lower case), then by the name itself
+    return (item["name"].upper().lower(), item["name"])
+
+
+def built_in_default_answer(name=None):
+    """The shape=new answer for an Onshape group with no differences, named `name` (the first of
+    me.json's groups when none): the built-in default merged with nothing, its filaments sorted by
+    name, no revision. The Node fake's builtInDefaultAnswer."""
+    d = example("to-be-built/configuration-default-2.json")
+    name = name if name is not None else example("wizard-front/me.json")["groups"][0]["name"]
+    return {"configuration": {"format": 2, "upload_units": d["upload_units"], "download_printers": [],
+                              "filaments": sorted(d["filaments"], key=_folded_key)},
+            "differences": None, "default_version": d["default_version"], "name": name,
+            "revision": None, "unusable": None}
+
+
+def new_answer(configuration, name="6238 (Popcorn Penguins)", revision="r1"):
+    """A configuration of the format 1 form (the contract's examples, a test's own) as the
+    shape=new read answers it, for the tests written before the new form: each filament with an
+    id of the built-in default's form of its place (`df1`, `df2`…) and its profiles' filament
+    profile's alias as its catalog filament, each profile with an id (`df1p1`…) and the Layers
+    whose Orca print settings the H2S 0.6 mm nozzle's row names (Medium for any other), its
+    overrides and no filament changes. The colour, which the new form does not hold, is dropped."""
+    row = example("to-be-built/slice-http/catalog-entries.json")["layers"]["Bambu Lab H2S 0.6 nozzle"]
+    word = {row[w]: w for w in ("thin", "medium", "thick")}
+    filaments = []
+    for i, f in enumerate(configuration["filaments"], start=1):
+        filaments.append({
+            "id": f"df{i}", "name": f["name"], "catalog_filament": f["profiles"][0]["filament"].split(" @")[0],
+            "profiles": [{"id": f"df{i}p{j}", "name": p["name"], "purpose": p.get("purpose", ""),
+                          "layers": word.get(p.get("process"), "medium"), "overrides": dict(p.get("overrides", {})),
+                          "filament_overrides": {}} for j, p in enumerate(f["profiles"], start=1)]})
+    d = example("to-be-built/configuration-default-2.json")
+    return {"configuration": {"format": 2, "upload_units": configuration.get("upload_units", "mm"), "download_printers": [],
+                              "filaments": sorted(filaments, key=_folded_key)},
+            "differences": None, "default_version": d["default_version"], "name": name, "revision": revision,
+            "unusable": None}
+
+
+def settings_table_2():
+    """The table of settings in format 2 the fake answers: today's settings with the format 2
+    example's filament settings and catalog. The Node fake's settingsTable2."""
+    today = example("settings-table.json")
+    two = example("to-be-built/settings-table-2.json")
+    return {"format": 2, "orca_version": today["orca_version"], "settings": today["settings"],
+            "filament_settings": two["filament_settings"], "catalog": two["catalog"]}
+
+
+def catalog_entries_for(request):
+    """The catalog entries' answer to a request ({printers, filaments}) over today's catalog and
+    the examples' rows of layers and process values. The Node fake's catalogEntriesFor."""
+    today = example("settings-table.json")
+    ex = example("to-be-built/slice-http/catalog-entries.json")
+    known = {f["name"].split(" @")[0]: f for f in today["catalog"]["filaments"]}
+    request = request if isinstance(request, dict) else {}
+    asked = request.get("filaments") if isinstance(request.get("filaments"), list) else []
+    printers = request.get("printers") if isinstance(request.get("printers"), list) else []
+    filaments = []
+    for alias in asked:
+        if alias not in known:
+            continue
+        vendor, *material = alias.split(" ")
+        profile = known[alias]
+        filaments.append({"alias": alias, "vendor": vendor, "material": " ".join(material), "offered": True,
+                          "profiles": [{"name": profile["name"], "fits": [
+                              {"printer": p, "nozzle_flow": flow} for p in profile["printers"] for flow in ("standard", "high_flow")]}]})
+    layers = {p["printer"]: ex["layers"][p["printer"]] for p in printers if p.get("printer") in ex["layers"]}
+    names = []
+    for row in layers.values():
+        for word in ("thin", "medium", "thick"):
+            if row[word] not in names:
+                names.append(row[word])
+    values = {**ex["process_values"], **today["process_values"]}
+    return {"format": ex["format"], "orca_version": ex["orca_version"], "filaments": filaments, "layers": layers,
+            "processes": [p for p in ex["processes"] if p["name"] in names],
+            "process_values": {n: values[n] for n in names if n in values},
+            "lost": {"printers": [p.get("printer") for p in printers if p.get("printer") not in ex["layers"]],
+                     "filaments": [a for a in asked if a not in known]}}
+
+
+def stage1_answer(method, path, configuration_unusable=False, body=b"", group=None, configuration_new=None):
+    """The answers of stage 1 of the plan before other Onshape groups, as the Node fake gives them
+    (its tests/fakes/front_server.js says why these defaults), or None for any other request.
+    `configuration_new`, when a test sets it, is the shape=new answer of every read."""
     route = path.split("?")[0]
     query = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
     if method == "GET" and route == "/api/configuration" and query.get("shape") == ["new"]:
-        return 200, example(f"to-be-built/wizard-front/configuration-{'unusable' if configuration_unusable else 'new'}.json")
+        if configuration_new is not None:
+            return 200, configuration_new
+        if configuration_unusable:
+            return 200, example("to-be-built/wizard-front/configuration-unusable.json")
+        named = [g["name"] for g in example("wizard-front/me.json")["groups"] if g["id"] == group]
+        return 200, built_in_default_answer(named[0] if named else None)
     if method == "GET" and route == "/api/settings-table" and query.get("format") == ["2"]:
-        return 200, example("to-be-built/settings-table-2.json")
+        return 200, settings_table_2()
     if method == "POST" and route == "/api/catalog/entries":
-        return 200, example("to-be-built/slice-http/catalog-entries.json")
+        try:
+            request = json.loads(body or b"null")
+        except ValueError:
+            request = None
+        return 200, catalog_entries_for(request)
     if method == "GET" and route == "/api/catalog/offered":
         return 200, example("to-be-built/slice-http/catalog-offered.json")
     return None
@@ -245,6 +337,9 @@ class FakeFrontServer:
         # the merged configuration; both attributes a test may set later.
         self.before = before
         self.configuration_unusable = configuration_unusable
+        # The shape=new answer of every read when a test sets it (`new_answer(...)` makes one from
+        # a configuration of the format 1 form); the built-in default when None.
+        self.configuration_new = None
         self.newer_version = version or VERSION
         version = version or (BEFORE_VERSION if before else VERSION)
         # Phase 4, inside Onshape's panel: `extra_origin` is the fake Onshape's page's origin (the
@@ -455,7 +550,8 @@ class FakeFrontServer:
                     scripted.released.wait()
                     scripted = scripted.answer
                 if scripted is None and not server.before:
-                    scripted = stage1_answer(method, self.path, server.configuration_unusable)
+                    scripted = stage1_answer(method, self.path, server.configuration_unusable, body,
+                                             self.headers.get("X-PenguinSlicer-Group"), server.configuration_new)
                 answer = scripted if scripted is not None else default_answer(method, self.path, body)
                 status, content, *rest = answer
                 if isinstance(content, bytes):

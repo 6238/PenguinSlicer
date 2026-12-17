@@ -11,23 +11,20 @@ from pathlib import Path
 
 import pytest
 
-from tests_browser.fake_front_server import example
+from tests_browser.fake_front_server import example, new_answer
 from tests_browser.test_panel import no_sideways_scroll
 
 REAL_TABLE = Path(__file__).resolve().parents[2] / "slice" / "src" / "penguin_slice" / "settings" / "table.json"
 HAND = example("configuration-hand-written.json")
 
 
-def configuration(body=HAND, name="6238 (Popcorn Penguins)"):
-    return (200, {"configuration": body, "source": "group", "name": name, "revision": "r1"})
-
-
 @pytest.fixture
 def settings_page(front_server, wizard):
     """The page opened at a width on the Settings step, with the hand-written configuration unless
-    another is given, and the contract's example table unless another is given."""
+    another is given (as the configuration's new form answers it, fake_front_server.new_answer),
+    and the fake's table unless another is given."""
     def open_at(width=320, config=HAND, table=None):
-        front_server.script("GET", "/api/configuration", configuration(config), configuration(config), configuration(config))
+        front_server.configuration_new = new_answer(config)
         if table is not None:
             front_server.script("GET", "/api/settings-table", (200, table), (200, table), (200, table))
         w = wizard(width)
@@ -55,15 +52,16 @@ def width(w, px):
 
 # ---- the Filament and Profile menus
 
-def test_the_filament_menu_shows_the_chosen_filaments_colour_and_the_profiles_their_purposes(settings_page):
+def test_the_filament_menu_lists_the_filaments_by_name_with_no_colour_and_the_profiles_their_purposes(settings_page):
+    # the configuration's new form holds no colour, so no swatch is drawn
     w = settings_page()
     page = w.page
     assert page.locator("#p-filament option").all_inner_texts() == ["Black PETG", "Orange PETG", "PETG-CF"]
-    assert page.locator(".filament-swatch").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(32, 32, 32)"
+    assert page.locator(".filament-swatch").is_hidden()
     assert page.locator("#p-profile option").all_inner_texts() == ["Structural", "Draft"]
     assert page.locator("#p-profile option").first.get_attribute("title") == "For strong brackets and plates"
     page.select_option("#p-filament", "Orange PETG")
-    assert page.locator(".filament-swatch").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(232, 116, 42)"
+    assert page.locator(".filament-swatch").is_hidden()
     assert w.problems == []
 
 

@@ -8,7 +8,7 @@ are the fast suite's, on its fake clock."""
 import json
 
 from tests_browser.conftest import Wizard
-from tests_browser.fake_front_server import example
+from tests_browser.fake_front_server import example, new_answer
 
 DEFAULT = example("configuration-default.json")
 HAND = example("configuration-hand-written.json")
@@ -189,27 +189,27 @@ def test_the_opening_asks_me_and_the_table_without_a_group_and_the_configuration
     assert sent["/api/configuration"]["x-penguinslicer-group"] == group
 
 
-def test_the_header_names_the_configuration_in_use(page, front_server):
+def test_the_header_names_the_onshape_groups_configuration(page, front_server):
+    # always the Onshape group's name, never "PenguinSlicer default"
     a = open_tab(page, front_server)
-    assert a.page.locator("#config-status").inner_text() == "Config: PenguinSlicer default↻"
-    front_server.script("GET", "/api/configuration",
-                        (200, {"configuration": HAND, "source": "group", "name": "6238 (Popcorn Penguins)", "revision": "r-1"}))
+    assert a.page.locator("#config-status").inner_text() == "Config: 6238 (Popcorn Penguins)↻"
+    front_server.configuration_new = new_answer(HAND, "6238 (Popcorn Penguins), renamed", "r-1")
     a.reload()
-    assert a.page.locator("#config-name").inner_text() == "6238 (Popcorn Penguins)"
+    assert a.page.locator("#config-name").inner_text() == "6238 (Popcorn Penguins), renamed"
 
 
 def test_the_reload_glyph_reads_the_configuration_again_and_says_which_choice_went(page, front_server):
-    front_server.script("GET", "/api/configuration",
-                        (200, {"configuration": HAND, "source": "group", "name": "6238 (Popcorn Penguins)", "revision": "r-1"}))
+    front_server.configuration_new = new_answer(HAND, revision="r-1")
     a = open_tab(page, front_server)
     a.set({"step": "settings"})
     assert a.page.locator("#wiz-summary .sum-text").inner_text() == "Black PETG · Structural"
-    asked = len([p for p in front_server.requests if p == "/api/configuration"])
-    a.page.click("#config-refresh")                            # the default now: no Black PETG
+    front_server.configuration_new = None                      # the built-in default from now on: no Black PETG
+    asked = len([p for p in front_server.requests if p.split("?")[0] == "/api/configuration"])
+    a.page.click("#config-refresh")
     a.page.wait_for_selector("#notices .notice.warn")
-    assert len([p for p in front_server.requests if p == "/api/configuration"]) == asked + 1
+    assert len([p for p in front_server.requests if p.split("?")[0] == "/api/configuration"]) == asked + 1
     assert a.page.locator("#notices .n-what").inner_text() == "Black PETG is no longer in the configuration."
-    assert a.page.locator("#notices .n-todo").inner_text() == "The plate now uses PETG · Structural."
-    assert a.page.locator("#config-name").inner_text() == "PenguinSlicer default"
-    assert a.page.locator("#wiz-summary .sum-text").inner_text() == "PETG · Structural"
+    assert a.page.locator("#notices .n-todo").inner_text() == "The parts now use G-Flex PETG · Standard."
+    assert a.page.locator("#config-name").inner_text() == "6238 (Popcorn Penguins)"
+    assert a.page.locator("#wiz-summary .sum-text").inner_text() == "G-Flex PETG · Standard"
     assert a.problems == []
