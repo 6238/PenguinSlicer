@@ -24,10 +24,12 @@ orca-source:
 settings-table: orca-source
 	$(UV) run --project $(CURDIR) python $(CURDIR)/scripts/make_settings_table.py
 
-# The fast suite: no Orca, no network, no waiting. Random order on every run
-# (pytest-randomly prints the seed; rerun one order with `--randomly-seed=<seed>`).
+# The fast suite: no Orca, no network, no waiting. Random order on every run (rerun one order
+# with `--randomly-seed=<seed>`). Quiet (-q), so a passing run stays under a hundred lines; the
+# seed is printed here, since -q hides pytest-randomly's own header.
 test:
-	$(PYTEST) $(CURDIR)/tests
+	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
+	$(PYTEST) -q -p randomly --randomly-seed=$$seed $(CURDIR)/tests
 
 # The fast suite on WORKERS worker processes.
 test-parallel:

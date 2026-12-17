@@ -431,7 +431,12 @@ Built in phase 2
 the stopping answer of [Submitting a plate configuration](../contracts/wizard-front-server.md#submitting-a-plate-configuration)).
 [D230, D306] When `serve` receives SIGTERM or Ctrl-C (its handler only puts a stop into a
 `queue.SimpleQueue`, the one queue safe to put into from a signal handler, and
-`__main__.run_until_stopped` acts on it in the main thread):
+`__main__.run_until_stopped` acts on it in the main thread; every wait of the main thread on
+that queue lasts at most `SIGNAL_CHECK_S`, 0.2 s, before it waits again (`_next`), since a
+signal arriving in the instant before an unbounded wait blocks has its handler run only when
+the main thread next runs Python, which such a wait never let it do: two tests of
+`test_serve_stop.py` hung that way on a busy machine, and `test_cli.py`'s
+`TestAStopsSignalIsNeverLost` holds it):
 
 1. **The first stop** (`JobPool.stop`) ends each waiting slice job early with `cancel_reason`
    `shutdown`, so that its page submits the plate again by itself, and lets the running slice
