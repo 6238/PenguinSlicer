@@ -96,6 +96,15 @@ class TestAFilamentChange:
         assert problem.message == ("Nozzle temperature must be given for the standard nozzle, the High Flow nozzle "
                                    "or both.")
 
+    def test_a_profile_gives_a_per_variant_setting_by_flow_never_one_plain_value(self):
+        # contracts/configuration.md, `filament_overrides` and rule 10: a plain string for a
+        # per_variant setting is refused in a profile, which serves every nozzle flow.
+        problem = one(filament_problems({"nozzle_temperature": "240"}, per_flow=True))
+        assert problem.message == ("Nozzle temperature must be given for the standard nozzle, the High Flow nozzle "
+                                   "or both.")
+        assert problem.detail == ("filament_overrides: nozzle_temperature is one value, and a profile gives it "
+                                  "for each nozzle flow")
+
     def test_a_plate_never_gives_one_value_for_each_flow(self):
         problem = one(filament_problems({"nozzle_temperature": {"standard": "230"}}))
         assert problem.message.startswith("Nozzle temperature must be given as text, not {")
@@ -167,6 +176,17 @@ class TestTheCheckOfProfiles:
         body = json.loads((SLICE_HTTP / "profiles-check-request.json").read_text())
         example = json.loads((SLICE_HTTP / "profiles-check.json").read_text())
         assert {"problems": check_profiles(body, catalog)} == example
+
+    def test_a_plain_value_of_a_per_flow_setting_is_refused_at_a_save_and_read_as_the_flows_with_one(
+            self, catalog):
+        body = request(filament_overrides={"nozzle_temperature": "240"})
+        problem = one(check_profiles(body, catalog))
+        assert (problem["setting"], problem["value"], problem["report"]["code"], problem["report"]["message"]) == (
+            "nozzle_temperature", "240", "slice.bad_filament_overrides",
+            "Nozzle temperature must be given for the standard nozzle, the High Flow nozzle or both.")
+        # The Settings step names the printer type and nozzle: one value is that flow's.
+        body["printers"] = [{"printer": H2S_06, "nozzle_flow": "high_flow"}]
+        assert check_profiles(body, catalog) == []
 
     def test_at_a_save_no_printers_limit(self, catalog):
         assert check_profiles(request(overrides={"default_acceleration": "15000"}), catalog) == []

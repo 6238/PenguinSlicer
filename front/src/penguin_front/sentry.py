@@ -699,6 +699,10 @@ ROUTES = {
         # A history entry not written after its save was (configuration_history.py), as
         # the design's row of the configuration's lines gives it.
         "configuration_history_failed": ERROR,
+        # The conversion of a format 1 configuration left entries out to keep its result
+        # valid (configuration_formats.conversion): an Onshape group lost a filament or a
+        # profile it had, which PenguinSlicer developers look at.
+        "configuration_converted_left_out": ERROR,
         # A request to a route kept for pages of before (kept_routes.py), counted in the log.
         "kept_route_request": NONE,
         "sliced_sha256_unwritten": ERROR,

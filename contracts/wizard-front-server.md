@@ -2664,7 +2664,13 @@ Who saved last is `differences.saved`; no history read is made. The first read o
 group that has a format 1 document and no differences converts it and writes the differences
 (`if_absent`; a lost race reads the winner's). It writes nothing while the slice service cannot
 be reached, and answers `503 front.slice_unreachable`, which the page retries. A format 1
-document that is invalid gives `unusable` from the format 1 rule broken and writes nothing.
+document that is invalid gives `unusable` from the format 1 rule broken and writes nothing. The
+converted differences always pass the rules a read holds them to, by the stated rules of
+[the configuration](configuration.md#format-2-an-onshape-groups-differences) ("Format 1 turned
+into differences"), so a converted document never reads as unusable. A save sent before any
+read converts first the same way, and so meets the converted revision. Stored differences
+whose merged configuration holds no filament, or a filament with no profile, break rule 4 and
+are unusable.
 
 **Without `shape=new`** (a page of before): exactly the body above as built, on
 `config/<group>.json` or today's built-in default, and `config-2/` is never read.
@@ -2673,6 +2679,12 @@ document that is invalid gives `unusable` from the format 1 rule broken and writ
 answer in format 1 to a `shape=new` read, from a front server older than the page, is retried
 quietly; an answer from a front server older than one the page has already heard from is
 ignored, so a filament a newer release adds never comes and goes during a deploy's overlap.
+Two refusals from a front server older than the page are retried quietly too, by the one retry
+policy, until the page's own front server answers: `404 front.no_such_request` to
+`POST /api/catalog/entries` (a route it lacks), and `400 slice.bad_plate_configuration` to
+`POST /api/slices` (it passes the submit's `config_filament_id` and `config_profile_id` to the
+slice service of now, which refuses them). From a front server as new as the page, each is
+shown as before.
 
 ### `PUT /api/configuration`, format 2
 
@@ -2703,7 +2715,7 @@ never written.
 | `200` | A repeat after another user's save: the entry `config-history/<group>/<save>.json` exists while the stored document has moved on. The page then reads the configuration | `{"revision", "name", "repeated": true}` ([configuration-save-repeated.json](examples/wizard-front/configuration-save-repeated.json)) |
 | `400` | `save`, `put_back` or `from_file` of the wrong form | `front.bad_request` |
 | `409` | `based_on` is stale and it is no repeat | `front.configuration_changed`, as built. The page reads again and composes its message from the newer document's `saved` |
-| `422` | The differences break a rule (1 to 12) or a limit (20 filaments, 20 profiles of a filament, on the merged configuration, at a save that adds an entry), or the slice service's check refuses a profile | `front.configuration_invalid`, a failure of the service with `where.path` ([configuration-invalid.json](examples/wizard-front/configuration-invalid.json)); with `from_file`, `front.configuration_file_invalid` instead |
+| `422` | The differences break a rule (1 to 12), their merged configuration holds no filament or a filament with no profile (rule 4, at every save, a Put back's too), or a limit (20 filaments, 20 profiles of a filament, on the merged configuration, at a save that adds an entry), or the slice service's check refuses a profile | `front.configuration_invalid`, a failure of the service with `where.path` ([configuration-invalid.json](examples/wizard-front/configuration-invalid.json)); with `from_file`, `front.configuration_file_invalid` instead |
 | `429` | Past 20 saves a minute by one user (printer entries not counted) | `front.too_many_requests`, with `Retry-After` |
 | `503` | The slice service's check cannot be made (unreachable, or a slice service of before answering `404`) | `front.slice_unreachable`; nothing written |
 

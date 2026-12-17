@@ -26,8 +26,7 @@ class FakeDocument extends EventTarget {
   touch(id, type = 'pointerdown') { const event = new Event(type); Object.defineProperty(event, 'target', { value: { id } }); this.dispatchEvent(event); }
 }
 
-async function openPage({ server = new FakeFrontServer(), version = VERSION } = {}) {
-  const clock = new FakeClock();
+async function openPage({ server = new FakeFrontServer(), version = VERSION, clock = new FakeClock() } = {}) {
   const store = createStore();
   const notices = [];
   const panel = { notify: (n) => notices.push(n), onReloadConfiguration(listener) { this.reload = listener; } };
@@ -129,6 +128,27 @@ test('a format 1 answer from a front server older than the page is retried quiet
   assert.equal(page.reads(), 2);
   assert.deepEqual(page.notices, []);
   assert.equal(page.store.get().configuration.filaments[0].name, 'G-Flex PETG');
+});
+
+test('the catalog entries refused by a front server of before after the read of the newer one are retried quietly: no notification, and the configuration taken', async () => {
+  // A deploy's overlap: the configuration's read reaches the page's own front server, the
+  // entries' read the one of before, which lacks the route (the review of stage 1, finding 4).
+  const clock = new FakeClock();
+  const server = new FakeFrontServer();
+  server.script('POST', '/api/catalog/entries', steps.hold());
+  const opening = openPage({ server, clock });
+  await server.arrived(4);
+  await settle();
+  server.serveAsBefore(true);
+  server.made('POST', '/api/catalog/entries')[0].held.release();
+  await settle();
+  assert.equal(server.made('POST', '/api/catalog/entries').length, 1);
+  server.serveAsBefore(false);
+  await clock.advance(1000);
+  const page = await opening;
+  assert.equal(page.entries(), 2);
+  assert.deepEqual(page.notices, []);
+  assert.deepEqual([page.store.get().plate.filament, page.store.get().plate.profile], ['PETG', 'Structural']);
 });
 
 test('a page against a front server of before, which ignores shape=new and answers format 1, retries quietly until the newer front server answers', async () => {

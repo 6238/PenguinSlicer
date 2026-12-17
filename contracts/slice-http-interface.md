@@ -555,14 +555,17 @@ at most 524,288 bytes (512 kB; larger is `413 slice.bad_request`):
 `{"printers": [{"printer", "nozzle_flow"}], "profiles": [{"path", "alias", "overrides", "filament_overrides"}]}`.
 `path` is the profile's place in the configuration (`filaments[0].profiles[2]`), returned as
 it is; `alias` its filament's catalog filament; `overrides` and `filament_overrides` as in a
-profile's entry, a `per_variant` filament value as a string or as the object of
-[the configuration](configuration.md#format-2-an-onshape-groups-differences).
+profile's entry, a `per_variant` filament value as the object of
+[the configuration](configuration.md#format-2-an-onshape-groups-differences); as a string
+only with `printers` named, where it is that nozzle flow's.
 
 - **For a save** the front server sends only the profiles the save adds or changes, and
   `printers` empty. The check then holds what is wrong whatever the printer: `filament_overrides`
   against `filament_settings` (names, the per-flow form, each value within its entry's own
-  bounds) and `overrides` against `settings` (the same, and no name of `follows_nozzle`). Never
-  a printer's limit.
+  bounds; a plain string for a `per_variant` setting refused, `slice.bad_filament_overrides`,
+  "<setting> must be given for the standard nozzle, the High Flow nozzle or both.", the
+  configuration's rule 10) and `overrides` against `settings` (the same, and no name of
+  `follows_nozzle`). Never a printer's limit.
 - **For the Settings step**, one profile (the plate's changes on top) and one printer type and
   nozzle: the same, and, where the profile's alias fits that printer type and nozzle, each value
   against that printer profile's limits the check holds (`printer_limits`). An alias that does

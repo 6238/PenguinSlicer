@@ -106,6 +106,50 @@ test('an error report reaches the caller whole, by its code, with its status', a
   assert.deepEqual(await api.post('/api/slices', { json: {} }), { ok: false, status: 503, report });
 });
 
+// A deploy's overlap (the review of the whole of stage 1, finding 4): a front server older than
+// the page refuses what only the page's own release takes, the catalog's entries (a route it
+// lacks) and a submit with the configuration's ids (which its slice service of now, passed the
+// body unchanged, refuses). Each is retried quietly, by the one retry policy, until the page's
+// own front server answers; from a front server as new as the page, each is the caller's.
+for (const [path, code] of [['/api/catalog/entries', 'front.no_such_request'], ['/api/slices', 'slice.bad_plate_configuration']]) {
+  test(`POST ${path} refused ${code} by a front server older than the page is retried quietly until the page's own answers`, async () => {
+    const clock = new FakeClock();
+    const server = new FakeFrontServer({ before: true });
+    const api = createApi({ transport: server.transport, clock, version: PAGE, currentGroup: () => GROUP, random: () => 0.5 });
+    server.script('POST', path, steps.report(errorReport(code)), steps.report(errorReport(code)));
+    let answer = null;
+    api.post(path, { json: {} }).then((a) => { answer = a; });
+    await server.arrived(1);
+    await clock.advance(1000);
+    await server.arrived(2);
+    assert.equal(answer, null, 'never handed to the caller');
+    assert.equal(api.board.state().kind, 'none', 'nothing on the panel line');
+    server.serveAsBefore(false);
+    server.script('POST', path, steps.answer(200, { done: true }));
+    await clock.advance(1414);
+    await server.arrived(3);
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    assert.deepEqual(answer, { ok: true, status: 200, body: { done: true } });
+  });
+
+  test(`POST ${path} refused ${code} by a front server as new as the page is the caller's`, async () => {
+    const { server, api } = setUp();
+    server.script('POST', path, steps.report(errorReport(code)));
+    const answer = await api.post(path, { json: {} });
+    assert.equal(answer.ok, false);
+    assert.equal(answer.report.code, code);
+  });
+}
+
+test('a front server older than the page refusing another request, or another code, is the caller\'s', async () => {
+  const server = new FakeFrontServer({ before: true });
+  const api = createApi({ transport: server.transport, clock: new FakeClock(), version: PAGE, currentGroup: () => GROUP });
+  server.script('GET', '/api/printer', steps.report(errorReport('front.no_such_request')));
+  server.script('POST', '/api/slices', steps.report(errorReport('slice.busy', { retryable: true }), { status: 503 }));
+  assert.equal((await api.get('/api/printer')).report.code, 'front.no_such_request');
+  assert.equal((await api.post('/api/slices', { json: {} })).report.code, 'slice.busy');
+});
+
 // The sign-in trip (wizard/README-details.md, "Signing in and signing out"): an answer of
 // front.not_signed_in on an open page sends the page on the trip, which in phase 2 signs the
 // development identity in again at once (the front server's restart on one machine with no
