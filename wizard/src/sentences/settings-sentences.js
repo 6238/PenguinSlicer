@@ -22,6 +22,14 @@ export const FLOW_WORDS = Object.freeze({ standard: 'standard', high_flow: 'High
 // A printer's row in the Printer menu.
 export const PRINTER_HAS_NOZZLE = (nozzle) => `Has a ${nozzle} nozzle.`;
 export const PRINTER_ROW_NOZZLE_NOT_KNOWN = 'Nozzle not known';
+export const PRINTER_ROW_FREE = 'Free';
+export const PRINTER_ROW_NOT_CONNECTED = 'Not connected';
+export const PRINTER_ROW_WAITING_FOR_PERSON = 'Waiting for a person';
+export const PRINTER_ROW_PRINTING = (percent) => (percent === null ? 'Printing' : `Printing ${percent}%`);
+export const PRINTER_ROW_SENDING = (percent) => (percent === null ? 'Sending' : `Sending ${percent}%`);
+export const PRINTER_ROW_PREPARING = 'Preparing';
+export const PRINTER_ROW_NOT_HEARD = '…';
+export const PRINTER_ROW_NOT_UNDERSTOOD = '?';
 export const PRINTER_ROW_PRINTING_BY = (state, sender) => `${state}, ${sender}`;
 export const PRINTER_ROW_YOU = 'you';
 export const PRINTER_ROW_NOT_FOR = (filament) => `Not for ${filament}`;
