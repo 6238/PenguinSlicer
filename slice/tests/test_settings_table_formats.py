@@ -14,7 +14,7 @@ from penguin_slice.catalog import (Catalog, CatalogError, load_catalog, process_
 from penguin_slice.settings_table import FORMAT_1_PATH
 from test_web import app_with, assert_error_report, work  # noqa: F401 - a fixture
 
-EXAMPLE_2 = json.loads((CONTRACTS / "examples" / "to-be-built" / "settings-table-2.json").read_text())
+EXAMPLE_2 = json.loads((CONTRACTS / "examples" /"settings-table-2.json").read_text())
 H2S_06 = "Bambu Lab H2S 0.6 nozzle"
 
 

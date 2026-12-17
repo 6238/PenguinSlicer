@@ -1,6 +1,6 @@
 """The stand-in for the slice service answers the routes of the wider catalog and profiles
-from their examples (contracts/slice-http-interface.md, "To be built: the wider catalog and
-profiles"; contracts/examples/to-be-built/), each as the test sets it, and stands as a slice
+from their examples (contracts/slice-http-interface.md, "The wider catalog and
+profiles"; contracts/examples/slice-http/), each as the test sets it, and stands as a slice
 service of before, which offers none of them."""
 
 import gzip
@@ -10,18 +10,18 @@ import httpx
 import pytest
 
 from front_fakes import loopback_client
-from slice_standin import EXAMPLES, TO_BE_BUILT, SliceStandIn
+from slice_standin import EXAMPLES, SliceStandIn
 
-ENTRIES_REQUEST = json.loads((TO_BE_BUILT / "slice-http" / "catalog-entries-request.json")
+ENTRIES_REQUEST = json.loads((EXAMPLES / "slice-http" / "catalog-entries-request.json")
                              .read_text())
-CHECK_REQUEST = json.loads((TO_BE_BUILT / "slice-http" / "profiles-check-request.json")
+CHECK_REQUEST = json.loads((EXAMPLES / "slice-http" / "profiles-check-request.json")
                            .read_text())
 VALUES = {"alias": "Generic PETG", "printer": "Bambu Lab H2S 0.6 nozzle",
           "nozzle_flow": "high_flow"}
 
 
 def _example(name):
-    return json.loads((TO_BE_BUILT / name).read_text())
+    return json.loads((EXAMPLES / name).read_text())
 
 
 @pytest.fixture
@@ -43,7 +43,7 @@ def http(standin):
 def test_the_table_in_format_2_is_the_examples_and_without_format_it_is_format_1(http):
     two = http.get("/settings-table?format=2", headers={"Accept-Encoding": "identity"})
     assert two.status_code == 200 and two.content == \
-        (TO_BE_BUILT / "settings-table-2.json").read_bytes()
+        (EXAMPLES / "settings-table-2.json").read_bytes()
     for query in ("", "?format=1"):
         one = http.get(f"/settings-table{query}", headers={"Accept-Encoding": "identity"})
         assert one.content == (EXAMPLES / "settings-table.json").read_bytes()
@@ -54,7 +54,7 @@ def test_the_table_in_format_2_is_compressed_when_accepted(http):
                      headers={"Accept-Encoding": "gzip"}) as raw:
         assert raw.headers["Content-Encoding"] == "gzip"
         assert gzip.decompress(b"".join(raw.iter_raw())) == \
-            (TO_BE_BUILT / "settings-table-2.json").read_bytes()
+            (EXAMPLES / "settings-table-2.json").read_bytes()
 
 
 def test_a_format_the_table_does_not_have_is_a_bad_request(http):

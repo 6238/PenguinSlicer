@@ -28,7 +28,6 @@ from werkzeug.exceptions import HTTPException, NotFound
 from front_fakes import Announcer, FakeClock, LoopbackServer
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
-TO_BE_BUILT = EXAMPLES / "to-be-built"
 #: The flows of a nozzle (contracts/plate-configuration.md, `nozzle_flow`).
 NOZZLE_FLOWS = ("standard", "high_flow")
 
@@ -149,9 +148,9 @@ class SliceStandIn:
         self.log_capacity = 10_000
         self.log_page = 1_000
         self.settings_table = (EXAMPLES / "settings-table.json").read_bytes()
-        # The wider catalog and profiles (contracts/slice-http-interface.md, "To be built: the
-        # wider catalog and profiles"), answered from the examples under to-be-built/.
-        self.settings_table_2 = (TO_BE_BUILT / "settings-table-2.json").read_bytes()
+        # The wider catalog and profiles (contracts/slice-http-interface.md, "The wider catalog
+        # and profiles"), answered from its examples.
+        self.settings_table_2 = (EXAMPLES / "settings-table-2.json").read_bytes()
         #: True: a slice service of before the wider catalog, which offers none of its routes
         #: (`404 slice.bad_request`) and serves format 1 of the table whatever `format` says.
         self.before = False
@@ -668,11 +667,11 @@ class SliceStandIn:
             raise Refusal(400, _service(
                 "slice.bad_request", "The slicer was asked for catalog entries in a form it "
                 "does not read.", "POST /catalog/entries without printers and filaments"))
-        return _compressed((TO_BE_BUILT / "slice-http" / "catalog-entries.json").read_bytes())
+        return _compressed((EXAMPLES / "slice-http" / "catalog-entries.json").read_bytes())
 
     def _catalog_offered(self):
         self._offered()
-        return _compressed((TO_BE_BUILT / "slice-http" / "catalog-offered.json").read_bytes())
+        return _compressed((EXAMPLES / "slice-http" / "catalog-offered.json").read_bytes())
 
     def _filament_values(self):
         self._offered()
@@ -682,8 +681,8 @@ class SliceStandIn:
                 "slice.bad_request", "The slicer was asked for a filament's values without "
                 "the filament, the printer or the nozzle.", f"GET /filament-values with {asked}"))
         if asked["alias"] in self.unknown_filaments:
-            raise Refusal(404, example("to-be-built/slice-http/unknown-filament.json"))
-        return _compressed((TO_BE_BUILT / "slice-http" / "filament-values.json").read_bytes())
+            raise Refusal(404, example("slice-http/unknown-filament.json"))
+        return _compressed((EXAMPLES / "slice-http" / "filament-values.json").read_bytes())
 
     def _profiles_check(self):
         self._offered()
@@ -700,7 +699,7 @@ class SliceStandIn:
                 "slice.bad_request", "The slicer was asked to check profiles in a form it "
                 "does not read.", "POST /profiles/check without printers and profiles"))
         if self.profiles_check == "refused":
-            return _compressed((TO_BE_BUILT / "slice-http" / "profiles-check.json")
+            return _compressed((EXAMPLES / "slice-http" / "profiles-check.json")
                                .read_bytes())
         return Response(json.dumps({"problems": []}), 200, mimetype="application/json")
 

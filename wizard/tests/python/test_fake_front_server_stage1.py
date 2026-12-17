@@ -19,7 +19,7 @@ MARK = {"X-PenguinSlicer-Wizard": "1"}
 ME = example("wizard-front/me.json")
 TODAYS_CONFIGURATION = {"configuration": example("configuration-default.json"), "source": "default",
                         "name": "PenguinSlicer default", "revision": None}
-UNUSABLE = example("to-be-built/wizard-front/configuration-unusable.json")
+UNUSABLE = example("wizard-front/configuration-unusable.json")
 TARGET = {"printer": "Bambu Lab H2S 0.6 nozzle", "nozzle_flow": "high_flow"}
 
 
@@ -65,7 +65,7 @@ def test_the_table_of_settings_in_format_2_is_answered_to_format_2_only(dist):
     with FakeFrontServer(dist) as server:
         table = settings_table_2()
         assert table["settings"] == example("settings-table.json")["settings"]
-        assert table["catalog"] == example("to-be-built/settings-table-2.json")["catalog"]
+        assert table["catalog"] == example("settings-table-2.json")["catalog"]
         assert ask(server, "GET", "/api/settings-table?format=2") == (200, VERSION, table)
         assert ask(server, "GET", "/api/settings-table")[2] == example("settings-table.json")
         assert ask(server, "GET", "/api/settings-table?format=1")[2] == example("settings-table.json")
@@ -79,11 +79,11 @@ def test_the_catalog_entries_are_worked_out_from_the_request(dist):
         assert (status, version, answer) == (200, VERSION, catalog_entries_for(request))
         assert [(f["alias"], f["profiles"][0]["name"]) for f in answer["filaments"]] == \
             [("Generic PETG", "Generic PETG @BBL H2S"), ("Generic PLA", "Generic PLA @BBL H2S")]
-        assert answer["layers"] == {TARGET["printer"]: example("to-be-built/slice-http/catalog-entries.json")["layers"][TARGET["printer"]]}
+        assert answer["layers"] == {TARGET["printer"]: example("slice-http/catalog-entries.json")["layers"][TARGET["printer"]]}
         assert answer["process_values"]["0.24mm Balanced Quality @BBL H2S 0.6 nozzle"] == \
             example("settings-table.json")["process_values"]["0.24mm Balanced Quality @BBL H2S 0.6 nozzle"]
         assert answer["lost"] == {"printers": ["Bambu Lab X9 0.4 nozzle"], "filaments": ["Northwind PETG Matte"]}
-        assert ask(server, "GET", "/api/catalog/offered") == (200, VERSION, example("to-be-built/slice-http/catalog-offered.json"))
+        assert ask(server, "GET", "/api/catalog/offered") == (200, VERSION, example("slice-http/catalog-offered.json"))
         assert ask(server, "POST", "/api/catalog/entries", headers={})[2]["code"] == "front.not_from_wizard"
 
 

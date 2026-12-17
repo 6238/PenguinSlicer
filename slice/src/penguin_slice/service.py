@@ -11,8 +11,8 @@ millimetres by its units first, and tested against the largest printer of the pr
 catalog (largest_plate). A part that passes is kept in the part store (part_store.py) with
 what the checks found. An upload carries no part name, so its sentences say "This part".
 
-**A plate configuration** (contracts/plate-configuration.md, "To be built": the phase 2
-form) is checked by read_plate_configuration in a fixed order, refused at the first failure,
+**A plate configuration** (contracts/plate-configuration.md, "The form built in phase
+2", with "The nozzle's flow and the filament's changes") is checked by read_plate_configuration in a fixed order, refused at the first failure,
 before anything reaches Orca:
 
 1. the fields of the plate configuration, every part and every instance, and no field that
@@ -63,8 +63,7 @@ from .plate import (MARGIN_MM, ORIENTATIONS, TOO_CLOSE_SUPPORTS_REMEDY, Shadows,
                     instance_labels, plate_from_printer, quaternion_matrix, turn_matrix, turn_of)
 from .shadow import Triangles, edge_table, near, outline, placed, unplaced
 from .plate_3mf import delivered_file_name
-from .plate_configuration import (FORM_ONLY_FIELDS, CheckedPart, PlateConfiguration, form_only_problem,
-                                  run_plate_configuration)
+from .plate_configuration import CheckedPart, PlateConfiguration, form_only_problem, run_plate_configuration
 from .print_config import (ProfileError, choose_profiles, load_catalog, plate_needs, printer_profile, supports_on,
                            validate_overrides)
 from .slicer import DEFAULT_PROFILES, SliceError
@@ -72,8 +71,8 @@ from .slicer import DEFAULT_PROFILES, SliceError
 # The plate configuration's fields, as contracts/plate-configuration.md lists them in "Fields
 # in phase 2", "A part in phase 2" and "An instance in phase 2". tests/test_contracts.py
 # compares these with the document's tables.
-PLATE_CONFIGURATION_FIELDS = ("plate_id", "submission_id", "parts", "instances", "printer", "filament", "process",
-                              "overrides", "local_time")
+PLATE_CONFIGURATION_FIELDS = ("plate_id", "submission_id", "parts", "instances", "printer", "nozzle_flow", "filament",
+                              "process", "overrides", "filament_overrides", "local_time")
 PART_FIELDS = ("name", "sha256", "units")
 INSTANCE_FIELDS = ("ref", "orientation", "rotation", "angle", "x", "y")
 # The sliced file's summary, as contracts/sliced-file.md lists it.
@@ -235,7 +234,7 @@ def _refuse_fields(data):
     """Step 1: what is wrong with the fields, in words a user can act on, or None."""
     if not isinstance(data, dict):
         return "it is not a JSON object"
-    unknown = sorted(set(data) - set(PLATE_CONFIGURATION_FIELDS) - set(FORM_ONLY_FIELDS))
+    unknown = sorted(set(data) - set(PLATE_CONFIGURATION_FIELDS))
     if unknown:
         return f"it has fields this plate configuration format does not have: {', '.join(map(str, unknown))[:120]}"
     problem = form_only_problem(data)

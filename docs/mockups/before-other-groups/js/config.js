@@ -374,7 +374,7 @@
         swapButtons(o, []);
         return;
       }
-      if (outcome === 'conflict_other') { S.ops.push(PS.OPS.tough); addEntry({ kind: 'save', who: 'Alex Chen', day: null, time: t, lines: ['Changed the settings of Structural.'] }); }
+      if (outcome === 'conflict_other') { S.ops.push(PS.OPS.tough); addEntry({ kind: 'save', who: 'Alex Chen', day: null, time: t, lines: [PS.toughLine()] }); }
       else addEntry({ kind: 'save', who: 'Alex Chen', day: null, time: t, lines: ['Changed ' + (o.itemName || 'the configuration') + '.'] });
       var same = outcome === 'conflict_same';
       var what = same ? 'Alex Chen changed ' + o.itemName + ' at ' + t + ', after you opened this screen.' : 'Alex Chen saved a change at ' + t + ', after you opened this screen.';
@@ -477,7 +477,8 @@
       col.appendChild(r);
     });
     var ad = lk('Add a printer type for download', 'cfg-add', function () { go('printers', { type: 'addDl' }); });
-    if (cfg.downloads.length >= 10) { ad.disabled = true; ad.title = 'For download holds at most 10 printer types.'; }
+    var dlModels = {}; cfg.downloads.forEach(function (x) { dlModels[PS.pparts(x.key).model] = true; });
+    if (PS.DOWNLOAD_MODELS.every(function (m) { return dlModels[m]; })) { ad.disabled = true; ad.title = 'For download already holds every printer type PenguinSlicer offers.'; }
     col.appendChild(ad);
   }
 
@@ -569,14 +570,15 @@
       var f = PS.fitted(p), marked = false;
       var matchOf = function (k) { if (marked || !f || !PS.fittedMatches(p, k)) return false; marked = true; return true; };
       if (!f) col.appendChild(el('p', 'cfg-note cfg-fitline', p.name + ' has not reported the nozzle fitted now. PenguinSlicer reads it when ' + c.name + ' reaches the printer.'));
-      else if (!p.nozzles.some(function (k) { return PS.fittedMatches(p, k); })) col.appendChild(el('p', 'cfg-note cfg-fitline amber', p.name + ' reports a ' + PS.nozzleWords(f) + ' fitted now. It is not in this list.'));
+      else if (p.catalogLine) col.appendChild(el('p', 'cfg-note cfg-fitline amber', PS.catalogLineOf(p)));
+      else if (!p.nozzles.some(function (k) { return PS.fittedMatches(p, k); })) col.appendChild(el('p', 'cfg-note cfg-fitline amber', PS.connected(p) ? p.name + ' reports a ' + PS.nozzleWords(f) + ' fitted now. It is not in this list.' : p.name + ' last reported a ' + PS.nozzleWords(f) + '. It is not in this list.'));
       var left = d.nozzles.length;
       d.nozzles.forEach(function (k, i) {
         if (k.was) {
           var r = el('div', 'cfg-row');
           var t = el('div', 'cfg-row-text');
           t.appendChild(el('b', null, PS.nozzleShort(k.was)));
-          if (matchOf(k.was)) t.appendChild(el('small', 'ok', 'On ' + p.name + ' now' + (f.flow === null ? '. It does not report the flow.' : '')));
+          if (matchOf(k.was)) t.appendChild(el('small', PS.connected(p) ? 'ok' : null, (PS.connected(p) ? 'On ' + p.name + ' now' : 'Last reported by ' + p.name) + (f.flow === null ? '. It does not report the flow.' : '')));
           r.appendChild(t);
           var rm = lk('Remove', 'cfg-rowlk', function () { d.nozzles.splice(i, 1); render(); });
           if (left === 1) { rm.disabled = true; rm.title = 'A printer has at least one nozzle.'; }
@@ -813,8 +815,9 @@
     if (both) pair.appendChild(fld('Flow', select([['std', 'Standard'], ['hf', 'High Flow']], d.flow, function (v) { d.flow = v; render(); })));
     col.appendChild(pair);
     var key = PS.pkey(d.model, parseFloat(d.nozzle), both ? d.flow : 'std');
-    var had = cfg.downloads.some(function (x) { return x.key === key; });
-    if (had) col.appendChild(el('div', 'cfg-bad', PS.pname(key) + ' is already under For download.'));
+    /* one entry per printer type: refused when the model has an entry, whatever its nozzle */
+    var had = cfg.downloads.some(function (x) { return PS.pparts(x.key).model === d.model; });
+    if (had) col.appendChild(el('div', 'cfg-bad', 'Bambu Lab ' + d.model + ' is already under For download.'));
     var mh = el('div'); col.appendChild(mh);
     var tf = taskFoot('Add'); tf.btn.disabled = had; col.appendChild(tf.el);
     F.run = function () {
@@ -877,7 +880,7 @@
     var d = F.d;
     col.appendChild(grp('Profiles'));
     f.profiles.forEach(function (p) {
-      var lines = [p.purpose + ' · ' + p.quality];
+      var lines = [p.purpose + ' · ' + p.layers];
       if (p.lost) lines.push(['amber', p.name + ' holds ' + p.lost.label + ', a setting PenguinSlicer no longer has.']);
       col.appendChild(openRow(p.name, lines, function () { guarded(function () { go(C.section, { type: 'profile', pid: p.id }); }); }));
     });
@@ -915,7 +918,7 @@
     } else col.appendChild(foot({ remove: 'Remove this filament', confirmKey: 'removeFilament', removeOff: cfg.filaments.length === 1 ? 'The configuration needs at least one filament.' : null }));
   }
 
-  /* ---- a profile: one form. Name, what it is for, a quality in words and what it changes, which its
+  /* ---- a profile: one form. Name, what it is for, its Layers (Thin, Medium, Thick) and what it changes, which its
      advanced settings edit. It is tied to no nozzle and no printer type: one profile serves every
      printer and nozzle. One Save, one Revert, Remove at the right */
   function settingText(k, v) {
@@ -941,18 +944,18 @@
     return JSON.stringify(o);
   }
   /* a quiet example: what the profile becomes on the first of the Onshape group's printers, with its fitted nozzle */
-  function exampleLine(name, quality) {
+  function exampleLine(name, layers) {
     var p = PS.supportedPrinters()[0], key, on;
     if (p) {
       var ft = PS.fitted(p) || p.nozzles[0], n = { size: ft.size, flow: ft.flow === null ? 'std' : PS.normFlow(ft.size, ft.flow) };
       key = PS.pkey(p.model, n.size, n.flow); on = 'on ' + p.name + ' with a ' + PS.nozzleWords(n);
     } else { key = PS.DEFAULT_PROFILE; on = 'on a Bambu Lab H2S with a 0.6 mm High Flow nozzle'; }
-    return 'For example, ' + on + ', ' + name + ' prints with Orca\'s ' + PS.orcaPrint(key, quality).name + ' and these changes.';
+    return 'For example, ' + on + ', ' + name + ' prints with Orca\'s ' + PS.orcaPrint(key, layers).name + ' and these changes.';
   }
   function renderProfile(col) {
     var cfg = PS.config(), f = PS.findFilament(cfg, filId(C.section)), p = f && PS.findProfile(cfg, f.id, C.sub.pid);
     if (!p) { go(C.section); return; }
-    var make = function () { return { name: p.name, purpose: p.purpose, quality: p.quality, vals: profileVals(p), drop: false }; };
+    var make = function () { return { name: p.name, purpose: p.purpose, layers: p.layers, vals: profileVals(p), drop: false }; };
     var F = form('profile:' + f.id + ':' + p.id, make); F.make = make; F.name = p.name + ' of ' + f.name;
     var d = F.d;
     function nameErr() {
@@ -962,21 +965,21 @@
       return '';
     }
     function valsChanged() { return canon(d.vals) !== canon(profileVals(p)); }
-    F.dirty = function () { return d.name.trim() !== p.name || d.purpose.trim() !== p.purpose || d.quality !== p.quality || d.drop || valsChanged(); };
+    F.dirty = function () { return d.name.trim() !== p.name || d.purpose.trim() !== p.purpose || d.layers !== p.layers || d.drop || valsChanged(); };
     F.valid = function () { return !nameErr() && !!d.purpose.trim(); };
     var mh = el('div');
     F.save = function (then) {
-      var fid = f.id, pid = p.id, lines = [], v = d.name.trim(), pu = d.purpose.trim(), q = d.quality, drop = d.drop, vals = H.clone(d.vals), vc = valsChanged(), adv = !!C.sub.adv;
+      var fid = f.id, pid = p.id, lines = [], v = d.name.trim(), pu = d.purpose.trim(), q = d.layers, drop = d.drop, vals = H.clone(d.vals), vc = valsChanged(), adv = !!C.sub.adv;
       if (v !== p.name) lines.push('Renamed the profile ' + p.name + ' of ' + f.name + ' to ' + v + '.');
       if (pu !== p.purpose) lines.push('Changed what ' + v + ' of ' + f.name + ' is for.');
-      if (q !== p.quality) lines.push('Changed the quality of ' + v + ' of ' + f.name + ' to ' + q + '.');
+      if (q !== p.layers) lines.push('Changed the layers of ' + v + ' of ' + f.name + ' to ' + q + '.');
       if (drop || vc) lines.push('Changed the settings of ' + v + ' of ' + f.name + '.');
       PS.saveFlow({ msgHost: mh, buttons: footRefs().el, saveBtn: footRefs().save, fromForm: true, check: vc, itemName: p.name + ' of ' + f.name, lines: lines,
         removeOp: function () { S.ops.push({ fn: function (cf) { var x = PS.findFilament(cf, fid); if (x) x.profiles = x.profiles.filter(function (y) { return y.id !== pid; }); } }); },
         op: function () {
           return { fn: function (cf) {
             var x = PS.findProfile(cf, fid, pid); if (!x) return;
-            x.name = v; x.purpose = pu; x.quality = q;
+            x.name = v; x.purpose = pu; x.layers = q;
             if (drop) delete x.lost;
             x.changes = {}; x.fchanges = {};
             Object.keys(vals).forEach(function (k) { if (PS.SETTING[k].filament) x.fchanges[k] = H.clone(vals[k]); else x.changes[k] = vals[k]; });
@@ -986,14 +989,14 @@
     };
     if (C.sub.adv) { renderProfileAdvanced(col, f, p, F, mh); return; }
     col.appendChild(kindLine(['Profile of ', [f.name]]));
-    /* name, what it is for, quality */
+    /* name, what it is for, Layers */
     var bad = el('div', 'cfg-bad');
     col.appendChild(fld('Name', input(d.name, function (v) { d.name = v; bad.textContent = nameErr(); refreshFoot(); }, { max: 40 }), bad));
     bad.textContent = nameErr();
     col.appendChild(fld('What it is for', input(d.purpose, function (v) { d.purpose = v; refreshFoot(); }, { max: 120 })));
-    var qs = select(PS.QUALITIES.map(function (q) { return [q, q]; }), d.quality, function (v) { d.quality = v; render(); });
-    qs.setAttribute('aria-label', 'Quality');
-    col.appendChild(fld('Quality', qs));
+    var qs = select(PS.LAYERS.map(function (q) { return [q, q]; }), d.layers, function (v) { d.layers = v; render(); });
+    qs.setAttribute('aria-label', 'Layers');
+    col.appendChild(fld('Layers', qs));
     /* what it changes, edited in its advanced settings */
     col.appendChild(grp('What it changes'));
     var keys = Object.keys(d.vals);
@@ -1013,7 +1016,7 @@
     }
     var eb = bt('Edit advanced settings', null, function () { C.sub = { type: 'profile', pid: p.id, adv: true }; C.menuOpen = false; C.flash = null; C.advBad = null; render(); $('#cfg-body').scrollTop = 0; });
     var ew = el('div', 'cfg-adv-entry'); ew.appendChild(eb); col.appendChild(ew);
-    col.appendChild(el('p', 'cfg-note cfg-example', exampleLine(d.name.trim() || p.name, d.quality)));
+    col.appendChild(el('p', 'cfg-note cfg-example', exampleLine(d.name.trim() || p.name, d.layers)));
     if (p.alsoSet) col.appendChild(fld('Also set by ' + p.name, ro(p.alsoSet.map(function (a) { return a[0] + ' ' + a[1]; }).join(' · '))));
     col.appendChild(mh);
     if (C.confirm === 'removeProfile') {
@@ -1045,7 +1048,7 @@
       tabs.appendChild(b);
     });
     col.appendChild(tabs);
-    col.appendChild(el('p', 'adv-based', g.tab === 'print' ? 'Based on Orca\'s print settings for the printer, nozzle and quality chosen at the Settings step.' : 'Based on ' + f.catalog + '.'));
+    col.appendChild(el('p', 'adv-based', g.tab === 'print' ? 'Based on Orca\'s print settings for this profile\'s layers on the printer and nozzle chosen.' : 'Based on ' + f.catalog + '.'));
     var area = el('div', 'adv-col cfg-adv-col');
     var ct = el('div', 'adv-col-top'); ct.appendChild(el('span', 'adv-col-name', g.name)); area.appendChild(ct);
     if (g.tab === 'filament' && S.filamentFail) area.appendChild(msg('error', 'Something went wrong inside PenguinSlicer.', 'Tell PenguinSlicer developers what you were doing when it happened.'));
@@ -1143,7 +1146,7 @@
     function upd() {
       var v = d.name.trim(), taken = f.profiles.some(function (x) { return x.name.toLowerCase() === v.toLowerCase(); });
       bad.textContent = taken ? f.name + ' already has a profile named ' + v + '. Choose another name.' : '';
-      fromNote.textContent = 'The new profile starts with the quality and changes of ' + base().name + '. Change them on its screen.';
+      fromNote.textContent = 'The new profile starts with the layers and changes of ' + base().name + '. Change them on its screen.';
       tf.btn.disabled = !v || taken || !d.purpose.trim();
     }
     upd();
@@ -1151,7 +1154,7 @@
       var v = d.name.trim(), pu = d.purpose.trim(), b = base(), fid = f.id, bid = b.id, newId = H.uid('g-');
       var line = 'Added the profile ' + v + ' of ' + f.name + '.';
       PS.saveFlow({ msgHost: mh, buttons: tf.el, saveBtn: tf.btn, itemName: f.name, lines: [line],
-        op: function () { return { fn: function (cf) { var x = PS.findFilament(cf, fid); if (!x) return; var bp = PS.findProfile(cf, fid, bid) || x.profiles[0]; x.profiles.push({ id: newId, name: v, purpose: pu, quality: bp.quality, changes: H.clone(bp.changes), fchanges: H.clone(bp.fchanges) }); } }; },
+        op: function () { return { fn: function (cf) { var x = PS.findFilament(cf, fid); if (!x) return; var bp = PS.findProfile(cf, fid, bid) || x.profiles[0]; x.profiles.push({ id: newId, name: v, purpose: pu, layers: bp.layers, changes: H.clone(bp.changes), fchanges: H.clone(bp.fchanges) }); } }; },
         done: function () { go(C.section, { type: 'profile', pid: newId }, [line]); } });
     };
   }
@@ -1224,9 +1227,9 @@
     draw();
     sb.run = function () {
       var names = Object.keys(st.ticked), firstId = null;
-      var lines = names.map(function (n) { return 'Added the filament ' + n + '.'; });
+      var lines = names.map(function (n) { return 'Added the filament ' + n + ', with the profile Standard.'; });
       PS.saveFlow({ msgHost: mh, buttons: tf.el, saveBtn: tf.btn, itemName: 'the filaments', lines: lines,
-        op: function () { return { fn: function (cf) { names.forEach(function (n) { if (cf.filaments.length >= 20) return; var id = 'g-' + n.replace(/\W+/g, '').slice(0, 6).toLowerCase(); if (!firstId) firstId = id; cf.filaments.push({ id: id, name: n, catalog: n, profiles: [{ id: id + '-std', name: 'Standard', purpose: n + ' as Orca ships it', quality: 'Standard', changes: {}, fchanges: {} }] }); }); } }; },
+        op: function () { return { fn: function (cf) { names.forEach(function (n) { if (cf.filaments.length >= 20) return; var id = 'g-' + n.replace(/\W+/g, '').slice(0, 6).toLowerCase(); if (!firstId) firstId = id; cf.filaments.push({ id: id, name: n, catalog: n, profiles: [{ id: id + '-std', name: 'Standard', purpose: n + ' as Orca ships it', layers: 'Medium', changes: {}, fchanges: {} }] }); }); } }; },
         done: function () { go(firstId ? 'f:' + firstId : 'printers', null, lines); } });
     };
   }
@@ -1241,9 +1244,28 @@
   var DAYS = { 'Fri Dec 11': '2026-12-11', 'Sat Dec 12': '2026-12-12', 'Sun Dec 13': '2026-12-13', 'Mon Dec 14': '2026-12-14', 'Tue Dec 15': '2026-12-15', 'Wed Dec 16': '2026-12-16' };
   function entryDay(e) { return e.day || PS.NOW_TEXT; }
   function fileName(e) { return 'penguinslicer-6238-' + (DAYS[entryDay(e)] || '2026-12-16') + '.json'; }
+  /* the file holds the configuration's differences over the built-in default (in this mockup, a
+     filament's name and its profiles' names), never a summary of what it holds */
   function fileText(e) {
+    var cf = snapConfig(e), dflt = PS.DEFAULT(), ids = {};
+    dflt.filaments.forEach(function (f) { ids[f.id] = true; });
+    var short = function (f) { return { id: f.id, name: f.name, profiles: f.profiles.map(function (p) { return p.name; }) }; };
     return JSON.stringify({ kind: 'PenguinSlicer configuration', onshape_group: PS.GROUP, after: { who: e.who, day: entryDay(e), time: e.time },
-      filaments: snapConfig(e).filaments.map(function (f) { return { name: f.name, profiles: f.profiles.map(function (p) { return p.name; }) }; }) }, null, 2);
+      differences: { filaments: {
+        added: cf.filaments.filter(function (f) { return !ids[f.id]; }).map(short),
+        removed: dflt.filaments.filter(function (d) { return !cf.filaments.some(function (f) { return f.id === d.id; }); }).map(function (d) { return d.id; }),
+        changed: cf.filaments.filter(function (f) { return ids[f.id]; }).map(short) } } }, null, 2);
+  }
+  /* the filaments a file holds, worked out from its differences over the built-in default */
+  function fileFilaments(o) {
+    var df = (o.differences && o.differences.filaments) || {}, out = [];
+    PS.DEFAULT().filaments.forEach(function (d) {
+      if ((df.removed || []).indexOf(d.id) >= 0) return;
+      var ch = (df.changed || []).filter(function (c) { return c.id === d.id; })[0];
+      out.push(ch ? { name: ch.name, profiles: ch.profiles } : { name: d.name, profiles: d.profiles.map(function (p) { return p.name; }) });
+    });
+    (df.added || []).forEach(function (a) { out.push({ name: a.name, profiles: a.profiles }); });
+    return out.sort(H.byName);
   }
   PS.cfgFileName = fileName; PS.cfgFileText = fileText;
   function snapConfig(e) { var keep = S.ops; S.ops = e.snap.slice(); var cf = PS.config(); S.ops = keep; return cf; }
@@ -1269,21 +1291,31 @@
   function fromFileBox() {
     var ff = C.fromFile;
     if (ff.refused) return msg('error', ff.name + ' is not a PenguinSlicer configuration, so nothing was put back.');
-    var box = el('div', 'cfg-confirm cfg-fromfile'), o = ff.held;
-    var names = o.filaments.map(function (f) { return f.name; }), np = o.filaments.reduce(function (a, f) { return a + f.profiles.length; }, 0);
-    box.appendChild(el('p', null, ff.name + ' was saved after ' + o.after.who + '\'s change of ' + o.after.day + ', ' + (o.after.time || 'the day it was added') + '. It holds the filaments ' + listWords(names) + ', with ' + np + (np === 1 ? ' profile.' : ' profiles.')));
-    if (!ff.entry) { box.appendChild(el('p', 'cfg-note amber', 'That change is not in this History any more, so this mockup cannot put it back.')); }
+    var box = el('div', 'cfg-confirm cfg-fromfile'), o = ff.held, other = o.onshape_group !== PS.GROUP;
+    var held = fileFilaments(o), names = held.map(function (f) { return f.name; }), np = held.reduce(function (a, f) { return a + f.profiles.length; }, 0);
+    box.appendChild(el('p', null, ff.name + ' holds the configuration of ' + o.onshape_group + ' after ' + o.after.who + '\'s change of ' + o.after.day + ', ' + (o.after.time || 'the day it was added') + ': the ' + (names.length === 1 ? 'filament ' : 'filaments ') + listWords(names) + ', with ' + np + (np === 1 ? ' profile.' : ' profiles.')));
+    if (other) box.appendChild(el('p', null, 'Replace the filaments and profiles of ' + PS.GROUP + ' with those in this file? Printers stay as they are. The History keeps what is replaced.'));
+    else if (!ff.entry) { box.appendChild(el('p', 'cfg-note amber', 'That change is not in this History any more, so this mockup cannot put it back.')); }
     else box.appendChild(el('p', null, 'Put back this Onshape group\'s changes as they were in this file? Put back undoes later changes. The History keeps them.'));
-    var acts = el('div', 'cfg-foot'), yes = bt('Put back', 'danger');
-    yes.disabled = !ff.entry;
+    var acts = el('div', 'cfg-foot'), yes = bt(other ? 'Replace' : 'Put back', 'danger');
+    yes.disabled = !other && !ff.entry;
     acts.appendChild(yes); acts.appendChild(bt('Cancel', null, function () { C.fromFile = null; render(); }));
     box.appendChild(acts);
     yes.addEventListener('click', function () {
       yes.textContent = 'Saving…'; yes.disabled = true;
       setTimeout(function () {
         S.nextSave = 'ok'; PS.syncBar();
-        S.ops = ff.entry.snap.slice();
-        var line = 'Put back this Onshape group\'s changes from the file ' + ff.name + '.';
+        var line;
+        if (other) {
+          /* another Onshape group's file: its filaments and profiles replace this Onshape group's (in this mockup, by name, as Orca ships each) */
+          S.ops = S.ops.concat([{ fn: function (cf) {
+            cf.filaments = held.map(function (f, i) { var id = 'g-file' + i; return { id: id, name: f.name, catalog: f.name, profiles: f.profiles.map(function (pn, j) { return { id: id + '-' + j, name: pn, purpose: pn, layers: 'Medium', changes: {}, fchanges: {} }; }) }; });
+          } }]);
+          line = 'Replaced this Onshape group\'s filaments and profiles with those of ' + o.onshape_group + ', from the file ' + ff.name + '.';
+        } else {
+          S.ops = ff.entry.snap.slice();
+          line = 'Put back this Onshape group\'s changes from the file ' + ff.name + '.';
+        }
         addEntry({ kind: 'save', who: PS.ME, day: null, time: nowTime(), lines: [line] });
         PS.afterConfig(true);
         C.fromFile = null;
@@ -1338,7 +1370,7 @@
       setTimeout(function () {
         if (S.nextSave.indexOf('conflict') === 0) {
           S.nextSave = 'ok'; PS.syncBar();
-          addEntry({ kind: 'save', who: 'Sam Rivera', day: null, time: '2:40 pm', lines: ['Changed the settings of Structural.'] }); S.history[0].snap = S.ops.concat([PS.OPS.tough]); S.ops.push(PS.OPS.tough);
+          addEntry({ kind: 'save', who: 'Sam Rivera', day: null, time: '2:40 pm', lines: [PS.toughLine()] }); S.history[0].snap = S.ops.concat([PS.OPS.tough]); S.ops.push(PS.OPS.tough);
           C.confirm = { putback: e, conflict: 'Sam Rivera saved a change at 2:40 pm, after you opened the History.' }; render(); return;
         }
         S.nextSave = 'ok'; PS.syncBar();

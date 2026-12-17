@@ -27,7 +27,7 @@ EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
 BRACKET = (EXAMPLES / "parts" / "bracket.stl").read_bytes()
 #: A save of an Onshape group's differences (format 2) that the slice service's check is never
 #: asked about: a rename and a change of layers.
-SAVE_REQUEST = json.loads((EXAMPLES / "to-be-built" / "wizard-front" /
+SAVE_REQUEST = json.loads((EXAMPLES / "wizard-front" /
                            "configuration-save-request.json").read_text())
 USER, GROUP = "dev-user", "dev-group"
 PLATE = {"plate_id": "plate-1", "submission_id": "submission-1", "parts": {}}

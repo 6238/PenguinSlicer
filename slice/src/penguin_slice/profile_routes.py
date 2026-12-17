@@ -1,4 +1,4 @@
-"""The profiles' routes of the HTTP interface (contracts/slice-http-interface.md, "To be built"):
+"""The profiles' routes of the HTTP interface (contracts/slice-http-interface.md, "The wider catalog and profiles"):
 
     POST /profiles/check     the one check of profiles' changes (profile_check.check_profiles):
                              at a save, with no printer; for the Settings step, for one printer

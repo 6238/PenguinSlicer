@@ -16,11 +16,10 @@ from front_helpers import Lines, front, shut, sign_in
 from penguin_front.configuration_merge import DEFAULT_2, merged
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
-TO_BE_BUILT = EXAMPLES / "to-be-built"
 HAND_WRITTEN_BYTES = (EXAMPLES / "configuration-hand-written.json").read_bytes()
-DIFFERENCES = json.loads((TO_BE_BUILT / "configuration-differences.json").read_text())
-NEW = json.loads((TO_BE_BUILT / "wizard-front" / "configuration-new.json").read_text())
-UNUSABLE = json.loads((TO_BE_BUILT / "wizard-front" / "configuration-unusable.json")
+DIFFERENCES = json.loads((EXAMPLES / "configuration-differences.json").read_text())
+NEW = json.loads((EXAMPLES / "wizard-front" / "configuration-new.json").read_text())
+UNUSABLE = json.loads((EXAMPLES / "wizard-front" / "configuration-unusable.json")
                       .read_text())
 GROUP = {"X-PenguinSlicer-Group": "dev-group"}
 

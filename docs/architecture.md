@@ -305,21 +305,36 @@ another computer or browser. All of this is in
 
 ### The configuration
 
-A group's configuration is one JSON document in the state bucket, read whole and written
-whole, holding the group's filaments, each with a colour and with the profiles the wizard
-offers for it; the printer's Orca profile, from which the plate's size and height come;
-and the units of uploaded files; and no secret. An edit is written on the condition that
-the document has not changed since it was read, so two users cannot silently overwrite
-each other. A group with no document gets a built-in default configuration, and until
-the edit screens exist the configurations are a fixed set. The wizard is never given an
-invalid configuration: when a group's saved document cannot be used, the front server
-serves the default in its place, leaves the saved file untouched and writes an error to
-the log, and the wizard's header names the configuration in use. The list of settings
-for advanced settings and the names of the profile catalog come from the slice service,
-which alone knows the Orca version it runs, and the front server passes them on.
-Reading and writing it are in
+An Onshape group's configuration is stored as its **differences** from the **built-in
+default**, PenguinSlicer's own configuration, which ships with the front server: one JSON
+document in the state bucket for each Onshape group, holding the filaments, profiles and
+printer types for download the Onshape group added, removed or changed, each by an id that
+survives a rename, and the units of uploaded files; no secret. The front server merges the
+differences over the built-in default at every read, so a change PenguinSlicer makes to the
+built-in default reaches every Onshape group that did not change the same thing. A profile
+names its **Layers** (Thin, Medium or Thick), and the slice service's table of layers turns
+that word into a set of Orca print settings for each printer type and nozzle, so one profile
+slices on every printer; its changes to the print settings and to the filament's settings
+apply on top. A save is written on the condition that the differences have not changed
+since they were read, so two users cannot silently overwrite each other, and each save is
+kept in the Onshape group's history (the newest 100 entries). An Onshape group with no
+differences gets the built-in default. The wizard is never given an unusable configuration:
+when an Onshape group's saved differences break a rule, the front server serves the built-in
+default in their place, leaves them untouched and writes an error to the log.
+
+The configuration of before (one whole document an Onshape group saved, with every filament
+and profile written out) is converted to differences once, at its first read, and written
+under its own key only if none is there; the document of before is never written again, so
+a release of before still reads it and a wrong conversion can be corrected by converting
+again. The table of settings for advanced settings, the profile catalog's entries and the
+table of layers come from the slice service, which alone knows the Orca version it runs,
+and the front server passes them on; the conversion asks the slice service too, and writes
+nothing while it cannot be reached. Reading and saving are in
 [the front server's guide](../front/README.md#the-configuration); what it must hold is in
-[its contract](../contracts/configuration.md).
+[its contract](../contracts/configuration.md#format-2-an-onshape-groups-differences). Stage
+1 of [the plan before other Onshape groups](plans/2026-12-17-before-other-groups-plan.md)
+built this under the screens on Thu 2026-12-17: no page saves yet, and the page still
+slices for the H2S's 0.6 mm High Flow nozzle.
 
 ## Sign-in
 
@@ -598,7 +613,8 @@ own computer is described under
 | Slice jobs | The slice service process's memory | Until two hours after the slice ends | Gone; the page submits a waiting or running plate again, unasked, and a finished one is known by its sliced file |
 | A sliced file not yet collected | The slice container's disk | The moments until the front server has stored it | Gone; that slice runs again |
 | Sliced files, at most 50 MB each, with their summaries | The state bucket | Until two hours after the slice ended or two hours after its last print ended, whichever is later; at most about four days after it was last stored, by R2's three-day backstop rule | Kept |
-| Configuration | The state bucket, one document per group | Until edited; an invalid one is left untouched and the default is served in its place | Kept |
+| Configuration | The state bucket: one document of differences per Onshape group, the document of before kept untouched beside it | Until saved again; an unusable one is left untouched and the built-in default is served in its place | Kept |
+| Configuration history | The state bucket, one entry per save, printer change or change of PenguinSlicer's, per Onshape group | The newest 100 entries | Kept |
 | Paired-printer record, with the time of its connector's last sync, noted when the connector goes offline | The state bucket, one per group | Until unpaired; the time is written once each time the connector goes offline and cleared at the connector's next sync, a clearing the bucket refused being tried again at each following sync (built so, the recommendation of an item still open to the owner: [Clearing the recorded time of silence](../delivery/README.md#clearing-the-recorded-time-of-silence)) | Kept |
 | Delivery jobs, each naming the sliced file it used | The state bucket, one record each | Until a day after the delivery job ends | Kept |
 | Printer status and the progress of a print | The relay's memory | Until the next sync replaces them | Gone; the connector's next sync brings them back, within seconds |
@@ -1009,9 +1025,11 @@ Each of these is believed and not yet checked.
 - **Onshape's allowance.** Which allowance the owner's account has (one Onshape app serves
   the hosted service and the development copy, so both count against it); and whether
   renewing a token counts as a call, which matters from phase 4.
-- **What Onshape's panel does,** from phase 4, built and not yet used in real Onshape.
-  Every behaviour of Onshape the panel rests on is believed, and each is recorded at its
-  first use so that the log shows it
+- **What Onshape's panel does,** from phase 4, built and first used in real Onshape on Sun
+  2026-12-06 ([the plan's "Where things stand"](plans/penguin-slicer-plan.md#where-things-stand)).
+  The behaviours those uses showed are marked seen in the fake Onshape; every other
+  behaviour of Onshape the panel rests on is believed, and each is recorded at its first use
+  so that the log shows it
   ([the design's table](specs/2026-12-06-phase-4-onshape-panel-design.md#what-is-believed-and-what-follows-if-it-is-wrong)):
   whether Onshape gives the panel the user and the company (without the user, a different
   person is followed only at the next sign-in; without the company, the group a tab would

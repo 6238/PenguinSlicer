@@ -14,7 +14,7 @@ from penguin_front.app import create_app
 from penguin_front.cookie import COOKIE_NAME, CookieKey, Identity
 from penguin_front.settings import Settings
 from penguin_front.identity import acts_for_group, current_group, signed_in
-from test_rules import BUILT, BUILT_TO_BE_BUILT, offered, requests_to_be_built
+from test_rules import BUILT, offered, stage_1_requests
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "wizard-front"
 #: The requests that act for a group (README-details.md, "Groups and the current group"),
@@ -250,13 +250,13 @@ def marked(app):
             and not rule.rule.startswith("/api/test-")}
 
 
-def test_the_requests_to_be_built_acting_for_a_group_are_those_their_rows_say_are_checked():
-    # The rows of "The requests to be built" built so far (test_rules.BUILT_TO_BE_BUILT): a
-    # row whose Onshape group is "checked" acts for one, a row saying "none" does not.
-    rows = requests_to_be_built()
-    assert ACTS_FOR_GROUP & BUILT_TO_BE_BUILT == {
-        request for request in BUILT_TO_BE_BUILT if rows[request].startswith("checked")}
-    assert {request for request in BUILT_TO_BE_BUILT if rows[request] == "none"} == {
+def test_the_requests_of_stage_1_acting_for_a_group_are_those_their_rows_say_are_checked():
+    # The rows of the contract's table of stage 1: a row whose Onshape group is "checked" acts
+    # for one, a row saying "none" does not.
+    rows = stage_1_requests()
+    assert ACTS_FOR_GROUP & set(rows) == {
+        request for request in rows if rows[request].startswith("checked")}
+    assert {request for request in rows if rows[request] == "none"} == {
         ("GET", "/api/settings-table"), ("POST", "/api/catalog/entries"),
         ("GET", "/api/catalog/offered")}
 

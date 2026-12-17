@@ -17,9 +17,13 @@ Printer delivery is built, and so is everything the plan's phase 5 (the phase fo
 real printer) asks of it, but for the session at the real printer. The front server runs
 the relay inside its own process, and the whole chain (the wizard in a browser, the front
 server with the relay, the connector and a simulated printer) has been run together on one
-machine. It has never met a real printer, never run on Windows, and never been reached
-from another machine, since nothing of PenguinSlicer is hosted yet; what only the session
-at the real printer can settle is listed in
+machine. It first met the real H2S on Sat 2026-12-05, with the connector on a Windows
+computer reaching a development copy of PenguinSlicer from another machine
+([the record of the first prints](../docs/orchestration/printer/records/2026-12-05-first-prints-at-the-h2s.md));
+since Sun 2026-12-06 the shop's connector reaches the hosted service, and on Sun 2026-12-13
+a print was sent from it to the printer's AMS
+([what the H2S sends](../docs/orchestration/printer/h2s-messages.md#the-first-print-from-the-ams-read-on-sun-2026-12-13)).
+What only the session at the real printer can still settle is listed in
 [What only the session at the H2S can settle](#what-only-the-session-at-the-h2s-can-settle),
 and what is built and what is not in
 [What is built and what is not](#what-is-built-and-what-is-not). The wizard's Send step
@@ -99,8 +103,8 @@ tests and for trying printer delivery alone on one machine. The relay holds the 
 jobs and the printer's last status, and answers the caller's pages.
 
 **The connector** runs on **the connector's computer**: the computer the connector runs on,
-anywhere that reaches the printer over the network. It is a plain program for Windows, macOS or Linux. It has never
-yet been run on Windows, the likely system. It talks to the printer over the local
+anywhere that reaches the printer over the network. It is a plain program for Windows, macOS or Linux. It was first
+run on Windows, the likely system, on Sat 2026-12-05. It talks to the printer over the local
 network and to the relay over the internet.
 
 **The connector opens no port.** It only ever calls out to the relay; nothing calls it. Two
@@ -133,8 +137,8 @@ group may be one. Setting up asks things of that person at the printer and at th
 connector's computer, and each is a requirement a reader may object to. All of it is as
 built, the last step, typing the pairing code into PenguinSlicer, included
 ([Pairing](#pairing)), and all of it has been tried on one machine against the simulated
-printer. None of it has been tried on Windows, and none of it has been confirmed at the
-real printer with this code; that waits for **the session at the H2S**, one planned
+printer. Installing, pairing and running the connector were done on Windows at the real
+printer on Sat 2026-12-05; what is still unseen there waits for **the session at the H2S**, one planned
 session of trying and measuring at the real printer
 ([What only the session at the H2S can settle](#what-only-the-session-at-the-h2s-can-settle)).
 
@@ -445,8 +449,8 @@ started; in both the printer reads as printing, and the connector still syncs ea
 a cancel still reaches it within a second.
 
 **Built,** on both halves, tested on fake clocks, and run inside the front server on one
-machine; never yet held through Cloudflare and Railway, since nothing is hosted yet (the
-plan's phase 3). Each sync says whether the connector wants it held, and only an idle
+machine; held through Cloudflare and Railway since the shop's connector first reached the
+hosted service on Sun 2026-12-06. Each sync says whether the connector wants it held, and only an idle
 connector's is: a connector that never asks, as the first connectors built did (none is installed),
 is answered at once and keeps its 5-second rhythm. Each answer says whether
 the relay holds idle syncs, and the connector follows the rhythms above only with a relay
@@ -2283,8 +2287,9 @@ thing to be learned is listed with what depends on it:
   connector unless it is in LAN-only mode with Developer Mode on, as the connector as built
   tells the administrator, and what the printer no longer does in that mode
   ([The printer's required mode](#the-printers-required-mode)).
-- **The connector on Windows**, the likely system of the connector's computer, where it has
-  never run: installing, pairing, running, finding the printer through the firewall.
+- **The connector on Windows**, the likely system of the connector's computer: installing,
+  pairing and running were done there on Sat 2026-12-05; what Windows does to a program
+  reaching the local network when its firewall stands in the way is still unseen.
 
 The printer's messages in the log then replace the invented scenarios, and the simulated
 printer starts to prove something about the real one.
@@ -2487,12 +2492,12 @@ last-print note are built and walked over that chain ([the wizard's guide](../wi
   saying which source will be used is the owner's to ask for; until then the log says when
   a printer drew from another source.
 
-**Never done.** Run against the real printer by this code. Run on Windows. Reached by a
-connector on another computer, and so held through Cloudflare and Railway: nothing is hosted
-yet, and the hosted front server's memory with fifty held syncs is unmeasured. A report of
-connector telemetry sent from another computer, or about a real printer's connection: the
-joined suite's connector sends its reports from the same machine, about the simulated
-printer.
+**Done at the real printer.** Run against the H2S, with the connector on a Windows
+computer on another machine, on Sat 2026-12-05
+([the record](../docs/orchestration/printer/records/2026-12-05-first-prints-at-the-h2s.md));
+reached through Cloudflare and Railway by the shop's connector since Sun 2026-12-06, its
+telemetry and the printer's messages in the hosted log. **Never done.** The hosted front
+server's memory with fifty held syncs is unmeasured.
 
 **Not handled, by design.** Pausing a running print, or resuming one, from PenguinSlicer. More than one printer
 for a group. A queue of prints. Checking the printer's certificate. Starting the connector

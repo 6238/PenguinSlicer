@@ -80,7 +80,7 @@ so the four profiles are the best the present shape allows.
   filament consumption and longer printing time". [Orca: `0.20mm Strength @BBL X1C.json`]
 - **The filament profile.** Generic PETG for the H2S prints at 255 °C, cools the part with
   the fan between 40 and 90 percent, and limits the flow to 12 mm³/s
-  ([its flattened profile](../../slice/src/penguin_slice/profiles/catalog/filament/Generic_PETG__BBL_H2S.json)).
+  ([its catalog filament's file](../../slice/src/penguin_slice/profiles/catalog/filament/Generic_PETG.json), which holds its profile for the H2S).
   At 12 mm³/s a 0.62 mm line moves at most about 107 mm/s at 0.18 mm layers, 80 mm/s at
   0.24 mm and 65 mm/s at 0.30 mm, whatever the process profile asks; the walls and infill
   of every PETG print are held there. [Orca, inference by arithmetic]

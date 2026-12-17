@@ -30,7 +30,7 @@ test('shape=new answers the built-in default with no differences, named as the O
   assert.equal(configurationNewProblem(answer.body), null);
   assert.deepEqual(answer.body.configuration.filaments.map((f) => f.name), ['G-Flex PETG', 'PETG', 'PLA'], 'sorted by name');
   assert.deepEqual([answer.body.revision, answer.body.differences, answer.body.unusable], [null, null, null]);
-  assert.equal(answer.body.default_version, example('to-be-built/configuration-default-2.json').default_version);
+  assert.equal(answer.body.default_version, example('configuration-default-2.json').default_version);
   assert.equal((await ask(server, 'GET', '/api/configuration?shape=new')).body.name, ME.groups[0].name, 'no group named: the first');
   assert.deepEqual((await ask(server, 'GET', '/api/configuration')).body, TODAYS_CONFIGURATION());
   assert.deepEqual((await ask(server, 'GET', '/api/configuration?shape=old')).body, TODAYS_CONFIGURATION());
@@ -38,12 +38,12 @@ test('shape=new answers the built-in default with no differences, named as the O
 
 test('the unusable form is answered to shape=new when the test asks for it, and can be turned on later', async () => {
   const unusable = new FakeFrontServer({ configurationUnusable: true });
-  assert.deepEqual((await ask(unusable, 'GET', '/api/configuration?shape=new')).body, example('to-be-built/wizard-front/configuration-unusable.json'));
+  assert.deepEqual((await ask(unusable, 'GET', '/api/configuration?shape=new')).body, example('wizard-front/configuration-unusable.json'));
   assert.deepEqual((await ask(unusable, 'GET', '/api/configuration')).body, TODAYS_CONFIGURATION());
   const server = new FakeFrontServer();
   assert.deepEqual((await ask(server, 'GET', '/api/configuration?shape=new')).body, builtInDefaultAnswer());
   server.configurationUnusable = true;
-  assert.deepEqual((await ask(server, 'GET', '/api/configuration?shape=new')).body, example('to-be-built/wizard-front/configuration-unusable.json'));
+  assert.deepEqual((await ask(server, 'GET', '/api/configuration?shape=new')).body, example('wizard-front/configuration-unusable.json'));
 });
 
 test('the table of settings in format 2 holds today\'s settings and the example\'s filament settings and catalog; format 1 to every other read', async () => {
@@ -52,7 +52,7 @@ test('the table of settings in format 2 holds today\'s settings and the example\
   assert.deepEqual([answer.status, answer.version, answer.body], [200, VERSION, settingsTable2()]);
   assert.equal(answer.body.format, 2);
   assert.deepEqual(answer.body.settings, example('settings-table.json').settings);
-  assert.deepEqual(answer.body.catalog, example('to-be-built/settings-table-2.json').catalog);
+  assert.deepEqual(answer.body.catalog, example('settings-table-2.json').catalog);
   assert.equal(settingsTableProblem(answer.body), null);
   assert.deepEqual((await ask(server, 'GET', '/api/settings-table')).body, example('settings-table.json'));
   assert.deepEqual((await ask(server, 'GET', '/api/settings-table?format=1')).body, example('settings-table.json'));
@@ -67,7 +67,7 @@ test('the catalog entries are worked out from the request: each known alias\'s f
   assert.equal(entriesProblem(answer.body), null);
   assert.deepEqual(answer.body.filaments.map((f) => [f.alias, f.profiles[0].name]), [['Generic PETG', 'Generic PETG @BBL H2S'], ['Generic PLA', 'Generic PLA @BBL H2S']]);
   assert.ok(answer.body.filaments[0].profiles[0].fits.some((fit) => fit.printer === DEFAULT_TARGET.printer && fit.nozzle_flow === 'high_flow'));
-  assert.deepEqual(answer.body.layers, { [DEFAULT_TARGET.printer]: example('to-be-built/slice-http/catalog-entries.json').layers[DEFAULT_TARGET.printer] });
+  assert.deepEqual(answer.body.layers, { [DEFAULT_TARGET.printer]: example('slice-http/catalog-entries.json').layers[DEFAULT_TARGET.printer] });
   assert.deepEqual(answer.body.process_values['0.24mm Balanced Quality @BBL H2S 0.6 nozzle'],
     example('settings-table.json').process_values['0.24mm Balanced Quality @BBL H2S 0.6 nozzle'], 'today\'s whole values');
   assert.deepEqual(answer.body.lost, { printers: ['Bambu Lab X9 0.4 nozzle'], filaments: ['Northwind PETG Matte'] });
@@ -77,7 +77,7 @@ test('the catalog entries are worked out from the request: each known alias\'s f
 test('the offered catalog filaments are the slice service\'s example, passed through', async () => {
   const server = new FakeFrontServer();
   assert.deepEqual(await ask(server, 'GET', '/api/catalog/offered'),
-    { status: 200, version: VERSION, cache: 'no-store', body: example('to-be-built/slice-http/catalog-offered.json') });
+    { status: 200, version: VERSION, cache: 'no-store', body: example('slice-http/catalog-offered.json') });
 });
 
 test('a front server of before ignores shape=new and format=2, knows no catalog route, and answers with an older version', async () => {

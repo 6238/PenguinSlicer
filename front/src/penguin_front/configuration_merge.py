@@ -1,7 +1,7 @@
 """The merge of the built-in default with an Onshape group's differences (format 2), in the
 front server only: the wizard never merges (docs/specs/2026-12-15-editing-a-groups-
 configuration-design-details.md, "An Onshape group's differences, format 2"; contracts/
-configuration.md, "To be built: format 2, an Onshape group's differences").
+configuration.md, "Format 2, an Onshape group's differences").
 
 - **The built-in default** is `default_configuration_2.json`, read once (`DEFAULT_2`); its
   `default_version` is derived from its `changes` (`default_version_of`), which the fast

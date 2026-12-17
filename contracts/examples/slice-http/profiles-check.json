@@ -10,6 +10,7 @@
       "report": {
         "code": "slice.bad_filament_overrides",
         "message": "Nozzle temperature must be at most 350, not 2400.",
+        "where": {"stage": "checking"},
         "remedy": "Change that setting to a value it takes, or back to the profile's, and slice again.",
         "action": "choose_profiles",
         "retryable": false,
@@ -26,6 +27,7 @@
       "report": {
         "code": "slice.setting_past_printer_limit",
         "message": "Normal printing must be at most 12000 on a Bambu Lab A1 with a 0.4 mm nozzle, not 15000.",
+        "where": {"stage": "checking"},
         "remedy": "Change that setting, or choose another printer.",
         "action": "choose_profiles",
         "retryable": false,

@@ -10,7 +10,7 @@ from penguin_slice import profile_check, profile_routes, settings_table
 from profile_catalog import A1, H2S_06, small_catalog
 from test_web import app_with, work  # noqa: F401 - a fixture
 
-TO_BE_BUILT = CONTRACTS / "examples" / "to-be-built" / "slice-http"
+SLICE_HTTP = CONTRACTS / "examples" / "slice-http"
 H2S = "Bambu Lab H2S 0.6 nozzle"
 
 
@@ -22,7 +22,7 @@ class TestTheValues:
     def test_the_contracts_example(self):
         """filament-values.json is shortened: every field but `values` is the answer's, and each
         value it gives is the answer's."""
-        example = json.loads((TO_BE_BUILT / "filament-values.json").read_text())
+        example = json.loads((SLICE_HTTP / "filament-values.json").read_text())
         answer = profile_check.filament_values("Generic PETG", H2S, "high_flow")
         assert {k: v for k, v in answer.items() if k != "values"} == {k: v for k, v in example.items() if k != "values"}
         assert {name: answer["values"][name] for name in example["values"]} == example["values"]
@@ -74,11 +74,9 @@ class TestTheRoutes:
     def test_the_contracts_example_of_an_unknown_filament(self, work):  # noqa: F811
         client, _pool, _parts = app_with(work, upload_box=False)
         answer = values_of(client, alias="Northwind PETG Matte", printer=H2S, nozzle_flow="high_flow")
-        example = json.loads((TO_BE_BUILT / "unknown-filament.json").read_text())
-        body = answer.get_json()
+        example = json.loads((SLICE_HTTP / "unknown-filament.json").read_text())
         assert answer.status_code == 404
-        assert body.pop("where") == {"stage": "checking"}          # every report of the slice service has it
-        assert body == example
+        assert answer.get_json() == example
 
     @pytest.mark.parametrize("query", [{}, {"alias": "Generic PETG", "printer": H2S},
                                        {"alias": "Generic PETG", "printer": H2S, "nozzle_flow": "turbo"},

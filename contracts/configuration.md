@@ -15,14 +15,17 @@ only the Orca profile to slice for. The settings a user can change in advanced s
 the names of the profiles the slice service knows, come from the slice service in the
 [table of settings](settings-table.md), not from the configuration.
 
-This file describes the code as built, format 1, but for its last section,
-[To be built: format 2, an Onshape group's differences](#to-be-built-format-2-an-onshape-groups-differences).
+This file describes the code as built. The sections up to the annotated example describe
+format 1, which the front server still reads for pages of before and to start an Onshape
+group's differences, and never writes; its last section,
+[Format 2, an Onshape group's differences](#format-2-an-onshape-groups-differences), describes
+the format a configuration is saved in.
 
 ## Fields
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `format` | integer | yes | The number of the document's format. This file describes format `1`. |
+| `format` | integer | yes | The number of the document's format: `1` for these fields; format `2` is in [Format 2, an Onshape group's differences](#format-2-an-onshape-groups-differences). |
 | `printer` | string | yes | The Orca printer profile the group slices for, by Orca's own name, from the profile catalog (for example `Bambu Lab H2S 0.6 nozzle`). The plate's size and height, for the Layout step and for the placement check, come from this profile's printable area and printable height, which the [table of settings](settings-table.md#printer) gives. |
 | `upload_units` | string | yes | How a part uploaded from a file is read, since an STL file carries no units: `"in"` for inches, `"mm"` for millimetres. The wizard's switch beside the upload area starts at this value. |
 | `filaments` | array | yes | The group's filaments, 1 to 20 (see Filament), in the order the Filament menu offers them. The first is the one a new plate starts with. |
@@ -90,7 +93,7 @@ the saved document untouched, and writes an error to the log naming the group an
 first rule broken, with the path of the field (`filaments[1].profiles[0].purpose`). The
 wizard is never given an invalid document and has no screen for one; its header names
 the default, which is how the person who wrote the document sees that it was not taken
-([Reading it and writing it](../front/README.md#reading-it-and-writing-it)).
+([Reading it](../front/README.md#reading-it)).
 
 What the front server does not check: that each Orca name is in the profile catalog, and
 that each override is in the table of settings with a value it allows. Those are the slice
@@ -113,11 +116,12 @@ until the first upgrade of Orca the catalog does not change.
   the number of its format ([the contracts](README.md)). A front server reads every format
   up to its own. A change to the format that a front server of the previous version could
   not read takes a new number.
-- **A fixed set, until the edit screens exist.** Until the configuration's edit screens
-  exist, every group gets the built-in default, unless the owner writes a document by
-  hand for that group and places it in the state bucket through Cloudflare's console,
-  following the annotated example below
-  ([The fixed set, until the edit screens exist](../front/README.md#the-fixed-set-until-the-edit-screens-exist)).
+- **No page saves yet.** Until the configuration area ships, no page writes a
+  configuration: every Onshape group gets the built-in default merged with its
+  differences, which exist only where a document of this format, written by hand and placed
+  in the state bucket through Cloudflare's console as the annotated example below shows,
+  was converted at its first read
+  ([The move to the new form](../front/README.md#the-move-to-the-new-form)).
 
 ## The built-in default
 
@@ -253,9 +257,10 @@ Field by field:
 - `overrides`: optional. Each key is Orca's own name for a process setting, as the table
   of settings lists it, and each value is a string written as Orca writes it: whole
   numbers as `"4"`, percentages with the sign (`"40%"`), choices by Orca's value
-  (`"gyroid"`), on and off as `"1"` and `"0"`. A setting of the filament or the printer
-  profile cannot be replaced; a group that needs another temperature needs another Orca
-  filament profile.
+  (`"gyroid"`), on and off as `"1"` and `"0"`. A setting of the printer profile cannot be
+  replaced; a setting of the filament profile, such as another temperature, is replaced
+  through a profile's `filament_overrides` in format 2
+  ([Format 2, an Onshape group's differences](#format-2-an-onshape-groups-differences)).
 
 A mistake of form (a missing comma, a misspelled field, a colour without its `#`) makes the
 document invalid: the group gets the default, the header says so, and the log names the
@@ -263,14 +268,11 @@ mistake. A mistake of content that the front server cannot see (a profile name t
 does not hold, a setting the slice service does not accept) is met when the group slices
 with that profile, as the slice service's refusal.
 
-## To be built: format 2, an Onshape group's differences
+## Format 2, an Onshape group's differences
 
-Fixed by [editing an Onshape group's configuration](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#the-built-in-default-and-an-entry)
-and [profiles an Onshape group makes for itself](../docs/specs/2026-12-15-group-profiles-design-details.md#the-configuration-contractsconfigurationmd-the-editing-designs-format-2),
-and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)). Each row names the
-unit of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#units)
-that builds it; its examples are under [examples/to-be-built/](examples/to-be-built/README.md).
-Until then the body above holds. A group in this section is an **Onshape group**.
+As [editing an Onshape group's configuration](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#the-built-in-default-and-an-entry)
+and [profiles an Onshape group makes for itself](../docs/specs/2026-12-15-group-profiles-design-details.md#the-configuration-contractsconfigurationmd-the-editing-designs-format-2)
+fixed it. A group in this section is an **Onshape group**.
 
 Format 2 stores an Onshape group's configuration as its **differences** from the **built-in
 default**, which is one file of PenguinSlicer's, so that a change PenguinSlicer developers make
@@ -279,25 +281,25 @@ server **merges** the two and the page reads only the merged configuration. Form
 pages of before: `config/<group>.json` is never written again, and is read once to start an
 Onshape group's differences.
 
-| Name | Shape | Built in |
-|---|---|---|
-| The built-in default | One file of the front server, `front/src/penguin_front/default_configuration_2.json`, equal to [configuration-default-2.json](examples/to-be-built/configuration-default-2.json). Fields: `format` `2`; `default_version`; `upload_units`; `filaments` (1 to 20, each a filament, below); `dropped`; `changes`. It holds no `download_printers` | 1A (the file), 1F (its read) |
-| `default_version` | Derived, never written by hand: the `at` of the last item of `changes`, a full stop and the number of items (`"2026-12-14.1"`). A change to the file that adds no item to `changes` leaves it unchanged, and a fast test that recomputes it fails | 1F |
-| A filament | `id`, `name` (1 to 40 characters, unique among the filaments), `catalog_filament` (the catalog filament's alias: 1 to 80 characters, never holding `" @"`), `profiles` (1 to 20 entries of a profile), `note` (optional, as in format 1). No colour and no order: every list of filaments is sorted by name after Unicode case folding, the Filament menu included. A filament's profiles keep the built-in default's order, the Onshape group's added profiles after them in the order added | 1F |
-| The entry of a profile | The one shape, in the built-in default and in an Onshape group's differences alike: `id`; `name` (1 to 40, unique in its filament); `purpose` (1 to 120); `layers` (`"thin"`, `"medium"` or `"thick"`); `overrides` (optional, the process settings changed, as format 1's, never a setting of the table of settings' `follows_nozzle`: layer height and the line widths follow the nozzle and the layers); `filament_overrides` (optional, below); `note` (optional). No field names a printer type, a nozzle, a filament profile or Orca print settings: the Orca print settings come from `layers` by the table of layers' row for the plate's printer type and nozzle ([the catalog entries](slice-http-interface.md#to-be-built-the-wider-catalog-and-profiles)), and a profile prints with its filament's `catalog_filament`. Left out, `overrides` and `filament_overrides` mean none | 1F |
-| `filament_overrides` | Filament settings changed, under Orca's names (1 to 100 characters): each value a string, or, for a setting of the table of settings' `filament_settings` that is `per_variant`, an object with `standard` and/or `high_flow`, each a string; a flow left out keeps the catalog filament's value. A plain string for a `per_variant` setting is refused (rule 10). Names of `filament_settings` only, but in the built-in default, which may also hold any name of Orca's filament options and `filament_id` (G-Flex PETG's entry holds the 29 values of its own filament profile, `filament_vendor` and `filament_id` among them) | 1F (the configuration), 1C (the slice service's check) |
-| Identifiers | `id` is 1 to 16 characters of `[a-z0-9]`. A filament's is unique among filaments, a profile's within its filament. **The built-in default's ids** are fixed in its file, never reused (`dropped` included), always begin with `d` and are never 8 characters long; the wizard makes exactly 8 random characters when it adds a filament or a profile, and the conversion exactly 8, so the two never meet. Never shown to a user | 1A (the default's), 1F, 1W |
-| `dropped` | Entries the built-in default dropped, each a whole filament, or `{"filament": <filament id>, "profile": <entry of a profile>}`, with its content, kept for Onshape groups whose differences use them; never offered to others | 1F |
-| `changes` | Items of `{"at": <a date, YYYY-MM-DD>, "lines": [<lines>]}`, newest last, each line of the history's line shape ([the history](wizard-front-server.md#to-be-built-the-configuration-format-2-its-history-and-the-catalog)) with the `id` of the item it names. It never names an Onshape group or a person. The source of PenguinSlicer's entries in the history | 1F, 1H |
-| An Onshape group's differences | Format `2`, stored at `config-2/<group>.json` in the state bucket, kind `configuration` ([configuration-differences.json](examples/to-be-built/configuration-differences.json)). Fields: `format`; `saved` (optional); `upload_units` (present only when it differs from the built-in default's); `download_printers` (optional, left out meaning none); `filaments` (optional) with `added`, `removed` and `changed`, each optional, left out meaning none | 1F |
-| `saved` | Written by the front server at every save, whatever the page sent: `{"save": <the save's id>, "by": {"name"}, "at": <RFC 3339 UTC>}`. Absent from a document placed by hand | 1F |
-| `download_printers` | 0 to 10 printer types for download, each `{"printer": <the name of Orca's printer profile>, "nozzle_flow": "standard" or "high_flow"}`, naming the nozzle a new plate starts with. At most one entry for each printer type (model). The built-in default has none: an Onshape group with no printer and none for download slices for the built-in default's printer type and nozzle, the H2S with the 0.6 mm High Flow nozzle | 1F |
-| `filaments.added`, `.removed`, `.changed` | `added`: whole filaments, as in the built-in default. `removed`: ids of the built-in default's filaments. `changed`: `{"id": <a built-in default filament's id>, "name"?, "profiles"?: {"added"?, "removed"?, "changed"?}}`, only the fields changed; a changed profile carries `id` and only what changed: `name`, `purpose`, `layers`, and `overrides` and `filament_overrides` as maps of only the settings changed, merged name by name over the built-in default's (a per-flow value flow by flow), a name mapped to `null` removing the built-in default's change of it | 1F |
-| The merge | Start from the built-in default's `filaments`; drop the ids in `removed`; apply `changed` at the grain above; add `added`; for each filament or profile in `dropped` that the differences change or add a profile under, or whose leaving would leave no filament or a filament with no profile, add it back marked `"no_longer_offered": true`; settle names (below); order as above. A `removed` or `changed` id the built-in default no longer holds, even in `dropped`, is ignored | 1F |
-| Names in one place | A filament or profile **holds differences** when it is added, or one of the built-in default's the Onshape group changed. Of two of one name in one place (the filaments, or one filament's profiles), one holding differences and one not, the one not holding them is left out. When both hold differences, both show, the built-in default's with `"display_suffix": " (PenguinSlicer)"`. None holding differences is ever left out | 1F |
-| The merged configuration | As the built-in default's `format`, `upload_units` and `filaments` after the merge, with `download_printers` (the differences' list, `[]` when none), each filament and profile carrying `no_longer_offered` and `display_suffix` only where they apply | 1F |
-| The configuration file | Kind `penguinslicer_configuration`, format 1, what History's Download saves and Put back from a file reads ([configuration-file.json](examples/to-be-built/configuration-file.json)): `kind`, `format`, `group`, `group_name`, `entry`, `at`, `by` (`{"name"}`), `default_version`, `differences` (format 2). It holds no printer, printer connector or nozzle, and no summary of what it holds: what it holds is worked out from its `differences`. `group_name`, `by` and `at` are its own record of where it came from and decide nothing. `differences` at most 256 kB, the file at most 300 kB | 1H (written), 1F (read) |
-| Format 1 turned into differences | At the first read with `shape=new` of an Onshape group that has no `config-2/<group>.json`, written there with `if_absent` and no history entry; never written back. The rules are [the editing design's](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#an-onshape-groups-differences-format-2) ("Format 1 turned into differences"): `printer` becomes `download_printers`, each `process` a `layers` word with the differing values carried into `overrides`, a filament matched to the built-in default's by `name` and `catalog_filament`, an added item's id the first 8 characters of a base-32 SHA-256 of `"f\n"` and its name (`"p\n"` for a profile), and a format 1 filament on G-Flex PETG's own filament profile matched to `dgflex` by name | 1F |
+| Name | Shape |
+|---|---|
+| The built-in default | One file of the front server, `front/src/penguin_front/default_configuration_2.json`, equal to [configuration-default-2.json](examples/configuration-default-2.json). Fields: `format` `2`; `default_version`; `upload_units`; `filaments` (1 to 20, each a filament, below); `dropped`; `changes`. It holds no `download_printers` |
+| `default_version` | Derived, never written by hand: the `at` of the last item of `changes`, a full stop and the number of items (`"2026-12-14.1"`). A change to the file that adds no item to `changes` leaves it unchanged, and a fast test that recomputes it fails |
+| A filament | `id`, `name` (1 to 40 characters, unique among the filaments), `catalog_filament` (the catalog filament's alias: 1 to 80 characters, never holding `" @"`), `profiles` (1 to 20 entries of a profile), `note` (optional, as in format 1). No colour and no order: every list of filaments is sorted by name after Unicode case folding, the Filament menu included. A filament's profiles keep the built-in default's order, the Onshape group's added profiles after them in the order added |
+| The entry of a profile | The one shape, in the built-in default and in an Onshape group's differences alike: `id`; `name` (1 to 40, unique in its filament); `purpose` (1 to 120); `layers` (`"thin"`, `"medium"` or `"thick"`); `overrides` (optional, the process settings changed, as format 1's, never a setting of the table of settings' `follows_nozzle`: layer height and the line widths follow the nozzle and the layers); `filament_overrides` (optional, below); `note` (optional). No field names a printer type, a nozzle, a filament profile or Orca print settings: the Orca print settings come from `layers` by the table of layers' row for the plate's printer type and nozzle ([the catalog entries](slice-http-interface.md#the-wider-catalog-and-profiles)), and a profile prints with its filament's `catalog_filament`. Left out, `overrides` and `filament_overrides` mean none |
+| `filament_overrides` | Filament settings changed, under Orca's names (1 to 100 characters): each value a string, or, for a setting of the table of settings' `filament_settings` that is `per_variant`, an object with `standard` and/or `high_flow`, each a string; a flow left out keeps the catalog filament's value. A plain string for a `per_variant` setting is refused (rule 10). Names of `filament_settings` only, but in the built-in default, which may also hold any name of Orca's filament options and `filament_id` (G-Flex PETG's entry holds the 29 values of its own filament profile, `filament_vendor` and `filament_id` among them). The front server checks the form; the slice service's check holds the names and values |
+| Identifiers | `id` is 1 to 16 characters of `[a-z0-9]`. A filament's is unique among filaments, a profile's within its filament. **The built-in default's ids** are fixed in its file, never reused (`dropped` included), always begin with `d` and are never 8 characters long; the wizard makes exactly 8 random characters when it adds a filament or a profile, and the conversion exactly 8, so the two never meet. Never shown to a user |
+| `dropped` | Entries the built-in default dropped, each a whole filament, or `{"filament": <filament id>, "profile": <entry of a profile>}`, with its content, kept for Onshape groups whose differences use them; never offered to others |
+| `changes` | Items of `{"at": <a date, YYYY-MM-DD>, "lines": [<lines>]}`, newest last, each line of the history's line shape ([the history](wizard-front-server.md#the-configuration-format-2-its-history-and-the-catalog)) with the `id` of the item it names. It never names an Onshape group or a person. The source of PenguinSlicer's entries in the history |
+| An Onshape group's differences | Format `2`, stored at `config-2/<group>.json` in the state bucket, kind `configuration` ([configuration-differences.json](examples/configuration-differences.json)). Fields: `format`; `saved` (optional); `upload_units` (present only when it differs from the built-in default's); `download_printers` (optional, left out meaning none); `filaments` (optional) with `added`, `removed` and `changed`, each optional, left out meaning none |
+| `saved` | Written by the front server at every save, whatever the page sent: `{"save": <the save's id>, "by": {"name"}, "at": <RFC 3339 UTC>}`. Absent from a document placed by hand |
+| `download_printers` | 0 to 10 printer types for download, each `{"printer": <the name of Orca's printer profile>, "nozzle_flow": "standard" or "high_flow"}`, naming the nozzle a new plate starts with. At most one entry for each printer type (model). The built-in default has none: an Onshape group with no printer and none for download slices for the built-in default's printer type and nozzle, the H2S with the 0.6 mm High Flow nozzle |
+| `filaments.added`, `.removed`, `.changed` | `added`: whole filaments, as in the built-in default. `removed`: ids of the built-in default's filaments. `changed`: `{"id": <a built-in default filament's id>, "name"?, "profiles"?: {"added"?, "removed"?, "changed"?}}`, only the fields changed; a changed profile carries `id` and only what changed: `name`, `purpose`, `layers`, and `overrides` and `filament_overrides` as maps of only the settings changed, merged name by name over the built-in default's (a per-flow value flow by flow), a name mapped to `null` removing the built-in default's change of it |
+| The merge | Start from the built-in default's `filaments`; drop the ids in `removed`; apply `changed` at the grain above; add `added`; for each filament or profile in `dropped` that the differences change or add a profile under, or whose leaving would leave no filament or a filament with no profile, add it back marked `"no_longer_offered": true`; settle names (below); order as above. A `removed` or `changed` id the built-in default no longer holds, even in `dropped`, is ignored |
+| Names in one place | A filament or profile **holds differences** when it is added, or one of the built-in default's the Onshape group changed. Of two of one name in one place (the filaments, or one filament's profiles), one holding differences and one not, the one not holding them is left out. When both hold differences, both show, the built-in default's with `"display_suffix": " (PenguinSlicer)"`. None holding differences is ever left out |
+| The merged configuration | As the built-in default's `format`, `upload_units` and `filaments` after the merge, with `download_printers` (the differences' list, `[]` when none), each filament and profile carrying `no_longer_offered` and `display_suffix` only where they apply |
+| The configuration file | Kind `penguinslicer_configuration`, format 1, what History's Download saves and Put back from a file reads ([configuration-file.json](examples/configuration-file.json)): `kind`, `format`, `group`, `group_name`, `entry`, `at`, `by` (`{"name"}`), `default_version`, `differences` (format 2). It holds no printer, printer connector or nozzle, and no summary of what it holds: what it holds is worked out from its `differences`. `group_name`, `by` and `at` are its own record of where it came from and decide nothing. `differences` at most 256 kB, the file at most 300 kB |
+| Format 1 turned into differences | At the first read with `shape=new` of an Onshape group that has no `config-2/<group>.json`, written there with `if_absent` and no history entry; never written back. The rules are [the editing design's](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#an-onshape-groups-differences-format-2) ("Format 1 turned into differences"): `printer` becomes `download_printers`, each `process` a `layers` word with the differing values carried into `overrides`, a filament matched to the built-in default's by `name` and `catalog_filament`, an added item's id the first 8 characters of a base-32 SHA-256 of `"f\n"` and its name (`"p\n"` for a profile), and a format 1 filament on G-Flex PETG's own filament profile matched to `dgflex` by name |
 
 **Rules added to "When a document is invalid",** for format 2, numbered after the six above.
 Rules 1 to 4 and 6 hold for format 2 as for format 1, rule 3 over the fields of this section;
@@ -318,10 +320,7 @@ The limits of 20 filaments and 20 profiles of one filament are checked on the me
 configuration at a save that adds an entry, never at a read. The front server checks no name
 against the profile catalog and no override against the table of settings; at a save that adds
 or changes a profile's `overrides` or `filament_overrides` it asks the slice service's check
-with no printer ([the slice service's HTTP interface](slice-http-interface.md#to-be-built-the-wider-catalog-and-profiles)).
+with no printer ([the slice service's HTTP interface](slice-http-interface.md#the-wider-catalog-and-profiles)).
 A stored format 2 document that breaks a rule is **unusable**: the read answers the built-in
-default alone with `unusable` ([the wizard and the front server](wizard-front-server.md#to-be-built-the-configuration-format-2-its-history-and-the-catalog)),
+default alone with `unusable` ([the wizard and the front server](wizard-front-server.md#the-configuration-format-2-its-history-and-the-catalog)),
 and the first save replaces it.
-
-When this section is built, the annotated example's sentence "a group that needs another
-temperature needs another Orca filament profile" becomes a pointer to `filament_overrides`.

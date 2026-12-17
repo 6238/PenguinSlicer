@@ -65,7 +65,7 @@
     if (k === 'nozzle_known') { p = byName('Shop P1S'); if (p) { p.nozzleKnown = true; } }
     if (k === 'remove_target') { p = PS.targetPrinter(); if (p) { S.printers = S.printers.filter(function (x) { return x !== p; }); PS.addEntry({ kind: 'printers', who: 'Sam Rivera', day: null, time: '2:44 pm', lines: ['Removed the printer ' + p.name + '.'] }); PS.afterPrinterGone(p, 'Sam Rivera'); } }
     if (k === 'remove_mine') { p = S.myPrint && S.printers.filter(function (x) { return x.id === S.myPrint.printerId; })[0]; if (p) { S.printers = S.printers.filter(function (x) { return x !== p; }); PS.addEntry({ kind: 'printers', who: 'Sam Rivera', day: null, time: '2:44 pm', lines: ['Removed the printer ' + p.name + '.'] }); PS.afterPrinterGone(p, 'Sam Rivera'); } }
-    if (k === 'config_changed') { S.ops.push(PS.OPS.tough); PS.addEntry({ kind: 'save', who: 'Alex Chen', day: null, time: '2:45 pm', lines: ['Changed the settings of Structural.'] }); if (Object.keys(S.plate.slices).length) S.plate.configChangedAfter = true; }
+    if (k === 'config_changed') { S.ops.push(PS.OPS.tough); PS.addEntry({ kind: 'save', who: 'Alex Chen', day: null, time: '2:45 pm', lines: [PS.toughLine()] }); if (Object.keys(S.plate.slices).length) S.plate.configChangedAfter = true; }
     /* the chosen printer reports another nozzle fitted (fit:<size>:<flow>), or none yet (fit:none) */
     if (k.indexOf('fit:') === 0) {
       p = PS.targetPrinter() || PS.supportedPrinters()[0];
@@ -198,8 +198,8 @@
       ['settings-printer-open', 'Settings: the Printer menu opened, each printer\'s fitted nozzle', 'several', function () { step('settings'); openPick('#settings-body .field:nth-child(2)'); }],
       ['settings-nozzle-open', 'Settings: the Nozzle menu opened, the fitted one marked "on Shop H2S now"', 'one', function () { step('settings'); openPick('#settings-body .field:nth-child(3)'); }, PRN],
       ['settings-nozzle-unknown', 'Settings: a printer that has not reported its nozzle (Shop P1S), none marked, the first chosen', 'several', function () { target('Shop P1S'); step('settings'); openPick('#settings-body .field:nth-child(3)'); }],
-      ['settings-fine', 'Settings: a Fine profile on a 0.4 mm nozzle takes Orca\'s 0.16 mm print settings (Pulley)', 'one', function () { profileOf('d-petg', 'd-petg-pulley'); target('Shop H2S'); nozzle(0.4, 'std'); step('settings'); }],
-      ['settings-only', 'Settings: a 0.6 mm nozzle has one Orca print settings, so Fine changes nothing (Pulley)', 'one', function () { profileOf('d-petg', 'd-petg-pulley'); step('settings'); }],
+      ['settings-fine', 'Settings: a Thin profile on a 0.4 mm nozzle takes Orca\'s 0.16 mm print settings (Pulley)', 'one', function () { profileOf('d-petg', 'd-petg-pulley'); target('Shop H2S'); nozzle(0.4, 'std'); step('settings'); }],
+      ['settings-only', 'Settings: a 0.2 mm nozzle has nothing thinner, so Thin prints as Medium (Pulley)', 'none', function () { profileOf('d-petg', 'd-petg-pulley'); PS.setTarget('d:' + PS.pkey('H2S', 0.2, 'std')); step('settings'); }],
       ['settings-none', 'Settings, no printer: Printer type for a download, the catalog\'s nozzles opened', 'none', function () { step('settings'); openPick('#settings-body .field:nth-child(3)'); }],
       ['settings-flow', 'Settings: a profile that sets a value for one nozzle flow only (Warm)', 'several', function () { target('Garage H2S'); nozzle(0.4, 'std'); S.plate.profileId = 'g-warm0001'; step('settings'); }],
       ['settings-notfit', 'Settings: a filament that does not fit, greyed in the Filament menu', 'several', function () { target('Alex\'s A1'); step('settings'); openPick('#settings-body .field:nth-child(1)'); }],
@@ -228,7 +228,7 @@
       ['send-slice-again', 'Switched to another printer type, every instance fits: Slice for', 'several', function () { packed(); sliceNow(); S.plate.sliceFrom = S.plate.target; targetKeep('Alex\'s X1C'); step('send'); }],
       ['send-lay-out', 'Switched to another printer type, instances do not fit: Lay out for', 'several', function () { sliceNow(); S.plate.sliceFrom = S.plate.target; targetKeep('Alex\'s X1C'); step('send'); }],
       ['send-laid-out', 'After Lay out for: the Layout step with Go back', 'several', function () { sliceNow(); S.plate.sliceFrom = S.plate.target; targetKeep('Alex\'s X1C'); step('send'); clickText('Lay out for Alex\'s X1C'); }],
-      ['send-settings', 'Switched printer with a setting the other printer does not allow', 'several', function () { packed(); S.plate.changes.hot_plate_temp = 115; sliceNow(); S.plate.sliceFrom = S.plate.target; targetKeep('Alex\'s X1C'); step('send'); }],
+      ['send-settings', 'Switched printer with a setting the other printer does not allow', 'several', function () { packed(); nozzle(0.4, 'std'); S.plate.changes.outer_wall_acceleration = 20000; sliceNow(); S.plate.sliceFrom = S.plate.target; targetKeep('Alex\'s A1'); step('send'); }],
       ['send-filament', 'A filament that does not fit a printer (Black PPA): its row greyed', 'several', function () { S.plate.filamentId = 'g-blackppa'; S.plate.profileId = 'g-blackppa-std'; sliceNow(); step('send'); openPick('#send-body'); }],
       ['send-refusal', 'The printer now reports another nozzle than the profile\'s: Send off', 'several', function () { target('Garage H2S'); sliceNow(); step('send'); PS.event('fit:0.4:std'); }],
       ['send-storage', 'A model that needs a storage card reports none (Shop P1S)', 'several', function () { PS.event('nozzle_known'); profileOf('d-petg', 'g-warm0001'); target('Shop P1S'); sliceNow(); PS.event('storage_card'); step('send'); }],
@@ -291,7 +291,7 @@
       ['search-typed', 'Add a filament: "petg bambu" typed, one ticked', 'several', function () { search({ ticked: { 'Bambu PETG HF': true }, q: 'petg bambu' }); }, ALL],
       ['search-all', 'Add a filament: All printers', 'several', function () { search({ material: 'PA-CF', printer: 'all' }); }, ALL],
       ['search-empty', 'Add a filament: nothing matches', 'several', function () { search({ q: 'nylon glow' }); }, ALL],
-      ['profile', 'A profile: name, what it is for, quality, What it changes, Edit advanced settings', 'several', function () { profile('d-petg', 'd-petg-structural'); }, ALL],
+      ['profile', 'A profile: name, what it is for, Layers, What it changes, Edit advanced settings', 'several', function () { profile('d-petg', 'd-petg-structural'); }, ALL],
       ['profile-same-name', 'Structural of PA6-CF: the other profile named Structural', 'several', function () { profile('g-pa6cf001', 'g-pa6-strong'); }, PRN],
       ['profile-adv', 'A profile\'s advanced settings: the groups of settings in place of the sections', 'several', function () { advOf('d-petg', 'd-petg-structural', 'print:Strength'); }, ALL],
       ['profile-adv-menu', 'Below 480 px: the menu of the groups of settings in the band', 'several', function () { advOf('d-petg', 'd-petg-structural', 'print:Strength'); setTimeout(function () { var b = document.querySelector('#cfg-line .cfg-menu-btn'); if (b) b.click(); }, 0); }, ALL],
@@ -316,7 +316,7 @@
       ['adv', 'Advanced settings: the two tabs', 'several', function () { step('settings'); PS.openAdvanced('print'); }],
       ['adv-filament', 'The Filament tab with a change for one nozzle flow and the range note', 'several', function () { S.plate.changes.nozzle_temperature = 280; step('settings'); PS.openAdvanced('filament'); }],
       ['adv-ceiling', 'The Filament tab: a temperature past the ceiling refused', 'several', function () { step('settings'); PS.openAdvanced('filament'); setTyped('[data-k=nozzle_temperature] input', '2400'); }],
-      ['adv-save', 'Save as profile: the dialog', 'several', function () { S.plate.changes.fan_min_speed = 5; S.plate.changes.nozzle_temperature = 255; step('settings'); PS.openAdvanced('filament'); clickText('Save as profile'); }],
+      ['adv-save', 'Save as profile: the dialog', 'several', function () { S.plate.changes.fan_min_speed = 5; S.plate.changes.nozzle_temperature = 255; S.plate.changes.layer_height = 0.2; step('settings'); PS.openAdvanced('filament'); clickText('Save as profile'); }],
       ['adv-save-taken', 'Save as profile: a name taken', 'several', function () { S.plate.changes.fan_min_speed = 5; step('settings'); PS.openAdvanced('filament'); clickText('Save as profile'); setTyped('.save-dialog input[type=text]', 'Low fan'); }],
       ['adv-gflex', 'G-Flex PETG on the Filament tab, "Also set by Standard"', 'several', function () { S.plate.filamentId = 'd-gflex'; S.plate.profileId = 'd-gflex-standard'; step('settings'); PS.openAdvanced('filament'); }],
       ['adv-fail', 'The Filament tab when its values cannot be read', 'several', function () { S.filamentFail = true; step('settings'); PS.openAdvanced('filament'); }]

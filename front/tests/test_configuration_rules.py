@@ -1,5 +1,5 @@
 """The rules a format 2 document (an Onshape group's differences) is held to: rules 1 to 4
-and 6 as format 1's, and rules 7 to 12 (contracts/configuration.md, "To be built: format 2",
+and 6 as format 1's, and rules 7 to 12 (contracts/configuration.md, "Format 2, an Onshape group's differences",
 "Rules added to 'When a document is invalid'"), each broken on purpose with its path; and the
 answer a save breaking one gets, `422 front.configuration_invalid`, a failure of the service
 with `where.path` (contracts/wizard-front-server.md, "`PUT /api/configuration`, format 2")."""
@@ -14,9 +14,9 @@ from front_helpers import Lines, front, sign_in
 from penguin_front.configuration_formats import parse_differences
 from penguin_front.errors import SERVICE_MESSAGE, SERVICE_REMEDY
 
-TO_BE_BUILT = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "to-be-built"
-DIFFERENCES = json.loads((TO_BE_BUILT / "configuration-differences.json").read_text())
-INVALID_EXAMPLE = json.loads((TO_BE_BUILT / "wizard-front" / "configuration-invalid.json")
+EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
+DIFFERENCES = json.loads((EXAMPLES / "configuration-differences.json").read_text())
+INVALID_EXAMPLE = json.loads((EXAMPLES / "wizard-front" / "configuration-invalid.json")
                              .read_text())
 GROUP = {"X-PenguinSlicer-Group": "dev-group"}
 SAVE = "w2n8k4q7x1m5c9v3b6zt"
@@ -210,7 +210,7 @@ def test_a_save_breaking_a_rule_is_a_failure_of_the_service_with_its_path(client
 
 def test_a_format_1_document_sent_as_a_page_of_before_would_is_refused_by_rule_2(
         client, tmp_path):
-    hand_written = json.loads((TO_BE_BUILT.parent / "configuration-hand-written.json")
+    hand_written = json.loads((EXAMPLES / "configuration-hand-written.json")
                               .read_text())
     answer = client.put("/api/configuration", headers=GROUP,
                         json={"configuration": hand_written, "based_on": None})

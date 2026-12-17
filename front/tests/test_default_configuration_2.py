@@ -1,6 +1,6 @@
 """The built-in default in format 2, the front server's own file
 (`penguin_front/default_configuration_2.json`), held to the contract
-(contracts/configuration.md, "To be built: format 2, an Onshape group's differences"): the
+(contracts/configuration.md, "Format 2, an Onshape group's differences"): the
 contract's example byte for byte, its `default_version` derived from `changes`, the built-in
 default's ids, the three words of `layers` and no field outside the entry's shape. Its read
 and merge are 1F's; this holds the file only."""
@@ -14,7 +14,7 @@ import pytest
 import penguin_front
 
 FILE = Path(penguin_front.__file__).with_name("default_configuration_2.json")
-EXAMPLE = (Path(__file__).resolve().parents[2] / "contracts" / "examples" / "to-be-built" /
+EXAMPLE = (Path(__file__).resolve().parents[2] / "contracts" / "examples" /
            "configuration-default-2.json")
 DEFAULT = json.loads(FILE.read_text())
 

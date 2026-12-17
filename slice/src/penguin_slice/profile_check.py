@@ -1,6 +1,7 @@
 """The one check of a profile's changes, and one catalog filament's values for one printer type
-and nozzle (contracts/slice-http-interface.md, "To be built": POST /profiles/check and
-GET /filament-values; contracts/plate-configuration.md, "To be built": `filament_overrides`).
+and nozzle (contracts/slice-http-interface.md, "The wider catalog and profiles": POST /profiles/check
+and GET /filament-values; contracts/plate-configuration.md, "The nozzle's flow and the
+filament's changes": `filament_overrides`).
 
 **A profile's changes** are its `overrides` (Orca print settings' values, checked against the
 table of settings' `settings`) and its `filament_overrides` (the filament profile's values,
