@@ -519,3 +519,5 @@ nothing on it is repeated below it.
   stays on the one navigation line at the top, at every width; nothing that navigates sits
   at the foot of a configuration screen. Buttons that act on the screen's content, such as
   Save, are not navigation and may stay with the content.)
+- **Confirmed (owner): Save, revert, add and remove may stay at the bottom, near the
+  things they act on.** Only navigation is held to the top.
