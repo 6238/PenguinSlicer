@@ -78,5 +78,5 @@ test('the state\'s printers list is null until the first answer', () => {
   const store = createStore();
   assert.equal(store.get().printers, null);
   store.set({ printers: { ...EMPTY_PRINTERS, answeredAt: 5 } });
-  assert.deepEqual(store.get().printers, { printers: [], connectors: [], additions: [], removed: [], answeredAt: 5 });
+  assert.deepEqual(store.get().printers, { printers: [], connectors: [], additions: [], removed: [], answeredAt: 5, slice: null, before: false });
 });

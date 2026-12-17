@@ -29,7 +29,9 @@ def example(name):
 
 @pytest.fixture
 def printer_server():
-    with FakeFrontServer(DIST, printer=True) as server:
+    # (a front server of stage 1: the icon of the one printer GET /api/printer gives; the icon for
+    # several printers is in test_send_choice.py)
+    with FakeFrontServer(DIST, printer=True, printers_before=True) as server:
         yield server
 
 

@@ -14,7 +14,18 @@
 // again (#send-again) above them are panel/print-card.js's. Every sentence is set as text.
 import * as R from '../result-sentences.js';
 import * as T from '../printer-sentences.js';
+import { orderedLines } from '../send-choice.js';
+import { createPickMenu } from './pick-menu.js';
 import { el, message } from './telling.js';
+
+// Several printers (several printers' details, "The printer choice at the Send step"): while
+// sending.js's model carries `printerChoice`, the card's Printer row is the printer choice (the
+// wizard's own menu of rows, panel/pick-menu.js, or plain text with one entry) with the nozzle's
+// lines under it, and the step's messages follow one table (send-choice.js's LINE_ORDER): the
+// nozzle's line, a refusal, the chosen printer's line, the change line, the free-printer line, the
+// signed-commands warning, the plate-clear line (with the warning of the source chosen and a
+// printer notice before it, as built) and the nozzle's grey line. A change that waits for its work
+// keeps the card of the last sliced file, with the change line and Go back.
 
 // sourceWords(source): the words of one line of "Print from", {where, said, mark, tip}: where it
 // is, what the printer says of its spool (its filament profile's name where the relay knows it,
@@ -111,21 +122,65 @@ export function createSendStep(section, { slicing, result, store, root, sending 
     grid.append(dd);
   }
 
+  // The printer choice's menu, made once and kept, so that a row under the pointer or the focus on
+  // the menu outlives each answer of the printers list.
+  const pick = createPickMenu({ id: 'send-printer-choice', label: T.PRINTER_ROW, onPick: (key) => { if (sending) sending.choosePrinter(key); } });
+  const pickRows = (rows) => rows.map((r) => (r.heading ? r : {
+    key: r.key, label: r.label, state: r.state, stateCls: r.stateClass, line: r.line, disabled: r.disabled, title: r.title,
+  }));
+  // The Printer row's content: the menu, or the plain name, then the nozzle's lines.
+  function printerRow(choice) {
+    const parts = [];
+    if (choice.single) parts.push(el('span', 'big', choice.label ?? ''));
+    else {
+      pick.set(pickRows(choice.rows), choice.chosen);
+      parts.push(pick.node);
+    }
+    if (choice.nozzleLines.length) {
+      const nozzle = el('div', 'send-nozzle');
+      for (const line of choice.nozzleLines) nozzle.append(el('div', line.amber ? 'amber' : null, line.text));
+      parts.push(nozzle);
+    }
+    return parts;
+  }
+  // One of the printer choice's own lines: a message with its actions (and a link), or the grey line.
+  function choiceLine(line) {
+    if (line.text) return el('p', 'grey-line send-grey', line.text);
+    const box = message({
+      kind: line.kind, what: line.what, todo: line.todo,
+      actions: (line.actions ?? []).map((a) => ({ label: a.label, primary: a.primary, onClick: () => a.run() })),
+    });
+    if (line.link) {
+      const a = el('a', null, line.link.text);
+      a.href = line.link.href;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      const todo = el('div', 'todo');
+      todo.append(a);
+      const acts = box.querySelector('.acts');
+      if (acts) acts.before(todo); else box.append(todo);
+    }
+    box.classList.add('send-choice-line');
+    return box;
+  }
+
   // The card of what will be printed, the one card of the step before a send: the printer by name,
   // the instances by part, the print time, the grams, and, when the printer reports its filament
   // sources, Print from as its last row (the owner's testing, Sat 2026-12-05: one card, no heading of
   // its own). Drawn afresh only when what it shows changes, so that a radio under the pointer or the
   // keyboard's focus is never replaced; a choice only moves the check (setChoice).
   let summaryKey = null;
-  function drawCard(c, name, sources) {
-    const k = JSON.stringify([c, name, sources]);
+  function drawCard(c, name, sources, choice = null) {
+    const k = JSON.stringify([c, name, sources, choice ? [choice.rows, choice.chosen, choice.single, choice.label, choice.nozzleLines] : null]);
     if (k === summaryKey) return;
     summaryKey = k;
     fromRadios = null;
     const box = el('div', 'card');
     const grid = el('dl', 'send-sum');
-    // the printer by name only, while one is paired: its state is the icon's and the messages'
-    if (name) dl(grid, T.PRINTER_ROW, section.ownerDocument.createTextNode(name));
+    // the printer choice, read from the printers list; else the printer by name only, while one is
+    // paired: its state is the icon's and the messages'
+    if (choice && (choice.rows.length || choice.label)) dl(grid, T.PRINTER_ROW, ...printerRow(choice));
+    else if (name) dl(grid, T.PRINTER_ROW, section.ownerDocument.createTextNode(name));
     const list = el('ul');
     list.append(...c.parts.map((p) => el('li', null, p)));
     dl(grid, R.SEND_INSTANCES, el('div', 'big', c.count), list);
@@ -278,19 +333,26 @@ export function createSendStep(section, { slicing, result, store, root, sending 
   function draw() {
     const m = slicing.model();
     const s = sending ? sending.model() : null;
+    const choice = s ? s.printerChoice : null;
+    // a change of printer that waits for its work keeps the card of the last sliced file
+    const holding = Boolean(choice && choice.holdsCard && card);
     if (m.kind === 'done') {
       const model = result.send();
       if (model) card = { slice: m.slice, model };
-    } else if (m.kind !== 'expired') card = null;
+    } else if (m.kind !== 'expired' && !holding) card = null;
     // "Print from" and the plate-clear line ask for a check before a press: gone while the plate is
     // on its way
     const away = Boolean(s && (s.sent || s.following));
     const sources = s && m.kind === 'done' && s.view.sources && !away ? s.view.sources : null;
-    if (card) drawCard(card.model, s && m.kind === 'done' ? s.view.name : null, sources); else clearCard();
+    if (card) drawCard(card.model, s && m.kind === 'done' ? s.view.name : null, sources, choice); else clearCard();
     // the printer's part is drawn afresh only when what it says changes, so that no button is
     // replaced under the pointer at each answer of GET /api/printer
-    const key = JSON.stringify([m.kind, m.kind === 'expired' ? [m.what, m.todo] : null, s && m.kind === 'done' ? [s.view, s.refusalReport, Boolean(s.sent), Boolean(s.following)] : null]);
-    if (key === printerKey) { /* unchanged */ } else if (m.kind === 'expired') {
+    const key = JSON.stringify([m.kind, m.kind === 'expired' ? [m.what, m.todo] : null, s && m.kind === 'done' ? [s.view, s.refusalReport, Boolean(s.sent), Boolean(s.following)] : null,
+      choice ? [choice.lines, choice.noPrinter] : null]);
+    if (key === printerKey) { /* unchanged */ } else if (holding && m.kind !== 'done' && m.kind !== 'expired') {
+      warningBox = null;
+      printer.replaceChildren(...orderedLines(choice.lines).map(choiceLine));
+    } else if (m.kind === 'expired') {
       warningBox = null;
       printer.replaceChildren(message({
         kind: 'info', what: m.what, todo: m.todo,
@@ -300,30 +362,40 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       // the step's messages, one family, in one order: a refused send, what keeps the printer from
       // taking a plate now, the line of a busy printer, the warning of the source chosen, and the
       // plate-clear line last, right above the button
-      const nodes = [];
+      // (with the printer choice, in the order of its table: send-choice.js's LINE_ORDER)
+      const rows = { nozzle: [], refusal: [], state: [], change: [], free: [], warning: [], clear: [], grey: [] };
+      const own = choice ? choice.lines : {};
+      for (const k of ['nozzle', 'change', 'free', 'warning', 'grey']) if (own[k]) rows[k].push(choiceLine(own[k]));
       warningBox = null;
-      if (s.refusalReport) nodes.push(message({ kind: 'warn', what: s.refusalReport.message, todo: s.refusalReport.remedy }));
+      // a change that waits for its work speaks for the plate: the relay's verdict on the plate,
+      // sliced for another printer type, is not shown beside it
+      const changing = Boolean(choice && choice.lines.change && choice.holdsCard);
+      if (s.refusalReport) rows.refusal.push(message({ kind: 'warn', what: s.refusalReport.message, todo: s.refusalReport.remedy }));
       const v = s.view;
-      // the relay's sentence on the nozzle once, when a refused send already said it
-      if (v.message && !(s.refusalReport && s.refusalReport.message === v.message.what)) nodes.push(stateMessage(v.message));
+      // the relay's sentence on the nozzle once, when a refused send already said it (or the
+      // nozzle's own line says it)
+      const said = (s.refusalReport && s.refusalReport.message === (v.message && v.message.what)) || (v.kind === 'nozzle' && (changing || own.nozzle));
+      if (v.message && !said) rows[v.kind === 'nozzle' ? 'refusal' : 'state'].push(stateMessage(v.message));
       if (v.line) {
         // (a fact, so a message of the family with the blue edge, never a grey line of its own)
         const fact = message({ kind: 'info', what: v.line });
         fact.classList.add('printer-line');
-        nodes.push(fact);
+        rows.state.push(fact);
       }
+      // the plate-clear line and what stands right above it, only while Send can be on
+      const sendOn = !(choice && choice.sendOff);
       if (v.sources && !away) {
         warningBox = el('div', 'source-warning');
-        nodes.push(warningBox);
+        rows.clear.push(warningBox);
       }
       // a printer notice: a caution in amber above the plate-clear line, Send left on
-      if (v.notice && !away) {
+      if (v.notice && !away && sendOn) {
         const notice = message(v.notice);
         notice.classList.add('printer-notice');
-        nodes.push(notice);
+        rows.clear.push(notice);
       }
-      if (v.clearLine && !away) nodes.push(clearLine(v.clearLine));
-      printer.replaceChildren(...nodes);
+      if (v.clearLine && !away && sendOn) rows.clear.push(clearLine(v.clearLine));
+      printer.replaceChildren(...orderedLines(rows).flat());
     } else { warningBox = null; printer.replaceChildren(); }
     printerKey = key;
     if (s && m.kind === 'done') setChoice(s);

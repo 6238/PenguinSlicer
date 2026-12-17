@@ -17,7 +17,11 @@
 //   plate         {parts, instances, arriving, arrivingInstances, filament, filamentFull, profile,
 //                 changes}: parts and instances count the parts that have arrived, arriving and
 //                 arrivingInstances those still arriving (parts.js)
-//                 changes, the change details' lines (settings.js)
+//                 changes, the change details' lines (settings.js); from several printers also
+//                 target, nozzle, sliceFor and targetGone, the plate's target, the nozzle chosen,
+//                 the printer type and nozzle sliced for, and a target that went ({name, by}),
+//                 which plate-target.js keeps in step with the stored plate (a step that changes
+//                 the target writes {target, nozzle, targetGone: null} here)
 //   advanced      whether advanced settings is open, over the Settings step (settings.js)
 //   layoutProblem the Layout step's first problem, which holds Next, or null
 //   layoutChecking whether the plate's instances wait for their first check (the stored plate's,
@@ -33,11 +37,23 @@
 //                 above, which is the configuration's printer model from the catalog
 //   printers      the current Onshape group's printers list as GET /api/printers last gave it
 //                 (several printers; printer.js's createPrintersList fills it): null before the
-//                 first answer; else {printers, connectors, additions, removed, answeredAt}, the
-//                 first four the answer's lists as given (printers by the page's rules: kept until
-//                 two answers lack one, dropped at once when listed under `removed`), answeredAt
-//                 the moment the answer arrived, on the page's clock
-export const EMPTY_PRINTERS = Object.freeze({ printers: [], connectors: [], additions: [], removed: [], answeredAt: null });
+//                 first answer; else {printers, connectors, additions, removed, answeredAt, slice,
+//                 before}, the first four the answer's lists as given (printers by the page's
+//                 rules: kept until two answers lack one, dropped at once when listed under
+//                 `removed` or refused delivery.printer_was_removed), answeredAt the moment the
+//                 answer arrived, on the page's clock, slice the sliced plate it was asked with
+//                 (each printer's `for_plate` is for it) or null, before true against a front
+//                 server of before, whose GET /api/printer printer is the list's one printer
+//                 Read from GET /api/printers, `printerStatus` is the status of the plate's target
+//                 printer (`plate.target.printer`), else of the first supported printer by name
+//   catalogEntries the catalog entries' answer for the configuration (opening.js), whose fits say
+//                 which printer types and nozzles each catalog filament fits
+//   settingsHeld  the Settings step's sentence that holds Next, or null (settings-watch.js)
+//   configOpen    whether the configuration area is open over the panel (config/area.js sets it;
+//                 the printer-status icon moves into its band while it is)
+//   configDirty   whether a form of the configuration area has changes not saved (config/area.js
+//                 sets it; reloading.js waits while it is true)
+export const EMPTY_PRINTERS = Object.freeze({ printers: [], connectors: [], additions: [], removed: [], answeredAt: null, slice: null, before: false });
 
 export function createStore() {
   let state = {
