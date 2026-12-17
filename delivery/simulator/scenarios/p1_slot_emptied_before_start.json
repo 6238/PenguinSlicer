@@ -1,0 +1,16 @@
+{
+  "source": "invented",
+  "base": "p1_changes_only_print",
+  "description": "The P1S of p1_changes_only_print, whose AMS slot 1 (PETG) is emptied after the Send step read it: the one message before a start is a change (msg 1) naming only that tray, with an empty tray_type, and the bit of tray_exist_bits cleared. The whole report the printer connector asks for before the start shows the slot empty, so a start from it ends unstarted. INVENTED; BELIEVED as below.",
+  "believed": [
+    "an emptied slot is named in a change by its id with an empty tray_type, and its bit unit * 4 + slot of tray_exist_bits cleared (claim)",
+    "a change names only the list entries that changed, by id (claim)",
+    "everything p1_changes_only_print believes"
+  ],
+  "messages_before_start": [
+    {"after_s": 5,
+     "message": {"print": {"command": "push_status", "msg": 1,
+                           "ams": {"ams": [{"id": "0", "tray": [{"id": "1", "tray_type": ""}]}],
+                                   "tray_exist_bits": "d"}}}}
+  ]
+}

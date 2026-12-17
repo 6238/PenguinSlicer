@@ -725,8 +725,13 @@ class FakeBambuPrinter:
         self.delete_raises = None           # a refused connection or login
         self.report_after_start = None
         self.ftp_client = _FakeFtpClient(self)
-        #: Set by a test that plays the steps of a connection (FakeMqtt); None otherwise.
-        self.mqtt_client = None
+        #: The messages the connector published on the command topic, and its requests for
+        #: a whole report through the library's `pushall`.
+        self.commands = []
+        self.pushalls = 0
+        #: The command topic only (the connector's own start goes there): a test that plays
+        #: the steps of a connection puts a FakeMqtt in its place.
+        self.mqtt_client = _CommandClient(self)
 
     def delete_file(self, file_path):
         """Like the library: the FTP server's reply on success; a failure is logged and
@@ -800,11 +805,57 @@ class FakeBambuPrinter:
             return None
         return FTP_TRANSFER_COMPLETE
 
-    def start_print(self, filename, plate_number, use_ams=True, ams_mapping=(0,),
-                    skip_objects=None, flow_calibration=True):
-        self.started = {'filename': filename, 'plate_number': plate_number,
-                        'use_ams': use_ams, 'ams_mapping': list(ams_mapping),
-                        'flow_calibration': flow_calibration}
+    def start_print(self, *args, **kwargs):
+        raise AssertionError('the start is the connector\'s own message, never the '
+                             'library\'s start_print')
+
+    def took_command(self, payload):
+        """A message the connector published on the command topic. A start (`project_file`)
+        is read as the printer would: `started` holds what it names, and the printer reports
+        it as `report_after_start` says."""
+        try:
+            command = json.loads(payload).get('print') or {}
+        except (ValueError, AttributeError):
+            return
+        self.commands.append(command)
+        if command.get('command') != 'project_file':
+            return
+        plate = str(command.get('param') or '')
+        number = plate[len('Metadata/plate_'):-len('.gcode')] if plate.startswith(
+            'Metadata/plate_') else plate
+        self.started = {'filename': command.get('file'),
+                        'plate_number': int(number) if number.isdigit() else plate,
+                        'use_ams': command.get('use_ams'),
+                        'ams_mapping': list(command.get('ams_mapping') or []),
+                        'flow_calibration': command.get('flow_cali')}
         if self.report_after_start is not None:
-            self.report = self.report_after_start(filename)
+            self.report = self.report_after_start(command.get('file'))
+
+
+class _CommandPaho(FakePaho):
+    """paho's client on the command topic: each message published is handed to the fake
+    printer as it would arrive there."""
+
+    def __init__(self, printer):
+        super().__init__()
+        self._printer = printer
+
+    def publish(self, topic, payload=None, qos=0, retain=False):
+        info = super().publish(topic, payload, qos, retain)
+        self._printer.took_command(payload)
+        return info
+
+
+class _CommandClient:
+    """bambulabs_api's MQTT client as far as the connector publishes through it: the command
+    topic, paho's client, and the library's `pushall`; no hooks, so the library is listened
+    to as a stand-in is."""
+
+    def __init__(self, printer):
+        self._printer = printer
+        self.command_topic = f'device/{printer.serial}/request'
+        self._client = _CommandPaho(printer)
+
+    def pushall(self):
+        self._printer.pushalls += 1
         return True

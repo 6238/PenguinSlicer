@@ -119,7 +119,9 @@ def test_the_keep_list_is_the_contracts():
         'mc_print_error_code', 'hms', 'mc_percent', 'mc_remaining_time', 'layer_num',
         'total_layer_num', 'gcode_file_prepare_percent', 'subtask_name', 'subtask_id',
         'task_id', 'job_id', 'print_type', 'nozzle_diameter', 'nozzle_type', 'flag3', 'device',
-        'ams', 'vt_tray', 'vir_slot', 'command', 'result', 'reason')
+        'ams', 'vt_tray', 'vir_slot', 'command', 'result', 'reason',
+        # Gained with other Bambu Lab models (contracts/connector-relay.md, To be built).
+        'fun', 'home_flag', 'aux')
 
 
 def test_a_kept_key_that_alone_passes_the_bound_is_left_out_so_the_sync_still_goes():
