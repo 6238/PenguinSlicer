@@ -43,6 +43,12 @@ PRINTER = {
     ("POST", "/api/printer/deliveries/<delivery>/stop-following"),
     ("GET", "/api/printer/mine"), ("POST", "/api/printer/print-stop"),
     ("POST", "/api/printer/connection-change"),
+    # Several printers (the pairing routes above retired, still refused as these are).
+    ("GET", "/api/printers"), ("POST", "/api/printer/connectors"),
+    ("PATCH", "/api/printer/connectors/<connector>"),
+    ("DELETE", "/api/printer/connectors/<connector>"), ("POST", "/api/printer/printers"),
+    ("PATCH", "/api/printer/printers/<printer>"), ("DELETE", "/api/printer/printers/<printer>"),
+    ("GET", "/api/printer/printers/<printer>/values"),
 }
 
 

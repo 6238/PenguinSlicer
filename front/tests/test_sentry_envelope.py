@@ -136,6 +136,10 @@ def test_every_attribute_the_gate_gives_a_line_reaches_the_ingest_through_the_re
         sender = sentry.Sender(settings, clock, release=RELEASE, version="v")
         sender.record_read = True
         log.sentry = sender
+        # Noted before the library starts, so that the end of the test puts back the sender
+        # of before it, never the library's own door that `init_sdk` sets (which left the
+        # next test's library sending).
+        monkeypatch.setattr(sentry, "LINE_SENDER", sentry.LINE_SENDER)
         assert sentry.init_sdk(settings, release=RELEASE, sender=sender)
         monkeypatch.setattr(sentry, "LINE_SENDER", line_sender)
         try:

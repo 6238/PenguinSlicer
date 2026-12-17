@@ -179,10 +179,11 @@ def test_the_printer_is_followed():
     clock.advance(254)
     keys = looking.snapshot_keys({'state': 'idle', 'printer': {'model': 'H2S', 'name': None,
                                                               'serial': SERIAL}})
-    assert keys['printer'] == {'model': 'H2S', 'name': None, 'serial': SERIAL,
-                               'address': '192.168.1.57', 'found_by': 'searched',
-                               'found_age_s': 254}
-    assert keys['followed'] == {'from': '192.168.1.40', 'to': '192.168.1.57', 'age_s': 254}
+    # The printer's entry in the sync body (several printers): how it was found and when,
+    # never its address nor any character of its serial.
+    assert (keys['found_by'], keys['found_age_s']) == ('searched', 254)
+    assert 'printer' not in keys and '192.168.1.57' not in str(keys)
+    assert keys['followed'] == {'age_s': 254}
     assert keys['outage'] is None and keys['connection_change'] is None
     # For 24 hours.
     clock.advance(24 * 3600)

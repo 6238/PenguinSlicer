@@ -1202,9 +1202,9 @@ class TestHowAStartIsDecided(RunLoopTestCase):
         self.assertEqual(self.printer.starts, [SUFFIXED])
 
     def test_the_last_document_of_a_whole_picture_is_what_counts(self):
-        self.assertFalse(rl.RunLoop._fresh(dict(IDLE, whole=False, report_age_s=0)))
-        self.assertTrue(rl.RunLoop._fresh(dict(IDLE, whole=True, report_age_s=0)))
-        self.assertTrue(rl.RunLoop._fresh(dict(IDLE, report_age_s=0)))     # a stand-in
+        self.assertFalse(rl.PrinterRun._fresh(dict(IDLE, whole=False, report_age_s=0)))
+        self.assertTrue(rl.PrinterRun._fresh(dict(IDLE, whole=True, report_age_s=0)))
+        self.assertTrue(rl.PrinterRun._fresh(dict(IDLE, report_age_s=0)))  # a stand-in
 
     # -- ruling 2: an end counts only if it is the end of this print -------------------
 

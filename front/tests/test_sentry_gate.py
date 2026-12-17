@@ -186,3 +186,89 @@ def test_the_requests_cookie_authorization_and_onshape_tokens_are_replaced(
         assert planted not in text
     assert sentry_sent[0]["user"] == {"id": "u-1", "username": "A User"}
     assert sentry_sent[0]["tags"]["subject"] == "/api/me"
+
+
+# The planted rows of the fetch of a printer's three values, and of an addition (several
+# printers' details, "The three values fetched for a printer's screen"): the gate replaces
+# them in free text while their request runs, and drops `serial`, `address` and
+# `access_code` at any depth.
+
+FETCHED = {"serial": "0938PLANTFETCH71", "address": "198.51.100.71",
+           "access_code": "PLANTFETCH"}
+PRINTER = "p2179899153f1b1a3"
+
+
+def printer_front(tmp_path, clock, standin):
+    """The front server's application with the stand-in relay, its real log routed to a
+    sender to Sentry: (app, client signed in, sender)."""
+    import relay_fake
+    from front_helpers import environ, sign_in
+    from penguin_front.app import create_app
+    from penguin_front.settings import Settings
+
+    sender, log, _said = routed(tmp_path, clock)
+    app = create_app(Settings.from_environ(environ(tmp_path, PENGUIN_SLICE_URL=standin.url)),
+                     clock=clock, log=log, relay_package=relay_fake, sentry_sender=sender)
+
+    @app.after_request
+    def a_fault_after_the_answer(response):
+        # A fault inside the request, after the relay answered, naming every value in free
+        # text and as fields of their own names.
+        if response.status_code < 300 and request_path().endswith("/values"):
+            log.write("following_failed", slice="j1",
+                      detail=f"fetched {FETCHED['serial']} {FETCHED['address']} "
+                             f"{FETCHED['access_code']}",
+                      deep={"values": [dict(FETCHED)], **FETCHED})
+        return response
+
+    client = app.test_client()
+    sign_in(client)
+    return app, client, sender
+
+
+def request_path():
+    from flask import request
+    return request.path
+
+
+def test_the_fetched_values_leave_in_no_event_of_their_request(tmp_path, clock, standin,
+                                                               sentry_sent):
+    import relay_fake
+    from front_helpers import DEV_GROUP, shut
+
+    app, client, _sender = printer_front(tmp_path, clock, standin)
+    try:
+        app.extensions["penguin_front"]["relay"].answer_with(
+            "printer_values", relay_fake.Answer(200, dict(FETCHED)))
+        answer = client.get(f"/api/printer/printers/{PRINTER}/values", headers=DEV_GROUP)
+        assert answer.get_json() == FETCHED
+    finally:
+        shut(app, standin)
+    [event] = sentry_sent
+    text = repr(event)
+    for value in FETCHED.values():
+        assert value not in text
+    deep = event["extra"]["deep"]
+    assert "serial" not in deep and "address" not in deep and "access_code" not in deep
+    assert deep["values"] == [{}]
+
+
+def test_an_additions_values_leave_in_no_event_of_a_fault_inside_its_request(
+        tmp_path, clock, standin, sentry_sent):
+    import relay_fake
+    from front_helpers import DEV_GROUP, shut
+
+    app, client, _sender = printer_front(tmp_path, clock, standin)
+    try:
+        app.extensions["penguin_front"]["relay"].fail(
+            "add_printer", RuntimeError(f"failed with {FETCHED!r}"))
+        answer = client.post("/api/printer/printers", headers=DEV_GROUP, data=json.dumps({
+            "connector": "d3f8a61c09b27e450", "name": "Garage H2S", "values": FETCHED,
+            "addition": "c4b8e1d0a93f2c756"}))
+        assert answer.status_code == 500
+    finally:
+        shut(app, standin)
+    assert sentry_sent, "the fault reached the gate"
+    text = repr(sentry_sent)
+    for value in FETCHED.values():
+        assert value not in text

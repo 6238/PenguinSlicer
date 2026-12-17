@@ -129,9 +129,12 @@ def test_every_call_of_the_contract_is_offered_with_its_arguments():
         assert callable(getattr(stand_in, name)), name
 
 
-def test_the_relay_is_made_with_the_contracts_six_arguments():
+def test_the_relay_is_made_with_the_contracts_seven_arguments():
+    # The seventh, `history`, from several printers (contracts/relay-caller.md, "The history
+    # callable"), a keyword that defaults to None.
     assert list(inspect.signature(Relay).parameters) == [
-        "store", "sliced_files", "clock", "log", "secret_keys", "settings"]
+        "store", "sliced_files", "clock", "log", "secret_keys", "settings", "history"]
+    assert inspect.signature(Relay).parameters["history"].default is None
     assert "dev" not in RelaySettings.__dataclass_fields__
     with pytest.raises(Exception):
         RelaySettings().printer_messages = False  # frozen

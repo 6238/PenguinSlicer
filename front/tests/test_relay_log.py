@@ -82,7 +82,8 @@ def test_the_line_written_is_the_contracts_example_field_for_field_in_its_order(
     clock = FakeClock(at)
     log = a_log(tmp_path, clock, stdout)
     relay_log(log)(given["component"], given["event"], given["fields"])
-    [line] = written(stdout)
+    # As kept for the minute's file (the telemetry example is kept and not printed).
+    [line] = [json.loads(text) for text in log._pending]
     assert line == given["line"]
     assert list(line) == list(given["line"])  # the order too: time, component, event first
 
@@ -98,7 +99,9 @@ def test_the_line_reaches_the_minutes_file_under_its_day_in_utc(tmp_path, stdout
     name_written = log.flush()
     assert name_written.startswith("2026/11/28/")
     [path] = files(tmp_path)
-    assert file_lines(path) == [given["line"]] + written(stdout)[1:]
+    beside = [line for line in written(stdout) if line["event"] == "beside"]
+    assert [line for line in file_lines(path) if line["event"] != "printer_messages_kept"] \
+        == [given["line"]] + beside
 
 
 def test_the_two_components_are_relay_and_connector():
@@ -121,10 +124,11 @@ def test_a_line_naming_another_component_is_written_as_the_relays_with_the_name_
 
 def test_a_field_cannot_replace_the_time_the_component_or_the_event(tmp_path, clock, stdout):
     log = a_log(tmp_path, clock, stdout)
-    relay_log(log)("connector", "boot", {"time": "then", "component": "front", "event": "x",
-                                      "n": 1})
+    relay_log(log)("connector", "connector_started", {"time": "then", "component": "front",
+                                                   "event": "x", "n": 1})
     [line] = written(stdout)
-    assert (line["component"], line["event"], line["n"]) == ("connector", "boot", 1)
+    assert (line["component"], line["event"], line["n"]) == ("connector", "connector_started",
+                                                             1)
     assert line["time"] != "then"
 
 
@@ -456,7 +460,8 @@ def test_lines_from_many_threads_at_once_each_reach_the_file_whole(tmp_path, clo
     def many(t):
         begin.wait()
         for n in range(100):
-            write("connector" if n % 2 else "relay", "line", {"thread": t, "n": n})
+            # `computer_slept`: an event of the connector's that is printed.
+            write("connector" if n % 2 else "relay", "computer_slept", {"thread": t, "n": n})
 
     threads = [threading.Thread(target=many, args=(t,)) for t in range(8)]
     for thread in threads:
@@ -499,12 +504,12 @@ def test_a_printer_message_line_is_kept_in_the_minutes_file_and_not_printed(tmp_
     log = a_log(tmp_path, clock, stdout)
     write = relay_log(log)
     write("connector", "printer_message", printer_message(print={"gcode_state": "IDLE"}))
-    write("connector", "print_started", {"seq": 2})
+    write("connector", "job_received", {"seq": 2})
     write("relay", "printer_message", {"seq": 3})  # the relay's own line of that name
-    assert [line["event"] for line in written(stdout)] == ["print_started", "printer_message"]
+    assert [line["event"] for line in written(stdout)] == ["job_received", "printer_message"]
     in_file = lines_of_flush(log, tmp_path)
     assert [line["event"] for line in in_file] == [
-        "printer_messages_kept", "printer_message", "print_started", "printer_message"]
+        "printer_messages_kept", "printer_message", "job_received", "printer_message"]
     assert in_file[1]["message"] == {"print": {"gcode_state": "IDLE"}}
 
 
@@ -665,7 +670,9 @@ def test_a_connectors_telemetry_and_the_relays_own_lines_reach_the_log_folder_on
     assert token in secret_watch.current.secrets  # a connector's token is watched
     printed = written(stdout)
     connector_lines = [line for line in printed if line["component"] == "connector"]
-    assert connector_lines == [given["line"]]
+    # The example's event, `printer_connect_failed`, carries the connector's free text: kept
+    # for the log files and never printed (relaying.PRINTED_CONNECTOR_EVENTS).
+    assert connector_lines == []
     in_files = [line for path in files(tmp_path) for line in file_lines(path)]
     assert [line for line in in_files if line["component"] == "connector"] == [given["line"]]
     assert [line["event"] for line in in_files if line["component"] == "relay"] == \
