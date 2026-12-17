@@ -1,4 +1,4 @@
-.PHONY: install sync install-orca orca-source settings-table test test-parallel test-flakes coverage test-orca test-orca-locked test-upstream upgrade-orca image image-check previous-release
+.PHONY: install sync install-orca orca-source settings-table test test-parallel test-flakes coverage test-orca test-orca-locked catalog-calibration test-upstream upgrade-orca image image-check previous-release
 
 UV ?= uv
 PYTEST = $(UV) run --project $(CURDIR) pytest
@@ -73,6 +73,17 @@ test-orca-locked:
 	cd $(CURDIR) && flock $(ORCA_LOCK) env MALLOC_ARENA_MAX=2 timeout --kill-after=10 $(ORCA_RUN_LIMIT_S) \
 		prlimit --as=$(ORCA_RUN_AS_BYTES) -- $(CURDIR)/.venv/bin/python -m pytest -q -p no:randomly \
 		-c $(CURDIR)/pyproject.toml --rootdir=$(CURDIR) $(TESTS)
+
+# The one-off slice per printer type and nozzle (scripts/catalog_calibration.py): a calibration
+# run of the catalog against the real Orca, never part of a suite, run by the agent who builds a
+# catalog, under the same lock and limits as test-orca-locked. It writes its record under
+# docs/orchestration/catalog/records/ (OUT names another file).
+OUT ?=
+catalog-calibration:
+	mkdir -p $(dir $(ORCA_LOCK))
+	cd $(CURDIR) && flock $(ORCA_LOCK) env MALLOC_ARENA_MAX=2 timeout --kill-after=10 $(ORCA_RUN_LIMIT_S) \
+		prlimit --as=$(ORCA_RUN_AS_BYTES) -- $(CURDIR)/.venv/bin/python $(CURDIR)/scripts/catalog_calibration.py \
+		$(if $(OUT),--out $(OUT))
 
 # The slice container's image, built as Railway builds it: the repository's root as the
 # context, slice/Dockerfile as the file. PLATFORM=linux/amd64 builds Railway's architecture on
