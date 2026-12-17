@@ -62,7 +62,7 @@ The three models with two nozzles have no family row: *proposed* `TWO_NOZZLE_MOD
 them ("Bambu Lab H2D", "Bambu Lab H2D Pro", "Bambu Lab X2D") with the standing `two_nozzles`,
 and the relay neither reads their reports for a send nor sends to them. Their family's facts
 are the work of the backlog entry
-[Two-nozzle printers](../plans/penguin-slicer-plan.md#known-future-work).
+[one nozzle of a two-nozzle printer](../plans/penguin-slicer-plan.md#one-nozzle-of-a-two-nozzle-printer).
 
 `idle_stage` and `reports` are documentation: `printer_reading.NO_STAGE` reads -1 and 255 as
 no stage for every model, and the merge handles both forms. Orca's `support_ssl_for_mqtt` is
@@ -279,8 +279,9 @@ Each behaviour once, at the lowest level that shows it.
 - **Printer delivery, fast:** the fault-table command's parsing of a recorded answer of Bambu
   Lab's server; a code no table holds read as today.
 - **Wizard, fast (Node):** the model rows, a printer that is not supported absent from the
-  main screens and shown with its line on the printers' screen, the first-prints line at
-  the addition and on the printers' screen and absent from the Send step, `printer_warnings`,
+  main screens and shown with its line in the Printers section and on its screen, the
+  first-prints line at the addition and on the printer's screen and absent from the Send
+  step, a printer of any model waiting for the swap of nozzles alike, `printer_warnings`,
   and the previous page's `printer-model.js` reading the new examples' verdict whole.
 - **Joined suite:** nothing new. Each behaviour is shown by a fake that orders events.
 
@@ -375,7 +376,7 @@ No mechanism defends against the owner or a user of the same Onshape group.
   `delivery/README-details.md`, `docs/guides/how-to-pair-a-printer.md`, the two new guide
   pages, the plan's backlog
   entry "Other Bambu Lab models" (closed by this work, beside the entry
-  [Two-nozzle printers](../plans/penguin-slicer-plan.md#known-future-work)), and the scenarios'
+  [one nozzle of a two-nozzle printer](../plans/penguin-slicer-plan.md#one-nozzle-of-a-two-nozzle-printer)), and the scenarios'
   README.
 
 ## Adversarial review (folded in)

@@ -27,13 +27,14 @@ family table cell by cell, every source with its date and mark) is in
   is believed. A model is **not yet seen** while its standing is anything but seen.
 - **Supported**, defined here once for every spec, since this design owns which models
   PenguinSlicer sends to: a printer is supported when its model's standing is seen or believed
-  and, once its nozzle is known, its model and nozzle select a printer profile the profile
-  catalog holds and offers
-  ([which printer profile a printer selects](2026-12-15-wider-profile-catalog-design.md#which-printer-profile-a-printer-selects)).
-  A printer whose nozzle is not yet known is supported: it shows greyed in the printer choice
-  and counts as not free. Every other printer is **not supported**: model not known, outside
-  the profile catalog (no printer profile there for its model or its nozzle, or one not
-  offered), two nozzles, or the P2S. Where such a printer shows is
+  and the profile catalog holds and offers at least one printer type of its model (a
+  **printer type** is a model with one nozzle,
+  [the catalog's terms](2026-12-15-wider-profile-catalog-design.md#terms)). The nozzle it
+  reports never makes a printer unsupported: a printer whose nozzle is not yet known can be
+  chosen, with Send off, and counts as not free; a fitted nozzle the catalog lacks is only not
+  offered ([which printer type the parts are sliced for](2026-12-15-wider-profile-catalog-design.md#which-printer-type-the-parts-are-sliced-for)).
+  Every other printer is **not supported**: model not known, outside the profile catalog (no
+  offered printer type there for its model), two nozzles, or the P2S. Where such a printer shows is
   [several printers](2026-12-15-several-printers-design.md#a-printer-penguinslicer-does-not-support)'.
 - The **main state** is the one word a printer reports for what it is doing (idle, running,
   finished, failed). The **AMS** is Bambu Lab's unit of four filament slots.
@@ -67,7 +68,7 @@ would be told the model is new to PenguinSlicer, or read its first messages.
   networking plugin, which Orca needs.
 - **A believed model can be sent to,** and appears at the Send step like any printer. The
   [first-prints line](#the-first-prints-line), which says PenguinSlicer has not printed on it
-  yet, shows when it is added and on the printers' screen, never at the Send step. The first
+  yet, shows when it is added and on the printer's screen, never at the Send step. The first
   printer of a model becomes its calibration run, and the owner is mailed once for each such
   model.
 - **The page says what PenguinSlicer needs of a printer, and no more;** how a Bambu Lab
@@ -78,7 +79,7 @@ would be told the model is new to PenguinSlicer, or read its first messages.
 Orca 2.4.2 ships profiles for twelve Bambu Lab models. The profile catalog reaches nine of
 them; the H2D, H2D Pro and X2D, which have two nozzles, are left out of it, so they are neither
 sliced for nor sent to (the backlog entry
-[Two-nozzle printers](../plans/penguin-slicer-plan.md#known-future-work)). The H2C, the A2L and
+[One nozzle of a two-nozzle printer](../plans/penguin-slicer-plan.md#one-nozzle-of-a-two-nozzle-printer)). The H2C, the A2L and
 later models are **outside the profile catalog** until Orca 2.5.x is taken.
 
 | Model | Family | Standing | What sending rests on |
@@ -95,7 +96,7 @@ later models are **outside the profile catalog** until Orca 2.5.x is taken.
 a send would be "not known", and no fake could be written for it. A P2S that is added sends
 its messages to the log bucket like any printer; a calibration run that reads them fills its
 row, and the P2S then takes the standing the other believed models have. Until then an Onshape
-group slices for it by enabling its printer profile for download. A two-nozzle printer that is
+group slices for it by adding its printer type for download. A two-nozzle printer that is
 added sends its messages to the log bucket too, like any printer, within its own day's ceiling.
 
 **No source read says a model in the catalog lacks Developer Mode,** and Bambu Lab's own
@@ -131,22 +132,22 @@ sections for each family.
 
 The design for several printers holds one table of a printer's states and places each row.
 These are this design's rows, the same rows as there; it places none of them. A printer that
-is not supported is absent from the Send step, the Layout step, the printer-status icon's
-counts and the printer details; its line shows when it is added and under it on the printers'
-screen.
+is not supported is absent from the Settings and Send steps, the printer-status icon's
+counts and the printer details; its line shows when it is added, under its row in the
+Printers section and on its own screen.
 
-| Model row | In the printer choice | The line, when added and on the printers' screen |
+| Model row | In the printer choice | The line, when added and on the printer's screen |
 |---|---|---|
 | A believed model | Can be chosen, as any printer: "Free", "Printing 61%" | The first-prints line below |
 | Model not known | Absent | "Alex's printer has not told PenguinSlicer which Bambu Lab model it is.", or when its answer and its serial number disagree, "PenguinSlicer cannot tell which Bambu Lab model Alex's printer is." |
-| No printer profile: outside the profile catalog, or not offered | Absent | [The wider profile catalog](2026-12-15-wider-profile-catalog-design.md#rows-for-the-printer-choice)'s line, with the model as the printer names it, a model no table of PenguinSlicer's lists included |
+| No printer type: outside the profile catalog, or none offered | Absent | [The wider profile catalog](2026-12-15-wider-profile-catalog-design.md#rows-for-the-printer-choice)'s line, with the model as the printer names it, a model no table of PenguinSlicer's lists included |
 | Two nozzles | Absent | "PenguinSlicer cannot slice for or send to a printer with two nozzles yet." |
 | The P2S | Absent | "PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download." |
 
 ### The first-prints line
 
 When a printer of a believed model is added, the "Added" sentence of the design for several
-printers is followed by this line, which also stands under the printer on the printers'
+printers is followed by this line, which also stands under the title of the printer's
 screen:
 
 > PenguinSlicer has not printed on a Bambu Lab P1S yet. Watch the printer's own screen
@@ -170,7 +171,10 @@ The design for several printers orders these among the Send step's lines.
 
 The first refusal guards the several printers design's slice again for another model, and
 catches a plate sliced before the printer's model was known. The amber line says "may"
-because its reading rests on one community library and was seen only clear, on the H2S.
+because its reading rests on one community library and was seen only clear, on the H2S. A
+printer that reports another nozzle than the one chosen is no refusal here: the Send step
+waits for the swap, by [several printers](2026-12-15-several-printers-design.md#the-nozzle-at-the-send-step),
+on every model alike.
 
 ### What PenguinSlicer cannot read
 
@@ -239,7 +243,7 @@ Each item is a requirement with how it is shown. The technique is the builder's.
   sends it as one Sentry error grouped by model, so the owner is mailed once for each such
   model: for a believed or slicing-only model a calibration run is waiting; for a model with
   two nozzles no calibration run is planned, and the mail records interest for the backlog
-  entry [Two-nozzle printers](../plans/penguin-slicer-plan.md#known-future-work).
+  entry [one nozzle of a two-nozzle printer](../plans/penguin-slicer-plan.md#one-nozzle-of-a-two-nozzle-printer).
 - **Who reads it.** An agent compares the messages with the family's rows and scenarios,
   corrects each row that differs, and marks each row shown as seen with the date, place and
   printer firmware. It cuts a scenario; a second agent confirms nothing in it identifies a
@@ -337,8 +341,8 @@ For a calibration run sooner, the owner can ask someone with a P1S or A1 to add 
 
 - [Several printers](2026-12-15-several-printers-design.md): one form for a printer's model;
   this design's definition of supported linked, not restated; this design's rows in its table
-  of states, a printer that is not supported kept to adding
-  and the configuration area, and its lines in the Send step's order; the sentence and the
+  of states, a printer that is not supported kept to adding and the configuration area, the
+  wait for the swap of nozzles on every model, and its lines in the Send step's order; the sentence and the
   guide page's link on the add-printer screen; the family's facts on each printer of a sync answer; the one
   release of the printer connector.
 - [The wider profile catalog](2026-12-15-wider-profile-catalog-design.md): the printer model
@@ -364,5 +368,9 @@ For a calibration run sooner, the owner can ask someone with a P1S or A1 to add 
   that prints.
 - Printer delivery's guides name only the H2S and call Developer Mode's cost "not yet
   known"; there is no guide page on getting a Bambu Lab printer ready, and no fault table for
-  the X1, P1 or A1. This work replaces the backlog entry "Other Bambu Lab models" and adds the entry
-  [Two-nozzle printers](../plans/penguin-slicer-plan.md#known-future-work).
+  the X1, P1 or A1. This work replaces the backlog entry "Other Bambu Lab models"; the entry on
+  two-nozzle printers is
+  [one nozzle of a two-nozzle printer](../plans/penguin-slicer-plan.md#one-nozzle-of-a-two-nozzle-printer).
+- **From the text before the mockup rounds:** a printer whose reported nozzle selects no
+  printer type was not supported, and a printer whose nozzle is not known was greyed; the
+  nozzle's refusal at Send is now the several printers design's wait for the swap.
