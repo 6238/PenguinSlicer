@@ -122,6 +122,34 @@ def reported(snapshot):
     return dict(snapshot, printer=printer, printer_report=report, printer_report_cut=False)
 
 
+def printers_body(snapshot, printer_id, progress=None, *, reports=True):
+    """A snapshot as the one printer's entry of a sync body of `several_printers`: the
+    connector's `boot`, `os`, `hold` and `connection_change` (as an entry of
+    `connection_changes`) taken to the top level, the descriptive `printer` flattened into
+    `model`, `found_by` and `found_age_s`, and the printer's id (`printers` empty while there
+    is none). `reports` writes the printer's report in, as a connector of this version passes
+    it on (`reported`). Anything that is not an object is sent as it is."""
+    if not isinstance(snapshot, dict):
+        return snapshot
+    entry = dict(reported(snapshot) if reports else snapshot)
+    body = {key: entry.pop(key) for key in ('boot', 'os', 'hold') if key in entry}
+    change = entry.pop('connection_change', None)
+    body['connection_changes'] = [] if change is None else [
+        dict(change, printer=printer_id, existing=None) if isinstance(change, dict)
+        else change]
+    body['checking'] = []
+    named = entry.pop('printer', None)
+    if isinstance(named, dict):
+        for key in ('model', 'found_by', 'found_age_s'):
+            if key in named:
+                entry[key] = named[key]
+    if progress is not None:
+        entry['job_progress'] = progress
+    entry['printer'] = printer_id
+    body['printers'] = [entry] if printer_id is not None else []
+    return body
+
+
 def sliced_file(slice_id='5e2b8c19', *, user=ALEX, name='Gusset_Plate-20261128-1205.gcode.3mf',
                 data=b'sliced file bytes', description='8 instances of Gusset Plate'):
     return SlicedFile(slice=slice_id, user_key=user.user_key, file=name,
@@ -417,25 +445,7 @@ class Bench:
         `connection_changes`) taken to the top level, the descriptive `printer` flattened
         into `model`, `found_by` and `found_age_s`, and the printer's id. Anything that is
         not an object is sent as it is."""
-        if not isinstance(snapshot, dict):
-            return snapshot
-        entry = dict(reported(snapshot) if self.reports else snapshot)
-        body = {key: entry.pop(key) for key in ('boot', 'os', 'hold') if key in entry}
-        change = entry.pop('connection_change', None)
-        body['connection_changes'] = [] if change is None else [
-            dict(change, printer=self.printer_id, existing=None) if isinstance(change, dict)
-            else change]
-        body['checking'] = []
-        named = entry.pop('printer', None)
-        if isinstance(named, dict):
-            for key in ('model', 'found_by', 'found_age_s'):
-                if key in named:
-                    entry[key] = named[key]
-        if progress is not None:
-            entry['job_progress'] = progress
-        entry['printer'] = self.printer_id
-        body['printers'] = [entry] if self.printer_id is not None else []
-        return body
+        return printers_body(snapshot, self.printer_id, progress, reports=self.reports)
 
     def sync(self, snapshot=IDLE, progress=None, token=None):
         return Answered(self.client.post('/printer/connector/sync',

@@ -246,7 +246,9 @@ def test_following_to_a_second_address_after_a_late_start(reconnects):
         assert not looking.outage.active
         assert printer.logins[-1] == ('mqtt', True)
         assert other.logins == []                   # never sent the access code
-        assert looking.snapshot_keys({'state': 'idle'})['followed']['to'] == '127.0.0.2'
+        # The sync body says it was followed and when, never where (the several printers
+        # design: no address leaves the computer); where is in the note above.
+        assert set(looking.snapshot_keys({'state': 'idle'})['followed']) == {'age_s'}
     finally:
         if link is not None:
             link.disconnect()

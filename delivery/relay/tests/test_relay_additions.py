@@ -183,6 +183,24 @@ def test_a_typed_value_that_is_not_one_is_refused_naming_no_part_of_it(bench, fi
     assert f'printer/printers/{GROUP}/{PRINTER}.json' not in bench.store.records
 
 
+def test_the_simulated_printers_ports_may_travel_in_the_address(bench):
+    """The address `host:mqtt,ftps` (the several printers design, "The printer connector's
+    own computer"): the simulated printer's ports, which a printer connector takes only from
+    a front server that is not hosted, and from a hosted one reads as the host alone. The
+    relay holds and hands it out as typed."""
+    answer = add(bench, values=dict(VALUES, address='127.0.0.1:18883,18990'))
+    assert answer.status == 202, answer.body
+    assert bench.relay._additions[(GROUP, PRINTER)].values['address'] == '127.0.0.1:18883,18990'
+
+
+@pytest.mark.parametrize('address', ['127.0.0.1:18883', '127.0.0.1:1,2,3', '127.0.0.1:a,b',
+                                     '127.0.0.1:0,990', '127.0.0.1:8883,70000',
+                                     '127.0.0.1:-1,2', ':18883,18990'])
+def test_an_address_with_ports_not_of_that_form_is_refused(bench, address):
+    answer = add(bench, values=dict(VALUES, address=address))
+    assert (answer.status, answer.body['code']) == (422, 'delivery.address_invalid')
+
+
 def test_an_unknown_or_offline_connector_is_refused(bench):
     answer = add(bench, connector='d' + '9' * 16)
     assert (answer.status, answer.body['code']) == (404, 'delivery.connector_unknown')

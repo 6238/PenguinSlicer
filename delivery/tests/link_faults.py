@@ -41,6 +41,7 @@ from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
 from penguin_delivery_relay import RelaySettings, UnknownDelivery
 
 import connector_fakes
+import joined_steps
 from service_fakes import ALEX, CODE, CONNECTOR, Bench, sliced_file
 from together.stand_in import StandInPrinter
 from together.transport import InProcessResponse
@@ -560,6 +561,15 @@ class LinkedPrinter:
         self.library.mqtt_client.answered = self.link._hear_model
         self.link.connect()
 
+    @property
+    def model(self):
+        """The model as the real PrinterLink read it from the printer's answer."""
+        return self.link.model
+
+    def connect(self):
+        """Connected already, at its making."""
+        return self
+
     def snapshot(self):
         picture = self.link.snapshot()
         self.inner.last_read = picture
@@ -691,15 +701,23 @@ class Shop:
         # second here also ticks every connector, so a wait with no end must fail early.
         sleep = connector_fakes.SleepBound(self.job_sleep, 'the shop connector',
                                         seconds=JOB_SLEEP_LIMIT_SECONDS)
-        heard = self.printer
-        if self.linked:
-            self.heard = heard = LinkedPrinter(self, self.printer, self.whole_after)
-        return RunLoop(self.config, client, heard, clock=self.mono,
+        def start_printer(_entry):
+            # The printer the connector holds, once added: the stand-in, heard directly or
+            # through the real PrinterLink, connected anew by each connector process.
+            heard = self.printer
+            if self.linked:
+                self.heard = heard = LinkedPrinter(self, self.printer, self.whole_after)
+            return heard, None
+
+        return RunLoop(self.config, client, None, clock=self.mono,
                        sleep=sleep, rand=self.rand,
                        log=lambda *a: self.logged.append(' '.join(str(x) for x in a)),
                        executor=InlineExecutor(), instance=instance,
                        download_dir=str(self.tmp_path / 'downloads'), save_token=save_token,
-                       start_record_path=self.start_record_path)
+                       start_printer=start_printer,
+                       start_record_for=lambda _entry: self.start_record_path,
+                       check_addition=joined_steps.APPLIED_CHECK,
+                       addition_executor=InlineExecutor())
 
     @property
     def start_record_path(self):
@@ -794,14 +812,29 @@ class Shop:
         """Has an offer of the connector's code reached the relay?"""
         return any(path == '/printer/connector/pair' for _method, path in self.link.delivered)
 
+    def synced_since(self, count):
+        """Has a sync reached the relay since the `count`th request it was delivered?"""
+        return any(path == '/printer/connector/sync'
+                   for _method, path in self.link.delivered[count:])
+
     def online(self, seconds=120):
-        """The connector paired as the contract says, and heard: the connector offers its code, a
-        user types it, the connector collects its token and syncs a picture the relay
-        understands. (Until the printer's whole document arrives, the printer is not
-        understood and the relay rightly refuses a send.)"""
+        """The connector paired as the contract says, its printer added, and heard: the
+        connector offers its code, a user types it, the connector collects its token and
+        syncs; a user adds the printer, the connector collects the addition, checks it and
+        lists the printer; then it syncs a picture the relay understands. (Until the
+        printer's whole document arrives, the printer is not understood and the relay rightly
+        refuses a send.)"""
         assert self.drive(seconds, self.offered), 'the connector never offered its code'
-        answer = self.relay.pair(ALEX, CODE)
+        answer = self.relay.pair_connector(ALEX, CODE, joined_steps.CONNECTOR_NAME)
         assert answer.status == 201, answer.body
+        made = len(self.link.delivered)
+        assert self.drive(seconds, lambda: self.config.token and self.synced_since(made)), \
+            'the connector never collected its token and synced'
+        answer = self.relay.add_printer(ALEX, CONNECTOR, joined_steps.PRINTER_NAME,
+                                        dict(joined_steps.STAND_IN_VALUES),
+                                        joined_steps.ADDITION)
+        assert answer.status == 202, answer.body
+        self.printer_id = answer.body['printer']
         assert self.drive(seconds, lambda: self.status()['state'] not in UNHEARD), \
             ('never came online', self.status())
 
