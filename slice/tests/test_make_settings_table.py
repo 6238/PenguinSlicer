@@ -78,7 +78,9 @@ class TestReadingTheSource:
         text = (SOURCE / "src/libslic3r/PrintConfig.cpp").read_text()
         assert read_enum_keys(text) == {"Pattern": {"ptLines": "lines", "ptGrid": "grid", "ptHidden": "hidden",
                                                     "ptHoneycomb": "honeycomb"},
-                                        "WallOrder": {"woInnerOuter": "inner_outer", "woOuterInner": "outer_inner"}}
+                                        "WallOrder": {"woInnerOuter": "inner_outer", "woOuterInner": "outer_inner"},
+                                        "FanThreshold": {"Fan_threshold_none": "0%", "Fan_threshold_half": "50%",
+                                                         "Fan_threshold_bridge": "bridge"}}
 
     def test_the_pages_and_groups_in_order(self):
         text = (SOURCE / "src/slic3r/GUI/Tab.cpp").read_text()
@@ -115,7 +117,7 @@ class TestTheTable:
         assert entry("layer_height") == {
             "name": "layer_height", "kind": "number", "label": "Layer height", "section": "Quality",
             "group": "Layer height", "explanation": "How tall each layer is. Smaller is finer.", "unit": "mm",
-            "per_variant": False, "number_form": "decimal", "min": 0}
+            "per_variant": False, "number_form": "decimal", "min": 0, "follows_nozzle": True, "default": "0.2"}
 
     def test_an_integer_a_percent_and_either(self):
         assert entry("wall_loops")["number_form"] == "integer" and "unit" not in entry("wall_loops")

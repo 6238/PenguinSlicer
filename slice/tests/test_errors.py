@@ -15,7 +15,8 @@ import pytest
 
 from helpers import (CONTRACTS, FAILSAFE_S, FIXTURES, Parts, bounded, box_stl, install_fake_orca, kill_fake,
                      part_entry, phase_2, submit, upload)
-from penguin_slice import limits, plate_configuration as plate_configuration_module, service as service_module, slicer
+from penguin_slice import limits, plate_configuration as plate_configuration_module, profile_check
+from penguin_slice import service as service_module, slicer
 from penguin_slice.errors import error_report
 from penguin_slice.errors import CODES
 from penguin_slice.jobs import JobFailure, JobPool, QueueFull
@@ -381,6 +382,25 @@ EXPECTED = {
         "Wall loops (Strength, Walls) must be a whole number, not '5.5'.", "checking", False, "choose_profiles",
         "Change that setting to a value it takes, or back to the profile's, and slice again.",
         "override 'wall_loops' is '5.5', not of the form integer"),
+    "slice.bad_filament_overrides": Expected(
+        lambda s: profile_check.plate_filament_overrides({"fan_max_speed": "50", "filament_start_gcode": "G28"}),
+        "The filament setting filament_start_gcode cannot be changed here.", "checking", False, "choose_profiles",
+        "Change that setting to a value it takes, or back to the profile's, and slice again.",
+        "filament_overrides: filament_start_gcode is not in the table's filament_settings (programmatic)"),
+    "slice.unknown_filament": Expected(
+        lambda s: s.web()[0].get("/filament-values?alias=Northwind+PETG&printer=Bambu+Lab+H2S+0.6+nozzle"
+                                 "&nozzle_flow=high_flow").get_json(),
+        "PenguinSlicer does not have the filament Northwind PETG for this printer.", "checking", False, None,
+        "Choose a filament from the list.",
+        "no filament profile of the alias Northwind PETG fits Bambu Lab H2S 0.6 nozzle high_flow"),
+    "slice.setting_past_printer_limit": Expected(
+        lambda s: s.web()[0].post("/profiles/check", json={
+            "printers": [{"printer": "Bambu Lab H2S 0.4 nozzle", "nozzle_flow": "high_flow"}],
+            "profiles": [{"path": "filaments[0].profiles[0]", "alias": "Bambu PLA Basic",
+                          "overrides": {"default_acceleration": "25000"}}]}).get_json()["problems"][0]["report"],
+        "Normal printing must be at most 20000 on a Bambu Lab H2S with a 0.4 mm nozzle, not 25000.", "checking",
+        False, "choose_profiles", "Change that setting, or choose another printer.",
+        "overrides: default_acceleration 25000 is above machine_max_acceleration_extruding 20000"),
     "slice.profile_unreadable": Expected(
         profile_unreadable, "The slicer could not read its settings for this printer.", "checking", False,
         None, SERVICE_REMEDY, "JSONDecodeError"),

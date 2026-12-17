@@ -14,7 +14,7 @@ from penguin_slice.slicer import DEFAULT_PROFILES
 
 EXAMPLE = CONTRACTS / "examples" / "settings-table.json"
 FIELDS = {"name", "kind", "label", "section", "group", "explanation", "unit", "per_variant", "choices",
-          "number_form", "min", "max", "max_length"}
+          "number_form", "min", "max", "max_length", "follows_nozzle", "default"}
 FOR_KIND = {"choice": {"choices"}, "number": {"number_form"}, "text": {"max_length"}}
 NOT_FOR_KIND = {"choice": {"number_form", "min", "max", "max_length"}, "number": {"choices", "max_length"},
                 "text": {"choices", "number_form", "min", "max"}}
@@ -37,7 +37,10 @@ def entry_of(table, name):
 class TestTheCheckedInTable:
     def test_its_head(self, table):
         assert table["format"] == 1 and table["orca_version"] == load_catalog().orca_version == "2.4.2"
-        assert set(table) == {"format", "orca_version", "settings", "process_values", "catalog"}
+        # filament_settings: the filament settings (unit 1C), stored here beside format 1's parts
+        # until the slice service serves format 1 from its kept copy (make_settings_table.py,
+        # FORMAT_1_PARTS_KEPT).
+        assert set(table) == {"format", "orca_version", "settings", "filament_settings", "process_values", "catalog"}
 
     def test_every_entry_has_the_fields_of_its_kind_and_no_other(self, table):
         for entry in table["settings"]:
@@ -100,7 +103,7 @@ class TestTheCheckedInTable:
         """The example is shortened and written by hand: its settings are real ones of the same
         kind and form, its profiles real ones, and it has the real table's fields."""
         example = json.loads(EXAMPLE.read_text())
-        assert set(example) == set(table) and example["format"] == table["format"]
+        assert set(example) == set(table) - {"filament_settings"} and example["format"] == table["format"]
         for entry in example["settings"]:
             real = entry_of(table, entry["name"])
             assert (entry["kind"], entry.get("number_form")) == (real["kind"], real.get("number_form")), entry["name"]

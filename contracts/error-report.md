@@ -135,6 +135,9 @@ figure of the inside, its words are given here.
 | `slice.unknown_printer` | Can act on | |
 | `slice.profiles_not_offered` | Can act on | |
 | `slice.bad_overrides` | Can act on | For a setting the table of settings does not hold, the sentence is "The setting <its label, or its name when it has none> cannot be changed here." and the reason (programmatic, not offered, a filament or printer setting) goes to the `detail`; a value that does not fit keeps its sentence |
+| `slice.bad_filament_overrides` | Can act on | "The filament setting <name> cannot be changed here." for a setting not offered (the reason in the `detail`), or a value's sentence as for `slice.bad_overrides`, naming the setting by Orca's full label where it has one ("Nozzle temperature must be at most 350, not 2400."); its remedy and `action` are `slice.bad_overrides`' |
+| `slice.unknown_filament` | Can act on | "PenguinSlicer does not have the filament <alias> for this printer." / "Choose a filament from the list." |
+| `slice.setting_past_printer_limit` | Can act on | Only in a problem of the slice service's check for one printer type and nozzle: "<setting> must be at most <limit> on a <model> with a <d> mm nozzle, not <value>." / "Change that setting, or choose another printer." |
 | `slice.profile_unreadable` | The service's | |
 | `slice.part_missing` | Can act on, with `where.missing_parts`; the service's, without | With `missing_parts` the page sends the parts again and the user sees nothing; the `message` is "2 of this plate's parts must be sent again." (or "One of this plate's parts must be sent again."), which says nothing of where the parts were kept |
 | `slice.bad_units` | The service's | The page always sends the units |
