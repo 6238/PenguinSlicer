@@ -49,20 +49,22 @@ function setUp(list = LIST) {
   const store = createStore();
   store.set(stateOf(clock, list));
   const api = createApi({ transport: server.transport, clock, version: 'v', currentGroup: () => store.get().group, random: () => 0.5 });
-  const drawn = [];
-  const section = createPrintersSection({ api, store, clock, offsetMin: PT, downloads: (host, element) => { drawn.push(element); element.append(globalThis.document.createElement('div')); } });
+  const section = createPrintersSection({ api, store, clock, offsetMin: PT });
   const host = new Host();
-  return { clock, server, store, api, section, host, drawn };
+  return { clock, server, store, api, section, host };
 }
 
-test('the section has the interface\'s shape, its five screens', () => {
+// Remove at the foot's right opens the confirmation the form gives, worked out at the press.
+const pressRemove = (host) => host.confirm(host.formSpec.remove.confirm);
+
+test('the section has the interface\'s shape, its five screens, none of them the area\'s add_download', () => {
   const { section } = setUp();
   assert.doesNotThrow(() => checkSection(section));
   assert.deepEqual(Object.keys(section.screens), ['list', 'printer', 'connector', 'pair', 'add']);
 });
 
-test('the rows: each printer connector and its printers, Add a printer to each, Add a printer connector, then For download\'s part', () => {
-  const { section, host, drawn } = setUp();
+test('the rows: each printer connector and its printers, Add a printer to each, Add a printer connector', () => {
+  const { section, host } = setUp();
   host.draw(section, 'list');
   assert.equal(host.titleText, 'Printers');
   const all = texts(host.element);
@@ -72,7 +74,6 @@ test('the rows: each printer connector and its printers, Add a printer to each, 
     'Shop H2S', 'Bambu Lab H2S · Free · 2 nozzles', 'Add a printer to Shop', 'Add a printer connector',
   ]) assert.ok(all.includes(expected), expected);
   assert.ok(!all.some((t) => t.includes('"')), 'no name in quotation marks');
-  assert.equal(drawn.length, 1, 'For download drawn by its own module under the rows');
   press(control(host.element, 'Add a printer to Shop'));
   assert.deepEqual(host.opened.at(-1), { section: 'printers', screen: 'add', params: { connector: connectorNamed('Shop').id } });
   press(control(host.element, 'Add a printer connector'));
@@ -121,7 +122,8 @@ test('a printer\'s screen: its title and line, Asking then the three values, its
   // the name typed makes the form dirty; Remove asks its question
   typeInto(inputs(host.element)[0], 'Lab H2S');
   assert.equal(host.formSpec.dirty(), true);
-  host.formSpec.remove.press();
+  assert.equal(host.formSpec.name, 'Shop H2S', 'the question on leaving names it');
+  pressRemove(host);
   assert.equal(host.confirmation.question, 'Remove Shop H2S? Nobody in 6238 (Popcorn Penguins) can send to it until it is added again.');
   await host.answer(true);
   await settle();
@@ -158,7 +160,7 @@ test('a printer connector\'s screen: its lines, its printers, the guide link, it
   const all = texts(host.element);
   for (const expected of ['Runs on a Windows computer · Paired by Alex Chen on Nov 28', 'Garage P2S, Shop H2S', 'Moving this printer connector to another computer']) assert.ok(all.includes(expected), expected);
   assert.equal(control(host.element, 'Moving this printer connector to another computer').href, LINKS.moving);
-  host.formSpec.remove.press();
+  pressRemove(host);
   assert.equal(host.confirmation.question, 'Remove the printer connector Shop and its 2 printers? If it will not run again, delete it from that computer, since its files hold their access codes.');
   assert.equal(host.formSpec.remove.label, 'Remove this printer connector');
 });
@@ -172,16 +174,15 @@ test('Add a printer connector: its two steps, Pair off until typed, paired back 
   assert.ok(all.includes('On a computer on the same network as the printer, run the printer connector. '));
   assert.ok(all.includes('Type the code the printer connector shows.'));
   assert.equal(control(host.element, 'How to run it').href, LINKS.run);
-  const pair = control(host.element, 'Pair');
-  assert.equal(pair.disabled, true);
-  assert.equal(host.formSpec.task, true);
+  // the task's one button is the foot's
+  assert.deepEqual([host.formSpec.task, host.formSpec.button], ['Add a printer connector', 'Pair']);
+  assert.equal(host.formSpec.valid(), false);
   const [code, name] = inputs(host.element);
   typeInto(code, '7K2 9QX');
   assert.equal(host.formSpec.dirty(), true, 'leaving asks once something is typed');
   typeInto(name, 'Garage');
-  assert.equal(pair.disabled, false);
-  press(pair);
-  await settle();
+  assert.equal(host.formSpec.valid(), true);
+  assert.equal(await host.pressSave(), true);
   assert.deepEqual(host.opened.at(-1), { section: 'printers', screen: 'list', params: { told: ['The printer connector Garage is paired. Add its printers next.'] } });
 });
 
@@ -194,18 +195,17 @@ test('Add a printer: the sentence on the two modes and its links, the four field
   assert.ok(texts(host.element).includes('PenguinSlicer reaches a printer only when LAN Only Mode and Developer Mode are both on. '));
   assert.equal(control(host.element, 'What this changes on the printer').href, LINKS.whatChanges);
   assert.equal(control(host.element, 'Where to find these on the printer\'s screen').href, LINKS.whereToFind);
-  const go = control(host.element, 'Add printer');
-  assert.equal(go.disabled, true);
+  assert.deepEqual([host.formSpec.task, host.formSpec.button, host.formSpec.valid()], ['Add a printer', 'Add printer', false]);
   const [name, serial, address, code] = inputs(host.element);
   typeInto(name, 'Bench H2S');
   typeInto(serial, '0938FE000000099');
   typeInto(address, '192.0.2.77');
   typeInto(code, '87654321');
-  assert.equal(go.disabled, false);
-  press(go);
+  assert.equal(host.formSpec.valid(), true);
+  await host.pressSave();
   await settle();
   assert.ok(texts(host.element).includes(' Shop is connecting to the printer.'));
-  assert.equal(control(host.element, 'Adding…').disabled, true);
+  assert.deepEqual([host.formSpec.button, host.formSpec.valid()], ['Adding…', false]);
   const id = JSON.parse(server.made('POST', '/api/printer/printers')[0].body).addition;
   const printerId = printersExample('printer-add-accepted.json').printer;
   store.set({ printers: { ...LIST, additions: [{ id, printer: printerId, connector: shop.id, name: 'Bench H2S', state: 'added', result: 'applied', existing: null, by: { name: 'Alex Chen', you: true }, asked_at: '2026-12-17T20:00:00Z' }], answeredAt: clock.now() } });

@@ -8,20 +8,20 @@
 // forms (printer-form.js, connector-form.js, pair-task.js, add-printer-task.js); this module only
 // draws it.
 //
-// createPrintersSection({api, store, clock, printersList, downloads, offsetMin, fill}):
+// createPrintersSection({api, store, clock, printersList, offsetMin, fill}):
 //   printersList  {refresh()}: asked again after every write (optional)
-//   downloads     downloads(host, element): draws For download's rows and its task's link under
-//                 the printer connectors (unit 2W1's, passed by main.js; optional)
-// The host's form gets, beside {dirty, valid, save, revert}: `remove` ({label, press}) for the
-// foot's Remove at the right, and `task: true` for a task, which has no Save of its own (its button
-// is in the body) and whose dirty() says something was typed.
+// For download and its task (`add_download`) are the area's (config/for-download.js), drawn after
+// the first screen. The host's form gets, beside {dirty, valid, save, revert}, the optional fields
+// of config/form.js: an item's `remove` ({label, confirm}, the confirmation worked out when Remove
+// is pressed), and a task's `task` and `button` (its one button, the foot's), its dirty() saying
+// something was typed.
 import { CONNECTOR_GUIDE } from '../../outage-model.js';
 import { groupName } from '../../pairing.js';
 import { CANCEL, TRY_AGAIN } from '../../sentences.js';
 import * as P from '../../sentences/printers-sentences.js';
 import { createAddPrinterTask } from './add-printer-task.js';
 import { createConnectorForm } from './connector-form.js';
-import { button, el, field, heading, input, message, note, openRow, pageLink, quiet, select } from './dom.js';
+import { el, field, heading, input, message, note, openRow, pageLink, quiet, select } from './dom.js';
 import { createPairTask } from './pair-task.js';
 import { createPrinterForm, KEYS } from './printer-form.js';
 import { catalogPrintersOf, connectorAboutLine, connectorRows, connectorTitleLine, removeConnectorQuestion, removePrinterQuestion } from './printers-model.js';
@@ -38,8 +38,8 @@ export const LINKS = {
 const LABELS = { access_code: P.ACCESS_CODE_LABEL, address: P.IP_ADDRESS_LABEL };
 const NEW_LABELS = { access_code: P.NEW_ACCESS_CODE, address: P.NEW_IP_ADDRESS };
 
-export function createPrintersSection({ api, store, clock, printersList = null, downloads = null, offsetMin, fill } = {}) {
-  const now = () => (clock ? clock.now() : Date.now());
+export function createPrintersSection({ api, store, clock, printersList = null, offsetMin, fill } = {}) {
+  const now = () => clock.now();
   const timing = () => ({ now: now(), answeredAt: store.get().printers?.answeredAt ?? now(), offsetMin });
   const toList = (host, told = null) => host.open(SECTION, 'list', told ? { told } : {});
   const back = (host) => host.back(PRINTERS_LABEL, () => toList(host));
@@ -70,9 +70,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
         }
         parts.push(quiet(P.ADD_A_CONNECTOR, 'cfg-add', () => host.open(SECTION, 'pair')));
       }
-      const tail = el('div', 'cfg-downloads');
-      if (downloads) downloads(host, tail);
-      body.replaceChildren(...parts, tail);
+      body.replaceChildren(...parts);
     }
     draw();
     const unsubscribe = store.subscribe((state, before) => { if (!before || state.printers !== before.printers || state.settingsTable !== before.settingsTable) draw(); });
@@ -183,24 +181,28 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
       host.changed();
     }
 
-    function askRemove() {
+    // The confirmation Remove this printer opens, worked out when pressed: whether a print is
+    // going is read then.
+    function removeConfirm() {
       const record = (store.get().printers?.printers ?? []).find((p) => p.id === params.id);
-      if (!record) return;
+      if (!record) return null;
       const { question, line } = removePrinterQuestion(record, groupName(store.get()));
-      host.confirm({
+      return {
         question, line, yes: P.PRINTERS_REMOVE, no: CANCEL,
         onYes: async () => {
           const name = record.name;
           removing = true;
           const removed = await form.remove();
           removing = false;
-          if (removed.ok) leave([P.PRINTER_REMOVED(name)]);
-          else if (removed.report) host.tell({ kind: 'error', text: [removed.report.message, removed.report.remedy].filter(Boolean).join(' ') });
+          if (removed.ok) { leave([P.PRINTER_REMOVED(name)]); return true; }
+          if (removed.report) host.tell({ kind: 'error', text: [removed.report.message, removed.report.remedy].filter(Boolean).join(' ') });
+          return false;
         },
-      });
+      };
     }
 
     host.form({
+      get name() { return form.model().name ?? start.name; },
       dirty: () => form.dirty(),
       valid: () => form.valid(),
       save: async () => {
@@ -210,7 +212,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
         return result.ok;
       },
       revert: () => { form.revert(); nameInput.value = form.model().draftName ?? ''; },
-      remove: { label: P.REMOVE_PRINTER, press: askRemove },
+      remove: { label: P.REMOVE_PRINTER, get confirm() { return removeConfirm(); } },
     });
     unsubscribe = form.subscribe(draw);
     draw();
@@ -250,23 +252,25 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
       host.changed();
     }
 
-    function askRemove() {
+    function removeConfirm() {
       const m = form.model();
-      if (m.gone) return;
+      if (m.gone) return null;
       const { question, line } = removeConnectorQuestion(m.connector, m.printers);
-      host.confirm({
+      return {
         question, line, yes: P.PRINTERS_REMOVE, no: CANCEL,
         onYes: async () => {
           removing = true;
           const removed = await form.remove();
           removing = false;
-          if (removed.ok) leave([P.CONNECTOR_REMOVED(m.connector.name)]);
-          else if (removed.report) host.tell({ kind: 'error', text: [removed.report.message, removed.report.remedy].filter(Boolean).join(' ') });
+          if (removed.ok) { leave([P.CONNECTOR_REMOVED(m.connector.name)]); return true; }
+          if (removed.report) host.tell({ kind: 'error', text: [removed.report.message, removed.report.remedy].filter(Boolean).join(' ') });
+          return false;
         },
-      });
+      };
     }
 
     host.form({
+      get name() { return form.model().connector?.name ?? start.connector.name; },
       dirty: () => form.dirty(),
       valid: () => form.valid(),
       save: async () => {
@@ -276,7 +280,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
         return result.ok;
       },
       revert: () => { form.revert(); nameInput.value = form.model().draftName ?? ''; },
-      remove: { label: P.REMOVE_CONNECTOR, press: askRemove },
+      remove: { label: P.REMOVE_CONNECTOR, get confirm() { return removeConfirm(); } },
     });
     unsubscribe = form.subscribe(draw);
     draw();
@@ -295,29 +299,28 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
     steps.append(run, el('li', null, P.PAIR_STEP_CODE));
     const nameBad = el('div', 'cfg-bad');
     const said = el('div', 'cfg-said');
+    // The task's one button is the foot's (the area draws it from `button`).
     const press = async () => {
       const paired = await task.pair();
-      if (paired.ok) toList(host, [P.CONNECTOR_PAIRED(paired.name)]);
+      if (paired.ok) { toList(host, [P.CONNECTOR_PAIRED(paired.name)]); return true; }
+      return false;
     };
-    const go = button(P.PRINTERS_PAIR, 'cfg-b pri', press);
-    const foot = el('div', 'cfg-foot');
-    foot.append(go);
     body.replaceChildren(
       steps,
       field(P.PRINTERS_CODE, input('', (v) => task.setCode(v), { max: 64, className: 'big' })),
       field(P.CONNECTOR_NAME_LABEL, input('', (v) => task.setName(v), { max: 40 }), nameBad),
       said,
-      foot,
     );
     function draw() {
       const m = task.model();
       nameBad.textContent = m.nameProblem ?? '';
       said.replaceChildren(...(m.message ? [message('error', [m.message])] : []));
-      go.disabled = !m.canPair;
-      go.textContent = m.busy ? P.PAIRING_BUSY : P.PRINTERS_PAIR;
       host.changed();
     }
-    host.form({ task: true, dirty: () => task.typed(), valid: () => task.model().canPair, save: async () => { await press(); return false; }, revert: () => {} });
+    host.form({
+      task: P.ADD_A_CONNECTOR, button: P.PRINTERS_PAIR,
+      dirty: () => task.typed(), valid: () => task.model().canPair, save: press, revert: () => {},
+    });
     const unsubscribe = task.subscribe(draw);
     const unsubscribeList = store.subscribe(draw);
     draw();
@@ -338,15 +341,12 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
     where.append(pageLink(P.WHERE_TO_FIND, LINKS.whereToFind));
     const bad = { name: el('div', 'cfg-bad'), serial: el('div', 'cfg-bad'), address: el('div', 'cfg-bad'), access_code: el('div', 'cfg-bad') };
     const said = el('div', 'cfg-said');
-    const go = button(P.ADD_PRINTER_BUTTON, 'cfg-b pri', () => task.add());
-    const foot = el('div', 'cfg-foot');
-    foot.append(go);
     const labels = { name: P.PRINTERS_NAME, serial: P.SERIAL_NUMBER, address: P.IP_ADDRESS_LABEL, access_code: P.ACCESS_CODE_LABEL };
     const max = { name: 40, serial: 32, address: 256, access_code: 256 };
     body.replaceChildren(
       lan, where,
       ...Object.keys(labels).map((key) => field(labels[key], input('', (v) => task.set(key, v), { max: max[key] }), bad[key])),
-      said, foot,
+      said,
     );
     let closed = false;
     let unsubscribe = () => {};
@@ -363,12 +363,16 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
       } else {
         said.replaceChildren(...(m.message ? [message(m.message.kind, m.message.lines)] : []));
       }
-      go.disabled = !m.canAdd;
-      go.textContent = m.busy || m.waiting ? P.ADDING_PRINTER : P.ADD_PRINTER_BUTTON;
       host.changed();
     }
     task.onDone(({ lines }) => leave(lines));
-    host.form({ task: true, dirty: () => task.typed(), valid: () => task.model().canAdd, save: async () => { await task.add(); return false; }, revert: () => {} });
+    // The task's one button is the foot's: "Add printer", "Adding…" while the addition waits for
+    // its result (read by the area at each redraw).
+    host.form({
+      task: P.ADD_PRINTER,
+      get button() { const m = task.model(); return m.busy || m.waiting ? P.ADDING_PRINTER : P.ADD_PRINTER_BUTTON; },
+      dirty: () => task.typed(), valid: () => task.model().canAdd, save: async () => { await task.add(); return false; }, revert: () => {},
+    });
     unsubscribe = task.subscribe(draw);
     draw();
     return { close() { closed = true; unsubscribe(); task.close(); } };

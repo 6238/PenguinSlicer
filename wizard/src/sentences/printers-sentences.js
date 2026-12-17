@@ -132,7 +132,6 @@ export const PAIR_STEP_CODE = 'Type the code the printer connector shows.';
 export const PRINTERS_CODE = 'Code';
 export const CONNECTOR_NAME_LABEL = 'Name for this printer connector';
 export const PRINTERS_PAIR = 'Pair';
-export const PAIRING_BUSY = 'Pairing…';
 export const CONNECTOR_PAIRED = (name) => `The printer connector ${name} is paired. Add its printers next.`;
 
 // ---- the task Add a printer
