@@ -3528,6 +3528,12 @@ class Relay:
             return refused
         name = name.strip()
         current = self._fresh_connector(asker.group, connector)
+        if current is not None and current.get('state') == 'paired' \
+                and current.get('code_hash') == hashed:
+            # Written by another front server's relay at the same moment: a repeat.
+            self.log('pair_connector', status=201, group=asker.group, user_key=asker.user_key,
+                     connector=connector, repeat=True)
+            return Answer(201, {'connector': connector})
         with self._lock:
             others = [record for cid, record in group.connectors.items()
                       if cid != connector and record.get('state') == 'paired']
