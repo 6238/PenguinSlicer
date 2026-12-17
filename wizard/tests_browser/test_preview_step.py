@@ -118,8 +118,8 @@ def test_a_sliced_plate_shows_its_result_and_next_goes_to_the_send_step(page, fr
     w = open_preview(page, front_server)          # the default stream ends with the example's done report
     w.until("return wizard.slicing.model().kind === 'done';")
     assert not w.page.locator("#slice-card").is_visible()
-    # the plate's filament: the built-in default's first by name
-    assert w.page.locator("#preview-stats .stat strong").all_inner_texts() == ["36 min", "16 g G-Flex PETG"]
+    # the plate's filament: where a new plate starts, the built-in default's PETG
+    assert w.page.locator("#preview-stats .stat strong").all_inner_texts() == ["36 min", "16 g PETG"]
     assert not w.page.locator("#btn-next").is_disabled()
     w.page.click("#btn-next")
     w.until("return wizard.store.get().step === 'send';")

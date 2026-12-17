@@ -38,13 +38,24 @@ export function sortedByName(list) {
 // settings for the printer type and nozzle (always, for a configuration of the format 1 form).
 const slicesHere = (profile) => Boolean(profile && profile.filament && profile.process);
 
-// The first filament that fits the printer type and nozzle, and its first profile: what a new
-// plate starts with, and where a plate whose filament was removed falls. The first filament of
-// all when none fits. `filamentId` and `profileId` are the configuration's ids, null where it
-// names none.
+// Where a new plate starts in a configuration that offers it: the built-in default's PETG and its
+// Structural profile, by their ids (a rename by the Onshape group keeps the start). The page of
+// before listing the filaments by name started there, the built-in default's first filament and
+// first profile; listing by name must not move it.
+export const BUILT_IN_START = Object.freeze({ filamentId: 'dpetg', profileId: 'dpetgstruct' });
+
+// What a new plate starts with, and where a plate whose filament was removed falls: the built-in
+// start when its filament is offered and slices for the printer type and nozzle (its Structural
+// profile, else its first profile that slices); otherwise the first filament by name that fits,
+// with its first profile; the first filament of all when none fits. A plate's last choice is not
+// read here: the browser keeps it in the stored plate, and Remove all parts carries it to the
+// next plate. `filamentId` and `profileId` are the configuration's ids, null where it names none.
 export function firstChoice(configuration) {
-  const filament = configuration.filaments.find((f) => slicesHere(f.profiles[0])) ?? configuration.filaments[0];
-  const profile = filament.profiles[0];
+  const start = configuration.filaments.find((f) => f.id === BUILT_IN_START.filamentId);
+  const startProfile = start
+    && ([start.profiles.find((p) => p.id === BUILT_IN_START.profileId)].find(slicesHere) ?? start.profiles.find(slicesHere));
+  const filament = startProfile ? start : (configuration.filaments.find((f) => slicesHere(f.profiles[0])) ?? configuration.filaments[0]);
+  const profile = startProfile ?? filament.profiles[0];
   return { filament: filament.name, profile: profile.name, filamentId: filament.id ?? null, profileId: profile.id ?? null };
 }
 

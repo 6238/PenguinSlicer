@@ -43,8 +43,8 @@ def test_the_result_shows_the_figures_and_the_layer_preview_with_its_readout_and
     # while the file is read the readout says so and is busy, so a screen reader is not told each percent
     w.until("return document.getElementById('layer-readout').textContent.startsWith('Reading the sliced file');")
     assert w.page.locator("#layer-readout").get_attribute("aria-busy") == "true"
-    # the plate's filament: the built-in default's first by name
-    assert w.page.locator("#preview-stats .stat strong").all_inner_texts() == ["36 min", "16 g G-Flex PETG"]
+    # the plate's filament: where a new plate starts, the built-in default's PETG
+    assert w.page.locator("#preview-stats .stat strong").all_inner_texts() == ["36 min", "16 g PETG"]
     assert [t.split("\n")[-1] for t in w.page.locator("#preview-stats .stat").all_inner_texts()] == ["Print time", "Filament"]
     assert w.page.locator("#preview-stats .stat-line").inner_text() == "3 instances · 200 layers · sliced in 0:52"
     assert not w.page.locator(".result-warnings").is_visible()
@@ -201,7 +201,7 @@ def test_a_sliced_file_the_preview_cannot_read_is_an_amber_message_in_place_of_t
     assert box.locator("button").all_inner_texts() == ["Slice again"]
     assert not w.page.locator(".preview-view-box").is_visible()
     assert w.page.locator("#layer-readout").get_attribute("aria-busy") == "false"
-    assert w.page.locator("#preview-stats .stat strong").all_inner_texts() == ["36 min", "16 g G-Flex PETG"]
+    assert w.page.locator("#preview-stats .stat strong").all_inner_texts() == ["36 min", "16 g PETG"]
     assert not w.page.locator("#btn-next").is_disabled()
 
 
@@ -245,7 +245,7 @@ def test_the_send_step_has_the_card_and_one_button_and_nothing_that_names_a_prin
     assert dd.nth(0).locator(".big").inner_text() == "2 on one plate"
     assert dd.nth(0).locator("li").all_inner_texts() == ["Bracket", "Spacer"]
     assert dd.nth(1).inner_text() == "36 min"
-    assert dd.nth(2).inner_text() == "16 g of G-Flex PETG"
+    assert dd.nth(2).inner_text() == "16 g of PETG"
     assert w.page.locator("#final-action button").all_inner_texts() == ["Download the sliced file"]
     assert not w.page.locator("#btn-do").is_disabled()
     assert w.page.locator("#btn-do-caret").count() == 0

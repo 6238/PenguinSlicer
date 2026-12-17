@@ -10,7 +10,7 @@ import {
   DEFAULT_TARGET, catalogPrinter, configurationNewProblem, configurationProblem, entriesProblem, entriesRequest, firstChoice,
   isFormat1Answer, meProblem, resolveConfiguration, settleChoice, settingsTableProblem, sortedByName, tableView,
 } from '../src/configuration.js';
-import { example } from './fakes/front_server.js';
+import { builtInDefaultAnswer, catalogEntriesFor, example } from './fakes/front_server.js';
 
 const DEFAULT = example('configuration-default.json');
 const HAND = example('configuration-hand-written.json');
@@ -258,4 +258,34 @@ test('a removed filament falls to the first filament that fits the printer type 
   assert.equal(resolved.filaments[0].id, 'dpetg', 'Black PETG sorts first');
   assert.deepEqual(firstChoice(resolved), { filament: 'G-Flex PETG', profile: 'Standard', filamentId: 'dgflex', profileId: 'dgflexstd' });
   assert.deepEqual(settleChoice(resolved, { filament: 'PLA', profile: 'Standard', filamentId: 'dpla', profileId: 'dplastd' }).filament, 'G-Flex PETG');
+});
+
+// The filaments are listed by name, but a new plate starts where it started before the list was
+// sorted: the built-in default's PETG and its Structural profile, found by their ids so a rename
+// by the Onshape group keeps the start.
+const newDefault = () => builtInDefaultAnswer('6238 (Popcorn Penguins)');
+const resolvedOver = (answer) => resolveConfiguration(answer, catalogEntriesFor(entriesRequest(answer.configuration, H2S_06)), H2S_06);
+
+test('a new plate starts on the built-in default\'s PETG and Structural by their ids, whatever the order by name', () => {
+  const builtIn = resolvedOver(newDefault());
+  assert.equal(builtIn.filaments[0].name, 'G-Flex PETG', 'G-Flex PETG sorts first');
+  assert.deepEqual(firstChoice(builtIn), { filament: 'PETG', profile: 'Structural', filamentId: 'dpetg', profileId: 'dpetgstruct' });
+  assert.deepEqual(settleChoice(builtIn, null), { filament: 'PETG', profile: 'Structural', filamentId: 'dpetg', profileId: 'dpetgstruct', gone: null });
+  const renamed = resolveConfiguration(NEW, ENTRIES, H2S_06);
+  assert.deepEqual(firstChoice(renamed), { filament: 'Black PETG', profile: 'Structural', filamentId: 'dpetg', profileId: 'dpetgstruct' }, 'renamed: still the start');
+});
+
+test('with Structural removed the start is PETG\'s first profile; with PETG removed or not fitting, the first filament by name that fits', () => {
+  const noStructural = newDefault();
+  const petg = noStructural.configuration.filaments.find((f) => f.id === 'dpetg');
+  petg.profiles = petg.profiles.filter((p) => p.id !== 'dpetgstruct');
+  assert.deepEqual(firstChoice(resolvedOver(noStructural)),
+    { filament: 'PETG', profile: petg.profiles[0].name, filamentId: 'dpetg', profileId: petg.profiles[0].id });
+  const noPetg = newDefault();
+  noPetg.configuration.filaments = noPetg.configuration.filaments.filter((f) => f.id !== 'dpetg');
+  assert.deepEqual(firstChoice(resolvedOver(noPetg)),
+    { filament: 'G-Flex PETG', profile: 'Standard', filamentId: 'dgflex', profileId: 'dgflexstd' });
+  const unfit = newDefault();
+  unfit.configuration.filaments.find((f) => f.id === 'dpetg').catalog_filament = 'Northwind PETG Matte';
+  assert.equal(firstChoice(resolvedOver(unfit)).filamentId, 'dgflex');
 });
