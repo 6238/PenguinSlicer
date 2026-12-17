@@ -234,6 +234,18 @@ export function createSending({
   // target would then settle to that printer type's own nozzle, plate-target.js), until Change
   // settings writes it; Go back or another choice drops it.
   let pending = null;
+  // The printer of the user's last accepted send, whose delivery job printing.js follows: while
+  // it has not ended the button follows its stage there only, and another printer takes a send at
+  // once ("A user with a print on one printer may send another plate to another at once").
+  let liveOn = null;
+  const liveFor = (printerId) => {
+    const live = printing ? printing.live() : null;
+    return live && (liveOn === null || printerId === null || printerId === liveOn) ? live : null;
+  };
+  const chosenPrinterId = () => {
+    const target = listMode() ? store.get().plate.target : null;
+    return target && target.printer ? target.printer : null;
+  };
   // The held row is also the store's plate `heldTarget`, which the summary names (panel/summary.js);
   // written after the drawing (`later`) when the held row is dropped while the model is worked out.
   function setPending(next, { later = false } = {}) {
@@ -533,7 +545,7 @@ export function createSending({
     const downloadOnly = Boolean(choice && choice.download);
     const effective = v.kind === 'none' || v.kind === 'unpaired' || downloadOnly ? 'download' : action;
     const caret = v.caret && !downloadOnly;
-    const live = printing ? printing.live() : null;
+    const live = liveFor(choice ? choice.printer : null);
     let button;
     if (effective === 'download') button = { label: DOWNLOAD, disabled: !slice, caret };
     else if (live) button = { label: live.label, disabled: true, caret };
@@ -571,7 +583,7 @@ export function createSending({
 
   async function send() {
     const slice = doneSlice();
-    if (!slice || busy || rateTimer !== null || sent || (printing && printing.live())) return { ok: false };
+    if (!slice || busy || rateTimer !== null || sent || liveFor(chosenPrinterId())) return { ok: false };
     const v = view();
     if (v.kind !== 'ready') return { ok: false };
     // with "Print from" shown the send names the source chosen; without it, as before
@@ -604,6 +616,7 @@ export function createSending({
       const delivery = answer.body && answer.body.delivery;
       // the user's last printer of the Onshape group, for the next plate's target
       if (printerId && storage && store.get().group) storage.setLastPrinter(store.get().group, printerId).catch(() => {});
+      liveOn = printerId;
       accepted(slice, delivery);
       tell();
       return { ok: true, delivery };
@@ -665,6 +678,7 @@ export function createSending({
       picked = null;
       told = null;
       previous = null;
+      liveOn = null;
       setPending(null, { later: true });
       outcome = null;
       lastDone = null;

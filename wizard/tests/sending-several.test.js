@@ -78,7 +78,7 @@ function fakeApi({ check = { problems: [] }, send = { ok: true, status: 202, bod
 function setUp({
   printers = [printer(SHOP, 'Shop H2S'), printer(GARAGE, 'Garage H2S'), printer(X1C, 'Alex X1C', { model: 'Bambu Lab X1 Carbon' })],
   connectors = [{ id: 'd3f8a61c09b27e450', name: 'Shop' }], removed = [], target = { printer: SHOP, name: 'Shop H2S', model: 'Bambu Lab H2S' },
-  nozzle = ST4, api = fakeApi(), fitCheck = null, targetGone = null, sliceFor = H2S_ST4,
+  nozzle = ST4, api = fakeApi(), fitCheck = null, targetGone = null, sliceFor = H2S_ST4, printing = null,
 } = {}) {
   const clock = new FakeClock();
   const store = createStore();
@@ -104,7 +104,7 @@ function setUp({
   const slicing = fakeSlicing();
   const storage = { setLastPrinter: async (group, id) => { kept.push([group, id]); return true; } };
   const sending = createSending({
-    api, clock, store, slicing, printerStatus: { refresh: async () => store.get().printerStatus }, offsetMin: 0, storage, fitCheck,
+    api, clock, store, slicing, printerStatus: { refresh: async () => store.get().printerStatus }, offsetMin: 0, storage, fitCheck, printing,
     changes: () => ({ outer_wall_acceleration: '20000' }), printerChosen: (line) => lines.push(line), goTo: (step) => went.push(step),
   });
   return { clock, store, api, list, slicing, sending, lines, went, kept };
@@ -130,6 +130,21 @@ test('a send names the chosen printer, and an accepted one is kept as the user\'
   assert.deepEqual(sent[2], { slice: SLICE, printer: SHOP });
   await settle();
   assert.deepEqual(p.kept, [[GROUP, SHOP]]);
+});
+
+test('a print followed on one printer holds Send there only: another printer takes the same sliced file at once', async () => {
+  // printing.js follows the user's last accepted send; the button follows its stage
+  let live = null;
+  const printing = { live: () => live, sent: () => { live = { label: 'Printing 12%', slice: SLICE }; }, subscribe: () => () => {} };
+  const p = setUp({ printing });
+  await p.sending.send();
+  await settle();
+  assert.deepEqual(p.sending.model().button, { label: 'Printing 12%', disabled: true, caret: true });
+  p.sending.choosePrinter(`p:${GARAGE}`);
+  assert.deepEqual(p.sending.model().button, { label: 'Send to Garage H2S', disabled: false, caret: true });
+  await p.sending.send();
+  const sent = p.api.calls.filter(([m, path]) => m === 'POST' && path === '/api/printer/deliveries').map((c) => c[2].printer);
+  assert.deepEqual(sent, [SHOP, GARAGE]);
 });
 
 test('another printer of the same printer type with the nozzle chosen: the same sliced file, and the page line same_slice', () => {
