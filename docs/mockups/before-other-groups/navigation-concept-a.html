@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Configuration area: concept A in more states</title>
+<style>
+  html { background: #1a1714; color: #f1ebdf; font: 400 16px/24px "IBM Plex Sans", system-ui, sans-serif; }
+  body { margin: 24px 0 96px 48px; }
+  .measure { max-width: 46rem; }
+  h1 { font-size: 28px; line-height: 36px; margin: 0 0 12px; font-weight: 600; }
+  h2 { font-size: 22px; line-height: 36px; margin: 72px 0 12px; font-weight: 600; }
+  p { margin: 0 0 12px; }
+  ul { margin: 0 0 12px; padding-left: 24px; }
+  li { margin-bottom: 12px; }
+  a { color: #e08a52; text-decoration: none; } a:hover { text-decoration: underline; }
+  .muted { color: #a89e8b; }
+  .strip { display: flex; gap: 24px; align-items: flex-start; overflow-x: auto; padding: 12px 0 24px; margin-right: 24px; }
+  .shot { flex: none; }
+  .shot .cap { font: 400 12px/24px "IBM Plex Mono", ui-monospace, monospace; color: #a89e8b; text-transform: uppercase; letter-spacing: .04em; }
+
+  .panel { background: #f6f7f9; color: #1f2328; font: 400 14px/20px system-ui, -apple-system, "Segoe UI", sans-serif; border-radius: 6px; overflow: hidden; position: relative; height: 520px; display: flex; flex-direction: column; }
+  .w320 { width: 320px; } .w640 { width: 640px; }
+  .panel * { box-sizing: border-box; }
+  .top { background: #fff; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; flex: none; }
+  .top b { font-size: 15px; }
+  .pill { font-size: 12px; background: #eef0f3; border: 1px solid #d5d9df; border-radius: 12px; padding: 1px 9px; color: #444; }
+  .pill i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #1a7f37; margin-right: 5px; }
+  .band { background: #0b3a66; color: #fff; padding: 6px 14px 8px; flex: none; }
+  .band.one { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; }
+  .capline { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: #b9d6f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .line { display: flex; align-items: center; gap: 6px; height: 30px; white-space: nowrap; }
+  .line .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 15px; }
+  .ctl { font-weight: 600; font-size: 15px; color: #0b2a4a; background: #fff; border-radius: 6px; padding: 3px 9px; flex: none; }
+  .ctl.plain { background: none; color: #9fd0ff; padding-left: 0; }
+  .close { font-size: 13px; color: #0b2a4a; background: #fff; border-radius: 6px; padding: 3px 10px; flex: none; }
+  .sep { color: #7fa6cc; }
+  .body { padding: 12px 14px; }
+  .grp { font-weight: 600; margin: 12px 0 6px; }
+  .grp:first-child { margin-top: 0; }
+  .grp small { font-weight: 400; color: #57606a; margin-left: 6px; }
+  .row { background: #fff; border: 1px solid #d5d9df; border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+  .row small { display: block; color: #57606a; font-size: 12px; }
+  .row .chev { color: #57606a; font-size: 16px; }
+  .fld { margin-bottom: 8px; }
+  .fld label { display: block; font-size: 12px; color: #57606a; }
+  .fld .in { background: #fff; border: 1px solid #c4c9d0; border-radius: 5px; padding: 5px 8px; }
+  .fld .in.big { font: 600 20px/28px ui-monospace, monospace; letter-spacing: .2em; }
+  .acts { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+  .btn { border: 1px solid #c4c9d0; background: #fff; border-radius: 6px; padding: 5px 12px; font-size: 13px; display: inline-block; }
+  .btn.pri { background: #2f7df6; border-color: #2f7df6; color: #fff; font-weight: 600; }
+  .lnk { color: #cf222e; font-size: 13px; margin-left: auto; }
+  .add { color: #1d63d8; font-size: 13px; padding: 4px 0 8px; }
+  .menu { position: absolute; left: 14px; top: 98px; width: 220px; background: #fff; border: 1px solid #c4c9d0; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.25); padding: 4px; z-index: 2; }
+  .menu div, .rail div { padding: 6px 10px; border-radius: 6px; color: #333; }
+  .menu .on { background: #e7f0fe; font-weight: 600; }
+  .menu .lab, .rail .lab { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: #6b7480; padding: 8px 10px 2px; }
+  .menu .new, .rail .new { color: #1d63d8; }
+  .cols { display: flex; flex: 1; min-height: 0; }
+  .rail { width: 156px; flex: none; background: #fff; border-right: 1px solid #d5d9df; padding: 8px; }
+  .rail .on { background: #2f7df6; color: #fff; font-weight: 600; }
+  .main { flex: 1; min-width: 0; }
+  .head { display: flex; align-items: center; gap: 6px; padding: 10px 14px 0; font-weight: 600; font-size: 15px; white-space: nowrap; }
+  .head .back { color: #1d63d8; }
+  .head span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  .ask { background: #fff8e1; border: 1px solid #e3b341; border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; }
+  .steps { margin: 0 0 10px; padding-left: 20px; }
+  .steps li { margin-bottom: 6px; }
+  .mono { font-family: ui-monospace, monospace; font-size: 12px; background: #eef0f3; border-radius: 4px; padding: 1px 5px; }
+  .tag { font-size: 11px; background: #eef0f3; border: 1px solid #d5d9df; border-radius: 10px; padding: 0 7px; margin-left: 6px; color: #444; }
+</style>
+</head>
+<body>
+<div class="measure">
+  <h1>Configuration area: concept A in more states</h1>
+  <p class="muted">A follow-up to <a href="navigation-concepts.html">the three concepts</a>, answering the owner's four points. Pictures only: nothing here clicks.</p>
+
+  <h2 style="margin-top:36px">What changed from the first drawing of A</h2>
+  <ul>
+    <li><b>A filament is a section.</b> "Filaments" and "Profiles" are gone as sections. Each filament the Onshape group offers is a section of its own, and its screen holds the filament's few values and its profiles. The list of sections is: Printers, then the filaments, then "Add a filament", then Uploaded files and History. A profile is then one step below its filament, so it is named "Pulley", not "Pulley (PETG)".</li>
+    <li><b>The configuration band is set off harder.</b> It is dark, directly under the title, the same on every configuration screen, and Close is always at its right end. The band is what says "this is a separate place, and here is the way back".</li>
+    <li><b>The button stays "Close".</b> Nothing is ever pending for the configuration area as a whole. A form (a filament's values, a profile) has its own Save and Revert at its foot, and its change takes effect for everyone at that Save. A deed (add or remove a printer, a nozzle, a printer connector) happens when it is pressed and confirmed. History's "Put back" undoes either. So the top control only leaves; when a form has changes not saved, leaving asks first.</li>
+    <li><b>A task</b> (add a printer connector, add a filament) opens in its section as an item does: the same line, the task's name where an item's name would be. The arrow leaves the task, asking first if something was typed. The task's own button is at its foot.</li>
+  </ul>
+</div>
+
+<div class="measure"><h2>At 640 px</h2>
+<p>The sections stand down the left side. The band is one row and never changes height. An opened item or task is named at the head of the right column, with the one arrow back to its section.</p></div>
+<div class="strip" id="wide1"></div>
+<div class="strip" id="wide2"></div>
+
+<div class="measure"><h2>At 320 px</h2>
+<p>The same places. The side list becomes the menu behind the section's name, and the item's line moves into the band, which is two rows at every screen.</p></div>
+<div class="strip" id="narrow"></div>
+
+<div class="measure">
+  <h2>What is not settled</h2>
+  <ul>
+    <li><b>Many filaments.</b> With three to eight filaments the side list and the menu read well. An Onshape group offering twenty would have a long list, and it would scroll.</li>
+    <li><b>The same line at both widths, or not.</b> At 640 px the section is named by the side list and the line holds only the item. At 320 px the line holds both. The alternative is to repeat the section's name on the line at 640 px so the line is identical at every width, at the cost of saying the section twice.</li>
+    <li><b>The band's colour.</b> Dark blue is drawn here to show how strongly the place can be set off. A lighter band, as in the second mockup, is the quieter choice.</li>
+    <li><b>Leaving a task.</b> The arrow reads "‹ Printers" at 320 px, like any item. It could read "‹ Cancel" in a task.</li>
+  </ul>
+</div>
+
+<script>
+(function () {
+  var top = '<div class="top"><b>PenguinSlicer</b><span class="pill"><i></i>Free</span></div>';
+  var cap = 'Configuration · 6238 (Popcorn Penguins)';
+  var closeBtn = '<span class="close">Close</span>';
+  var bandWide = '<div class="band one"><div class="capline">' + cap + '</div>' + closeBtn + '</div>';
+  function bandNarrow(line) { return '<div class="band"><div class="capline">' + cap + '</div><div class="line">' + line + '</div></div>'; }
+  function sections(on, cls) {
+    function d(n, extra) { return '<div class="' + (n === on ? 'on' : '') + (extra || '') + '">' + n + '</div>'; }
+    return '<div class="' + cls + '">' + d('Printers') + '<div class="lab">Filaments</div>' + d('PETG') + d('TPU') + d('PA6-CF') +
+      '<div class="new">Add a filament</div><div class="lab">Other</div>' + d('Uploaded files') + d('History') + '</div>';
+  }
+  function shot(c, w, html) { return '<div class="shot"><div class="cap">' + c + '</div><div class="panel w' + w + '">' + html + '</div></div>'; }
+  function wide(c, on, head, body) {
+    return shot(c, 640, top + bandWide + '<div class="cols">' + sections(on, 'rail') + '<div class="main">' +
+      (head ? '<div class="head"><span class="back">‹</span><span>' + head + '</span></div>' : '') + '<div class="body">' + body + '</div></div></div>');
+  }
+  function r(n, s, tag) { return '<div class="row"><div><b>' + n + '</b>' + (tag ? '<span class="tag">' + tag + '</span>' : '') + '<small>' + s + '</small></div><span class="chev">›</span></div>'; }
+
+  var printers = '<div class="grp">Shop<small>printer connector, connected</small></div>' +
+    r('Shop H2S', 'Bambu Lab H2S · Free') + r('Shop P1S', 'Bambu Lab P1S · Printing') +
+    '<div class="add">Add a printer to Shop</div>' +
+    '<div class="grp">Alex\'s house<small>printer connector, not connected</small></div>' +
+    r('Alex\'s A1', 'Bambu Lab A1') +
+    '<div class="add">Add a printer connector</div>';
+  var printer = '<div style="color:#57606a;margin-bottom:10px">Bambu Lab H2S · Free · Serial number ending 7Q2X</div>' +
+    '<div class="grp">Nozzles kept for Shop H2S</div>' +
+    '<div class="row"><div><b>0.6 mm High Flow</b><small>Fitted now, as Shop H2S reports it</small></div><span style="color:#1d63d8;font-size:13px">Remove</span></div>' +
+    '<div class="row"><div><b>0.6 mm standard</b><span class="tag">TPU</span></div><span style="color:#1d63d8;font-size:13px">Remove</span></div>' +
+    '<div class="row"><div><b>0.6 mm standard</b><span class="tag">PA6-CF only</span></div><span style="color:#1d63d8;font-size:13px">Remove</span></div>' +
+    '<div class="add">Add a nozzle</div>' +
+    '<div class="acts"><span class="btn">Rename</span><span class="btn">Change the access code</span><span class="lnk">Remove this printer</span></div>';
+  var task = '<ol class="steps"><li>On a computer on the same network as the printer, run the printer connector. <span style="color:#1d63d8">How to run it</span></li>' +
+    '<li>Type the code the printer connector shows.</li></ol>' +
+    '<div class="fld"><label>Code</label><div class="in big">4 7 2 _ _ _</div></div>' +
+    '<div class="fld"><label>Name for this printer connector</label><div class="in">Garage</div></div>' +
+    '<div class="acts"><span class="btn pri">Pair</span></div>';
+  var filament = '<div class="grp">Profiles</div>' +
+    r('Structural', 'Strong parts: 6 walls, 40% infill · 0.6 mm High Flow nozzle') +
+    r('Pulley', 'Round parts that turn: fine layers · 0.6 mm High Flow nozzle') +
+    r('Draft', 'Quick test fits · 0.6 mm High Flow nozzle') +
+    '<div class="add">Add a profile</div>' +
+    '<div class="grp">This filament</div>' +
+    '<div class="fld"><label>Name</label><div class="in">PETG</div></div>' +
+    '<div class="fld"><label>From PenguinSlicer\'s catalog</label><div class="in">Generic PETG</div></div>' +
+    '<div class="acts"><span class="btn pri">Save</span><span class="btn">Revert</span><span class="lnk">Remove this filament</span></div>';
+  var profile = '<div class="fld"><label>Name</label><div class="in">Pulley</div></div>' +
+    '<div class="fld"><label>Nozzle</label><div class="in">0.6 mm High Flow</div></div>' +
+    '<div class="fld"><label>Print settings</label><div class="in">0.16 mm Fine, 4 walls</div></div>' +
+    '<div class="fld"><label>Filament values changed for this profile</label><div class="in">Nozzle temperature 245 °C</div></div>' +
+    '<div class="acts"><span class="btn pri">Save</span><span class="btn">Revert</span><span class="lnk">Remove this profile</span></div>';
+  var ask = '<div class="ask"><b>Pulley has changes that are not saved.</b><div class="acts" style="margin-top:6px"><span class="btn pri">Save</span><span class="btn">Leave without saving</span><span class="btn">Keep editing</span></div></div>';
+  var history = r('Jordan Lee changed the profile Pulley of PETG', 'Wed Dec 16, 2:14 PM · Put back') +
+    r('Alex Chen added the printer Alex\'s A1', 'Tue Dec 15, 7:02 PM') +
+    r('Sam Rivera added the filament PA6-CF', 'Mon Dec 14, 4:40 PM · Put back');
+
+  document.getElementById('wide1').innerHTML =
+    wide('Printers', 'Printers', '', printers) +
+    wide('A printer open', 'Printers', 'Shop H2S', printer) +
+    wide('A task: add a printer connector', 'Printers', 'Add a printer connector', task);
+  document.getElementById('wide2').innerHTML =
+    wide('A filament', 'PETG', '', filament) +
+    wide('A profile open', 'PETG', 'Pulley', profile) +
+    wide('Leaving with changes not saved', 'PETG', 'Pulley', ask + profile) +
+    wide('History', 'History', '', history);
+
+  var lineSec = function (n) { return '<span class="ctl">' + n + ' ▾</span><span class="grow"></span>' + closeBtn; };
+  var lineItem = function (s, n) { return '<span class="ctl plain">‹ ' + s + '</span><span class="sep">·</span><span class="grow">' + n + '</span>' + closeBtn; };
+  function narrow(c, line, body, menu) { return shot(c, 320, top + bandNarrow(line) + (menu ? sections(menu, 'menu') : '') + '<div class="body">' + body + '</div>'); }
+  document.getElementById('narrow').innerHTML =
+    narrow('A filament', lineSec('PETG'), filament) +
+    narrow('Switching section', lineSec('PETG'), filament, 'PETG') +
+    narrow('A profile open', lineItem('PETG', 'Pulley'), profile) +
+    narrow('A task: add a printer connector', lineItem('Printers', 'Add a printer connector'), task) +
+    narrow('A printer open', lineItem('Printers', 'Shop H2S'), printer);
+})();
+</script>
+</body>
+</html>

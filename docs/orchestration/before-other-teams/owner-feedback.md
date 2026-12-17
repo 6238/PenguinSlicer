@@ -526,3 +526,23 @@ nothing on it is repeated below it.
   `docs/mockups/before-other-groups/navigation-concepts.html`: A "One line", B "The
   wizard's own shape", C "One level only", each on the rule that every fact is said once by
   the control that changes it. The agent recommends A. The owner's reaction is awaited.
+- **On the three concepts (owner):**
+  - Should the button be "Close" or "Save"? What is the user's mental model: changes take
+    effect at once, or a set of changes is made and then saved or cancelled? (Agent's
+    answer, from the configuration spec's "Saving": each form has its own Save, a deed
+    happens when pressed, nothing is pending for the area as a whole, so the top control
+    only leaves and reads "Close".)
+  - Filaments and Profiles as two sections is strange: a filament has few values, and
+    Profiles is grouped by filament. Either show a filament's profiles in the filament's
+    own context, or, since filaments are few, make each filament a top-level section with
+    the list of sections dynamic.
+  - Concept B does not set the configuration header off from the "PenguinSlicer" title, so
+    the separate mode is less obvious. The interface is modal: the user must know they are
+    in the special mode, that it is a place they went to do work, and that they can go
+    back to normal operation at any point.
+  - Concept A has promise: the dropdown at the narrow width and the list on the left at the
+    wider width are liked. Asked to see A at the wide width in more states, and a task
+    (adding a printer connector) in A.
+  Drawn in `docs/mockups/before-other-groups/navigation-concept-a.html`: each filament a
+  section, a dark band with Close always at its right, a task named as an item is. The
+  owner's reaction is awaited.
