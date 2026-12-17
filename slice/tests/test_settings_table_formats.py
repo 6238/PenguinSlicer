@@ -53,8 +53,11 @@ class TestFormat2:
     def test_its_settings_are_the_stored_tables_without_a_default(self, client, monkeypatch):
         stored = json.loads(settings_table.TABLE_PATH.read_text())
         table = json.loads(client.get("/settings-table?format=2").data)
-        assert table["settings"] == stored["settings"]
-        assert table["filament_settings"] == stored.get("filament_settings", [])
+        def without_default(entries):
+            return [{k: v for k, v in entry.items() if k != "default"} for entry in entries]
+        assert any("default" in entry for entry in stored["settings"])
+        assert table["settings"] == without_default(stored["settings"])
+        assert table["filament_settings"] == without_default(stored.get("filament_settings", []))
         stored["settings"][0]["default"] = "0.2"
         stored["filament_settings"] = [dict(stored["settings"][0], name="nozzle_temperature", default="220")]
         made = catalog_routes.catalog_module.format_2_table(load_catalog(), stored)

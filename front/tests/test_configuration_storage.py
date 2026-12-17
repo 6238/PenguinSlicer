@@ -82,6 +82,42 @@ def test_a_read_without_shape_new_gets_todays_document_and_never_reads_config_2(
     assert all(not name.startswith("config-2/") for name in opened)
 
 
+def test_a_read_without_shape_new_answers_as_before_byte_for_byte(app, client, tmp_path):
+    # A page of before against this front server (the plan's "Stage boundaries", stage 1):
+    # the answer is the previous release's whole, the stored document in it unchanged, the
+    # revision the marker of `config/<group>.json`, nothing of format 2 in it.
+    import hashlib
+
+    place(tmp_path, "config/dev-group.json", HAND_WRITTEN_BYTES)
+    place(tmp_path, "config-2/dev-group.json", DIFFERENCES)
+    answer = client.get("/api/configuration", headers=GROUP)
+    expected = {"configuration": json.loads(HAND_WRITTEN_BYTES), "source": "group",
+                "name": "Development Group",
+                "revision": hashlib.sha256(HAND_WRITTEN_BYTES).hexdigest()}
+    assert answer.status_code == 200
+    assert answer.data == app.json.response(expected).data
+
+
+def test_a_read_without_shape_new_of_a_group_with_nothing_kept_answers_todays_default(
+        app, client, tmp_path):
+    place(tmp_path, "config-2/dev-group.json", DIFFERENCES)
+    answer = client.get("/api/configuration", headers=GROUP)
+    today = (Path(__file__).resolve().parents[1] / "src" / "penguin_front" /
+             "default_configuration.json").read_bytes()
+    assert answer.data == app.json.response({
+        "configuration": json.loads(today), "source": "default",
+        "name": "PenguinSlicer default", "revision": None}).data
+
+
+def test_a_save_with_nothing_kept_under_config_writes_nothing_there(client, tmp_path):
+    # The previous front server reads only `config/<group>.json`: this release never writes it.
+    first = read_new(client).get_json()
+    change = {"format": 2, "filaments": {"changed": [{"id": "dpla", "name": "White PLA"}]}}
+    assert save(client, change, first["revision"], "a" * 20).status_code == 200
+    assert (tmp_path / "state" / "config-2" / "dev-group.json").exists()
+    assert not (tmp_path / "state" / "config").exists()
+
+
 def test_after_every_kind_of_save_todays_document_is_unchanged_and_nothing_else_is_under_config(
         client, tmp_path, standin):
     original = place(tmp_path, "config/dev-group.json", HAND_WRITTEN_BYTES)

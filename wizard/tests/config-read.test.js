@@ -131,6 +131,27 @@ test('a format 1 answer from a front server older than the page is retried quiet
   assert.equal(page.store.get().configuration.filaments[0].name, 'G-Flex PETG');
 });
 
+test('a page against a front server of before, which ignores shape=new and answers format 1, retries quietly until the newer front server answers', async () => {
+  const server = new FakeFrontServer({ before: true });
+  const page = await openPage({ server });
+  for (let i = 0; i < 3; i += 1) {
+    await page.clock.advance(60_000);
+    await settle();
+  }
+  const quiet = page.reads();
+  assert.ok(quiet > 3, `the first read and the quiet retries of three minutes, ${quiet}`);
+  assert.equal(page.store.get().configuration, null);
+  assert.equal(page.entries(), 0, 'no catalog entries asked of a front server of before');
+  assert.deepEqual(page.notices, []);
+  server.serveAsBefore(false);
+  await page.clock.advance(60_000);
+  await settle();
+  assert.equal(page.reads(), quiet + 1);
+  assert.equal(page.entries(), 1);
+  assert.deepEqual([page.store.get().plate.filament, page.store.get().plate.profile], ['PETG', 'Structural']);
+  assert.deepEqual(page.notices, []);
+});
+
 test('an answer from a front server older than one the page has heard is ignored: a filament the newer release adds never comes and goes', async () => {
   const server = new FakeFrontServer({ version: NEWER });
   server.script('GET', '/api/configuration', steps.answer(200, withExtra()));

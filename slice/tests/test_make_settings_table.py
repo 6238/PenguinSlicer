@@ -1,6 +1,7 @@
 """scripts/make_settings_table.py, the generator of the table of settings, run on a small
 stand-in for Orca's source (tests/fixtures/orca_source/, written by hand in the form of
-Orca's own files) and a small profile catalog (tests/fixtures/settings_catalog/)."""
+Orca's own files). The table is stored in format 2 and reads no profile catalog: each set of Orca
+print settings' values is worked out by the slice service at its start (test_settings_table_formats.py)."""
 import json
 import shutil
 
@@ -11,12 +12,11 @@ from make_settings_table import (TableError, build_table, cpp_string, main, read
                                  read_pages, read_process_options, read_variant_options, strip_comments)
 
 SOURCE = FIXTURES / "orca_source"
-CATALOG = FIXTURES / "settings_catalog"
 CLASSIFICATION = SOURCE / "classification.json"
 
 
-def table(source=SOURCE, catalog=CATALOG, classification=CLASSIFICATION):
-    return build_table(source, catalog, classification)
+def table(source=SOURCE, classification=CLASSIFICATION):
+    return build_table(source, classification)
 
 
 def entry(name, built=None):
@@ -107,7 +107,8 @@ class TestReadingTheSource:
 class TestTheTable:
     def test_its_head_and_order(self):
         built = table()
-        assert (built["format"], built["orca_version"]) == (1, "9.9.9")
+        assert list(built) == ["format", "orca_version", "settings", "filament_settings"]
+        assert (built["format"], built["orca_version"]) == (2, "9.9.9")
         assert [e["name"] for e in built["settings"]] == ["layer_height", "first_line_width", "wall_loops",
                                                          "wall_order", "infill_pattern", "infill_density",
                                                          "template_text", "solid_pattern", "outer_speed",
@@ -144,17 +145,9 @@ class TestTheTable:
         assert entry("support_on")["choices"] == [{"value": "0", "label": "Off"}, {"value": "1", "label": "On"}]
         assert "number_form" not in entry("support_on") and "min" not in entry("support_on")
 
-    def test_a_text_with_its_longest_value_and_no_explanation(self):
-        text = entry("template_text")
-        assert (text["kind"], text["max_length"], text["explanation"]) == ("text", 7, "")
-
-    def test_a_text_never_shorter_than_one(self, tmp_path):
-        catalog = tmp_path / "catalog"
-        shutil.copytree(CATALOG, catalog)
-        fine = json.loads((catalog / "process" / "Fine.json").read_text())
-        fine["template_text"] = ""
-        (catalog / "process" / "Fine.json").write_text(json.dumps(fine))
-        assert entry("template_text", table(catalog=catalog))["max_length"] == 1
+    def test_a_text_as_long_as_its_default_never_shorter_than_one_and_no_explanation(self):
+        text = entry("template_text")                # its default is ""
+        assert (text["kind"], text["max_length"], text["explanation"]) == ("text", 1, "")
 
     def test_kept_for_each_variant(self):
         assert entry("variant_speed")["per_variant"] is True
@@ -165,21 +158,6 @@ class TestTheTable:
         names = {e["name"] for e in table()["settings"]}
         assert not names & {"end_gcode", "ironing_inset", "extruder_slots", "inherits", "bed_temperature"}
 
-    def test_process_values_the_profiles_own_or_orcas_default(self):
-        values = table()["process_values"]
-        assert list(values) == ["0.16mm Fine @Test", "0.30mm Coarse @Test"]
-        fine, coarse = values["0.16mm Fine @Test"], values["0.30mm Coarse @Test"]
-        assert fine == {"layer_height": "0.16", "first_line_width": "0", "wall_loops": "3",
-                        "wall_order": "inner_outer", "infill_pattern": "grid", "infill_density": "20%",
-                        "template_text": "0,90,45", "solid_pattern": "lines",
-                        # A list for a setting Orca holds once: Orca reads its first value.
-                        "outer_speed": "120",
-                        # Kept for each variant: the High Flow variant of the profile's printer.
-                        "variant_speed": "45", "support_on": "0"}
-        assert coarse["wall_loops"] == "2" and coarse["infill_density"] == "15%" and coarse["support_on"] == "1"
-        assert coarse["infill_pattern"] == "grid" and coarse["outer_speed"] == "60" and coarse["variant_speed"] == "50"
-        assert coarse["template_text"] == ""
-
     @pytest.mark.parametrize("literal, written", [
         ("0.1234567", "0.123457"),     # six significant digits, as Orca's ostream writes it
         ("1234567.", "1.23457e+06"),
@@ -187,15 +165,6 @@ class TestTheTable:
     def test_a_default_is_written_with_six_significant_digits(self, literal, written):
         from make_settings_table import _figure
         assert _figure(literal) == written
-
-    def test_the_catalog_names(self):
-        catalog = table()["catalog"]
-        assert catalog["printers"] == [{"name": "Test Printer 0.6 nozzle",
-                                        "printable_area": [[0, 0], [250.5, 0], [250.5, 210], [0, 210]],
-                                        "printable_height": 220}]
-        assert catalog["filaments"] == [{"name": "Test PLA", "printers": ["Test Printer 0.6 nozzle"]}]
-        assert catalog["processes"] == [{"name": "0.16mm Fine @Test", "printers": ["Test Printer 0.6 nozzle"]},
-                                        {"name": "0.30mm Coarse @Test", "printers": ["Test Printer 0.6 nozzle"]}]
 
 
 def edited_classification(tmp_path, change):
@@ -251,28 +220,16 @@ class TestRefusals:
         with pytest.raises(TableError, match=r"cannot read .*Preset.cpp.*make -C slice orca-source"):
             table(source=tmp_path)
 
-    def test_a_variant_the_process_does_not_list_fails(self, tmp_path):
-        catalog = tmp_path / "catalog"
-        shutil.copytree(CATALOG, catalog)
-        printer_file = catalog / "printer" / "Test_Printer_0.6_nozzle.json"
-        printer = json.loads(printer_file.read_text())
-        printer["nozzle_volume_type"] = ["Hardened"]
-        printer_file.write_text(json.dumps(printer))
-        with pytest.raises(TableError, match=r"0.16mm Fine @Test.*Direct Drive Hardened"):
-            table(catalog=catalog)
-
 
 class TestMain:
     def test_writes_the_table(self, tmp_path):
         out = tmp_path / "table.json"
-        assert main(["--source", str(SOURCE), "--catalog", str(CATALOG), "--classification", str(CLASSIFICATION),
-                     "--out", str(out)]) == 0
+        assert main(["--source", str(SOURCE), "--classification", str(CLASSIFICATION), "--out", str(out)]) == 0
         assert json.loads(out.read_text()) == table()
 
     def test_check_passes_on_the_same_table_and_fails_on_another(self, tmp_path, capsys):
         out = tmp_path / "table.json"
-        args = ["--source", str(SOURCE), "--catalog", str(CATALOG), "--classification", str(CLASSIFICATION),
-                "--out", str(out)]
+        args = ["--source", str(SOURCE), "--classification", str(CLASSIFICATION), "--out", str(out)]
         main(args)
         assert main(args + ["--check"]) == 0
         out.write_text("{}")
@@ -280,6 +237,6 @@ class TestMain:
         assert "differs from what the generator makes" in capsys.readouterr().err
 
     def test_a_refusal_is_printed_and_exits_1(self, tmp_path, capsys):
-        assert main(["--source", str(tmp_path), "--catalog", str(CATALOG), "--classification",
-                     str(CLASSIFICATION), "--out", str(tmp_path / "t.json")]) == 1
+        assert main(["--source", str(tmp_path), "--classification", str(CLASSIFICATION),
+                     "--out", str(tmp_path / "t.json")]) == 1
         assert "make-settings-table:" in capsys.readouterr().err

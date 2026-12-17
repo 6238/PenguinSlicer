@@ -38,10 +38,25 @@ BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/
          # Phase 4: a pick into a part, the page's lines and the small scripts.
          ("POST", "/api/onshape/parts"), ("POST", "/api/onshape/lines"),
          ("GET", "/open/<file>")}
-#: The rows of the contract's "The requests to be built" that are built, while stage 1 of the
-#: plan before other Onshape groups is built: each unit adds its own (1F the two below).
-BUILT_TO_BE_BUILT = {("POST", "/api/configuration/file-preview"),
-                     ("POST", "/api/profiles/check")}
+#: The rows of the contract's "The requests to be built" that are built, while the stages of
+#: the plan before other Onshape groups are built and before the documents unit moves the rows
+#: into the table as built (the plan's decision 9). Stage 1 built every row: the last three
+#: are new shapes of requests already in BUILT (`shape=new`, the format 2 save, `format=2`).
+BUILT_TO_BE_BUILT = {
+    # 1F: the file's preview and the Settings step's check.
+    ("POST", "/api/configuration/file-preview"), ("POST", "/api/profiles/check"),
+    # 1H: the history, one save's differences and an entry's file.
+    ("GET", "/api/configuration/history"), ("GET", "/api/configuration/history/<entry>"),
+    ("GET", "/api/configuration/history/<entry>/file"),
+    # 1P: the catalog's pass-throughs and one catalog filament's values.
+    ("POST", "/api/catalog/entries"), ("GET", "/api/catalog/offered"),
+    ("GET", "/api/filament-values"),
+    # 1F: the read with `shape=new` and the format 2 save; 1P: the table in format 2.
+    ("GET", "/api/configuration"), ("PUT", "/api/configuration"),
+    ("GET", "/api/settings-table")}
+#: Of those, the new shapes of requests built before the stage.
+NEW_SHAPES = {("GET", "/api/configuration"), ("PUT", "/api/configuration"),
+              ("GET", "/api/settings-table")}
 BUILT |= BUILT_TO_BE_BUILT
 #: The phase 4 rows of the contract's table, every one built.
 BUILT_PHASE_4 = {("POST", "/api/onshape/parts"), ("POST", "/api/onshape/lines"),
@@ -181,13 +196,11 @@ def test_the_requests_offered_are_every_phase_2_request_and_the_built_phase_3_on
     rows = contract_requests()
     phase_2 = {request for request, phase in rows.items() if phase.startswith("2")}
     assert BUILT_PHASE_3 <= {request for request, phase in rows.items() if "3" in phase}
+    # Each request of the stages before other Onshape groups built so far is a row of "The
+    # requests to be built", named in BUILT_TO_BE_BUILT, and nothing else is offered.
     assert BUILT_TO_BE_BUILT <= set(requests_to_be_built())
-    assert BUILT == phase_2 | BUILT_PHASE_3 | BUILT_PHASE_4 | BUILT_TO_BE_BUILT
-    # While a stage of the build before other Onshape groups is built, its units offer rows
-    # of "The requests to be built" before the stage's documents unit moves them into the
-    # table as built (the plan's decision 9): any request offered beyond BUILT is one of them.
-    assert BUILT <= offered(application)
-    assert offered(application) - BUILT <= set(requests_to_be_built())
+    assert offered(application) == BUILT == \
+        phase_2 | BUILT_PHASE_3 | BUILT_PHASE_4 | BUILT_TO_BE_BUILT
 
 
 def requests_to_be_built():
@@ -205,9 +218,8 @@ def test_the_requests_to_be_built_are_read_from_their_table():
     assert rows[("GET", "/api/configuration/history/<entry>/file")] == "checked"
     assert rows[("GET", "/api/catalog/offered")] == "none"
     assert ("GET", "/api/filament-values") in rows and ("GET", "/api/configuration") in rows
-    assert not set(rows) & BUILT - BUILT_TO_BE_BUILT - {("GET", "/api/configuration"),
-                                    ("PUT", "/api/configuration"),
-                                    ("GET", "/api/settings-table")}
+    # The rows sharing a method and path with a row of the table as built are the new shapes.
+    assert set(rows) & set(contract_requests()) == NEW_SHAPES
 
 
 @pytest.mark.parametrize("method, path", [

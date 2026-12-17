@@ -109,15 +109,16 @@ test('the opened page holds the user, the current group, the configuration worke
   assert.deepEqual(a.panel.notices, []);
 });
 
-test('a new plate starts with the first filament by name and its first profile, shown in the plate summary and written to the stored plate with their ids', async () => {
+test('a new plate starts on the built-in default\'s PETG and Structural, though G-Flex PETG is first by name, shown in the plate summary and written to the stored plate with their ids', async () => {
   const b = browser();
   const a = await openPage(b, 'A');
-  assert.equal(a.store.get().plate.filament, 'G-Flex PETG');
-  assert.equal(a.store.get().plate.filamentFull, 'G-Flex PETG');
-  assert.equal(a.store.get().plate.profile, 'Standard');
+  assert.equal(a.store.get().configuration.filaments[0].name, 'G-Flex PETG');
+  assert.equal(a.store.get().plate.filament, 'PETG');
+  assert.equal(a.store.get().plate.filamentFull, 'PETG');
+  assert.equal(a.store.get().plate.profile, 'Structural');
   await a.storage.written();
   assert.deepEqual(b.records.value(`plates/${a.store.get().plateId}`).settings,
-    { filament: 'G-Flex PETG', profile: 'Standard', config_filament_id: 'dgflex', config_profile_id: 'dgflexstd', changes: {} });
+    { filament: 'PETG', profile: 'Structural', config_filament_id: 'dpetg', config_profile_id: 'dpetgstruct', changes: {} });
 });
 
 test('the header names the Onshape group\'s configuration by the name the front server gives', async () => {
@@ -160,10 +161,10 @@ test('a stored filament gone from the configuration since the plate was used is 
   await a.storage.written();
   b.locks.closeTab('A');
   const again = await openPage(b, 'A', { tab: a.tab });          // the built-in default now: no Orange PETG
-  assert.equal(again.store.get().plate.filament, 'G-Flex PETG');
-  assert.equal(again.store.get().plate.profile, 'Standard');
+  assert.equal(again.store.get().plate.filament, 'PETG');
+  assert.equal(again.store.get().plate.profile, 'Structural');
   assert.deepEqual(again.panel.notices.map(({ kind, what, todo }) => ({ kind, what, todo })), [
-    { kind: 'warn', what: 'Orange PETG is no longer in the configuration.', todo: 'The parts now use G-Flex PETG · Standard.' },
+    { kind: 'warn', what: 'Orange PETG is no longer in the configuration.', todo: 'The parts now use PETG · Structural.' },
   ]);
 });
 
@@ -187,13 +188,13 @@ test('the reload glyph with the chosen filament gone picks the first filament an
   const a = await openPage(b, 'A');
   a.store.set({ plate: { filament: 'Orange PETG', filamentFull: 'Orange PETG', profile: 'Structural', filamentId: 'k3v9q2ma', profileId: 'r8t2w5nc' } });
   await a.panel.reload();                                       // the built-in default: no Orange PETG
-  assert.equal(a.store.get().plate.filament, 'G-Flex PETG');
-  assert.equal(a.store.get().plate.profile, 'Standard');
+  assert.equal(a.store.get().plate.filament, 'PETG');
+  assert.equal(a.store.get().plate.profile, 'Structural');
   assert.deepEqual(a.panel.notices.map((n) => [n.kind, n.what, n.todo]),
-    [['warn', 'Orange PETG is no longer in the configuration.', 'The parts now use G-Flex PETG · Standard.']]);
+    [['warn', 'Orange PETG is no longer in the configuration.', 'The parts now use PETG · Structural.']]);
   await a.storage.written();
   const settings = b.records.value(`plates/${a.store.get().plateId}`).settings;
-  assert.deepEqual([settings.filament, settings.config_filament_id, settings.config_profile_id], ['G-Flex PETG', 'dgflex', 'dgflexstd']);
+  assert.deepEqual([settings.filament, settings.config_filament_id, settings.config_profile_id], ['PETG', 'dpetg', 'dpetgstruct']);
 });
 
 test('the reload glyph with the chosen profile gone from its filament picks the filament\'s first profile, and says which', async () => {

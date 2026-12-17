@@ -18,8 +18,9 @@ import { badAnswer } from './sentences.js';
 const NOT_SIGNED_IN = 'front.not_signed_in';
 // The refusal of the current group, which makes the page take the first of the user's groups (groups.js).
 const GROUP_NOT_ALLOWED = 'front.group_not_allowed';
-// The requests that act for no group (the contract's "Group: none").
-const NO_GROUP = new Set(['/api/me', '/api/settings-table', '/api/signout', '/api/onshape/lines']);
+// The requests that act for no group (the contract's "Group: none"; the catalog's two
+// pass-throughs are "none" in its table of the requests of stage 1).
+const NO_GROUP = new Set(['/api/me', '/api/settings-table', '/api/signout', '/api/onshape/lines', '/api/catalog/entries', '/api/catalog/offered']);
 const CHANGING = new Set(['POST', 'PUT', 'DELETE']);
 // The page's own polling of the printer (phase 5): a 429 delivery.rate_limited to one of these is
 // asked again once its Retry-After has passed, shown nowhere, never counted toward RETRY_TOTAL_S and

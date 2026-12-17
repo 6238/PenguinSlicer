@@ -10,6 +10,7 @@ import pytest
 from fetch_orca_source import pinned
 from helpers import INSTALL_ORCA, PLATE_ID, SUBMISSION_ID, pinned_orca_version, sha256
 from make_settings_table import SOURCE_DIR, SOURCE_FILES, TableError, build_table, dumps, read_process_options
+from penguin_slice.catalog import process_values
 from penguin_slice.settings_table import CLASSIFICATION_PATH, TABLE_PATH
 from penguin_slice.slicer import SAMPLE_STL
 from test_orca import through_the_http_interface
@@ -44,7 +45,7 @@ def test_every_setting_of_the_pinned_orca_is_classified():
 
 def test_the_checked_in_table_is_what_the_generator_makes():
     """Protects: the checked-in table (src/penguin_slice/settings/table.json) is the one the
-    generator makes from the pinned Orca's source and the profile catalog."""
+    generator makes from the pinned Orca's source (format 2: no profile catalog read)."""
     try:
         made = dumps(build_table())
     except TableError as exc:
@@ -68,11 +69,11 @@ def _value(text):
     ("0.30mm Standard @BBL H2S 0.6 nozzle", OVERRIDES),
 ])
 def test_orca_slices_with_the_tables_values_and_the_overrides(tmp_path, process, overrides):
-    """Protects: the table's process values are what Orca slices with when nothing replaces
+    """Protects: the process values the slice service works out at its start
+    (catalog.process_values, served in the entries answer) are what Orca slices with when nothing replaces
     them (each profile's own value, Orca's default for the rest, a list's first value), and
     each override of each kind reaches Orca as sent; both read from the settings Orca writes
     into the sliced file (Metadata/project_settings.config)."""
-    table = json.loads(TABLE_PATH.read_text())
     data = SAMPLE_STL.read_bytes()
     configuration = {"plate_id": PLATE_ID, "submission_id": SUBMISSION_ID,
                      "parts": {"b": {"name": "Bracket", "sha256": sha256(data), "units": "mm"}},
@@ -84,7 +85,7 @@ def test_orca_slices_with_the_tables_values_and_the_overrides(tmp_path, process,
     (tmp_path / "plate.gcode.3mf").write_bytes(sliced)
     with zipfile.ZipFile(tmp_path / "plate.gcode.3mf") as zf:
         used = json.loads(zf.read("Metadata/project_settings.config"))
-    expected = dict(table["process_values"][process], **overrides)
+    expected = dict(process_values()[process], **overrides)
     differ = {name: (value, used.get(name)) for name, value in expected.items()
               if name not in used or _value(used[name]) != _value(value)}
     print(f"\n[orca] {process}: {len(expected)} settings compared, {len(overrides)} overridden; differ: {differ}")

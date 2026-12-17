@@ -7,6 +7,7 @@ import pytest
 
 from helpers import CONTRACTS
 from penguin_slice import settings_table
+from penguin_slice.catalog import process_values
 from penguin_slice.print_config import load_catalog, write_process_with_overrides
 from penguin_slice.settings_table import (CLASSIFICATION_PATH, TABLE_PATH, OverrideError, TableUnreadable, load,
                                           validate_overrides)
@@ -36,11 +37,10 @@ def entry_of(table, name):
 
 class TestTheCheckedInTable:
     def test_its_head(self, table):
-        assert table["format"] == 1 and table["orca_version"] == load_catalog().orca_version == "2.4.2"
-        # filament_settings: the filament settings (unit 1C), stored here beside format 1's parts
-        # until the slice service serves format 1 from its kept copy (make_settings_table.py,
-        # FORMAT_1_PARTS_KEPT).
-        assert set(table) == {"format", "orca_version", "settings", "filament_settings", "process_values", "catalog"}
+        # Stored in format 2: format 1 is served from its kept copy, and each set's values are
+        # worked out at the start (catalog.process_values).
+        assert table["format"] == 2 and table["orca_version"] == load_catalog().orca_version == "2.4.2"
+        assert set(table) == {"format", "orca_version", "settings", "filament_settings"}
 
     def test_every_entry_has_the_fields_of_its_kind_and_no_other(self, table):
         for entry in table["settings"]:
@@ -66,16 +66,17 @@ class TestTheCheckedInTable:
         assert "tree(auto)" in [c["value"] for c in entry_of(table, "support_type")["choices"]]
         assert {"auto_brim", "no_brim", "outer_only"} <= {c["value"] for c in entry_of(table, "brim_type")["choices"]}
 
-    def test_every_process_profile_gives_every_setting_a_value(self, table):
+    def test_every_set_of_the_catalog_gives_every_setting_a_value(self, table):
         names = [e["name"] for e in table["settings"]]
-        assert list(table["process_values"]) == [p["name"] for p in table["catalog"]["processes"]]
-        for values in table["process_values"].values():
-            assert list(values) == names and all(isinstance(v, str) for v in values.values())
+        values = process_values()
+        assert list(values) == load_catalog().process_names()
+        for row in values.values():
+            assert list(row) == names and all(isinstance(v, str) for v in row.values())
 
-    def test_every_process_profiles_own_value_fits_its_entry(self, table):
+    def test_every_sets_own_value_fits_its_entry(self):
         # A profile's value put back by the user is left out of a plate configuration, yet a
-        # configuration profile may name it: each must be accepted.
-        for process, values in table["process_values"].items():
+        # configuration profile may name it: each must be accepted, for every set of the catalog.
+        for process, values in process_values().items():
             assert validate_overrides(values) == {k: v for k, v in values.items()}, process
 
     def test_nothing_programmatic_and_nothing_of_a_filament_or_printer(self, table, classification):
@@ -90,30 +91,21 @@ class TestTheCheckedInTable:
         assert {"post_process", "filename_format", "process_change_extrusion_role_gcode"} <= set(
             classification["programmatic"])
 
-    def test_the_catalog_names_are_the_profile_catalogs(self, table):
-        # The stored table of format 1 names the H2S's printer profiles of the wider catalog.
-        catalog = load_catalog()
-        assert [p["name"] for p in table["catalog"]["printers"]] == [
-            name for name in sorted(catalog.printer_names()) if name.startswith("Bambu Lab H2S ")]
-        h2s = next(p for p in table["catalog"]["printers"] if p["name"] == "Bambu Lab H2S 0.6 nozzle")
-        assert h2s == {"name": "Bambu Lab H2S 0.6 nozzle", "printable_area": [[0, 0], [340, 0], [340, 320], [0, 320]],
-                       "printable_height": 340}
-        # 136 Orca filament profiles and one own filament profile, the G-Flex filament profile.
-        assert len(table["catalog"]["filaments"]) == 137 and len(table["catalog"]["processes"]) == 16
-
-    def test_the_contracts_example_has_the_real_tables_shape(self, table):
-        """The example is shortened and written by hand: its settings are real ones of the same
-        kind and form, its profiles real ones, and it has the real table's fields."""
+    def test_the_contracts_example_has_the_served_format_1_shape(self, table):
+        """The example of format 1 (as built) is shortened and written by hand: its settings are
+        real ones of the same kind and form, its profiles real ones, and it has the fields of the
+        format 1 table served from the kept copy."""
         example = json.loads(EXAMPLE.read_text())
-        assert set(example) == set(table) - {"filament_settings"} and example["format"] == table["format"]
+        kept = settings_table.load_format_1().data
+        assert set(example) == set(kept) and example["format"] == kept["format"] == 1
         for entry in example["settings"]:
             real = entry_of(table, entry["name"])
             assert (entry["kind"], entry.get("number_form")) == (real["kind"], real.get("number_form")), entry["name"]
             assert set(entry) <= FIELDS
-        assert set(example["process_values"]) <= set(table["process_values"])
-        assert set(example["catalog"]) == set(table["catalog"])
+        assert set(example["process_values"]) <= set(kept["process_values"])
+        assert set(example["catalog"]) == set(kept["catalog"])
         printer = example["catalog"]["printers"][0]
-        assert printer == next(p for p in table["catalog"]["printers"] if p["name"] == printer["name"])
+        assert printer == next(p for p in kept["catalog"]["printers"] if p["name"] == printer["name"])
 
     def test_about_three_hundred_settings_in_a_few_hundred_kilobytes(self, table):
         assert len(table["settings"]) == 334

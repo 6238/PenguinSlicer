@@ -212,6 +212,19 @@ def test_the_entries_and_the_offered_catalog_act_for_no_onshape_group(client):
         assert answer.status_code == 200, name
 
 
+@pytest.mark.parametrize("group", ["dev-group", "a-group-of-nobody", ""])
+def test_an_onshape_group_sent_with_the_entries_is_ignored(client, standin, log, group):
+    # The row says the request acts for no Onshape group; a page that sends the header anyway
+    # (one of the user's, another, or an empty one) is answered as one that sends none.
+    answer = ask(client, "entries", **{"X-PenguinSlicer-Group": group})
+    assert answer.status_code == 200
+    assert answer.data == ROUTES["entries"][3].read_bytes()
+    [sent] = asked(standin, "entries")
+    assert sent.body == PAGE_ENTRIES and sent.user_key is None
+    assert "x-penguinslicer-group" not in sent.headers
+    assert log.events("error") == [] and log.events("refused") == []
+
+
 # A filament's values: the Onshape group checked, the three fields passed on.
 
 def test_a_filaments_values_are_asked_with_the_pages_three_fields_and_nothing_else(

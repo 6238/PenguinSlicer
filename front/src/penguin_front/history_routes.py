@@ -18,6 +18,8 @@ from flask import Response
 
 from . import configuration_history as history
 from .buckets import BucketUnavailable, NotFound
+from .configuration_formats import parse_differences
+from .configuration_merge import merged
 from .context import context
 from .errors import FrontError
 from .identity import acts_for_group, current_group, signed_in
@@ -48,25 +50,25 @@ def current_configuration(group):
     """The Onshape group's stored differences (or None) and its merged configuration, which
     PenguinSlicer's entries are shown against.
 
-    Reads `config-2/<group>.json` and merges it over the built-in default with unit 1F's
-    merge, `configuration_merge.merged(default, differences)`; differences that cannot be
-    read or merged count as none, so the merged configuration is the built-in default alone,
-    as the read with `shape=new` answers for unusable differences."""
-    from . import configuration_merge  # unit 1F's
-
+    Reads `config-2/<group>.json`, holds it to the differences' rules as the read with
+    `shape=new` does (`configuration_formats.parse_differences`), and merges it over the
+    built-in default with unit 1F's merge, `configuration_merge.merged(default, differences)`,
+    which takes differences already held to the rules and never refuses any itself.
+    Differences that cannot be read or break a rule count as none, so the merged
+    configuration is the built-in default alone, as the read with `shape=new` answers for
+    unusable differences. A format 1 document is not turned into differences here (that asks
+    the slice service): the read with `shape=new`, which the page makes first, does it."""
     ctx = context()
     default = built_in_default()
     try:
-        differences = read_record(ctx["state_bucket"], f"config-2/{group}.json",
-                                  "configuration", ctx["log"])[0]
+        record = read_record(ctx["state_bucket"], f"config-2/{group}.json",
+                             "configuration", ctx["log"])[0]
     except (NotFound, UnreadableRecord):
-        differences = None
-    if differences is not None:
-        try:
-            return differences, configuration_merge.merged(default, differences)
-        except ValueError:
-            pass
-    return None, configuration_merge.merged(default, {"format": 2})
+        record = None
+    differences = None
+    if record is not None:
+        differences, _broken = parse_differences(json.dumps(record).encode())
+    return differences, merged(default, differences)
 
 
 @acts_for_group

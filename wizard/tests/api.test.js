@@ -49,6 +49,18 @@ test('a request that acts for a group names the current group; one that does not
     ['/api/me', undefined], ['/api/settings-table', undefined], ['/api/configuration', GROUP], ['/api/slices', GROUP]]);
 });
 
+test('the catalog\'s pass-throughs name no group; a filament\'s values and the shape=new read name the current group', async () => {
+  const { server, api } = setUp();
+  await api.post('/api/catalog/entries', { json: { printers: [], filaments: [] } });
+  await api.get('/api/catalog/offered');
+  await api.get('/api/settings-table?format=2');
+  await api.get('/api/filament-values?alias=Generic%20PETG&printer=Bambu%20Lab%20H2S%200.6%20nozzle&nozzle_flow=high_flow');
+  await api.get('/api/configuration?shape=new');
+  assert.deepEqual(server.requests.map((r) => [r.path.split('?')[0], r.headers['x-penguinslicer-group']]), [
+    ['/api/catalog/entries', undefined], ['/api/catalog/offered', undefined], ['/api/settings-table', undefined],
+    ['/api/filament-values', GROUP], ['/api/configuration', GROUP]]);
+});
+
 test('before the current group is known, no group is named', async () => {
   const { server, api } = setUp({ group: null });
   await api.get('/api/configuration');
