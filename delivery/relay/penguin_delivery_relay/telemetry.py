@@ -90,7 +90,7 @@ NEAR_CEILING_SHARE = 0.8
 #: field's place, and dropped unless it is a printer id.
 PRINTER_EVENTS = frozenset({'printer_probe', 'printer_certificate', 'printer_connecting',
                             'printer_followed', 'printer_follow_refused',
-                            'connection_change'})
+                            'connection_change', 'printer_values_given'})
 PRINTER_RE = re.compile(r'p[0-9a-f]{16}')
 
 BOOT_RE = re.compile(r'[0-9a-f]{8}')
@@ -228,6 +228,9 @@ EVENTS = {
                               result=frozenset({'taken', 'applied', 'rejected', 'pending',
                                                 'address_silent', 'address_other_serial',
                                                 'not_this_printer'})),
+    # The connector's answer for a printer's three values (contracts/connector-relay.md, "The
+    # three values"): the ask, and the printer beside it; never a value.
+    'printer_values_given': _row('info', False, ask=TEXT),
     'error': _row('error', True, doing=DOINGS, kind=TEXT, message=TEXT, where=TEXT,
                   trace=TRACE, delivery=DELIVERY),
     # A line of the connector's log file with no event of its own: its kind, and the line's

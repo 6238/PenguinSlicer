@@ -321,11 +321,14 @@ class TestTelemetryNamesThePrinter(unittest.TestCase):
         return tm, tm.Telemetry(relay, config, clock=FakeClock(), wall=lambda: 1e9,
                                 boot='b71c0e2a', platform={'os': 'Linux'})
 
-    def test_the_six_printer_events_carry_the_printers_id(self):
+    def test_the_printer_events_carry_the_printers_id(self):
         tm, telemetry = self.telemetry()
+        # The six of the contract's "Telemetry", and the answer for a printer's three values
+        # (`printer_values_given`, "The three values").
         assert tm.PRINTER_EVENTS == {'printer_probe', 'printer_certificate',
                                      'printer_connecting', 'printer_followed',
-                                     'printer_follow_refused', 'connection_change'}
+                                     'printer_follow_refused', 'connection_change',
+                                     'printer_values_given'}
         telemetry.note('printer_connecting', printer=P1, attempt=1)
         telemetry.note('printer_connected', printer=P1, attempt=1)
         telemetry.note('note', kind='addition_checked', printer=P2)
