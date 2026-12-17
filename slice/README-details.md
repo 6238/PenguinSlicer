@@ -1137,8 +1137,13 @@ then stops it with `docker stop`. All passed on Railway, x86_64, on Sat 2026-12-
 | No public domain | On Railway, `RAILWAY_PUBLIC_DOMAIN` is unset in the container, which Railway sets for a service with a public domain |
 | The processes (`container/check_confinement.py`) | `tini` (PID 1 under docker, the child of Railway's init on Railway) and the one slice service process under it; both run as `penguin`, the slice service holding exactly `CAP_KILL`, `CAP_SETGID` and `CAP_SETUID` |
 | Orca confined (the same) | A stand-in Orca run by the slice service's own code (`container/escaping_orca.py`) runs as `orca` and its group, with no supplementary group, no capability in any set (inheritable included) and no way to gain one, its umask 007; it writes its own output folder and home, and is refused writing into the slice service's code, the work folder, another slice job's folder, the part store, `/tmp`, `/var/tmp` and the folder above its own; it cannot read another slice job's file or signal the slice service; it finds no folder to write in but its own and those the container runtime mounts for every process (`/dev/shm`, `/dev/mqueue`); what it wrote is removed afterwards |
-| The real Orca slices (`container/smoke_slice.py`) | The pinned Orca slices the sample part as `orca`, with only its scratch folder to write in |
+| The real Orca slices (`container/smoke_slice.py`) | The pinned Orca slices the sample part as `orca`, with only its scratch folder to write in (`smoke_slice`); and a plate of the sample part on the catalog's H2S 0.6 mm High Flow nozzle with Generic PETG, read and sliced by the slice service's own code for a plate configuration, so Orca is given the catalog's assembled printer and filament profiles as a slice job gives them (`smoke_slice_plate`, added after Thu 2026-12-17, when a release that handed Orca those files from `/tmp` crashed every slice on Railway while every suite passed; [Orca as a Unix user of its own](#orca-as-a-unix-user-of-its-own)). The image's build runs both as root before Orca has a user, so only the check in the running container runs them as two users |
 | It stops | A SIGTERM at a deploy (or `docker stop`) reaches the slice service through `tini`: it writes `slice_service_stopping` and `slice_service_stopped`, and under docker the container exits 0 |
+
+`smoke_slice.py` is held to the slice service's code by `tests/test_container_smoke.py` (the
+fake Orca: both lines, nothing left behind, a crash as exit status 1 with its code) and
+`tests_orca/test_smoke_slice_real_orca.py` (both slices with the pinned Orca, on a machine of
+one user). Only the check in the slice container shows the plate sliced as `orca`.
 
 `make -C slice image PLATFORM=linux/amd64` builds Railway's architecture on another machine
 (docker buildx with QEMU); by default the image is built for the machine that builds it.
@@ -1222,14 +1227,27 @@ job's files; unset, as on one machine, Orca runs as the slice service's own user
 
 - **Shared with Orca's group, and nothing more** (`slicer.share_with_orca`): Orca's output
   folder is made the group's, read, written and passed through, its new entries the
-  group's (mode 2770); each file Orca reads (the plate 3MF, the slice job's process file;
-  the printer and filament profiles are the image's, readable by all) gets the group's read;
-  every folder above them that the slice service owns gets the group's pass-through only,
-  never its listing. The slice service's umask is 077 in the slice container, so another
-  slice job's folder, the part store and the parts a slice job holds stay the slice
-  service's alone. Orca's home and XDG folders are the group's (2770), its `TMPDIR` a
-  folder of its own beside them (`slicer.orca_env(shared=True)`), and the progress pipe the
-  group's to write (0660).
+  group's (mode 2770); each file Orca reads gets the group's read; every folder above them
+  that the slice service owns gets the group's pass-through only, never its listing. Every
+  file Orca reads for a plate is the slice job's own, in its scratch folder under the work
+  folder (`plate_configuration.run_plate_configuration`): the plate 3MF, the printer profile
+  (`printer.json`, a copy), the filament profile (`filament.json`, a copy, or built with the
+  plate's filament changes) and the process (`process.json`, with the overrides). The
+  pass-through stops at the first folder the slice service does not own, so a file elsewhere
+  is reachable only when every folder above it already lets other users through: `/app`
+  does, `/tmp` does not (it is the slice service's alone, 1770), and the catalog's assembled
+  profiles live in a folder of `/tmp` (`catalog._assembled_file`), read by the slice service
+  only. Seen Thu 2026-12-17 05:45 PT: the release of `183890e5` handed Orca the assembled
+  printer and filament profiles from that folder, and on Railway every slice failed with
+  `slice.orca_crashed`, Orca ending on SIGABRT after `boost::filesystem::status: Permission
+  denied` on `/tmp/penguin-slice-profiles-…/printer-….json`, while every suite on a machine
+  of one user passed; `6f717fb5` was put back. The slice job's own copies are the fix, and
+  `tests/test_plate_configuration.py`
+  `test_every_file_orca_is_given_is_inside_the_slice_jobs_scratch_folder` holds the rule.
+  The slice service's umask is 077 in the slice container, so another slice job's folder,
+  the part store and the parts a slice job holds stay the slice service's alone. Orca's
+  home and XDG folders are the group's (2770), its `TMPDIR` a folder of its own beside them
+  (`slicer.orca_env(shared=True)`), and the progress pipe the group's to write (0660).
 - **Started as that user** (`slicer._as_user`): Popen's `user`, `group`, `extra_groups=[]`
   and `umask=0o007`, so Orca has its user and group and no other, and what it writes its
   group may read, write and remove; then the child set-up (`slicer._child_setup`) clears
@@ -1266,8 +1284,15 @@ capabilities at start; Popen's arguments name the user, group, no other group an
 a switch this unprivileged process may not make is `slice.orca_unstartable`; what is shared
 and its modes; the sweep's command, its kill only when alone, and the sweep's shell making a
 locked folder the group's), `tests/test_service.py`
-`test_a_sliced_file_of_orcas_own_user_is_delivered_as_a_copy_of_the_services`; and the
-image's checks, which alone run two users.
+`test_a_sliced_file_of_orcas_own_user_is_delivered_as_a_copy_of_the_services`,
+`tests/test_plate_configuration.py`
+`test_every_file_orca_is_given_is_inside_the_slice_jobs_scratch_folder` (with the catalog's
+assembled profiles, with and without filament changes); and the image's checks, which alone
+run two users. A machine of one user cannot show a file Orca's user cannot reach: there the
+slice service and Orca are one user, and `/tmp` lets everyone through. What the fast suite
+holds is the rule; that the rule is the container's is *believed* from the image's modes
+until the image's checks slice a plate of assembled profiles in the slice container
+([The slice container's checks](#the-slice-containers-checks)).
 
 **What Orca reports while slicing.** Found by experiment with the pinned 2.4.2, headless on
 aarch64 Linux: stdout carries almost nothing (one line on failure, `run found error,
@@ -1456,8 +1481,11 @@ file (`shared` with its own `settings`). Orca reads each from a file this proces
 once (`Catalog.profile_path`, `_assembled_file`): into a folder of its own made with
 `tempfile.mkdtemp` (`penguin-slice-profiles-*`), named by its content's hash, written again
 if removed, the folder removed when the process ends. A set of Orca print settings is read
-from its catalog file. So `slicer.SliceProfiles` stays three paths and nothing downstream
-changed.
+from its catalog file. So `slicer.SliceProfiles` stays three paths. The folder is in `/tmp`,
+which in the slice container is the slice service's alone, so only the slice service reads
+it; a slice job hands Orca its own copies in its scratch folder
+([Orca as a Unix user of its own](#orca-as-a-unix-user-of-its-own), which also says what
+happened on Thu 2026-12-17 when it did not).
 
 **Which printer type and nozzle.** `print_config.choose_profiles(printer, filament, process,
 catalog=None, nozzle_flow=None)`: `printer` `None` is the default set (which may name only its
@@ -2046,7 +2074,9 @@ variants, so Orca slices the one value on every nozzle; any other in the profile
 a list of one where the profile holds a list or nothing, a text where it holds a text
 (`filament_id`, `SCALAR_NAMES`). Every other field, `name`, `filament_settings_id`,
 `compatible_printers` and `inherits` among them, stays the profile's, so the sliced file
-names the catalog's filament profile. With no changes Orca is given the catalog's file. The
+names the catalog's filament profile. With no changes Orca is given a copy of the catalog's
+file in the same place, as it is given every profile (see
+[Orca as a Unix user of its own](#orca-as-a-unix-user-of-its-own)). The
 summary's plate needs are read from the file Orca was given ([Profiles](#profiles)). Tests:
 `tests/test_filament_overrides_slice.py` (through the HTTP interface with the fake Orca:
 G-Flex PETG's changes as the page sends them give the summary `filament_id` `PMPE20` over

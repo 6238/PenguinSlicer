@@ -6,6 +6,7 @@ and calls run_plate_configuration in the slice job's own scratch directory.
 """
 import json
 import re
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from .slicer import SCRATCH_UNWRITABLE_MESSAGE, SliceError, SliceProfiles, plate
 
 MODEL_FILE = "plate.3mf"
 PROCESS_FILE = "process.json"
+PRINTER_FILE = "printer.json"
 SLICE_DIR = "slice"
 
 # The plate configuration's fields of "The nozzle's flow and the filament's changes"
@@ -304,9 +306,14 @@ def _explain_an_edge(exc, configuration):
 
 
 def run_plate_configuration(configuration, scratch, stop=None, on_progress=None):
-    """Write the plate's 3MF and the slice job's process file (the chosen process with the
-    overrides merged), slice and check that Orca sliced every instance. Returns the
-    SliceResult; raises SliceError or SliceCancelled."""
+    """Write the plate's 3MF and the slice job's own profiles into `scratch` (the printer
+    profile copied, the filament profile copied or built with the filament changes, the
+    process with the overrides merged), slice and check that Orca sliced every instance.
+    Returns the SliceResult; raises SliceError or SliceCancelled.
+
+    Every file Orca reads is in `scratch`, the one place the slice service shares with Orca's
+    own user in the slice container (slicer.share_with_orca); the catalog's assembled files
+    sit in a folder of the slice service's own, which that user cannot reach."""
     scratch = Path(scratch)
     report = on_progress or (lambda stage, fraction, message: None)
     report("building_plate", None, "Building the plate")
@@ -317,9 +324,13 @@ def run_plate_configuration(configuration, scratch, stop=None, on_progress=None)
         names = write_plate_3mf(model, configuration.instances, parts, stop=stop)
         process = write_process_with_overrides(configuration.profiles.process, configuration.overrides,
                                                scratch / PROCESS_FILE)
-        profiles = filament_build.profiles_with_filament(
-            SliceProfiles(configuration.profiles.printer, configuration.profiles.filament, process),
-            configuration.filament_overrides, scratch)
+        printer = Path(shutil.copyfile(configuration.profiles.printer, scratch / PRINTER_FILE))
+        if configuration.filament_overrides:
+            filament = filament_build.write_filament(configuration.profiles.filament,
+                                                     configuration.filament_overrides, scratch)
+        else:
+            filament = Path(shutil.copyfile(configuration.profiles.filament, scratch / filament_build.FILAMENT_FILE))
+        profiles = SliceProfiles(printer, filament, process)
     except OSError as exc:
         # A full disk, or a scratch folder that cannot be written.
         raise SliceError(SCRATCH_UNWRITABLE_MESSAGE, f"{type(exc).__name__}: {exc}",

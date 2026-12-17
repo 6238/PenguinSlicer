@@ -14,7 +14,9 @@
 #               users with only the intended capabilities, and a stand-in Orca that tries to
 #               write outside its scratch folder is refused.
 # 4. slices:    smoke_slice.py, as the slice service: the real Orca slices the sample part as
-#               its own user, with only its scratch folder to write in.
+#               its own user, with only its scratch folder to write in, and then a plate of the
+#               catalog's assembled printer and filament profiles as a slice job hands them to
+#               Orca (a release that handed them from /tmp crashed every slice on Thu 2026-12-17).
 #
 # The stop on SIGTERM is seen from outside, at a stop or a deploy (check-image.sh with
 # docker; on Railway, the replaced deployment's log).

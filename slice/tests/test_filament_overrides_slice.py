@@ -92,6 +92,8 @@ def test_without_changes_orca_is_given_the_catalogs_filament_profile(configurati
     calls = []
     with mock.patch.object(plate_module, "slice_plate", kept_filament(calls)):
         result = run_plate_configuration(configuration, scratch)
-    assert calls[0][0] == DEFAULT_PROFILES.filament
+    path, given = calls[0]
+    assert path == scratch / FILAMENT_FILE         # the slice job's own copy, which Orca's user can read
     name = json.loads(DEFAULT_PROFILES.filament.read_text())["name"]
+    assert given == json.loads(DEFAULT_PROFILES.filament.read_text())
     assert result.plate_needs["filament_profile"] == short_profile_name(name)

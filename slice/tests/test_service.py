@@ -709,7 +709,9 @@ class TestSlice:
                                                                      real_copy(a, b))[1])
         out = tmp_path / "out"
         sliced = slice_plate_configuration(sliced_by(base), out)
-        assert made == [("plate.gcode.3mf", "plate.gcode.3mf.own")]
+        # The slice job's own printer and filament profiles are copied for Orca before it runs.
+        assert [copy for _source, copy in made[:2]] == ["printer.json", "filament.json"]
+        assert made[2:] == [("plate.gcode.3mf", "plate.gcode.3mf.own")]
         assert sorted(p.name for p in out.iterdir()) == [sliced.path.name] and sliced.path.stat().st_size > 0
 
     def test_a_sliced_file_at_the_limit_is_delivered_and_one_byte_over_fails(self, base, tmp_path, monkeypatch):
