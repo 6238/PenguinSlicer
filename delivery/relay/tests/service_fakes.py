@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 
 from penguin_delivery_relay import (Asker, ConditionFailed, NotFound, Relay, RelaySettings,
                                     SecretKeys, SlicedFile, SlicedFileGone, StoreUnavailable)
+from penguin_delivery_relay import outage, printer_records
 from penguin_delivery_relay.abilities import RELAYS
 from penguin_delivery_relay.printer_reading import STAGES
 from penguin_delivery_relay.store import check_name, marker_of
@@ -368,6 +369,8 @@ class Bench:
                            log=self.log, secret_keys=self.keys, settings=settings)
         self.client = self.relay.connector_app.test_client()
         self.token = None
+        #: The id of the bench's one printer once it is added.
+        self.printer_id = None
         #: Whether the connector passes on the printer's report, as a connector of this
         #: version does (`reported`); False plays one of the previous version.
         self.reports = True
@@ -385,20 +388,21 @@ class Bench:
         bench = Bench(store=self.store, clock=self.clock, files=self.files, keys=self.keys,
                       settings=settings or self.relay.settings, overlap=self.overlap)
         bench.token = self.token
+        bench.printer_id = self.printer_id
         bench.reports = self.reports
         bench.agent = dict(self.agent)
         return bench
 
     # -- the connector --------------------------------------------------------------------
 
-    def offer(self, code=CODE, connector=CONNECTOR, name='Shop H2S', model='H2S'):
+    def offer(self, code=CODE, connector=CONNECTOR, name=None, model=None, pairing=None):
+        """The connector's offer of its pairing code (`name` and `model` are retired from the
+        offer; kept as arguments so that a test of before reads the same)."""
         body = {'code': code}
         if connector is not None:
             body['connector'] = connector
-        if name is not None:
-            body['printer_name'] = name
-        if model is not None:
-            body['printer_model'] = model
+        if pairing is not None:
+            body['pairing'] = pairing
         answer = self.client.post('/printer/connector/pair', json=body, headers=AGENT)
         if answer.status_code == 200:
             self.token = answer.get_json()['token']
@@ -407,11 +411,39 @@ class Bench:
     def headers(self, token=None):
         return dict(self.agent, Authorization=f'Bearer {token or self.token}')
 
-    def sync(self, snapshot=IDLE, progress=None, token=None):
-        body = dict(reported(snapshot) if self.reports and isinstance(snapshot, dict)
-                    else snapshot)
+    def body(self, snapshot=IDLE, progress=None):
+        """A snapshot as the one printer's entry of a sync body of `several_printers`: the
+        connector's `boot`, `os`, `hold` and `connection_change` (as an entry of
+        `connection_changes`) taken to the top level, the descriptive `printer` flattened
+        into `model`, `found_by` and `found_age_s`, and the printer's id. Anything that is
+        not an object is sent as it is."""
+        if not isinstance(snapshot, dict):
+            return snapshot
+        entry = dict(reported(snapshot) if self.reports else snapshot)
+        body = {key: entry.pop(key) for key in ('boot', 'os', 'hold') if key in entry}
+        change = entry.pop('connection_change', None)
+        body['connection_changes'] = [] if change is None else [
+            dict(change, printer=self.printer_id, existing=None) if isinstance(change, dict)
+            else change]
+        body['checking'] = []
+        named = entry.pop('printer', None)
+        if isinstance(named, dict):
+            for key in ('model', 'found_by', 'found_age_s'):
+                if key in named:
+                    entry[key] = named[key]
         if progress is not None:
-            body['job_progress'] = progress
+            entry['job_progress'] = progress
+        entry['printer'] = self.printer_id
+        body['printers'] = [entry] if self.printer_id is not None else []
+        return body
+
+    def sync(self, snapshot=IDLE, progress=None, token=None):
+        return Answered(self.client.post('/printer/connector/sync',
+                                         json=self.body(snapshot, progress),
+                                         headers=self.headers(token)))
+
+    def sync_body(self, body, token=None):
+        """A sync with a whole body as given."""
         return self.client.post('/printer/connector/sync', json=body,
                                 headers=self.headers(token))
 
@@ -429,13 +461,42 @@ class Bench:
 
     # -- the steps of a whole delivery ---------------------------------------------------
 
-    def paired(self, asker=ALEX):
-        """The group paired, its token collected and the connector synced idle."""
-        assert self.offer().status_code == 404
-        assert self.relay.pair(asker, 'b6mq dn77').status == 201
-        assert self.offer().status_code == 200
-        assert self.sync().status_code == 200
+    def paired(self, asker=ALEX, snapshot=IDLE):
+        """The printer connector Shop paired with the group, its token collected, its printer
+        Shop H2S added and the connector synced idle (`connector_paired`, `printer_added`)."""
+        self.connector_paired(asker)
+        self.printer_added(asker)
+        assert self.sync(snapshot).status_code == 200
         return self
+
+    def connector_paired(self, asker=ALEX, name='Shop'):
+        """The printer connector paired through the page's call and its offer."""
+        assert self.offer().status_code == 404
+        assert self.relay.pair_connector(asker, 'b6mq dn77', name).status == 201
+        assert self.offer().status_code == 200
+        return self
+
+    def printer_added(self, asker=ALEX, name='Shop H2S', model='Bambu Lab H2S'):
+        """The connector's printer `added`, as a printer of the upgrade is: its id by the rule
+        as built (the group, the connector and the pairing's `paired_at`), which the
+        contract's examples carry. Written into the store and read into the relay's memory."""
+        connector = self.relay._fresh_connector(asker.group, CONNECTOR)
+        printer_id = outage.printer_id(asker.group, CONNECTOR, connector['paired_at'])
+        record = {
+            'format': 1, 'group': asker.group, 'printer': printer_id, 'addition': None,
+            'connector': CONNECTOR, 'name': name, 'state': 'added', 'why': None,
+            'result': None, 'result_at': None, 'asked_at': None, 'revision': 1,
+            'added_by': {'user_key': asker.user_key, 'name': asker.user_name},
+            'added_at': connector['paired_at'], 'renamed_by': None, 'renamed_at': None,
+            'removed_by': None, 'removed_at': None, 'history_due': None,
+            'serial_end': '0001', 'model': model, 'nozzle': None, 'nozzles': [],
+            'changed_by': None, 'changed_at': None, 'last_ending': None, 'print_stop': None,
+            'printer_lost_at': None, 'printer_lost_at_least': None, 'address_entered': None}
+        self.store.put(printer_records.printer_name(asker.group, printer_id),
+                       json.dumps(record).encode())
+        self.relay._fresh_printer(asker.group, printer_id)
+        self.printer_id = printer_id
+        return printer_id
 
     def send(self, asker=ALEX, sliced=None):
         sliced = sliced or sliced_file(user=asker)
@@ -474,5 +535,49 @@ class Bench:
     def record(self, job, group=GROUP):
         return self.store.json(f'printer/deliveries/{group}/{job}.json')
 
+    def connector_record(self, group=GROUP, connector=CONNECTOR):
+        return self.store.json(printer_records.connector_name(group, connector))
+
+    def printer_record(self, group=GROUP, printer_id=None):
+        return self.store.json(printer_records.printer_name(group, printer_id or self.printer_id))
+
     def paired_record(self, group=GROUP):
-        return self.store.json(f'printer/paired/{group}.json')
+        """What the paired-printer record of before held, as its two records hold it now:
+        the printer connector record's pairing joined with the printer record."""
+        joined = self.connector_record(group)
+        joined.update(self.printer_record(group))
+        return joined
+
+
+class Answered:
+    """A sync's answer, read as the tests of one printer read it: its JSON with the one
+    printer's job, print stop and connection change also under the single names `job`,
+    `print_stop` and `connection_change` (the answer of before), each without `printer`."""
+
+    def __init__(self, response):
+        self._response = response
+
+    def __getattr__(self, name):
+        return getattr(self._response, name)
+
+    def get_json(self, *args, **kwargs):
+        answer = self._response.get_json(*args, **kwargs)
+        if not isinstance(answer, dict) or 'jobs' not in answer:
+            return answer
+        answer = dict(answer)
+
+        def one(items):
+            items = [dict(item) for item in items or []
+                     if isinstance(item, dict) and not item.get('add')]
+            for item in items:
+                item.pop('printer', None)
+                item.pop('add', None)
+            return items[0] if items else None
+
+        answer['job'] = one(answer.get('jobs'))
+        if answer.get('print_stops'):
+            answer['print_stop'] = one(answer['print_stops'])
+        change = one(answer.get('connection_changes'))
+        if change is not None:
+            answer['connection_change'] = change
+        return answer

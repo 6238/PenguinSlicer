@@ -412,8 +412,11 @@ def make_connector_app(relay):
             answer['assign'] = {'printer': assign}
         answer['connector_name'] = relay.connector_name_of(own)
         answer['model_marks'] = model_marks()
-        # `values_asked`: the asks for a printer's three values (printer_values).
-        answer['values_asked'] = relay.values_asked(own)
+        # `values_asked`: the asks for a printer's three values (printer_values), left out when
+        # there is none.
+        asked = relay.values_asked(own)
+        if asked:
+            answer['values_asked'] = asked
         # `printer_messages`: whether the connector is to send the printer's messages, said
         # only to a connector whose request lists the ability (left out means false). With a
         # yes, `printer_messages_filter` (printer_reading.UNCHANGED_IGNORED).

@@ -595,7 +595,7 @@ class Relay:
         self._thread = None
         from .telemetry import Intake
         #: Connector telemetry's memory: what each key took, and the day's counts.
-        self.telemetry = Intake(self)
+        self.telemetry = Intake(self, printer_added=self.printer_is_added)
         from .connector_app import make_connector_app
         self.connector_app = make_connector_app(self)
 
@@ -4505,7 +4505,7 @@ class Relay:
             if any(gid == group_id and a.connector == connector_id
                    for (gid, _pid), a in self._additions.items()):
                 return False
-        if self.forget_for(connector):
+        if self.forget_for(connector) or self.values_asked(connector):
             return False
         return not any(self.change_waiting((group_id, pid))
                        for pid in self._printers_of(group_id, connector_id))
@@ -5290,10 +5290,39 @@ class Relay:
                        self._unread.for_printer(group=printer[0],
                                                 connector=self._connector_of(printer)))
 
-    def values_asked(self, printer):
+    def values_asked(self, connector):
         """The asks for a printer's three values to put in this connector's sync answer
-        (printer_values.asks_for), `[]` when none."""
-        return pv.asks_for(printer[0], printer[1])
+        (printer_values.asks_for), this relay's own only; `[]` when none."""
+        return pv.asks_for(connector[0], connector[1], relay=self)
+
+    @_uncounted_on_store_failure
+    def printer_values(self, asker, printer):
+        """`GET /api/printer/printers/<id>/values` (contracts/relay-caller.md, To be built):
+        the user's questions a minute, the printer record `added` in the asker's group (read
+        from the store), then printer_values.fetch with its connector and the connector's
+        name. Never retried here."""
+        limited = self._status_limited('printer_values', asker)
+        if limited is not None:
+            return limited
+        self._group(asker.group)
+        record = self._fresh_printer(asker.group, printer) if isinstance(printer, str) else None
+        if record is None or record.get('state') != 'added':
+            shown = printer[:MAX_ID_CHARS] if isinstance(printer, str) else None
+            return self._refused('printer_values', asker, 404, errors.report_for_code(
+                'delivery.printer_unknown',
+                detail=f'printer {shown} is no printer of group {asker.group} that is added'))
+        name = (self._connector_record(asker.group, record['connector']) or {}).get('name')
+        return pv.fetch(self, asker, printer, record['connector'], name)
+
+    def printer_is_added(self, group_id, connector, printer_id):
+        """For the day's ceiling (telemetry.Intake.printer_added): is this printer's record
+        `added` on this connector, in memory? Never raises."""
+        try:
+            record = self._printer_record(group_id, printer_id)
+        except Exception:          # telemetry must never fail on it
+            return False
+        return bool(record is not None and record.get('state') == 'added'
+                    and record.get('connector') == connector)
 
     def answer_printer_values(self, printer, body):
         """A connector's answer to an ask for the three values (printer_values.answer): True

@@ -96,10 +96,10 @@ def new_bench(now=INCIDENT, **kwargs):
 
 
 def paired(bench, *, name=None, model='H2S', snapshot=None):
-    """The group paired, its token collected, and the connector synced connected."""
-    assert bench.offer(name=name, model=model).status_code == 404
-    assert bench.relay.pair(ALEX, 'b6mq dn77').status == 201
-    assert bench.offer(name=name, model=model).status_code == 200
+    """The printer connector paired, its token collected, its printer added (named `name`,
+    "Shop H2S" by default) and the connector synced connected."""
+    bench.connector_paired(ALEX)
+    bench.printer_added(ALEX, name=name or 'Shop H2S', model=f'Bambu Lab {model}')
     assert bench.sync(snapshot if snapshot is not None else connected()).status_code == 200
     return bench
 
