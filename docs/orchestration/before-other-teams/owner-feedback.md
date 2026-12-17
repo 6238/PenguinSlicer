@@ -681,3 +681,11 @@ back, as the owner decided for early development; the mockup at its fourth round
 reference for the look of the new screens, as the print wizard mockup is for the wizard.)
 - **Approved (owner): the agent's six decisions above "look fine".** They are the owner's
   decisions now, not open ones.
+- **Decided (owner), on the editor's open points:**
+  - **No quotation marks around a printer connector's name in the UI,** on any screen.
+  - **The quality tables are checked during the build.** The interactions between printers,
+    nozzles, filaments and profiles will likely be revised with experience of using the
+    system, so the specs need not prove them now.
+  - **Download should work inside Onshape,** since sliced files are downloaded there
+    already. Upload must be tested during the build; the owner knows no reason it would
+    not work.
