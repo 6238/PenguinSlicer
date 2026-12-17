@@ -197,7 +197,8 @@ DROP = object()
 
 
 def paired_name(group=GROUP):
-    return f'printer/paired/{group}.json'
+    """The printer connector record, which holds the pairing the paired-printer record held."""
+    return f'printer/connectors/{group}/{CONNECTOR}.json'
 
 
 def delivery_name(job, group=GROUP):
@@ -662,12 +663,12 @@ def test_an_offer_after_another_process_paired_the_group_again_is_not_collected(
     and the other pairing stands."""
     bench = Bench()
     assert bench.offer().status_code == 404
-    assert bench.relay.pair(ALEX, 'b6mq dn77').status == 201
+    assert bench.relay.pair_connector(ALEX, 'b6mq dn77', 'Shop').status == 201
     written_by_another_process(bench, paired_name(), code_hash='f' * 64)
     answer = bench.offer()
     assert (answer.status_code, answer.get_json()) == (404, {'error': 'not paired'})
-    assert bench.paired_record()['code_hash'] == 'f' * 64
-    assert bench.paired_record()['token_collected_at'] is None
+    assert bench.connector_record()['code_hash'] == 'f' * 64
+    assert bench.connector_record()['token_collected_at'] is None
 
 
 def test_a_stream_whose_print_ends_as_it_opens_with_the_sliced_files_failing_ends_unreported(

@@ -139,7 +139,8 @@ def test_the_ending_has_the_contracts_shape(bench):
     record = example('relay-caller/paired-printer-record-last-ending.json')
     same_shape(recorded(bench), record['last_ending'], 'record')
     [line] = lines(bench)
-    same_shape(line, example('relay-caller/log-line-printer-ending.json')['fields'], 'line')
+    same_shape(line, dict(example('relay-caller/log-line-printer-ending.json')['fields'],
+                          printer=bench.printer_id), 'line')
 
 
 def test_a_print_stopped_from_the_page_ends_stopped_by_its_user(bench):
@@ -185,7 +186,7 @@ def test_a_print_seen_at_the_printer(bench):
     report(bench, 'FAILED', file='Bracket.gcode.3mf', layer=51, print_error=0x03004001)
     # Held for a cancelling code, as a delivery job's end is.
     assert recorded(bench) is None
-    assert bench.relay.may_hold((GROUP, CONNECTOR), {'state': 'error'}, None, None) is False
+    assert bench.relay.may_hold((GROUP, bench.printer_id), {'state': 'error'}, None, None) is False
     bench.clock.advance(SETTLE)
     bench.relay.tick()
     shown = ending(bench)
@@ -403,13 +404,13 @@ def test_a_record_of_before(bench):
     assert (ending(bench)['id'], ending(bench)['ended']) == (None, 'stopped')
 
 
-def test_a_relay_of_before_keeps_the_ending(bench):
+def test_another_write_of_the_record_keeps_the_ending(bench):
     job = bench.printing()
     bench.finish(job)
-    # A relay of before changes a copy of the whole record, a key it does not know included.
-    name = rec.paired_name(GROUP)
+    # Another front server's write of the whole record, a key this one does not know included.
+    name = f'printer/printers/{GROUP}/{bench.printer_id}.json'
     record = json.loads(bench.store.records[name])
-    bench.store.put(name, rec.encode(dict(record, silent_since=stamp(bench))))
+    bench.store.put(name, rec.encode(dict(record, unknown_key=stamp(bench))))
     later = bench.restarted()
     assert ending(later)['id'] == job
 
@@ -419,7 +420,7 @@ def test_an_ending_held_in_the_future_is_replaced(bench):
     # does not hold back the next ending.
     job = bench.printing()
     bench.finish(job)
-    name = rec.paired_name(GROUP)
+    name = f'printer/printers/{GROUP}/{bench.printer_id}.json'
     record = json.loads(bench.store.records[name])
     ahead = dict(record['last_ending'], ended_at=stamp(bench, -10 ** 8), ended_after=None)
     bench.store.put(name, rec.encode(dict(record, last_ending=ahead)))
@@ -431,14 +432,12 @@ def test_an_ending_held_in_the_future_is_replaced(bench):
     assert (shown['id'], shown['ended_at'], shown['ended_age_s']) == (job, stamp(later), 0)
 
 
-def test_unpairing_removes_the_ending(bench):
+def test_removing_the_printer_removes_the_ending(bench):
     job = bench.printing()
     bench.finish(job)
-    assert bench.relay.unpair(ALEX).status == 200
+    assert bench.relay.remove_printer(ALEX, bench.printer_id).body == {'removed': True}
     assert bench.relay.printer(ALEX).body['printer']['last_ending'] is None
-    bench.offer(code='C7NRE88X')
-    assert bench.relay.pair(ALEX, 'C7NRE88X').status == 201
-    assert bench.relay.printer(ALEX).body['printer']['last_ending'] is None
+    assert bench.relay.printers(ALEX).body['printers'] == []
 
 
 def test_an_ending_the_store_refused_is_written_at_the_next_round(bench):
@@ -456,7 +455,7 @@ def test_an_ending_the_store_refused_is_written_at_the_next_round(bench):
 
 def test_the_printer_ending_line(bench):
     report(bench, 'FAILED', fail_reason=CANCEL_DECIMAL, print_error=0)
-    assert lines(bench) == [PRINTER_WORD_LINE]
+    assert lines(bench) == [dict(PRINTER_WORD_LINE, printer=bench.printer_id)]
     job = bench.printing()
     printed(bench, job)
     bench.finish(job)

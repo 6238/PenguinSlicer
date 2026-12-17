@@ -21,6 +21,8 @@ CASES = ('access_code_rejected', 'connected_no_status', 'connector_computer_move
          'not_known')
 #: The relay's own case, whenever the printer object's state is `offline`.
 CONNECTOR_OFFLINE = 'connector_offline'
+#: The relay's own case for a printer whose connector synced without `several_printers`.
+CONNECTOR_NEEDS_RESTART = 'connector_needs_restart'
 #: The case of an `unreachable` snapshot that says none (a connector of before).
 NOT_KNOWN = 'not_known'
 REASONS = ('timeout', 'refused', 'tls', 'access_code', 'no_route', 'name', 'other')
@@ -139,13 +141,16 @@ def read_outage(value):
         'ping': ping,
         'ping_ms': count(value.get('ping_ms')) if ping == 'answered' else None,
         'device': choice(value.get('device'), DEVICES),
+        # No address and no character of another serial number is kept (several printers'
+        # details, "What is kept where"): the keys stay, null, for the printer object of
+        # `GET /api/printer` as built.
         'computer': {
-            'address_now': address(computer.get('address_now')),
-            'address_then': address(computer.get('address_then')),
+            'address_now': None,
+            'address_then': None,
             'same_network': flag(computer.get('same_network')),
             'same_router': flag(computer.get('same_router')),
         } if isinstance(computer, dict) else None,
-        'other_serial_end': serial_end(value.get('other_serial_end')),
+        'other_serial_end': None,
         'search': {
             'age_s': count(search.get('age_s')),
             'addresses': count(search.get('addresses')),
@@ -155,23 +160,48 @@ def read_outage(value):
 
 
 def read_followed(value):
-    """The snapshot's `followed`, `{"from", "to", "age_s"}`, or None."""
+    """The snapshot's `followed`, `{"from", "to", "age_s"}` with no address kept (`from` and
+    `to` null), or None."""
     if not isinstance(value, dict):
         return None
     age = count(value.get('age_s'))
-    to = address(value.get('to'))
-    if age is None or to is None:
+    if age is None:
         return None
-    return {'from': address(value.get('from')), 'to': to, 'age_s': age}
+    return {'from': None, 'to': None, 'age_s': age}
 
 
 def read_printer(printer):
-    """The three keys the snapshot's `printer` gains: `address`, `found_by` and
-    `found_age_s` (only for `entered` and `searched`)."""
+    """The three keys the snapshot's `printer` gains: `address` (never kept: null),
+    `found_by` and `found_age_s` (only for `entered` and `searched`)."""
     found_by = choice(printer.get('found_by'), FOUND_BY)
-    return {'address': address(printer.get('address')), 'found_by': found_by,
+    return {'address': None, 'found_by': found_by,
             'found_age_s': count(printer.get('found_age_s'))
             if found_by in FOUND_WITH_AGE else None}
+
+
+def listed_outage(shown):
+    """A printer object's `outage` as `GET /api/printers` lists it: its computer without
+    addresses and no `other_serial_end` (contracts/wizard-front-server.md, To be built)."""
+    if shown is None:
+        return None
+    shown = {key: value for key, value in shown.items() if key != 'other_serial_end'}
+    if isinstance(shown.get('computer'), dict):
+        shown['computer'] = {key: shown['computer'].get(key)
+                             for key in ('same_network', 'same_router')}
+    return shown
+
+
+def listed_followed(shown):
+    """A printer object's `followed` as `GET /api/printers` lists it: `{"age_s"}` only."""
+    return None if shown is None else {'age_s': shown['age_s']}
+
+
+def needs_restart_object():
+    """The outage of a printer whose connector synced without `several_printers`: the case
+    `connector_needs_restart`, every other key null."""
+    shown = dict.fromkeys(OBJECT_KEYS)
+    shown['case'] = CONNECTOR_NEEDS_RESTART
+    return shown
 
 
 # -- the printer object ----------------------------------------------------------------------

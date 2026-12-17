@@ -41,12 +41,42 @@ from .contract import SlicedFileGone, StoreUnavailable
 from .errors import (MAX_DETAIL_CHARS, error_report, exception_text, reason_text, redact,
                      report_for_code)
 from .limits import Limit, address_key
-from .relay import bounded_snapshot, snapshot_values
-from .service import code_from_agent, trace_text
+from .relay import snapshot_values
+from .service import MAX_FILES_TO_REMOVE, code_from_agent, model_marks, trace_text
 
-#: The largest request body the relay reads on every route but telemetry, which reads its
-#: own limits (telemetry.py).
+#: The largest request body the relay reads on every route but the sync and telemetry, which
+#: read their own limits (telemetry.py).
 MAX_REQUEST_BYTES = 65_536
+#: The most printers a sync names (contracts/connector-relay.md, To be built), and its body's
+#: size: 65,536 bytes and 53,248 for each printer beyond the first, at most 544,768.
+MAX_SYNC_PRINTERS = 10
+SYNC_BYTES_PER_PRINTER = 53_248
+MAX_SYNC_BYTES = MAX_REQUEST_BYTES + SYNC_BYTES_PER_PRINTER * (MAX_SYNC_PRINTERS - 1)
+
+
+def sync_bytes_allowed(printers):
+    """The largest sync body for a sync naming this many printers."""
+    return MAX_REQUEST_BYTES + SYNC_BYTES_PER_PRINTER * max(0, min(printers,
+                                                                   MAX_SYNC_PRINTERS) - 1)
+
+
+#: The keys of the snapshot as built that a printer's entry of the sync body carries.
+_ENTRY_SKIPPED = ('printer', 'model', 'found_by', 'found_age_s')
+
+
+def printer_snapshot(entry, body):
+    """One printer's entry of a sync body as the snapshot as built: its keys, the descriptive
+    object `printer` made again from the flattened `model`, `found_by` and `found_age_s` (no
+    name, serial or address: none travels), and the connector's `boot` and `os`."""
+    snapshot = {key: value for key, value in entry.items() if key not in _ENTRY_SKIPPED}
+    if any(key in entry for key in _ENTRY_SKIPPED[1:]):
+        snapshot['printer'] = {'model': entry.get('model')}
+        snapshot['printer'].update({key: entry[key] for key in ('found_by', 'found_age_s')
+                                    if key in entry})
+    for key in ('boot', 'os'):
+        if key in body:
+            snapshot[key] = body[key]
+    return snapshot
 #: The largest body of the connector's answer for a printer's three values.
 MAX_PRINTER_VALUES_BYTES = 1_024
 #: The most characters of a failure code a connector's acknowledgement may carry.
@@ -94,7 +124,7 @@ def wire_job(job, chooses_source=False):
 
 def make_connector_app(relay):
     app = Flask(__name__)
-    app.config['MAX_CONTENT_LENGTH'] = MAX_REQUEST_BYTES
+    app.config['MAX_CONTENT_LENGTH'] = MAX_SYNC_BYTES
     settings = relay.settings
 
     def code():
@@ -143,6 +173,15 @@ def make_connector_app(relay):
         line(route, 503, error=str(error), **fields)
         return jsonify({'error': 'store unavailable'}), 503
 
+    def unpaired(route, connector, group, removed):
+        """`403`: with `removed` and `pairing` for a token of the removed pairing of a removed
+        printer connector, bare for any other (contracts/connector-relay.md, To be built)."""
+        if removed is not None:
+            line(route, 403, connector=connector, group=group, code='removed')
+            return jsonify({'error': 'unpaired', 'removed': True, 'pairing': removed}), 403
+        line(route, 403, connector=connector, group=group, code='unpaired')
+        return jsonify({'error': 'unpaired'}), 403
+
     def gate(route, name, count):
         """(connector, group, refusal) for a route with a token. A connector's allowance is
         counted for its group and its connector id, as everything else of a printer is."""
@@ -158,11 +197,11 @@ def make_connector_app(relay):
             return None, None, (jsonify({'error': 'repair'}), 401)
         try:
             paired = relay.paired_connector(connector, group, paired_at)
+            removed = None if paired else relay.removed_pairing(connector, group, paired_at)
         except StoreUnavailable as error:
             return connector, group, unavailable(route, error, connector=connector, group=group)
         if not paired:
-            line(route, 403, connector=connector, group=group, code='unpaired')
-            return connector, group, (jsonify({'error': 'unpaired'}), 403)
+            return connector, group, unpaired(route, connector, group, removed)
         relay.heard((group, connector), request.headers.get('User-Agent'), theirs(),
                     sync=route == 'sync')
         # A token under the previous key, or one that names no pairing: the sync's answer
@@ -181,8 +220,11 @@ def make_connector_app(relay):
         decides its own limit from its token before it reads its body."""
         if request.endpoint == 'telemetry':
             return None
-        if (request.content_length or 0) > MAX_REQUEST_BYTES:
-            return too_large(None)
+        limit = MAX_SYNC_BYTES if request.endpoint == 'sync' else MAX_REQUEST_BYTES
+        if (request.content_length or 0) > limit:
+            return too_large(None, limit)
+        if request.endpoint != 'sync':
+            request.max_content_length = MAX_REQUEST_BYTES
         return None
 
     @app.before_request
@@ -201,12 +243,13 @@ def make_connector_app(relay):
             relay.release_values(token)
 
     @app.errorhandler(413)
-    def too_large(_error):
+    def too_large(_error, limit=None):
+        limit = limit or (MAX_SYNC_BYTES if request.endpoint == 'sync' else MAX_REQUEST_BYTES)
         line('too_large', 413, path=routed_path(), bytes=request.content_length,
              code='delivery.request_too_large')
         report = report_for_code('delivery.request_too_large',
                                  detail=f'{request.content_length} bytes; at most '
-                                        f'{MAX_REQUEST_BYTES} are read')
+                                        f'{limit} are read')
         return jsonify({'error': 'request too large', 'error_report': report}), 413
 
     @app.errorhandler(Exception)
@@ -234,159 +277,196 @@ def make_connector_app(relay):
             line('pair', 429, code='rate_limited')
             return refusal
         try:
-            # The connector's former token, when it has one (`pair --fresh` keeps it until
-            # the new token is collected): its proof that the connector id it offers is its
-            # own while a group's paired-printer record names it.
-            token, connector, group, why = relay.offer(json_object(),
-                                                    request.headers.get('User-Agent'),
-                                                    bearer(), address(), listed=theirs())
+            answer, connector, group, why = relay.offer(json_object(),
+                                                     request.headers.get('User-Agent'),
+                                                     bearer(), address(), listed=theirs())
         except StoreUnavailable as error:
             return unavailable('pair', error)
-        if token is None:
+        if answer is None:
             # The same body whatever was wrong, so that a guesser learns nothing.
             line('pair', 404, connector=connector, code=why)
             return jsonify({'error': 'not paired'}), 404
         line('pair', 200, connector=connector, group=group)
-        relay.log('token_collected', connector=connector, group=group)
-        return jsonify({'token': token})
+        relay.log('token_collected', connector=connector, group=group,
+                  kept=len(answer['kept']), earlier_removed=answer['earlier_removed'])
+        return jsonify(answer)
 
     @app.route('/printer/connector/sync', methods=['POST'])
     def sync():
         connector, group, refusal = gate('sync', 'sync', settings.syncs_per_minute)
         if refusal is not None:
             return refusal
+        listed = theirs()
+        own = (group, connector)
         body = dict(json_object())
-        progress = body.pop('job_progress', None)
-        progress = progress if isinstance(progress, dict) else None
-        # The connector's request to be held: only `true` asks, so a connector as built, which
-        # sends no such field, is answered at once as it expects.
-        hold = body.pop('hold', None) is True
-        # What the connector reports of a connection change: read apart from the snapshot,
-        # which never keeps it.
-        change_report = body.pop('connection_change', None)
-        printer = (group, connector)
-        relay.engine.note_connector(printer)
-        boot, previous_boot = relay.sync_boot(printer, body)
-        # The print the connector watches and the print stops it sent, before the snapshot:
-        # a print that ended after the connector told the printer to stop it ends stopped.
-        relay.print_stop_heard(printer, body)
-        # The printer's answer to the stop message, at once: a refusal ends the print stop.
-        relay.print_stop_answered(printer, body)
-        reading = relay.read_report(printer, body)
-        job = relay.engine.store_status(printer, body, progress, reading=reading)
-        # The print going at the printer, the end of one seen there, the printer's word alone
-        # and the printer notice (README-details.md, "The last print's ending"), before the
-        # print stop's step can drop a stop sent for the print that ended.
-        relay.printer_seen(printer, body, reading)
-        # A print going from another source than the one its send named: one line.
-        relay.source_used(printer, reading)
+        # The connector's request to be held: only `true` asks.
+        hold = body.get('hold') is True
+        if not relay.connector_synced(own, listed):
+            # A connector without `several_printers` (contracts/connector-relay.md, To be
+            # built): answered with no job and no change; nothing of its snapshot is kept.
+            held_s = None
+            if hold and not relay.stopping:
+                event = relay.hold_begin(own)
+                if event is not None:
+                    began = relay.clock.now()
+                    try:
+                        relay.clock.sleep(settings.held_wait_s, event)
+                    finally:
+                        relay.hold_end(own, event)
+                    held_s = int(relay.clock.now() - began)
+            line('sync', 200, connector=connector, group=group, code='connector_needs_restart',
+                 held_s=held_s)
+            return jsonify({'job': None, 'jobs': [], 'holds': True,
+                            'stopping': relay.stopping})
+        entries = body.get('printers')
+        entries = [entry for entry in entries[:MAX_SYNC_PRINTERS] if isinstance(entry, dict)] \
+            if isinstance(entries, list) else []
+        allowed = sync_bytes_allowed(len(entries))
+        if (request.content_length or 0) > allowed:
+            return too_large(None, allowed)
+        reports = body.get('connection_changes')
+        reports = [r for r in reports if isinstance(r, dict)] if isinstance(reports, list) \
+            else []
+        boot, previous_boot = relay.sync_boot(own, body)
         relay.clear_silence(connector, group)
-        # A printer that cannot be connected to: the record's fields and the outage's lines,
-        # then the connection change the sync names (README-details.md).
         try:
-            relay.outage_heard(printer, boot)
-            relay.change_heard(printer, change_report, boot, previous_boot)
+            relay.connector_system(group, connector, body.get('os'))
+            printers, assign = relay.sync_records(own, entries, reports, body.get('checking'))
         except StoreUnavailable as error:
             return unavailable('sync', error, connector=connector, group=group)
+        heard = []                          # (printer, snapshot, progress, job)
+        for printer_id, entry in printers:
+            printer = (group, printer_id)
+            snapshot = printer_snapshot(entry, body)
+            progress = snapshot.pop('job_progress', None)
+            progress = progress if isinstance(progress, dict) else None
+            change_report = next((r for r in reports if r.get('printer') == printer_id
+                                  and 'add' not in (r.get('results') or {})), None)
+            relay.engine.note_connector(printer)
+            # The print the connector watches and the print stops it sent, before the
+            # snapshot: a print that ended after the connector told the printer to stop it
+            # ends stopped.
+            relay.print_stop_heard(printer, snapshot)
+            # The printer's answer to the stop message, at once: a refusal ends the stop.
+            relay.print_stop_answered(printer, snapshot)
+            reading = relay.read_report(printer, snapshot)
+            job = relay.engine.store_status(printer, snapshot, progress, reading=reading)
+            # The print going at the printer, the end of one seen there, the printer's word
+            # alone and the printer notice, before the print stop's step can drop a stop sent
+            # for the print that ended.
+            relay.printer_seen(printer, snapshot, reading)
+            # A print going from another source than the one its send named: one line.
+            relay.source_used(printer, reading)
+            # A printer that cannot be connected to: the record's fields and the outage's
+            # lines, then the connection change the sync names (README-details.md).
+            try:
+                relay.outage_heard(printer, boot)
+                relay.change_heard(printer, change_report, boot, previous_boot)
+            except StoreUnavailable as error:
+                return unavailable('sync', error, connector=connector, group=group)
+            heard.append((printer, snapshot, progress, job))
         held_s = None
-        if hold and relay.may_hold(printer, body, progress, job):
-            job, held_s = held_wait(printer)
+        if (hold and relay.connector_may_hold(own)
+                and all(relay.may_hold(*each) for each in heard)):
+            jobs, held_s = held_wait(own, [each[0] for each in heard])
+            heard = [(printer, snapshot, progress, jobs.get(printer))
+                     for printer, snapshot, progress, _job in heard]
         try:
             # Each moment the sync brought (a collection, an end) is written before it is
             # answered; the connector repeats a 503, and a repeated sync hands out the same job.
-            relay._settle(relay.live_of_connector(printer), strict=True)
+            for printer, _snapshot, _progress, _job in heard:
+                relay._settle(relay.live_of_connector(printer), strict=True)
         except StoreUnavailable as error:
-            return unavailable('sync', error, connector=connector, group=group,
-                               delivery=(job or {}).get('id'))
-        kept = bounded_snapshot(body) or {}
-        # The connector's stage, cut as a failure code is: whatever a connector sends, the line
-        # stays short.
-        stage = (progress or {}).get('stage')
-        line('sync', 200, connector=connector, group=group, state=kept.get('state'),
-             delivery=(job or {}).get('id'),
-             stage=stage[:MAX_CODE_CHARS] if isinstance(stage, str) else None,
-             held_s=held_s)
-        # `holds` tells the connector that this relay holds an idle sync it asks to be held
-        # (a relay that does not say so is never asked to hold one); `stopping`, that the
-        # relay is stopping for a deploy, after which the connector waits a short random time.
-        # `token`: a new token, signed with the current secret key, for a connector whose token
-        # was signed with the previous one; the connector saves it and uses it from then on.
-        answer = {'job': wire_job(job, 'filament_sources' in theirs()), 'holds': True,
-                  'stopping': relay.stopping}
-        # `printer_messages`: whether the connector is to send the printer's messages, said only
-        # to a connector whose request lists the ability (left out means false).
-        # With a yes, `printer_messages_filter`: which of them the connector leaves out as
-        # unchanged, data from the relay's table (printer_reading.UNCHANGED_IGNORED).
-        if 'printer_messages' in theirs():
+            return unavailable('sync', error, connector=connector, group=group)
+        chooses = 'filament_sources' in listed
+        answer = {'jobs': [], 'print_stops': [], 'remove': [], 'connection_changes': [],
+                  'holds': True, 'stopping': relay.stopping}
+        try:
+            for printer, snapshot, _progress, job in heard:
+                wired = wire_job(job, chooses)
+                if wired is not None:
+                    answer['jobs'].append(dict(wired, printer=printer[1]))
+                # `print_stops`: each printer's print stop, given only to a connector that
+                # lists the ability, at each sync until the print ends, it lapses or the
+                # printer did not stop.
+                stop = relay.print_stop_for_sync(printer, 'print_stop' in listed)
+                if stop is not None:
+                    answer['print_stops'].append(stop)
+                # `removed` and `remove`, read and given only with `remove_files`.
+                if 'remove_files' in listed:
+                    relay.files_removed(printer, snapshot.get('removed'))
+                    answer['remove'] += [{'printer': printer[1], 'file': name}
+                                         for name in relay.files_to_remove(printer)]
+                # The connection change held for this printer, given at every sync until a
+                # sync names its id, only to a connector that lists its values' abilities.
+                change = relay.change_for_sync(printer, listed)
+                if change is not None:
+                    answer['connection_changes'].append(change)
+            # `forget` first, then the additions: the relay never hands out an addition
+            # without every `forget` pending for that connector (rule 8).
+            answer['forget'] = relay.forget_for(own)
+            answer['connection_changes'] += relay.additions_for(own)
+            answer['printers'] = relay.sync_printers(own)
+        except StoreUnavailable as error:
+            return unavailable('sync', error, connector=connector, group=group)
+        # `remove` and `print_stops` are left out when there is none to give, as built.
+        answer['remove'] = answer['remove'][:MAX_FILES_TO_REMOVE]
+        for key in ('remove', 'print_stops'):
+            if not answer[key]:
+                del answer[key]
+        if assign is not None:
+            answer['assign'] = {'printer': assign}
+        answer['connector_name'] = relay.connector_name_of(own)
+        answer['model_marks'] = model_marks()
+        # `values_asked`: the asks for a printer's three values (printer_values), left out when
+        # there is none.
+        asked = relay.values_asked(own)
+        if asked:
+            answer['values_asked'] = asked
+        # `printer_messages`: whether the connector is to send the printer's messages, said
+        # only to a connector whose request lists the ability (left out means false). With a
+        # yes, `printer_messages_filter` (printer_reading.UNCHANGED_IGNORED).
+        if 'printer_messages' in listed:
             answer['printer_messages'] = settings.printer_messages
             if settings.printer_messages:
                 answer['printer_messages_filter'] = printer_reading.message_filter()
-        # `print_stop`: the group's print stop, given only to a connector that lists the
-        # ability, at each sync until the print ends, it lapses or the printer did not stop.
-        try:
-            print_stop = relay.print_stop_for_sync(printer, 'print_stop' in theirs())
-        except StoreUnavailable as error:
-            return unavailable('sync', error, connector=connector, group=group)
-        if print_stop is not None:
-            answer['print_stop'] = print_stop
-        # `removed` and `remove`, read and given only with the connector's `remove_files`: the
-        # files it reports removed (or not on the printer) are marked, then the files of this
-        # pairing's ended delivery jobs still to remove are named, at most 20, oldest first;
-        # left out when there is none, as `print_stop` is.
-        if 'remove_files' in theirs():
-            try:
-                relay.files_removed(printer, body.get('removed'))
-                remove = relay.files_to_remove(printer)
-            except StoreUnavailable as error:
-                return unavailable('sync', error, connector=connector, group=group)
-            if remove:
-                answer['remove'] = remove
-        # `connection_change`: the change held for this printer, given at every sync until a
-        # sync names its id, only to a connector that lists the abilities of its values.
-        try:
-            change = relay.change_for_sync(printer, theirs())
-        except StoreUnavailable as error:
-            return unavailable('sync', error, connector=connector, group=group)
-        if change is not None:
-            answer['connection_change'] = change
-        # `values_asked`: the asks for a printer's three values (printer_values), left out
-        # when there is none.
-        asked = relay.values_asked(printer)
-        if asked:
-            answer['values_asked'] = asked
-        # `printers` (the connector's printers, each with its family's facts from
-        # `relay.sync_printers`, which calls model_families.printer_family) is a shape to be
-        # built: unit 2R adds it to this answer with the printers' ids.
+        # `token`: a new token, signed with the current secret key, for a connector whose
+        # token was signed with the previous one.
         if g.get('new_token'):
             answer['token'] = g.new_token
+        line('sync', 200, connector=connector, group=group, printers=len(heard),
+             jobs=[job['id'] for job in answer['jobs']] or None, held_s=held_s)
         return jsonify(answer)
 
-    def held_wait(printer):
+    def held_wait(own, printers):
         """The held wait: up to `held_wait_s` on the clock, ended at once by a delivery job
-        published for this printer (`(group, connector)`), an unpairing of its group or the
-        relay's stop. Returns the job to answer with (or None) and the whole seconds held. A
-        job published between the sync's look and the wait's start is found by the look
-        made after the wait's event is registered, so no send is missed."""
-        event = relay.hold_begin(printer)
+        published for one of its printers, a removal, an addition, a rename, an ask or the
+        relay's stop (`own` the connector's `(group, connector)`). Returns each printer's job
+        to answer with and the whole seconds held. A job published between the sync's look
+        and the wait's start is found by the look made after the wait's event is registered,
+        so no send is missed."""
+        event = relay.hold_begin(own)
         if event is None:
-            return None, None
+            return {}, None
         began = relay.clock.now()
         try:
-            job = relay.engine.hand_out(printer)
-            if job is None:
+            jobs = {printer: relay.engine.hand_out(printer) for printer in printers}
+            if not any(jobs.values()) and relay.connector_may_hold(own):
                 relay.clock.sleep(settings.held_wait_s, event)
-                job = relay.engine.hand_out(printer)
+                jobs = {printer: relay.engine.hand_out(printer) for printer in printers}
         finally:
-            relay.hold_end(printer, event)
-        return job, int(relay.clock.now() - began)
+            relay.hold_end(own, event)
+        return jobs, int(relay.clock.now() - began)
 
     @app.route('/printer/connector/jobs/<job_id>/ack', methods=['POST'])
     def ack(job_id):
         connector, group, refusal = gate('ack', 'connector', settings.connector_requests_per_minute)
         if refusal is not None:
             return refusal
-        printer = (group, connector)
-        relay.engine.note_connector(printer)
+        # A job's id names its printer: job ids are unique across printers.
+        printer = relay.job_printer((group, connector), job_id)
+        if printer is not None:
+            relay.engine.note_connector(printer)
         body = json_object()
         ok = bool(body.get('ok'))
         reason = reason_text(body.get('error'))
@@ -438,7 +518,9 @@ def make_connector_app(relay):
         connector, group, refusal = gate('start', 'connector', settings.connector_requests_per_minute)
         if refusal is not None:
             return refusal
-        relay.engine.note_connector((group, connector))
+        printer = relay.job_printer((group, connector), job_id)
+        if printer is not None:
+            relay.engine.note_connector(printer)
         instance = json_object().get('instance')
         instance = instance if isinstance(instance, str) else ''
         try:
@@ -526,11 +608,12 @@ def make_connector_app(relay):
         if named:
             try:
                 paired = relay.paired_connector(connector, group, identity[3])
+                removed = None if paired else relay.removed_pairing(connector, group,
+                                                                    identity[3])
             except StoreUnavailable as error:
                 return unavailable('telemetry', error, connector=connector, group=group)
             if not paired:
-                line('telemetry', 403, connector=connector, group=group, code='unpaired')
-                return jsonify({'error': 'unpaired'}), 403
+                return unpaired('telemetry', connector, group, removed)
             relay.heard((group, connector), request.headers.get('User-Agent'), theirs())
         through, printed = relay.telemetry.take(
             connector=connector, boot=boot, head=head, reports=reports, group=group,
@@ -550,7 +633,7 @@ def make_connector_app(relay):
         if refusal is not None:
             return refusal
         line('ping', 200, connector=connector, group=group)
-        return jsonify(relay.engine.ping((group, connector)))
+        return jsonify(relay.connector_ping((group, connector)))
 
     @app.route('/printer/download/<delivery_id>/<download>')
     def fetch(delivery_id, download):

@@ -35,6 +35,7 @@ def replaced(bench, *, keep_previous=True):
     keys = SecretKeys(current=NEW_KEY, previous=bench.keys.current if keep_previous else None)
     after = Bench(store=bench.store, clock=bench.clock, files=bench.files, keys=keys)
     after.token = bench.token
+    after.printer_id = bench.printer_id
     return after
 
 
@@ -58,7 +59,7 @@ def test_a_token_under_the_previous_key_is_accepted_and_answered_with_a_new_one(
     # Until the connector uses it, the record still shows the previous key.
     assert after.paired_record()['token_key'] == fingerprint(KEY)
     assert after.relay.previous_key_connectors() == [
-        {'group': GROUP, 'connector': CONNECTOR, 'printer_name': 'Shop H2S'}]
+        {'group': GROUP, 'connector': CONNECTOR, 'name': 'Shop'}]
 
 
 def test_the_record_moves_to_the_current_key_once_the_connector_uses_the_new_token(bench):
@@ -132,7 +133,7 @@ def test_a_token_under_a_removed_key_is_refused_repair(bench):
 def test_an_emergency_replacement_refuses_every_token(bench):
     bench.paired()
     bench.offer(code=OTHER_CODE, connector=SECOND_CONNECTOR)
-    bench.relay.pair(RIO, OTHER_CODE)
+    bench.relay.pair_connector(RIO, OTHER_CODE, 'Lab')
     bench.offer(code=OTHER_CODE, connector=SECOND_CONNECTOR)
     second = bench.token
     after = replaced(bench, keep_previous=False)
@@ -147,16 +148,17 @@ def test_an_emergency_replacement_refuses_every_token(bench):
 def test_previous_key_connectors_lists_exactly_the_connectors_not_yet_renewed(bench):
     bench.paired()
     first = bench.token
-    bench.offer(code=OTHER_CODE, connector=SECOND_CONNECTOR, name='Lab X1')
-    bench.relay.pair(RIO, OTHER_CODE)
-    bench.offer(code=OTHER_CODE, connector=SECOND_CONNECTOR, name='Lab X1')
+    bench.offer(code=OTHER_CODE, connector=SECOND_CONNECTOR)
+    bench.relay.pair_connector(RIO, OTHER_CODE, 'Lab')
+    bench.offer(code=OTHER_CODE, connector=SECOND_CONNECTOR)
     second = bench.token
     after = replaced(bench)
     renewed = after.sync(token=second).get_json()['token']
     after.sync(token=renewed)
     assert after.relay.previous_key_connectors() == [
-        {'group': GROUP, 'connector': CONNECTOR, 'printer_name': 'Shop H2S'}]
-    assert after.paired_record(OTHER_GROUP)['token_key'] == fingerprint(NEW_KEY)
+        {'group': GROUP, 'connector': CONNECTOR, 'name': 'Shop'}]
+    assert after.connector_record(OTHER_GROUP, SECOND_CONNECTOR)['token_key'] == \
+        fingerprint(NEW_KEY)
     assert after.sync(token=first).status_code == 200
 
 
@@ -184,13 +186,14 @@ def test_a_store_that_fails_the_move_answers_the_sync_and_tries_again_at_the_nex
     assert after.paired_record()['token_key'] == fingerprint(NEW_KEY)
 
 
-def test_a_connector_unpaired_meanwhile_is_refused_and_no_record_is_written(bench):
+def test_a_connector_removed_meanwhile_is_refused_and_its_key_is_not_moved(bench):
     bench.paired()
     after = replaced(bench)
     after.token = after.sync().get_json()['token']
-    after.relay.unpair(ALEX)
+    paired_at = after.connector_record()['paired_at']
+    after.relay.remove_connector(ALEX, CONNECTOR, paired_at)
     assert after.sync().status_code == 403
-    assert f'printer/paired/{GROUP}.json' not in after.store.records
+    assert after.connector_record()['token_key'] is None
 
 
 def test_a_connector_paired_after_the_replacement_collects_a_token_under_the_current_key():
@@ -225,7 +228,7 @@ def test_the_relay_hands_the_new_token_over_the_connection_the_connector_chose(b
     body = {'code': 'B6MQDN77', 'connector': CONNECTOR}
     post = bench.client.post
     post('/printer/connector/pair', json=body, base_url=base_url, headers=AGENT)
-    bench.relay.pair(ALEX, 'B6MQDN77')
+    bench.relay.pair_connector(ALEX, 'B6MQDN77', 'Shop')
     token = post('/printer/connector/pair', json=body, base_url=base_url,
                  headers=AGENT).get_json()['token']
     after = Bench(store=bench.store, clock=bench.clock, files=bench.files,

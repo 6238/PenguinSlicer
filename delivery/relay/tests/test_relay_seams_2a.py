@@ -71,7 +71,7 @@ def test_the_printer_object_carries_the_two_fields_of_printer_fields():
 
 def test_printer_fields_is_given_the_paired_printer_record(monkeypatch):
     seen = []
-    monkeypatch.setattr(mf, 'printer_fields', lambda record: seen.append(record) or
+    monkeypatch.setattr(mf, 'printer_fields', lambda record, reading=None: seen.append(record) or
                         {'model_standing': 'believed', 'printer_warnings': [{'code': 'x'}]})
     bench = Bench().paired()
     printer = bench.relay.printer(ALEX).body['printer']
@@ -82,16 +82,15 @@ def test_printer_fields_is_given_the_paired_printer_record(monkeypatch):
 def test_a_sync_answer_names_no_ask_and_the_printers_family_is_ready_for_it():
     bench = Bench().paired()
     answer = bench.sync().get_json()
-    assert 'values_asked' not in answer and 'printers' not in answer
-    printer = (ALEX.group, CONNECTOR)
-    assert bench.relay.sync_printers(printer) == [{'printer': None, 'name': 'Shop H2S',
-                                                   'printer_family': H2S_FAMILY}]
+    listed = [{'printer': bench.printer_id, 'name': 'Shop H2S', 'printer_family': H2S_FAMILY}]
+    assert 'values_asked' not in answer and answer['printers'] == listed
+    assert bench.relay.sync_printers((ALEX.group, CONNECTOR)) == listed
     assert bench.relay.sync_printers((ALEX.group, 'd0000000000000a1')) == []
 
 
 def test_a_sync_answer_names_the_asks_printer_values_holds(monkeypatch):
     asked = []
-    monkeypatch.setattr(pv, 'asks_for', lambda group, connector: asked.append(
+    monkeypatch.setattr(pv, 'asks_for', lambda group, connector, relay=None: asked.append(
         (group, connector)) or [{'ask': 'v0000000000000001', 'printer': 'p0000000000000001'}])
     bench = Bench().paired()
     answer = bench.sync().get_json()
@@ -109,7 +108,7 @@ def test_a_send_is_refused_by_send_refusal(monkeypatch):
     bench = Bench().paired()
     report = errors.report_for_code('delivery.storage_card_missing', name='Shop H2S',
                                     detail='card 0')
-    monkeypatch.setattr(mf, 'send_refusal', lambda record, plate: report)
+    monkeypatch.setattr(mf, 'send_refusal', lambda record, plate, reading=None: report)
     sliced = sliced_file()
     bench.files.add(sliced)
     answer = bench.relay.send(ALEX, sliced)
@@ -146,16 +145,17 @@ def test_the_fault_tables_are_looked_up_by_table_key(monkeypatch):
                         or 'XYZ')
     bench = Bench().paired()
     bench.sync()
-    assert keys and all(model == 'H2S' and isinstance(serial, str) for model, serial in keys)
+    # No sync of several printers names a serial: the tables are keyed by the model.
+    assert keys and all(model == 'H2S' and serial is None for model, serial in keys)
 
 
 def test_the_model_a_sync_names_is_handed_to_model_seen(monkeypatch):
     seen = []
-    monkeypatch.setattr(mf, 'model_seen', lambda printer, model, write_line: seen.append(
-        (printer, model)))
+    monkeypatch.setattr(mf, 'model_seen', lambda printer, model, write_line, **fields:
+                        seen.append((printer, model)))
     bench = Bench().paired()
     bench.sync(dict(IDLE, printer={'model': 'P1S', 'name': 'Shop H2S', 'serial': '01P00A'}))
-    assert seen and seen[-1][1] == 'P1S'
+    assert seen and seen[-1][1] == 'Bambu Lab P1S'
     assert seen[-1][0].startswith('p') and len(seen[-1][0]) == 17
 
 

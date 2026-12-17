@@ -66,10 +66,11 @@ def test_an_exception_on_a_download_address_writes_no_download_address(bench, mo
 def test_a_token_of_an_earlier_pairing_never_works_again(bench):
     bench.paired()
     old = bench.token
-    assert bench.relay.unpair(ALEX).status == 200
+    paired_at = bench.connector_record()['paired_at']
+    assert bench.relay.remove_connector(ALEX, CONNECTOR, paired_at).body == {'removed': True}
     bench.clock.advance(5)
     assert bench.offer(code='ZZZZ2222').status_code == 404
-    assert bench.relay.pair(ALEX, 'ZZZZ2222').status == 201
+    assert bench.relay.pair_connector(ALEX, 'ZZZZ2222', 'Shop').status == 201
     assert bench.offer(code='ZZZZ2222').status_code == 200
     new = bench.token
     assert new != old
@@ -129,9 +130,9 @@ def test_a_connectors_token_in_its_telemetry_trace_is_cut_out(bench):
 def test_a_sync_whose_progress_has_a_number_that_is_not_finite_is_answered(bench, number):
     bench.paired()
     job = bench.collected()
-    body = ('{"state": "idle", "job_progress": {"id": "%s", "stage": "uploading", '
-            '"bytes_sent": %s, "bytes_total": %s, "fraction": %s, "waited_s": %s}}'
-            % (job, number, number, number, number))
+    body = ('{"printers": [{"printer": "%s", "state": "idle", "job_progress": {"id": "%s", '
+            '"stage": "uploading", "bytes_sent": %s, "bytes_total": %s, "fraction": %s, '
+            '"waited_s": %s}}]}' % (bench.printer_id, job, number, number, number, number))
     answer = bench.client.post('/printer/connector/sync', data=body,
                                headers=dict(bench.headers(),
                                             **{'Content-Type': 'application/json'}))
@@ -216,11 +217,11 @@ def test_after_a_restart_the_round_removes_a_record_a_day_old_in_a_group_nobody_
 def test_after_a_restart_the_round_undoes_a_pairing_whose_token_was_never_collected():
     bench = Bench()
     bench.offer()
-    assert bench.relay.pair(ALEX, CODE).status == 201
+    assert bench.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
     after = bench.restarted()
     after.clock.advance(15 * 60)
     after.relay.tick()
-    assert f'printer/paired/{GROUP}.json' not in after.store.list('printer/')
+    assert not after.store.list('printer/connectors/')
     assert after.log.events('pairing_undone')
 
 
@@ -239,12 +240,12 @@ def test_a_round_that_cannot_read_the_store_tries_again_at_the_next():
 def test_a_token_is_not_collected_past_its_fifteen_minutes():
     bench = Bench()
     bench.offer()
-    assert bench.relay.pair(ALEX, CODE).status == 201
+    assert bench.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
     after = bench.restarted()
     after.relay._all_read = True                 # the round has not reached the group yet
     after.clock.advance(15 * 60)
     assert after.offer().status_code == 404
-    assert bench.paired_record()['token_collected_at'] is None
+    assert bench.connector_record()['token_collected_at'] is None
 
 
 # -- wrong codes in flight together ----------------------------------------------------------
@@ -254,16 +255,16 @@ def test_typings_in_flight_together_cannot_pass_the_wrong_code_limit():
     a second typing in, which must already see the first counted."""
     bench = Bench(settings=RelaySettings(wrong_codes_per_minute=1))
     inner = []
-    original = bench.relay._pair
+    original = bench.relay._pair_connector
 
-    def nested(asker, code):
+    def nested(asker, code, name):
         if not inner:
             inner.append(None)
-            inner[0] = bench.relay.pair(asker, 'YYYY3333')
-        return original(asker, code)
+            inner[0] = bench.relay.pair_connector(asker, 'YYYY3333', name)
+        return original(asker, code, name)
 
-    bench.relay._pair = nested
-    first = bench.relay.pair(ALEX, 'ZZZZ2222')
+    bench.relay._pair_connector = nested
+    first = bench.relay.pair_connector(ALEX, 'ZZZZ2222', 'Shop')
     assert first.status == 404
     assert inner[0].status == 429
 
@@ -271,6 +272,6 @@ def test_typings_in_flight_together_cannot_pass_the_wrong_code_limit():
 def test_a_right_code_is_not_counted_as_a_wrong_one():
     bench = Bench(settings=RelaySettings(wrong_codes_per_minute=1))
     bench.offer()
-    assert bench.relay.pair(ALEX, CODE).status == 201
-    assert bench.relay.pair(ALEX, 'ZZZZ2222').status == 404      # the first wrong one
-    assert bench.relay.pair(ALEX, 'ZZZZ2222').status == 429
+    assert bench.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
+    assert bench.relay.pair_connector(ALEX, 'ZZZZ2222', 'Shop').status == 404   # the first
+    assert bench.relay.pair_connector(ALEX, 'ZZZZ2222', 'Shop').status == 429

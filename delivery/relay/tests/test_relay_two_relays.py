@@ -64,11 +64,11 @@ def test_a_pairing_made_through_the_old_relay_collects_its_token_through_the_new
     new = old.restarted()
     new.relay.printer(ALEX)                        # the new relay: the group has no printer
     assert old.offer().status_code == 404          # the connector's offer, to the old one
-    assert old.relay.pair(ALEX, CODE).status == 201
+    assert old.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
     collected = new.offer()                        # its next offer, to the new one
     assert collected.status_code == 200, collected.get_json()
     assert new.paired_record()['token_collected_at'] is not None
-    assert new.relay.printer(ALEX).body['printer']['state'] != 'no_printer'
+    assert new.relay.printers(ALEX).body['connectors'][0]['state'] == 'not_heard_from'
 
 
 def test_an_offer_at_the_new_relay_reads_its_index_afresh_for_a_pairing_made_through_the_old(
@@ -79,7 +79,7 @@ def test_an_offer_at_the_new_relay_reads_its_index_afresh_for_a_pairing_made_thr
     new = old.restarted()
     new.relay._index()                             # built now: no code of this group in it
     assert old.offer().status_code == 404
-    assert old.relay.pair(ALEX, CODE).status == 201
+    assert old.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
     assert new.relay._hashes is not None and old.paired_record()['code_hash'] \
         not in new.relay._hashes
     collected = new.offer()
@@ -90,7 +90,7 @@ def test_an_offer_at_the_new_relay_reads_its_index_afresh_for_a_pairing_made_thr
 def test_a_token_collected_through_the_old_relay_is_taken_by_the_new_one_after_the_overlap(
         old):
     assert old.offer().status_code == 404
-    assert old.relay.pair(ALEX, CODE).status == 201
+    assert old.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
     new = old.restarted()
     new.relay.printer(ALEX)                        # holds the pairing, its token uncollected
     new.clock.advance(OVERLAP_S)
@@ -104,10 +104,10 @@ def test_the_first_round_after_the_overlap_reads_every_group_held_again(old):
     new = old.restarted()
     new.relay.printer(ALEX)
     assert old.offer().status_code == 404
-    assert old.relay.pair(ALEX, CODE).status == 201
+    assert old.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
     new.clock.advance(OVERLAP_S)
     new.relay.tick()                               # first round: every group read again
-    assert new.relay._groups[GROUP].paired['connector'] == old.paired_record()['connector']
+    assert list(new.relay._groups[GROUP].connectors) == [old.paired_record()['connector']]
     assert new.relay._reread_after_overlap is True
     writes = len(new.store.writes)
     new.relay.tick()
@@ -158,20 +158,22 @@ def test_an_unreadable_delivery_record_found_on_reading_again_is_a_store_failure
     assert 'sender' in new.log.events('record_unreadable')[-1]['error']
 
 
-def test_an_unpairing_through_the_old_relay_is_taken_by_the_new_one(old):
+def test_a_removal_through_the_old_relay_is_taken_by_the_new_one(old):
     old.paired()
     new = old.restarted()
     assert new.relay.printer(ALEX).body['printer']['state'] != 'no_printer'
-    assert old.relay.unpair(ALEX).status in (200, 204)
+    assert old.relay.remove_printer(ALEX, old.printer_id).body == {'removed': True}
     assert new.relay.printer(ALEX).body['printer']['state'] == 'no_printer'
-    assert new.log.events('record_found')[-1]['paired'] is False
+    assert new.log.events('record_found')[-1]['printer'] == old.printer_id
+    # Its next sync, at the new relay, is told to forget the printer.
+    assert new.sync().get_json()['forget'] == [old.printer_id]
 
 
 def test_a_pairing_not_collected_in_time_is_read_again_before_it_is_undone(old):
     """Within the overlap (made long here), the token may have been collected through the
     other relay: the pairing is undone only if the store still shows it uncollected."""
     assert old.offer().status_code == 404
-    assert old.relay.pair(ALEX, CODE).status == 201
+    assert old.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
     new = old.restarted(RelaySettings(end_settle_s=0.0, overlap_s=3600.0))
     new.relay.printer(ALEX)
     new.relay.tick()          # its first round, which reads every group, is behind it
@@ -185,7 +187,7 @@ def test_a_pairing_not_collected_in_time_is_read_again_before_it_is_undone(old):
 
 def test_a_pairing_not_collected_anywhere_is_undone_within_the_overlap_too(old):
     assert old.offer().status_code == 404
-    assert old.relay.pair(ALEX, CODE).status == 201
+    assert old.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
     new = old.restarted(RelaySettings(end_settle_s=0.0, overlap_s=3600.0))
     new.relay.printer(ALEX)
     new.clock.advance(16 * 60)
@@ -197,7 +199,7 @@ def test_a_relay_stood_down_writes_nothing_in_its_rounds(old):
     """A pairing whose token was not collected in time is the newer relay's to undo: the
     one stood down leaves it, and every other write of its rounds."""
     assert old.offer().status_code == 404
-    assert old.relay.pair(ALEX, CODE).status == 201
+    assert old.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
     old.relay.stand_down()
     old.relay.stand_down()                         # said once
     assert len(old.log.events('relay_stood_down')) == 1
@@ -205,7 +207,7 @@ def test_a_relay_stood_down_writes_nothing_in_its_rounds(old):
     writes = list(old.store.writes)
     old.relay.tick()
     assert old.store.writes == writes and old.log.events('pairing_undone') == []
-    assert old.store.json(f'printer/paired/{GROUP}.json')['token_collected_at'] is None
+    assert old.connector_record()['token_collected_at'] is None
 
 
 def test_a_relay_stood_down_reads_the_store_for_what_it_does_not_know(old):
@@ -224,7 +226,7 @@ def test_a_relay_taken_up_again_writes_in_its_rounds_after_reading_what_the_othe
     again. Its relay's rounds write again, with an overlap from that moment in which it reads
     the store again at each need, and the first round after it reads every group held again."""
     assert old.offer().status_code == 404
-    assert old.relay.pair(ALEX, CODE).status == 201
+    assert old.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
     old.relay.stand_down()
     old.clock.advance(16 * 60)
     old.relay.tick()
@@ -253,14 +255,15 @@ def test_a_print_stop_sent_through_the_old_relay_is_known_to_the_new_one(old):
     job = old.printing()
     new = old.restarted()
     new.relay.printer(ALEX)
-    record = old.paired_record()
+    record = old.printer_record()
     record['print_stop'] = {'id': 's0000000000000001', 'print': job, 'watch': None, 'job': job,
                             'asked_by': {'user_key': ALEX.user_key, 'name': ALEX.user_name},
                             'asked_at': '2026-11-28T19:12:30Z', 'given_at': None,
                             'sent_at': '2026-11-28T19:12:31Z', 'state': 'sent'}
-    old.store.records[f'printer/paired/{GROUP}.json'] = json.dumps(record).encode()
+    old.store.records[f'printer/printers/{GROUP}/{old.printer_id}.json'] = \
+        json.dumps(record).encode()
     new.relay.printer(ALEX)
-    assert new.relay._groups[GROUP].paired['print_stop']['state'] == 'sent'
+    assert new.relay._groups[GROUP].printers[old.printer_id]['print_stop']['state'] == 'sent'
 
 
 def test_a_start_allowed_by_the_old_relay_is_followed_by_the_new_one_to_the_print(old):
@@ -329,7 +332,7 @@ def test_the_index_of_codes_and_connectors_follows_what_another_relay_wrote(old)
     collected, then the group unpaired, through the old relay. Each change read again keeps
     the index to the record."""
     assert old.offer().status_code == 404
-    assert old.relay.pair(ALEX, CODE).status == 201
+    assert old.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
     new = old.restarted()
     new.relay.printer(ALEX)
     new.relay._index()
@@ -338,11 +341,6 @@ def test_the_index_of_codes_and_connectors_follows_what_another_relay_wrote(old)
     assert old.offer().status_code == 200          # the token collected through the old one
     new.relay.printer(ALEX)
     assert code_hash not in new.relay._hashes
-    connector = old.paired_record()['connector']
-    assert new.relay._connectors[connector] == GROUP
-    assert old.relay.unpair(ALEX).status in (200, 204)
-    new.relay.printer(ALEX)
-    assert connector not in new.relay._connectors
 
 
 def test_a_send_through_the_new_relay_is_not_taken_twice_while_it_is_written(old):

@@ -26,9 +26,11 @@ def heard_from(bench, header, *, agent=AGENT['User-Agent'], route='sync'):
     if agent is not None:
         headers['User-Agent'] = agent
     if header is not None:
-        headers[HEADER] = header
+        # A sync of a connector of this release: `several_printers` beside the names tested.
+        headers[HEADER] = header + ',several_printers' if route == 'sync' else header
     if route == 'sync':
-        return bench.client.post('/printer/connector/sync', json=IDLE, headers=headers)
+        return bench.client.post('/printer/connector/sync', json=bench.body(IDLE),
+                                 headers=headers)
     return bench.client.get('/printer/connector/ping', headers=headers)
 
 
@@ -93,7 +95,7 @@ def _answers():
     yield 'no such route 404', client.get('/printer/connector/nothing')
     fresh = Bench()
     assert fresh.offer().status_code == 404
-    assert fresh.relay.pair(ALEX, CODE).status == 201
+    assert fresh.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
     yield 'pair 200', fresh.client.post('/printer/connector/pair',
                                         json={'code': CODE, 'connector': CONNECTOR})
 
@@ -135,7 +137,7 @@ def test_a_connector_that_sends_no_header_has_no_abilities():
 def test_the_header_is_read_on_the_offer_that_collects_the_token_and_on_telemetry():
     bench = Bench()
     assert bench.offer().status_code == 404
-    assert bench.relay.pair(ALEX, CODE).status == 201
+    assert bench.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
     answer = bench.client.post('/printer/connector/pair', json={'code': CODE,
                                                                 'connector': CONNECTOR},
                                headers={HEADER: 'printer_messages'})
@@ -197,32 +199,18 @@ def test_the_printer_object_says_not_outdated_when_it_lists_them_all():
     assert connector_object(bench) == {'code_of': None, 'build_time': None, 'outdated': False}
 
 
-def test_a_connector_of_before_code_ids_is_refused_nothing():
+def test_a_connector_of_before_code_ids_is_refused_nothing_for_its_code_id():
+    """No connector is refused for its code id; a connector without `several_printers` (every
+    connector of before this release) is answered with no job, and is told nothing else
+    (connector_needs_restart, test_relay_upgrade.py)."""
     with pytest.raises(TypeError):
         RelaySettings(oldest_connector_version='1.1.0')   # the setting is gone
     assert not hasattr(RelaySettings(), 'current_connector_version')
-    bench = Bench()
-    old = {'User-Agent': OLD_AGENT}
-    assert bench.client.post('/printer/connector/pair', json={'code': CODE,
-                                                              'connector': CONNECTOR},
-                             headers=old).status_code == 404
-    assert bench.relay.pair(ALEX, CODE).status == 201
-    answer = bench.client.post('/printer/connector/pair', json={'code': CODE,
-                                                                'connector': CONNECTOR},
-                               headers=old)
-    assert answer.status_code == 200
-    bench.token = answer.get_json()['token']
-    auth = dict(old, Authorization=f'Bearer {bench.token}')
-    assert bench.client.post('/printer/connector/sync', json=IDLE,
-                             headers=auth).status_code == 200
-    assert bench.client.get('/printer/connector/ping', headers=auth).status_code == 200
-    job = bench.send()
-    assert bench.client.post('/printer/connector/sync', json=IDLE,
-                             headers=auth).get_json()['job']['id'] == job
-    assert bench.client.post(f'/printer/connector/jobs/{job}/start', json={'instance': 'x'},
-                             headers=auth).get_json()['start'] is True
-    assert bench.client.post(f'/printer/connector/jobs/{job}/ack', json={'ok': True},
-                             headers=auth).status_code == 200
+    bench = Bench().paired()
+    old = {'User-Agent': OLD_AGENT, 'Authorization': f'Bearer {bench.token}'}
+    answer = bench.client.post('/printer/connector/sync', json=IDLE, headers=old)
+    assert answer.status_code == 200 and answer.get_json()['job'] is None
+    assert bench.client.get('/printer/connector/ping', headers=old).status_code == 200
     assert not [line for line in bench.log.events('connector_request')
                 if line.get('code') == 'outdated']
     assert 'code_of' not in bench.log.events('connector_request')[-1]

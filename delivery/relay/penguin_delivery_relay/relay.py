@@ -853,6 +853,22 @@ class PrinterRelay:
             self._transitions.clear()
             self._transitions.extend(kept)
 
+    def end_job(self, code, job_id, report):
+        """End a delivery job that has not ended with `report` as its final report (its
+        printer removed, its connector in need of a restart), wherever it stands, its slot
+        freed. Returns whether it ended it."""
+        code = self._key(code)
+        with self._lock:
+            delivery = self._deliveries.get(job_id)
+            if delivery is None or delivery.final or delivery.code != code:
+                return False
+            record = self._records.get(code)
+            if record is not None and record.job is not None and record.job['id'] == job_id:
+                record.job = None
+            delivery.fail(self._clock(), report)
+            self._note(delivery)
+            return True
+
     def print_stop_sent(self, job_id, stopped_by):
         """The connector told the printer to stop this delivery job's print, for the user in
         `stopped_by` (`{"kind": "user", "user_key", "name"}`): a print that then ends other
