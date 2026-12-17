@@ -1,0 +1,7 @@
+{
+  "code": "delivery.too_many_printers",
+  "message": "The printer connector Shop already serves 10 printers.",
+  "remedy": "Remove one before adding another.",
+  "retryable": false,
+  "detail": "connector d3f8a61c09b27e450 holds 10 printer records adding or added"
+}

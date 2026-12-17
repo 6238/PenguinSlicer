@@ -47,6 +47,8 @@
       "ended_after": null,
       "ended_age_s": 300
     },
-    "printer_notice": null
+    "printer_notice": null,
+    "model_standing": "seen",
+    "printer_warnings": []
   }
 }

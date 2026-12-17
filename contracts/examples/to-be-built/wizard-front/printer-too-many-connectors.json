@@ -1,0 +1,7 @@
+{
+  "code": "delivery.too_many_connectors",
+  "message": "This Onshape group already has 20 printer connectors.",
+  "remedy": "Remove one before pairing another.",
+  "retryable": false,
+  "detail": "group 61a9c0d2e4b7f80012345678 holds 20 connector records paired"
+}

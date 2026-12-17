@@ -1,0 +1,7 @@
+{
+  "code": "delivery.serial_invalid",
+  "message": "A serial number has 8 to 32 letters and digits.",
+  "remedy": "Copy it again from the printer's screen.",
+  "retryable": false,
+  "detail": "the serial number typed for addition c4b8e1d0a93f2c756 is not 8 to 32 ASCII letters and digits"
+}

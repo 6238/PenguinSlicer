@@ -1,0 +1,20 @@
+{
+  "progress": {
+    "job": "j3e9b1d47",
+    "state": "failed",
+    "stage": "waiting_for_printer",
+    "stage_label": "Waiting for the printer",
+    "elapsed_s": 41.2,
+    "sequence": 6,
+    "file": "Gusset_Plate-20261217-1118.gcode.3mf",
+    "error": {
+      "code": "delivery.printer_removed",
+      "message": "Sam Rivera removed Garage H2S before the print started.",
+      "remedy": "Choose another printer, then send again.",
+      "retryable": false,
+      "detail": "not_started: printer p0c6f2a8e4d19b735 was removed by its user at 2026-12-17T19:20:05Z; the start gate had not granted delivery job j3e9b1d47",
+      "where": {"stage": "waiting_for_printer"}
+    },
+    "sliced_file_kept": {"slice": "5e2b8c19", "expires_at": "2026-12-17T21:18:40Z", "expires_in_s": 7114}
+  }
+}

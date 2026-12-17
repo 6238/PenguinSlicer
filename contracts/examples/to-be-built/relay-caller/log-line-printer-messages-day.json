@@ -1,0 +1,25 @@
+{
+  "component": "relay",
+  "event": "printer_messages_day",
+  "fields": {
+    "group": "61a9c0d2e4b7f80012345678",
+    "connector": "d3f8a61c09b27e450",
+    "printer": "p2179899153f1b1a3",
+    "bytes_today": 48211968,
+    "ceiling": 1073741824,
+    "capped": false,
+    "counted_since": "2026-12-18T08:00:03Z"
+  },
+  "line": {
+    "time": "2026-12-18T10:00:00.120Z",
+    "component": "relay",
+    "event": "printer_messages_day",
+    "group": "61a9c0d2e4b7f80012345678",
+    "connector": "d3f8a61c09b27e450",
+    "printer": "p2179899153f1b1a3",
+    "bytes_today": 48211968,
+    "ceiling": 1073741824,
+    "capped": false,
+    "counted_since": "2026-12-18T08:00:03Z"
+  }
+}

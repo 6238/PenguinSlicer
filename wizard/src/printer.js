@@ -199,3 +199,21 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S,
     },
   };
 }
+
+// The printers list (several printers' details, "The printer choice at the Send step" and "The
+// printer-status icon"): GET /api/printers polled at the built rhythm, kept in the store as
+// `printers` (state.js), read from GET /api/printer as one printer against a front server of
+// before. A stub landed by the contracts unit and started by main.js where the printer's status is
+// started: unit 2W4 fills it. Until then it asks nothing and the store's `printers` stays null.
+//
+// createPrintersList({api, clock, store, pollS, plateSlice}):
+//   start()    asks once the page has opened, then every pollS
+//   refresh()  asks at once (after a write of the Printers section, a send, a refused send)
+//   stop()     asks no more
+export function createPrintersList(/* {api, clock, store, pollS, plateSlice} */) {
+  return {
+    start() {},
+    refresh() {},
+    stop() {},
+  };
+}

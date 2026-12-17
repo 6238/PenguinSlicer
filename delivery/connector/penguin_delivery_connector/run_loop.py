@@ -1292,6 +1292,12 @@ class RunLoop:
             printer_file = self._printer_files.get(job_id)
         extra = ({'printer_file': printer_file}
                  if printer_file and self._relay_can('remove_files') else {})
+        # The printer's answer to the start, when the link heard one (unit 2N): the relay
+        # reads a refusal from it (contracts/connector-relay.md, To be built).
+        answered = getattr(self.printer, 'start_answer', None)
+        start_answer = answered(job_id) if answered is not None else None
+        if start_answer is not None:
+            extra['start_answer'] = start_answer
         if job_id not in self._ended_reported:
             if len(self._ended_order) >= ACK_MEMORY:
                 self._ended_reported.discard(self._ended_order.popleft())
@@ -1485,9 +1491,33 @@ class RunLoop:
             self._upload(job_id, dest, remote_name)                      # 5
         finally:
             self._discard(dest)
+        self._before_start(job, remote_name)                             # 5a
         self._gate(job_id, remote_name)                                  # 6
         self._start(job_id, remote_name,                                 # 7
                     job['print_from'] if 'print_from' in job else None)
+
+    def _whole_report(self):
+        """Ask the printer for a whole report, through the link's one method for it
+        (`whole_report`, behind which unit 2N's gate sits); a stand-in link with only
+        `request_report` is asked that."""
+        request = getattr(self.printer, 'whole_report', None) or \
+            getattr(self.printer, 'request_report', None)
+        if request is not None:
+            request()
+
+    def _before_start(self, job, remote_name):
+        """The link's word before the start gate (`before_start(job)`): None goes on; a
+        refusal `{"code", "reason", "detail"}` removes the file and ends the job unstarted
+        with its code, before the gate is asked, so no start is ever granted for it."""
+        ask = getattr(self.printer, 'before_start', None)
+        refusal = ask(job) if ask is not None else None
+        if not refusal:
+            return
+        job_id = job['id']
+        self._remove_from_printer(job_id, remote_name)
+        self._end(job_id, False, refusal.get('reason') or 'not started',
+                  code=refusal.get('code') or 'delivery.job_failed',
+                  detail=refusal.get('detail'))
 
     def _rebuilt_hold(self, job_id, remote_name, age_s):
         """A StartHold for a start this process did not send, `age_s` after the gate. When
@@ -1644,12 +1674,10 @@ class RunLoop:
                 if not self._fresh(snapshot) and (
                         last_request is None or now - last_request >= REPORT_REQUEST_SECONDS):
                     last_request = now
-                    request = getattr(self.printer, 'request_report', None)
-                    if request is not None:
-                        request()
+                    self._whole_report()
                 if last_log is None or now - last_log >= LOG_EVERY:
                     last_log = now
-                    what = (f"{self.hold.remote_name}, sent before this one"
+                    what =(f"{self.hold.remote_name}, sent before this one"
                             if self.hold.remote_name is not None
                             else "the start command named in an unreadable note")
                     self._tell('waiting_for_earlier_print', f"job {job_id}: waiting for the "
@@ -1660,9 +1688,7 @@ class RunLoop:
             self._stage(job_id, 'waiting_for_printer')
             if last_request is None or now - last_request >= REPORT_REQUEST_SECONDS:
                 last_request = now
-                request = getattr(self.printer, 'request_report', None)
-                if request is not None:
-                    request()
+                self._whole_report()
             if last_log is None or now - last_log >= LOG_EVERY:
                 last_log = now
                 if state == printer_module.UNREACHABLE:
@@ -1892,9 +1918,7 @@ class RunLoop:
         while True:
             self._check_stop()
             self._await_free_printer(job_id, remote_name)
-            request = getattr(self.printer, 'request_report', None)
-            if request is not None:
-                request()
+            self._whole_report()
             self._stage(job_id, 'starting')
             asked = self.clock()
             try:
@@ -2097,9 +2121,7 @@ class RunLoop:
             if not fresh:
                 if last_request is None or now - last_request >= REPORT_REQUEST_SECONDS:
                     last_request = now
-                    request = getattr(self.printer, 'request_report', None)
-                    if request is not None:
-                        request()
+                    self._whole_report()
                 if last_log is None or now - last_log >= LOG_EVERY:
                     last_log = now
                     self._tell('waiting_for_start', f"job {job_id}: waiting for the printer "

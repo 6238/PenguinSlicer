@@ -1,0 +1,7 @@
+{
+  "code": "delivery.storage_card_problem",
+  "message": "Shop P1S reports a problem with its storage card.",
+  "remedy": "Check the card in the printer, then send again.",
+  "retryable": false,
+  "detail": "the P1 family needs a storage card; the printer's report reads the card state 2 from home_flag"
+}

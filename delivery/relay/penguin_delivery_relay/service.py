@@ -40,9 +40,11 @@ from . import connection_change as cc
 from . import deliveries as dl
 from . import endings as en
 from . import errors
+from . import model_families as mf
 from . import outage as og
 from . import plate_fit
 from . import printer_reading as pr
+from . import printer_values as pv
 from . import records as rec
 from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, PlateNeeds,
                        RelaySettings, SliceUse, StoreUnavailable, UnknownDelivery)
@@ -446,7 +448,8 @@ class Subscription:
 class Relay:
     """The relay of contracts/relay-caller.md."""
 
-    def __init__(self, *, store, sliced_files, clock, log, secret_keys, settings=None):
+    def __init__(self, *, store, sliced_files, clock, log, secret_keys, settings=None,
+                 history=None):
         current = secret_keys.current
         if not isinstance(current, (bytes, bytearray)) or len(current) < MIN_KEY_BYTES:
             raise ValueError(f'the relay\'s secret key must be at least {MIN_KEY_BYTES} bytes')
@@ -461,6 +464,10 @@ class Relay:
         self._log_function = log
         self._keys = secret_keys
         self.settings = settings if settings is not None else RelaySettings()
+        #: The caller's history writer, `history(group, user, entry, lines)` answering whether
+        #: the entry is written (contracts/relay-caller.md, To be built), or None for none.
+        #: Kept here by unit 2A; unit 2R calls it.
+        self.history = history
         self.engine = PrinterRelay(clock=clock.now, key=printer_key,
                                    stale_after_s=self.settings.stale_after_s,
                                    end_settle_s=self.settings.end_settle_s)
@@ -598,6 +605,8 @@ class Relay:
                 found.add(change.serial)
                 found.update((change.values or {}).values())
             found.update(self.engine.named_values())
+            # the three values fetched for a printer's screen while they pass (printer_values)
+            found.update(pv.values_in_hand())
         except Exception:       # the gate reads it at each event: it must never fail one
             pass
         return frozenset(value for value in map(held_value, found) if value is not None)
@@ -1670,6 +1679,8 @@ class Relay:
             notice = self._notice_step((asker.group, paired['connector']), now)
             if printer['state'] == 'free' and notice is not None:
                 printer['printer_notice'] = notice.as_object()
+        # The model's standing and the printer's warnings (model_families).
+        printer.update(mf.printer_fields(paired))
         return printer
 
     def _printer_object_as_built(self, asker, group, paired):
@@ -2718,6 +2729,10 @@ class Relay:
                 return None
             before = copy.deepcopy(record)
             self._printer_heard(record, named, snapshot)
+            # The model the sync names, for `printer_model_not_yet_seen` (model_families,
+            # once for each printer id: a write tried again repeats nothing).
+            if record.get('printer_model'):
+                mf.model_seen(self._id_of(record), record['printer_model'], self.log)
             if state == 'unreachable':
                 recorded = record.get('printer_lost_at')
                 source = (kept or {}).get('last_message_from')
@@ -3539,6 +3554,10 @@ class Relay:
                                            reading.nozzle if reading is not None else None)
         if refusal is not None:
             return refusal
+        # The printer's model against the plate and the storage card (model_families).
+        refusal = mf.send_refusal(paired, needs)
+        if refusal is not None:
+            return refusal
         return plate_fit.source_refusal(
             print_from, reading.sources if reading is not None else None,
             can_choose='filament_sources' in heard.abilities)
@@ -3865,9 +3884,44 @@ class Relay:
         if not isinstance(body, dict) or 'printer_report' not in body:
             return None
         printer_object = body.get('printer')
-        serial = printer_object.get('serial') if isinstance(printer_object, dict) else None
-        return pr.read(bounded_report(body.get('printer_report')), serial,
+        printer_object = printer_object if isinstance(printer_object, dict) else {}
+        # The fault tables' key (model_families.table_key): the serial's first three
+        # characters, until 2M keys them by model.
+        key = mf.table_key(printer_object.get('model'), printer_object.get('serial'))
+        return pr.read(bounded_report(body.get('printer_report')), key,
                        self._unread.for_printer(group=printer[0], connector=printer[1]))
+
+    def values_asked(self, printer):
+        """The asks for a printer's three values to put in this connector's sync answer
+        (printer_values.asks_for), `[]` when none."""
+        return pv.asks_for(printer[0], printer[1])
+
+    def answer_printer_values(self, printer, body):
+        """A connector's answer to an ask for the three values (printer_values.answer): True
+        when an ask this relay holds took it."""
+        return pv.answer(printer[0], printer[1], body, self.log)
+
+    def sync_printers(self, printer):
+        """The sync answer's `printers` for a connector that lists `several_printers`
+        (contracts/connector-relay.md, To be built): its one printer as built, with no id
+        yet, its name and its family's facts (model_families.printer_family). Unit 2R lists
+        each printer of the connector."""
+        with self._lock:
+            group = self._groups.get(printer[0])
+            paired = copy.deepcopy(group.paired) if group is not None else None
+        if paired is None or paired.get('connector') != printer[1]:
+            return []
+        snapshot, _received = self.engine.printer_status(printer)
+        named = snapshot.get('printer') if isinstance(snapshot, dict) else None
+        named = named if isinstance(named, dict) else {}
+        model = paired.get('printer_model') or named.get('model')
+        return [{'printer': None, 'name': self._shown_name(paired, snapshot),
+                 'printer_family': mf.printer_family(model)}]
+
+    def start_answered(self, answer):
+        """The code a printer's answer to the start ends its delivery job with
+        (model_families.start_refusal), or None."""
+        return mf.start_refusal(answer)
 
     def connector_can(self, connector_id: str, ability: str) -> bool:
         """Did this connector list `ability` in the last request the relay heard from it? False

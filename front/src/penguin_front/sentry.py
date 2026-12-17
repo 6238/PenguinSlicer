@@ -603,6 +603,17 @@ def _report_unread(_sender, line):
              False)]
 
 
+def _model_not_yet_seen(_sender, line):
+    """A printer of a model not yet seen (docs/specs/2026-12-15-sentry-design-details.md,
+    "Model not yet seen"): one error for each model, never sent again for it (`once`), within
+    the connector's limit."""
+    model = _bounded(line.get("model"))
+    title = fit(f"Printer of a model not yet seen: {model} first reported by ",
+                str(line.get("printer_name")), " (relay)")
+    return [("error", _fields(line, model=model), ["relay", "model_not_yet_seen", model],
+             title, _source_of(line), True)]
+
+
 def _bounded(value):
     """A model's or a field's name kept only in its form, else `unreadable`."""
     if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9 ._-]{1,32}", value):
@@ -746,7 +757,16 @@ ROUTES = {
             "record_write_failed", "records_unread", "record_unreadable",
             "record_remove_failed", "tick_failed", "connector_request_failed",
             "send_choice_failed", "connector_in_two_groups")},
+        # several printers: a printer the connector holds whose id the relay has no record
+        # of, an error by the printer's id
+        "printer_unknown_to_relay": _error_row(
+            "Relay work", fingerprint=lambda line: ["relay", "printer_unknown_to_relay",
+                                                    str(line.get("printer"))]),
         "printer_report_unread": Row(_report_unread, "printer report unread"),
+        # other Bambu Lab models: the first report of a printer of a model not yet seen
+        "printer_model_not_yet_seen": Row(_model_not_yet_seen, "model not yet seen"),
+        # several printers: the paired-printer record turned into the two records at start
+        "printer_record_upgraded": CONTAINER,
         # The delivery job starts at its send; `delivery` is a page asking its progress.
         "send": Row(_send, "delivery start"), "delivery": NONE,
         "delivery_stage": _relay_delivery("progress"),
@@ -766,7 +786,13 @@ ROUTES = {
             "printer_connected", "printer_file_refused", "printer_file_removed",
             "printer_messages_refused", "mine", "subscribe", "telemetry_day_full",
             "telemetry_unknown", "previous_key_used", "pairing_ended", "pairing_undone",
-            "filament_source_not_used", "refused")},
+            "filament_source_not_used", "refused",
+            # several printers and other models: lines the log keeps, read by its reports;
+            # the Sentry design gives them no row of their own
+            "printer_values_asked", "printer_values_dropped",
+            "printer_listed_by_other_connector", "printer_model_disagrees",
+            "printer_model_unlisted", "paired_printer_record_removed",
+            "printer_messages_day")},
     },
     "wizard": {"failure_report": Row(_page_report, "page report"), "drawing_report": NONE},
     "onshape": {f"panel_{kind}": NONE for kind in panel_lines.KINDS},

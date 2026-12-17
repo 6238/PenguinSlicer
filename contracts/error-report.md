@@ -255,6 +255,43 @@ layout's worker, `wizard.preview_failed` for the layer preview's).
 `wizard.geometry`, `wizard.parts` and `wizard.settings` are not codes: they are names the
 running wizard exports for its tests.
 
+### To be built: the codes of stage 2 of the build before other Onshape groups
+
+Fixed by the specs of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#units)
+and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)); each row names the
+unit that builds it. Until then the tables above hold: `check_user_words.py` reads these rows
+only for the examples under [examples/to-be-built/](examples/to-be-built/README.md), where they
+stand over the rows above. The unit that builds a code moves its row into its component's
+table.
+
+| Code | Kind | Note | Built in |
+|---|---|---|---|
+| `delivery.connector_name_taken` | Can act on | "Another printer connector of this Onshape group is named <name>." / "Choose another name." | 2R |
+| `delivery.printer_name_taken` | Can act on | "Another printer of this Onshape group is named <name>." / "Choose another name." | 2R |
+| `delivery.name_invalid` | Can act on | By the rule broken, named in the `detail`: "A name has 1 to 40 characters." / "Type a shorter name."; "A name cannot be empty." / "Type a name."; "A name cannot hold that character." / "Type the name again without it." | 2R |
+| `delivery.serial_invalid` | Can act on | "A serial number has 8 to 32 letters and digits." / "Copy it again from the printer's screen." No field holds any part of the typed value | 2R |
+| `delivery.connector_unknown` | Can act on | "This printer connector is no longer in this Onshape group." / "Look at the list of printers again." | 2R |
+| `delivery.connector_offline` | Can act on | "The printer connector <name> is offline." / "Start it, then press Add printer again." `retryable` true | 2R, 2V |
+| `delivery.nozzles_invalid` | Can act on | "A printer has at least one nozzle, each of a size and flow PenguinSlicer slices for." / "Look at the list of nozzles again." | 2R |
+| `delivery.values_no_answer` | Can act on | "<connector name> did not answer." / "Try again in a moment." `retryable` true | 2V |
+| `delivery.printer_removed` | Can act on | A delivery job's final report, by the `detail` (`not_started`, `starting`, `printing`): "<remover> removed <name> before the print started." / "Choose another printer, then send again."; "<remover> removed <name> as the print was starting." / "Check the printer's screen to see whether it started."; "<remover> removed <name>, and PenguinSlicer no longer follows this print." / "Check the printer's screen to see how it ends." For a removed printer connector, <name> is "the printer connector <its name>" | 2R |
+| `delivery.stop_after_removal` | Can act on | "<remover> removed <name> before the stop reached it." / "Stop the print on the printer's screen." | 2R |
+| `delivery.printer_was_removed` | Can act on | "<remover> removed <name>." / "Choose another printer, then send." (a rename or an addition: "Look at the list of printers again."); `where.printer` names the printer | 2R |
+| `delivery.too_many_printers` | Can act on | "The printer connector <name> already serves 10 printers." / "Remove one before adding another." | 2R |
+| `delivery.too_many_connectors` | Can act on | "This Onshape group already has 20 printer connectors." / "Remove one before pairing another." | 2R |
+| `delivery.printer_not_named` | Can act on | "This Onshape group has several printers, and this page did not say which." / "Reload the page to choose a printer." | 2R |
+| `delivery.connector_needs_restart` | Can act on | A delivery job's final report: "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update." / "Send it again once it has restarted." | 2R |
+| `delivery.printer_unknown` | Can act on | Reworded: "This printer is no longer in this Onshape group." / "Choose another printer." | 2R |
+| `delivery.model_cannot_be_sent_to` | Can act on | By the `detail`: `model_not_known` "<name> has not told PenguinSlicer which Bambu Lab model it is."; `model_disagrees` "PenguinSlicer cannot tell which Bambu Lab model <name> is."; `two_nozzles` "PenguinSlicer cannot slice for or send to a printer with two nozzles yet."; `slicing_only` "PenguinSlicer cannot send to a <model> yet."; `not_in_catalog` "PenguinSlicer does not slice for a <model> yet."; each with "Choose another printer." | 2M |
+| `delivery.plate_for_another_model` | Can act on | "These parts were sliced for a <model sliced for>, and <name> is a <model>." / "Slice them again for <name>, then send." | 2M |
+| `delivery.storage_card_missing` | Can act on | "<name> has no storage card in it." / "Put a microSD card in the printer, then send again." | 2M |
+| `delivery.storage_card_problem` | Can act on | "<name> reports a problem with its storage card." / "Check the card in the printer, then send again." | 2M |
+| `delivery.start_refused_unverified` | Can act on | A delivery job's final report: "<name> refused to start the print. It answered that it could not verify where the command came from." / "Check that LAN Only Mode and Developer Mode are on, then send again." | 2M |
+| `delivery.signed_commands_possible` | Can act on | A printer's warning (`printer_warnings`), never a refusal: "<name> may not take commands from PenguinSlicer.", and on the page "If the print does not start, check that LAN Only Mode and Developer Mode are on." | 2M |
+
+The error report's `where` gains `printer` (the printer's id, on
+`delivery.printer_was_removed`). Every delivery code is one a user can act on, as above.
+
 ## Actions
 
 The names an error report's `action` may carry, and what a user interface does with each. An

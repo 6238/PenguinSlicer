@@ -73,6 +73,7 @@ export function lineOf(key, { printer, mine = null, refusal = null, now, offsetM
 function stateLine(key, change, printer, entered, you) {
   const result = change.results[key];
   const noun = O.VALUE_WORDS[key];
+  const names = O.namesOf(printer);
   const using = addressText(printer.address);
   const line = (...parts) => {
     const text = parts.filter(Boolean).join(' ');
@@ -80,11 +81,11 @@ function stateLine(key, change, printer, entered, you) {
   };
   const enteredText = addressText(entered);
   if (key === 'access_code') {
-    if (result === 'applied') return line(O.ACCEPTED);
-    if (result === 'rejected') return line(you ? O.REJECTED_THAT : O.THE_PRINTER_REJECTED_IT);
-    if (result === 'pending') return line(O.PENDING);
+    if (result === 'applied') return line(O.ACCEPTED(names));
+    if (result === 'rejected') return line(you ? O.REJECTED_THAT(names) : O.THE_PRINTER_REJECTED_IT);
+    if (result === 'pending') return line(O.PENDING(names));
   } else {
-    if (result === 'applied') return using ? line(O.CONNECTED_AT(using)) : null;
+    if (result === 'applied') return using ? line(O.CONNECTED_AT(using, names)) : null;
     if (result === 'address_silent') {
       return enteredText ? line(O.NOT_FOUND_AT(enteredText), using && O.STILL_USING(using), O.READ_IP_AGAIN)
         : line(using && O.PENGUINSLICER_STILL_USING(using), O.READ_IP_AGAIN);
@@ -97,12 +98,12 @@ function stateLine(key, change, printer, entered, you) {
   }
   if (result === 'not_this_printer') return line(O.DID_NOT_TRY);
   switch (change.state) {
-    case 'sending': return line(printer.state === 'offline' ? O.CONNECTOR_OFFLINE_KEEPS_TRYING(noun) : O.SENDING(noun));
-    case 'collected': return line(O.SENDING(noun));
-    case 'not_collected': return line(O.STAYED_OFFLINE(noun));
+    case 'sending': return line(printer.state === 'offline' ? O.CONNECTOR_OFFLINE_KEEPS_TRYING(noun, names) : O.SENDING(noun, names));
+    case 'collected': return line(O.SENDING(noun, names));
+    case 'not_collected': return line(O.STAYED_OFFLINE(noun, names));
     // the design's line names the access code; for an IP address the change was not tried either
-    case 'forgotten': return line(key === 'access_code' ? O.RESTARTED_FIRST : O.DID_NOT_TRY);
-    case 'too_old': return { text: O.TOO_OLD, link: RESTART_LINK };
+    case 'forgotten': return line(key === 'access_code' ? O.RESTARTED_FIRST(names) : O.DID_NOT_TRY);
+    case 'too_old': return { text: O.TOO_OLD(names), link: RESTART_LINK };
     default: return null;
   }
 }

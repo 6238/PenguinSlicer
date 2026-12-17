@@ -1,0 +1,7 @@
+{
+  "code": "delivery.printer_name_taken",
+  "message": "Another printer of this Onshape group is named Garage H2S.",
+  "remedy": "Choose another name.",
+  "retryable": false,
+  "detail": "the name Garage H2S is held by printer p0c6f2a8e4d19b735 of group 61a9c0d2e4b7f80012345678, state adding"
+}

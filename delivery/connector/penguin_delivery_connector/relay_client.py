@@ -317,15 +317,18 @@ class RelayClient:
                 'token': token if isinstance(token, str) and token else None}
 
     def ack(self, job_id, ok, error=None, *, code=None, detail=None, fields=None,
-            printer_file=None):
+            printer_file=None, start_answer=None):
         """Report a job's outcome, with the failure's code, evidence and the figures that
-        fill its sentence, and `printer_file`, the name the file was written under on the
-        printer, once it was uploaded. False means the relay no longer holds it: final."""
+        fill its sentence, `printer_file`, the name the file was written under on the
+        printer, once it was uploaded, and `start_answer`, the printer's answer to the start
+        when one was heard. False means the relay no longer holds it: final."""
         body = {'ok': bool(ok), 'error': error, 'code': code, 'detail': detail}
         if fields:
             body['fields'] = fields
         if printer_file:
             body['printer_file'] = printer_file
+        if start_answer is not None:
+            body['start_answer'] = start_answer
         response = self._request('POST', f'/printer/connector/jobs/{job_id}/ack', json=body)
         self._refused(response, 'ack')
         self._check(response, 'ack', handled=(404,))

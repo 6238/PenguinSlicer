@@ -1,0 +1,7 @@
+{
+  "code": "delivery.connector_offline",
+  "message": "The printer connector Shop is offline.",
+  "remedy": "Start it, then press Add printer again.",
+  "retryable": true,
+  "detail": "connector d3f8a61c09b27e450 last synced 540 s ago, more than online_s 120"
+}

@@ -1,0 +1,7 @@
+{
+  "code": "delivery.storage_card_missing",
+  "message": "Shop P1S has no storage card in it.",
+  "remedy": "Put a microSD card in the printer, then send again.",
+  "retryable": false,
+  "detail": "the P1 family needs a storage card; the printer's report reads the card state 0 from home_flag"
+}

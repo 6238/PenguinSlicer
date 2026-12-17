@@ -1,0 +1,7 @@
+{
+  "code": "delivery.printer_not_named",
+  "message": "This Onshape group has several printers, and this page did not say which.",
+  "remedy": "Reload the page to choose a printer.",
+  "retryable": false,
+  "detail": "a send without printer; group 61a9c0d2e4b7f80012345678 has 3 printers added"
+}

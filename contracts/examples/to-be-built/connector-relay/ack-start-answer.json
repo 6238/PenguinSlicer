@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "error": "The printer refused to start the print.",
+  "code": "delivery.start_refused_unverified",
+  "detail": "start answered result=failed reason=verify failed",
+  "printer_file": "L_Bracket-20261218-0930-j7d31a9e0.gcode.3mf",
+  "start_answer": {"command": "project_file", "result": "failed", "reason": "verify failed"}
+}

@@ -40,6 +40,11 @@ from penguin_delivery_connector.telemetry import connect_reason
 #: password", "not authorized") and 134 and 135 (MQTT 5): the access code refused.
 ACCESS_REFUSED = frozenset({4, 5, 134, 135})
 
+#: The least gap between two requests for a printer's whole report until a sync answer names
+#: its family's (docs/specs/2026-12-15-other-bambu-models-design-details.md, "The gate"): the
+#: safe figure for a printer that reports changes. A setting, `run --whole-report-seconds`.
+WHOLE_REPORT_SECONDS = 300
+
 # The only state names that leave this module.
 IDLE = 'idle'
 RUNNING = 'running'
@@ -515,8 +520,14 @@ class PrinterLink:
 
     def __init__(self, ip, serial, access_code, *, model=None, name=None,
                  printer_factory=None, clock=time.monotonic, log=None, ports=None,
-                 on_printer_message=None, wall_clock=time.time):
+                 on_printer_message=None, wall_clock=time.time,
+                 whole_report_seconds=None):
         self.ip = ip
+        #: The least gap between two requests for a whole report (`run
+        #: --whole-report-seconds`, hidden from --help), until a sync answer names the
+        #: printer's family; the gate behind `whole_report` keeps it (unit 2N).
+        self.whole_report_seconds = (WHOLE_REPORT_SECONDS if whole_report_seconds is None
+                                     else whole_report_seconds)
         self.serial = serial
         self.access_code = access_code
         self.model = model
@@ -821,6 +832,25 @@ class PrinterLink:
             self._require_printer().mqtt_client.pushall()
         except Exception:
             pass
+
+    def whole_report(self):
+        """Ask the printer for a whole report: the one method every such request of the
+        connector goes through (the run loop's waits), so that the gate on whole reports
+        (unit 2N, `WholeReportGate`) sits behind it. Today the request as before. Never
+        raises."""
+        self.request_report()
+
+    def before_start(self, job):
+        """Whether the delivery job may go on to its start, asked once before the start gate:
+        None when ready (the default, as before), else `{"code", "reason", "detail"}`, which
+        ends the job unstarted (unit 2N: a whole fresh report for a family that reports
+        changes, and the chosen source checked against it)."""
+        return None
+
+    def start_answer(self, job_id):
+        """The printer's answer to the start of this delivery job, `{"command", "result",
+        "reason"}`, for its acknowledgement; None while none was heard (unit 2N reads it)."""
+        return None
 
     def _require_printer(self):
         if self._printer is None:
