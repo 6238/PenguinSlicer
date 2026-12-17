@@ -1,7 +1,7 @@
 """The front server's seams of unit 1A of the plan before other Onshape groups
 (docs/plans/2026-12-17-before-other-groups-plan.md, "1A Contracts, seams and the words"):
 the formats of `records.FORMATS` with today's format 1 read and write unchanged; the three
-functions of `configuration_history`, which do nothing until 1H fills them; the two routes
+functions of `configuration_history`, with their signatures, filled by 1H; the two routes
 modules registered through `app.py`'s one tuple; and the Sentry row of
 `configuration_history_failed`."""
 
@@ -86,12 +86,13 @@ def test_the_history_functions_have_their_signatures():
         [("bucket", positional), ("log", positional)] + [(name, keyword) for name in PRINTERS]
 
 
-def test_the_history_functions_do_nothing_yet(tmp_path, clock):
+def test_the_history_functions_answer_as_their_seam_says(tmp_path, clock):
+    # Filled by unit 1H (test_configuration_history.py holds what each writes): both writers
+    # return None, and two configurations with nothing in them differ by no line.
     bucket, log = FolderBucket(tmp_path / "state", clock), Lines()
     assert configuration_history.record_save(bucket, log, **SAVE) is None
     assert configuration_history.record_printers(bucket, log, **PRINTERS) is None
     assert configuration_history.lines_between({"filaments": []}, {"filaments": []}) == []
-    assert not (tmp_path / "state").exists() or not any((tmp_path / "state").rglob("*"))
     assert log.lines == []
 
 
