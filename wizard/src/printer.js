@@ -177,7 +177,7 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S,
       return;
     }
     follow = 'list';
-    if (!prior || state.printers !== prior.printers || state.chosenPrinter !== prior.chosenPrinter || state.settingsTable !== prior.settingsTable) mirror(state);
+    if (!prior || state.printers !== prior.printers || targetPrinterOf(state) !== targetPrinterOf(prior) || state.settingsTable !== prior.settingsTable) mirror(state);
   });
 
   store.subscribe((state) => {
@@ -258,7 +258,7 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S,
 //
 // The printer's status (createPrinterStatus) made with the same store follows the list: against a
 // front server of now it asks nothing itself and shows, as `printerStatus`, the chosen printer of
-// the list (the store's `chosenPrinter` when listed, else the first supported printer by name, as
+// the list (the plate's target printer when listed, else the first supported printer by name, as
 // GET /api/printer would give it; `no_printer` when none), so that the print card, the last ending
 // and the Send step's lines of the built page read the printer the user chose. The two are paired
 // through the store (printersListOf), so main.js makes each as before.
@@ -461,8 +461,11 @@ export function createPrintersList({ api, clock, store, pollS = PRINTER_POLL_S, 
   return list;
 }
 
-// chosenOf(printers, state): the printer the printer's status shows from the list: the store's
-// `chosenPrinter` when the list holds it, else the first printer by name whose model is supported
+// The printer id of the plate's target (the store's `plate.target`, plate-target.js's), or null.
+export const targetPrinterOf = (state) => (state.plate && state.plate.target && typeof state.plate.target.printer === 'string' ? state.plate.target.printer : null);
+
+// chosenOf(printers, state): the printer the printer's status shows from the list: the plate's
+// target printer when the list holds it, else the first printer by name whose model is supported
 // (as GET /api/printer gives it: `model_standing` seen or believed, and a printer type the
 // catalog offers a nozzle for when the table of settings is read), or null.
 export function chosenOf(printers, state) {
@@ -470,6 +473,7 @@ export function chosenOf(printers, state) {
   const catalog = state.settingsTable && state.settingsTable.catalog && Array.isArray(state.settingsTable.catalog.printers)
     ? state.settingsTable.catalog.printers : null;
   const usable = (p) => (catalog ? supported(p, catalog) : ['seen', 'believed'].includes(p.model_standing));
-  const chosen = state.chosenPrinter ? list.find((p) => p.id === state.chosenPrinter && usable(p)) : null;
+  const id = targetPrinterOf(state);
+  const chosen = id ? list.find((p) => p.id === id && usable(p)) : null;
   return chosen ?? list.find(usable) ?? null;
 }

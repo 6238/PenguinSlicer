@@ -8,10 +8,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import * as S from '../src/sentences/send-sentences.js';
 import {
-  LINE_ORDER, changeOutcome, choiceEntries, entryKey, freeLineOf, guideOf, nozzleLineOf, nozzleLinesOf, noPrinterLines,
-  orderedLines, plateClearOf, rowOf, sameNozzle, signedWarningOf, targetGoneLine, typeOf,
+  LINE_ORDER, changeOutcome, choiceEntries, entryKey, fittedMatches, freeLineOf, guideOf, nozzleLineOf, nozzleLinesOf, noPrinterLines,
+  orderedLines, plateClearOf, rowOf, signedWarningOf, targetGoneLine, typeOf,
 } from '../src/send-choice.js';
 import { printersExample } from './fakes/front_server.js';
 
@@ -112,12 +111,12 @@ test('under the menu: the nozzle chosen, and the fitted one of a connected print
 });
 
 test('a fitted nozzle matches the one chosen by size and flow, and by size alone when the printer reports no flow', () => {
-  assert.equal(sameNozzle(HF6, HF6), true);
-  assert.equal(sameNozzle(ST4, HF6), false);
-  assert.equal(sameNozzle({ diameter_mm: 0.6, flow: 'standard' }, HF6), false);
-  assert.equal(sameNozzle({ diameter_mm: 0.6, flow: null }, HF6), true);
-  assert.equal(sameNozzle({ diameter_mm: 0.2, flow: 'high_flow' }, { diameter_mm: 0.2, flow: 'standard' }), true);
-  assert.equal(sameNozzle(null, HF6), false);
+  assert.equal(fittedMatches(HF6, HF6), true);
+  assert.equal(fittedMatches(ST4, HF6), false);
+  assert.equal(fittedMatches({ diameter_mm: 0.6, flow: 'standard' }, HF6), false);
+  assert.equal(fittedMatches({ diameter_mm: 0.6, flow: null }, HF6), true);
+  assert.equal(fittedMatches({ diameter_mm: 0.2, flow: 'high_flow' }, { diameter_mm: 0.2, flow: 'standard' }), true);
+  assert.equal(fittedMatches(null, HF6), false);
 });
 
 // ---- the four outcomes of a change
@@ -139,11 +138,11 @@ test('a printer type with no such nozzle: the line and Change settings, nothing 
   assert.equal(o8.line, 'A Bambu Lab X1 Carbon has no 0.8 mm standard nozzle. Choose a nozzle for Alex\'s X1C on the Settings step.');
 });
 
-test('another printer type the check refuses: each refusal in the Settings step\'s words, with Change settings', () => {
+test('another printer type the check refuses: the Settings step\'s sentence, with Change settings', () => {
   const x1 = printer('Alex\'s X1C', { model: 'Bambu Lab X1 Carbon', nozzle: { diameter_mm: 0.6, flow: 'standard' } });
-  const refusals = [{ profile: 'Structural', setting: 'Outer wall acceleration', value: '20000 mm/s²', model: 'Bambu Lab X1 Carbon', limit: '12000 mm/s²' }];
-  const o = changeOutcome({ entry: { printer: x1 }, nozzle: { diameter_mm: 0.6, flow: 'standard' }, catalog: CATALOG, slicedKey: SLICED, refusals });
-  assert.deepEqual(o, { kind: 'settings', outcome: 'change_settings', line: null, lines: ['Structural sets Outer wall acceleration to 20000 mm/s². A Bambu Lab X1 Carbon takes at most 12000 mm/s². Choose another nozzle or profile.'] });
+  const line = 'Structural sets Outer wall acceleration to 20000 mm/s². A Bambu Lab X1 Carbon takes at most 12000 mm/s². Choose another nozzle or profile.';
+  const o = changeOutcome({ entry: { printer: x1 }, nozzle: { diameter_mm: 0.6, flow: 'standard' }, catalog: CATALOG, slicedKey: SLICED, checkLine: line });
+  assert.deepEqual(o, { kind: 'settings', outcome: 'change_settings', line: null, lines: [line] });
 });
 
 test('another printer type with instances that do not fit as laid out: Lay out for', () => {
@@ -251,14 +250,11 @@ test('no supported printer: the two lines when the Onshape group has none, and w
 });
 
 test('a target that went: who removed it and what is chosen in its place, or that it is no longer listed', () => {
-  const removed = [{ printer: 'p1', name: 'Garage H2S', by: { name: 'Sam Rivera', you: false } }];
-  assert.equal(targetGoneLine({ target: { printer: 'p1', name: 'Garage H2S' }, removed, next: 'Shop H2S' }), 'Sam Rivera removed Garage H2S. Shop H2S is chosen in its place.');
-  assert.equal(targetGoneLine({ target: { printer: 'p2', name: 'Old X1C' }, removed, next: 'Shop H2S' }), 'Old X1C is no longer among this Onshape group\'s printers. Shop H2S is chosen in its place.');
+  assert.equal(targetGoneLine({ name: 'Garage H2S', by: 'Sam Rivera' }, 'Shop H2S'), 'Sam Rivera removed Garage H2S. Shop H2S is chosen in its place.');
+  assert.equal(targetGoneLine({ name: 'Old X1C', by: null }, 'Shop H2S'), 'Old X1C is no longer among this Onshape group\'s printers. Shop H2S is chosen in its place.');
 });
 
-test('the nozzle words: size and flow, a 0.2 mm nozzle standard, a fitted one with no flow its size alone', () => {
-  assert.equal(S.NOZZLE_WORDS(HF6), '0.6 mm High Flow');
-  assert.equal(S.NOZZLE_WORDS(ST4), '0.4 mm standard');
-  assert.equal(S.NOZZLE_WORDS({ diameter_mm: 0.2, flow: 'high_flow' }), '0.2 mm standard');
-  assert.equal(S.NOZZLE_WORDS({ diameter_mm: 0.4, flow: null }), '0.4 mm');
+test('a fitted nozzle whose flow is not reported reads as its size alone', () => {
+  const p = printer('Shop P1S', { nozzle: { diameter_mm: 0.4, flow: null } });
+  assert.deepEqual(nozzleLinesOf({ printer: p }, HF6)[1], { text: 'On Shop P1S now: 0.4 mm', amber: true });
 });

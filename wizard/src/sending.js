@@ -16,6 +16,18 @@ import { sentenceOf } from './pairing.js';
 import { PAIRING_GUIDE, filamentSourcesOf, forPlateOf, placeKey } from './printer-model.js';
 import * as T from './printer-sentences.js';
 import { DOWNLOAD } from './result-sentences.js';
+import { isConnected, sliceKey } from './printer-choice.js';
+import { printersListOf } from './printer.js';
+import { catalogRowOf, contextOf, filamentFits, modelOf } from './plate-target.js';
+import {
+  changeOutcome, choiceEntries, entryKey, entryName, freeLineOf, noPrinterLines, nozzleLineOf, nozzleLinesOf, plateClearOf, rowOf,
+  signedWarningOf, targetGoneLine, typeOf,
+} from './send-choice.js';
+import { supportedOf } from './several-printers.js';
+import { checkBody, checkLine } from './settings-choice.js';
+import { CHECK_PATH } from './settings-watch.js';
+import * as S from './sentences/send-sentences.js';
+import { CANNOT_BE_PRINTED_ON, FOR_DOWNLOAD_HEADING } from './sentences/settings-sentences.js';
 
 const SEND = '/api/printer/deliveries';
 const MINE = '/api/printer/mine';
@@ -153,7 +165,33 @@ export function sendView(status, { now, filament, elsewhere = () => false, slice
 //   and each change of the source picked: the same pick again is not told, nor a return to the
 //   preselection, after which the next pick of another source is told again, the same one too.
 //   Whatever it does or throws, the step goes on.
-export function createSending({ api, clock, store, slicing, printerStatus, offsetMin, printing = null, newsWindowMs = NEWS_WINDOW_MS, sourceChosen = () => {} }) {
+//
+// Several printers (several printers' details, "The printer choice at the Send step"): while the
+// printers list is read from a front server of now (the store's `printers`, `before` false), the
+// model's `printerChoice` holds the printer choice: its rows (`rows`, the supported printers by name, then
+// under For download each printer type), the chosen row (`chosen`, the plate's target), the nozzle's
+// lines under the menu (`nozzleLines`), and the step's lines that are several printers' own
+// (`lines`: nozzle, change, free, warning, grey; panel/send-step.js puts them in the order of
+// send-choice.js's LINE_ORDER among the built ones), `download` (a printer type, or no supported
+// printer: Download only), `noPrinter` (the lines of no supported printer), `holdsCard` (a change
+// waits for its work, so the card of the last sliced file stays). The target is the store's
+// `plate.target` (plate-target.js keeps it with the stored plate); choose(key) writes {target,
+// nozzle, targetGone: null} there. The printer's status (printer.js) follows the target, so the
+// built lines describe the chosen printer. A send names it (`printer`); an accepted one is kept as
+// the user's last printer of the Onshape group (`storage.setLastPrinter`, when `storage` is given);
+// a refusal delivery.printer_was_removed drops it from the list at once.
+//   `changes()`       the plate's changes as a map, for the slice service's check of a change of
+//                     printer type and nozzle (POST /api/profiles/check, settings-choice.js's body
+//                     and line); none: {}
+//   `fitCheck(type)`  resolves to {outside, total}, the instances that do not fit the plate of
+//                     another printer type as they are laid out; none: every instance is taken to
+//                     fit, and the slice service's own placement check speaks
+//   `printerChosen(line)` the page line printer_chosen's fields; whatever it does, the step goes on
+//   `goTo(step)`      opens a step (Change settings, Slice for, Lay out for); none: the store's step
+export function createSending({
+  api, clock, store, slicing, printerStatus, offsetMin, printing = null, newsWindowMs = NEWS_WINDOW_MS, sourceChosen = () => {},
+  storage = null, changes = () => ({}), fitCheck = null, printerChosen = () => {}, goTo = (step) => store.set({ step }),
+}) {
   const listeners = new Set();
   let action = 'send';
   let busy = false;
@@ -183,6 +221,222 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
     });
   };
 
+  // ---- several printers: the printer choice
+  const listMode = () => { const p = store.get().printers; return Boolean(p && !p.before); };
+  const slices = new Map();        // the key of a printer type and nozzle → its slice, this page's
+  let lastDone = null;             // {slice, key}: the last sliced file shown and what it was sliced for
+  let previous = null;             // {target, nozzle}: the target before a change that asks for work
+  let outcome = null;              // {key, nozzleKey, slicedKey, value}: a change's outcome, once worked out
+  let working = null;              // the key whose outcome is being worked out
+  let chosenTold = null;           // the change whose page line was told
+
+  const nozzleKeyOf = (n) => (n ? `${n.diameter_mm}|${n.flow}` : '');
+  // A sliced file shown: what it was sliced for (the plate's `sliceFor` then), so that a change of
+  // printer is weighed against it; whether that was news.
+  function noteDone() {
+    const slice = doneSlice();
+    const sliceFor = store.get().plate.sliceFor;
+    if (!slice || !sliceFor || !sliceFor.printer || (lastDone && lastDone.slice === slice)) return false;
+    // a new sliced file after an earlier one: what the change asked for is done
+    if (lastDone) { previous = null; outcome = null; }
+    lastDone = { slice, key: sliceKey(sliceFor) };
+    slices.set(lastDone.key, slice);
+    return true;
+  }
+  const plateFilament = (state) => {
+    const filaments = state.configuration && Array.isArray(state.configuration.filaments) ? state.configuration.filaments : [];
+    return (state.plate.filamentId ? filaments.find((f) => f.id === state.plate.filamentId) : null) ?? filaments.find((f) => f.name === state.plate.filament) ?? null;
+  };
+  // Whether the plate's catalog filament fits a printer type and nozzle, from the catalog entries
+  // (null while the page cannot tell).
+  const fitsOf = (state, catalog) => (type) => {
+    const filament = plateFilament(state);
+    if (!filament || !state.catalogEntries) return null;
+    if (filamentFits(state.catalogEntries, filament.catalog_filament, type)) return { fits: true };
+    const row = catalogRowOf(catalog, type);
+    return { fits: false, sentence: CANNOT_BE_PRINTED_ON(filament.catalog_filament, row ? row.model : type.printer) };
+  };
+  const entryOf = (entries, target, catalog, printers) => {
+    if (!target) return null;
+    if (target.printer) return entries.find((e) => e.printer && e.printer.id === target.printer) ?? null;
+    const model = modelOf(target, { printers, catalogPrinters: catalog });
+    return entries.find((e) => e.type && e.model === model) ?? null;
+  };
+
+  // A change's outcome, worked out once for each target, nozzle and sliced file: at once when it
+  // needs no answer, else after the slice service's check and the fit.
+  async function workOut(state, entry, key, slicedKey) {
+    const c = contextOf(state);
+    const { nozzle } = state.plate;
+    const base = changeOutcome({ entry, nozzle, catalog: c.catalogPrinters, slicedKey });
+    if (base.kind !== 'slice') return base;
+    const type = typeOf(entry, nozzle, c.catalogPrinters);
+    let line = null;
+    const there = { ...state, plate: { ...state.plate, sliceFor: type } };
+    const body = checkBody(there, changes());
+    if (body && api) {
+      const answer = await api.post(CHECK_PATH, { json: body });
+      if (answer.ok) line = checkLine(there, answer.body);
+    }
+    let fit = null;
+    if (!line && fitCheck) {
+      try { fit = await fitCheck(type); } catch { fit = null; }
+    }
+    return changeOutcome({ entry, nozzle, catalog: c.catalogPrinters, slicedKey, checkLine: line, fit });
+  }
+
+  function tellChosenLine(state, value, key) {
+    const id = `${key} ${nozzleKeyOf(state.plate.nozzle)} ${value.outcome}`;
+    if (chosenTold === id) return;
+    chosenTold = id;
+    const from = previous && previous.target ? (previous.target.printer ?? 'download') : null;
+    const target = state.plate.target;
+    const p = target && target.printer && state.printers ? state.printers.printers.find((x) => x.id === target.printer) : null;
+    try {
+      const result = printerChosen({
+        where: 'send', from, to: target && target.printer ? target.printer : 'download', nozzle: state.plate.nozzle,
+        fitted: p ? p.nozzle ?? null : null, outcome: value.outcome, slice: lastDone ? lastDone.slice : null,
+      });
+      if (result && typeof result.catch === 'function') result.catch(() => {});
+    } catch { /* a line that cannot be sent never disturbs the step */ }
+  }
+
+  // choiceView(v): the printer choice for the model, or null (see createSending's comment).
+  function choiceView(v) {
+    if (!listMode()) return null;
+    const state = store.get();
+    const c = contextOf(state);
+    const catalog = c.catalogPrinters;
+    const { target, nozzle, targetGone } = state.plate;
+    const entries = choiceEntries({ printers: c.printers, downloadPrinters: c.downloadPrinters, catalog });
+    const supportedPrinters = supportedOf(c.printers, catalog);
+    const filamentFitsHere = fitsOf(state, catalog);
+    const filament = plateFilament(state);
+    const rows = [];
+    for (const e of entries) {
+      if (e.type && !rows.some((r) => r.heading) && entries.some((x) => x.printer)) rows.push({ heading: FOR_DOWNLOAD_HEADING });
+      rows.push(rowOf(e, { nozzle, catalog, compare: true, filament: filament ? filament.name : null, filamentFits: filamentFitsHere }));
+    }
+    const entry = entryOf(entries, target, catalog, c.printers);
+    noteDone();
+    const done = doneSlice();
+    const slicedKey = lastDone ? lastDone.key : null;
+    const lines = {};
+    const noPrinter = supportedPrinters.length ? null : noPrinterLines(c.printers);
+    // no supported printer: the built heading with the two lines, and no link
+    if (noPrinter && v && v.kind === 'unpaired') v.message = { kind: 'warn', what: T.NO_PRINTER_WHAT, todo: noPrinter[0], more: [noPrinter[1]], link: null, download: false };
+    const base = {
+      rows, chosen: entry ? entryKey(entry) : null, single: entries.length < 2, label: entry ? entryName(entry) : null,
+      nozzleLines: entry && nozzle ? nozzleLinesOf(entry, nozzle) : [], lines, noPrinter,
+      download: Boolean(noPrinter || (entry && entry.type)), holdsCard: false, sendOff: false, printer: entry && entry.printer ? entry.printer.id : null,
+    };
+    if (!entry || !nozzle || !slicedKey) return base;
+    const type = typeOf(entry, nozzle, catalog);
+    const key = entryKey(entry);
+    const same = !type.reason && sliceKey(type) === slicedKey;
+    const prevEntry = previous ? entryOf(entries, previous.target, catalog, c.printers) : null;
+    const backAction = prevEntry && entryKey(prevEntry) !== key ? { label: S.GO_BACK_TO(entryName(prevEntry)), run: () => goBack() } : null;
+    // a change that asks for work
+    let value = same ? changeOutcome({ entry, nozzle, catalog, slicedKey }) : null;
+    if (!same) {
+      const nk = nozzleKeyOf(nozzle);
+      if (outcome && outcome.key === key && outcome.nozzleKey === nk && outcome.slicedKey === slicedKey) value = outcome.value;
+      else if (working !== `${key} ${nk} ${slicedKey}`) {
+        const asked = `${key} ${nk} ${slicedKey}`;
+        working = asked;
+        workOut(state, entry, key, slicedKey).then((worked) => {
+          if (working !== asked) return;
+          working = null;
+          outcome = { key, nozzleKey: nk, slicedKey, value: worked };
+          tellChosenLine(store.get(), worked, key);
+          tell();
+        });
+      }
+    } else if (previous) {
+      // a change that needs no work: told, and nothing to go back to
+      tellChosenLine(state, value, key);
+      previous = null;
+    }
+    const gone = targetGone && targetGone.name ? targetGoneLine(targetGone, entryName(entry)) : null;
+    if (!same) {
+      base.holdsCard = true;
+      base.sendOff = true;
+      const name = entryName(entry);
+      const actions = [];
+      if (value) {
+        if (value.kind === 'no_nozzle' || value.kind === 'settings') actions.push({ label: S.CHANGE_SETTINGS, run: () => goTo('settings') });
+        if (value.kind === 'layout') actions.push({ label: S.LAY_OUT_FOR(name), primary: true, run: () => goTo('layout') });
+        if (value.kind === 'slice') actions.push({ label: S.SLICE_FOR(name), primary: true, run: () => goTo('preview') });
+      }
+      if (backAction) actions.push(backAction);
+      const texts = value ? (value.lines ?? [value.line]) : [];
+      if (gone || texts.length || actions.length) {
+        lines.change = { kind: value && value.kind === 'slice' ? 'info' : 'warn', what: gone ?? texts[0] ?? null, todo: (gone ? texts : texts.slice(1)).join(' ') || null, actions };
+      }
+      return base;
+    }
+    if (gone) lines.change = { kind: 'info', what: gone, todo: null, actions: [] };
+    if (entry.type) return base;
+    // the chosen printer, sliced for: its nozzle's line, the free-printer line, the warning
+    const p = entry.printer;
+    if (done) {
+      const n = nozzleLineOf(p, nozzle, catalog);
+      if (n && n.kind === 'flow_unknown') lines.grey = { text: n.grey };
+      else if (n) {
+        base.sendOff = true;
+        lines.nozzle = {
+          kind: 'warn', what: n.what, todo: n.todo,
+          actions: n.instead ? [{ label: n.instead.label, run: () => sliceInstead(n.instead.nozzle) }] : [],
+        };
+      }
+      const free = freeLineOf(p, supportedPrinters, { nozzle, catalog, slicedKey, filamentFits: filamentFitsHere });
+      if (free) lines.free = { kind: 'info', what: free.what, todo: null, actions: [{ label: free.label, run: () => choosePrinter(`p:${free.printer}`) }] };
+    }
+    const warning = signedWarningOf(p);
+    if (warning) lines.warning = { kind: 'warn', what: warning.what, todo: warning.todo, link: warning.link, actions: [] };
+    if (v && v.kind === 'busy') v.line = S.PRINTING_LINE(p.name);
+    if (v && v.clearLine && isConnected(p)) {
+      const connectors = state.printers && Array.isArray(state.printers.connectors) ? state.printers.connectors.length : 0;
+      v.clearLine = { ...v.clearLine, strong: plateClearOf(p, connectors) };
+    }
+    return base;
+  }
+
+  // choosePrinter(key): another row of the printer choice becomes the plate's target, the nozzle
+  // chosen staying; the target before is kept for Go back until the change needs no more work.
+  function choosePrinter(key) {
+    const state = store.get();
+    if (!listMode()) return;
+    const c = contextOf(state);
+    const entries = choiceEntries({ printers: c.printers, downloadPrinters: c.downloadPrinters, catalog: c.catalogPrinters });
+    const entry = entries.find((e) => entryKey(e) === key);
+    const now = entryOf(entries, state.plate.target, c.catalogPrinters, c.printers);
+    if (!entry || (now && entryKey(now) === key)) return;
+    const back = previous ? entryOf(entries, previous.target, c.catalogPrinters, c.printers) : null;
+    if (back && entryKey(back) === key) { goBack(); return; }
+    if (!previous && state.plate.target) previous = { target: state.plate.target, nozzle: state.plate.nozzle };
+    const target = entry.printer
+      ? { printer: entry.printer.id, name: entry.printer.name, model: entry.printer.model ?? null }
+      : { printer_type: { ...entry.type } };
+    store.set({ plate: { target, nozzle: state.plate.nozzle ?? entry.nozzle ?? null, targetGone: null } });
+    // the change's outcome is worked out at once, whoever draws it
+    choiceView(null);
+    tell();
+  }
+  function goBack() {
+    if (!previous) return;
+    const back = previous;
+    previous = null;
+    store.set({ plate: { target: back.target, nozzle: back.nozzle, targetGone: null } });
+    tell();
+  }
+  function sliceInstead(nozzle) {
+    const state = store.get();
+    tellChosenLine(state, { outcome: 'slice_instead' }, `instead ${nozzleKeyOf(nozzle)}`);
+    store.set({ plate: { nozzle, targetGone: null } });
+    goTo('preview');
+  }
+
   // The filament source chosen under "Print from" (PR-14): the user's pick while its source is
   // listed and choosable, else the relay's preselection while that one is; null when neither, and
   // Send then waits for a choice. The source itself, or null.
@@ -207,24 +461,31 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
   }
 
   function model() {
-    const v = view();
+    const built = view();
+    // the printer choice changes two built lines (the Printing line, the plate-clear line naming
+    // the printer connector), on a copy
+    const v = built === NONE ? built : { ...built };
+    const choice = choiceView(v === NONE ? null : v);
     const slice = doneSlice();
     const source = choiceOf(v, slice);
     const waitsForChoice = Boolean(v.sources) && !source;
-    const effective = v.kind === 'none' || v.kind === 'unpaired' ? 'download' : action;
+    const downloadOnly = Boolean(choice && choice.download);
+    const effective = v.kind === 'none' || v.kind === 'unpaired' || downloadOnly ? 'download' : action;
+    const caret = v.caret && !downloadOnly;
     const live = printing ? printing.live() : null;
     let button;
-    if (effective === 'download') button = { label: DOWNLOAD, disabled: !slice, caret: v.caret };
-    else if (live) button = { label: live.label, disabled: true, caret: v.caret };
-    else if (sent && v.kind !== 'mine') button = { label: T.MINE_BUTTON.sending, disabled: true, caret: v.caret };
-    else button = { label: v.label, disabled: !slice || v.sendOff || waitsForChoice || busy || rateTimer !== null, caret: v.caret };
+    if (effective === 'download') button = { label: DOWNLOAD, disabled: !slice, caret };
+    else if (live) button = { label: live.label, disabled: true, caret };
+    else if (sent && v.kind !== 'mine') button = { label: T.MINE_BUTTON.sending, disabled: true, caret };
+    else button = { label: v.label, disabled: !slice || v.sendOff || waitsForChoice || busy || rateTimer !== null || Boolean(choice && choice.sendOff), caret };
     return {
+      printerChoice: choice,
       view: v,
       choice: source ? source.key : null,
       warning: source ? source.warning : null,
       action: effective,
       button,
-      menu: v.caret ? [{ action: 'send', label: T.SEND_TO(v.name) }, { action: 'download', label: DOWNLOAD }] : [],
+      menu: caret ? [{ action: 'send', label: T.SEND_TO(v.name) }, { action: 'download', label: DOWNLOAD }] : [],
       busy,
       sent,
       following: Boolean(live),
@@ -254,6 +515,11 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
     const source = choiceOf(v, slice);
     if (v.sources && !source) return { ok: false };
     const json = source ? { slice, print_from: source.place } : { slice };
+    // read from the printers list, the send names the chosen printer
+    const named = listMode() ? model().printerChoice : null;
+    if (named && named.sendOff) return { ok: false };
+    const printerId = named && named.printer ? named.printer : null;
+    if (printerId) json.printer = printerId;
     busy = true;
     refusal = null;
     error = null;
@@ -273,12 +539,18 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
     }
     if (answer.ok) {
       const delivery = answer.body && answer.body.delivery;
+      // the user's last printer of the Onshape group, for the next plate's target
+      if (printerId && storage && store.get().group) storage.setLastPrinter(store.get().group, printerId).catch(() => {});
       accepted(slice, delivery);
       tell();
       return { ok: true, delivery };
     }
     const { report } = answer;
     if (answer.stopped || !report) { tell(); return { ok: false }; }
+    // a printer a user removed leaves every menu at once
+    if (report.code === 'delivery.printer_was_removed' && printersListOf(store)) {
+      printersListOf(store).dropped(report.where && typeof report.where.printer === 'string' ? report.where.printer : printerId);
+    }
     // the limit is the user's, so its wait is taken even when the plate changed meanwhile
     if (doneSlice() === slice || report.code === 'delivery.rate_limited') {
       if (AGAIN_FROM_PREVIEW.has(report.code)) slicing.expire(report, slice);
@@ -302,7 +574,7 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
   // The plate is no longer this sliced plate: what was said of it goes.
   slicing.subscribe(() => {
     const slice = doneSlice();
-    let changed = false;
+    let changed = noteDone();
     if (picked && picked.slice !== slice) { picked = null; changed = true; }
     for (const held of ['refusal', 'error', 'sent']) {
       const value = { refusal, error, sent }[held];
@@ -318,6 +590,8 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
 
   // the button follows the followed delivery job's stage
   if (printing) printing.subscribe(() => tell());
+  // a sliced file already shown when the step is made
+  noteDone();
 
   store.subscribe((state, before) => {
     if (state.group !== group) {
@@ -327,9 +601,16 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
       sent = null;
       picked = null;
       told = null;
+      previous = null;
+      outcome = null;
+      lastDone = null;
+      slices.clear();
       tell();
       return;
     }
+    if (before && state.printerStatus === before.printerStatus
+      && (state.printers !== before.printers || state.plate.target !== before.plate.target || state.plate.nozzle !== before.plate.nozzle
+        || state.catalogEntries !== before.catalogEntries)) { tell(); return; }
     if (!before || state.printerStatus === before.printerStatus) return;
     // a chosen source the printer no longer reports as choosable is forgotten: the preselection
     // stands in its place, also should the source come back. An answer without the sources (a
@@ -346,6 +627,9 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
 
   return {
     model,
+    // choosePrinter(key): a row of the printer choice picked (`p:<printer id>` or a printer type's
+    // `d:<printer>|<nozzle_flow>`)
+    choosePrinter,
     choose(next) {
       if ((next === 'send' || next === 'download') && next !== action) { action = next; tell(); }
     },

@@ -18,7 +18,8 @@ export const FOR_DOWNLOAD_NO_PRINTER = 'For a download. This Onshape group has n
 export const FOR_DOWNLOAD_NONE_SUPPORTED = "For a download. PenguinSlicer cannot send to this Onshape group's printers yet.";
 
 // A nozzle in words: "0.6 mm High Flow", "0.4 mm standard" (a 0.2 mm nozzle is always standard).
-export const FLOW_WORDS = Object.freeze({ standard: 'standard', high_flow: 'High Flow' });
+// (one binding with the configuration area's, so that the text table holds it once)
+export { FLOW_WORDS } from './config-sentences.js';
 
 // A printer's row in the Printer menu.
 export const PRINTER_HAS_NOZZLE = (nozzle) => `Has a ${nozzle} nozzle.`;

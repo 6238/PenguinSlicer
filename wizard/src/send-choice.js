@@ -7,7 +7,7 @@
 //
 //   choiceEntries, entryKey, rowOf  the printer choice's entries and the words of each row
 //   nozzleLinesOf                   "Nozzle chosen: …" and the fitted nozzle under the menu
-//   sameNozzle, typeOf              a fitted nozzle against the one chosen; an entry's printer type
+//   fittedMatches, typeOf           a fitted nozzle against the one chosen; an entry's printer type
 //   changeOutcome                   what a change to another entry does (the four outcomes)
 //   nozzleLineOf                    the nozzle's line in its three cases
 //   freeLineOf                      the free-printer line
@@ -19,7 +19,9 @@
 import { choiceStateOf, isConnected, sliceKey, supported } from './printer-choice.js';
 import { forPlateOf, stateOf } from './printer-model.js';
 import { DIAMETER_TOLERANCE_MM, nozzlesOf, printerTypeAndNozzle } from './printer-type.js';
+import { nozzleWords, sizeWords } from './plate-target.js';
 import * as S from './sentences/send-sentences.js';
+import * as W from './sentences/settings-sentences.js';
 
 const foldedName = (name) => String(name ?? '').normalize('NFKC').toLowerCase();
 const byName = (a, b) => {
@@ -61,30 +63,33 @@ export function typeOf(entry, nozzle, catalog) {
 
 // Whether a fitted nozzle is the one chosen: the same size and flow (a 0.2 mm nozzle is
 // standard), or the same size alone when the printer does not report its flow.
-export function sameNozzle(fitted, chosen) {
+export function fittedMatches(fitted, chosen) {
   if (!fitted || !chosen || !near(fitted.diameter_mm, chosen.diameter_mm)) return false;
   if (fitted.flow == null) return true;
   return flowOf(fitted) === flowOf(chosen);
 }
 
-const who = (c) => (c && c.sender ? (c.sender.you ? S.ROW_YOU : c.sender.name) : null);
+// A fitted nozzle in words: its size alone when the printer does not report its flow.
+const fittedWords = (n) => (n.flow == null && !near(n.diameter_mm, 0.2) ? `${sizeWords(n.diameter_mm)} mm` : nozzleWords(n));
 const floorOrNull = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.floor(v) : null);
 
-// The state's words and colour of a supported printer's row (several printers' details' states).
+// The state's words and colour of a supported printer's row (several printers' details' states),
+// in the Settings step's words.
 function stateWords(p) {
   switch (choiceStateOf(p)) {
-    case 'free': return [S.ROW_STATE.free, 'green'];
-    case 'nozzle_not_known': return [S.ROW_STATE.nozzleNotKnown, 'muted'];
-    case 'not_connected': return [S.ROW_STATE.notConnected, 'muted'];
-    case 'waiting': return [S.ROW_STATE.notHeardFrom, 'muted'];
-    case 'not_understood': return [S.ROW_STATE.notUnderstood, 'muted'];
+    case 'free': return [W.PRINTER_ROW_FREE, 'green'];
+    case 'nozzle_not_known': return [W.PRINTER_ROW_NOZZLE_NOT_KNOWN, 'muted'];
+    case 'not_connected': return [W.PRINTER_ROW_NOT_CONNECTED, 'muted'];
+    case 'waiting': return [W.PRINTER_ROW_NOT_HEARD, 'muted'];
+    case 'not_understood': return [W.PRINTER_ROW_NOT_UNDERSTOOD, 'muted'];
     case 'printing': {
       const state = stateOf(p);
-      const c = p.current;
-      if (state === 'waiting_for_person') return [S.ROW_STATE.waitingForPerson, 'amber'];
-      if (state === 'sending') return [S.ROW_SENDING(floorOrNull(c && c.sent_percent), who(c)), 'blue'];
-      if (state === 'preparing') return [S.ROW_STATE.preparing, 'blue'];
-      return [S.ROW_PRINTING(floorOrNull(c && c.percent), who(c)), 'blue'];
+      const c = p.current ?? {};
+      if (state === 'waiting_for_person') return [W.PRINTER_ROW_WAITING_FOR_PERSON, 'amber'];
+      if (state === 'preparing') return [W.PRINTER_ROW_PREPARING, 'blue'];
+      const words = state === 'sending' ? W.PRINTER_ROW_SENDING(floorOrNull(c.sent_percent)) : W.PRINTER_ROW_PRINTING(floorOrNull(c.percent));
+      const sender = c.from_penguinslicer && c.sender ? (c.sender.you ? W.PRINTER_ROW_YOU : c.sender.name) : null;
+      return [sender ? W.PRINTER_ROW_PRINTING_BY(words, sender) : words, 'blue'];
     }
     default: return [null, null];
   }
@@ -102,12 +107,12 @@ export function rowOf(entry, { nozzle = null, catalog = [], compare = false, fil
   const p = entry.printer;
   const type = typeOf(entry, nozzle, catalog);
   const fit = filamentFits && type.printer ? filamentFits(type) : null;
-  if (fit && fit.fits === false) return { ...base, state: S.NOT_FOR(filament ?? ''), stateClass: 'muted', line: fit.sentence ?? null, disabled: true, title: fit.sentence ?? null };
+  if (fit && fit.fits === false) return { ...base, state: W.PRINTER_ROW_NOT_FOR(filament ?? ''), stateClass: 'muted', line: fit.sentence ?? null, disabled: true, title: fit.sentence ?? null };
   const [state, stateClass] = stateWords(p);
   let line = null;
   if (isConnected(p) && p.nozzle) {
-    const fitted = S.NOZZLE_WORDS(p.nozzle);
-    line = compare && nozzle && !sameNozzle(p.nozzle, nozzle) ? S.ROW_HAS_NOT_CHOSEN(fitted, S.NOZZLE_WORDS(nozzle)) : S.ROW_HAS(fitted);
+    const fitted = fittedWords(p.nozzle);
+    line = compare && nozzle && !fittedMatches(p.nozzle, nozzle) ? S.ROW_HAS_NOT_CHOSEN(fitted, nozzleWords(nozzle)) : W.PRINTER_HAS_NOZZLE(fitted);
   }
   return { ...base, state, stateClass, line };
 }
@@ -116,13 +121,13 @@ export function rowOf(entry, { nozzle = null, catalog = [], compare = false, fil
 // connected printer its fitted nozzle now (amber when it differs) or "not reported yet"; for one
 // not connected the nozzle it last reported, never "now".
 export function nozzleLinesOf(entry, nozzle) {
-  const lines = [{ text: S.NOZZLE_CHOSEN(S.NOZZLE_WORDS(nozzle)), amber: false }];
+  const lines = [{ text: S.NOZZLE_CHOSEN(nozzleWords(nozzle)), amber: false }];
   const p = entry.printer;
   if (!p) return lines;
   if (isConnected(p)) {
-    if (p.nozzle) lines.push({ text: S.ON_NOW(p.name, S.NOZZLE_WORDS(p.nozzle)), amber: !sameNozzle(p.nozzle, nozzle) });
+    if (p.nozzle) lines.push({ text: S.ON_NOW(p.name, fittedWords(p.nozzle)), amber: !fittedMatches(p.nozzle, nozzle) });
     else lines.push({ text: S.ON_NOW_NOT_REPORTED(p.name), amber: false });
-  } else if (p.nozzle) lines.push({ text: S.LAST_REPORTED_BY(p.name, S.NOZZLE_WORDS(p.nozzle)), amber: false });
+  } else if (p.nozzle) lines.push({ text: S.LAST_REPORTED_BY(p.name, fittedWords(p.nozzle)), amber: false });
   return lines;
 }
 
@@ -134,27 +139,25 @@ function sizeOf(row) {
   return xs.length ? [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)] : [0, 0];
 }
 
-// changeOutcome({entry, nozzle, catalog, slicedKey, refusals, fit}): what choosing `entry` does,
+// changeOutcome({entry, nozzle, catalog, slicedKey, checkLine, fit}): what choosing `entry` does,
 // the nozzle chosen staying, {kind, outcome, line, lines?} (outcome: the page line's word):
 //   same      the entry slices for the printer type and nozzle of the sliced file (`slicedKey`):
 //             that file is sent (same_slice), or downloaded for a printer type (download_only)
 //   no_nozzle the catalog holds no such nozzle for its printer type: Change settings
-//   settings  the slice service's check refuses the profile's changes there (`refusals`, each
-//             {profile, setting, value, model, limit}): one line each, Change settings
+//   settings  the slice service's check refuses the profile's changes there (`checkLine`, the
+//             Settings step's sentence of the refusal, settings-choice.js's): Change settings
 //   layout    some instances do not fit as laid out (`fit`: {outside, total}): Lay out for
 //   slice     every instance fits (or no fit was worked out): Slice for
-export function changeOutcome({ entry, nozzle, catalog = [], slicedKey = null, refusals = [], fit = null }) {
+export function changeOutcome({ entry, nozzle, catalog = [], slicedKey = null, checkLine = null, fit = null }) {
   const name = entryName(entry);
   const model = entryModel(entry);
   const type = typeOf(entry, nozzle, catalog);
   if (type.reason) {
     const noHighFlow = nozzle && flowOf(nozzle) === 'high_flow' && !nozzlesOf(catalog, model).some((n) => n.flow === 'high_flow');
-    return { kind: 'no_nozzle', outcome: 'change_settings', line: noHighFlow ? S.NO_HIGH_FLOW(model, name) : S.NO_SUCH_NOZZLE(model, S.NOZZLE_WORDS(nozzle), name) };
+    return { kind: 'no_nozzle', outcome: 'change_settings', line: noHighFlow ? S.NO_HIGH_FLOW(model, name) : S.NO_SUCH_NOZZLE(model, nozzleWords(nozzle), name) };
   }
   if (sliceKey(type) === slicedKey) return { kind: 'same', outcome: entry.printer ? 'same_slice' : 'download_only', line: null };
-  if (Array.isArray(refusals) && refusals.length) {
-    return { kind: 'settings', outcome: 'change_settings', line: null, lines: refusals.map((r) => S.PAST_LIMIT(r.profile, r.setting, r.value, r.model, r.limit)) };
-  }
+  if (checkLine) return { kind: 'settings', outcome: 'change_settings', line: null, lines: [checkLine] };
   if (fit && fit.outside > 0) {
     const [width, depth] = sizeOf(catalogRow(catalog, type));
     return { kind: 'layout', outcome: 'lay_out', line: S.DO_NOT_FIT(fit.outside, fit.total, name, width, depth) };
@@ -168,14 +171,14 @@ export function changeOutcome({ entry, nozzle, catalog = [], slicedKey = null, r
 // when the catalog holds it for the printer type), or `flow_unknown` (a grey line, Send on).
 export function nozzleLineOf(p, nozzle, catalog) {
   if (!p || !isConnected(p)) return null;
-  const chosen = S.NOZZLE_WORDS(nozzle);
-  if (!p.nozzle) return { kind: 'not_reported', what: S.NOZZLE_NOT_REPORTED(p.name), todo: S.NOZZLE_NOT_REPORTED_TODO, sendOff: true, instead: null };
-  if (!sameNozzle(p.nozzle, nozzle)) {
+  const chosen = nozzleWords(nozzle);
+  if (!p.nozzle) return { kind: 'not_reported', what: S.NOZZLE_NOT_REPORTED_CHECK(p.name), todo: S.NOZZLE_NOT_REPORTED_TODO, sendOff: true, instead: null };
+  if (!fittedMatches(p.nozzle, nozzle)) {
     const fitted = { diameter_mm: p.nozzle.diameter_mm, flow: p.nozzle.flow ?? 'standard' };
     const held = !('reason' in printerTypeAndNozzle(catalog, p.model, fitted));
     return {
-      kind: 'mismatch', what: S.FIT_THE_NOZZLE(p.name, S.NOZZLE_WORDS(p.nozzle), chosen), todo: null, sendOff: true,
-      instead: held ? { nozzle: fitted, label: S.SLICE_INSTEAD(S.NOZZLE_WORDS(fitted)) } : null,
+      kind: 'mismatch', what: S.FIT_THE_NOZZLE(p.name, fittedWords(p.nozzle), chosen), todo: null, sendOff: true,
+      instead: held ? { nozzle: fitted, label: S.SLICE_INSTEAD(nozzleWords(fitted)) } : null,
     };
   }
   if (p.nozzle.flow == null) return { kind: 'flow_unknown', grey: S.FLOW_NOT_REPORTED(p.name, chosen), sendOff: false };
@@ -187,7 +190,7 @@ export function nozzleLineOf(p, nozzle, catalog) {
 // filament fits it.
 function takesAsIs(p, { nozzle, catalog, slicedKey, filamentFits }) {
   const type = typeOf({ printer: p }, nozzle, catalog);
-  if (type.reason || sliceKey(type) !== slicedKey || !sameNozzle(p.nozzle, nozzle)) return false;
+  if (type.reason || sliceKey(type) !== slicedKey || !fittedMatches(p.nozzle, nozzle)) return false;
   const verdict = forPlateOf(p);
   if (verdict && verdict.refusal) return false;
   const fit = filamentFits ? filamentFits(type) : null;
@@ -244,10 +247,7 @@ export const noPrinterLines = (printers) => (Array.isArray(printers) && printers
   ? [S.CANNOT_SEND_YET, S.EACH_LINE_SAYS]
   : [S.NO_PRINTER_YET, S.NO_PRINTER_TO_ADD]);
 
-// targetGoneLine({target, removed, next}): the plate's target printer went: who removed it (from
-// the list's `removed`) and what is chosen in its place, or, aged out of `removed`, that it is no
-// longer listed, by the name the target last showed.
-export function targetGoneLine({ target, removed = [], next }) {
-  const r = (Array.isArray(removed) ? removed : []).find((x) => x && x.printer === target.printer);
-  return r && r.by && r.by.name ? S.REMOVED_CHOSEN(r.by.name, r.name ?? target.name, next) : S.GONE_CHOSEN(target.name, next);
-}
+// targetGoneLine(gone, next): the plate's target went (the store's `plate.targetGone`, {name, by},
+// plate-target.js's): who removed it and what is chosen in its place, or, with nobody named, that it
+// is no longer listed.
+export const targetGoneLine = (gone, next) => (gone.by ? S.REMOVED_CHOSEN(gone.by, gone.name, next) : S.GONE_CHOSEN(gone.name, next));

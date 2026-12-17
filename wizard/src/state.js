@@ -17,7 +17,11 @@
 //   plate         {parts, instances, arriving, arrivingInstances, filament, filamentFull, profile,
 //                 changes}: parts and instances count the parts that have arrived, arriving and
 //                 arrivingInstances those still arriving (parts.js)
-//                 changes, the change details' lines (settings.js)
+//                 changes, the change details' lines (settings.js); from several printers also
+//                 target, nozzle, sliceFor and targetGone, the plate's target, the nozzle chosen,
+//                 the printer type and nozzle sliced for, and a target that went ({name, by}),
+//                 which plate-target.js keeps in step with the stored plate (a step that changes
+//                 the target writes {target, nozzle, targetGone: null} here)
 //   advanced      whether advanced settings is open, over the Settings step (settings.js)
 //   layoutProblem the Layout step's first problem, which holds Next, or null
 //   layoutChecking whether the plate's instances wait for their first check (the stored plate's,
@@ -40,9 +44,11 @@
 //                 answer arrived, on the page's clock, slice the sliced plate it was asked with
 //                 (each printer's `for_plate` is for it) or null, before true against a front
 //                 server of before, whose GET /api/printer printer is the list's one printer
-//   chosenPrinter the printer id the Send step has chosen (the plate's target, when a printer),
-//                 or null: the printer whose status `printerStatus` shows when the printers list
-//                 is read (sending.js sets it, printer.js follows it)
+//                 Read from GET /api/printers, `printerStatus` is the status of the plate's target
+//                 printer (`plate.target.printer`), else of the first supported printer by name
+//   catalogEntries the catalog entries' answer for the configuration (opening.js), whose fits say
+//                 which printer types and nozzles each catalog filament fits
+//   settingsHeld  the Settings step's sentence that holds Next, or null (settings-watch.js)
 //   configOpen    whether the configuration area is open over the panel (config/area.js sets it;
 //                 the printer-status icon moves into its band while it is)
 //   configDirty   whether a form of the configuration area has changes not saved (config/area.js
@@ -69,7 +75,6 @@ export function createStore() {
     expired: false,
     printerStatus: null,
     printers: null,
-    chosenPrinter: null,
   };
   const listeners = new Set();
   return {

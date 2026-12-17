@@ -210,7 +210,7 @@ test('following the list, the printer\'s status shows the chosen printer and ask
   assert.equal(store.get().printerStatus.printer.name, 'Shop H2S');
   assert.equal(store.get().printerStatus.answeredAt, store.get().printers.answeredAt);
   const p1s = LIST.printers.find((p) => p.name === 'Shop P1S');
-  store.set({ chosenPrinter: p1s.id });
+  store.set({ plate: { target: { printer: p1s.id, name: p1s.name, model: p1s.model } } });
   assert.equal(store.get().printerStatus.printer.id, p1s.id);
   await clock.advance(PRINTER_POLL_S * 1000 * 2);
   assert.equal(asked(server, '/api/printer'), 0);
@@ -247,14 +247,17 @@ test('following the list, a change of Onshape group forgets the printer shown', 
   assert.equal(store.get().printerStatus.printer, null);
 });
 
-test('chosenOf: the chosen printer when listed and supported, else the first supported by name', () => {
+test('chosenOf: the plate\'s target printer when listed and supported, else the first supported by name', () => {
   const printers = { printers: LIST.printers };
   const h2s = LIST.printers.find((p) => p.name === 'Shop H2S');
+  const p1s = LIST.printers.find((p) => p.name === 'Shop P1S');
   const p2s = LIST.printers.find((p) => p.name === 'Garage P2S');
-  assert.equal(chosenOf(printers, { chosenPrinter: null }).id, h2s.id);
-  assert.equal(chosenOf(printers, { chosenPrinter: p2s.id }).id, h2s.id);
-  assert.equal(chosenOf(printers, { chosenPrinter: 'p0000000000000000' }).id, h2s.id);
-  assert.equal(chosenOf({ printers: [p2s] }, { chosenPrinter: null }), null);
+  const on = (id) => ({ plate: { target: id ? { printer: id } : { printer_type: { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' } } } });
+  assert.equal(chosenOf(printers, on(null)).id, h2s.id);
+  assert.equal(chosenOf(printers, on(p1s.id)).id, p1s.id);
+  assert.equal(chosenOf(printers, on(p2s.id)).id, h2s.id);
+  assert.equal(chosenOf(printers, on('p0000000000000000')).id, h2s.id);
+  assert.equal(chosenOf({ printers: [p2s] }, on(null)), null);
   // with the table of settings read, a model the catalog offers no nozzle for is not supported
-  assert.equal(chosenOf(printers, { chosenPrinter: null, settingsTable: { catalog: { printers: [] } } }), null);
+  assert.equal(chosenOf(printers, { ...on(null), settingsTable: { catalog: { printers: [] } } }), null);
 });

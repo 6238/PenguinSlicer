@@ -10,7 +10,9 @@ import { NEWS_WINDOW_MS } from './page-constants.js';
 import { choiceStateOf, isConnected, supported } from './printer-choice.js';
 import { hoursMinutes, isPrinter, stateIcon, stateOf } from './printer-model.js';
 import * as T from './printer-sentences.js';
+import { nozzleWords } from './plate-target.js';
 import * as S from './sentences/send-sentences.js';
+import * as W from './sentences/settings-sentences.js';
 
 const folded = (name) => String(name ?? '').normalize('NFKC').toLowerCase();
 
@@ -32,7 +34,7 @@ const known = (v) => v !== null && v !== undefined;
 // One printer's word, dot and sentence: the built icon's, but "Nozzle not known", grey, while its
 // nozzle is not known and it would read Free.
 function wordOf(p, options) {
-  if (nozzleNotKnown(p)) return { key: 'offline', text: S.ICON_NOZZLE_NOT_KNOWN, sentence: S.HEARD_NOZZLE_NOT_KNOWN(p.name) };
+  if (nozzleNotKnown(p)) return { key: 'offline', text: W.PRINTER_ROW_NOZZLE_NOT_KNOWN, sentence: W.NOZZLE_NOT_REPORTED(p.name) };
   return stateIcon(p, options);
 }
 
@@ -88,5 +90,5 @@ export function printerRowsOf(printers, catalog, { now = 0, answeredAt = now, of
 // Flow nozzle · Printer connector: Shop · Serial number ending 7Q2X", in place of the built serial
 // number's end and address; the nozzle left out while not known, the serial number's end while null.
 export function printerSubOf(p) {
-  return S.DETAILS_SUB(p.model ?? '', p.nozzle ? S.NOZZLE_WORDS(p.nozzle) : null, p.printer_connector ? p.printer_connector.name : '', p.serial_end ?? null);
+  return S.DETAILS_SUB(p.model ?? '', p.nozzle ? nozzleWords(p.nozzle) : null, p.printer_connector ? p.printer_connector.name : '', p.serial_end ?? null);
 }
