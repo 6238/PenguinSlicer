@@ -3241,7 +3241,7 @@ class Relay:
             shown = printer[:MAX_ID_CHARS] if isinstance(printer, str) else None
             return self._refused('connection_change', asker, 404, errors.report_for_code(
                 'delivery.printer_unknown',
-                detail=f'printer {shown} is no printer of group {asker.group} that is added'))
+                detail=f'printer {shown} is no printer of Onshape group {asker.group} that is added'))
         values = values if isinstance(values, dict) else {}
         names = tuple(name for name in cc.VALUES if name in values)
         connector = paired['connector']
@@ -3547,12 +3547,12 @@ class Relay:
         if any(prc.name_key(record.get('name') or '') == prc.name_key(name) for record in others):
             return self._refused('pair_connector', asker, 409, errors.report_for_code(
                 'delivery.connector_name_taken', name=name,
-                detail=f'another printer connector of group {asker.group} has that name'),
+                detail=f'another printer connector of Onshape group {asker.group} has that name'),
                 connector=connector)
         if len(others) >= prc.MAX_CONNECTORS:
             return self._refused('pair_connector', asker, 409, errors.report_for_code(
                 'delivery.too_many_connectors',
-                detail=f'group {asker.group} has {len(others)} printer connectors paired'),
+                detail=f'Onshape group {asker.group} has {len(others)} printer connectors paired'),
                 connector=connector)
         pairing = {'name': name, 'state': 'paired', 'paired_by': prc.user(asker),
                    'paired_at': rec.stamp(now), 'code_hash': hashed,
@@ -3612,7 +3612,7 @@ class Relay:
         if current is None or current.get('state') != 'paired':
             return self._refused('rename_connector', asker, 404, errors.report_for_code(
                 'delivery.connector_unknown',
-                detail=f'no printer connector of group {asker.group} is paired under that id'))
+                detail=f'no printer connector of Onshape group {asker.group} is paired under that id'))
         refused = self._name_refused('rename_connector', asker, name, connector=connector)
         if refused is not None:
             return refused
@@ -3624,7 +3624,7 @@ class Relay:
         if taken:
             return self._refused('rename_connector', asker, 409, errors.report_for_code(
                 'delivery.connector_name_taken', name=name,
-                detail=f'another printer connector of group {asker.group} has that name'),
+                detail=f'another printer connector of Onshape group {asker.group} has that name'),
                 connector=connector)
         now = self.clock.now()
 
@@ -3775,7 +3775,7 @@ class Relay:
         report = errors.report_for_code(
             'delivery.printer_was_removed', variant=variant, remover=remover,
             name=record.get('name') if remover else None,
-            detail=f'printer {record["printer"]} of group {asker.group} is '
+            detail=f'printer {record["printer"]} of Onshape group {asker.group} is '
                    f'{record.get("state")} since {record.get("removed_at")}')
         report['where'] = {'printer': record['printer']}
         return self._refused(call, asker, 404, report, printer=record['printer'])
@@ -3806,7 +3806,7 @@ class Relay:
         if current is None or current.get('state') != 'paired':
             return self._refused('add_printer', asker, 404, errors.report_for_code(
                 'delivery.connector_unknown',
-                detail=f'no printer connector of group {asker.group} is paired under that id'))
+                detail=f'no printer connector of Onshape group {asker.group} is paired under that id'))
         with self._lock:
             heard = self._heard.get((asker.group, connector))
             last_sync = heard.last_sync if heard is not None else None
@@ -3831,7 +3831,7 @@ class Relay:
         if any(prc.name_key(r.get('name') or '') == prc.name_key(name) for r in live):
             return self._refused('add_printer', asker, 409, errors.report_for_code(
                 'delivery.printer_name_taken', name=name,
-                detail=f'another printer of group {asker.group} has that name'),
+                detail=f'another printer of Onshape group {asker.group} has that name'),
                 connector=connector)
         if sum(1 for r in live if r.get('connector') == connector) >= prc.MAX_PRINTERS:
             return self._refused('add_printer', asker, 409, errors.report_for_code(
@@ -3904,7 +3904,7 @@ class Relay:
         if current is None or current.get('state') == 'adding':
             return self._refused('update_printer', asker, 404, errors.report_for_code(
                 'delivery.printer_unknown',
-                detail=f'no printer of group {asker.group} is added under that id'))
+                detail=f'no printer of Onshape group {asker.group} is added under that id'))
         if current.get('state') in ('removing', 'ended'):
             return self._was_removed('update_printer', asker, current, 'list')
         if current.get('saved') == save:
@@ -3922,7 +3922,7 @@ class Relay:
             if taken:
                 return self._refused('update_printer', asker, 409, errors.report_for_code(
                     'delivery.printer_name_taken', name=name,
-                    detail=f'another printer of group {asker.group} has that name'),
+                    detail=f'another printer of Onshape group {asker.group} has that name'),
                     printer=printer)
         added = self._nozzles_read(nozzles_added)
         removed = self._nozzles_read(nozzles_removed)
@@ -4871,7 +4871,7 @@ class Relay:
             if len(added) > 1:
                 return None, errors.report_for_code(
                     'delivery.printer_not_named',
-                    detail=f'group {asker.group} has {len(added)} printers')
+                    detail=f'Onshape group {asker.group} has {len(added)} printers')
             return (added[0] if added else None), None
         record = self._fresh_printer(asker.group, printer) if isinstance(printer, str) else None
         if record is not None and record.get('state') == 'added':
@@ -4882,7 +4882,7 @@ class Relay:
         shown = printer[:MAX_ID_CHARS] if isinstance(printer, str) else None
         return None, errors.report_for_code(
             'delivery.printer_unknown',
-            detail=f'printer {shown} is no printer of group {asker.group} that is added')
+            detail=f'printer {shown} is no printer of Onshape group {asker.group} that is added')
 
     #: The fields of the line `send` about the choice of filament source, each `null` when
     #: there is nothing to say (contracts/relay-caller.md, "The line of a send").
@@ -4936,7 +4936,7 @@ class Relay:
         order."""
         if paired is None:
             return _without_send_stage(errors.report_for_code(
-                'delivery.not_paired', detail=f'group {asker.group} has no printer'))
+                'delivery.not_paired', detail=f'Onshape group {asker.group} has no printer'))
         connector = paired['connector']
         key = (asker.group, paired['printer'])
         with self._lock:
@@ -5328,7 +5328,7 @@ class Relay:
             shown = printer[:MAX_ID_CHARS] if isinstance(printer, str) else None
             return self._refused('printer_values', asker, 404, errors.report_for_code(
                 'delivery.printer_unknown',
-                detail=f'printer {shown} is no printer of group {asker.group} that is added'))
+                detail=f'printer {shown} is no printer of Onshape group {asker.group} that is added'))
         name = (self._connector_record(asker.group, record['connector']) or {}).get('name')
         return pv.fetch(self, asker, printer, record['connector'], name)
 
