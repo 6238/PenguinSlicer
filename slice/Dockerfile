@@ -52,7 +52,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY slice/ ./
 RUN uv sync --frozen --no-dev
 
-# One real slice of the sample part, as root before Orca has its user: Orca runs here.
+# Two real slices of the sample part (alone, and as a plate of the catalog's assembled profiles),
+# as root before Orca has its user: Orca runs here. Only check-container.sh runs them as two users.
 RUN .venv/bin/python container/smoke_slice.py --work /tmp
 
 # The work folder is the slice service's, passed through by Orca's group; /tmp and /var/tmp
