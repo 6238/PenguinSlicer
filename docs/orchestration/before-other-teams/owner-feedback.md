@@ -679,3 +679,5 @@ the three fetched values are never kept or written to the log or Sentry, only wh
 when; a configuration saved before this work is converted when first read, with no way
 back, as the owner decided for early development; the mockup at its fourth round is the
 reference for the look of the new screens, as the print wizard mockup is for the wizard.)
+- **Approved (owner): the agent's six decisions above "look fine".** They are the owner's
+  decisions now, not open ones.
