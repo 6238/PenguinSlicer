@@ -34,6 +34,9 @@ Modes:
     bad_alloc     print std::bad_alloc and refuse with -100, as Orca under RLIMIT_AS does;
     sigkill       die on SIGKILL, as the kernel's out-of-memory killer does it;
     segv, abort   crash with SIGSEGV or SIGABRT;
+    profile_denied  print boost's words for a printer profile it may not read, then abort with
+                  SIGABRT, as the pinned Orca did on Railway on Thu 2026-12-17 when its own user
+                  could not reach the profiles (the words *believed* from that log line's start);
     sigterm       die on SIGTERM sent by someone else;
     exit_bare     exit 1 with no result.json;
     exit_137      exit 137 with no result.json, as a wrapper that does not exec reports SIGKILL;
@@ -98,6 +101,9 @@ LOADER = ("orca-slicer: error while loading shared libraries: libpangoft2-1.0.so
 LIMIT_S = 25
 CHILD = ("import fcntl, signal, sys\nsignal.alarm(%d)\nlock = open(sys.argv[1], 'w')\nfcntl.flock(lock, fcntl.LOCK_EX)\n"
          "print('locked', flush=True)\nwhile True: signal.pause()\n" % LIMIT_S)
+# Mode profile_denied's words: boost's for a file the process may not reach.
+PROFILE_DENIED = ("terminate called after throwing an instance of 'boost::filesystem::filesystem_error'\n"
+                  '  what():  boost::filesystem::status: Permission denied [system:13]: "{path}"')
 PROGRESS = [("Start to load files", 1), ("Loading files finished", 2), ("Prepare slicing", 3),
             ("Slicing begins", 6), ("Slicing mesh", 7), ("Generating walls", 16), ("Generating G-code", 75),
             ("Exporting 3mf", 97), ("All done, Success", 100)]
@@ -248,6 +254,10 @@ def main(argv):
     if mode == "bad_alloc":
         print("std::bad_alloc", flush=True)
         return refuse(out, -100, GENERAL)
+    if mode == "profile_denied":
+        printer = argv[argv.index("--load-settings") + 1].split(";")[0]
+        print(PROFILE_DENIED.format(path=printer), flush=True)
+        os.kill(os.getpid(), signal.SIGABRT)
     if mode in ("sigkill", "segv", "abort", "sigterm"):
         print("fake orca: about to stop", flush=True)
         os.kill(os.getpid(), {"sigkill": signal.SIGKILL, "segv": signal.SIGSEGV, "abort": signal.SIGABRT,

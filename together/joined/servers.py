@@ -124,12 +124,18 @@ class SliceService:
         self.work = self.folder / "work"
         self.mode_file = None
         self.kept = self.folder / "kept" if keep_sliced else None
+        # With the stand-in Orca the slice service makes no start-up slice
+        # (slice/README-details.md, "The start-up slice"): a test sets the stand-in's mode for
+        # its own slices, and one held at its gate would hold the start too. With the real Orca
+        # it makes one, as in the slice container.
+        defaults = {}
         if orca is None:
             orca, self.mode_file = write_fake_orca(self.folder / "orca", self.kept)
+            defaults["PENGUIN_SLICE_START_SLICE"] = "0"
         elif self.kept is not None:
             orca = write_keeping_orca(self.folder / "orca", orca, self.kept)
         self.orca = orca
-        self.env = dict(env or {})
+        self.env = {**defaults, **(env or {})}
         self.port = 0
         self.running = None
         self.previous = []

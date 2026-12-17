@@ -1324,6 +1324,7 @@ under 1.8 seconds and 160 MB, where before that figure was counted 40 took 30 se
 | Retrying a submission while the slice service stops | 300 seconds; the wizard's figure | On one machine a stopping slice service finishes its running slice and turns new submissions away meanwhile ([What a user sees while the slice service stops](#what-a-user-sees-while-the-slice-service-stops)). The page goes on submitting by itself for this long before it says the server could not be reached, so the time limit and the time a new slice service takes to start must together stay under it. At Railway the new slice service is already running when the old one stops | Phase 3's trial of a deploy during a slice |
 | A stop at Railway | 20 seconds, a setting of the slice service, set only at Railway; Railway's draining time for the slice service is 30 seconds | The stop ends by itself, ending the running slice and saying what it lost, before Railway kills the container. On one machine there is no such bound | Tests of the bound reached and of a drain before it, with a clock the test moves |
 | The start with the whole profile catalog (from stage 1) | Under 3,000 MB and 150 seconds, the requirement; measured about 79 MB and about 0.3 seconds on an aarch64 Linux machine on Thu 2026-12-17 | Half the 6,000 MB ceiling and half the 300 seconds Railway's health check waits for a new slice container. Not yet seen at Railway ([Unmeasured](#unmeasured)) | A test holds the loaded service under 3,000 MB and the catalog loaded once however many requests ask; the time is reported, never a failure |
+| The start-up slice (Thu 2026-12-17) | 60 seconds at most, chosen without a measurement; measured about 0.2 seconds, the slice service healthy 0.5 seconds after it was launched, on an aarch64 Linux machine on Thu 2026-12-17 | A slice service that cannot slice never passes Railway's health check ([A new release proves it can slice before it serves](#a-new-release-proves-it-can-slice-before-it-serves)); the bound only ends a hang, far inside the 300 seconds Railway waits. Not yet seen at Railway | Tests of each failure with a stand-in slicer, one of them past the bound on a clock the test moves; one test with the real slicer, its time reported, never a failure |
 | The check of an Onshape group's profiles (from stage 1) | 50 problems in one answer; 512 kB for one request, chosen without a measurement | What one check can cost and say | Tests at each limit |
 | Near-miss warning in the log (for a slice that came close to a limit without reaching it) | 80 percent of the memory ceiling or of the time limit, chosen without a measurement | At 6,000 MB and 240 s: a peak over 4,800 MB, or Orca running over 192 s | Tests |
 
@@ -1573,15 +1574,53 @@ taken for a dead one's. What the user sees, case by case, is the table "The slic
 container restarts" in [the architecture](../docs/architecture.md#what-a-restart-does). The
 one loss is time: a slice that was cut off runs again from its start.
 
+### A new release proves it can slice before it serves
+
+*Built Thu 2026-12-17.*
+
+That morning a release was deployed whose slice service started, passed Railway's health
+check and the deploy check, and then failed every real slice: in the slice container the
+slicer runs as a user of its own, and the new code had left files where that user could not
+read them. The checks never sliced anything, so nothing showed the fault until the walk after
+the deploy, when the release was already serving users; it was put back by hand three minutes
+later.
+
+So a slice service now slices one small plate of its own as it starts, before it tells
+Railway it is healthy. The plate is the smallest that still does what a user's slice does:
+one small built-in part on the built-in default's printer and nozzle (the H2S with its 0.6 mm
+High Flow nozzle), with its first filament (PETG) and the print settings its medium layers
+choose, the printer, filament and print settings put together from the profile catalog as for
+a user's plate, and the sliced file written. It goes through exactly the steps a user's slice
+takes, with the slicer run the same way, as its own user in the container, so a fault of the
+kind seen that morning fails it. Until it has sliced, the health check answers "not healthy"
+with a short reason. If it fails, the slice service stays not healthy for as long as it runs:
+Railway never moves the name to it and keeps the previous release serving, and the reason,
+with the slicer's own words, goes to the log and to Sentry as a failure at start.
+
+It costs almost nothing. On an aarch64 Linux machine the slice took about 0.2 seconds and the
+slice service was healthy half a second after it was launched, against the 300 seconds
+Railway's health check waits for a new slice container. It is bounded at 60 seconds, after
+which it counts as failed. It takes the place of one of the slices that may run at once, so
+it never runs beside a user's slice in a way the limits forbid, and nothing of it is seen by
+a user: it is no slice job, nothing of it is left behind, and nothing is stored. A request to
+stop during it ends it at once, as it ends a user's slice. A setting turns it off, for the
+test suites that start the slice service without a real slicer; it is on by default, as in
+the container.
+
+The container's own checks stay. They are run by hand in the deployed container, slice the
+same plate, and also check what the start-up slice cannot: that the slicer is confined to its
+own folder and that the slice service stops properly. The start-up slice is the part of them
+that runs at every start, by itself.
+
 ### What a user sees while the slice service stops
 
 *Built in phase 2; the stop at Railway, with its own time bound, built in phase 3.*
 
 **What Railway does at a deploy.** Railway starts the new slice container while the old one
-still runs. When the new one answers Railway's health check, a request the slice service
-answers at once with its version and nothing else, Railway moves the slice service's name to
-it, and within three seconds tells the old one to stop. A new container that cannot start
-never answers its health check and never takes over. So by the time the old slice service
+still runs. When the new one passes Railway's health check, Railway moves the slice
+service's name to it, and within three seconds tells the old one to stop. A new container
+that cannot start, or cannot slice, never passes its health check and never takes over
+([A new release proves it can slice before it serves](#a-new-release-proves-it-can-slice-before-it-serves)). So by the time the old slice service
 is asked to stop, every new request of the front server already reaches the new one. Railway
 gives the old container 30 seconds, its draining time, before it kills it; the time was
 chosen short because nothing can count on reaching the old process once the name has moved,
@@ -2083,8 +2122,8 @@ to its own folder, slices with the real Orca, and stops cleanly at a deploy):
 - the log's figures for sizing and its three new kinds of line;
 - of the hosting design, built in the fast suite and run on Railway (its container
   deployed in the Railway project's production environment and its checks passed there,
-  Sat 2026-12-05 18:55 PT): the answer to Railway's health check, at once and with nothing
-  else done; the
+  Sat 2026-12-05 18:55 PT): the answer to Railway's health check, with nothing else done
+  (from Thu 2026-12-17 "healthy" only once the start-up slice has sliced, not yet deployed); the
   slice service's version, written when its image is built, on that answer and on its lines
   at start and once a minute; and the stop's own time bound of 20 seconds, under Railway's
   draining time of 30, at which a stop at a deploy ends the running slice and with which it

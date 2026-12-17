@@ -598,6 +598,108 @@ and exits only after its sliced file is deleted; a waiting slice job ends `cance
 second stop ends the running slice job with `shutdown` once Orca is gone; a second stop while
 a done slice job's sliced file is uncollected makes `serve` exit at once.
 
+### The start-up slice
+
+Built Thu 2026-12-17
+([A new release proves it can slice before it serves](README.md#a-new-release-proves-it-can-slice-before-it-serves);
+[the health route's contract](../contracts/slice-http-interface.md#get-health)). That day the
+release of `183890e5` started, answered its health check and passed the deploy check, which
+never slices, then crashed on the first real slice in the slice container
+([Orca as a Unix user of its own](#orca-as-a-unix-user-of-its-own)); it served users until it
+was put back by hand three minutes later. So `serve` slices one built-in plate as it starts,
+before `GET /health` answers healthy (`start_slice.py`, `StartSlice`, started by
+`__main__.start_up` once the server listens and `slice_service_started` is written).
+
+**The plate** (`start_slice.PLATE`, `plate_configuration`): the sample part
+(`slicer.SAMPLE_STL`), one instance at (150, 150) on `+z`, on the built-in default's printer
+type and nozzle, `Bambu Lab H2S 0.6 nozzle` with `nozzle_flow` `high_flow`, with the
+filament profile of its first filament's catalog filament (`Generic PETG @BBL H2S`) and the
+Orca print settings the table of layers gives its first profile's Layers, Medium
+(`0.24mm Balanced Quality @BBL H2S 0.6 nozzle`), no overrides and no filament changes: the
+smallest plate that still has Orca read an assembled printer profile, a filament profile and
+a process and write the sliced file. `container/smoke_slice.py`'s plate is the same.
+
+**The same path as a slice job.** The sample part is uploaded into a part store of its own
+(`service.upload_part`) and the plate read as a plate configuration
+(`service.read_plate_configuration`, so the catalog assembles its profiles and the checks
+run), its part held in a slice job's own folder (`service.make_scratch` with the label
+`start-`, `PartStore.hold` into its `parts/`), and sliced by the pool's own worker
+(`web.slice_worker`, then `service.slice_plate_configuration` and
+`plate_configuration.run_plate_configuration`), so Orca runs exactly as for a job: as
+`PENGUIN_SLICE_ORCA_USER` in the slice container, every file it reads copied into the job's
+scratch folder, under the memory ceiling, with its progress pipe and its debug log. Its time
+limit is `START_SLICE_TIME_LIMIT_S`, 60 s (*proposed*: the slice takes about 0.2 s; the
+bound only ends a hang, far inside Railway's 300 s, `health_timeout_s` in
+`deploy/settings.toml`), in place of the time limit a job takes.
+
+**One of the pool's places for an Orca, and no job.** It runs as `JobPool.run_beside`: on the
+pool's executor, one of its `max_running` threads, ahead of every job submitted after it, so
+it never runs beside a user's slice more Orcas than the limit allows (with one place, a slice
+job submitted meanwhile waits for it). It is listed nowhere, sends no progress report, holds
+none of the places a job counts, and its two folders (`slice-<pid>-<start>-start-parts-…`, its
+part store, and `slice-<pid>-<start>-start-…`, its job folder) are removed whatever happened,
+so nothing is left in the work folder and nothing reaches the sliced-files store. A process
+killed outright leaves them to the next process's `service.clean_stale_scratch`, as any slice
+job's folder.
+
+**The answers and the lines.** Until it ends, `GET /health` answers `503`
+`{"version", "state": "starting", "reason": "the start-up slice has not ended yet"}`. It ends:
+
+| How | `GET /health` from then on | The line |
+|---|---|---|
+| Sliced | `200` `{"version": ...}` | `slice_service_start_slice` `outcome` `ok`, `start_slice_s`, `orca_wall_s`, `orca_cpu_s`, `peak_rss_kb`, `sliced_bytes` |
+| Failed | `503` `state` `failed`, `reason` "the start-up slice failed with <code>: <Orca's reason on one line>", at most 500 characters, for as long as the process lives | `slice_service_start_failed`, `what` `start_slice`, `error_code`, `error_detail`, `orca_reason` (Orca's reason, else the report's detail; each at most 2,000 characters), `exit_code` or `signal` when Orca ended so, `start_slice_s` |
+| Stopped | `503` `state` `stopped` | `slice_service_start_slice` `outcome` `stopped`, `start_slice_s` |
+
+A failure is any failure a slice job can meet, reported by the same `errors.error_report`:
+Orca missing (`slice.orca_missing`), Orca exiting non-zero (`slice.orca_failed` and the
+others by Orca's code), Orca unable to read a profile (on Thu 2026-12-17 a SIGABRT,
+`slice.orca_crashed`, its words in the reason), the slice past its time (`slice.timeout`), a
+work folder where its folders cannot be made (`slice.scratch_unwritable`), or a bug
+(`slice.unexpected`). The failure's line is the one line with Orca's reason, and the Sentry
+sender sends it as the failure at start
+([The slice service's Sentry sender](#the-slice-services-sentry-sender)). The process stays
+not healthy and keeps running: Railway never moves the name to it, keeps the previous release,
+and marks the deploy failed once its health check's time has passed, which stops the deploy
+command ([the hosting guide](../docs/guides/hosting.md#deploying)). It is not tried again.
+
+**A stop.** The pool's `stop()` and `shutdown()` set its stop (`StartSlice.stop_signal`, a
+`slicer.Stop`), so a SIGTERM during it ends Orca as a cancel does (SIGTERM, `STOP_GRACE_S`,
+SIGKILL) and `serve`'s stop waits for it as for a running slice job (the executor's shutdown);
+a stop before it began starts no Orca. Its folders are removed before its line is written.
+
+**The setting.** `PENGUIN_SLICE_START_SLICE` ([Settings](#settings)): `1`, empty or unset (the
+default, so the slice container, which does not set it, slices at every start) or `0` (none:
+`GET /health` answers healthy at once and no line is written). The fast suite's `conftest.py`
+sets `0` for every test (`no_start_up_slice`), so its tests of `serve` hold what they held,
+and the joined suite's `SliceService` sets `0` with the stand-in Orca, whose mode a test sets
+for its own slices; with the real Orca (`make -C together test-orca`) it is on.
+
+**Its relation to the slice container's checks.** `container/check-container.sh` and
+`container/smoke_slice.py` stay, run by hand in the deployed container
+([The slice container's checks](#the-slice-containers-checks)): they slice the same plate and
+also show what the start-up slice cannot, the confinement of Orca's user, the users and
+capabilities, both address families and the stop. The start-up slice is the part of them that
+runs by itself at every start, before any user's slice. The image's build still runs
+`smoke_slice.py` as root, before Orca has a user, so it shows only that Orca runs on the
+build's architecture.
+
+Tests: `tests/test_start_slice.py` (the plate through `web.slice_worker` with the built-in
+default's profiles, healthy after it, nothing left; each failure on purpose with the stand-in
+Orca: `exit_bare`, `profile_denied`, Orca missing, `hang` past the limit with the timer the
+test fires and its interval 60 s, the work folder read-only, a bug; a stop while Orca runs and
+before it begins; the setting and its refusals; `JobPool.run_beside` holding the one place
+ahead of a user's slice job, listed nowhere and counting against no place, and stopped by
+`stop()` and `shutdown()`; through `serve`: `503` `starting` while the stand-in waits at its
+gate, then `200` with no `start-` folder left and no line for the `503`; a failure staying
+`503` and sent to Sentry as `Slice service failed at start: start_slice (slice service)`; a
+SIGTERM during it ending it, exit 0, nothing left; the setting `0` healthy at once with no
+slice; a bad value refused at start, exit 2) and `tests_orca/test_start_slice_real_orca.py`
+(the real `serve` with the real Orca: the start-up slice `ok`, `GET /health` `200`, nothing
+left, and the start's times printed: on an aarch64 Linux machine on Thu 2026-12-17, listening
+0.31 s after launch, healthy 0.50 s after launch, the start-up slice 0.19 s, Orca 0.17 s and
+86 MB at its peak). Not yet seen at Railway.
+
 ### The slice service's half of each row of the restart table
 
 Built in phase 2
@@ -672,17 +774,24 @@ printer work (`cf0afac`), before phase 3 changed the progress stream's quiet lin
 | `POST /profiles/check` | Stage 1: the one check of profiles' changes, `{"problems": [...]}`; the user key is not looked at (see [Filament settings and the one check](#filament-settings-and-the-one-check)) |
 | `GET /filament-values?alias=&printer=&nozzle_flow=` | Stage 1: one catalog filament's values on one printer type and nozzle; the user key is not looked at (see [Filament settings and the one check](#filament-settings-and-the-one-check)) |
 | `GET /log?after=<n>` | `{process, lines, dropped, more}`, the log lines after the line numbered `n`; the user key is not looked at (see "The log the front server collects" under [Progress, cancellation and cleanup](#progress-cancellation-and-cleanup)) |
-| `GET /health` | Phase 3: `{"version": ...}` at once, the slice service's version (`limits.release_version`, `PENGUIN_VERSION`) or `null`, for Railway's health check; the user key is not looked at (below) |
+| `GET /health` | Phase 3: `{"version": ...}`, the slice service's version (`limits.release_version`, `PENGUIN_VERSION`) or `null`, for Railway's health check, once the start-up slice has sliced; `503` with its `state` and `reason` before; the user key is not looked at (below) |
 
-**The health route** (built Sat 2026-12-05, phase 3;
+**The health route** (built Sat 2026-12-05, phase 3; its `503` built Thu 2026-12-17;
 [the contract](../contracts/slice-http-interface.md#get-health)). Railway asks it of a new
 slice container before it moves the slice service's name there, so a release that cannot
-start never takes over. Its body is made once, by `create_app`, from the version read at
-start; the route (`web.create_app`'s `healthy`) reads nothing else, takes no lock (neither
-the pool's nor the log buffer's) and writes no line, not even `slice_http_refused`, since it
-answers 200. Tests: `tests/test_web.py` `TestHealth` (the contract's example with the
-version set; `null` unset and empty; an answer while the pool and the log buffer are locked
-and the slice service stops, with no line; another method refused `405`).
+start, or cannot slice, never takes over. Its answer is the one `start_slice.StartSlice` holds
+(`health()`), made from the version read at start and replaced whole when the start-up slice
+ends ([The start-up slice](#the-start-up-slice)): `200` `{"version": ...}` at once for an app
+made without `start_up_slice` (the fast suite's `create_app`) or with
+`PENGUIN_SLICE_START_SLICE` `0`, and otherwise `503` until the start-up slice has succeeded.
+The route (`web.create_app`'s `healthy`) reads that one attribute and nothing else, takes no
+lock (neither the pool's nor the log buffer's) and writes no line, not even
+`slice_http_refused` for its `503` (it marks the request's line written). Tests:
+`tests/test_web.py` `TestHealth` (the contract's example with the version set; `null` unset
+and empty; an answer while the pool and the log buffer are locked and the slice service stops,
+with no line; another method refused `405`) and `tests/test_start_slice.py` (the `503`
+answers equal to or of the shape of the contract's examples, and no line for them under
+`serve`).
 
 **The user key.** Every one of these requests but `GET /slices`, `GET /settings-table`, `GET /log`, `GET /health` and the four routes of stage 1 (`POST /catalog/entries`, `GET /catalog/offered`, `POST /profiles/check`, `GET /filament-values`), each the same for every user, carries the user key in the header
 `X-Penguin-User-Key` (`web.USER_KEY_HEADER`). One without it, or with an empty one, is
@@ -975,6 +1084,7 @@ Underneath, the interface calls `service.slice_plate_configuration`, and that ca
 | `PENGUIN_SLICE_MAX_WAITING` | 4 | How many slice jobs may wait behind them (`limits.max_waiting`, `limits.DEFAULT_MAX_WAITING`): 0 to 100. Refused at start like the time limit. |
 | `PENGUIN_SLICE_ORCA_USER` | (unset) | The Unix user Orca runs as (`slicer.orca_user`; see [Orca as a Unix user of its own](#orca-as-a-unix-user-of-its-own)). Unset or empty: Orca runs as the slice service's own user, as on one machine. Refused at start, naming it, for a user the machine does not know, the slice service's own user, a user whose group the slice service is not a member of, or when the slice service lacks `CAP_SETUID`, `CAP_SETGID` or `CAP_KILL` (`slicer.check_orca_user`). |
 | `PENGUIN_SLICE_STOP_S` | (unset) | The stop's own bound, in seconds (`limits.stop_bound_s`; see [Asked to stop](#asked-to-stop), step 6). Unset or empty: no bound, as on one machine, where a stop waits for the running slice and its collection as long as they take, and then for its lines to be gathered. Set: a first stop not drained by then stops as at a second stop, and a stop does not wait for its lines to be gathered. A whole number from 1 to 86,400 in the digits `0` to `9`; anything else is refused at start, naming it. At Railway, 20 (the deploy command's settings file), under the slice service's draining time of 30 s. |
+| `PENGUIN_SLICE_START_SLICE` | 1 | Whether `serve` slices its start-up plate before `GET /health` answers healthy (`limits.start_slice`; see [The start-up slice](#the-start-up-slice)). `1`, empty or unset: it does, as in the slice container, which does not set it. `0`: it does not, for the suites that start the service without Orca. Anything else is refused at start, naming it. |
 | `PENGUIN_VERSION` | (unset) | The slice service's version (`limits.release_version`), `<build moment in UTC, YYYYMMDDTHHMMSSZ>-<first 7 characters of the commit>`, given by `GET /health` and on the lines `slice_service_started` and `slice_service_load`. Unset or empty: `null`, as on one machine. Never refused. The slice container's start command sets it from the version file its build wrote, unless it is already set ([The slice container](#the-slice-container)). |
 | `PENGUIN_SENTRY_DSN` | (unset) | The DSN of the Sentry project `penguinslicer`, the slice service's one secret (`limits.sentry_settings`, `SentrySettings.dsn`, never in its `repr`; never printed, never quoted in a message, which gives only its length). Unset or empty: nothing is sent, and the gate, the records, the ceilings and the counts run all the same ([The slice service's Sentry sender](#the-slice-services-sentry-sender)). Two forms (`limits.dsn_form`): hosted, `https://<32 lowercase hex>@<host that is not loopback>/<digits>`; and loopback, `http://<32 lowercase hex>@<127.x.x.x, localhost or [::1]>:<port>/<digits>`, for a test's fake ingest. With `PENGUIN_SENTRY_REQUIRED` `1` only the hosted form is taken. A value of neither form with the requirement off sends nothing and prints `sentry: DSN not of its form, nothing sent` once (`dsn_refused`). Written at Railway by the deploy command's `setup`. |
 | `PENGUIN_SENTRY_REQUIRED` | (unset) | `1`: a DSN that is absent or not of the hosted form refuses the start, exit status 2, with a message naming `PENGUIN_SENTRY_DSN`. `0`, empty or unset: not required. Any other value refuses the start, naming `PENGUIN_SENTRY_REQUIRED`. At Railway `1`, from the deploy command's settings file, which `setup` writes only once the service holds the DSN. |
@@ -3613,8 +3723,13 @@ The record of faults sent is written at once when the work folder exists, then o
 at most `SENTRY_FLUSH_S` (1 s), then `serve` prints the message and exits 2 as before. So a
 slice service refused at every start sends one error, then repeat lines, where the work
 folder survives, and at most one error each of Railway's ten restarts where it does not. A
-refused Sentry setting is not sent. The slice service does not check Orca at start; Orca
-missing is `slice.orca_missing` at the first slice job.
+refused Sentry setting is not sent. **A start-up slice that failed**
+([The start-up slice](#the-start-up-slice)) is the same kind of failure at start: its line
+`slice_service_start_failed` with `what` `start_slice` (and no `setting`) is one error, title
+`Slice service failed at start: start_slice (slice service)`, fingerprint
+`[slice, start_failed, start_slice]`, carrying `code`, `error_kind`, `error_detail`,
+`orca_reason`, `exit_code` or `signal`, all names the contract's kind `error` already holds;
+the process does not exit, so the library sends it in its own time.
 
 **The rows** (`sentry.ROUTES`, every event the slice service writes; the design details'
 table "The slice service's rows"):
@@ -3629,7 +3744,8 @@ table "The slice service's rows"):
 | `slice_http_refused` with `slice.unknown_job`, `slice.not_ready`, `slice.file_gone` or `slice.bad_request` (`ROUTINE_CODES`) | A line `routine`, info: answers of ordinary work after a restart or with two front servers at a deploy, never an error |
 | The same three events with any other code of the service's kind | An error, `<Request or Upload> failed inside the service: <code> (slice service)`, fingerprint `[slice, <code>, <subject>]`; `slice.unexpected` with an exception's fields is an unexpected failure (below) |
 | `slice_http_error`, `http_server_message` with a traceback, `slice_sweeper_error`, `slice_cleanup_error`, `slice_file_delete_error`, `slice_service_orca_not_gone`, `slice_service_lines_not_gathered`, `unexpected_exit`, `thread_failed` | An error: with an exception's fields, `Unexpected failure: <class> in <innermost function> (slice service)`, fingerprint `[slice, <class>, <file>, <function>]`; without, `<work> failed: <event> (slice service)`, fingerprint `[slice, <event>, <subject>]`. Within its slice job's limit when the line names one |
-| `slice_service_start_failed` | Slice service failed at start (above) |
+| `slice_service_start_failed` | Slice service failed at start (above): a setting refused, or the start-up slice failed |
+| `slice_service_start_slice` | A line `container`, info (the start-up slice sliced, or stopped) |
 | `slice_service_restarted` | Slice service restarted without a stop (below) |
 | `slice_near_limit` | The early warning `slice-near-limit`, once while it stands for each limit (`memory`, `time`), `limit` the bound |
 | `slice_service_load` | Nothing but the early warning `memory-high` when the memory held passes 75 percent (`MEMORY_HIGH_SHARE`) of the slice container's limit, read from the cgroup's `memory.max` (`sentry.memory_limit_kb`; none when unreadable or `max`) |
@@ -3890,9 +4006,10 @@ slice job as it was; the race of two attempts at once.
 | `filament_build.py` | The slice job's own filament profile with the plate's filament changes |
 | `settings_table.py` | The table of settings (`settings/table.json`, with `settings/classification.json`; the kept format 1 copy `settings/table-format-1.json`) and the check of the overrides against it |
 | `slicer.py` | Everything that runs Orca or reads what it writes |
-| `jobs.py` | The job queue: the places, progress reports with the count ahead, ending early and its reason, the replacement and the repeat, expiry, the stop, the log lines of the slice jobs |
+| `jobs.py` | The job queue: the places, progress reports with the count ahead, ending early and its reason, the replacement and the repeat, expiry, the stop, the log lines of the slice jobs; `run_beside`, the start-up slice on one of its places |
+| `start_slice.py` | The start-up slice: the built-in plate through a slice job's own code, its time limit, its lines, and the health check's answer it decides |
 | `log_buffer.py` | The log lines kept for the front server to collect, numbered, with their time and component |
-| `__main__.py` | `serve`: the Sentry sender made first, the server on a thread of its own, the stop signals and the order of the stop with the flush; `sentry-test` |
+| `__main__.py` | `serve`: the Sentry sender made first, the server on a thread of its own, the start-up slice started once it listens, the stop signals and the order of the stop with the flush; `sentry-test` |
 | `limits.py` | Every cap, the memory and time models, the memory ceiling setting, Sentry's four settings, and the sentences that refuse them |
 | `sentry.py` | The Sentry sender, the only module that imports `sentry_sdk`: the library started bare, the rows (`ROUTES`), the gate, the order of limits, the ceilings, the records in `<work>/sentry/`, the excepthooks, the failure at start, the restart without a stop and `sentry-test` |
 
