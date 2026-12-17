@@ -1631,6 +1631,48 @@ test('another printer type keeps every instance where it was measured from the p
   assert.equal(page.layout.model().figures, '256 × 256 mm, up to 250 mm tall, 5 mm apart');
 });
 
+test('the fit on another printer type checks each instance moved by the difference of the two centres, and moves none', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 3);
+  await enterLayout(page);
+  const where = page.layout.model().instances.map(({ x, y }) => [x, y]);
+  // all three fit the small plate once moved by the centres' difference (42, 32)
+  assert.deepEqual(await page.layout.fitOn(SMALL), { outside: 0, total: 3 });
+  // one moved to the H2S plate's right edge lies past the small plate's once moved
+  await moveTo(page, page.layout.model().instances[0].id, 320, 160);
+  assert.deepEqual(await page.layout.fitOn(SMALL), { outside: 1, total: 3 });
+  // the plate's own instances never move for it
+  assert.deepEqual(page.layout.model().instances.slice(1).map(({ x, y }) => [x, y]), where.slice(1));
+  assert.equal(page.layout.model().figures.startsWith('340 × 320 mm'), true);
+});
+
+test('laid out for a printer chosen on the Send step: the line with Go back, which restores the printer before', async () => {
+  const page = await openPage();
+  await enterLayout(page);
+  const shop = { printer: 'p1000000000000001', name: 'Shop H2S', model: 'Bambu Lab H2S' };
+  const hf6 = { diameter_mm: 0.6, flow: 'high_flow' };
+  page.store.set({ plate: {
+    target: { printer: 'p1000000000000003', name: 'Alex X1C', model: 'Bambu Lab X1 Carbon' }, nozzle: { diameter_mm: 0.4, flow: 'standard' },
+    laidOutFor: { name: 'Alex X1C', fromName: 'Shop H2S', from: { target: shop, nozzle: hf6 } },
+  } });
+  await settleAll(page);
+  const [note] = page.layout.model().notes;
+  assert.deepEqual([note.kind, note.what, note.actions.map((a) => a.label)],
+    ['info', 'Laid out for Alex X1C, chosen on the Send step.', ['Go back to Shop H2S']]);
+  note.actions[0].run();
+  await settleAll(page);
+  const { plate } = page.store.get();
+  assert.deepEqual([plate.target, plate.nozzle, plate.laidOutFor], [shop, hf6, null]);
+  assert.deepEqual(page.layout.model().notes, []);
+});
+
+test('the fit on another printer type with no instance is every instance fitting', async () => {
+  const page = await openPage();
+  await enterLayout(page);
+  assert.deepEqual(await page.layout.fitOn(SMALL), { outside: 0, total: 0 });
+});
+
 test('the plate\'s target gone before a slice is said under the view, naming who removed it, until the target is chosen again', async () => {
   const page = await openPage();
   await enterLayout(page);

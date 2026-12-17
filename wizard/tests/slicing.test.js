@@ -220,6 +220,20 @@ test('a plate whose profile the configuration no longer offers is not sent: Back
   assert.deepEqual(page.view().actions.map((a) => a.id), ['settings']);
 });
 
+test('a configuration still worked out for the printer type before the plate\'s is never sent to that printer type', async () => {
+  const page = await openPage();
+  const h2s = { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' };
+  page.store.set({ configurationFor: h2s, plate: { sliceFor: { printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' } } });
+  await page.enter();
+  assert.equal(page.submissions().length, 0);
+  assert.equal(page.view().report.code, 'wizard.plate_not_ready');
+  // worked out for it, the plate is sent
+  page.store.set({ plate: { sliceFor: h2s } });
+  await page.leave();
+  await page.enter();
+  assert.equal(page.submissions().length, 1);
+});
+
 test('an accepted answer the page cannot use is the wizard\'s bad answer, shown with Slice again', async () => {
   const page = await openPage();
   page.server.script('POST', '/api/slices', steps.answer(202, { slice: { id: 'no spaces allowed' } }));

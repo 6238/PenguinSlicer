@@ -24,6 +24,7 @@ import { instanceTurn, layOnFace, rotateVector } from './geometry/turn.js';
 import * as W from './layout-sentences.js';
 import { contextOf, goneSentence, targetLabel } from './plate-target.js';
 import { LAYOUT_SIZES } from './sentences/settings-sentences.js';
+import { GO_BACK_TO, LAID_OUT_FOR } from './sentences/send-sentences.js';
 
 const DOWN = [0, 0, -1];
 const SAME_FACE = 1 - 1e-6;
@@ -166,7 +167,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   }
 
   // ---- the plate configuration the worker is asked about
-  function plateMessage(list = instances) {
+  function plateMessage(list = instances, p = printer()) {
     const keys = [...new Set(list.map((i) => i.part))];
     const refs = new Map(keys.map((k, n) => [k, `p${n + 1}`]));
     const partsField = {};
@@ -176,7 +177,6 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       partsField[refs.get(key)] = { name: row ? row.name : 'part', sha256: key.split('.')[0], units: key.split('.')[1] };
       geometryField[refs.get(key)] = key;
     }
-    const p = printer();
     return {
       plateConfiguration: {
         parts: partsField,
@@ -435,8 +435,19 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     return { kind: 'info', what: goneSentence(plate.targetGone, targetLabel(plate.target, ctx)), actions: [], instances: [] };
   }
 
+  // Laid out for a printer chosen on the Send step (several printers' details, "Lay out for"): the
+  // line with Go back to the printer before, which restores it and its nozzle chosen (the centre
+  // move then puts every instance back where it was measured from the plate's centre). The Send
+  // step keeps `laidOutFor` in the store's plate until a sliced file is made for the plate.
+  function laidOutNote() {
+    const { laidOutFor } = store.get().plate;
+    if (!laidOutFor) return null;
+    const back = () => store.set({ plate: { target: laidOutFor.from.target, nozzle: laidOutFor.from.nozzle, laidOutFor: null, targetGone: null } });
+    return { kind: 'info', what: LAID_OUT_FOR(laidOutFor.name), actions: [{ label: GO_BACK_TO(laidOutFor.fromName), run: back }], instances: [] };
+  }
+
   function shownNotes() {
-    return [targetNote(), notes.slice, shownNote('lay'), shownNote('arrange')].filter(Boolean);
+    return [targetNote(), laidOutNote(), notes.slice, shownNote('lay'), shownNote('arrange')].filter(Boolean);
   }
 
   // Whether the plate's instances wait for their first check: the stored plate's, from the
@@ -951,8 +962,26 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       || state.configuration !== before.configuration || state.settingsTable !== before.settingsTable || state.printer !== before.printer) {
       if (instances.length) recheck();
     }
-    if (state.plate.targetGone !== before.plate.targetGone || state.plate.target !== before.plate.target) tell();
+    if (state.plate.targetGone !== before.plate.targetGone || state.plate.target !== before.plate.target
+      || state.plate.laidOutFor !== before.plate.laidOutFor) tell();
   });
+  // The Send step's fit (several printers' details, "Fit"): the plate's instances, each moved by
+  // the difference of the two plates' centres, checked by the placement check against another
+  // printer type's plate (`entry`, the table's catalog entry); {outside, total}, `outside` the
+  // instances any broken rule names. Nothing moves and nothing is stored.
+  async function fitOn(entry) {
+    const from = printer();
+    const to = printerOf({ printer: entry });
+    const total = instances.length;
+    if (!from || !to || !total) return { outside: 0, total };
+    const dx = (to.min[0] + to.max[0]) / 2 - (from.min[0] + from.max[0]) / 2;
+    const dy = (to.min[1] + to.max[1]) / 2 - (from.min[1] + from.max[1]) / 2;
+    const moved = instances.map((i) => ({ ...i, x: i.x + dx, y: i.y + dy }));
+    const listed = listedKeys();
+    if (moved.some((i) => !listed.has(i.part))) throw superseded();
+    const answer = await ask(geometry.check(plateMessage(moved, to)));
+    return { outside: new Set(answer.problems.flatMap((q) => q.instances)).size, total };
+  }
   async function centreMove(dx, dy) {
     instances = instances.map((i) => ({ ...i, x: i.x + dx, y: i.y + dy }));
     version += 1;
@@ -1011,6 +1040,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     catchUp() { return loaded ? track(inTurn(join)) : Promise.resolve(); },
     // The settings changed (supports on or off): the spacing follows, and nothing moves.
     settingsChanged() { if (instances.length) recheck(); },
+    fitOn,
     // The Preview step did not slice the plate (Turn on Supports and slice again found it too close
     // together): its line, grey, above the step's usual messages until the user leaves the step.
     notSliced(text) { notes.slice = { kind: 'info', what: text, actions: [], instances: [] }; tell(); },

@@ -133,6 +133,14 @@ look-printer: build
 look-configuration: build
 	$(PY) $(CURDIR)/tests_browser/look_configuration.py
 
+# Pictures of the Settings step, the Send step's printer choice and its lines, the Layout step's
+# lines and the printer-status icon with its details for several printers, at 320 and 640 px beside
+# the mockup "before other Onshape groups"'s nearest, with index.html, into
+# docs/orchestration/before-other-teams/look/printer-choice/. For a person to compare; it passes or
+# fails nothing.
+look-printer-choice: build
+	$(PY) $(CURDIR)/tests_browser/look_printer_choice.py
+
 # Pictures of the Send step with a printer, and of pairing and unpairing in the printer details,
 # beside the mockup's, at 320, 480, 520 and 680 px, into
 # docs/orchestration/printer/look/wizard-p2-pairing-send/.

@@ -1,19 +1,15 @@
 """The wizard's printer half in Chromium, as a user drives it (wizard/README.md, "The
 printer-status icon", "Pairing a printer", "The Send step", "After Send"): the icon in the
-header and its printer details, the pairing form, Send, the print card and its buttons. A test
-acts through what a user sees and reads the wizard's state only to know when something has
-settled; every wait is on the page reaching a state, asked on each animation frame, behind the
-suite's backstop.
+header and its printer details, the configuration area's Printers section (Add a printer
+connector, Add a printer), Send, the print card and its buttons. A test acts through what a user
+sees and reads the wizard's state only to know when something has settled; every wait is on the
+page reaching a state, asked on each animation frame, behind the suite's backstop.
 
 What the page showed along the way is kept by the page itself, so that a test can say the icon
 and the print card followed a delivery job through every stage without having been looking at
 the moment each was drawn: `watch(w)` puts an observer on the icon's word and a listener on the
 print card's model, and `seen(w)` gives both lists.
 """
-
-import re
-
-PAIRED = re.compile(r"^Paired with (.+)\. Everyone in (.+) can now send to it\.$")
 
 
 def watch(w):
@@ -53,29 +49,70 @@ def close_details(w):
     w.page.wait_for_selector("#pstat-pop", state="hidden")
 
 
-def pair_in_the_details(w, front, connector):
-    """Pairing as an administrator does it: `pair` on the connector's computer shows a
-    code, `run` offers it (the front server's log shows the offer refused until the code is
-    typed), the code is typed into the printer details' pairing form, and the connector's next
-    offer collects its token. Waits until the icon shows the printer free; gives the printer's
-    name and the notification."""
+def open_printers(w):
+    """The configuration area opened with the gear, on its Printers section."""
+    w.page.click("#config-open")
+    w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-add")
+
+
+def close_printers(w):
+    w.page.click("#cfg-close")
+    w.page.wait_for_selector("#config", state="hidden")
+
+
+def pair_in_the_printers_section(w, front, connector, name="Shop"):
+    """Pairing as an administrator does it: `pair` on the connector's computer shows a code,
+    `run` offers it (the front server's log shows the offer refused until the code is typed),
+    the code and a name are typed into Add a printer connector of the Printers section, and the
+    connector's next offer collects its token. Ends back on the section's rows, the printer
+    connector listed; gives the green line the section said."""
     code = connector.pair()
     mark = front.running.mark()
     connector.start()
     front.running.wait_for_event("connector_request", route="pair", status=404, since=mark)
-    open_details(w)
-    w.page.fill("#pp-code", code.lower().replace("-", " "))
-    w.page.press("#pp-code", "Enter")
-    w.until("return document.querySelector('#notices .n-what') !== null;", what="the pairing's notification")
-    said = w.page.locator("#notices .n-what").inner_text()
+    open_printers(w)
+    w.page.locator("#cfg-body .cfg-add", has_text="Add a printer connector").click()
+    w.page.wait_for_selector("#cfg-task-button")
+    inputs = w.page.locator("#cfg-body input")
+    inputs.nth(0).fill(code.lower().replace("-", " "))
+    inputs.nth(1).fill(name)
+    w.page.click("#cfg-task-button")
     front.running.wait_for_event("token_collected", since=mark)
     connector.wait_for(r"paired with PenguinSlicer", "the connector's word that it is paired")
-    # The icon shows the grey dot and "…" until the connector's first sync, then Free at the
-    # page's next ask (every second in the run, `PENGUIN_PRINTER_POLL_S`).
+    w.until("return [...document.querySelectorAll('#cfg-body .cfg-conn')].some((e) => e.textContent.includes(arg));",
+            arg=name, what=f"the printer connector {name} listed")
+    return w.page.locator("#config [role=status]").all_inner_texts()
+
+
+def add_in_the_printers_section(w, front, connector_name, printer, name):
+    """Add a printer, as an administrator does it, on the printer connector `connector_name`:
+    its name, and the serial number, IP address and access code read from the printer's screen
+    (the simulated printer's, its address with its two ports), typed into the task's fields; the
+    printer connector checks them at the printer and the relay lists it. Ends back on the rows,
+    the printer listed; gives its id."""
+    mark = front.running.mark()
+    w.page.locator("#cfg-body .cfg-add", has_text=f"Add a printer to {connector_name}").click()
+    w.page.wait_for_selector("#cfg-task-button")
+    inputs = w.page.locator("#cfg-body input")
+    for n, value in enumerate((name, printer.serial, printer.address, printer.access_code)):
+        inputs.nth(n).fill(value)
+    w.page.click("#cfg-task-button")
+    added = front.running.wait_for_event("printer_addition", result="applied", since=mark)
+    w.until("return [...document.querySelectorAll('#cfg-body .cfg-row')].some((e) => e.textContent.includes(arg));",
+            arg=name, what=f"the printer {name} listed")
+    return added["printer"]
+
+
+def pair_and_add(w, front, connector, printer, name="Shop H2S"):
+    """A printer connector paired and one printer added from the Printers section; the area
+    closed again, the icon showing the printer free. Gives the printer's name and id."""
+    pair_in_the_printers_section(w, front, connector)
+    printer_id = add_in_the_printers_section(w, front, "Shop", printer, name)
+    close_printers(w)
+    # The icon follows the printers list at the page's next ask (every 50 ms in the run,
+    # `PENGUIN_PRINTER_POLL_S`).
     wait_icon(w, "t === 'Free'", "the icon saying Free")
-    close_details(w)
-    name = w.run("return wizard.store.get().printerStatus.printer.name;")
-    return name, said
+    return name, printer_id
 
 
 def sliced_to_send(w, paths):
@@ -89,6 +126,8 @@ def sliced_to_send(w, paths):
 
 def press_send(w):
     """Press Send on the Send step (the button names the printer) and wait for the print card."""
+    w.until("const b = document.querySelector('#btn-do'); return b && !b.disabled;",
+            what=f"Send on: {w.run('const m = wizard.sending.model(); return JSON.stringify({button: m.button, view: m.view && m.view.kind, choice: m.printerChoice && {chosen: m.printerChoice.chosen, lines: m.printerChoice.lines, sendOff: m.printerChoice.sendOff}});')}")
     w.page.click("#btn-do")
     w.until("return wizard.printing.model().card !== null;", what="the print card")
     return w.run("return wizard.printing.model().card.id;")

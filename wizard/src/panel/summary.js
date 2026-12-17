@@ -13,10 +13,12 @@ export function changeLine({ section, label, value, profile }) {
   return `${section} › ${label}: ${value} (profile ${profile})`;
 }
 
-// The third line, or null while the plate has no target.
+// The third line, or null while the plate has no target. A change held at the Send step for a
+// nozzle its printer type lacks (`heldTarget`, sending.js's) is named in its place.
 export function targetLine(plate, ctx = {}) {
-  if (!plate.target) return null;
-  const label = targetLabel(plate.target, ctx);
+  const target = plate.heldTarget ?? plate.target;
+  if (!target) return null;
+  const label = targetLabel(target, ctx);
   return plate.nozzle ? SUMMARY_TARGET(label, nozzleWords(plate.nozzle)) : SUMMARY_NOZZLE_NOT_KNOWN(label);
 }
 

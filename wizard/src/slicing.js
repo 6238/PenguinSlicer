@@ -178,8 +178,15 @@ export function createSlicing({
   const tell = () => { for (const listener of listeners) listener(); };
 
   // ---- the plate configuration of the plate as it stands
+  // A plate is never sent with a configuration still worked out for another printer type and
+  // nozzle than the plate's (`configurationFor`, opening.js's, against `plate.sliceFor`): the page's
+  // readiness waits for the working-out (main.js), so this holds only when it could not be done.
   function make(submissionId) {
     const plate = storage.plate();
+    const { configurationFor: worked, plate: { sliceFor } } = store.get();
+    if (worked && sliceFor && (worked.printer !== sliceFor.printer || worked.nozzle_flow !== sliceFor.nozzle_flow)) {
+      return { configuration: null, problem: `the configuration is worked out for ${worked.printer} ${worked.nozzle_flow}, not ${sliceFor.printer} ${sliceFor.nozzle_flow}` };
+    }
     return plateConfiguration({ plate, configuration: store.get().configuration, plateId: plate.plate_id, submissionId, now: clock.now() });
   }
 

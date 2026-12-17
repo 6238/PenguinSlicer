@@ -163,3 +163,38 @@
 #wizard .send-sum .pick-list { left: auto; right: 0; min-width: 0; width: min(270px, calc(var(--panel-width, 320px) - 40px)); }
 #wizard .send-nozzle { margin-top: 6px; font-size: 12px; line-height: 16px; color: var(--muted); }
 #wizard .send-nozzle .amber { color: var(--warn); font-weight: 600; }
+
+/* ---- a menu of rows with states (panel/pick-menu.js: the Settings step's Filament, Printer and
+   Nozzle, the Send step's printer choice), the mockup's rules with its later 16 × 10 chevron ---- */
+#wizard .pick { position: relative; display: block; min-width: 0; }
+#wizard .pick-btn { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 8px 40px 8px 8px; position: relative;
+                    background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+#wizard .pick-btn .pick-label { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wizard .pick-btn .pick-state { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wizard .pick-chev { position: absolute; right: 10px; top: 50%; width: 16px; height: 10px; margin-top: -5px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%232b3440' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 16px 10px; }
+#wizard .pick-list { position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 35; margin: 0; padding: 4px; list-style: none; min-width: 230px;
+                     background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(31, 35, 40, 0.18); max-height: 340px; overflow-y: auto; }
+#wizard .pick-head { padding: 6px 8px 2px; font-size: 12px; font-weight: 600; font-variant-caps: all-small-caps; letter-spacing: 0.05em; color: var(--muted); }
+#wizard .pick-item { padding: 6px 8px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+#wizard .pick-item:hover, #wizard .pick-item:focus-visible { background: var(--panel-2); outline: none; }
+#wizard .pick-item.on { background: #ddf4ff; }
+#wizard .pick-item.off { cursor: default; color: var(--muted); }
+#wizard .pick-item.off:hover { background: none; }
+#wizard .pick-top { display: flex; align-items: center; gap: 6px; }
+#wizard .pick-item .pick-label { font-weight: 600; }
+#wizard .pick-item.off .pick-label { font-weight: 400; }
+#wizard .pick-state { font-size: 12px; color: var(--muted); }
+#wizard .pick-state.green { color: var(--ok); }
+#wizard .pick-state.blue { color: #0969da; }
+#wizard .pick-state.amber { color: var(--warn); }
+#wizard .pick-line { font-size: 12px; color: var(--muted); margin-top: 1px; padding-left: 0; }
+#wizard .pick-swatch { flex: none; width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(31, 35, 40, 0.3); }
+
+/* ---- the Settings step: grey lines under the fields, the printer as a plain line, the Orca print
+   settings taken (the mockup's) ---- */
+#wizard .grey-line { margin: -6px 0 14px; font-size: 12px; color: var(--muted); }
+#wizard .grey-line .linkish { font-size: 12px; }
+#wizard .plain-line { padding: 8px 0 2px; font-weight: 600; }
+#wizard .grey-line.field-after { margin: 4px 0 0; }
+#wizard .grey-line.orca-line { margin-top: -4px; overflow-wrap: anywhere; }

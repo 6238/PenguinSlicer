@@ -18,8 +18,10 @@ const CASES = JSON.parse(readFileSync(join(HERE, 'fakes', 'printer-cases.json'),
 const CONTRACT = readFileSync(join(EXAMPLES, '..', 'wizard-front-server.md'), 'utf8');
 const printerExample = (name) => example(`wizard-front/${name}`);
 
+// (a front server of stage 1: the printer's model answers the pairing routes, which a front
+// server of now has retired)
 function setUp(setup = {}) {
-  const server = new FakeFrontServer();
+  const server = new FakeFrontServer({ printersBefore: true });
   if (setup.printer) {
     const body = printerExample(setup.printer);
     server.setPrinter({ printer: { ...body.printer, ...setup.printer_with } });

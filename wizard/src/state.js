@@ -11,6 +11,8 @@
 //   configuration the configuration document from /api/configuration, or null
 //   configSource  its `source`, 'group' or 'default', or null
 //   configName    the configuration's `name`, shown after "Config: ", or null
+//   configurationFor the printer type and nozzle ({printer, nozzle_flow}) the configuration is
+//                 worked out for (opening.js), which slicing.js holds against `plate.sliceFor`
 //   settingsTable the table of settings from /api/settings-table, or null
 //   printer       the table's catalog entry of the configuration's printer (its printable area
 //                 and height), or null
@@ -21,7 +23,11 @@
 //                 target, nozzle, sliceFor and targetGone, the plate's target, the nozzle chosen,
 //                 the printer type and nozzle sliced for, and a target that went ({name, by}),
 //                 which plate-target.js keeps in step with the stored plate (a step that changes
-//                 the target writes {target, nozzle, targetGone: null} here)
+//                 the target writes {target, nozzle, targetGone: null} here); and the Send
+//                 step's (sending.js), in memory only: laidOutFor ({name, fromName, from: {target,
+//                 nozzle}}, the Layout step's line after Lay out for, until a sliced file is
+//                 made) and heldTarget (a printer chosen whose printer type lacks the nozzle
+//                 chosen, held until Change settings, which the summary names)
 //   advanced      whether advanced settings is open, over the Settings step (settings.js)
 //   layoutProblem the Layout step's first problem, which holds Next, or null
 //   layoutChecking whether the plate's instances wait for their first check (the stored plate's,
@@ -65,6 +71,7 @@ export function createStore() {
     configuration: null,
     configSource: null,
     configName: null,
+    configurationFor: null,
     settingsTable: null,
     printer: null,
     plate: { parts: 0, instances: 0, arriving: 0, arrivingInstances: 0, filament: null, filamentFull: null, profile: null, changes: [] },

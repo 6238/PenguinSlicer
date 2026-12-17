@@ -229,16 +229,49 @@ export function createSending({
   let outcome = null;              // {key, nozzleKey, slicedKey, value}: a change's outcome, once worked out
   let working = null;              // the key whose outcome is being worked out
   let chosenTold = null;           // the change whose page line was told
+  // {entry}: a row chosen whose printer type has no such nozzle as the one chosen. The nozzle chosen
+  // stays across a change of printer, so the change is held here, not written to the plate (whose
+  // target would then settle to that printer type's own nozzle, plate-target.js), until Change
+  // settings writes it; Go back or another choice drops it.
+  let pending = null;
+  // The printer of the user's last accepted send, whose delivery job printing.js follows: while
+  // it has not ended the button follows its stage there only, and another printer takes a send at
+  // once ("A user with a print on one printer may send another plate to another at once").
+  let liveOn = null;
+  const liveFor = (printerId) => {
+    const live = printing ? printing.live() : null;
+    return live && (liveOn === null || printerId === null || printerId === liveOn) ? live : null;
+  };
+  const chosenPrinterId = () => {
+    const target = listMode() ? store.get().plate.target : null;
+    return target && target.printer ? target.printer : null;
+  };
+  // The held row is also the store's plate `heldTarget`, which the summary names (panel/summary.js);
+  // written after the drawing (`later`) when the held row is dropped while the model is worked out.
+  function setPending(next, { later = false } = {}) {
+    pending = next;
+    const held = next ? targetOfEntry(next.entry) : null;
+    const write = () => {
+      if (JSON.stringify(store.get().plate.heldTarget ?? null) !== JSON.stringify(held)) store.set({ plate: { heldTarget: held } });
+    };
+    if (later) queueMicrotask(write); else write();
+  }
 
   const nozzleKeyOf = (n) => (n ? `${n.diameter_mm}|${n.flow}` : '');
   // A sliced file shown: what it was sliced for (the plate's `sliceFor` then), so that a change of
   // printer is weighed against it; whether that was news.
-  function noteDone() {
+  function noteDone(atOnce = false) {
     const slice = doneSlice();
     const sliceFor = store.get().plate.sliceFor;
     if (!slice || !sliceFor || !sliceFor.printer || (lastDone && lastDone.slice === slice)) return false;
-    // a new sliced file after an earlier one: what the change asked for is done
+    // a new sliced file after an earlier one: what the change asked for is done, and the Layout
+    // step's line of Lay out for goes (at once from the slicing's telling; after this drawing
+    // otherwise, since the store is not changed while the model is worked out)
     if (lastDone) { previous = null; outcome = null; }
+    if (store.get().plate.laidOutFor) {
+      const clear = () => { if (store.get().plate.laidOutFor) store.set({ plate: { laidOutFor: null } }); };
+      if (atOnce) clear(); else queueMicrotask(clear);
+    }
     lastDone = { slice, key: sliceKey(sliceFor) };
     slices.set(lastDone.key, slice);
     return true;
@@ -289,8 +322,10 @@ export function createSending({
     const id = `${key} ${nozzleKeyOf(state.plate.nozzle)} ${value.outcome}`;
     if (chosenTold === id) return;
     chosenTold = id;
-    const from = previous && previous.target ? (previous.target.printer ?? 'download') : null;
-    const target = state.plate.target;
+    // (a change held for a nozzle its printer type lacks goes from the plate's target to the held row)
+    const before = pending ? state.plate.target : (previous && previous.target) || null;
+    const from = before ? (before.printer ?? 'download') : null;
+    const target = pending ? targetOfEntry(pending.entry) : state.plate.target;
     const p = target && target.printer && state.printers ? state.printers.printers.find((x) => x.id === target.printer) : null;
     try {
       const result = printerChosen({
@@ -317,7 +352,9 @@ export function createSending({
       if (e.type && !rows.some((r) => r.heading) && entries.some((x) => x.printer)) rows.push({ heading: FOR_DOWNLOAD_HEADING });
       rows.push(rowOf(e, { nozzle, catalog, compare: true, filament: filament ? filament.name : null, filamentFits: filamentFitsHere }));
     }
-    const entry = entryOf(entries, target, catalog, c.printers);
+    const current = entryOf(entries, target, catalog, c.printers);
+    if (pending && !entries.some((e) => entryKey(e) === entryKey(pending.entry))) setPending(null, { later: true });
+    const entry = pending ? pending.entry : current;
     noteDone();
     const done = doneSlice();
     const slicedKey = lastDone ? lastDone.key : null;
@@ -329,12 +366,13 @@ export function createSending({
       rows, chosen: entry ? entryKey(entry) : null, single: entries.length < 2, label: entry ? entryName(entry) : null,
       nozzleLines: entry && nozzle ? nozzleLinesOf(entry, nozzle) : [], lines, noPrinter,
       download: Boolean(noPrinter || (entry && entry.type)), holdsCard: false, sendOff: false, printer: entry && entry.printer ? entry.printer.id : null,
+      held: Boolean(pending),
     };
     if (!entry || !nozzle || !slicedKey) return base;
     const type = typeOf(entry, nozzle, catalog);
     const key = entryKey(entry);
     const same = !type.reason && sliceKey(type) === slicedKey;
-    const prevEntry = previous ? entryOf(entries, previous.target, catalog, c.printers) : null;
+    const prevEntry = pending ? current : (previous ? entryOf(entries, previous.target, catalog, c.printers) : null);
     const backAction = prevEntry && entryKey(prevEntry) !== key ? { label: S.GO_BACK_TO(entryName(prevEntry)), run: () => goBack() } : null;
     // a change that asks for work
     let value = same ? changeOutcome({ entry, nozzle, catalog, slicedKey }) : null;
@@ -364,8 +402,8 @@ export function createSending({
       const name = entryName(entry);
       const actions = [];
       if (value) {
-        if (value.kind === 'no_nozzle' || value.kind === 'settings') actions.push({ label: S.CHANGE_SETTINGS, run: () => goTo('settings') });
-        if (value.kind === 'layout') actions.push({ label: S.LAY_OUT_FOR(name), primary: true, run: () => goTo('layout') });
+        if (value.kind === 'no_nozzle' || value.kind === 'settings') actions.push({ label: S.CHANGE_SETTINGS, run: () => { commitPending(); goTo('settings'); } });
+        if (value.kind === 'layout') actions.push({ label: S.LAY_OUT_FOR(name), primary: true, run: () => layOutFor(name, prevEntry) });
         if (value.kind === 'slice') actions.push({ label: S.SLICE_FOR(name), primary: true, run: () => goTo('preview') });
       }
       if (backAction) actions.push(backAction);
@@ -411,19 +449,54 @@ export function createSending({
     const entries = choiceEntries({ printers: c.printers, downloadPrinters: c.downloadPrinters, catalog: c.catalogPrinters });
     const entry = entries.find((e) => entryKey(e) === key);
     const now = entryOf(entries, state.plate.target, c.catalogPrinters, c.printers);
-    if (!entry || (now && entryKey(now) === key)) return;
+    if (!entry) return;
+    if (now && entryKey(now) === key) {
+      if (pending) { setPending(null); tell(); }
+      return;
+    }
     const back = previous ? entryOf(entries, previous.target, c.catalogPrinters, c.printers) : null;
-    if (back && entryKey(back) === key) { goBack(); return; }
+    if (back && entryKey(back) === key) { setPending(null); goBack(); return; }
+    // the nozzle chosen stays: a printer type with no such nozzle is held, not written (`pending`)
+    if (state.plate.nozzle && typeOf(entry, state.plate.nozzle, c.catalogPrinters).reason === 'nozzle_not_in_catalog') {
+      setPending({ entry });
+      choiceView(null);
+      tell();
+      return;
+    }
+    setPending(null);
     if (!previous && state.plate.target) previous = { target: state.plate.target, nozzle: state.plate.nozzle };
-    const target = entry.printer
-      ? { printer: entry.printer.id, name: entry.printer.name, model: entry.printer.model ?? null }
-      : { printer_type: { ...entry.type } };
-    store.set({ plate: { target, nozzle: state.plate.nozzle ?? entry.nozzle ?? null, targetGone: null } });
+    store.set({ plate: { target: targetOfEntry(entry), nozzle: state.plate.nozzle ?? entry.nozzle ?? null, targetGone: null } });
     // the change's outcome is worked out at once, whoever draws it
     choiceView(null);
     tell();
   }
+  // Lay out for: the Layout step opens with its line "Laid out for <name>, chosen on the Send step."
+  // and Go back to the printer before (layout.js draws it from the store's plate `laidOutFor`), until
+  // a sliced file is made for the plate (noteDone).
+  function layOutFor(name, prevEntry) {
+    const back = previous ?? null;
+    if (back && prevEntry) store.set({ plate: { laidOutFor: { name, fromName: entryName(prevEntry), from: { target: back.target, nozzle: back.nozzle } } } });
+    goTo('layout');
+  }
+  // A row's plate target: a printer's, or a printer type's.
+  function targetOfEntry(entry) {
+    return entry.printer
+      ? { printer: entry.printer.id, name: entry.printer.name, model: entry.printer.model ?? null }
+      : { printer_type: { ...entry.type } };
+  }
+  // Change settings on a printer type with no such nozzle: the held change is written, the target
+  // before kept for Go back; the plate's target then settles to that printer type's own nozzle,
+  // which the Settings step shows to be chosen.
+  function commitPending() {
+    if (!pending) return;
+    const { entry } = pending;
+    pending = null;
+    const state = store.get();
+    if (!previous && state.plate.target) previous = { target: state.plate.target, nozzle: state.plate.nozzle };
+    store.set({ plate: { target: targetOfEntry(entry), heldTarget: null, targetGone: null } });
+  }
   function goBack() {
+    if (pending) { setPending(null); tell(); return; }
     if (!previous) return;
     const back = previous;
     previous = null;
@@ -472,12 +545,14 @@ export function createSending({
     const downloadOnly = Boolean(choice && choice.download);
     const effective = v.kind === 'none' || v.kind === 'unpaired' || downloadOnly ? 'download' : action;
     const caret = v.caret && !downloadOnly;
-    const live = printing ? printing.live() : null;
+    const live = liveFor(choice ? choice.printer : null);
     let button;
     if (effective === 'download') button = { label: DOWNLOAD, disabled: !slice, caret };
     else if (live) button = { label: live.label, disabled: true, caret };
     else if (sent && v.kind !== 'mine') button = { label: T.MINE_BUTTON.sending, disabled: true, caret };
     else button = { label: v.label, disabled: !slice || v.sendOff || waitsForChoice || busy || rateTimer !== null || Boolean(choice && choice.sendOff), caret };
+    // a change held for a nozzle its printer type lacks: the button, off, names the row chosen
+    if (choice && choice.held && button.label === v.label) button = { ...button, label: T.SEND_TO(choice.label), disabled: true };
     return {
       printerChoice: choice,
       view: v,
@@ -508,7 +583,7 @@ export function createSending({
 
   async function send() {
     const slice = doneSlice();
-    if (!slice || busy || rateTimer !== null || sent || (printing && printing.live())) return { ok: false };
+    if (!slice || busy || rateTimer !== null || sent || liveFor(chosenPrinterId())) return { ok: false };
     const v = view();
     if (v.kind !== 'ready') return { ok: false };
     // with "Print from" shown the send names the source chosen; without it, as before
@@ -541,6 +616,7 @@ export function createSending({
       const delivery = answer.body && answer.body.delivery;
       // the user's last printer of the Onshape group, for the next plate's target
       if (printerId && storage && store.get().group) storage.setLastPrinter(store.get().group, printerId).catch(() => {});
+      liveOn = printerId;
       accepted(slice, delivery);
       tell();
       return { ok: true, delivery };
@@ -574,7 +650,7 @@ export function createSending({
   // The plate is no longer this sliced plate: what was said of it goes.
   slicing.subscribe(() => {
     const slice = doneSlice();
-    let changed = noteDone();
+    let changed = noteDone(true);
     if (picked && picked.slice !== slice) { picked = null; changed = true; }
     for (const held of ['refusal', 'error', 'sent']) {
       const value = { refusal, error, sent }[held];
@@ -602,6 +678,8 @@ export function createSending({
       picked = null;
       told = null;
       previous = null;
+      liveOn = null;
+      setPending(null, { later: true });
       outcome = null;
       lastDone = null;
       slices.clear();

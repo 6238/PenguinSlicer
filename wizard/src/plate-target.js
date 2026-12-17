@@ -158,6 +158,9 @@ export function createPlateTarget({ store, storage }) {
   let written = null;
   let last = { group: null, id: undefined };
   let busy = false;
+  // the target (and nozzle) shown before the printers list by the rule over no printers, written
+  // nowhere: never taken as the plate's own once the list is known (unit 2J2)
+  let provisional = null;
 
   function readLast(group) {
     if (last.group === group) return;
@@ -182,12 +185,16 @@ export function createPlateTarget({ store, storage }) {
         nozzle = stored.nozzle;
         written = json({ target, nozzle });
         gone = null;
+        provisional = null;
       }
       if (state.group) readLast(state.group);
       const ctx = contextOf(state);
       if (ctx.catalogPrinters.length) {
         if (ctx.known && last.id !== undefined) {
-          const settled = settleTarget({ stored: { target, nozzle }, ...ctx, lastPrinter: last.id });
+          const shownOnly = provisional !== null && provisional === json({ target, nozzle });
+          provisional = null;
+          const stored = shownOnly ? { target: null, nozzle: null } : { target, nozzle };
+          const settled = settleTarget({ stored, ...ctx, lastPrinter: last.id });
           if (settled.gone) gone = settled.gone;
           target = settled.target;
           nozzle = settled.nozzle;
@@ -198,6 +205,7 @@ export function createPlateTarget({ store, storage }) {
         } else if (!target) {
           target = targetFor({ printers: [], downloadPrinters: ctx.downloadPrinters, catalogPrinters: ctx.catalogPrinters });
           nozzle = defaultNozzle(target, ctx);
+          provisional = json({ target, nozzle });
         }
       }
       const pair = target && nozzle ? sliceForOf(target, nozzle, ctx) : null;

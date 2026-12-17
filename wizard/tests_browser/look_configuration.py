@@ -53,7 +53,9 @@ def main():
             for unit, screens in screen_lists():
                 for name, mockup, what, reach in screens:
                     for width in WIDTHS:
-                        with FakeFrontServer(DIST) as server:
+                        # a front server of now, with the printer's requests: a printer's screen
+                        # shows its three values
+                        with FakeFrontServer(DIST, printer=True) as server:
                             context = browser.new_context()
                             page = context.new_page()
                             page.set_default_timeout(60_000)    # a hang guard on each wait for an event

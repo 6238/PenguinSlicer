@@ -297,6 +297,102 @@ def test_the_list_and_the_menu_scroll_within_their_place(wizard, front_server, w
     assert no_sideways_scroll(w.page) == []
 
 
+# ---- every configuration screen of stage 2 (unit 2J2): the Printers section's own screens, drawn
+# from the printers list the page reads (a front server of now with the printer's requests), and
+# For download's task
+
+def stage_2_screens():
+    """Each stage 2 screen: (name, reach(w, width), its kind: the section's first screen, an item
+    with a form, a task, or a question in place of the foot)."""
+    def listed(w):
+        # the page's own printers list (GET /api/printers), never one put in its state
+        w.until("return wizard.store.get().printers !== null && wizard.store.get().printers.printers.length > 0;")
+        w.page.click("#config-open")
+        w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-conn")
+
+    def then(*clicks, wait):
+        def go(w, width):
+            listed(w)
+            for click in clicks:
+                click(w)
+            w.page.wait_for_selector(wait)
+        return go
+
+    def row(name):
+        return lambda w: w.page.locator("#cfg-body .cfg-row", has_text=name).first.click()
+
+    def link(text):
+        return lambda w: w.page.locator("#cfg-body .cfg-add", has_text=text).click()
+
+    def second_connector(w):
+        # the printer connectors by name: Alex's house, then Shop
+        w.page.locator("#cfg-body .cfg-conn").nth(1).click()
+
+    def remove(w):
+        w.page.wait_for_selector("#config .cfg-rm")
+        w.page.click("#config .cfg-rm")
+    return [
+        ("printers", then(wait="#cfg-body .cfg-conn"), "first"),
+        ("printer", then(row("Shop H2S"), wait="#cfg-body .cfg-whole"), "item"),
+        ("connector", then(second_connector, wait="#cfg-body .cfg-guide"), "item"),
+        ("pair", then(link("Add a printer connector"), wait="#cfg-task-button"), "task"),
+        ("add", then(link("Add a printer to Shop"), wait="#cfg-task-button"), "task"),
+        ("add_download", then(lambda w: w.page.click("#cfg-add-download"), wait="#cfg-task-button"), "task"),
+        ("remove_printer", then(row("Shop H2S"), remove, wait="#config [data-confirm=yes]"), "question"),
+        ("remove_connector", then(second_connector, remove, wait="#config [data-confirm=yes]"), "question"),
+    ]
+
+
+@pytest.fixture
+def printer_server():
+    from tests_browser.conftest import DIST
+    from tests_browser.fake_front_server import FakeFrontServer
+    with FakeFrontServer(DIST, printer=True) as server:
+        yield server
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+@pytest.mark.parametrize("name, reach, kind", stage_2_screens(), ids=[s[0] for s in stage_2_screens()])
+def test_every_stage_2_screen_holds_the_six_rules(page, printer_server, width, name, reach, kind):
+    w = Wizard(page, printer_server, width, 720)
+    reach(w, width)
+    # rule 1: one band, under the line "PenguinSlicer", with Close
+    assert w.page.locator("#cfg-band").count() == 1
+    assert w.page.locator("#cfg-close").is_visible()
+    brand = w.run("const b = [...document.querySelectorAll('#config *')].find((e) => e.children.length === 0 && e.textContent.trim() === 'PenguinSlicer'); "
+                  "return b ? b.getBoundingClientRect().bottom : null;")
+    assert brand is not None and brand <= w.page.locator("#cfg-band").bounding_box()["y"] + 1
+    # rule 2: the sections as a list from 480 px, as the band's menu below (on a section's own
+    # screen: an item's or a task's second band row is its way back)
+    assert w.page.locator("#cfg-nav").is_visible() == wide(width)
+    assert w.page.locator("#cfg-menu-btn").is_visible() == (not wide(width) and kind == "first")
+    # rule 3: the back button names where it goes, on every item and task
+    place = "#cfg-head" if wide(width) else "#cfg-line"
+    if kind in ("item", "task"):
+        assert w.page.locator(f"{place} .cfg-back").inner_text() == "‹ Printers"
+        assert w.page.get_attribute(f"{place} .cfg-back", "aria-label") == "Back to Printers"
+        # rule 4: a title followed by its line
+        assert w.page.locator(f"{place} .cfg-ttl, {place} .cfg-line-title").inner_text().strip()
+        assert w.page.locator("#cfg-body .cfg-kind").inner_text().strip()
+    # rule 5: one form with one foot, Save grey until something changed, Remove at the right
+    foot = w.page.locator("#cfg-body .cfg-foot-place")
+    assert foot.count() <= 1
+    if kind == "item" and w.page.locator("#cfg-save").count():
+        assert w.page.locator("#cfg-save").is_disabled()
+        assert not w.page.locator("#cfg-body .cfg-dirty").is_visible()
+        removing = w.page.locator("#cfg-body .cfg-rm")
+        assert removing.count() == 1
+        assert removing.bounding_box()["x"] > w.page.locator("#cfg-save").bounding_box()["x"]
+    if kind == "task":
+        assert foot_buttons(w) == [w.page.locator("#cfg-task-button").inner_text()]
+    # rule 6: a confirmation in place of the foot
+    if kind == "question":
+        assert w.page.locator("#config [data-confirm=yes]").is_visible()
+        assert not w.page.locator("#cfg-save").is_visible()
+    assert no_sideways_scroll(w.page) == []
+    assert w.problems == []
+
+
 # ---- For download and its task, saving
 
 def with_downloads(entries, revision="r2"):

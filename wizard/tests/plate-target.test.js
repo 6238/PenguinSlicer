@@ -142,6 +142,20 @@ test('before the printers list a new plate shows the rule\'s target over no prin
   assert.deepEqual(storage.writes, []);
 });
 
+test('a printer type for download shown before the printers list is not kept as the plate\'s target once a printer is listed', async () => {
+  const store = createStore();
+  const storage = fakeStorage();
+  createPlateTarget({ store, storage });
+  store.set({ plateId: 'plate-1', group: 'g1', settingsTable: TABLE, configuration: { filaments: [], download_printers: [X1C.printer_type] } });
+  storage.answerLast();
+  await new Promise((resolve) => { setImmediate(resolve); });
+  assert.deepEqual(store.get().plate.target, X1C, 'the rule over no printers, written nowhere');
+  assert.deepEqual(storage.writes, []);
+  store.set({ printers: listOf([printer('p1', 'Shop H2S')]) });
+  assert.deepEqual(store.get().plate.target, { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' });
+  assert.deepEqual(storage.writes, [{ target: { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: STD4 }]);
+});
+
 test('once the printers list and the last printer are read, the rule\'s target is written, the last printer first', async () => {
   const store = createStore();
   const storage = fakeStorage({ last: 'p2' });

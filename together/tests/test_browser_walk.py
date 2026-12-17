@@ -64,15 +64,15 @@ def test_a_user_adds_parts_lays_them_out_slices_inspects_the_preview_and_downloa
     assert lower.startswith(f"{int(top) - 1} / {total}"), (first, lower)
 
     w.next("send")
-    # No printer is paired: the Send step says so in one heading and one linked sentence, to the
-    # instructions for pairing a printer on GitHub, opened in a new tab (item 17).
+    # No printer: the Send step says so in its heading and the two lines of several printers'
+    # design, which point to the printer-status icon (the page reads the printers list of the real
+    # front server, which holds none).
     send = w.page.locator("#send-printer")
+    w.until("return document.querySelector('#send-printer').innerText.includes('This Onshape group has no printer yet.');",
+            what="the Send step's lines of no printer")
     text = send.inner_text()
     assert "Sliced file cannot be sent directly to printer." in text, text
-    link = send.locator("a", has_text="Follow these instructions to pair a printer with PenguinSlicer.")
-    assert link.get_attribute("href") == (
-        "https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md")
-    assert link.get_attribute("target") == "_blank"
+    assert "To add one, press No printer at the top of the panel." in text, text
     assert "Orca Slicer" not in text and "Bambu Studio" not in text, text
     download, body = w.download()
     assert download.suggested_filename == details["file"]

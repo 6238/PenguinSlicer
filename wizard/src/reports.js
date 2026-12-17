@@ -36,6 +36,15 @@ const isPlace = (p) => p !== null && typeof p === 'object' && !Array.isArray(p) 
   (p.kind === 'external' && Object.keys(p).length === 1)
   || (p.kind === 'ams' && Number.isInteger(p.unit) && Number.isInteger(p.slot) && Object.keys(p).length === 3));
 const placeOf = (p) => (p.kind === 'external' ? { kind: 'external' } : { kind: 'ams', unit: p.unit, slot: p.slot });
+// The page's lines of several printers (contracts/wizard-front-server.md, "The page's lines"),
+// each with its own fields: a printer or printer type chosen, the catalog's lost names shown, and
+// a printer for which no printer type and nozzle can be sliced. None carries a printer's serial
+// number, IP address or access code, or a part's name: only these fields are sent.
+const PAGE_LINES = {
+  printer_chosen: ['where', 'from', 'to', 'nozzle', 'fitted', 'outcome', 'slice'],
+  catalog_lost_shown: ['lost'],
+  printer_type_none: ['printer', 'model', 'diameter_mm', 'flow', 'reason'],
+};
 const BROWSER_CHARS = 40;
 const CARD_CHARS = 120;
 const DETAIL_CHARS = 1000;
@@ -97,6 +106,8 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
   let endingLinesRefused = false;
   // whether the front server refused a source_chosen (a front server of before it answers 400)
   let sourceChosenRefused = false;
+  // whether the front server refused a page line of several printers (one of before them answers 400)
+  let pageLinesRefused = false;
 
   // Waits until the limit a minute lets one more report go, and counts it; false when `stop()`
   // says the report is no longer to be sent.
@@ -177,6 +188,23 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
       // the lines for this page load)
       if (await send('/api/reports/failure', body)) return true;
       sourceChosenRefused = true;
+      return false;
+    },
+
+    // pageLine(what, fields): printer_chosen, catalog_lost_shown or printer_type_none, with the
+    // contract's fields of `what` taken from `fields` and nothing else (its callers say when: once
+    // a change, a page load and Onshape group, or a printer, nozzle and reason). As source_chosen:
+    // within the reports a minute, a line over it waiting for the limit; once one is not taken none
+    // is sent again this page load. Resolves to whether it was taken.
+    async pageLine(what, fields = {}) {
+      const names = PAGE_LINES[what];
+      if (!names) throw new Error(`${JSON.stringify(what)} is not a page line the contract lists`);
+      if (pageLinesRefused) return false;
+      if (!await waitForLimit(() => !signedIn() || pageLinesRefused)) return false;
+      const body = { ...headOf(what) };
+      for (const name of names) body[name] = fields[name] ?? null;
+      if (await send('/api/reports/failure', body)) return true;
+      pageLinesRefused = true;
       return false;
     },
 

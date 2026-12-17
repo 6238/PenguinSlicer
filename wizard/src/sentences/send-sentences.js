@@ -29,6 +29,8 @@ export const CHANGE_SETTINGS = 'Change settings';
 export const SLICE_FOR = (name) => `Slice for ${name}`;
 export const LAY_OUT_FOR = (name) => `Lay out for ${name}`;
 export const GO_BACK_TO = (name) => `Go back to ${name}`;
+// The Layout step's line after Lay out for, with Go back, until a sliced file is made for the plate.
+export const LAID_OUT_FOR = (name) => `Laid out for ${name}, chosen on the Send step.`;
 
 // The nozzle's line, once the parts are sliced for the chosen printer type and nozzle.
 export const NOZZLE_NOT_REPORTED_CHECK = (name) => `${name} has not reported its nozzle yet, so PenguinSlicer cannot check it.`;
