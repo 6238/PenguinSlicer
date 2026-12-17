@@ -166,7 +166,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   }
 
   // ---- the plate configuration the worker is asked about
-  function plateMessage(list = instances) {
+  function plateMessage(list = instances, p = printer()) {
     const keys = [...new Set(list.map((i) => i.part))];
     const refs = new Map(keys.map((k, n) => [k, `p${n + 1}`]));
     const partsField = {};
@@ -176,7 +176,6 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       partsField[refs.get(key)] = { name: row ? row.name : 'part', sha256: key.split('.')[0], units: key.split('.')[1] };
       geometryField[refs.get(key)] = key;
     }
-    const p = printer();
     return {
       plateConfiguration: {
         parts: partsField,
@@ -953,6 +952,23 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     }
     if (state.plate.targetGone !== before.plate.targetGone || state.plate.target !== before.plate.target) tell();
   });
+  // The Send step's fit (several printers' details, "Fit"): the plate's instances, each moved by
+  // the difference of the two plates' centres, checked by the placement check against another
+  // printer type's plate (`entry`, the table's catalog entry); {outside, total}, `outside` the
+  // instances any broken rule names. Nothing moves and nothing is stored.
+  async function fitOn(entry) {
+    const from = printer();
+    const to = printerOf({ printer: entry });
+    const total = instances.length;
+    if (!from || !to || !total) return { outside: 0, total };
+    const dx = (to.min[0] + to.max[0]) / 2 - (from.min[0] + from.max[0]) / 2;
+    const dy = (to.min[1] + to.max[1]) / 2 - (from.min[1] + from.max[1]) / 2;
+    const moved = instances.map((i) => ({ ...i, x: i.x + dx, y: i.y + dy }));
+    const listed = listedKeys();
+    if (moved.some((i) => !listed.has(i.part))) throw superseded();
+    const answer = await ask(geometry.check(plateMessage(moved, to)));
+    return { outside: new Set(answer.problems.flatMap((q) => q.instances)).size, total };
+  }
   async function centreMove(dx, dy) {
     instances = instances.map((i) => ({ ...i, x: i.x + dx, y: i.y + dy }));
     version += 1;
@@ -1011,6 +1027,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     catchUp() { return loaded ? track(inTurn(join)) : Promise.resolve(); },
     // The settings changed (supports on or off): the spacing follows, and nothing moves.
     settingsChanged() { if (instances.length) recheck(); },
+    fitOn,
     // The Preview step did not slice the plate (Turn on Supports and slice again found it too close
     // together): its line, grey, above the step's usual messages until the user leaves the step.
     notSliced(text) { notes.slice = { kind: 'info', what: text, actions: [], instances: [] }; tell(); },

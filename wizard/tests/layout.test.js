@@ -1631,6 +1631,28 @@ test('another printer type keeps every instance where it was measured from the p
   assert.equal(page.layout.model().figures, '256 × 256 mm, up to 250 mm tall, 5 mm apart');
 });
 
+test('the fit on another printer type checks each instance moved by the difference of the two centres, and moves none', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 3);
+  await enterLayout(page);
+  const where = page.layout.model().instances.map(({ x, y }) => [x, y]);
+  // all three fit the small plate once moved by the centres' difference (42, 32)
+  assert.deepEqual(await page.layout.fitOn(SMALL), { outside: 0, total: 3 });
+  // one moved to the H2S plate's right edge lies past the small plate's once moved
+  await moveTo(page, page.layout.model().instances[0].id, 320, 160);
+  assert.deepEqual(await page.layout.fitOn(SMALL), { outside: 1, total: 3 });
+  // the plate's own instances never move for it
+  assert.deepEqual(page.layout.model().instances.slice(1).map(({ x, y }) => [x, y]), where.slice(1));
+  assert.equal(page.layout.model().figures.startsWith('340 × 320 mm'), true);
+});
+
+test('the fit on another printer type with no instance is every instance fitting', async () => {
+  const page = await openPage();
+  await enterLayout(page);
+  assert.deepEqual(await page.layout.fitOn(SMALL), { outside: 0, total: 0 });
+});
+
 test('the plate\'s target gone before a slice is said under the view, naming who removed it, until the target is chosen again', async () => {
   const page = await openPage();
   await enterLayout(page);

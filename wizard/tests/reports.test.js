@@ -168,6 +168,47 @@ for (const [what, step] of [['refused by a front server of before it', steps.rep
   });
 }
 
+// The page's lines of several printers (contracts/wizard-front-server.md, "The page's lines"):
+// each example's own fields, taken from the example and sent as they are.
+const PAGE_LINES = ['printer-chosen', 'catalog-lost-shown', 'printer-type-none']
+  .map((name) => example(`to-be-built/wizard-front/report-failure-${name}.json`));
+const HEAD = ['page', 'what', 'step', 'browser', 'browser_version', 'software_3d'];
+const fieldsOf = (line) => Object.fromEntries(Object.entries(line).filter(([k]) => !HEAD.includes(k)));
+
+test('the page lines of several printers: each with exactly its example\'s fields', async () => {
+  const { server, reports } = setUp({ step: () => 'send' });
+  for (const line of PAGE_LINES) {
+    assert.equal(await reports.pageLine(line.what, { ...fieldsOf(line), part_name: 'Bracket', serial: '01P00A' }), true, line.what);
+  }
+  const bodies = sent(server);
+  assert.deepEqual(bodies.map((b) => b.what), PAGE_LINES.map((l) => l.what));
+  bodies.forEach((body, n) => {
+    assert.deepEqual(Object.keys(body).sort(), Object.keys(PAGE_LINES[n]).sort());
+    assert.deepEqual(fieldsOf(body), fieldsOf(PAGE_LINES[n]));
+    assert.equal(body.step, 'send');
+  });
+  await assert.rejects(reports.pageLine('printer_profile_none', {}));
+});
+
+test('the page lines of several printers: over the reports a minute a line waits, and one refused ends them for this page load', async () => {
+  const { server, reports, clock } = setUp({ step: () => 'settings' });
+  const [chosen, lost] = PAGE_LINES;
+  for (let i = 0; i < REPORTS_PER_MIN; i += 1) assert.equal(await reports.failure('page_failed', { detail: `x${i}` }), true);
+  let taken = null;
+  reports.pageLine(lost.what, fieldsOf(lost)).then((v) => { taken = v; });
+  await clock.advance(59_999);
+  assert.equal(taken, null);
+  await clock.advance(1);
+  assert.equal(taken, true);
+  server.script('POST', '/api/reports/failure', steps.report(errorReport('front.bad_request')));
+  await clock.advance(60_000);
+  assert.equal(await reports.pageLine(chosen.what, fieldsOf(chosen)), false);
+  await clock.advance(60_000);
+  assert.equal(await reports.pageLine(chosen.what, fieldsOf(chosen)), false);
+  assert.deepEqual(sent(server).slice(REPORTS_PER_MIN).map((b) => b.what), ['catalog_lost_shown', 'printer_chosen']);
+  assert.equal(clock.pending, 0, 'nothing retried');
+});
+
 test('a report without a part or a detail leaves those fields out', async () => {
   const { server, reports } = setUp({ step: () => 'none' });
   await reports.failure('storage_cleared');

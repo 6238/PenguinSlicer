@@ -61,14 +61,19 @@ test('a front server of stage 1 keeps the stage 1 routes but has no printers lis
   assert.equal(server.version, VERSION);
 });
 
-test('the pairing routes answer as built until a test retires them, then 404 front.no_such_request', async () => {
-  const server = new FakeFrontServer();
-  assert.equal((await ask(server, 'POST', '/api/printer/pairing', '{"code": "B6MQDN77"}')).status < 400, true);
-  const retired = new FakeFrontServer({ pairingRetired: true });
-  for (const method of ['POST', 'DELETE']) {
-    const answer = await ask(retired, method, '/api/printer/pairing', '{"code": "B6MQDN77"}');
-    assert.equal(answer.status, 404);
-    assert.deepEqual(answer.body, printersExample('printer-pairing-retired.json'));
+test('a front server of now has retired the pairing routes: 404 front.no_such_request', async () => {
+  for (const retired of [new FakeFrontServer(), new FakeFrontServer({ pairingRetired: true })]) {
+    for (const method of ['POST', 'DELETE']) {
+      const answer = await ask(retired, method, '/api/printer/pairing', '{"code": "B6MQDN77"}');
+      assert.equal(answer.status, 404);
+      assert.deepEqual(answer.body, printersExample('printer-pairing-retired.json'));
+    }
+  }
+});
+
+test('a front server of stage 1, of before, or one a test keeps them on, answers the pairing routes as built', async () => {
+  for (const server of [new FakeFrontServer({ printersBefore: true }), new FakeFrontServer({ before: true }), new FakeFrontServer({ pairingRetired: false })]) {
+    assert.equal((await ask(server, 'POST', '/api/printer/pairing', '{"code": "B6MQDN77"}')).status < 400, true);
   }
 });
 

@@ -20,9 +20,10 @@ const EVENTS = `${PATH}/events`;
 const PRINTING = example('wizard-front/printer-delivery-printing.json').progress;
 const at = (sequence, fields = {}) => ({ ...PRINTING, sequence, ...fields });
 
+// (a front server of stage 1, whose pairing routes one test here calls)
 function setUp() {
   const clock = new FakeClock();
-  const server = new FakeFrontServer();
+  const server = new FakeFrontServer({ printersBefore: true });
   const api = createApi({ transport: server.transport, clock, version: 'v', currentGroup: () => 'g', random: () => 0.5 });
   const lines = [];
   api.board.subscribe((state) => lines.push(state.kind));

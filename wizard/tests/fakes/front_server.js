@@ -299,8 +299,9 @@ function stage1Step(method, path, body, headers, { before, configurationUnusable
 // refusal with `refusePrinters` (the example and its status, the contract's), or any other answer
 // with `script`. A front server of before (`before`, or `printersBefore` for one of stage 1, with
 // the stage 1 routes) answers every one of them 404 front.no_such_request. The pairing routes are
-// answered as built (the printer's model) until a test retires them (`pairingRetired`), as a
-// front server of stage 2 does once the page pairs from the Printers section.
+// retired (`pairingRetired`, 404 front.no_such_request), as a front server of stage 2 retires them
+// now that the page pairs from the Printers section; a front server of stage 1 or before answers
+// them as built (the printer's model).
 
 // One example of stage 2's page requests.
 export function printersExample(name) {
@@ -389,8 +390,10 @@ export class FakeFrontServer {
   // (configuration-unusable.json) in place of the built-in default; a field a test may set.
   // printersBefore: a front server of stage 1 (the stage 1 routes, not stage 2's): GET
   // /api/printers and stage 2's writes and fetch 404 front.no_such_request. pairingRetired: POST
-  // and DELETE /api/printer/pairing answer 404 front.no_such_request, as a front server of stage 2.
-  constructor({ version, checksMark = true, before = false, configurationUnusable = false, printersBefore = false, pairingRetired = false } = {}) {
+  // and DELETE /api/printer/pairing answer 404 front.no_such_request, as a front server of stage 2
+  // does now that the page pairs from the Printers section; on by default for a front server of
+  // now, off for one of stage 1 or before (or when a test turns it off).
+  constructor({ version, checksMark = true, before = false, configurationUnusable = false, printersBefore = false, pairingRetired = !(before || printersBefore) } = {}) {
     this.before = before;
     this.printersBefore = printersBefore;
     this.pairingRetired = pairingRetired;

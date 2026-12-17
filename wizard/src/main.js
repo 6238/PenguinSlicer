@@ -11,6 +11,7 @@ import { browserEnvironment, randomId, softwareDrawing } from './environment.js'
 import { createGeometryClient } from './geometry-client.js';
 import { createHoldMeter } from './hold-meter.js';
 import { createLayout, printerOf } from './layout.js';
+import { catalogPrinter } from './configuration.js';
 import { createLayerPreview } from './panel/layer-preview.js';
 import { createLayoutStep } from './panel/layout-step.js';
 import { createSendStep } from './panel/send-step.js';
@@ -234,7 +235,15 @@ const layoutStep = createLayoutStep(document.querySelector('section.step[data-st
   }),
 });
 const settings = createSettings({ store, storage });
-const settingsStep = createSettingsStep({ root: document.getElementById('wizard'), settings, store, window });
+// the Settings step asks the slice service's check of the profile's changes for the plate's printer
+// type and nozzle (POST /api/profiles/check), and writes the page lines catalog_lost_shown and
+// printer_type_none (several printers)
+const settingsStep = createSettingsStep({
+  root: document.getElementById('wizard'), settings, store, window, api,
+  report: (what, fields) => { reports.pageLine(what, fields).catch(() => {}); },
+});
+// the plate's changes as a map, as the Settings step's check sends them
+const changesMap = () => Object.fromEntries(settings.changes().map((c) => [c.name, c.value]));
 // the changes may turn supports on or off: the Layout step's spacing follows, and nothing moves
 settings.subscribe(() => layout.settingsChanged());
 
@@ -308,7 +317,8 @@ const printersList = createPrintersList({
   api, clock: realClock, store, pollS: pollSecondsOf(pollMeta ? pollMeta.content : null), plateSlice,
 });
 const configSections = createSectionRegistry();
-configSections.register(createPrintersSection({ api, store, clock: realClock }));
+// the Printers section asks the list again after each of its writes
+configSections.register(createPrintersSection({ api, store, clock: realClock, printersList }));
 const configArea = createConfigArea({
   root: document.getElementById('wizard'), registry: configSections, store, api, clock: realClock, storage, panel,
 });
@@ -335,12 +345,23 @@ store.subscribe((state, before) => { if (before && state.printerStatus !== befor
 const printerIcon = createPrinterIcon(document.getElementById('wizard'), {
   store, clock: realClock, closeChangeDetails: () => panel.closeChangeDetails(), pairing, confirm, printing,
   connectionChange, caseShown, seen,
+  // "How to pair a printer" opens the configuration area on Add a printer connector
+  openConfig: (section, screen) => configArea.open(section, screen),
 });
 opened.then((outcome) => { if (outcome.opened) { printerStatus.start(); printersList.start(); printing.start(); } });
 // The page's line when the user picks a filament source other than the preselected one.
 const sending = createSending({
   api, clock: realClock, store, slicing, printerStatus, printing,
   sourceChosen: (line) => reports.sourceChosen(line).catch(() => {}),
+  // several printers: the user's last printer kept, the check of a change of printer type with the
+  // plate's changes, the fit of the instances as laid out on the other printer type's plate, and
+  // the page line printer_chosen
+  storage, changes: changesMap,
+  fitCheck: (type) => {
+    const entry = catalogPrinter(store.get().settingsTable, type.printer, type.nozzle_flow);
+    return entry ? layout.fitOn(entry) : Promise.resolve(null);
+  },
+  printerChosen: (line) => reports.pageLine('printer_chosen', line),
 });
 const sendStep = createSendStep(document.querySelector('section.step[data-step="send"]'), {
   slicing, result, store, root: document.getElementById('wizard'), sending,

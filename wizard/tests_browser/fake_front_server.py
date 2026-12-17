@@ -27,7 +27,7 @@ as the Node fake answers it: `GET /api/configuration?shape=new` the built-in def
 differences, named as the Onshape group the request names (with `configuration_unusable=True`, or
 the attribute set later, the unusable example), `GET /api/settings-table?format=2` today's settings
 in format 2, `POST /api/catalog/entries` worked out from the request over today's catalog, and
-`GET /api/catalog/offered` the slice service's example. With `before=True` (or
+`GET /api/catalog/offered` the slice service's example, `POST /api/profiles/check` no problem. With `before=True` (or
 `serve_as_before()` mid-test) the fake is a front server of before: `shape=new` and `format=2`
 ignored, the catalog's routes 404 front.no_such_request, and every answer's
 `X-PenguinSlicer-Version` BEFORE_VERSION unless `version` is given (the page's own HTML keeps the
@@ -39,8 +39,9 @@ with `printer=True`, as the Node fake answers it: `GET /api/printers` the list e
 its success, from contracts/examples/to-be-built/wizard-front/; `refuse_printers(method, path,
 file)` refuses the next such request with a refusal example at the contract's status. A front
 server of before (`before=True`), or of stage 1 (`printers_before=True`), answers every one of them
-404 front.no_such_request; with `pairing_retired=True` the pairing routes answer 404
-front.no_such_request, as a front server of stage 2 does.
+404 front.no_such_request. A front server of now has retired the pairing routes (404
+front.no_such_request), as one of stage 2 does now that the page pairs from the Printers
+section; `pairing_retired=False` keeps them, and one of stage 1 or before answers them as built.
 """
 import hashlib
 import html
@@ -308,6 +309,10 @@ def stage1_answer(method, path, configuration_unusable=False, body=b"", group=No
         return 200, catalog_entries_for(request)
     if method == "GET" and route == "/api/catalog/offered":
         return 200, example("slice-http/catalog-offered.json")
+    if method == "POST" and route == "/api/profiles/check":
+        # no problem by default: a test that wants the check's refusal scripts the slice service's
+        # example (slice-http/profiles-check.json)
+        return 200, {"problems": []}
     return None
 
 
@@ -386,14 +391,16 @@ def default_answer(method, path, body=b""):
 
 class FakeFrontServer:
     def __init__(self, dist, version=None, printer=False, extra_origin=None, panel_lines_s=None,
-                 before=False, configuration_unusable=False, printers_before=False, pairing_retired=False):
+                 before=False, configuration_unusable=False, printers_before=False, pairing_retired=None):
         # Stage 1 (the module's docstring): a front server of before, and the unusable form of
         # the merged configuration; both attributes a test may set later.
         self.before = before
         # Stage 2 (the module's docstring): a front server of stage 1, the pairing routes retired,
         # and the refusals a test asked for with `refuse_printers`.
         self.printers_before = printers_before
-        self.pairing_retired = pairing_retired
+        # retired by default for a front server of now, which pairs from the Printers section; a
+        # front server of stage 1 or before answers the pairing routes as built
+        self.pairing_retired = not (before or printers_before) if pairing_retired is None else pairing_retired
         self.printers_refusals = []
         self.configuration_unusable = configuration_unusable
         # The shape=new answer of every read when a test sets it (`new_answer(...)` makes one from

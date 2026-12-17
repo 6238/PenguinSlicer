@@ -92,11 +92,18 @@ def test_a_refusal_asked_for_is_met_once(dist):
             server.refuse_printers("POST", "/api/printer/printers", "printers.json")
 
 
-def test_the_pairing_routes_are_retired_when_asked(dist):
-    with FakeFrontServer(dist, printer=True, pairing_retired=True) as server:
+@pytest.mark.parametrize("kwargs", [{}, {"pairing_retired": True}])
+def test_a_front_server_of_now_has_retired_the_pairing_routes(dist, kwargs):
+    with FakeFrontServer(dist, printer=True, **kwargs) as server:
         for method in ("POST", "DELETE"):
             assert ask(server, method, "/api/printer/pairing")[::3] == \
                 (404, printers_example("printer-pairing-retired.json"))
+
+
+@pytest.mark.parametrize("kwargs", [{"printers_before": True}, {"pairing_retired": False}])
+def test_a_front_server_of_stage_1_or_one_a_test_keeps_them_on_answers_the_pairing_routes(dist, kwargs):
+    with FakeFrontServer(dist, printer=True, **kwargs) as server:
+        assert ask(server, "POST", "/api/printer/pairing")[0] != 404
 
 
 def test_the_refusals_statuses_equal_the_node_fakes():
