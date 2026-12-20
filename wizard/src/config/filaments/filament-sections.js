@@ -33,6 +33,7 @@ import {
 import { filamentOf, removeFilament, renameFilament } from '../differences.js';
 import { rowLostLine } from '../profiles/profile-model.js';
 import { FILAMENT_SCREENS, STAGE_3_SECTIONS, filamentSectionId } from '../sections.js';
+import { groupScopeOf } from './catalog-search.js';
 import {
   NAME_MAX, catalogLine, nameProblem, onlyFilament, profileRowLine, removeLine, removeQuestion, renameLine, shownName, sortedFilaments,
 } from './filament-model.js';
@@ -108,7 +109,9 @@ function drawFilament(host, filamentId, params, { store }) {
 
   const lineOf = el('div', 'cfg-catalog-line');
   const drawLine = () => {
-    const line = catalogLine(filament, store ? store.get().catalogEntries : null);
+    const state = store ? store.get() : {};
+    const now = configuration.current();
+    const line = catalogLine(filament, state.catalogEntries ?? null, groupScopeOf(state, now ? now.configuration : read.configuration).highFlow);
     lineOf.replaceChildren(...(line ? [el('div', `cfg-note${line.kind === 'amber' ? ' amber' : ''}`, line.text)] : []));
   };
   drawLine();

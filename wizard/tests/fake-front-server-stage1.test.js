@@ -69,6 +69,8 @@ test('the catalog entries are worked out from the request: each known alias\'s f
   assert.equal(entriesProblem(answer.body), null);
   assert.deepEqual(answer.body.filaments.map((f) => [f.alias, f.profiles[0].name]), [['Generic PETG', 'Generic PETG @BBL H2S'], ['Generic PLA', 'Generic PLA @BBL H2S']]);
   assert.ok(answer.body.filaments[0].profiles[0].fits.some((fit) => fit.printer === DEFAULT_TARGET.printer && fit.nozzle_flow === 'high_flow'));
+  // as the real answer, fits on a printer type not asked, its High Flow fit marked
+  assert.deepEqual(answer.body.filaments[0].profiles[1].fits[1], { printer: 'Bambu Lab P1S 0.4 nozzle', nozzle_flow: 'high_flow', no_high_flow_form: true });
   assert.deepEqual(answer.body.layers, { [DEFAULT_TARGET.printer]: example('slice-http/catalog-entries.json').layers[DEFAULT_TARGET.printer] });
   assert.deepEqual(answer.body.process_values['0.24mm Balanced Quality @BBL H2S 0.6 nozzle'],
     example('settings-table.json').process_values['0.24mm Balanced Quality @BBL H2S 0.6 nozzle'], 'today\'s whole values');

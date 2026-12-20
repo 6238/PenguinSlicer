@@ -266,6 +266,15 @@ def settings_table_2():
             "filament_settings": two["filament_settings"], "catalog": two["catalog"]}
 
 
+def _other_printer_profile(alias):
+    """As the real answer gives each filament's fits on every printer type and nozzle of the catalog,
+    whatever was asked, some marked no_high_flow_form: a P1S profile with its High Flow fit marked.
+    The Node fake's otherPrinterProfile."""
+    return {"name": f"{alias} @BBL P1S", "fits": [
+        {"printer": "Bambu Lab P1S 0.4 nozzle", "nozzle_flow": "standard"},
+        {"printer": "Bambu Lab P1S 0.4 nozzle", "nozzle_flow": "high_flow", "no_high_flow_form": True}]}
+
+
 def catalog_entries_for(request):
     """The catalog entries' answer to a request ({printers, filaments}) over today's catalog and
     the examples' rows of layers and process values. The Node fake's catalogEntriesFor."""
@@ -283,7 +292,8 @@ def catalog_entries_for(request):
         profile = known[alias]
         filaments.append({"alias": alias, "vendor": vendor, "material": " ".join(material), "offered": True,
                           "profiles": [{"name": profile["name"], "fits": [
-                              {"printer": p, "nozzle_flow": flow} for p in profile["printers"] for flow in ("standard", "high_flow")]}]})
+                              {"printer": p, "nozzle_flow": flow} for p in profile["printers"] for flow in ("standard", "high_flow")]},
+                              _other_printer_profile(alias)]})
     layers = {p["printer"]: ex["layers"][p["printer"]] for p in printers if p.get("printer") in ex["layers"]}
     names = []
     for row in layers.values():

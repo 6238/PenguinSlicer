@@ -28,6 +28,7 @@ import {
 import { LAYERS_WORDS } from '../../sentences/profile-words-sentences.js';
 import { contextOf } from '../../plate-target.js';
 import { addProfile, changeProfile, filamentOf, newItemId, profileOf, removeProfile } from '../differences.js';
+import { groupScopeOf } from '../filaments/catalog-search.js';
 import { catalogLine, shownName } from '../filaments/filament-model.js';
 import { FILAMENT_SCREENS, filamentSectionId } from '../sections.js';
 import {
@@ -203,7 +204,8 @@ export function createProfileScreens(deps = {}) {
     // following the catalog entries the page reads while the screen is shown
     const catalog = el('div', 'cfg-catalog-line');
     const drawCatalog = () => {
-      const line = catalogLine(filament, state().catalogEntries ?? null);
+      const now = host.context.configuration.current();
+      const line = catalogLine(filament, state().catalogEntries ?? null, groupScopeOf(state(), now ? now.configuration : null).highFlow);
       catalog.replaceChildren(...(line ? [el('p', `cfg-note${line.kind === 'amber' ? ' amber' : ''}`, line.text)] : []));
     };
     drawCatalog();

@@ -11,7 +11,8 @@ import {
   catalogLine, nameProblem, onlyFilament, profileRowLine, removeLine, removeQuestion, renameLine, shownName, sortedFilaments,
 } from '../src/config/filaments/filament-model.js';
 import { LINE_SENTENCE } from '../src/sentences/config-sentences.js';
-import { builtInDefaultAnswer } from './fakes/front_server.js';
+import { groupScope } from '../src/config/filaments/catalog-search.js';
+import { builtInDefaultAnswer, catalogEntriesFor } from './fakes/front_server.js';
 
 const example = (path) => JSON.parse(readFileSync(new URL(`../../contracts/examples/${path}`, import.meta.url), 'utf8'));
 const NEW = example('wizard-front/configuration-new.json').configuration;
@@ -49,16 +50,38 @@ const entries = (filament) => ({ filaments: filament ? [filament] : [], lost: { 
 test('the catalog filament\'s line: lost, no longer offered, standard values on a High Flow nozzle, or none', () => {
   const petg = { id: 'dpetg', name: 'PETG', catalog_filament: 'Generic PETG', profiles: [] };
   const fits = (noHighFlow) => ({ alias: 'Generic PETG', offered: true, profiles: [{ name: 'Generic PETG @BBL H2S', fits: [{ printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow', ...(noHighFlow ? { no_high_flow_form: true } : {}) }] }] });
-  assert.equal(catalogLine(petg, entries(fits(false))), null);
-  assert.deepEqual(catalogLine(petg, entries(fits(true))), { kind: 'muted', text: 'Standard nozzle values on a High Flow nozzle.' });
-  assert.deepEqual(catalogLine(petg, entries({ ...fits(true), offered: false })), { kind: 'muted', text: 'No longer offered. It still slices.' });
-  assert.deepEqual(catalogLine({ ...petg, no_longer_offered: true }, entries(fits(false))), { kind: 'muted', text: 'No longer offered. It still slices.' }, 'one the built-in default dropped');
+  const h2s = new Set(['Bambu Lab H2S 0.6 nozzle']);
+  assert.equal(catalogLine(petg, entries(fits(false)), h2s), null);
+  assert.deepEqual(catalogLine(petg, entries(fits(true)), h2s), { kind: 'muted', text: 'Standard nozzle values on a High Flow nozzle.' });
+  assert.deepEqual(catalogLine(petg, entries({ ...fits(true), offered: false }), h2s), { kind: 'muted', text: 'No longer offered. It still slices.' });
+  assert.deepEqual(catalogLine({ ...petg, no_longer_offered: true }, entries(fits(false)), h2s), { kind: 'muted', text: 'No longer offered. It still slices.' }, 'one the built-in default dropped');
   const lost = { filaments: [], lost: { printers: [], filaments: ['Generic PETG'] } };
-  assert.deepEqual(catalogLine({ ...petg, no_longer_offered: true }, lost), {
+  assert.deepEqual(catalogLine({ ...petg, no_longer_offered: true }, lost, h2s), {
     kind: 'amber', text: 'PenguinSlicer can no longer slice with this filament. Add another filament and remove this one.',
   });
-  assert.equal(catalogLine(petg, null), null, 'before the catalog entries are read');
-  assert.equal(catalogLine(petg, entries(null)), null, 'a catalog filament the entries were not asked for');
+  assert.equal(catalogLine(petg, null, h2s), null, 'before the catalog entries are read');
+  assert.equal(catalogLine(petg, entries(null), h2s), null, 'a catalog filament the entries were not asked for');
+});
+
+test('standard nozzle values on a High Flow nozzle only for a High Flow nozzle this Onshape group has, never for another printer type\'s fit', () => {
+  // the real answer gives each filament's fits on every printer type and nozzle of the catalog,
+  // whatever was asked: here the X1 Carbon's High Flow fit is marked, the H2S's are not
+  const petg = { id: 'dpetg', name: 'PETG', catalog_filament: 'Generic PETG', profiles: [] };
+  const answer = entries({
+    alias: 'Generic PETG', offered: true, profiles: [
+      { name: 'Generic PETG @BBL H2S', fits: [{ printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'standard' }, { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' }] },
+      { name: 'Generic PETG @BBL X1C', fits: [{ printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'high_flow', no_high_flow_form: true }] },
+    ],
+  });
+  assert.equal(catalogLine(petg, answer, new Set(['Bambu Lab H2S 0.6 nozzle'])), null);
+  assert.deepEqual(catalogLine(petg, answer, new Set(['Bambu Lab H2S 0.6 nozzle', 'Bambu Lab X1 Carbon 0.4 nozzle'])),
+    { kind: 'muted', text: 'Standard nozzle values on a High Flow nozzle.' }, 'once this Onshape group has an X1 Carbon with a High Flow nozzle');
+  assert.equal(catalogLine(petg, answer, new Set()), null, 'no High Flow nozzle at all');
+  // the same over the fake front server's answer, which carries such a marked fit for every filament
+  const asked = catalogEntriesFor({ printers: [{ printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' }], filaments: ['Generic PETG'] });
+  assert.ok(asked.filaments[0].profiles.some((p) => p.fits.some((f) => f.no_high_flow_form === true && !f.printer.startsWith('Bambu Lab H2S'))));
+  const scope = groupScope({ printers: [], downloadPrinters: [], catalogPrinters: example('settings-table-2.json').catalog.printers });
+  assert.equal(catalogLine(petg, asked, scope.highFlow), null, 'the built-in default\'s H2S 0.6 mm High Flow nozzle');
 });
 
 test('Remove this filament asks naming every profile, and is off for the only filament', () => {

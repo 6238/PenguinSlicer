@@ -221,8 +221,9 @@ export function partRecordOf(path, body) {
 //     and the format 2 example's filament settings and catalog;
 //   - the catalog entries: worked out from the request over today's catalog (settings-table.json's
 //     catalog: each filament profile's alias, fitting each of its printer profiles with either
-//     flow) and the rows of layers and process values of the examples, a name it does not hold
-//     under `lost`;
+//     flow, and, as the real answer, fits on a printer type not asked, the P1S's with its High
+//     Flow fit marked no_high_flow_form) and the rows of layers and process values of the
+//     examples, a name it does not hold under `lost`;
 //   - the offered catalog filaments: the example.
 // A front server of before (`before`) gives none of them: it ignores `shape=new` and `format=2`
 // and answers the catalog's two routes as any unknown request.
@@ -249,6 +250,19 @@ export function settingsTable2() {
   return { format: 2, orca_version: today.orca_version, settings: today.settings.map((s) => ofTwo.get(s.name) ?? s), filament_settings: two.filament_settings, catalog: two.catalog };
 }
 
+// The real answer gives each filament's fits on every printer type and nozzle of the catalog it
+// fits (all 57 at Orca 2.4.2), whatever printers were asked, some of them marked no_high_flow_form
+// (seen in the stage 3 review: Generic PETG's fits on 57, 12 marked, none of the H2S's). The fake
+// gives each filament, beside today's H2S profile, a P1S profile with its High Flow fit marked, as the
+// slice service's example marks the X1 Carbon's, whatever was asked (the P1S, which the format 2
+// example's catalog does not hold, so that a test choosing an X1 Carbon keeps its own fits).
+function otherPrinterProfile(alias) {
+  return {
+    name: `${alias} @BBL P1S`,
+    fits: [{ printer: 'Bambu Lab P1S 0.4 nozzle', nozzle_flow: 'standard' }, { printer: 'Bambu Lab P1S 0.4 nozzle', nozzle_flow: 'high_flow', no_high_flow_form: true }],
+  };
+}
+
 // The catalog entries' answer to a request ({printers, filaments}), worked out as the module's
 // head says.
 export function catalogEntriesFor(request) {
@@ -262,7 +276,10 @@ export function catalogEntriesFor(request) {
     const profile = known.get(alias);
     return {
       alias, vendor, material: material.join(' '), offered: true,
-      profiles: [{ name: profile.name, fits: profile.printers.flatMap((printer) => ['standard', 'high_flow'].map((flow) => ({ printer, nozzle_flow: flow }))) }],
+      profiles: [
+        { name: profile.name, fits: profile.printers.flatMap((printer) => ['standard', 'high_flow'].map((flow) => ({ printer, nozzle_flow: flow }))) },
+        otherPrinterProfile(alias),
+      ],
     };
   });
   const layers = {};

@@ -2018,7 +2018,10 @@ and [the catalog's search](../docs/specs/2026-12-15-wider-profile-catalog-design
   Name and the read-only From PenguinSlicer's catalog with the catalog filament's line, following
   `store.catalogEntries` while shown: lost (`FILAMENTS_LOST`, amber), no longer offered (the merged
   configuration's `no_longer_offered` or the entries' `offered: false`), or
-  `FILAMENTS_HIGH_FLOW_STANDARD` (a fit with `no_high_flow_form`). A profile's row whose profile
+  `FILAMENTS_HIGH_FLOW_STANDARD` (a High Flow fit with `no_high_flow_form` on a printer type and
+  nozzle of `groupScope`'s `highFlow`: this Onshape group's printers' High Flow nozzles and its High
+  Flow printer types for download, else the built-in default's; the entries' answer carries fits on
+  all 57 printer types and nozzles whatever was asked, the stage 3 review's F2). A profile's row whose profile
   holds a lost setting or a refused value carries 3W2's `ADVANCED_SETTING_LOST` or
   `ADVANCED_VALUE_REFUSED` in amber (3W3).
 - **One form**: Save renames by one save (`renameFilament`, line `filament`/`renamed`, `onItem:

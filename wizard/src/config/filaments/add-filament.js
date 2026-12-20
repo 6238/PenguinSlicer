@@ -23,7 +23,7 @@ import {
 import { YOUR_GROUP } from '../../printer-sentences.js';
 import { addFilaments, newItemId } from '../differences.js';
 import { ADD_FILAMENT_SCREENS, STAGE_3_SECTIONS, filamentSectionId } from '../sections.js';
-import { addLimit, groupScope, newFilaments, searchView } from './catalog-search.js';
+import { addLimit, groupScopeOf, newFilaments, searchView } from './catalog-search.js';
 
 export const OFFERED_PATH = '/api/catalog/offered';
 
@@ -72,10 +72,8 @@ function drawSearch(host, { api, store, newId }) {
   const context = () => {
     const state = store ? store.get() : {};
     const catalogPrinters = state.settingsTable && state.settingsTable.catalog ? list(state.settingsTable.catalog.printers) : [];
-    const printers = state.printers ? list(state.printers.printers) : [];
     const current = read();
-    const downloadPrinters = current ? list(current.configuration.download_printers) : [];
-    return { catalogPrinters, scope: groupScope({ printers, downloadPrinters, catalogPrinters }), configuration: current ? current.configuration : null };
+    return { catalogPrinters, scope: groupScopeOf(state, current ? current.configuration : null), configuration: current ? current.configuration : null };
   };
   const limitNow = () => addLimit(read() && read().configuration, ticked.size);
 

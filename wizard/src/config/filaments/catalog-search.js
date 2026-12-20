@@ -7,6 +7,7 @@
 //       group's supported printers (with their names) and of its printer types for download that
 //       the catalog holds, or, with neither, the built-in default's (builtIn true); highFlow the
 //       names of Orca's printer profiles on which the Onshape group has a High Flow nozzle
+//   groupScopeOf(state, configuration)  the same over the store's state and the merged configuration
 //   searchView(offered, {query, brand, material, printer}, scope, configuration, catalogPrinters)
 //       {count, brands, materials, printers, rows: [{alias, sub, lines: [{text, amber}]}], empty}:
 //       printer is 'yours', 'all' or a model; the menus as [value, words]; rows sorted by alias
@@ -63,6 +64,15 @@ export function groupScope({ printers = [], downloadPrinters = [], catalogPrinte
     builtIn: true,
     highFlow: new Set(target.nozzle_flow === 'high_flow' ? [target.printer] : []),
   };
+}
+
+// groupScope over the page's store state (its printers list and table of settings) and the merged
+// configuration (its printer types for download).
+export function groupScopeOf(state, configuration) {
+  const catalogPrinters = state && state.settingsTable && state.settingsTable.catalog ? list(state.settingsTable.catalog.printers) : [];
+  const printers = state && state.printers ? list(state.printers.printers) : [];
+  const downloadPrinters = configuration ? list(configuration.download_printers) : [];
+  return groupScope({ printers, downloadPrinters, catalogPrinters });
 }
 
 const modelsOf = (row, catalogPrinters) => new Set(list(row.profiles).flatMap((p) => list(p.fits)).map((name) => modelOfPrinter(name, catalogPrinters)));
