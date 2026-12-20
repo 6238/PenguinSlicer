@@ -318,8 +318,13 @@ relay reads it; a printer connector forgets a printer only on an explicit word.
 | Sentry | The printer's id, the last four characters of its serial number, the names the Onshape group gave, the printer's fault text. Never a whole serial number, an IP address, an access code, or the fetch's answer |
 | The page | The last four characters of each serial number in the Printers section and the printer details. The three whole values on that printer's screen only, while it is open, in the tab's memory: never in storage, a report or a line. Typed values until the printer is added |
 
-The log bucket is the one place on the server where a whole serial number or IP address rests
-(the owner's decision, for calibration runs).
+The log bucket is the one place on the server where a whole serial number or IP address rests,
+and only inside the printer's own messages and the printer connector's lines about reaching a
+printer (the owner's decision, confirmed Sat 2026-12-19): calibration runs need the messages as
+the printer sent them, and the log bucket is PenguinSlicer's own, deleted under its control.
+Every line PenguinSlicer writes of its own carries at most the last four characters of a serial
+number; the printer connector's line about a printer's certificate reduces a serial number in
+the issuer's name to them.
 
 ## Security
 

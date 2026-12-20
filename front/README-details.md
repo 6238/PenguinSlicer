@@ -3539,6 +3539,17 @@ Each minute that kept any, the file begins with a line `printer_messages_kept` (
 it counts every line kept and not printed, the connector's other unprinted lines among them.
 Routing to Sentry does not depend on printing.
 
+**What the log may hold of a printer** (the owner's rule, confirmed Sat 2026-12-19). The log
+folder, and so the log bucket, keeps the printer's own messages whole and the printer
+connector's lines about reaching a printer, which name the IP address tried: there a whole
+serial number or IP address may stand, for calibration runs, which need the messages as the
+printer sent them, the log bucket being PenguinSlicer's own and deleted under its control. No
+access code is in them (the connector replaces it in every message it passes on). Every other
+line carries at most a serial number's last four characters; the connector's
+`printer_certificate` reduces a serial number in its `issuer` to them. None of the whole values
+reaches the printed output (`relaying.PRINTED_CONNECTOR_EVENTS`), Sentry (its never list), the
+state bucket or a page's line.
+
 **A request's held values** (`log.withholding`, `log.held_here`, stage 2 before other Onshape
 groups). A request that holds a printer's serial number, IP address or access code holds them
 in its thread for the rest of the request (`printer._hold`). While a thread holds values,
@@ -6367,9 +6378,9 @@ as `127.0.0.1:<mqtt>,<ftps>`; the connector's `pair` asking nothing, its `run` s
 with `POST /api/printer/connectors`, adds the simulated printer with
 `POST /api/printer/printers` and sends naming the printer. Covered, once: the
 connector's story of a print in the log folder, read from its lines alone, with the printer's
-messages and no secret in any line, nor the printer's whole serial number (but the simulated
-printer's self-signed certificate's issuer, which is its serial number, on the connector's
-`printer_certificate` line). Every refusal, cancel, restart and telemetry event of the
+messages and no secret in any line, nor the printer's whole serial number (the simulated
+printer's self-signed certificate's issuer, which is its serial number, reduced to its last
+four characters on the connector's `printer_certificate` line). Every refusal, cancel, restart and telemetry event of the
 relay and the connector is held by printer delivery's suite on its fake clock, and the front
 server's side of each by this server's fast suite against the real relay
 (`tests/test_real_relay.py`, `tests/test_printer_restarts.py`), among them a user of another

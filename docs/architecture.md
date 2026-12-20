@@ -971,8 +971,16 @@ believed).
   through the front service's variables, every member of the Railway project.
 - **The connector opens no port.** It only calls out to the relay, so nothing on the
   internet can call the connector's computer.
-- **A printer's serial number, IP address and access code stay out of the buckets and the
-  log.** Typed on the page to add a printer, or a new access code or IP address entered
+- **A printer's serial number, IP address and access code stay out of the state bucket,
+  Sentry, the printed output and every line PenguinSlicer writes itself; the log bucket
+  keeps the printer's own messages whole.** Only the serial number's last four characters
+  reach the server in a line of PenguinSlicer's own. The one place on the server where a
+  whole serial number or IP address rests is the log bucket, inside the printer's own
+  messages and the printer connector's lines about reaching a printer (which name the IP
+  address tried), kept whole for calibration runs, which need the messages as the printer
+  sent them; the log bucket is PenguinSlicer's own and deleted under its control (the
+  owner's rule, Sat 2026-12-19). The access code is in none of them: the printer connector
+  replaces it in every message it passes on. Typed on the page to add a printer, or a new access code or IP address entered
   there, they are held in the relay's memory only until the printer connector collects
   them (10 minutes at most), never written to the state bucket and never in a log line or a
   Sentry event: the front server withholds every field named `serial` or `access_code`, and
@@ -981,10 +989,10 @@ believed).
   printer connector for the three values as it opens; the answer passes through the relay's
   memory to that one page, with `Cache-Control: no-store`. The connector sends an access
   code, or moves to a new IP address, only to a device whose certificate names the printer's
-  serial number. (Open finding of stage 2: the connector's line `printer_certificate` carries
-  the certificate's issuer whole, which for a self-signed certificate, as the simulated
-  printer's, is the whole serial number;
-  [For the owner when he is back](plans/2026-12-17-before-other-groups-plan.md#for-the-owner-when-he-is-back).) PenguinSlicer sets no limit of its own on rejected access codes;
+  serial number. The connector's line about that certificate names its issuer with any
+  serial number in it reduced to the last four characters, since a self-signed
+  certificate, as the simulated printer's, names the whole serial number as its issuer.
+  PenguinSlicer sets no limit of its own on rejected access codes;
   each try is in the log with who, when and the result
   ([the design's security](specs/2026-12-07-printer-unreachable-design.md#changing-the-access-code-or-the-ip-address-from-the-page)).
 
