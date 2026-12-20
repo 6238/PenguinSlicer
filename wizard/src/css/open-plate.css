@@ -5,3 +5,5 @@
    The line is the mockup's `p.grey-line` (config.css: 12 px, muted, its button 12 px) with Slice
    again as a `.linkish` button after the sentence; Slice again never breaks across two lines. */
 #wizard .config-changed .config-slice-again { white-space: nowrap; }
+/* on the Preview step's result, a line of its own under the figures, as the result's own line */
+#wizard .stats .config-changed { flex-basis: 100%; margin: 0; }
