@@ -42,11 +42,19 @@ test('each factory is called with the page\'s modules, and what it gives is regi
   assert.ok('profile' in registry.section('filament_dpetg', {}).screens);
 });
 
-test('the stubs as landed give nothing: the area lists Printers and each section a unit has built (History, unit 3W4)', () => {
+// (as landed by 3A every stub gave nothing; each unit's built factory now gives its section, and a
+// stub still unbuilt gives null and registers nothing: unit 3W1 made this test read the factories
+// rather than name the stubs, so that it holds whichever units are built)
+test('the real factories: what each gives is registered after Printers in the list\'s order, a stub giving null registers nothing', () => {
+  const read = { configuration: { filaments: [{ id: 'dpetg', name: 'PETG', profiles: [] }] } };
   const registry = createSectionRegistry();
   registry.register(printers);
   registerStage3Sections({ registry, deps: DEPS });
-  assert.deepEqual(registry.sections({ configuration: { filaments: [{ id: 'dpetg', name: 'PETG' }] } }).map((s) => s.id), ['printers', 'history']);
+  const given = [STAGE_3_FACTORIES.addFilament(DEPS), STAGE_3_FACTORIES.history(DEPS)].filter(Boolean).map((s) => s.id);
+  const filaments = createFilamentSections({ ...DEPS, profileScreens: {} }).sections(read).map((s) => s.id);
+  assert.deepEqual(registry.sections(read).map((s) => s.id), ['printers', ...filaments, ...given]);
+  // History is built (unit 3W4): listed last
+  assert.equal(given.at(-1), 'history');
   assert.equal(createFilamentSections(DEPS).id, 'filaments');
   assert.deepEqual(Object.keys(STAGE_3_FACTORIES), ['profileScreens', 'filamentSections', 'addFilament', 'history']);
 });
