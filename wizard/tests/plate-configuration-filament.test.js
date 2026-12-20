@@ -66,12 +66,11 @@ test('a profile holding a value its entry now refuses is not submitted either, t
   assert.equal(profileRefusal({ ...PROFILE, overrides: { wall_loops: '1001' } }, null), null, 'no table, no refusal: the slice service\'s check is the backstop');
 });
 
-test('a built-in default profile\'s filament settings the page does not offer are not refused; an added profile\'s are', () => {
+test('a built-in default profile is never refused (G-Flex PETG\'s filament settings the page does not offer); an added profile is', () => {
   const gflex = { ...PROFILE, id: 'dgflexstd', name: 'Standard', filament_overrides: { nozzle_temperature: '245', filament_id: 'PMPE20', filament_vendor: 'Polymaker' } };
   assert.equal(profileRefusal(gflex, TABLE), null);
+  assert.equal(profileRefusal({ ...gflex, overrides: { gone_print_setting: '1' } }, TABLE), null);
   assert.equal(profileRefusal({ ...gflex, id: 'k1warm01', name: 'Warm' }, TABLE).code, 'wizard.plate_not_ready');
-  assert.equal(profileRefusal({ ...gflex, overrides: { gone_print_setting: '1' } }, TABLE).code, 'wizard.plate_not_ready',
-    'a print setting the table lacks is lost even on a built-in default profile');
 });
 
 test('the Preview step does not submit a refused plate and shows the refusal; a filament change is submitted as one', async () => {

@@ -27,9 +27,7 @@
 // changes of filament settings go into `filament_overrides` over the profile's, the others into
 // `overrides`; and a profile holding a saved setting the table lacks, or a value its entry refuses,
 // is not made into a plate configuration at all, with the page's own report (profileRefusal), the
-// slice service's codes being the backstop. A built-in default profile may set filament settings
-// the page does not offer (G-Flex PETG's filament id and vendor), which the slice service takes from
-// it; those are never refused.
+// slice service's codes being the backstop. A built-in default profile is never refused (below).
 import { isBuiltInId } from './config/differences.js';
 import { entryOf, settingMarks } from './config/profile-changes.js';
 import { MAX_INSTANCES } from './geometry/constants.js';
@@ -62,14 +60,14 @@ function chosen(configuration, settings) {
 // The page's own report for a profile it will not submit, or null: the first of its saved changes
 // the table lacks ("Low fan holds pressure_advance, a setting PenguinSlicer no longer has.") or whose
 // value the setting's entry refuses, with every such name in the detail. No table, no refusal.
+// A built-in default profile is never refused here: the slice service's fast suite holds every one
+// to its checks on every printer type, and it may set filament settings the page does not offer
+// (G-Flex PETG's filament id and vendor). Only a profile the Onshape group added is checked.
 export function profileRefusal(profile, table) {
-  if (!table || !profile) return null;
-  const filamentNames = new Set(Array.isArray(table.filament_settings) ? table.filament_settings.map((s) => s.name) : []);
-  const builtIn = isBuiltInId(profile.id);
+  if (!table || !profile || isBuiltInId(profile.id)) return null;
   const values = {
     ...(isObject(profile.overrides) ? profile.overrides : {}),
-    ...Object.fromEntries(Object.entries(isObject(profile.filament_overrides) ? profile.filament_overrides : {})
-      .filter(([name]) => !builtIn || filamentNames.has(name) || entryOf(table, name))),
+    ...(isObject(profile.filament_overrides) ? profile.filament_overrides : {}),
   };
   const marks = Object.entries(settingMarks(values, table));
   if (!marks.length) return null;
