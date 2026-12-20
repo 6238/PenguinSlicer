@@ -84,6 +84,18 @@ of several printers in [What the wizard reports about itself](#what-the-wizard-r
 `single` and `PATCH` in [What every request carries](#what-every-request-carries); and the stored
 plate's target and `lastPrinter` in [What the browser keeps](#what-the-browser-keeps). The page
 slices for the plate's own printer type and nozzle.
+Of stage 3, the screens that edit filaments, profiles and the history are built (Sun 2026-12-20)
+against the fake front servers and the fake host, the History's save, Download and Put back from
+a file joined with the real front server, as item 26 under
+[Before other Onshape groups, stage 3](#before-other-onshape-groups-stage-3) lists it:
+[Stage 3's sections and the host](#stage-3s-sections-and-the-host),
+[A filament's section and Add a filament](#a-filaments-section-and-add-a-filament),
+[A profile's screen and its advanced settings](#a-profiles-screen-and-its-advanced-settings) and
+[The History](#the-history) in the configuration area; the Filament tab and Save as profile in
+[Advanced settings](#advanced-settings) ("As built, stage 3"); and
+[A plate that is open when the configuration changes](#a-plate-that-is-open-when-the-configuration-changes)
+with `filament_overrides_flows` in
+[The configuration and the table of settings](#the-configuration-and-the-table-of-settings).
 The owner's review of phase 2 (Wed 2026-12-02), items 1 to 9 and 27, is built in the Parts step,
 the Settings step and advanced settings as their sections say, each departure from the mockup
 listed under [Departures on the owner's order](#departures-on-the-owners-order); and items 15,
@@ -357,12 +369,16 @@ another site.
 | `POST /api/printer/connectors`, `PATCH /api/printer/connectors/<id>`, `DELETE /api/printer/connectors/<id>?pairing=…` | Pair, rename and remove a printer connector | [The Printers section](#the-printers-section) | stage 2 |
 | `POST /api/printer/printers`, `PATCH /api/printer/printers/<id>`, `DELETE /api/printer/printers/<id>` | Add, change (name, nozzles) and remove a printer | [The Printers section](#the-printers-section) | stage 2 |
 | `GET /api/printer/printers/<id>/values` | A printer's serial number, IP address and access code, fetched once as its screen opens | [The Printers section](#the-printers-section) | stage 2 |
+| `GET /api/catalog/offered` | The catalog filaments PenguinSlicer offers, for Add a filament's search; acts for no group | [A filament's section and Add a filament](#a-filaments-section-and-add-a-filament) | stage 3 |
+| `GET /api/filament-values?alias=&printer=&nozzle_flow=` | One catalog filament's values, for advanced settings' Filament tab and a profile's advanced settings | [Advanced settings](#advanced-settings), [A profile's screen and its advanced settings](#a-profiles-screen-and-its-advanced-settings) | stage 3 |
+| `GET /api/configuration/history`, `GET /api/configuration/history/<entry>`, `GET /api/configuration/history/<entry>/file` | The History's entries, one save's differences for Put back, and an entry's configuration file for Download and for the built-in default's version at Put back | [The History](#the-history) | stage 3 |
+| `POST /api/configuration/file-preview` | What a file chosen for Put back from a file holds, checked as its save would be | [The History](#the-history) | stage 3 |
+| `PUT /api/configuration` with `put_back` or `from_file` | The History's Put back and Put back from a file, sent by the History itself | [The History](#the-history) | stage 3 |
 
 There is no request to cancel a slice job and none to read a user's groups again. From stage 2
 the page reads `GET /api/printer` and pairs with `POST /api/printer/pairing` only against a front
-server of before ([The printers list](#the-printers-list)). The history routes and the other
-configuration routes the front server ships in stage 1 are for stage 3's sections of the
-configuration area
+server of before ([The printers list](#the-printers-list)). Every route stage 3's screens call
+shipped with stage 1
 ([the contract's section](../contracts/wizard-front-server.md#the-configuration-format-2-its-history-and-the-catalog)).
 
 ## The mockup: what is taken over and what is not
@@ -1526,7 +1542,10 @@ What the page takes from the merged configuration, worked out for the printer ty
   nozzle) only when no other fits, or null when none does; `process`, the Orca print settings
   the entries' row of the table of layers names for the profile's Layers, or null; `overrides`,
   the profile's own; and `filament_overrides`, its filament changes written for the nozzle's
-  flow, a value given for each flow giving the flow's and a flow left out leaving the name out.
+  flow, a value given for each flow giving the flow's and a flow left out leaving the name out;
+  beside them `filament_overrides_flows`, a copy of the profile's `filament_overrides` as merged,
+  both flows kept, which the Settings step reads for its line about a change for one flow only
+  (stage 3, unit 3J).
   These go into the plate configuration ([Submitting a plate](#submitting-a-plate)). A profile
   with a null `filament` or `process` (its catalog filament lost, or no row for the printer
   type) makes no plate configuration: the Preview step shows the wizard's
@@ -1628,14 +1647,62 @@ profile's value is the override when there is one and the process value otherwis
 `profileValues` and `profileValue` in `wizard/src/settings.js`, tested in
 `tests/settings.test.js`.
 
+### A plate that is open when the configuration changes
+
+**As built, stage 3** (units [3A](../docs/orchestration/before-other-teams/build/3A.md),
+[3W5](../docs/orchestration/before-other-teams/build/3W5.md) and
+[3J](../docs/orchestration/before-other-teams/build/3J.md), Sun 2026-12-20), from
+[the editing design's details, "A plate that is open"](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#a-plate-that-is-open).
+
+- **The seam** (`opening.js`, which takes every read): a newer read is held as
+  `state.configurationWaiting` (`{revision, default_version}`) while `waitsForSlice(state)` says
+  so, and taken when `takesWaiting(state, before)` says so or `takeWaiting()` is called. A read asked
+  with `reloadConfiguration({ownSave: true})` is taken at once, also when it follows a read in
+  flight, which a second read started after the save serves (counted by `ownSaves` and
+  `ownServed`, so a read begun before the save never takes it at once; 3A, choice 6). The area's
+  save, Save as profile and the History ask it so. A read with an equal `revision` and
+  `default_version` changes nothing.
+- **The two rules** (`configuration.js`). `waitsForSlice(state)`: true while the plate has a
+  sliced file (`sliced`) or a slice of it runs (`sliceRunning`), never once its sliced file has
+  expired. `takesWaiting(state, before)`: a move to the Parts, Settings or Layout step, or the
+  slice waited for going away (`waitsForSlice` true before and false after: a failure, an expiry,
+  a plate changed so its sliced file no longer stands), since the next slice must use the newer
+  configuration (3W5, choice 2).
+- **`sliceRunning`** is the store's, kept by `createResult` (`result.js`) from the slicing card:
+  true while the card follows a slice, not while it only waits for parts still arriving, set in a
+  microtask after the slicing change is told and only when it changes; `state.js` names it and
+  starts it `false` (3W5, choice 1; 3J).
+- **The line**: `result.changed()` gives `{text, action, run}` while the plate is sliced and
+  `configurationWaiting` is set, `run()` being `takeWaiting()`; the text `CONFIG_CHANGED_AFTER_SLICE`
+  (`src/sentences/open-plate-sentences.js`), the button the slicing card's `SLICE_AGAIN`. The Send
+  step draws it with `configChangedLine(line)` (`panel/send-step.js`: a `p.grey-line`, class
+  `config-changed`, button `config-slice-again`) as the last line of its line table's grey row
+  (3W5, choice 4), reading it from `result.changed()`, so the result and the Send step share one
+  model; `main.js` passes the Send step no `takeWaiting` (3W5, choice 5; 3J). The Preview step
+  (`panel/preview-step.js`) draws the same line after the figures and draws again when
+  `configurationWaiting` changes (3J). `open-plate.css` keeps Slice again on one line.
+- **Slice again takes the waiting configuration and nothing more** (3W5, choice 3): a plate it
+  changes is no longer the sliced plate, and `slicing.js`'s invalidation slices it again on the
+  Preview step; when it changes nothing the parts are sliced with, the sliced file stays, the line
+  goes and the page stays on its step.
+- **A removed filament or profile** is replaced by `settleChoice` and `firstChoice` (stages 1 and
+  2) with `CONFIG_FILAMENT_GONE`, `CONFIG_PROFILE_GONE` and `CONFIG_NOW_USES`: at once before a
+  slice, and only when the waiting configuration is taken after one (3W5, choice 6).
+
+Tests: `open-plate.test.js` (both rules as tables, `sliceRunning`, the line and Slice again, the
+opening with the rules as built), `opening-waiting.test.js`, `preview-config-changed.test.js`;
+`tests_browser/test_invalidation.py` (the configuration read on the Send step waits, the sliced
+file stays on offer with the line, Slice again slices with the new values) and the stage 3 walk;
+the look rows `send-config-changed` and `preview-config-changed` of `look_configuration_3W5.py`.
+
 ## The configuration area
 
 **As built, stage 2** of the plan before other Onshape groups (Thu 2026-12-17, against the fake
 front servers and the fake host; its browser suite run on the merged branch), from
 [the configuration button and the area](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#the-configuration-button-and-the-area)
 and [Reading and saving](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#reading-and-saving).
-Its sections are the Printers section (stage 2) and stage 3's filaments, History and the rest,
-which are not built.
+Its sections are the Printers section (stage 2), then stage 3's (Sun 2026-12-20): one section
+for each filament, Add a filament and the History.
 
 ### The gear, the band and the sections
 
@@ -1677,7 +1744,8 @@ which are not built.
   `current()` and `save({apply, line, item, itemName, onItem, then})`, which saves, reads again,
   shows the green message and draws the screen again, or goes to `then`. A section may add
   `heading`, `apart` and `add`; a form may add `name`, `task`, `button`, `leave` and `remove`
-  (with `remove.confirm`). Stage 3's sections register through the same interface.
+  (with `remove.confirm`). Stage 3's sections register through the same interface, with what
+  [Stage 3's sections and the host](#stage-3s-sections-and-the-host) adds.
 
 ### A form and its save
 
@@ -1714,6 +1782,11 @@ which are not built.
   on another, in the browser's time zone. Save again is a new press on the newer read; Revert
   draws the screen again from it. On a screen with a form, Save again and Revert replace the
   foot's buttons; on one with none (For download's row) they stand inside the message.
+  A conflict whose newer read leaves the form refused (stage 3: Add a filament past 20
+  filaments after another user's save) has the outcome `held` (`area.js`): no Save again, and
+  the form keeps its own foot (`form.js`), its button off with the form's `buttonOff()` as the
+  button's title, beside the conflict's sentence with no remedy, since "Save again to add your
+  change to theirs" would be untrue (unit 3J, choice 3).
 - **A refusal.** A `422 front.configuration_invalid` shows the service's words (`SERVICE_WORDS`),
   with the front server's `detail` under Details: every refusal a screen can cause is prevented on
   the screen. Any other refusal shows in its own words.
@@ -1849,6 +1922,261 @@ Tests: `printers-section-model.test.js`, `printers-names.test.js`, `printer-scre
 of before included), `printers-api.test.js`; in Chromium `tests_browser/test_config_printers.py`
 (the section inside the real area) and the navigation test above; the look list
 `look_configuration_2W2.py`.
+
+### Stage 3's sections and the host
+
+**As built, stage 3** (Sun 2026-12-20; units [3A](../docs/orchestration/before-other-teams/build/3A.md)
+and [3J](../docs/orchestration/before-other-teams/build/3J.md)).
+
+- **Registration.** `src/config/stage-3.js`, `registerStage3Sections({registry, deps, make})`,
+  called by `main.js` after Printers, registers in the list's order the filaments' provider (given
+  3W3's `profileScreens`), Add a filament and the History; a factory that gives `null` registers
+  nothing. `deps` holds `api`, `store`, `clock`, `storage`, `panel`, `pageLine`, `saveFile` (the
+  sliced file's download seam), `doc`, `printersList` and `reloadConfiguration(options)`.
+- **Sections made from the configuration.** `registry.registerEach({id, sections(read)})`: the
+  area expands a provider's sections at its place from the configuration as last read, so the
+  list shows one section per filament, under the heading the provider gives. A section id may hold
+  figures (`filament_<id>`, `filamentSectionId(id)`, `filamentIdOf(sectionId)`). A section no
+  longer listed (a filament removed) opens the first section in its place. The names of stage 3's
+  sections and screens are `STAGE_3_SECTIONS`, `FILAMENT_SCREENS` (`filament`, `profile`,
+  `add_profile`, `profile_advanced`), `ADD_FILAMENT_SCREENS` (`search`) and `HISTORY_SCREENS`
+  (`entries`) in `sections.js`. One section per filament, not one section with the filament as
+  a parameter, so each filament is its own row marked current by its id (3A, choice 4).
+- **The host gains** `groups({label, items, current, choose} | null)`: while a screen shows
+  them, its groups stand in the list's place and in the band's menu, the band's second row holding
+  the way back and a menu button named "Advanced settings: <group>"; leaving the screen puts the
+  sections back (`.grp`, `.cfg-it-name`, `.cfg-n` in `config.css`). The list's accessible name is
+  "Advanced settings", not the mockup's "Groups of settings", which says "group" alone (3A,
+  choice 3). `host.back(label, open, {keep: true})` calls `open({kept: true})` without the guard,
+  so a profile's advanced settings go back to the profile's screen with the draft and "Changes not
+  saved"; a plain `back` asks as before (3J). `context.configuration.reload()` reads the Onshape
+  group's configuration again and draws nothing, so the next save of any section is based on it;
+  the History uses it after a Put back, a file's save and a `409` (3J, choice 2). A form may give
+  `buttonOff()`, written as the off button's title (3J, choice 4). A screen's
+  `apply(differences, read)` gets the read it applies to, since an edit by id needs the merged
+  configuration, the newer read at Save again.
+- **Shared rules.** `src/config/differences.js` edits the differences by id (`isBuiltInId`,
+  `newItemId`, `filamentOf`, `profileOf`, `newFilament`, `addFilaments`, `renameFilament`,
+  `removeFilament`, `addProfile`, `changeProfile`, `removeProfile`, `ItemGone`): an added item is
+  edited in place, a built-in default's item through `changed`, holding only what differs, a
+  setting taken away as `null` and a flow taken away as `null` in its flows, so every untouched
+  field keeps following the built-in default. `src/config/profile-changes.js` reads a profile's
+  changes (`layersWord`, `entryOf`, `isPerVariant`, `followsNozzle`, `valuesOf`, `splitValues`,
+  `valueForFlow`, `withFlowValue`, `valueWords`, `settingMarks`, `lostSettings`), its words in
+  `src/sentences/profile-words-sentences.js`.
+- **Each unit's own files.** A sentence file each (`filaments-`, `advanced-`, `profiles-`,
+  `history-` and `open-plate-sentences.js`, every key prefixed), a key list each
+  (`tests/sentence-keys/3W1.js` to `3W5.js`), and a style sheet each linked from `index.html`
+  (`filaments.css`, `advanced.css`, `profiles.css`, `history.css`, `open-plate.css`).
+  `config.css` holds one rule for every text and search box of the area, white with its focus,
+  the stage 2 screens' included (3J).
+- **The fake front servers** answer every stage 3 route from the contract's examples, with
+  `filamentValuesFail` / `filament_values_fail`, `profileProblems` / `profile_problems`,
+  `refuseConfiguration` / `refuse_configuration`, and the configuration kept
+  (`keepsConfiguration` / `keeps_configuration`, `keepConfiguration` / `keep_configuration`,
+  `tests/fakes/configuration-kept.js`, `tests_browser/fake_configuration.py`): a stale `based_on`
+  answered `409`, a repeated save id as its first answer, `saveFirst` / `save_first` and `addEntry`
+  / `add_entry`. The merge is ported for the fakes only and held to the contract (the differences
+  example merged gives `configuration-new.json`). A save's entry carries one fixed line; the
+  `put_back` line carries the Onshape group's name in `name` and the entry's time in `value`, as
+  the front server writes it. One scenario, `tests/fakes/stage3-scenario.json`, is played on both
+  fakes.
+
+Tests: `config-area-stage3.test.js`, `config-differences.test.js`, `config-profile-changes.test.js`,
+`config-stage3-wiring.test.js`, `opening-waiting.test.js`, `fake-front-server-stage3.test.js`,
+`sentences-rules.test.js` (a name two sentence files export), `stage-boundary-3.test.js` (a stored
+plate and state of the stage 2 page, `tests/fakes/before/stage-2-storage.json`, read whole, and
+every key the stage 3 page writes kept in its stage 2 form); `tests/python/test_config_screens_stage3.py`
+and `test_fake_front_server_stage3.py`. The list of stage 3's screens is
+`tests_browser/config_screens_stage3.py` (31 rows: unit, name, section, screen, the mockup's
+picture). `test_config_area_navigation.py::test_every_stage_3_screen_holds_the_six_rules` holds the
+28 rows that stand in the area to the six rules at 320, 479, 480 and 640 px, every control of an
+item's or a task's form above its one foot, and every text box white: each screen is reached once
+at 640 px by its unit's own reach and the viewport set to each width, since the area lays itself
+out by container queries (3J, choice 5). `tests_browser/test_stage3_walk.py`: Generic PETG added,
+a profile Strong added with its Layers, Wall loops and a High Flow nozzle temperature changed in
+its advanced settings and kept by the back, one Save, the Settings step offering it, the plate
+configuration carrying the ids, `filament_overrides`, the change and Thin's Orca print settings,
+another user's change shown with Slice again on the result, a Put back taken at once, and an
+entry downloaded. `make -C wizard look-configuration` draws every screen of the three stages
+(108 pictures, unit 3J).
+
+### A filament's section and Add a filament
+
+**As built, stage 3** (unit [3W1](../docs/orchestration/before-other-teams/build/3W1.md)), from
+[a filament's section](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#a-filaments-section)
+and [the catalog's search](../docs/specs/2026-12-15-wider-profile-catalog-design.md#in-the-configuration-area).
+`src/config/filaments/` (`filament-sections.js`, `add-filament.js`, `filament-model.js`,
+`catalog-search.js`), sentences in `src/sentences/filaments-sentences.js`, style in
+`src/css/filaments.css`.
+
+- **The provider** `createFilamentSections(deps)` gives one section per filament, alphabetical
+  after case folding, the first under "Filaments" (`FILAMENTS_HEADING`), each labelled with the
+  filament's name and the merged configuration's `display_suffix`. Its `filament` screen lists the
+  profiles' rows ("<purpose> · <Layers>", `FILAMENTS_PROFILE_LINE`) opening `profile` with
+  `{filament, profile}`, Add a profile opening `add_profile` with `{filament}`, then This filament:
+  Name and the read-only From PenguinSlicer's catalog with the catalog filament's line, following
+  `store.catalogEntries` while shown: lost (`FILAMENTS_LOST`, amber), no longer offered (the merged
+  configuration's `no_longer_offered` or the entries' `offered: false`), or
+  `FILAMENTS_HIGH_FLOW_STANDARD` (a fit with `no_high_flow_form`). A profile's row whose profile
+  holds a lost setting or a refused value carries 3W2's `ADVANCED_SETTING_LOST` or
+  `ADVANCED_VALUE_REFUSED` in amber (3W3).
+- **One form**: Save renames by one save (`renameFilament`, line `filament`/`renamed`, `onItem:
+  false`); the name's two refusals (`FILAMENTS_NAME_LENGTH`, 40 characters; `FILAMENTS_NAME_TAKEN`)
+  under the field with Save off; the taken name compared after case folding, though the front
+  server's rule compares exactly, so two names that read alike stay apart in the Filament menu
+  (choice 2). Remove this filament asks in place of the foot (`FILAMENTS_REMOVE_ASK`, naming every
+  profile), removes by one save and opens the next filament by name (choice 8); off for the only
+  filament with `FILAMENTS_ONLY`.
+- **Add a filament** (`add_filament`, `add: true`, screen `search`, `leave: LEAVE_ADD_FILAMENT`):
+  `GET /api/catalog/offered` read when it opens ("Reading PenguinSlicer's catalog…",
+  `ADD_FILAMENT_READING`, the build's), dropped when it closes, a late answer drawing nothing. The
+  count line in the singular for one (choice 4), the search box and the Brand, Material and Printer
+  menus filter as typed; a ticked box stays ticked while hidden. Your printers (`groupScope`) is the
+  printer types of the Onshape group's supported printers, then its printer types for download the
+  catalog holds, else the built-in default's (choice 5). A row's High Flow line shows when one of
+  its filament profiles lacks the High Flow form for an Orca printer profile on which the Onshape
+  group has a High Flow nozzle (choice 6). Add is one save of every ticked row in the rows' order,
+  each with two ids made once for the press, so Save again adds the same filaments; each new
+  filament has one profile, "Standard", purpose "<alias> as Orca ships it" cut to 120 characters,
+  Layers `medium`. A second filament on one catalog filament takes the next number free ("Generic
+  PETG 2"), an alias past 40 characters cut to 40, names compared after case folding (choice 1).
+  Add then opens the first new filament's section with `params.added`, which tells every added
+  filament's line once, joined (choice 7). Add is off past 20 filaments counting those ticked
+  (`addLimit`), its reason `ADD_FILAMENT_AT_MOST` the button's title through `buttonOff()` (3J).
+
+Tests: `filaments-model.test.js`, `filaments-search.test.js`, `filaments-section.test.js`,
+`filaments-add.test.js` on Node; `tests_browser/test_config_filaments.py` (inside the real area
+against a front server that keeps the configuration: the list's order, a rename, the removal
+question, Add's one save with its green lines, the question on leaving, no sideways scroll at 320
+and 640 px); the look list `look_configuration_3W1.py`.
+
+### A profile's screen and its advanced settings
+
+**As built, stage 3** (unit [3W3](../docs/orchestration/before-other-teams/build/3W3.md)), from
+[a profile's screen and its advanced settings](../docs/specs/2026-12-15-group-profiles-design.md#a-profiles-screen-and-its-advanced-settings).
+`src/config/profiles/` (`profile-screens.js`, `profile-advanced.js`, `profile-model.js`),
+sentences in `src/sentences/profiles-sentences.js` (3W2's taken name, lost setting, refused value,
+"Also set by" and tab words imported), style in `src/css/profiles.css`. The rows and controls of
+advanced settings are one module, `src/panel/setting-rows.js` (`createSettingRows({doc, prefix,
+source, tip, refusal, was, notes, flowLabel, flowName})`), used by the Settings step (prefix `adv`,
+every id and sentence as before) and by a profile's advanced settings (prefix `padv`), with
+`source.flows(setting)` drawing a field per flow (`<prefix>-<name>-<flow>`, a flow's changed field
+marked `differs`) and `source.readOnly(setting)` a value with no control.
+
+- **A profile's screen** (`profile`): title the profile's name, line `PROFILES_OF`, back button the
+  filament's name. Name (`PROFILES_NAME_LENGTH`) and What it is for (`PROFILES_PURPOSE_LENGTH`, the
+  build's; control characters taken out as typed), a name another profile of the filament holds
+  refused after case folding (choice 6); Layers; What it changes in the table's words, per-flow
+  values flow by flow, or `PROFILES_NOTHING_YET`; a lost setting or refused value in an amber box
+  with Drop this setting, then `PROFILES_DROPPED` with Keep it; Edit advanced settings; the
+  example (`PROFILES_EXAMPLE`: the first supported printer by name with its fitted nozzle, else the
+  first of its list the catalog holds, else `PROFILES_ON_DEFAULT`; its row of the table of layers
+  from the catalog entries held, else `POST /api/catalog/entries` asked once for the page's life,
+  one attempt, the line left out with no answer, choice 5); the catalog filament's line in 3W1's
+  words (choice 10). Save writes the profile by id (`changeProfile`) with one line, the first that
+  applies of `profile`/`renamed`, `profile_purpose`, `profile_layers`, `profile_settings` (choice
+  4). Remove this profile is off for the only profile (`PROFILES_ONLY`), asks
+  `PROFILES_REMOVE_QUESTION` in place of the foot, then opens the filament's section.
+- **Marks.** A built-in default profile's settings beyond the table, print and filament alike, are
+  listed under "Also set by" and never marked lost; a profile the Onshape group added is marked for
+  each; a value refused by its entry is marked on every profile (choice 2). A lost setting is
+  named by Orca's name, with " (filament)" when held in `filament_overrides` (choice 3).
+- **Its advanced settings** (`profile_advanced`): title "Advanced settings", line
+  `PROFILES_ADVANCED_LINE`, back "‹ <profile>" through `host.back(…, {keep: true})`; the tabs with
+  their counts; the tabs' sections as `host.groups` under the headings "Print settings" and
+  "Filament", ids `<tab>:<section>`, which tab and section kept for the page's life per profile
+  (choice 8); `PROFILES_BASED_ON_PRINT` and `PROFILES_BASED_ON_FILAMENT`. Orca's values are those
+  for `plate.sliceFor`, else the built-in default's: the Orca print settings the draft's Layers take
+  there from `store.catalogEntries.layers`, their values from the store's table, the filament
+  values from 3W2's `createFilamentValues` (one attempt, kept by key; a failure in the service's
+  words with no row). A per-flow setting shows Standard and High Flow, an emptied field taking the
+  flow away; layer height and the line widths read-only; a figure past the bound refused in the row
+  (`ADVANCED_AT_MOST`), one not a figure `PROFILES_IS_A_NUMBER`; the temperature note; Reset; "Also
+  set by" after the Filament tab's last section. A typed value is kept even where it equals Orca's
+  (choice 1). Below 480 px the title's line is drawn in the content (`.cfg-adv-line`), the area's
+  `.cfg-kind` hidden for this screen (choice 9). The move to the advanced settings passes the guard,
+  the draft kept by the screens while the user moves between the two and dropped when the user
+  leaves both (choice 7).
+- **Add a profile** (`add_profile`, a task): `PROFILES_ADD_LINE`, Name, What it is for, Start from
+  (the filament's profiles, its first chosen) with `PROFILES_STARTS_WITH`; Add profile writes the
+  entry with the starting profile's Layers and changes by one save, one id for the press, and opens
+  it.
+
+Tests: `profiles-model.test.js`, `profiles-screens.test.js` on Node;
+`tests_browser/test_config_profiles.py` (a per-flow change refused past the ceiling, marked,
+counted and saved into `filament_overrides`, at 320 and 640 px with no sideways scroll; the back
+keeping the form; Add a profile; Remove this profile); the look list `look_configuration_3W3.py`.
+The advanced settings' drawing is tested in Chromium alone, since its rows need a real document;
+the rows of the Settings step have no Node coverage, as before the lift.
+
+### The History
+
+**As built, stage 3** (unit [3W4](../docs/orchestration/before-other-teams/build/3W4.md)), from
+[the history](../docs/specs/2026-12-15-editing-a-groups-configuration-design.md#the-history).
+`src/config/history/` (`history-section.js`, `history-model.js`, `history-file.js`,
+`history-time.js`), sentences in `src/sentences/history-sentences.js` and `LINE_SENTENCE` of
+`src/sentences/config-sentences.js`, style in `src/css/history.css`.
+
+- **The section** (`history`, `apart: true`, screen `entries`): Put back from a file at the top (a
+  hidden input `#cfg-file-input` opened by `#cfg-file-open`, its question or refusal in
+  `.cfg-file-box`); the entries newest first (`li.cfg-entry[data-entry]`), each "who · when" with
+  Put back and Download as links (`[data-act=put-back]`, `[data-act=download]`) and its lines as
+  sentences; `HISTORY_NONE` with none; the history read's refusal in its own words.
+- **Lines.** `LINE_SENTENCE` gains `put_back`, `put_back_file`, `replaced_from_file`, `printer`,
+  `printer_connector`, `nozzle` and `more`, and a second argument `offsetMin` for a Put back's time
+  (choice 11 lists the printers' sentences; a flow not known is left out; a Put back's line without
+  its time reads "…as they were after an earlier save.").
+- **Times** (choice 4). An entry's head as the area's conflicts say a time (`savedWhen`),
+  PenguinSlicer's entries by their date alone; a Put back's line and a file's question always with
+  the day; all at the browser's offset, only Download's file name in Pacific time, as the front
+  server names it (`pacificDate`, through `Intl` in `America/Los_Angeles`).
+- **Download**: `deps.saveFile(api.link(<entry>/file), name)`, a plain link naming the Onshape group
+  as `?group=`, the name worked out on the page as the front server names it (choice 5; the browser
+  test holds the two equal), then `HISTORY_SAVED_FILE` under the entry.
+- **Put back** is offered on every save's entry but the newest whose document is kept
+  (`has_document`, choice 3). At the press the entry's differences (`GET …/history/<entry>`) and its
+  file's `default_version` (`GET …/history/<entry>/file`) are read at once (choice 2), then the
+  question in place under the entry, with `PUT_BACK_DEFAULT_MOVED` when the version differs from the
+  read's. The History saves with its own request, `PUT /api/configuration` through `deps.api` with
+  the differences, `based_on`, its own save id per press and `put_back`, since the area's save sends
+  only `{differences, based_on, save}` (choice 1). A `409` reads again and asks again under
+  `HISTORY_SAVED_AFTER_OPENED` (`HISTORY_SAVED_AFTER_OPENED_UNKNOWN` with no `saved`, choice 10). A
+  rule's refusal is a failure of the service with the detail under Details; every other refusal in
+  its own words where it was asked (choice 13). After a save: the green message, the page told at
+  once (`reloadConfiguration({ownSave: true})`), the area's `configuration.reload()` and the
+  history read again.
+- **Put back from a file** (`history-file.js`): `readChosenFile` reads at most 300 kB and only a
+  file not larger (`too_large`), with `not_json`, `not_configuration`, `unreadable` or
+  `configuration`; `fileProblem` holds the file's heading (`group`, `group_name`, `entry`, `at`,
+  `by.name`, `differences`) to the form `from_file` takes, refusing another form as not a
+  configuration before anything is sent (choice 6); `fileNameOf` holds the chosen file's name to the
+  rule for names (control, format and direction characters dropped, trimmed, at most 120, an empty
+  one "The file", choice 7); `fromFileOf` sends the file's `at` as the file holds it, a date alone
+  included (3J, choice 1). The differences go to `POST /api/configuration/file-preview`, then the
+  question (`HISTORY_FILE_HOLDS` with `FILE_PUT_BACK_QUESTION`, or `FILE_REPLACE_QUESTION` for
+  another Onshape group's file) with Put back or Replace, then `PUT` with `from_file`. A file the
+  front server refuses is shown in the page's own sentence with the file's name
+  (`HISTORY_FILE_NOT_CONFIGURATION`, `FILE_VALUE_REFUSED`, choice 14); one the browser cannot read,
+  `HISTORY_FILE_UNREADABLE` with its remedy (choice 9). The question's Put back reads "Saving…"
+  while it sends, Cancel off.
+- **`config_file_chosen`** through `deps.pageLine`, once a press, when it ends: `file` with its size
+  and what the reading found, `cancelled` (the input's `cancel`, or a `change` with no file), or
+  `no_answer` (the button pressed again, or the History left); a file arriving after its press
+  ended is still read and asked about, with no second line (choice 12).
+
+Tests: `history.test.js` (every new line's sentence, who and when, Put back's offer, the file's name
+in Pacific time, the entries, "No changes yet.", Download, Put back with its body and new read, the
+question with the default moved, the `409`, one save id across a press's retries,
+`configuration_save_unknown`, answers after the History was left), `history-file.test.js` (the
+hostile files: not JSON, another `kind` or `format`, an array, differences not an object, an entry id
+with a path, a group id with a separator, a direction character in `group_name`, an empty `by.name`,
+an `at` of another form, an unreadable file, one over 300 kB never read; `from_file` with a cleaned
+name and a date alone; both questions and refusals; `config_file_chosen` once a press, never a name);
+`tests_browser/test_config_history.py` (a real download named as the History says, a file through
+the real chooser put back, a save in a filament's section after Put back based on the Put back, each
+of the eight screens at 320 px); the look list `look_configuration_3W4.py`; the joined
+`together/tests/test_browser_history.py`.
 
 ## The printers list and which printer a plate is for
 
@@ -2378,6 +2706,76 @@ setting back to Structural’s values?") with Keep my changes, first and focused
 Kept, the focus returns to Reset all; reset, Reset all is disabled and the focus goes where
 opening puts it, the first section's heading.
 The page's reports name the step `advanced` while it is open.
+
+**As built, stage 3** (unit [3W2](../docs/orchestration/before-other-teams/build/3W2.md), Sun
+2026-12-20), from [the profiles design's wizard section](../docs/specs/2026-12-15-group-profiles-design-details.md#what-a-user-sees-the-wizard):
+
+- **One map of changes for both kinds** (`src/settings.js`). The table's `filament_settings` are
+  settings too: `kindOf(name)` says `print` or `filament`, `sections(kind)` gives either tab's
+  sections, `changedIn(test)` calls `test(entry, kind)`. A filament setting's profile value is the
+  profile's `filament_overrides` for the nozzle's flow, else `GET /api/filament-values`' answer for
+  the plate's key (`filamentKey()`: the table's Orca version, the catalog filament, Orca's printer
+  profile and the flow; `setFilamentValues(key, body)` takes an answer only while the key is the
+  plate's). `readSetting` takes `"nil"` where `nil_allowed`; `readInput` refuses a value at or
+  below `min_exclusive` ("Diameter must be more than 0 mm."). `splitChanges` and `split()` take the
+  plate's changes apart; a filament change's line carries `filament: true` and `full_label`.
+  `useProfile({filamentId, profileId, name})` moves the plate to a saved profile by id with every
+  change gone. `formatValue` writes Orca's ℃ as °C and `"nil"` as its label.
+- **Drawing** (`src/panel/settings-step.js`, with the rows of `src/panel/setting-rows.js`): the tabs
+  `#adv-kind-print` and `#adv-kind-filament` with `ADVANCED_TAB_COUNT` and `ADVANCED_BASED_ON`,
+  each keeping its own closed sections, groups and rail section. The Filament tab: "Reading the
+  filament settings…", on failure the service's two sentences and no rows; someone else's value as
+  the first choice of a choice setting, or a `nil-pick` menu before a number (choice 9); under a
+  changed per-flow row the flow line (`ADVANCED_FLOW_ONLY`); under a nozzle temperature the range
+  note (`temperatureNote`: the profile's own `nozzle_temperature_range_low` / `_high` where it holds
+  them, else the answer's, none when a bound is 0 or missing, choice 10); a figure past the greatest
+  value refused as typed with the setting's `full_label` on the Filament tab only, the Print settings
+  rows keeping stage 2's sentence (choice 8); `ADVANCED_ALSO_SET_BY` after the last section. The
+  changes box ends a filament setting's line with " (filament)", keeping stage 2's form before it,
+  and the line opens the Filament tab. The Settings step's grey lines for a profile that sets a
+  filament setting for the other flow only (`#p-flow-lines`, `ADVANCED_PROFILE_FLOW_ONLY`) read
+  `filament_overrides_flows`. The settings keep scrolling in their own list as in stage 2; the
+  message, dialog and tabs stand above in `.adv-top`, which scrolls by itself past 60 % of the
+  height (choice 11). Opening focuses the first control of the settings, as stage 2 did.
+- **The filament values** (`src/panel/advanced-settings.js`, `createFilamentValues`): one attempt
+  (`single: true`), kept by key for the page's life, a failure asked again at the next opening,
+  so a `503` is never retried quietly under the panel line while the tab alone should say it
+  failed (choice 4). Pure rules in `src/panel/advanced-rules.js` (`answerValue`,
+  `filamentValuesPath`, `temperatureNote`, `typedRefusal`, `alsoSetBy`, `flowOnlyLines`,
+  `settingsFlowLines`, `tabCounts`, `settingName`).
+- **Save as profile** (`#adv-save-as`, `createSaveDialog`, `src/panel/save-as-profile.js`:
+  `saveApply`, `nameTaken`, `dialogLines`, `NameTaken`, `createProfileSaver`): off with no changes;
+  the dialog above the tabs, New profile for or Replace, Name (`NAME_CHARS`, 40) and What it is for
+  (`PURPOSE_CHARS`, 120) with control characters taken out as typed; `ADVANCED_TAKES_LAYERS`, and
+  `dialogLines` giving `ADVANCED_SAVED_FOR_FLOW` when a changed setting is per-variant and
+  `ADVANCED_NOT_SAVED_FOLLOWS_NOZZLE` when one follows the nozzle; a taken name refused as typed;
+  Save off while a field is empty or the name taken, "Saving…" while saving. The configuration is
+  read when the dialog opens and the save based on that read (choice 5), through
+  `createConfigSaving`; a conflict puts Save again and Leave without saving in place of Save and
+  Cancel, with the mockup's `ADVANCED_CONFLICT_OTHER_TODO` / `_SAME_TODO` (choice 7). Save again
+  after Replace of a profile removed meanwhile saves a new profile of the old name and purpose; a
+  filament removed meanwhile gives `ADVANCED_FILAMENT_GONE` and `ADVANCED_CHANGES_KEPT` with no
+  Save again (choice 6). After the save, `reloadConfiguration({ownSave: true})` and
+  `settings.useProfile`; the green message until the next change.
+- **The plate configuration** (`src/plate-configuration.js`, `src/slicing.js`): given the table,
+  the plate's filament changes go into `filament_overrides` over the profile's, the rest into
+  `overrides`; `filament_overrides` is left out while empty. `profileRefusal(profile, table)`
+  refuses, before submitting, a profile the Onshape group added that holds a setting the table
+  lacks or a value its entry refuses, as `wizard.plate_not_ready` with Back to Settings
+  (`ADVANCED_SETTING_LOST` or `ADVANCED_VALUE_REFUSED`, then `ADVANCED_SETTING_LOST_TODO`; choice 1,
+  the contract's code, so no new code; choice 2, a lost setting named by Orca's name). A built-in
+  default profile is never refused there (choice 3): the slice service's suite holds every built-in
+  default profile to its checks, and G-Flex PETG sets filament settings the page does not offer.
+  `slicing.js` passes the store's table to `plateConfiguration`, its kept answer keyed on the table
+  too.
+
+Tests of stage 3: `advanced-rules.test.js`, `settings-filament.test.js`,
+`settings-at-bounds-filament.test.js` (every `filament_tries` row of `settings-at-bounds.json`),
+`plate-configuration-filament.test.js`, `save-as-profile.test.js`, `advanced-filament-values.test.js`;
+`tests_browser/test_advanced_filament.py`; the look list `look_configuration_3W2.py` (`adv`,
+`adv-filament`, `adv-save`, `save-refused`). The fake front servers' table holds five filament
+settings, so the browser tests show the example's labels ("Other layers" for the nozzle
+temperature).
 
 Tests: changing the filament clears the changes and picks the first profile; the caution
 shows from the first change and goes when cleared; a line of the changes box opens advanced
@@ -5951,6 +6349,12 @@ refused, none is sent again this page load. When each is written: [Filament, Pri
 Nozzle](#filament-printer-and-nozzle) and [The printer choice](#the-printer-choice). Tests:
 `tests/reports.test.js` (two tests against the contract's examples).
 
+**The page line of stage 3**, `config_file_chosen` (`chooser`, `file_bytes`, `file_read`), also
+through `reports.pageLine`, written once a press of Put back from a file ends
+([The History](#the-history)). A refusal ends that line alone for the page load, never the lines
+of several printers: a front server of before stage 3 answers it `400` during a deploy's overlap.
+Test: `tests/reports-config-file.test.js`, against the contract's example.
+
 **How it draws,** `POST /api/reports/drawing`: one summary for each use of the Layout view and of the
 Preview step, sent when the user leaves the view, never frame by frame: `view`; `fps_typical`,
 `fps_worst`; `first_layer_ms` (preview); `longest_hold_ms`; `instances`; `sliced_file_bytes`,
@@ -5975,7 +6379,7 @@ writes, component `wizard`, is routed by its `what`'s kind (`reports.WHAT_KINDS`
 | `part_not_drawable`, `storage_refused`, `storage_cleared`, `drawing_context_lost` | Can act on | Log line `user_failure`, warning |
 | `layout_failed`, `page_failed` | The service's | Error `Page failed: <what> on the <step> step (page)`, fingerprint `[page, <what>, <step>]` |
 | `loop_guard_tripped` | Its own row | Error `Loop guard tripped: <step> (page)`, fingerprint `[page, loop_guard_tripped, <step>]` |
-| `printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, and from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none` | A note | Nothing |
+| `printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`, and from stage 3 `config_file_chosen` | A note | Nothing |
 
 A `drawing_report` sends nothing, nor do the page's lines in Onshape's panel
 (`POST /api/onshape/lines`). An error carries the report's fields after the front server's gate:
@@ -6813,12 +7217,57 @@ for the page are [2A](../docs/orchestration/before-other-teams/build/2A.md) (the
 
     Unproven at the H2S and on any printer but the simulated one: everything that reaches a
     printer. Not built in this item: the stored plate's `slices`, which nothing writes, and
-    showing a kept slice of another printer type on return to it (`slicing.js`); the sections of
-    stage 3 (filaments, profiles, History, an open plate when the configuration changes). Open, as
+    showing a kept slice of another printer type on return to it (`slicing.js`). Open, as
     their sections say: an unreachable slice service during a save
     ([A form and its save](#a-form-and-its-save)); a printer type of another plate size chosen at
     the Send step moving the plate at once, and a print card that names no printer of several
     ([The printer choice](#the-printer-choice)).
+
+### Before other Onshape groups, stage 3
+
+Stage 3 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)
+brings the screens that edit filaments and profiles, the History, and a plate that is open when
+the configuration changes. It changes no front server route; its one new shape is the page line
+`config_file_chosen`. Its build records for the page are
+[3A](../docs/orchestration/before-other-teams/build/3A.md) (the seams),
+[3W1](../docs/orchestration/before-other-teams/build/3W1.md),
+[3W2](../docs/orchestration/before-other-teams/build/3W2.md),
+[3W3](../docs/orchestration/before-other-teams/build/3W3.md),
+[3W4](../docs/orchestration/before-other-teams/build/3W4.md),
+[3W5](../docs/orchestration/before-other-teams/build/3W5.md) and
+[3J](../docs/orchestration/before-other-teams/build/3J.md) (the joins).
+
+26. **Filaments, profiles, the History and the open plate on the page.** Built Sun 2026-12-20
+    against the fake front servers and the fake host, its browser suite run on the merged branch
+    (549 tests), and joined with the real front server for the History
+    (`together/tests/test_browser_history.py`: a save from a filament's section, its entry in the
+    real history list, its file downloaded under the name the History shows, and the file put back
+    through the real preview and the save with `from_file`); not yet shipped:
+    - stage 3's sections, the provider, `host.groups`, the keeping back, `configuration.reload()`,
+      `buttonOff()` and a `held` conflict, the shared `differences.js` and `profile-changes.js`
+      ([Stage 3's sections and the host](#stage-3s-sections-and-the-host),
+      [A form and its save](#a-form-and-its-save));
+    - a filament's section and Add a filament
+      ([A filament's section and Add a filament](#a-filaments-section-and-add-a-filament));
+    - a profile's screen, its advanced settings with both flows, Add a profile, and the rows lifted
+      into `setting-rows.js`
+      ([A profile's screen and its advanced settings](#a-profiles-screen-and-its-advanced-settings));
+    - the History with Download, Put back, Put back from a file and `config_file_chosen`
+      ([The History](#the-history));
+    - advanced settings' tabs, the Filament tab, Save as profile, `filament_overrides` sent only
+      when not empty, and the refusal before submitting ([Advanced settings](#advanced-settings));
+    - the waiting configuration, `sliceRunning`, the line with Slice again on the Send and Preview
+      steps, and `filament_overrides_flows`
+      ([A plate that is open when the configuration changes](#a-plate-that-is-open-when-the-configuration-changes));
+    - the navigation test over every screen of the three stages, the stage 3 walk and
+      `look-configuration`'s 108 pictures.
+
+    Believed: the file chooser and Download inside real Onshape's panel, recorded at the first use
+    by `config_file_chosen` and the History's Download in the panel's story. Not carried through
+    the real front server by the joined suite: Put back by an entry, the filament values and the
+    profile check, each held by the front server's suite to the contract's examples, from which the
+    fakes are made. A date alone in a file's `at` through the real servers is unshown, since a new
+    Onshape group's history holds no entry of PenguinSlicer's own to download.
 
 ## Where this guide departs from the mockup's decisions
 
@@ -6909,7 +7358,7 @@ code.
 
 ### Differences from the mockup of the plan before other Onshape groups
 
-The configuration area, the Printers section, the Settings step's printer fields, the Send step's
+The configuration area with all its sections, the Settings step's printer fields, the Send step's
 printer choice and the icon for several printers follow the later mockup
 (`docs/mockups/before-other-groups/`). `make -C wizard look-printer-choice` and `look-configuration`
 draw them beside its pictures; these differences are left, none ordered by the owner:
@@ -6918,11 +7367,15 @@ draw them beside its pictures; these differences are left, none ordered by the o
 |---|---|---|
 | Every `<select>` (Profile, the quick changes) | Every dropdown's arrow 16 × 10 at 10 px in | Version 8's 12 × 8 grey chevron, 12 px in, which `test_settings_step.py` holds; the menus of rows take the new one. A change across the whole wizard and its tests, left for the owner |
 | The Settings step | Only Advanced settings under Profile | The quick changes (Infill, Walls, …) under Profile as phase 2 built them; stage 2's specs do not change them |
-| Add a printer connector | White inputs, the steps' list less indented, its link not underlined, the Onshape group's name bold | Grey inputs, the list further in, the link underlined, the name not bold |
+| Add a printer connector | The steps' list less indented, its link not underlined, the Onshape group's name bold | The list further in, the link underlined, the name not bold (its inputs white since stage 3, one rule in `config.css` for every text box of the area) |
 | A printer's screen | Change at the right edge of the access code's and IP address's boxes | Change right after the value, inside the box |
 | The printer details for several printers | Not drawn | Drawn from the spec; the icon matches the mockup's header |
 | "Laid out for …" on the Layout step | Its own place | Under the view with the step's other messages, as the Layout step draws every message |
 | The summary and the button while a change is held at the Send step | The same words | They name the printer chosen while the plate's target is still the one before |
+| The search's Brand, Material and Printer menus (stage 3) | A small triangle | The 16 × 10 chevron every menu of the area takes, one chevron across the area |
+| A setting PenguinSlicer no longer has (stage 3) | Named by its label | Named by Orca's name (`pressure_advance`), since the table no longer holds its label (3W2, 3W3) |
+| Add a filament past 20 filaments (stage 3) | The reason as the button's tooltip | The same, through `buttonOff()`; a touch screen shows no tooltip, so there the user sees only Add off |
+| The line "The configuration changed after these parts were sliced." and the Filament tab's states, Save as profile and the refusal before submitting (stage 3) | Not drawn for the plate's steps | Drawn from the specs ([Screens designed in the guide](#screens-designed-in-the-guide)) |
 
 ## Screens designed in the guide
 
@@ -6955,6 +7408,8 @@ specified here where the last column says, and each gets the tests of its sectio
 | A part the browser refuses to store | [What the browser keeps](README.md#what-the-browser-keeps-and-why-it-is-the-record) | [What the browser keeps](#what-the-browser-keeps) |
 | The Send step in one column with one style of message, the card of the last print, and the estimate of a print's time left | [The Send step](README.md#the-send-step), [After Send](README.md#after-send) | [The Send step](#the-send-step), [After Send](#after-send), [The user's last print](#the-users-last-print) |
 | The last ending's badge, its lines in the printer details, the plate-clear line led by it, and a message on the printer's screen | [The last print's ending](README.md#the-last-prints-ending) | [The last print's ending](#the-last-prints-ending) |
+| The line "The configuration changed after these parts were sliced." with Slice again (stage 3) | [The current group](README.md#the-current-group) | [A plate that is open when the configuration changes](#a-plate-that-is-open-when-the-configuration-changes) |
+| Advanced settings' Filament tab, Save as profile and a profile with a lost setting refused before the slice (stage 3) | [Advanced settings](README.md#advanced-settings) | [Advanced settings](#advanced-settings) |
 | Still open: the icon and the printer details after a print is no longer followed | [After a print is no longer followed](README.md#after-a-print-is-no-longer-followed) | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 
 ## Open items
@@ -7019,6 +7474,19 @@ above. Build what each line says is safe; do not build past it.
   figures line gives the sizes only; the comment of `storage.js` gives a stored printer target as
   `{printer, name}` though it carries `model` too. Each can go or be corrected with any later change
   of its file.
+- **The file chooser and Download inside real Onshape's panel**, stage 3 (the plan's decision 8).
+  Safe: the browser's file input and the sliced file's download seam, as built; `config_file_chosen`
+  and the History's Download line in the panel's story record the first use, and the wizard's guide
+  sends a user whose chooser does not open to a browser tab ([The History](#the-history)).
+- **Small leftovers of stage 3**: Save again after a conflict on Add a filament applies the same
+  filaments to the newer read with names worked out there, while the green lines told are those of
+  the press (rare: another user adding a filament of that name meanwhile); a configuration read
+  between a new slice's start and the microtask that sets `sliceRunning` is taken at once and the
+  slice just begun is sliced again by the invalidation (right, if wasteful); `differences.js`
+  writes `null` for a flow taken away from a built-in default's per-flow value, which the front
+  server's rule 10 accepts and no screen has saved yet; Put back asks two requests (the entry and its
+  file, for `default_version`), where the history's list could carry `default_version` and make it
+  one ([its backlog entry](../docs/plans/penguin-slicer-plan.md#small-leftovers-of-stage-3s-page)).
 - **Left open in the contract and owned by the front server's guide**: two requests renewing Onshape's
   tokens at once (phase 4), and Railway's limit on one request, which bounds one part's upload of up to
   7.5 MB and one sliced file of up to 50 MB (phase 3)
