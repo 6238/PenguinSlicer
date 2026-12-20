@@ -53,7 +53,6 @@ This file refers to the data contracts by file and does not restate them:
 - [The last print's ending and the printer's state](#the-last-prints-ending-and-the-printers-state)
 - [The configuration format 2, its history and the catalog](#the-configuration-format-2-its-history-and-the-catalog)
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
-- [To be built: stage 3 of the plan before other Onshape groups](#to-be-built-stage-3-of-the-plan-before-other-onshape-groups)
 
 ## The requests at a glance
 
@@ -2855,6 +2854,28 @@ A raised format is served only to a page that asks for it (`shape=new`, `format=
 [A page loaded before a deploy](#a-page-loaded-before-a-deploy) says; a page states what it
 reads, and the server keeps no table of versions.
 
+### The page's line when a file is chosen for Put back from a file
+
+Stage 3 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#stage-3-units),
+the screens of filaments, profiles and the history, calls only the routes above, which stage 1
+shipped, and adds this one page line. Whether the browser's file chooser opens inside
+Onshape's panel cannot be tried by any suite (the plan's decision 8), so the page writes
+`config_file_chosen` through `POST /api/reports/failure` once for each press of Put back from a
+file, when the press ends: a file came back from the chooser, the chooser closed with none, or
+the press was left with neither heard (the button pressed again, or the History left). A file
+that comes back after its press ended as `no_answer` is still read, with no second line. It
+never carries the file's name or contents. A note: the front server writes it to the log and
+sends nothing to Sentry.
+
+| `what` | Fields | Example |
+|---|---|---|
+| `config_file_chosen` | `chooser` (`file`: a file came back; `cancelled`: the chooser closed with none, the input's `cancel` event, or a `change` with no file; `no_answer`: neither was heard before the press was left), `file_bytes` (the file's size in bytes, an integer from 0, or `null` when no file came back), `file_read` (`configuration`: a PenguinSlicer configuration of a form the page reads; `not_json`; `not_configuration`: JSON of another `kind`, a `format` the page does not read, or a heading not of the form `from_file` takes; `too_large`: over the 300 kB the page reads; `unreadable`: the browser's file reader failed; or `null` when no file came back) | [report-failure-config-file-chosen.json](examples/wizard-front/report-failure-config-file-chosen.json) |
+
+A body whose `chooser` is off its list, whose `file_bytes` is not a whole number from 0 or
+`null`, or whose `file_read` is off its list or not `null`, is `400 front.bad_request`, as for
+every page line. A front server of before stage 3 refuses the line with that `400` during a
+deploy's overlap, and the page then drops that line alone for the page's load.
+
 ### The codes of format 2, the history and the catalog
 
 `front.configuration_invalid` (now a failure of the service), `front.configuration_save_unknown`
@@ -3123,28 +3144,3 @@ profile catalog's details called the last `printer_profile_none` in Sentry's row
 
 `delivery.already_paired` and `delivery.unpair_while_printing` belong to the pairing routes of
 a front server of before ([the error report](error-report.md#printer-deliverys)).
-
-## To be built: stage 3 of the plan before other Onshape groups
-
-Stage 3 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#stage-3-units)
-calls only routes stage 1 shipped ([The configuration format 2, its history and the
-catalog](#the-configuration-format-2-its-history-and-the-catalog)), and adds one page line. Its
-example is under [to-be-built/wizard-front/](examples/to-be-built/README.md) until unit 3D moves
-it into this contract's body.
-
-### The page's line when a file is chosen for Put back from a file
-
-Whether the browser's file chooser opens inside Onshape's panel cannot be tried by any suite
-(the plan's decision 8), so the page writes `config_file_chosen` through
-`POST /api/reports/failure` once for each press of Put back from a file, when the press ends:
-a file came back from the chooser, the chooser closed with none, or the press was left with
-neither heard (the button pressed again, or the History left). It never carries the file's name
-or contents. A note: the front server writes it to the log and sends nothing to Sentry.
-
-| `what` | Fields | Example |
-|---|---|---|
-| `config_file_chosen` | `chooser` (`file`: a file came back; `cancelled`: the chooser closed with none, the input's `cancel` event; `no_answer`: neither was heard before the press was left), `file_bytes` (the file's size in bytes, an integer from 0, or `null` when no file came back), `file_read` (`configuration`: a PenguinSlicer configuration of a form the page reads; `not_json`; `not_configuration`: JSON of another `kind` or a `format` the page does not read; `too_large`: over the 300 kB the page reads; `unreadable`: the browser's file reader failed; or `null` when no file came back) | [report-failure-config-file-chosen.json](examples/to-be-built/wizard-front/report-failure-config-file-chosen.json) |
-
-A body whose `chooser` is off its list, whose `file_bytes` is not a whole number from 0 or
-`null`, or whose `file_read` is off its list or not `null`, is `400 front.bad_request`, as for
-every page line.

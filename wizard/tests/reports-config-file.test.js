@@ -1,5 +1,5 @@
 // The page's line config_file_chosen of stage 3 before other Onshape groups (src/reports.js;
-// contracts/wizard-front-server.md, "To be built: stage 3 of the plan before other Onshape groups"):
+// contracts/wizard-front-server.md, "The page's line when a file is chosen for Put back from a file"):
 // sent through pageLine with exactly its example's fields, never a file's name or contents, and a
 // refusal by a front server of before it (which answers 400) ends that line alone, never the lines
 // of several printers.
@@ -14,7 +14,7 @@ import { createReports } from '../src/reports.js';
 import { FakeClock } from './fakes/clock.js';
 import { EXAMPLES, FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
 
-const LINE = JSON.parse(readFileSync(join(EXAMPLES, 'to-be-built', 'wizard-front', 'report-failure-config-file-chosen.json'), 'utf8'));
+const LINE = JSON.parse(readFileSync(join(EXAMPLES, 'wizard-front', 'report-failure-config-file-chosen.json'), 'utf8'));
 const HEAD = ['page', 'what', 'step', 'browser', 'browser_version', 'software_3d'];
 const fieldsOf = (body) => Object.fromEntries(Object.entries(body).filter(([k]) => !HEAD.includes(k)));
 
