@@ -106,6 +106,117 @@ test('a profile\'s advanced settings put their groups in the list\'s place and t
   assert.equal($('#cfg-nav').getAttribute('aria-label'), AREA_SECTIONS);
 });
 
+// A screen with changes not saved whose back button keeps the form (a profile's advanced settings,
+// unit 3J): the back calls its open with {kept: true} and asks nothing; a plain back asks.
+function setUpKeeping() {
+  const { doc } = installDocument();
+  const root = doc.createElement('div');
+  const store = createStore();
+  store.set({ group: 'g-1' });
+  const api = { get: async () => ({ ok: true, status: 200, body: answerOf() }) };
+  const backs = [];
+  const registry = createSectionRegistry();
+  const form = { dirty: () => true, valid: () => true, save: async () => true, revert() {} };
+  const screen = (keep) => (h) => {
+    h.title('Advanced settings', 'Profile Structural of PETG');
+    h.form(form);
+    h.back('Structural', (how) => backs.push(how ?? null), keep ? { keep: true } : undefined);
+  };
+  registry.register({ id: 'printers', label: 'Printers', first: 'keeping', screens: { keeping: screen(true), plain: screen(false) } });
+  const area = createConfigArea({ root, registry, store, api, clock: { now: () => 0 }, storage: null, panel: null, extend: {} });
+  return { area, backs, root };
+}
+
+test('a back button that keeps the form opens its way back with {kept: true} and asks nothing, a plain one asks', async () => {
+  const { area, backs, root } = setUpKeeping();
+  // the column's first child is the place of the question (area.js)
+  const askPlace = () => root.querySelector('#cfg-body').children[0].children[0];
+  const leave = () => askPlace().children[0].children[1].children.find((b) => b.dataset.ask === 'leave').click();
+  await area.open('printers', 'keeping');
+  root.querySelector('#cfg-head').children[0].click();
+  assert.deepEqual(backs, [{ kept: true }]);
+  assert.equal(askPlace().children.length, 0, 'no question about changes not saved');
+  await area.open('printers', 'plain');
+  leave();
+  backs.length = 0;
+  root.querySelector('#cfg-head').children[0].click();
+  assert.deepEqual(backs, [], 'the plain back waits for the answer');
+  assert.equal(askPlace().children.length, 1);
+  leave();
+  assert.deepEqual(backs, [null]);
+});
+
+test('configuration.reload() reads the configuration again, drawing nothing, and the next save is based on it', async () => {
+  const { doc } = installDocument();
+  const root = doc.createElement('div');
+  const store = createStore();
+  store.set({ group: 'g-1' });
+  let answer = { ...answerOf(), revision: 'r1' };
+  const puts = [];
+  const api = {
+    get: async () => ({ ok: true, status: 200, body: answer }),
+    put: async (path, { json }) => { puts.push(json.based_on); return { ok: true, status: 200, body: { revision: 'r3' } }; },
+  };
+  let host = null;
+  let draws = 0;
+  const registry = createSectionRegistry();
+  registry.register({ id: 'printers', label: 'Printers', first: 'list', screens: { list: (h) => { host = h; draws += 1; } } });
+  const area = createConfigArea({ root, registry, store, api, clock: { now: () => 0 }, storage: null, panel: null, extend: {} });
+  await area.open();
+  answer = { ...answerOf(), revision: 'r2' };
+  const got = await host.context.configuration.reload();
+  assert.equal(got.ok, true);
+  assert.equal(host.context.configuration.current().revision, 'r2');
+  assert.equal(draws, 1, 'the screen is not drawn again');
+  await host.context.configuration.save({ apply: (d) => d, line: { what: 'section', how: 'changed', name: 'Printers' } });
+  assert.deepEqual(puts, ['r2']);
+});
+
+test('a conflict whose newer read leaves the form refused offers no Save again: the task\'s own button, off', async () => {
+  const { doc } = installDocument();
+  const root = doc.createElement('div');
+  const store = createStore();
+  store.set({ group: 'g-1' });
+  let answer = { ...answerOf(), revision: 'r1' };
+  const api = {
+    get: async () => ({ ok: true, status: 200, body: answer }),
+    put: async () => {
+      answer = { ...answerOf(), revision: 'r2', differences: { format: 2, saved: { save: 'x'.repeat(20), by: { name: 'Sam Rivera' }, at: '2026-12-16T22:50:00Z' } } };
+      return { ok: false, status: 409, report: { code: 'front.configuration_changed', message: 'm', remedy: 'r' } };
+    },
+  };
+  let host = null;
+  const registry = createSectionRegistry();
+  registry.register({
+    id: 'printers', label: 'Printers', first: 'task', screens: {
+      task: (h) => {
+        host = h;
+        h.title(null, 'Filaments from the catalog');
+        h.form({
+          task: 'Add a filament', button: 'Add', dirty: () => true,
+          // as Add a filament: within 20 filaments on the read as it is now
+          valid: () => h.context.configuration.current().revision === 'r1',
+          buttonOff: () => 'The configuration holds at most 20 filaments.',
+          revert() {},
+          save: () => h.context.configuration.save({ apply: (d) => d, line: { what: 'section', how: 'changed', name: 'Filaments' } }),
+        });
+      },
+    },
+  });
+  const area = createConfigArea({ root, registry, store, api, clock: { now: () => Date.parse('2026-12-16T23:00:00Z') }, storage: null, panel: null, extend: {} });
+  await area.open();
+  const column = root.querySelector('#cfg-body').children[0];
+  const footRow = () => column.children[5].children[0];
+  footRow().children[0].click();
+  for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(host.context.configuration.current().revision, 'r2');
+  const buttons = footRow().children;
+  assert.deepEqual(buttons.map((b) => [b.id, b.textContent, b.disabled, b.title]), [['cfg-task-button', 'Add', true, 'The configuration holds at most 20 filaments.']],
+    'no Save again, no Revert: the task\'s button, off, its reason as its tooltip');
+  const said = column.children[4].children[0];
+  assert.ok(said, 'the conflict is still said');
+});
+
 test('a filament\'s section id holds its configuration id, and back', () => {
   assert.equal(filamentSectionId('k3v9q2ma'), 'filament_k3v9q2ma');
   assert.equal(filamentIdOf('filament_k3v9q2ma'), 'k3v9q2ma');

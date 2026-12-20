@@ -79,10 +79,11 @@ test('a file over 300 kB is refused before it is read', async () => {
 test('the save\'s from_file is copied from the file, its name held to the rule for names', () => {
   assert.deepEqual(fromFileOf(OWN, NAME), { file_name: NAME, group: GROUP, group_name: OWN.group_name, entry: OWN.entry, at: OWN.at, by: { name: 'Alex Chen' } });
   // a control or direction character is dropped, the name cut to 120 characters, a date alone
-  // (PenguinSlicer's entry's file) taken as its first moment
+  // (PenguinSlicer's entry's file) sent as the file holds it, which the front server takes
+  // (front/tests/test_configuration_file.py)
   const odd = fromFileOf({ ...OWN, at: '2026-12-14' }, ` a\u0007b\u202E${'c'.repeat(200)}.json `);
   assert.equal(odd.file_name, `ab${'c'.repeat(118)}`);
-  assert.equal(odd.at, '2026-12-14T00:00:00Z');
+  assert.equal(odd.at, '2026-12-14');
 });
 
 // ---- the section

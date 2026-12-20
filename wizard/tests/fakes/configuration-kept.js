@@ -74,7 +74,8 @@ export class KeptConfiguration {
   linesOf(body) {
     if (body.put_back) {
       const head = this.entries.find((e) => e.entry === body.put_back);
-      return [{ what: 'put_back', how: 'changed', name: head ? head.at : body.put_back }];
+      // as the front server writes it: the Onshape group's name, and the entry's time as `value`
+      return [{ what: 'put_back', how: 'changed', name: this.name, ...(head ? { value: head.at } : {}) }];
     }
     if (body.from_file) {
       const file = body.from_file;

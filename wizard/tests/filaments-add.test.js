@@ -167,7 +167,7 @@ test('Add saves every ticked row once and opens the first new filament\'s sectio
   assert.equal(host.told.length, 1, 'told once, not again when the screen is drawn again');
 });
 
-test('past 20 filaments Add is off, its reason shown above the rows', async () => {
+test('past 20 filaments Add is off, its reason as the button\'s tooltip', async () => {
   const full = structuredClone(NEW);
   full.configuration.filaments = Array.from({ length: 19 }, (_, i) => ({ id: `f${i}`, name: `F${i}`, catalog_filament: 'Generic PETG', profiles: [] }));
   const { section, host } = setUp({ read: full });
@@ -176,10 +176,28 @@ test('past 20 filaments Add is off, its reason shown above the rows', async () =
   const REASON = 'The configuration holds at most 20 filaments.';
   tick(host, 'Generic PLA');
   assert.equal(host.formSpec.valid(), true);
-  assert.ok(!texts(host.element).includes(REASON));
   tick(host, 'Generic PETG');
   assert.equal(host.formSpec.valid(), false);
-  assert.ok(texts(host.element).includes(REASON));
+  assert.equal(host.formSpec.buttonOff(), REASON);
+  assert.ok(!texts(host.element).includes(REASON), 'the tooltip only, as the spec and the mockup say');
+});
+
+test('after another user\'s save brings the configuration near 20, Add is off against the newer read, with its reason', async () => {
+  const many = (n) => {
+    const read = structuredClone(NEW);
+    read.configuration.filaments = Array.from({ length: n }, (_, i) => ({ id: `f${i}`, name: `F${i}`, catalog_filament: 'Generic PETG', profiles: [] }));
+    return read;
+  };
+  const { section, host, state } = setUp({ read: many(18) });
+  host.draw(section);
+  await settle();
+  tick(host, 'Generic PLA');
+  tick(host, 'Generic PETG');
+  assert.equal(host.formSpec.valid(), true);
+  // the area takes the newer read at a conflict (area.js), then asks the form again
+  state.read = many(19);
+  assert.equal(host.formSpec.valid(), false);
+  assert.equal(host.formSpec.buttonOff(), 'The configuration holds at most 20 filaments.');
 });
 
 test('the offered catalog filaments failing: the request\'s own words, and Add stays off', async () => {

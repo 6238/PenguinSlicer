@@ -19,7 +19,9 @@
 // Every method but body() returns nothing:
 //   body()                       the element the screen's content goes in
 //   title(text, line)            the screen's title and the line under it (line may be null)
-//   back(label, open)            the back button, naming where it goes ("Printers"); open() goes
+//   back(label, open, {keep}?)   the back button, naming where it goes ("Printers"); open() goes,
+//                                through the guard; with {keep: true} it keeps the form and goes
+//                                at once, calling open({kept: true}) (a profile's advanced settings)
 //   form({dirty, valid, save, revert})
 //                                the screen's one form (configForm): dirty() and valid() read by
 //                                the foot and the one guard on every way off; save() resolves to
@@ -54,6 +56,10 @@
 //                                green message and draws the screen again, or goes to `then`
 //                                ({section, screen, params}); to false when refused, its message
 //                                shown above the foot (Save again and Revert after a conflict)
+//   configuration.reload()       the area reads the configuration again, drawing nothing, after a
+//                                screen saved with its own request (History's Put back), so the
+//                                next save of any section is based on it; resolves to the read's
+//                                answer ({ok, read} or {ok: false, report}, saving.js)
 
 //
 // Sections made from the configuration (unit 3A, for stage 3): one section for each filament of the

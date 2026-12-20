@@ -76,12 +76,13 @@ test('main.js gives each module of stage 3 every argument its unit takes', () =>
     registerStage3Sections: ['registry: configSections', 'api', 'store', 'clock: realClock', 'storage', 'panel', 'printersList', 'doc: document', 'saveFile: saveLink', 'pageLine:', 'reports.pageLine(what, fields)', 'reloadConfiguration: (options) => panel.reloadConfiguration(options)'],
     createSettingsStep: ['api', 'report:', 'clock: realClock', 'storage', 'reloadConfiguration: (options) => panel.reloadConfiguration(options)'],
     createResult: ['takeWaiting'],
-    createSendStep: ['takeWaiting'],
   };
   for (const [name, parts] of Object.entries(wanted)) {
     const call = callOf(name);
     for (const part of parts) assert.ok(call.includes(part), `${name} is given ${part}`);
   }
+  // the Send step reads the line and its Slice again from result.changed(), one model of it
+  assert.ok(!callOf('createSendStep').includes('takeWaiting'), 'the Send step is not given takeWaiting');
   assert.match(MAIN, /const takeWaiting = \(\) => opened\.then\(\(outcome\) => \(outcome\.opened && outcome\.takeWaiting \? outcome\.takeWaiting\(\) : false\)\);/);
   assert.ok(MAIN.indexOf('registerStage3Sections(') > MAIN.indexOf('configSections.register(createPrintersSection('), 'after Printers');
 });

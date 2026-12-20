@@ -101,7 +101,7 @@ def advanced_changed(w, width):
 def advanced_back(w, width):
     advanced_changed(w, width)
     w.page.locator("#config .cfg-back:visible").click()
-    w.page.wait_for_selector("#config .cfg-ask, #cfg-profile-name")
+    w.page.wait_for_selector("#cfg-profile-name")
 
 
 def ceiling(w, width):
@@ -128,7 +128,7 @@ SCREENS = [
     ("profile-adv-flow", "several-profile-adv-flow", "A setting kept for each nozzle flow: Standard and High Flow", advanced_flow),
     ("profile-adv-changed", "several-profile-adv-changed", "A value changed from Orca's, Changes not saved", advanced_changed),
     ("profile-adv-back", "several-profile-adv-back",
-     "The back button with a change: the question until the area keeps the form for this back (3W3's ask)", advanced_back),
+     "Back to the profile with the change kept: Changes not saved", advanced_back),
     ("profile-ceiling", "several-profile-ceiling", "A temperature past the ceiling refused in the row", ceiling),
     ("add-profile", "several-add-profile", "Add a profile with Start from", add_profile),
 ]

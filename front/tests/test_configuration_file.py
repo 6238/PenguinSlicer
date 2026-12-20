@@ -153,6 +153,21 @@ def test_a_file_whose_record_breaks_its_form_is_front_bad_request(client, tmp_pa
     assert not (tmp_path / STORED).exists()
 
 
+def test_the_file_of_penguinslicers_own_entry_is_taken_with_its_date_alone(client, recorded):
+    """The file of PenguinSlicer's entry carries its `at` as the date alone (the file route's own
+    form), and the page sends `from_file` copied from the file."""
+    chosen = from_file(group="dev-group", entry="default2026121400001", at="2026-12-14",
+                       by={"name": "PenguinSlicer"})
+    assert save_file(client, chosen=chosen).status_code == 200
+    assert recorded[0]["from_file"] == {"group": "dev-group", "entry": "default2026121400001"}
+
+
+@pytest.mark.parametrize("at", ["2026-12-1", "2026-12-14T", "2026-12-14 08:00:00Z", "20261214"])
+def test_a_file_whose_at_is_neither_a_time_in_utc_nor_a_date_is_front_bad_request(client, at):
+    answer = save_file(client, chosen=from_file(at=at))
+    assert (answer.status_code, answer.get_json()["code"]) == (400, "front.bad_request")
+
+
 def test_a_file_name_is_kept_trimmed(client, recorded):
     assert save_file(client, chosen=from_file(file_name="  robot.json  ")).status_code == 200
     assert recorded[0]["lines"][0]["file_name"] == "robot.json"

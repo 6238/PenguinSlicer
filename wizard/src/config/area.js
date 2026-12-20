@@ -325,6 +325,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       const b = button(model.button.label, 'cfg-b pri', () => pressSave());
       b.id = 'cfg-task-button';
       b.disabled = !model.button.on;
+      if (model.button.title) b.title = model.button.title;
       row.append(b);
     } else {
       const save = button(model.save.label, 'cfg-b pri', () => pressSave());
@@ -426,7 +427,17 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       else redraw({ keepFlash: true });
       return true;
     }
-    if (result.kind === 'conflict') read = result.read;
+    if (result.kind === 'conflict') {
+      read = result.read;
+      // the change no longer fits the newer read (Add a filament past 20 filaments): no Save again;
+      // the form's own foot stays, off, and the screen says why
+      if (result.again && form && !form.valid()) {
+        outcome = { kind: 'conflict', conflict: result.conflict, what: result.what, todo: null, again: false, held: true };
+        drawSaid();
+        drawFoot();
+        return false;
+      }
+    }
     outcome = result;
     drawSaid();
     drawFoot();
@@ -449,14 +460,29 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   }
 
   // ---- the host the screens draw in (sections.js)
+  // reload(): the area reads its Onshape group's configuration again, for a screen that saved with
+  // its own request (History's Put back and Put back from a file), so the next save of any section
+  // is based on that save; it resolves to saving.read's answer and draws nothing
+  async function reload() {
+    const opened = generation;
+    const got = await saving.read(group);
+    if (got.ok && shown && opened === generation) read = got.read;
+    return got;
+  }
   const configuration = {
     current: () => read,
     save: (spec) => save(spec),
+    reload,
   };
   const host = {
     body: () => content,
     title(text, under = null) { title = text; kindLine = under; drawChrome(); },
-    back(label, open) { back = { label, open: () => guarded(open) }; drawChrome(); },
+    // {keep: true}: the way back keeps the form (a profile's advanced settings back to its screen,
+    // which reads "Changes not saved"), so it asks nothing and tells the screen with {kept: true}
+    back(label, open, { keep = false } = {}) {
+      back = { label, open: keep ? () => { menuOpen = false; drawMenu(); open({ kept: true }); } : () => guarded(open) };
+      drawChrome();
+    },
     form(spec) { form = spec; drawFoot(); },
     changed() { drawFoot(); },
     confirm(spec) { confirmation = spec; drawFoot(); },

@@ -33,6 +33,9 @@
 //   layoutChecking whether the plate's instances wait for their first check (the stored plate's,
 //                 from the opening until its check answers), which holds Next (layout.js)
 //   sliced        whether the plate has a sliced file
+//   sliceRunning  whether a slice of the plate runs: the slicing card follows one, but not while it
+//                 only waits for parts still arriving (result.js keeps it; configuration.js's
+//                 waitsForSlice reads it beside `sliced`)
 //   expired       whether the plate's sliced file has expired, the expired message shown in place of
 //                 the result and of Send (slicing.js)
 //   printerStatus the current group's printer as GET /api/printer last gave it (printer.js), from
@@ -83,6 +86,7 @@ export function createStore() {
     layoutProblem: null,
     layoutChecking: false,
     sliced: false,
+    sliceRunning: false,
     expired: false,
     printerStatus: null,
     printers: null,

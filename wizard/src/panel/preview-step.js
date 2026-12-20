@@ -15,6 +15,7 @@
 import * as R from '../result-sentences.js';
 import * as T from '../slicing-sentences.js';
 import { el, message } from './telling.js';
+import { configChangedLine } from './send-step.js';
 import { readout } from '../preview/layer-bar.js';
 
 const RING = 2 * Math.PI * 27;          // the gauge's circle, r = 27 in the mockup's 64 by 64
@@ -149,11 +150,13 @@ export function createPreviewStep(section, { slicing, store, clock, result = nul
     const r = result.preview();
     const stats = $('#preview-stats');
     if (!r) { stats.replaceChildren(); warnings.hidden = true; return; }
+    // the line of a configuration changed after the slice, with Slice again, as the Send step draws it
+    const changed = typeof result.changed === 'function' ? result.changed() : null;
     stats.replaceChildren(...r.stats.map((s) => {
       const box = el('div', 'stat');
       box.append(el('strong', null, s.value), doc.createTextNode(s.label));
       return box;
-    }), ...(r.line ? [el('div', 'stat-line', r.line)] : []));
+    }), ...(r.line ? [el('div', 'stat-line', r.line)] : []), ...(changed ? [configChangedLine(changed)] : []));
     const kept = warnings.querySelector('details');
     const wasOpen = Boolean(kept && kept.open);
     warnings.replaceChildren(...r.warnings.slice(0, R.WARNINGS_SHOWN).map((w) => el('li', null, w)));
@@ -234,7 +237,11 @@ export function createPreviewStep(section, { slicing, store, clock, result = nul
   // Each use of the step with the layer preview drawn sends one drawing summary when the user
   // leaves the step; coming back to a view already drawn begins a new use of it.
   store.subscribe((state, before) => {
-    if (state.step === before.step) return;
+    if (state.step === before.step) {
+      // a configuration waiting, or taken, changes the result's last line
+      if (state.configurationWaiting !== before.configurationWaiting) draw();
+      return;
+    }
     if (state.step === 'preview' && frames) openedAt = frames.now();
     if (state.step === 'preview' && shown && shown.ready && shown.view.beginUse) shown.view.beginUse(openedAt);
     if (before.step === 'preview') {

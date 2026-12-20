@@ -2725,7 +2725,8 @@ from a file, never both;
 `save` is required: 20 characters of `[a-z0-9]`, made by the page once for each press of Save
 and sent unchanged with every try of it. `file_name`, `group_name` and `by.name` are 1 to 120
 characters after trimming, none a control, format or direction character; every other field of
-`from_file` of the configuration file's own form. A `save`, a `put_back` or a `from_file` that
+`from_file` of the configuration file's own form (`at` a time in UTC, or the date alone that the
+file of PenguinSlicer's own entry carries, sent as the file holds it). A `save`, a `put_back` or a `from_file` that
 breaks its form, or a field not listed, is `400 front.bad_request` before any read. A body
 holding `configuration` (format 1, as a page of before would send) is `422
 front.configuration_invalid` by rule 2: no page writes it. The page edits the `differences` it

@@ -114,9 +114,9 @@ def test_a_profiles_advanced_settings_change_a_flows_value_and_save_it(page, kep
     assert "260 °C on a High Flow nozzle" in w.page.locator("#cfg-body .cfg-changes").inner_text()
 
 
-def test_back_from_advanced_settings_with_changes_asks_until_the_area_keeps_the_form(page, kept_server):
-    """The area asks on every back button today; once it keeps the form for this one back (the ask
-    of unit 3W3's record), the back returns with the changes and this test changes with it."""
+def test_back_from_advanced_settings_with_changes_keeps_the_form(page, kept_server):
+    """The spec: the advanced settings' back button keeps what changed, so the profile's foot reads
+    Changes not saved; leaving the profile's screen then asks."""
     w = on_profile(page, kept_server, 640)
     w.page.fill("#cfg-profile-name", "Strong")
     w.page.click("#cfg-profile-advanced")
@@ -125,10 +125,12 @@ def test_back_from_advanced_settings_with_changes_asks_until_the_area_keeps_the_
     assert w.page.locator("#config .cfg-ask").count() == 0
     assert w.page.locator("#config .cfg-dirty").inner_text() == "Changes not saved"
     w.page.locator("#config .cfg-back:visible").click()
-    w.page.wait_for_selector("#config .cfg-ask:has-text('Structural of PETG has changes that are not saved.')")
-    w.page.click("#config [data-ask=leave]")
     w.page.wait_for_selector("#cfg-profile-name")
-    assert w.page.locator("#cfg-profile-name").input_value() == "Structural"
+    assert w.page.locator("#config .cfg-ask").count() == 0
+    assert w.page.locator("#cfg-profile-name").input_value() == "Strong"
+    assert w.page.locator("#config .cfg-dirty").inner_text() == "Changes not saved"
+    w.page.locator("#config .cfg-back:visible").click()
+    w.page.wait_for_selector("#config .cfg-ask:has-text('Structural of PETG has changes that are not saved.')")
 
 
 def test_add_a_profile_adds_it_in_one_save_and_opens_it(page, kept_server):

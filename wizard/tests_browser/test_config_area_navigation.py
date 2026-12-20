@@ -10,8 +10,10 @@ and the menu scrolling within their place, no sideways scroll, focus in and out 
 For download with its task, saving through the fake front server.
 
 What the frame draws is shown over the screens of the Printers section with For download, and of a
-made-up section this test registers (an item with a form and Remove, and a task), since stage 2's
-other sections come later; each later unit adds its own screens. Time is the page's fake clock."""
+made-up section this test registers (an item with a form and Remove, and a task); then every
+configuration screen of stage 2 (unit 2J2) and of stage 3 (unit 3J, from config_screens_stage3.py)
+is held to the six rules at 320, 479, 480 and 640 px, every text box of the area white among them.
+Time is the page's fake clock."""
 import copy
 
 import pytest
@@ -407,8 +409,123 @@ def test_every_stage_2_screen_holds_the_six_rules(page, printer_server, width, n
                         ".map((e) => e.getBoundingClientRect().bottom);")
         assert bottoms and max(bottoms) <= foot_top + 1, (bottoms, foot_top)
         assert w.page.locator("#cfg-save").is_enabled()
+    assert grey_text_boxes(w) == []
     assert no_sideways_scroll(w.page) == []
     assert w.problems == []
+
+
+# ---- every configuration screen of stage 3 (unit 3J): each row of config_screens_stage3.py that
+# stands in the area, reached by its unit's own reach (its look list), then held to the six rules at
+# 320, 479, 480 and 640 px. A screen is reached once, at 640 px (its menu state at 320 px), and the
+# panel is then drawn at each width: the area lays itself out by its own width (container queries),
+# so one reach shows every width, and the reach by the band's menu below 480 px is its unit's tests'.
+
+def stage_3_screens():
+    """Each stage 3 screen in the area: (name, reach, kind, screen, state); kind is the section's
+    own screen (`first`), an item, a task, or a question in place of the foot."""
+    from tests_browser import look_configuration_3W1, look_configuration_3W3, look_configuration_3W4
+    from tests_browser.config_screens_stage3 import SCREENS
+    reaches = {name: reach for module in (look_configuration_3W1, look_configuration_3W3, look_configuration_3W4)
+               for name, _mockup, _what, reach in module.SCREENS}
+    rows = []
+    for _unit, name, section, screen, _mockup, _what in SCREENS:
+        if section is None:
+            continue
+        screen_id, _, state = screen.partition(":")
+        if state == "remove":
+            kind = "question"
+        elif screen_id in ("filament", "search", "entries"):
+            kind = "first"
+        elif screen_id == "add_profile":
+            kind = "task"
+        else:
+            kind = "item"
+        rows.append((name, reaches[name], kind, screen_id, state))
+    return rows
+
+
+STAGE_3 = stage_3_screens()
+
+
+@pytest.mark.parametrize("name, reach, kind, screen, state", STAGE_3, ids=[s[0] for s in STAGE_3])
+def test_every_stage_3_screen_holds_the_six_rules(page, printer_server, name, reach, kind, screen, state):
+    menu = state == "menu"
+    w = Wizard(page, printer_server, 320 if menu else 640, 720)
+    reach(w, 320 if menu else 640)
+    for width in ([320, 479] if menu else WIDTHS):
+        w.page.set_viewport_size({"width": width, "height": 720})
+        holds_the_six_rules(w, width, name, kind, screen, state)
+    assert w.problems == []
+
+
+def holds_the_six_rules(w, width, name, kind, screen, state):
+    at = f"{name} at {width} px"
+    advanced = screen == "profile_advanced"
+    own = screen in ("filament", "search", "entries")      # a section's own screen
+    # rule 1: one band, under the line "PenguinSlicer", with Close
+    assert w.page.locator("#cfg-band").count() == 1, at
+    assert w.page.locator("#cfg-close").is_visible(), at
+    brand = w.run("const b = [...document.querySelectorAll('#config *')].find((e) => e.children.length === 0 && e.textContent.trim() === 'PenguinSlicer'); "
+                  "return b ? b.getBoundingClientRect().bottom : null;")
+    assert brand is not None and brand <= w.page.locator("#cfg-band").bounding_box()["y"] + 1, at
+    # rule 2: the sections as a list from 480 px and as the band's menu below; a profile's advanced
+    # settings put their own groups in both places (rule 3's one deeper screen)
+    assert w.page.locator("#cfg-nav").is_visible() == wide(width), at
+    assert w.page.locator("#cfg-menu-btn").is_visible() == (not wide(width) and (own or advanced)), at
+    if advanced:
+        assert w.page.locator("#cfg-nav [data-group]").count() > 0, at
+    elif wide(width):
+        assert w.page.locator("#cfg-nav [data-section=printers]").count() == 1, at
+    if menu_open := (state == "menu"):
+        assert w.page.locator("#cfg-menu [data-group]").first.is_visible(), at
+    # rule 3: the back button names where it goes, on every item and task, and on the one deeper
+    # screen, a profile's advanced settings, it names the profile
+    place = "#cfg-head" if wide(width) else "#cfg-line"
+    back = w.page.locator(f"{place} .cfg-back")
+    if not own:
+        label = back.inner_text()
+        assert label.startswith("‹ ") and len(label) > 2, at
+        assert back.get_attribute("aria-label") == f"Back to {label[2:]}", at
+        # rule 4: a title followed by its line (below 480 px a profile's advanced settings draw their
+        # line in the content, after the title in the band)
+        if wide(width):
+            assert w.page.locator(f"{place} .cfg-ttl").inner_text().strip(), at
+        line = "#cfg-body .cfg-adv-line" if advanced and not wide(width) else "#cfg-body .cfg-kind"
+        assert w.page.locator(line).is_visible() and w.page.locator(line).inner_text().strip(), at
+    else:
+        assert back.count() == 0 or not back.is_visible(), f"{at}: a section's own screen has no way back"
+    # rule 5: one form with one foot; Save grey until something changed; Remove at the right
+    foot = w.page.locator("#cfg-body .cfg-foot-place")
+    assert foot.count() <= 1, at
+    # (a value refused as typed, the ceiling's state, changes nothing yet)
+    dirty = state in ("changed", "after_advanced")
+    if kind == "item" and w.page.locator("#cfg-save").count():
+        assert w.page.locator("#cfg-body .cfg-dirty").is_visible() == dirty, at
+        assert w.page.locator("#cfg-save").is_disabled() != dirty, at
+        removing = w.page.locator("#cfg-body .cfg-rm")
+        if removing.count():
+            assert removing.bounding_box()["x"] > w.page.locator("#cfg-save").bounding_box()["x"], at
+    if kind == "task":
+        assert foot_buttons(w) == [w.page.locator("#cfg-task-button").inner_text()], at
+    # rule 5 still: a confirmation in place of the foot
+    if kind == "question":
+        assert w.page.locator("#config [data-confirm=yes]").is_visible(), at
+        assert w.page.locator("#cfg-save").count() == 0, at
+    # rule 6 (the mockup's "Nothing opens below an item"): everything of an item's form stands above
+    # its one foot
+    if kind in ("item", "task") and foot.count() and not menu_open:
+        foot_top = foot.bounding_box()["y"]
+        bottoms = w.run("return [...document.querySelectorAll('#cfg-body .cfg-content input, #cfg-body .cfg-content select, #cfg-body .cfg-content button')]"
+                        ".filter((e) => e.offsetParent !== null).map((e) => e.getBoundingClientRect().bottom);")
+        assert not bottoms or max(bottoms) <= foot_top + 1, (at, bottoms, foot_top)
+    assert grey_text_boxes(w) == [], at
+    assert no_sideways_scroll(w.page) == [], at
+
+
+def grey_text_boxes(w):
+    """The text boxes of the area shown in panel.css's grey: every one is white (config.css)."""
+    return w.run("return [...document.querySelectorAll('#config input.cfg-in[type=text], #config input.cfg-in[type=search]')]"
+                 ".filter((e) => e.offsetParent !== null && getComputedStyle(e).backgroundColor !== 'rgb(255, 255, 255)').map((e) => e.id || e.className);")
 
 
 # ---- For download and its task, saving

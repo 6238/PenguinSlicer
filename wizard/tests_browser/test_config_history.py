@@ -12,7 +12,7 @@ import pytest
 
 from tests_browser.conftest import DIST, Wizard
 from tests_browser.fake_front_server import FakeFrontServer
-from tests_browser.look_configuration_3W4 import FIRST, GROUP, OWN_FILE, SCREENS, choose_file, history
+from tests_browser.look_configuration_3W4 import FIRST, GROUP, OWN_FILE, SCREENS, choose_file, history, history_put_back
 from tests_browser.test_panel import no_sideways_scroll
 
 
@@ -50,6 +50,26 @@ def test_a_file_chosen_through_the_file_input_is_put_back_and_its_press_written(
     chosen = [line for line in lines if line.get("what") == "config_file_chosen"]
     assert [(c["chooser"], c["file_read"], c["file_bytes"]) for c in chosen] == \
         [("file", "configuration", len(json.dumps(OWN_FILE).encode()))]
+    assert w.problems == []
+
+
+def test_a_save_in_a_filaments_section_after_put_back_is_based_on_the_put_back(page, printer_server):
+    """The History saves with its own request and has the area read again; the filament's form, the
+    area's own save, then meets no 409 naming the user's own Put back."""
+    w = Wizard(page, printer_server, 640, 720)
+    history_put_back(w, 640)
+    w.page.click(f"#cfg-body [data-entry={FIRST}] .cfg-put-back [data-act=yes]")
+    w.page.wait_for_selector("#cfg-body .cfg-top .msg >> text=Put back this Onshape group")
+    w.page.click("#cfg-nav [data-section=filament_dpetg]")
+    w.page.wait_for_selector("#cfg-filament-name")
+    assert w.page.locator("#cfg-filament-name").input_value() == "Black PETG"
+    w.page.fill("#cfg-filament-name", "Orange PETG")
+    w.until("return !document.querySelector('#cfg-save').disabled;")
+    w.page.click("#cfg-save")
+    w.page.wait_for_selector("#config [role=status]:has-text('Renamed the filament Black PETG to Orange PETG.')")
+    puts = [json.loads(b) for m, p, b in printer_server.bodies if m == "PUT" and p.split("?")[0] == "/api/configuration"]
+    assert [("put_back" in s) for s in puts] == [True, False]
+    assert w.page.locator("#config .msg.warn").count() == 0
     assert w.problems == []
 
 

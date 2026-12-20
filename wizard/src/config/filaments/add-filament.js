@@ -10,8 +10,9 @@
 // answer is about 345 kB). The count line, the search box and the Brand, Material and Printer menus
 // filter as the user types (catalog-search.js); a ticked box stays ticked while hidden. Its form is
 // a task's: its one button Add, on while something is ticked and the configuration stays within 20
-// filaments; leaving once a box is ticked or a word typed asks first (LEAVE_ADD_FILAMENT). Add is one
-// save of every ticked row, each a new filament with one profile, and opens the first new filament's
+// filaments, off past them with "The configuration holds at most 20 filaments." as its tooltip;
+// leaving once a box is ticked or a word typed asks first (LEAVE_ADD_FILAMENT). Add is one save of
+// every ticked row, each a new filament with one profile, and opens the first new filament's
 // section, which tells every filament added.
 import { el } from '../../panel/telling.js';
 import { LEAVE_ADD_FILAMENT, LINE_SENTENCE } from '../../sentences/config-sentences.js';
@@ -64,10 +65,9 @@ function drawSearch(host, { api, store, newId }) {
   query.autocomplete = 'off';
   query.addEventListener('input', () => { filters.query = query.value; drawRows(); host.changed(); });
   const menus = el('div', 'cfg-pair three cfg-menus');
-  const limit = el('p', 'cfg-note amber cfg-limit');
   const rows = el('ul', 'cfg-results');
   const waiting = el('p', 'cfg-note', ADD_FILAMENT_READING);
-  body.append(countLine, query, menus, limit, rows, waiting);
+  body.append(countLine, query, menus, rows, waiting);
 
   const context = () => {
     const state = store ? store.get() : {};
@@ -87,12 +87,6 @@ function drawSearch(host, { api, store, newId }) {
     );
   }
 
-  function drawLimit() {
-    const { reason } = limitNow();
-    limit.textContent = reason ?? '';
-    limit.hidden = !reason;
-  }
-
   function drawRows() {
     if (!offered) return;
     const { catalogPrinters, scope, configuration: merged } = context();
@@ -107,7 +101,6 @@ function drawSearch(host, { api, store, newId }) {
       box.checked = ticked.has(row.alias);
       box.addEventListener('change', () => {
         if (box.checked) ticked.add(row.alias); else ticked.delete(row.alias);
-        drawLimit();
         host.changed();
       });
       const text = el('span', 'cfg-r-text');
@@ -129,10 +122,9 @@ function drawSearch(host, { api, store, newId }) {
       body.replaceChildren(m);
       return;
     }
-    body.replaceChildren(countLine, query, menus, limit, rows);
+    body.replaceChildren(countLine, query, menus, rows);
     const view = drawRows();
     drawMenus(view);
-    drawLimit();
     host.changed();
   }
 
@@ -148,8 +140,11 @@ function drawSearch(host, { api, store, newId }) {
     button: ADD_FILAMENT_ADD,
     leave: LEAVE_ADD_FILAMENT,
     dirty: () => ticked.size > 0 || filters.query.trim() !== '',
+    // on the area's read as it is now, the newer one after another user's save (area.js then offers
+    // no Save again); Add off past 20 filaments with the reason as its tooltip
     valid: () => Boolean(offered) && limitNow().on,
-    revert: () => { ticked.clear(); filters.query = ''; query.value = ''; drawRows(); drawLimit(); host.changed(); },
+    buttonOff: () => (offered ? limitNow().reason : null),
+    revert: () => { ticked.clear(); filters.query = ''; query.value = ''; drawRows(); host.changed(); },
     save: () => {
       // the rows in the order shown (by name), each with its two ids made once for the press, so
       // that Save again adds the same filaments

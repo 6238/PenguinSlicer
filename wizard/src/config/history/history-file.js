@@ -84,9 +84,9 @@ export function fileNameOf(name) {
 export function fromFileOf(file, name) {
   return {
     file_name: fileNameOf(name), group: file.group, group_name: file.group_name.trim(), entry: file.entry,
-    // a date alone (the file of PenguinSlicer's own entry) as its first moment: the save keeps only
-    // the file's group and entry, and takes `at` as a time in UTC
-    at: isDateAlone(file.at) ? `${file.at}T00:00:00Z` : file.at,
+    // as the file holds it: a time in UTC, or the date alone of PenguinSlicer's own entry's file,
+    // both of the form the save's `from_file` takes (contracts/wizard-front-server.md)
+    at: file.at,
     by: { name: file.by.name.trim() },
   };
 }
