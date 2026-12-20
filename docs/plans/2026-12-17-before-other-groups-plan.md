@@ -42,8 +42,9 @@ build, Sun 2026-12-20.
   models and the configuration area with its Printers section, shipped Sat 2026-12-19 23:41 PT.
   Stage 3, the screens for filaments, profiles and the History, is built and reviewed (Sun
   2026-12-20), with the review's findings fixed: a profile added to G-Flex PETG now slices, and
-  "Standard nozzle values on a High Flow nozzle." shows only where it is true. It is not shipped
-  yet.
+  "Standard nozzle values on a High Flow nozzle." shows only where it is true. Stage 3 shipped
+  Sun 2026-12-20 04:18 PT (commit 70c2c7ee), and its deploy check and the walk after the deploy
+  passed.
 - **What you must do: restart your printer connector, once.** If you have not restarted it since
   the stage 2 deploy (Sat 2026-12-19 23:41 PT), stop it at its computer (Ctrl-C in its window)
   and start it again, as the section

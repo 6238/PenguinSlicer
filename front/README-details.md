@@ -139,7 +139,7 @@ plate needs gaining the printer type sliced for (the same "As built"); the comma
 `previous-key-connectors` printing a printer connector record's name; and the two guide pages
 of other Bambu Lab models ([Guide pages](#guide-pages)).
 Of [stage 3 before other Onshape groups](#before-other-onshape-groups-stage-3), built
-Sun 2026-12-20 and not yet shipped: the page lines `config_file_chosen` and
+Sun 2026-12-20 and shipped that day: the page lines `config_file_chosen` and
 `config_history_downloaded`
 ([The page's reports about itself](#the-pages-reports-about-itself)) and a date alone taken in
 `from_file.at` ([Saving](#saving)); the History's round trip joined in `together/`.
@@ -7287,8 +7287,8 @@ test makes each one's build add its rows.
 Planned in [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
 from the designs [editing an Onshape group's configuration](../docs/specs/2026-12-15-editing-a-groups-configuration-design.md)
 and [profiles an Onshape group makes for itself](../docs/specs/2026-12-15-group-profiles-design.md),
-and built Thu 2026-12-17 as its units 1A (the seams), 1F, 1H and 1P, joined by 1J. Not yet
-shipped. Every item is built against the fake slice service; the joined walks of
+and built Thu 2026-12-17 as its units 1A (the seams), 1F, 1H and 1P, joined by 1J. Shipped
+Thu 2026-12-17. Every item is built against the fake slice service; the joined walks of
 `together/` (`tests/test_walk.py`, `tests/test_browser_walk.py`) run the real front server and
 the real slice service on the format 2 table, the `shape=new` read and the entries route, and
 slice G-Flex PETG · Standard to the `filament_id` PMPE20 with `slice_submitted` naming G-Flex
@@ -7383,7 +7383,7 @@ against a copy of its code, `delivery/tests/test_previous_connector.py`).
 
 Stage 3 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)
 brings the page's screens of filaments, profiles and the history, which call only routes stage 1
-shipped. Built Sun 2026-12-20 as the front server's part of units 3A and 3J; not yet shipped.
+shipped. Built Sun 2026-12-20 as the front server's part of units 3A and 3J; shipped that day.
 
 1. **Built: the page line `config_file_chosen`**, its three fields checked and its kind a note
    ([The page's reports about itself](#the-pages-reports-about-itself), unit 3A).
