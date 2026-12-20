@@ -72,6 +72,7 @@
 /* the line under an item's title: what it is and what it belongs to */
 #wizard .cfg-kind { color: #57606a; font-size: 13px; margin-bottom: 10px; overflow-wrap: anywhere; }
 #wizard .cfg-kind[hidden] { display: none; }
+#wizard .cfg-kind b { color: #1f2328; font-weight: 400; }
 #wizard .cfg-grp { font-weight: 600; margin: 14px 0 6px; }
 #wizard .cfg-note { font-size: 12px; line-height: 16px; color: #57606a; margin: 3px 0 0; overflow-wrap: anywhere; }
 #wizard p.cfg-note { margin: 0 0 8px; }

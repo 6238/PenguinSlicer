@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createConfigArea } from '../src/config/area.js';
+import { createConfigArea, kindParts } from '../src/config/area.js';
 import {
   FILAMENT_SCREENS, STAGE_3_SECTIONS, createSectionRegistry, filamentIdOf, filamentSectionId,
 } from '../src/config/sections.js';
@@ -47,7 +47,7 @@ function setUp({ answer = answerOf() } = {}) {
           });
           draw('print:Quality');
         },
-        [FILAMENT_SCREENS.profile]: (h) => h.title('Structural', 'Profile of PETG'),
+        [FILAMENT_SCREENS.profile]: (h, params) => h.title('Structural', 'Profile of PETG', params.named ? { names: ['PETG'] } : undefined),
       },
     })) : []),
   });
@@ -179,6 +179,23 @@ test('a screen\'s own move (a profile\'s row, Add a profile) with a change typed
   assert.equal(row, drawn, 'the screen is kept, not drawn again');
   askPlace().children[0].children[1].children.find((b) => b.dataset.ask === 'leave').click();
   assert.deepEqual(opened, ['profile']);
+});
+
+test('the line under a title sets the names it is given apart, as the mockup\'s kindLine does', async () => {
+  assert.deepEqual(kindParts('Profile of PETG', ['PETG']), [{ text: 'Profile of ', name: false }, { text: 'PETG', name: true }]);
+  assert.deepEqual(kindParts('Profile Structural of Structural PETG', ['Structural', 'Structural PETG']),
+    [{ text: 'Profile ', name: false }, { text: 'Structural', name: true }, { text: ' of ', name: false }, { text: 'Structural PETG', name: true }], 'each after the one before');
+  assert.deepEqual(kindParts('Profile of PETG', ['PLA']), [{ text: 'Profile of PETG', name: false }], 'a name not found stays text');
+  assert.deepEqual(kindParts('Profile of PETG'), [{ text: 'Profile of PETG', name: false }]);
+  const { area, $ } = setUp();
+  await area.open(filamentSectionId('dpetg'), FILAMENT_SCREENS.profile);
+  const kind = $('#cfg-body').children[0].children[2];
+  assert.equal(kind.children.length, 1, 'a line given no names is one text');
+  assert.equal(kind.children[0].textContent, 'Profile of PETG');
+  area.close();
+  await area.open(filamentSectionId('dpetg'), FILAMENT_SCREENS.profile, { named: true });
+  const named = $('#cfg-body').children[0].children[2];
+  assert.deepEqual(named.children.map((c) => [c.tagName ?? 'text', c.textContent]), [['text', 'Profile of '], ['B', 'PETG']]);
 });
 
 test('configuration.reload() reads the configuration again, drawing nothing, and the next save is based on it', async () => {

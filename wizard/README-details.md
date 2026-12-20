@@ -1725,7 +1725,9 @@ for each filament, Add a filament and the History.
   row below 480 px and at the head of the right column from 480 px; the focus stays on it, or on
   the menu button, when the band is drawn again. On a section's own screen below 480 px the
   band's second row is the menu of sections. (4) The title's line (`.cfg-kind`) at the top of the
-  column. (5) One form with one foot. (6) A confirmation in place of the foot.
+  column, the names `host.title(text, line, {names})` is given (what the item belongs to: the
+  filament of a profile, the Onshape group, the printer connector) set apart in a `b` in the
+  darker colour, as the mockup's `kindLine` (`kindParts`; the stage 3 review's N7). (5) One form with one foot. (6) A confirmation in place of the foot.
 - **One guard on every way off a form:** the back button, a section, Close, a change of the
   current Onshape group and a screen's own `host.open`. It asks at the top of the form.
 - **A saved configuration that cannot be used** (a read answered with `unusable`): "The saved

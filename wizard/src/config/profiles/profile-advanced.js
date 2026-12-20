@@ -46,7 +46,7 @@ export function drawProfileAdvanced(host, { filament, profile, draft, table, sta
   const body = host.body();
   const document = doc ?? body.ownerDocument ?? globalThis.document;
   body.classList.add('cfg-profile', 'cfg-profile-adv');
-  host.title(PROFILES_ADVANCED, PROFILES_ADVANCED_LINE(profile.name, filament.name));
+  host.title(PROFILES_ADVANCED, PROFILES_ADVANCED_LINE(profile.name, filament.name), { names: [profile.name, filament.name] });
   const key = `${filament.id}/${profile.id}`;
   if (!shownOf.has(key)) shownOf.set(key, { tab: 'print', section: null });
   const shown = shownOf.get(key);

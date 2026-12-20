@@ -197,7 +197,7 @@ export function createProfileScreens(deps = {}) {
     const draft = draftFor(fid, profile);
     const body = host.body();
     body.classList.add('cfg-profile');
-    host.title(profile.name, PROFILES_OF(filament.name));
+    host.title(profile.name, PROFILES_OF(filament.name), { names: [filament.name] });
     host.back(shownName(filament), () => host.open(sectionId, FILAMENT_SCREENS.section));
 
     // the profile's catalog filament lost or no longer offered, as the filament's section says it,
@@ -310,7 +310,7 @@ export function createProfileScreens(deps = {}) {
     const fid = filament.id;
     const sectionId = filamentSectionId(fid);
     const profiles = list(filament.profiles);
-    host.title(PROFILES_ADD, PROFILES_ADD_LINE(filament.name));
+    host.title(PROFILES_ADD, PROFILES_ADD_LINE(filament.name), { names: [filament.name] });
     host.back(shownName(filament), () => host.open(sectionId, FILAMENT_SCREENS.section));
     const body = host.body();
     body.classList.add('cfg-profile');

@@ -45,6 +45,23 @@ import { createConfigSaving, makeSaveId } from './saving.js';
 // What the area covers, which the keyboard cannot reach while it is open (as advanced settings).
 const COVERED = ['#wiz-header', '#wiz-body', '#wiz-nav'];
 
+// The line under a title as parts [{text, name}], each of `names` found in turn after the one before
+// (a name not found is left in the text): "Profile of PETG" with ['PETG'] is "Profile of " and the
+// name PETG.
+export function kindParts(line, names = []) {
+  const parts = [];
+  let rest = String(line ?? '');
+  for (const name of names) {
+    const at = typeof name === 'string' && name ? rest.indexOf(name) : -1;
+    if (at < 0) continue;
+    if (at > 0) parts.push({ text: rest.slice(0, at), name: false });
+    parts.push({ text: name, name: true });
+    rest = rest.slice(at + name.length);
+  }
+  if (rest) parts.push({ text: rest, name: false });
+  return parts;
+}
+
 export function createConfigArea({ root, registry, store, api, clock, storage, panel, extend = { printers: withForDownload }, newSaveId = makeSaveId }) {
   const $ = (selector) => (root ? root.querySelector(selector) : null);
   const view = $('#config');
@@ -69,7 +86,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   let handle = null;            // what the screen's draw returned
   let title = null;
   let kindLine = null;
-  let back = null;              // {label, open}
+  let kindNames = [];           // the names in kindLine set apart (host.title's {names})
+  let back = null;             // {label, open}
   let form = null;
   let confirmation = null;
   let leaving = null;           // what to do once the question about changes not saved is answered
@@ -276,7 +294,9 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       m.setAttribute('role', 'status');
       top.append(m);
     }
-    kind.textContent = kindLine ?? '';
+    // the names the line names (what the item belongs to) in the darker colour, as the mockup's
+    // kindLine sets them in a `b` (css/config.css `.cfg-kind b`)
+    kind.replaceChildren(...kindParts(kindLine ?? '', kindNames).map((p) => (p.name ? el('b', null, p.text) : document.createTextNode(p.text))));
     kind.hidden = !kindLine;
   }
 
@@ -375,6 +395,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     at = { section: section.id, screen, params };
     title = null;
     kindLine = null;
+    kindNames = [];
     back = null;
     form = null;
     confirmation = null;
@@ -476,7 +497,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   };
   const host = {
     body: () => content,
-    title(text, under = null) { title = text; kindLine = under; drawChrome(); },
+    // {names}: the names in the line under the title to set apart, each found after the one before
+    title(text, under = null, { names = [] } = {}) { title = text; kindLine = under; kindNames = names; drawChrome(); },
     // {keep: true}: the way back keeps the form (a profile's advanced settings back to its screen,
     // which reads "Changes not saved"), so it asks nothing and tells the screen with {kept: true}
     back(label, open, { keep = false } = {}) {

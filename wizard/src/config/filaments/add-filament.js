@@ -47,7 +47,8 @@ function select(label, options, value, onChange) {
 function drawSearch(host, { api, store, newId }) {
   const configuration = host.context.configuration;
   const read = () => configuration.current();
-  host.title(null, ADD_FILAMENT_LINE((read() && read().name) || YOUR_GROUP));
+  const groupWords = (read() && read().name) || YOUR_GROUP;
+  host.title(null, ADD_FILAMENT_LINE(groupWords), { names: [groupWords] });
   const body = host.body();
   body.classList.add('cfg-search-screen');
 
