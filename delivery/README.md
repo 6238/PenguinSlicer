@@ -1338,7 +1338,8 @@ device's certificate and goes on only when it is that printer's. A second printe
 device that took the printer's address never receives the access code. The check demands the
 serial number and nothing more, so it cannot lock out a real printer; the issuer and a digest
 of the key are logged at every connection so that a stricter check can be designed from the
-record. The connection check that pairing and the status command run makes the same check,
+record, the issuer with any serial number in it cut to its last four characters, since a
+printer's whole serial number never leaves the connector in a line of its own. The connection check that pairing and the status command run makes the same check,
 and a serial number typed wrong at pairing is now said as such.
 
 **Its model.** The connector asks the printer its model at each connection and passes it on,

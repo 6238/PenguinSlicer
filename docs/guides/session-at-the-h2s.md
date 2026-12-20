@@ -181,9 +181,10 @@ case's text; note what they said.
 - [ ] **The first connection after the update** (no action): the first sync names the
       printer's model as the H2S gives it when asked, and its own name, and each working
       connection writes a `printer_certificate` line whose serial number's end is the
-      paired printer's; note the issuer, and whether it holds the printer's whole serial
-      number (believed: it is Bambu Lab's own name, "BBL CA"; the simulated printer's
-      certificate names itself, so its line carries its whole serial number).
+      paired printer's; note the issuer (believed: it is Bambu Lab's own name, "BBL CA").
+      An issuer that held the printer's serial number reads `<serial ending XXXX>` with
+      "reduced" in the line, as the simulated printer's self-signed certificate does: the
+      printer connector never passes a whole serial number on.
 - [ ] **A restart of the printer**: the certificate's issuer and key digest before and
       after, and how long the printer takes to start (the time from `printer_outage` to
       `printer_connected`, and the searches before it).

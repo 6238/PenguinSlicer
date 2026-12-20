@@ -146,10 +146,10 @@ def test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret(
     no_secret_in(lines, token, code, code.replace("-", ""), download,
                  simulated_printer.access_code, front_server.relay_key, front_server.cookie_key)
     # nor the printer's whole serial number, typed in Add a printer (only its last four characters
-    # are kept outside the printer connector's settings file). One field is set aside: the
-    # simulated printer's certificate is self-signed, so the issuer the connector's
-    # `printer_certificate` names is its own serial number, where the H2S's is believed to be
-    # Bambu Lab's "BBL CA" (delivery/simulator/printer.py, `_make_certificate`): a difference of
-    # the simulated printer's, recorded in unit 2J2's build record for printer delivery.
-    no_secret_in([{**line, "issuer": None} if line.get("event") == "printer_certificate" else line
-                  for line in lines], simulated_printer.serial)
+    # are kept outside the printer connector's settings file). The simulated printer's
+    # certificate is self-signed, so its issuer is its whole serial number: the connector's
+    # `printer_certificate` line tells it reduced to the last four characters.
+    no_secret_in(lines, simulated_printer.serial)
+    certificates = [line for line in lines if line.get("event") == "printer_certificate"]
+    assert certificates and all(line["issuer"] == f"<serial ending {simulated_printer.serial[-4:]}>"
+                                for line in certificates), certificates

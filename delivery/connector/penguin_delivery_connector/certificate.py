@@ -34,6 +34,31 @@ _STRINGS = {0x0c: 'utf-8', 0x13: 'ascii', 0x16: 'ascii', 0x14: 'latin-1', 0x1e: 
 MAX_ISSUER_CHARS = 120
 
 
+#: The shortest value looked for as a serial number in the issuer's name: a serial number is
+#: longer, and a shorter value would match ordinary words.
+SHORTEST_SERIAL = 5
+
+
+def reduced_issuer(issuer, serials):
+    """The issuer's name as the connector may tell it: every place it holds one of `serials`
+    (the printer's configured serial number, the certificate's own common name), in any case,
+    replaced by `<serial ending XXXX>`, the serial number's last four characters; and whether
+    anything was replaced. A printer's whole serial number never leaves the connector (a
+    self-signed certificate, as the simulated printer's, names it as its issuer)."""
+    text, reduced = issuer or '', False
+    for serial in sorted({str(s).strip() for s in serials if s and len(str(s).strip()) >= SHORTEST_SERIAL},
+                         key=len, reverse=True):
+        lowered, needle = text.lower(), serial.lower()
+        at = lowered.find(needle)
+        while at >= 0:
+            shown = f'<serial ending {serial[-4:].upper()}>'
+            text = text[:at] + shown + text[at + len(serial):]
+            reduced = True
+            lowered = text.lower()
+            at = lowered.find(needle, at + len(shown))
+    return text, reduced
+
+
 class Unreadable(ValueError):
     """Bytes that are not a certificate this reader understands."""
 

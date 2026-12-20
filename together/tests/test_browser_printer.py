@@ -224,12 +224,10 @@ def test_a_second_printer_added_from_the_page_takes_a_send_while_the_first_print
         assert not [text for text in texts if code in text], "an access code in the log folder"
         assert not [text for text in wizard_connector.screen() if code in text], \
             "an access code on the connector's screen"
-    # The serial number typed: in no front server line (the simulated printer's self-signed
-    # certificate names it as its issuer, which the connector's `printer_certificate` reports:
-    # set aside, see together/tests/test_printer.py) and in no state bucket record.
-    kept = [json.dumps({**line, "issuer": None}) if line.get("event") == "printer_certificate" else text
-            for line, text in zip(lines, texts)]
-    assert not [text for text in kept if second_printer.serial in text], "the serial number in the log folder"
+    # The serial number typed: in no front server line (the connector's `printer_certificate`
+    # tells the simulated printer's self-signed issuer reduced to its last four characters) and
+    # in no state bucket record.
+    assert not [text for text in texts if second_printer.serial in text], "the serial number in the log folder"
     records = [path for path in wizard_front.state.rglob("*") if path.is_file()]
     assert records and not [path for path in records if second_printer.serial.encode() in path.read_bytes()], \
         "the serial number in a state bucket record"

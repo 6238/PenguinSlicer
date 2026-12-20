@@ -71,7 +71,10 @@ def scenario_names():
 def _make_certificate(folder, common_name):
     """A throwaway self-signed certificate whose common name is `common_name`: the printer's
     serial number, as a real printer's certificate holds it (seen once, at the first setup at
-    the H2S; the connector's serial check reads it), its issuer the H2S's "BBL CA"."""
+    the H2S; the connector's serial check reads it). Being self-signed, its issuer is its
+    subject, the whole serial number, unlike a real printer's, whose issuer is believed to be
+    Bambu Lab's "BBL CA" (never read); the connector reduces a serial number in the issuer to
+    its last four characters before it tells the line `printer_certificate`."""
     key, cert = os.path.join(folder, 'key.pem'), os.path.join(folder, 'cert.pem')
     subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout',
                     key, '-out', cert, '-days', '1', '-subj', f'/CN={common_name}'],

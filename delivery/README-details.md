@@ -5881,8 +5881,8 @@ starting `093` reads as an H2S's, as the default `0930SIM00000001` does) it has 
 number, as `SimulatedPrinter(serial=)` does, so that two simulated printers can be added to
 one printer connector (`simulator/tests/test_simulator_serial.py`). Its certificate is
 self-signed, so its issuer is its own serial number, which the connector's
-`printer_certificate` line carries into the log folder; the H2S's issuer is believed to be
-"BBL CA". The six scenarios of other models and their keys are under
+`printer_certificate` line tells reduced to its last four characters; the H2S's issuer is
+believed to be "BBL CA". The six scenarios of other models and their keys are under
 [One reading for every model](#one-reading-for-every-model) and
 [the scenarios' README](simulator/scenarios/README.md).
 
@@ -6105,7 +6105,13 @@ printer library's MQTT client (`paho._ssl_context`) and its file-port client
 certificate's common name against the serial number before handing the socket back; a
 mismatch closes the socket and raises `OtherSerial`, inside the library's own connect, so no
 byte after the handshake is sent and paho's swallowed callbacks cannot skip it. Each check
-that passes is `printer_certificate`; one that fails at the standing connection feeds
+that passes is `printer_certificate` (`Looking.certificate`), its `issuer` passed through
+`certificate.reduced_issuer`: every place the issuer's name holds the configured serial number
+or the certificate's common name (5 characters or more, any case) becomes `<serial ending
+XXXX>` and the connector's own log line adds "(reduced: it held the serial number)", so a
+self-signed certificate never sends a whole serial number
+(`connector/tests/test_connector_certificate_line.py`, with the simulated printer's own
+certificate); one that fails at the standing connection feeds
 `Outage.other_serial`. `observe.read_certificate` is the search's: the handshake, the
 certificate, the close.
 

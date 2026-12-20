@@ -192,11 +192,16 @@ class Looking:
         self.outage.other_serial(getattr(error, 'serial_end', None))
 
     def certificate(self, port, found):
-        """A working connection's certificate (certificate.CheckedContext)."""
+        """A working connection's certificate (certificate.CheckedContext). The issuer's name
+        is told with any whole serial number in it reduced to its last four characters
+        (`certificate.reduced_issuer`), before the line reaches the log file or telemetry."""
+        issuer, reduced = certificate_module.reduced_issuer(
+            found.issuer, [self.config.printer_serial, found.common_name])
+        said = f'{issuer} (reduced: it held the serial number)' if reduced else (issuer or 'none')
         self._tell('printer_certificate',
                    f'printer_certificate: port {port}, serial ending {found.serial_end}, '
-                   f'issuer {found.issuer or "none"}, key {found.key_digest}',
-                   port=port, serial_end=found.serial_end, issuer=found.issuer or None,
+                   f'issuer {said}, key {found.key_digest}',
+                   port=port, serial_end=found.serial_end, issuer=issuer or None,
                    key_digest=found.key_digest)
 
     def announced(self, seen):
