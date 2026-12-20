@@ -1472,6 +1472,16 @@ Each stage ends the same way, by the orchestrator:
   the saves made since; a fault after stage 2 is fixed by a new commit, never by redeploying an
   older one. Within the overlap, a deploy that fails is taken up by the previous front server's
   relay, the overlap's own mechanism.
+- **Stage 3's deploy overlap, known and harmless** (seen in stage 3's review, N5): while a front
+  server of stage 2 still answers beside the new one, the stage 3 page's Put back from a file of
+  PenguinSlicer's own entry (its `at` a day alone) is refused `400` and shown in the service's
+  words, and the page lines `config_file_chosen` and `config_history_downloaded` are refused
+  `400`, which the page drops for that load as designed. All end with the overlap; nothing is
+  changed for it.
+- **A rollback from stage 3 to stage 2's page drops a plate's filament change silently** (stage
+  3's review, N6): the stage 2 page reads a stored set of parts whose settings hold a filament
+  change (`changes: {nozzle_temperature: "244"}`) as having none and slices with the profile's
+  value, saying nothing. A reason more to fix stage 3 forward, never to redeploy stage 2.
 
 ## Decisions made while planning
 

@@ -2978,6 +2978,13 @@ bucket `penguinslicer-state` (within [the limits at Cloudflare](../CLAUDE.md#lim
 so the next read converts again from the kept format 1 document; before the Onshape group's
 first save this loses nothing, and from stage 2 on it loses the saves made since the
 conversion ([the plan's "Rollback and recovery"](../docs/plans/2026-12-17-before-other-groups-plan.md#rollback-and-recovery)).
+**Known at stage 3's deploy, changed for nothing** (stage 3's review, N5 and N6): during the
+overlap a front server of stage 2 refuses `400` the `from_file` of PenguinSlicer's own entry,
+whose `at` is a day alone (`from_file.at` took only a time before stage 3), and the page lines
+`config_file_chosen` and `config_history_downloaded`; the page shows the first in the service's
+words and drops the lines for that load, and each ends with the overlap. After a rollback to
+stage 2, its page reads a stored set of parts whose settings hold a filament change as holding
+none and slices with the profile's value, saying nothing; stage 3 is fixed forward.
 
 ### Tests
 
