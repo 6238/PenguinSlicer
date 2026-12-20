@@ -116,3 +116,22 @@ test('the Preview step does not submit a refused plate and shows the refusal; a 
   assert.equal(page.view().todo, 'Choose another profile, or drop the setting on Structural\'s screen in the configuration.');
   assert.deepEqual(page.view().actions.map((a) => a.id), ['settings'], 'Back to Settings, where another profile is chosen');
 });
+
+test('a refusal of the page\'s own does not outlive the profile it was about: on the Preview step, a newer configuration draws the step again', async () => {
+  const page = await openPage({});
+  const conf = structuredClone(page.store.get().configuration);
+  const structural = conf.filaments.find((f) => f.name === 'PETG').profiles.find((p) => p.name === 'Structural');
+  page.store.set({ settingsTable: REAL_TABLE });
+  structural.overrides = { ...structural.overrides, a_setting_gone: '0.02' };
+  page.store.set({ configuration: conf });
+  await page.enter();
+  assert.equal(page.view().report.code, 'wizard.plate_not_ready');
+  assert.equal(page.submissions().length, 0);
+  // another user drops the setting (or the plate's profile is replaced): the step is drawn again
+  const fixed = structuredClone(conf);
+  delete fixed.filaments.find((f) => f.name === 'PETG').profiles.find((p) => p.name === 'Structural').overrides.a_setting_gone;
+  page.store.set({ configuration: fixed });
+  await page.clock.advance(0);
+  assert.notEqual(page.view().kind, 'failed', 'the refusal is gone');
+  assert.equal(page.submissions().length, 1, 'and the plate, now ready, is sliced as on entering the step');
+});

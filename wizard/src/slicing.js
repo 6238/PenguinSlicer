@@ -771,7 +771,15 @@ export function createSlicing({
   }
 
   store.subscribe((state, before) => {
-    if (state.step === 'preview' && before.step !== 'preview') enter();
+    if (state.step === 'preview' && before.step !== 'preview') { enter(); return; }
+    // a refusal of the page's own (a profile holding a setting PenguinSlicer no longer has) is about
+    // the plate's profile as it was: when the configuration, the table or the plate's profile changes
+    // under it (another user dropped the setting, the plate moved to another profile), the step is
+    // drawn again as on entering it, so the refusal never stands under "The parts now use …"
+    if (state.step === 'preview' && view.kind === 'failed' && view.report && view.report.code === 'wizard.plate_not_ready'
+      && (state.configuration !== before.configuration || state.settingsTable !== before.settingsTable
+        || state.plate?.profile !== before.plate?.profile || state.plate?.profileId !== before.plate?.profileId
+        || state.plate?.filament !== before.plate?.filament || state.plate?.filamentId !== before.plate?.filamentId)) enter();
   });
   // The page comes back to its stored plate once it has opened, whatever step it opens on.
   cameBack();

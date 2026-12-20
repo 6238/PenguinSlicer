@@ -2799,7 +2799,10 @@ The page's reports name the step `advanced` while it is open.
   default profile to its checks, and G-Flex PETG sets filament settings the page does not offer.
   Nor is a setting the table lacks refused when held at a value a profile of the built-in default
   holds (`heldByBuiltIn`): a profile added from G-Flex PETG's Standard slices, as the slice service's
-  check takes it. `slicing.js` passes the store's table to `plateConfiguration`, its kept answer keyed on the table
+  check takes it. While the Preview step shows such a refusal, a change of the configuration, the
+  table or the plate's filament or profile draws the step again as on entering it (sliced once the
+  plate is ready, refused again otherwise), so a refusal never stands under "The parts now use …"
+  (the stage 3 review's N11). `slicing.js` passes the store's table to `plateConfiguration`, its kept answer keyed on the table
   too.
 
 Tests of stage 3: `advanced-rules.test.js`, `settings-filament.test.js`,
