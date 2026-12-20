@@ -151,6 +151,17 @@ test('a built-in default profile\'s settings beyond the table are listed under A
   assert.ok(listed.includes('Other layers 230 °C on a standard nozzle, 245 °C on a High Flow nozzle'));
 });
 
+test('a profile added from G-Flex PETG\'s Standard holds the built-in default\'s settings beyond the table: under Also set by, no mark, no Drop', () => {
+  // the real table: the sample one lacks 15 of G-Flex PETG's filament settings the real one offers
+  const real = JSON.parse(readFileSync(new URL('../../slice/src/penguin_slice/settings/table.json', import.meta.url), 'utf8'));
+  const added = newProfileEntry({ id: 'k7thin01', name: 'Thin walls', purpose: 'Thin walls', from: gflex.profiles[0] });
+  const { marks, also } = changeList(draftOf(added), added, real);
+  assert.deepEqual(marks, []);
+  assert.ok(also.some((a) => a.name === 'filament_id' && a.value === 'PMPE20'));
+  assert.equal(also.length, 14);
+  assert.equal(rowLostLine(added, real), null);
+});
+
 test('the profile row\'s line names the first setting the profile holds that PenguinSlicer no longer has or takes', () => {
   assert.equal(rowLostLine(orangeStructural, TABLE), 'Structural holds sparse_infill_pattern, a setting PenguinSlicer no longer has.');
   const refused = { ...lowFan, overrides: {}, filament_overrides: { fan_max_speed: '500' } };

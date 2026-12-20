@@ -2080,7 +2080,12 @@ marked `differs`) and `source.readOnly(setting)` a value with no control.
   `PROFILES_REMOVE_QUESTION` in place of the foot, then opens the filament's section.
 - **Marks.** A built-in default profile's settings beyond the table, print and filament alike, are
   listed under "Also set by" and never marked lost; a profile the Onshape group added is marked for
-  each; a value refused by its entry is marked on every profile (choice 2). A lost setting is
+  each, but a filament setting the table lacks held at a value a profile of the built-in default
+  holds (`heldByBuiltIn`, over the page's copy `src/config/built-in-held.js`, held equal to the
+  built-in default's example by `tests/built-in-held.test.js`, the slice service's own rule): a
+  profile added from G-Flex PETG's Standard, or saved from it, lists those 14 under "Also set by"
+  and slices (the stage 3 review's F1); a value refused by its entry is marked on every profile
+  (choice 2). A lost setting is
   named by Orca's name, with " (filament)" when held in `filament_overrides` (choice 3).
 - **Its advanced settings** (`profile_advanced`): title "Advanced settings", line
   `PROFILES_ADVANCED_LINE`, back "‹ <profile>" through `host.back(…, {keep: true})`; the tabs with
@@ -2766,7 +2771,9 @@ The page's reports name the step `advanced` while it is open.
   the contract's code, so no new code; choice 2, a lost setting named by Orca's name). A built-in
   default profile is never refused there (choice 3): the slice service's suite holds every built-in
   default profile to its checks, and G-Flex PETG sets filament settings the page does not offer.
-  `slicing.js` passes the store's table to `plateConfiguration`, its kept answer keyed on the table
+  Nor is a setting the table lacks refused when held at a value a profile of the built-in default
+  holds (`heldByBuiltIn`): a profile added from G-Flex PETG's Standard slices, as the slice service's
+  check takes it. `slicing.js` passes the store's table to `plateConfiguration`, its kept answer keyed on the table
   too.
 
 Tests of stage 3: `advanced-rules.test.js`, `settings-filament.test.js`,

@@ -23,11 +23,16 @@
 //                                       null when no flow is left
 //   valueWords(entry, value)            a value as the screens say it, a per-flow one flow by flow
 //                                       ("230 °C on a standard nozzle, 245 °C on a High Flow nozzle")
+//   heldByBuiltIn(name, value)          whether a setting the table lacks holds (each flow's) value a
+//                                       profile of the built-in default holds for it (built-in-held.js):
+//                                       a setting that came with PenguinSlicer, never lost
 //   settingMarks(values, table)         {name: 'lost' | 'refused'}: each saved setting the table
-//                                       lacks, or whose value (each flow's) its entry refuses
+//                                       lacks, but at a value the built-in default holds, or whose value
+//                                       (each flow's) its entry refuses
 //   lostSettings(profile, table)        the names marked 'lost' or 'refused' in its changes, in
 //                                       order: a plate whose profile holds one is refused before it
 //                                       is submitted (unit 3W2)
+import { BUILT_IN_HELD } from './built-in-held.js';
 import { formatValue, readInput } from '../settings.js';
 import { LAYERS_WORDS, ON_HIGH_FLOW_NOZZLE, ON_STANDARD_NOZZLE } from '../sentences/profile-words-sentences.js';
 
@@ -94,11 +99,21 @@ export function valueWords(entry, value) {
   return FLOWS.filter((f) => typeof value[f] === 'string').map((f) => FLOW_WORDS[f](formatValue(entry, value[f]))).join(', ');
 }
 
+export function heldByBuiltIn(name, value) {
+  const held = Object.hasOwn(BUILT_IN_HELD, name) ? BUILT_IN_HELD[name] : null;
+  if (!held) return false;
+  const each = isObject(value) ? FLOWS.filter((f) => f in value).map((f) => value[f]) : [value];
+  return each.length > 0 && each.every((v) => typeof v === 'string' && held.includes(v));
+}
+
 export function settingMarks(values, table) {
   const marks = {};
   for (const [name, value] of Object.entries(values)) {
     const found = entryOf(table, name);
-    if (!found) { marks[name] = 'lost'; continue; }
+    if (!found) {
+      if (!heldByBuiltIn(name, value)) marks[name] = 'lost';
+      continue;
+    }
     const each = isObject(value) ? FLOWS.filter((f) => f in value).map((f) => value[f]) : [value];
     // ("nil", someone else's value, where the entry allows it: contracts/settings-table.md)
     const accepted = (v) => typeof v === 'string' && ((found.entry.nil_allowed === true && v === 'nil') || readInput(found.entry, v, null).ok);

@@ -34,7 +34,9 @@
 //
 // A built-in default profile (its id of the built-in default's form) may hold settings the table
 // does not offer (G-Flex PETG's filament id and vendor): PenguinSlicer ships them and the slice
-// service's suite holds them, so they are listed under "Also set by", never marked lost.
+// service's suite holds them, so they are listed under "Also set by", never marked lost. A profile the
+// Onshape group added from one (Add a profile, Save as profile) holds them at the built-in default's
+// values, which are not lost either (profile-changes.js heldByBuiltIn, the slice service's rule).
 import { ADVANCED_NAME_TAKEN, ADVANCED_SETTING_LOST, ADVANCED_VALUE_REFUSED } from '../../sentences/advanced-sentences.js';
 import {
   PROFILES_DROPPED, PROFILES_EXAMPLE, PROFILES_NAME_LENGTH, PROFILES_ON_DEFAULT, PROFILES_ON_PRINTER, PROFILES_PURPOSE_LENGTH,

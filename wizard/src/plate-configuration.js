@@ -62,7 +62,9 @@ function chosen(configuration, settings) {
 // value the setting's entry refuses, with every such name in the detail. No table, no refusal.
 // A built-in default profile is never refused here: the slice service's fast suite holds every one
 // to its checks on every printer type, and it may set filament settings the page does not offer
-// (G-Flex PETG's filament id and vendor). Only a profile the Onshape group added is checked.
+// (G-Flex PETG's filament id and vendor). Only a profile the Onshape group added is checked, and a
+// setting the table lacks held at a value a built-in default profile holds (one copied from G-Flex
+// PETG's Standard) is a setting PenguinSlicer has, not refused (settingMarks, heldByBuiltIn).
 export function profileRefusal(profile, table) {
   if (!table || !profile || isBuiltInId(profile.id)) return null;
   const values = {

@@ -70,7 +70,29 @@ test('a built-in default profile is never refused (G-Flex PETG\'s filament setti
   const gflex = { ...PROFILE, id: 'dgflexstd', name: 'Standard', filament_overrides: { nozzle_temperature: '245', filament_id: 'PMPE20', filament_vendor: 'Polymaker' } };
   assert.equal(profileRefusal(gflex, TABLE), null);
   assert.equal(profileRefusal({ ...gflex, overrides: { gone_print_setting: '1' } }, TABLE), null);
-  assert.equal(profileRefusal({ ...gflex, id: 'k1warm01', name: 'Warm' }, TABLE).code, 'wizard.plate_not_ready');
+  assert.equal(profileRefusal({ ...gflex, id: 'k1warm01', name: 'Warm', overrides: { gone_print_setting: '1' } }, TABLE).code, 'wizard.plate_not_ready');
+});
+
+// On the real table: the fake's sample table lacks 15 of G-Flex PETG's filament settings the real one
+// offers, and the agreement that matters is with the real table and the slice service's check.
+test('a profile added to G-Flex PETG from its Standard slices: the built-in default\'s settings beyond the real table come with it', async () => {
+  // Add a profile and Save as profile (new) both start from the built-in profile's maps
+  const { newProfileEntry } = await import('../src/config/profiles/profile-model.js');
+  const standard = example('configuration-default-2.json').filaments.find((f) => f.id === 'dgflex').profiles[0];
+  const added = {
+    ...newProfileEntry({ id: 'k7thin01', name: 'Thin walls', purpose: 'Thin walls', from: standard }),
+    printer: PROFILE.printer, nozzle_flow: 'high_flow', filament: PROFILE.filament, process: 'x',
+  };
+  assert.equal(profileRefusal(added, REAL_TABLE), null);
+  const built = plateConfiguration({
+    plate: { ...plate({}), settings: { filament: 'G-Flex PETG', profile: 'Thin walls', config_filament_id: 'dgflex', config_profile_id: 'k7thin01', changes: {} } },
+    configuration: { filaments: [{ id: 'dgflex', name: 'G-Flex PETG', profiles: [added] }] }, plateId: 'p', submissionId: 's', now: 0, table: REAL_TABLE,
+  });
+  assert.equal(built.problem, null);
+  assert.equal(built.configuration.filament_overrides.filament_id, 'PMPE20', 'the filament id is kept, never dropped');
+  // the same name at a value no built-in profile holds is still a setting PenguinSlicer no longer has
+  const changed = { ...added, filament_overrides: { ...added.filament_overrides, filament_id: 'GFL99' } };
+  assert.equal(profileRefusal(changed, REAL_TABLE).message, 'Thin walls holds filament_id, a setting PenguinSlicer no longer has.');
 });
 
 test('the Preview step does not submit a refused plate and shows the refusal; a filament change is submitted as one', async () => {
