@@ -17,7 +17,7 @@
 import { savedWhen } from '../saving.js';
 import { LINE_SENTENCE } from '../../sentences/config-sentences.js';
 import { HISTORY_WHO_WHEN } from '../../sentences/history-sentences.js';
-import { dateWords, isDateAlone, pacificDate } from './history-time.js';
+import { dateWords, isDateAlone, momentOf, pacificDate } from './history-time.js';
 
 export const HISTORY_PATH = '/api/configuration/history';
 export const entryPath = (entry) => `${HISTORY_PATH}/${encodeURIComponent(entry)}`;
@@ -27,10 +27,12 @@ export function configurationFileName(groupId, at) {
   return `penguinslicer-${String(groupId).replace(/[^A-Za-z0-9._-]/g, '-')}-${pacificDate(at)}.json`;
 }
 
-// "4:32 pm" today, "Tue Dec 15, 4:32 pm" on another day, "Mon Dec 14" for a date alone.
+// "4:32 pm" today, "Tue Dec 15, 4:32 pm" on another day, "Mon Dec 14" for a date alone; null for a
+// time the page cannot read.
 export function entryWhen(at, nowMs, offsetMin) {
   if (isDateAlone(at)) return dateWords(at);
-  return savedWhen(Date.parse(at), nowMs, offsetMin);
+  const ms = momentOf(at);
+  return ms === null ? null : savedWhen(ms, nowMs, offsetMin);
 }
 
 export function historyView(answer, { groupId, nowMs, offsetMin }) {
@@ -40,7 +42,7 @@ export function historyView(answer, { groupId, nowMs, offsetMin }) {
     const by = e.by && typeof e.by.name === 'string' ? e.by.name : '';
     return {
       entry: e.entry, at: e.at, kind: e.kind, by,
-      head: HISTORY_WHO_WHEN(by, entryWhen(e.at, nowMs, offsetMin)),
+      head: ((when) => (when === null ? by : HISTORY_WHO_WHEN(by, when)))(entryWhen(e.at, nowMs, offsetMin)),
       lines: (Array.isArray(e.lines) ? e.lines : []).map((line) => LINE_SENTENCE(line, offsetMin)),
       putBack: e.kind === 'save' && e.has_document === true && e !== newestSave,
       download: { name: configurationFileName(groupId, e.at) },

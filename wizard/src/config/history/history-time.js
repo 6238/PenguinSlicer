@@ -20,19 +20,28 @@ export function dateWords(at) {
   return dayOf(new Date(Date.UTC(Number(y), Number(m) - 1, Number(d))));
 }
 
+// The moment `at` names in milliseconds, or null when it names none the page can read (the front
+// server serves such an entry, sorted oldest).
+export function momentOf(at) {
+  const ms = typeof at === 'string' ? Date.parse(at) : NaN;
+  return Number.isFinite(ms) ? ms : null;
+}
+
 // "Tue Dec 15, 4:32 pm", at `offsetMin` minutes behind UTC (the browser's own unless given); a date
-// alone reads as its day.
+// alone reads as its day; null for a time the page cannot read.
 export function dayAndTime(at, offsetMin) {
   if (isDateAlone(at)) return dateWords(at);
-  const ms = Date.parse(at);
+  const ms = momentOf(at);
+  if (ms === null) return null;
   const offset = offsetMin ?? new Date(ms).getTimezoneOffset();
   return `${dayOf(new Date(ms - offset * 60_000))}, ${timeOfDay(ms, offset)}`;
 }
 
 // The entry's day in Pacific time as YYYY-MM-DD, as the front server names the file; a date alone
-// is its own.
+// is its own; a time the page cannot read is the epoch's, as the front server takes it
+// (configuration_history.moment and file_date).
 const PACIFIC = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' });
 export function pacificDate(at) {
   if (isDateAlone(at)) return at;
-  return PACIFIC.format(new Date(Date.parse(at)));
+  return PACIFIC.format(new Date(momentOf(at) ?? 0));
 }

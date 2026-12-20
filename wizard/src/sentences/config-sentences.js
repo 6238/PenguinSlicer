@@ -94,8 +94,10 @@ export function LINE_SENTENCE(line, offsetMin) {
   if (!line || typeof line !== 'object') return 'Changed the configuration.';
   const { what, how, name } = line;
   if (what === 'put_back') {
-    return typeof line.value === 'string' && line.value
-      ? `Put back this Onshape group's changes as they were on ${dayAndTime(line.value, offsetMin)}.`
+    // (a value that is not a time the page can read says no time)
+    const when = typeof line.value === 'string' && line.value ? dayAndTime(line.value, offsetMin) : null;
+    return when !== null
+      ? `Put back this Onshape group's changes as they were on ${when}.`
       : 'Put back this Onshape group\'s changes as they were after an earlier save.';
   }
   if (what === 'put_back_file') return `Put back this Onshape group's changes from the file ${line.file_name}.`;

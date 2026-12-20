@@ -229,7 +229,9 @@ export function createHistorySection(deps = {}) {
 
     async function putBack(asking) {
       if (asking.busy) return;
-      const line = { what: 'put_back', how: 'changed', name: read ? read.name : '', value: asking.entry.at };
+      // (an entry whose time the page cannot read gives the line no value: "…after an earlier save.")
+      const readable = entryWhen(asking.entry.at, now(), offsetMin) !== null;
+      const line = { what: 'put_back', how: 'changed', name: read ? read.name : '', ...(readable ? { value: asking.entry.at } : {}) };
       await save(asking, { differences: asking.differences, put_back: asking.entry.entry }, line, (report) => saveFailure(report));
     }
 

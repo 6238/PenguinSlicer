@@ -2138,7 +2138,11 @@ the rows of the Settings step have no Node coverage, as before the lift.
 - **Times** (choice 4). An entry's head as the area's conflicts say a time (`savedWhen`),
   PenguinSlicer's entries by their date alone; a Put back's line and a file's question always with
   the day; all at the browser's offset, only Download's file name in Pacific time, as the front
-  server names it (`pacificDate`, through `Intl` in `America/Los_Angeles`).
+  server names it (`pacificDate`, through `Intl` in `America/Los_Angeles`). An entry whose `at` the
+  page cannot read (`momentOf` null; the front server serves such a head, sorted oldest) keeps its
+  place: its head is the name alone, Put back's question has no time, its line goes with no `value`
+  ("…after an earlier save."), and its file's name takes the epoch's day in Pacific time, as the
+  front server's `file_date` does (the stage 3 review's N1).
 - **Download**: `deps.saveFile(api.link(<entry>/file), name)`, a plain link naming the Onshape group
   as `?group=`, the name worked out on the page as the front server names it (choice 5; the browser
   test holds the two equal), then `HISTORY_SAVED_FILE` under the entry.

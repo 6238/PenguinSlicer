@@ -11,7 +11,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createApi } from '../src/api.js';
-import { configurationFileName, historyView } from '../src/config/history/history-model.js';
+import { configurationFileName, entryWhen, historyView } from '../src/config/history/history-model.js';
+import { HISTORY_PUT_BACK_QUESTION } from '../src/sentences/history-sentences.js';
 import { createHistorySection } from '../src/config/history/history-section.js';
 import { createConfigSaving } from '../src/config/saving.js';
 import { checkSection } from '../src/config/sections.js';
@@ -85,6 +86,23 @@ test('Put back on every save\'s entry but the newest, never on PenguinSlicer\'s,
   assert.ok(view.entries.every((e) => e.download && e.download.name.startsWith('penguinslicer-')));
   assert.equal(view.empty, false);
   assert.equal(historyView({ entries: [] }, { groupId: GROUP, nowMs: NOW, offsetMin: PT }).empty, true);
+});
+
+test('an entry whose time cannot be read keeps its place with its line and no time; the others are shown as ever', () => {
+  // the front server serves such a head, sorted oldest (configuration_history.moment)
+  const view = historyView({ entries: [
+    head('b'.repeat(20), '2026-12-16T01:10:00Z', 'Alex Chen', 'save'),
+    head('x'.repeat(20), null, 'Sam Rivera', 'save'),
+    head('y'.repeat(20), 'not a time', 'Sam Rivera', 'save'),
+  ] }, { groupId: GROUP, nowMs: NOW, offsetMin: PT });
+  assert.deepEqual(view.entries.map((e) => e.head), ['Alex Chen · Tue Dec 15, 5:10 pm', 'Sam Rivera', 'Sam Rivera']);
+  assert.deepEqual(view.entries[1].lines, ['Changed PETG.']);
+  // the front server names its file by the epoch's day in Pacific time (configuration_history.file_date)
+  assert.equal(view.entries[1].download.name, `penguinslicer-${GROUP}-1969-12-31.json`);
+  assert.equal(LINE_SENTENCE({ what: 'put_back', how: 'changed', name: '6238 (Popcorn Penguins)', value: 'soon' }, PT),
+    'Put back this Onshape group\'s changes as they were after an earlier save.');
+  assert.equal(HISTORY_PUT_BACK_QUESTION('Sam Rivera', entryWhen(null, NOW, PT)),
+    'Put back this Onshape group\'s changes as they were after Sam Rivera\'s save? Put back undoes later changes. The History keeps them.');
 });
 
 test('the file\'s name is the front server\'s: the Onshape group\'s id and the entry\'s day in Pacific time', () => {

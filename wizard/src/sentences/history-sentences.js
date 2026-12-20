@@ -22,7 +22,8 @@ export const HISTORY_WHO_WHEN = (who, when) => `${who} · ${when}`;
 export const HISTORY_SAVED_FILE = (name) => `Saved ${name} to this computer.`;
 
 // ---- Put back, asked in place under the entry
-export const HISTORY_PUT_BACK_QUESTION = (who, when) => `Put back this Onshape group's changes as they were after ${who}'s save of ${when}? Put back undoes later changes. The History keeps them.`;
+// (`when` null for an entry whose time the page cannot read)
+export const HISTORY_PUT_BACK_QUESTION = (who, when) => `Put back this Onshape group's changes as they were after ${who}'s save${when === null ? '' : ` of ${when}`}? Put back undoes later changes. The History keeps them.`;
 // added to the question when the built-in default moved since that save (the details' proposed name)
 export const PUT_BACK_DEFAULT_MOVED = 'PenguinSlicer\'s own changes since then stay.';
 // above the question again, when another user saved before Put back or Replace was pressed
