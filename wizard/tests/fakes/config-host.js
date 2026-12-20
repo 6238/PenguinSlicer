@@ -37,7 +37,12 @@ export class FakeConfigHost {
 
   body() { this.note('body', []); return this.element; }
   title(text, line = null) { this.note('title', [text, line]); this.titleText = text; this.line = line; }
-  back(label, open) { this.note('back', [label]); this.backLabel = label; this.backOpen = open; }
+  // {keep: true}: the area's back keeps the form and calls open({kept: true}) without its guard
+  back(label, open, { keep = false } = {}) {
+    this.note('back', [label]);
+    this.backLabel = label;
+    this.backOpen = keep ? () => open({ kept: true }) : open;
+  }
   form(spec) { this.note('form', [spec]); this.formSpec = spec; }
   changed() { this.note('changed', []); this.changes += 1; }
   confirm(spec) { this.note('confirm', [spec]); this.confirmation = spec; }

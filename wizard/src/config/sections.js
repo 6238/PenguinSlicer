@@ -19,7 +19,9 @@
 // Every method but body() returns nothing:
 //   body()                       the element the screen's content goes in
 //   title(text, line)            the screen's title and the line under it (line may be null)
-//   back(label, open)            the back button, naming where it goes ("Printers"); open() goes
+//   back(label, open, {keep}?)   the back button, naming where it goes ("Printers"); open() goes,
+//                                through the guard; with {keep: true} it keeps the form and goes
+//                                at once, calling open({kept: true}) (a profile's advanced settings)
 //   form({dirty, valid, save, revert})
 //                                the screen's one form (configForm): dirty() and valid() read by
 //                                the foot and the one guard on every way off; save() resolves to

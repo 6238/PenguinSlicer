@@ -456,7 +456,12 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   const host = {
     body: () => content,
     title(text, under = null) { title = text; kindLine = under; drawChrome(); },
-    back(label, open) { back = { label, open: () => guarded(open) }; drawChrome(); },
+    // {keep: true}: the way back keeps the form (a profile's advanced settings back to its screen,
+    // which reads "Changes not saved"), so it asks nothing and tells the screen with {kept: true}
+    back(label, open, { keep = false } = {}) {
+      back = { label, open: keep ? () => { menuOpen = false; drawMenu(); open({ kept: true }); } : () => guarded(open) };
+      drawChrome();
+    },
     form(spec) { form = spec; drawFoot(); },
     changed() { drawFoot(); },
     confirm(spec) { confirmation = spec; drawFoot(); },
