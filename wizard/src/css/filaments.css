@@ -4,12 +4,9 @@
    each unit of stage 3 (made empty by unit 3A), so that units built at the same time never edit one
    style sheet; the area's own rules stay in config.css, which no unit of stage 3 edits. */
 
-/* the section's own screen starts with its first heading at the top; its Name box and the search box
-   white, as the mockup's rule for the area's text boxes (config.css has not taken that rule, so
-   panel.css's grey would show: scoped here to this unit's screens) */
+/* the section's own screen starts with its first heading at the top (its white text boxes are
+   config.css's, the area's rule) */
 #wizard .cfg-filament > .cfg-grp:first-child { margin-top: 0; }
-#wizard .cfg-filament input.cfg-in[type="text"], #wizard .cfg-search-screen input.cfg-in[type="search"] { background: #fff; border: 1px solid #c4c9d0; border-radius: 5px; padding: 5px 8px; font-size: 14px; line-height: 20px; }
-#wizard .cfg-filament input.cfg-in[type="text"]:focus, #wizard .cfg-search-screen input.cfg-in[type="search"]:focus { outline: none; border-color: #2f7df6; box-shadow: 0 0 0 1px #2f7df6; }
 
 /* a row that opens an item: its chevron */
 #wizard .cfg-chev { color: #57606a; font-size: 16px; flex: none; }
@@ -34,7 +31,6 @@
 #wizard .cfg-r-sub, #wizard .cfg-r-line { font-size: 12px; color: var(--muted); }
 #wizard .cfg-r-line.amber { color: var(--warn); }
 #wizard .cfg-results .cfg-none { padding: 10px; }
-#wizard p.cfg-limit[hidden] { display: none; }
 
 /* Add's foot stays in sight below the rows (the mockup's sticky task foot) */
 #wizard .cfg-col:has(.cfg-search-screen) > .cfg-foot-place { position: sticky; bottom: -16px; z-index: 1; background: var(--bg); padding: 0 0 12px; margin-bottom: -12px; }
