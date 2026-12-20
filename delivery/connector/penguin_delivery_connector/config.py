@@ -261,6 +261,16 @@ def _read_printer(table):
     return entry
 
 
+class PrintersNotAList(ValueError):
+    """The settings file's `printers` is there but is not a list of `[[printers]]` tables
+    (`[printers]` typed for `[[printers]]`, say): read as no printer, the next write would drop
+    every printer's values, so it is refused as a file that cannot be parsed is."""
+
+    def __init__(self):
+        super().__init__('Its printers are written as one [printers] table. Each printer is its '
+                         'own [[printers]] table, with two brackets on each side.')
+
+
 def load_config(path=DEFAULT_CONFIG_PATH):
     """Parse the settings file. Raises FileNotFoundError when it is not there yet.
 
@@ -276,6 +286,8 @@ def load_config(path=DEFAULT_CONFIG_PATH):
     else:
         pairing = None
     tables = data.get('printers')
+    if tables is not None and not isinstance(tables, list):
+        raise PrintersNotAList()
     if isinstance(tables, list):
         printers = [_read_printer(t) for t in tables if isinstance(t, dict)][:MAX_PRINTERS]
     else:
@@ -493,7 +505,7 @@ def wait_for_config(path=DEFAULT_CONFIG_PATH, *, sleep=time.sleep, clock=time.mo
             # Saved by an editor in another encoding (Notepad's "Unicode" is UTF-16).
             reason = ("cannot read it: it is not saved as UTF-8 text; save it as UTF-8, "
                       f"or run {commands.say('pair')} again")
-        except (OSError, tomllib.TOMLDecodeError) as exc:
+        except (OSError, tomllib.TOMLDecodeError, PrintersNotAList) as exc:
             reason = f"cannot read it: {exc}"
         now = clock()
         if reason != last_reason:

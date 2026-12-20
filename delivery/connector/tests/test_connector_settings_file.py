@@ -104,6 +104,37 @@ def test_a_hand_edited_table_keeps_only_what_is_of_its_form(tmp_path):
     assert read_back.pairing is None
 
 
+def test_printers_written_as_one_table_are_refused_and_the_file_never_rewritten(tmp_path):
+    """`[printers]` typed for `[[printers]]` is no list: read as no printer, the next write
+    would drop every printer's values from the file (the stage 2 review's N1). It is refused as
+    a file that cannot be parsed is, with a plain sentence naming no value, and `run` waits."""
+    path = os.path.join(str(tmp_path), 'config.toml')
+    text = ('backend_url = "https://penguinslicer.example"\nconnector_id = "d3f8a61c09b27e450"\n'
+            'token = "tok-1"\n\n[printers]\nprinter = "p2179899153f1b1a3"\n'
+            'printer_ip = "192.168.1.41"\nprinter_serial = "0938TESTPRINTR1"\n'
+            'access_code = "87654321"\n')
+    with open(path, 'w', encoding='utf-8') as fh:
+        fh.write(text)
+    with pytest.raises(cfg.PrintersNotAList) as raised:
+        cfg.load_config(path)
+    said = str(raised.value)
+    assert said == ('Its printers are written as one [printers] table. Each printer is its own '
+                    '[[printers]] table, with two brackets on each side.')
+    assert '0938TESTPRINTR1' not in said and '87654321' not in said
+    logged, slept = [], []
+
+    def sleep(_s):
+        slept.append(1)
+        if len(slept) == 2:
+            raise KeyboardInterrupt      # the person stops it; the wait never ends by itself
+
+    with pytest.raises(KeyboardInterrupt):
+        cfg.wait_for_config(path, sleep=sleep, clock=lambda: 0.0, log=logged.append)
+    assert logged == [f'waiting for {path} -- cannot read it: {said}']
+    with open(path, encoding='utf-8') as fh:
+        assert fh.read() == text
+
+
 def test_the_shorthand_names_the_first_printer(tmp_path):
     config = cfg.ConnectorConfig(printer_ip='10.0.0.42', printer_serial='01P00A',
                                  access_code='12345678', printer_mqtt_port=18883)

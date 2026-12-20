@@ -4083,7 +4083,11 @@ to PenguinSlicer), `name` (the Onshape group's name for it, from the sync answer
 `printer_mqtt_port` and `printer_ftps_port` (only for the simulated printer). At most ten
 printers (`config.MAX_PRINTERS`). A home of before (flat `printer_*` fields) is read as one
 entry with no id and written in the new form at the first write; its id comes from the relay's
-`assign`. A `former_token` in a file of before is dropped.
+`assign`. A `former_token` in a file of before is dropped. A `printers` that is not a list of
+tables (`[printers]` typed for `[[printers]]`) is refused as a file that cannot be parsed is
+(`config.PrintersNotAList`, a sentence naming no value): `run` waits and says why, so that no
+write drops every printer's values
+(`connector/tests/test_connector_settings_file.py::test_printers_written_as_one_table_are_refused_and_the_file_never_rewritten`).
 
 **One writer** (`config.SettingsWriter`: `set_token`, `paired`, `removed`, `add`, `forget`,
 `update`, `save_entry`) owns the printers list and writes the file whole after each change:
