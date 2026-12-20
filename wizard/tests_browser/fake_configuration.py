@@ -217,7 +217,11 @@ class KeptConfiguration:
     def lines_of(self, body):
         if body.get("put_back"):
             head = next((e for e in self.entries if e["entry"] == body["put_back"]), None)
-            return [{"what": "put_back", "how": "changed", "name": head["at"] if head else body["put_back"]}]
+            # as the front server writes it: the Onshape group's name, and the entry's time as `value`
+            line = {"what": "put_back", "how": "changed", "name": self.name}
+            if head:
+                line["value"] = head["at"]
+            return [line]
         if body.get("from_file"):
             f = body["from_file"]
             if f.get("group") == self.group:

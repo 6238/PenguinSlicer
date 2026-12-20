@@ -53,6 +53,8 @@ def held(answer, expect):
             got[key] = [e["entry"] for e in b["entries"]]
         elif key == "first_line":
             got[key] = b["entries"][0]["lines"][0]["what"]
+        elif key == "first_line_whole":
+            got[key] = b["entries"][0]["lines"][0]
         elif key == "filename":
             found = re.search(r'filename="([^"]+)"', disposition or "")
             got[key] = found.group(1) if found else None

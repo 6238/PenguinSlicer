@@ -33,6 +33,7 @@ function held(answer, expect) {
     else if (key === 'filaments') got.filaments = Array.isArray(b.filaments) ? b.filaments : b.configuration.filaments.map((f) => f.name);
     else if (key === 'entries') got.entries = b.entries.map((e) => e.entry);
     else if (key === 'first_line') got.first_line = b.entries[0].lines[0].what;
+    else if (key === 'first_line_whole') got.first_line_whole = b.entries[0].lines[0];
     else if (key === 'filename') got.filename = /filename="([^"]+)"/.exec(answer.disposition ?? '')?.[1] ?? null;
     else if (key === 'saved_by') got.saved_by = b.differences.saved.by.name;
     else if (key === 'removed') got.removed = b.differences.filaments.removed;
