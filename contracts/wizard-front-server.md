@@ -2724,7 +2724,8 @@ from a file, never both;
 `save` is required: 20 characters of `[a-z0-9]`, made by the page once for each press of Save
 and sent unchanged with every try of it. `file_name`, `group_name` and `by.name` are 1 to 120
 characters after trimming, none a control, format or direction character; every other field of
-`from_file` of the configuration file's own form. A `save`, a `put_back` or a `from_file` that
+`from_file` of the configuration file's own form (`at` a time in UTC, or the date alone that the
+file of PenguinSlicer's own entry carries, sent as the file holds it). A `save`, a `put_back` or a `from_file` that
 breaks its form, or a field not listed, is `400 front.bad_request` before any read. A body
 holding `configuration` (format 1, as a page of before would send) is `422
 front.configuration_invalid` by rule 2: no page writes it. The page edits the `differences` it
@@ -2852,6 +2853,45 @@ accepted.
 A raised format is served only to a page that asks for it (`shape=new`, `format=2`), as
 [A page loaded before a deploy](#a-page-loaded-before-a-deploy) says; a page states what it
 reads, and the server keeps no table of versions.
+
+### The page's line when a file is chosen for Put back from a file
+
+Stage 3 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#stage-3-units),
+the screens of filaments, profiles and the history, calls only the routes above, which stage 1
+shipped, and adds this page line and the next, `config_history_downloaded`. Whether the browser's file chooser opens inside
+Onshape's panel cannot be tried by any suite (the plan's decision 8), so the page writes
+`config_file_chosen` through `POST /api/reports/failure` once for each press of Put back from a
+file, when the press ends: a file came back from the chooser, the chooser closed with none, or
+the press was left with neither heard (the button pressed again, or the History left). A file
+that comes back after its press ended as `no_answer` is still read, with no second line. It
+never carries the file's name or contents. A note: the front server writes it to the log and
+sends nothing to Sentry.
+
+| `what` | Fields | Example |
+|---|---|---|
+| `config_file_chosen` | `chooser` (`file`: a file came back; `cancelled`: the chooser closed with none, the input's `cancel` event, or a `change` with no file; `no_answer`: neither was heard before the press was left), `file_bytes` (the file's size in bytes, an integer from 0, or `null` when no file came back), `file_read` (`configuration`: a PenguinSlicer configuration of a form the page reads; `not_json`; `not_configuration`: JSON of another `kind`, a `format` the page does not read, or a heading not of the form `from_file` takes; `too_large`: over the 300 kB the page reads; `unreadable`: the browser's file reader failed; or `null` when no file came back) | [report-failure-config-file-chosen.json](examples/wizard-front/report-failure-config-file-chosen.json) |
+
+A body whose `chooser` is off its list, whose `file_bytes` is not a whole number from 0 or
+`null`, or whose `file_read` is off its list or not `null`, is `400 front.bad_request`, as for
+every page line. A front server of before stage 3 refuses the line with that `400` during a
+deploy's overlap, and the page then drops that line alone for the page's load.
+
+### The page's line when a History entry's file is downloaded
+
+The History's Download is a plain link the browser follows, and the front server's answer to
+`GET /api/configuration/history/<entry>/file` writes no line, so nothing else shows whether a
+Download worked inside Onshape's panel. The page writes `config_history_downloaded` through
+`POST /api/reports/failure` once for each press of Download, as the press is made, with the
+entry's id and nothing of the file. A note: the front server writes it to the log and sends
+nothing to Sentry.
+
+| `what` | Fields | Example |
+|---|---|---|
+| `config_history_downloaded` | `entry` (the history entry's id, 20 characters of `a`–`z` and `0`–`9`, as `GET /api/configuration/history` names it) | [report-failure-config-history-downloaded.json](examples/wizard-front/report-failure-config-history-downloaded.json) |
+
+A body whose `entry` is not of that form is `400 front.bad_request`. A front server that does not
+know the line refuses it with that `400` during a deploy's overlap, and the page then drops that
+line alone for the page's load.
 
 ### The codes of format 2, the history and the catalog
 

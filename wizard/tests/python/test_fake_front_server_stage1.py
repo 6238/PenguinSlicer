@@ -64,7 +64,9 @@ def test_the_unusable_form_is_answered_when_the_test_asks_for_it(dist):
 def test_the_table_of_settings_in_format_2_is_answered_to_format_2_only(dist):
     with FakeFrontServer(dist) as server:
         table = settings_table_2()
-        assert table["settings"] == example("settings-table.json")["settings"]
+        two = {s["name"]: s for s in example("settings-table-2.json")["settings"]}
+        assert table["settings"] == [two.get(s["name"], s) for s in example("settings-table.json")["settings"]]
+        assert next(s for s in table["settings"] if s["name"] == "layer_height")["follows_nozzle"] is True
         assert table["catalog"] == example("settings-table-2.json")["catalog"]
         assert ask(server, "GET", "/api/settings-table?format=2") == (200, VERSION, table)
         assert ask(server, "GET", "/api/settings-table")[2] == example("settings-table.json")
@@ -79,6 +81,9 @@ def test_the_catalog_entries_are_worked_out_from_the_request(dist):
         assert (status, version, answer) == (200, VERSION, catalog_entries_for(request))
         assert [(f["alias"], f["profiles"][0]["name"]) for f in answer["filaments"]] == \
             [("Generic PETG", "Generic PETG @BBL H2S"), ("Generic PLA", "Generic PLA @BBL H2S")]
+        # as the real answer, fits on a printer type not asked, its High Flow fit marked
+        assert answer["filaments"][0]["profiles"][1]["fits"][1] == \
+            {"printer": "Bambu Lab P1S 0.4 nozzle", "nozzle_flow": "high_flow", "no_high_flow_form": True}
         assert answer["layers"] == {TARGET["printer"]: example("slice-http/catalog-entries.json")["layers"][TARGET["printer"]]}
         assert answer["process_values"]["0.24mm Balanced Quality @BBL H2S 0.6 nozzle"] == \
             example("settings-table.json")["process_values"]["0.24mm Balanced Quality @BBL H2S 0.6 nozzle"]

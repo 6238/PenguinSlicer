@@ -5,7 +5,11 @@
 //   1. one band, "Configuration · <Onshape group>", with Close at its right end;
 //   2. the sections of the registry (sections.js) as one list from 480 px and as the band's menu
 //      below 480 px (container queries in css/config.css), scrolling within their place;
-//   3. on an item or a task, a button naming where it goes back to, before the title;
+//      (a provider's sections, one for each filament, made from the configuration as last read;
+//      a section no longer listed opens the first section in its place);
+//   3. on an item or a task, a button naming where it goes back to, before the title; nothing
+//      deeper but a profile's advanced settings, whose own groups stand in the list's place and
+//      in the band's menu while it is shown (host.groups, sections.js);
 //   4. the line under an item's title;
 //   5. one form with one foot (form.js), a confirmation asked in place of the foot;
 //   6. nothing opens below an item: a nozzle is added as a new row of the printer's list, and the
@@ -31,7 +35,8 @@
 import { el, message } from '../panel/telling.js';
 import { YOUR_GROUP } from '../printer-sentences.js';
 import {
-  AREA_BACK_TO, AREA_CAPTION, AREA_SECTIONS, FORM_CANCEL, FORM_REVERT, GEAR_NAME, SAVE_AGAIN, UNUSABLE_TODO, UNUSABLE_WHAT,
+  AREA_BACK_TO, AREA_CAPTION, AREA_GROUPS, AREA_GROUPS_NAMED, AREA_SECTIONS, FORM_CANCEL, FORM_REVERT, GEAR_NAME, SAVE_AGAIN, UNUSABLE_TODO,
+  UNUSABLE_WHAT,
 } from '../sentences/config-sentences.js';
 import { withForDownload } from './for-download.js';
 import { footOf, questionOf } from './form.js';
@@ -39,6 +44,23 @@ import { createConfigSaving, makeSaveId } from './saving.js';
 
 // What the area covers, which the keyboard cannot reach while it is open (as advanced settings).
 const COVERED = ['#wiz-header', '#wiz-body', '#wiz-nav'];
+
+// The line under a title as parts [{text, name}], each of `names` found in turn after the one before
+// (a name not found is left in the text): "Profile of PETG" with ['PETG'] is "Profile of " and the
+// name PETG.
+export function kindParts(line, names = []) {
+  const parts = [];
+  let rest = String(line ?? '');
+  for (const name of names) {
+    const at = typeof name === 'string' && name ? rest.indexOf(name) : -1;
+    if (at < 0) continue;
+    if (at > 0) parts.push({ text: rest.slice(0, at), name: false });
+    parts.push({ text: name, name: true });
+    rest = rest.slice(at + name.length);
+  }
+  if (rest) parts.push({ text: rest, name: false });
+  return parts;
+}
 
 export function createConfigArea({ root, registry, store, api, clock, storage, panel, extend = { printers: withForDownload }, newSaveId = makeSaveId }) {
   const $ = (selector) => (root ? root.querySelector(selector) : null);
@@ -64,7 +86,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   let handle = null;            // what the screen's draw returned
   let title = null;
   let kindLine = null;
-  let back = null;              // {label, open}
+  let kindNames = [];           // the names in kindLine set apart (host.title's {names})
+  let back = null;             // {label, open}
   let form = null;
   let confirmation = null;
   let leaving = null;           // what to do once the question about changes not saved is answered
@@ -74,6 +97,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   let lastSave = null;          // the save Save again makes again
   let busy = false;
   let generation = 0;           // which opening a read answers
+  let groups = null;            // a screen's own groups in the list's place (host.groups), or null
 
   // ---- the column the screen draws in: the question, the top messages, the line, the screen's
   // own content, the save's message and the foot
@@ -86,8 +110,11 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   const column = el('div', 'cfg-col');
   column.append(ask, top, kind, content, said, foot);
 
+  // the sections as the registry makes them for the configuration as last read (a provider's, one
+  // for each filament, follow it)
+  const listed = () => registry.sections(read);
   const sectionOf = (id) => {
-    const section = registry.section(id);
+    const section = registry.section(id, read);
     if (!section) return null;
     return extend[id] ? extend[id](section) : section;
   };
@@ -145,7 +172,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
 
   // ---- the band, the list and the menu of sections, the head
   function sectionButtons(into, prefix) {
-    for (const section of registry.sections()) {
+    if (groups) { groupButtons(into, prefix); return; }
+    for (const section of listed()) {
       if (section.apart) into.append(el('div', `${prefix}-sep`));
       if (section.heading) into.append(el('div', `${prefix}-lab`, section.heading));
       const on = at && at.section === section.id;
@@ -159,6 +187,27 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       into.append(b);
     }
   }
+
+  // a screen's own groups in the list's place (host.groups): a heading, or an item with its count
+  function groupButtons(into, prefix) {
+    for (const item of groups.items) {
+      if (item.heading) { into.append(el('div', `${prefix}-lab`, item.heading)); continue; }
+      const on = item.id === groups.current;
+      const b = button(null, `${prefix}-it grp${on ? ' on' : ''}`, (event) => {
+        event.stopPropagation();
+        menuOpen = false;
+        drawMenu();
+        groups.choose(item.id);
+        scroller.scrollTop = 0;
+      });
+      b.append(el('span', 'cfg-it-name', item.label));
+      if (item.count) b.append(el('span', 'cfg-n', String(item.count)));
+      b.dataset.group = item.id;
+      if (on) b.setAttribute('aria-current', 'true');
+      into.append(b);
+    }
+  }
+  const currentGroup = () => (groups ? groups.items.find((item) => !item.heading && item.id === groups.current) ?? null : null);
 
   function backButton() {
     const b = button(`‹ ${back.label}`, 'cfg-b cfg-back', () => back.open());
@@ -175,7 +224,20 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     const hadFocus = active && (line.contains(active) || head.contains(active))
       ? (active.id === 'cfg-menu-btn' ? 'menu' : 'back') : null;
     line.replaceChildren();
-    if (back) {
+    if (back && groups) {
+      // a profile's advanced settings below 480 px: the way back, then the menu of its groups,
+      // named by the group shown
+      line.append(backButton());
+      const name = currentGroup()?.label ?? '';
+      const m = button(name, 'cfg-b cfg-menu-btn', (event) => { event.stopPropagation(); menuOpen = !menuOpen; drawMenu(); });
+      m.id = 'cfg-menu-btn';
+      m.title = name;
+      m.setAttribute('aria-haspopup', 'menu');
+      m.setAttribute('aria-controls', 'cfg-menu');
+      m.setAttribute('aria-label', AREA_GROUPS_NAMED(name));
+      m.append(el('span', 'cfg-caret'));
+      line.append(m);
+    } else if (back) {
       line.append(backButton());
       const t = el('span', 'cfg-line-title', title ?? '');
       t.title = title ?? '';
@@ -191,6 +253,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       line.append(m);
     }
     nav.replaceChildren();
+    nav.setAttribute('aria-label', groups ? (groups.label || AREA_GROUPS) : AREA_SECTIONS);
+    nav.classList.toggle('adv-groups', Boolean(groups));
     sectionButtons(nav, 'cfg-rail');
     head.replaceChildren();
     head.hidden = !back;
@@ -209,7 +273,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
 
   function drawMenu() {
     menu.replaceChildren();
-    menu.hidden = !(menuOpen && !back);
+    menu.hidden = !(menuOpen && (!back || groups));
+    menu.setAttribute('aria-label', groups ? (groups.label || AREA_GROUPS) : AREA_SECTIONS);
     const opener = $('#cfg-menu-btn');
     if (opener) opener.setAttribute('aria-expanded', String(!menu.hidden));
     if (menu.hidden) return;
@@ -229,7 +294,9 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       m.setAttribute('role', 'status');
       top.append(m);
     }
-    kind.textContent = kindLine ?? '';
+    // the names the line names (what the item belongs to) in the darker colour, as the mockup's
+    // kindLine sets them in a `b` (css/config.css `.cfg-kind b`)
+    kind.replaceChildren(...kindParts(kindLine ?? '', kindNames).map((p) => (p.name ? el('b', null, p.text) : document.createTextNode(p.text))));
     kind.hidden = !kindLine;
   }
 
@@ -278,6 +345,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       const b = button(model.button.label, 'cfg-b pri', () => pressSave());
       b.id = 'cfg-task-button';
       b.disabled = !model.button.on;
+      if (model.button.title) b.title = model.button.title;
       row.append(b);
     } else {
       const save = button(model.save.label, 'cfg-b pri', () => pressSave());
@@ -310,14 +378,24 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
 
   // ---- moving between screens
   function go(sectionId, screenId, params = {}, { keepFlash = false } = {}) {
-    const section = sectionOf(sectionId);
+    // a section no longer listed (a filament removed, by this save or another user's) opens the
+    // first section in its place
+    let section = sectionOf(sectionId);
+    if (!section) {
+      const first = listed()[0];
+      section = first ? sectionOf(first.id) : null;
+      screenId = null;
+      params = {};
+    }
     if (!section) return;
+    groups = null;
     const screen = screenId && section.screens[screenId] ? screenId : section.first;
     if (handle && typeof handle.close === 'function') handle.close();
     handle = null;
     at = { section: section.id, screen, params };
     title = null;
     kindLine = null;
+    kindNames = [];
     back = null;
     form = null;
     confirmation = null;
@@ -363,13 +441,26 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       if (opened !== generation) return false;
       if (again.ok) read = again.read;
       flash = { kind: 'ok', text: result.message };
-      if (panel && typeof panel.reloadConfiguration === 'function') panel.reloadConfiguration();
+      // the user's own save: the page takes it at once, even beside a sliced plate (opening.js)
+      if (panel && typeof panel.reloadConfiguration === 'function') panel.reloadConfiguration({ ownSave: true });
       form = null;
       if (spec.then) go(spec.then.section, spec.then.screen ?? null, spec.then.params ?? {}, { keepFlash: true });
       else redraw({ keepFlash: true });
       return true;
     }
-    if (result.kind === 'conflict') read = result.read;
+    if (result.kind === 'conflict') {
+      read = result.read;
+      // the list of sections follows the newer read at once (another user's filament added)
+      drawChrome();
+      // the change no longer fits the newer read (Add a filament past 20 filaments): no Save again;
+      // the form's own foot stays, off, and the screen says why
+      if (result.again && form && !form.valid()) {
+        outcome = { kind: 'conflict', conflict: result.conflict, what: result.what, todo: null, again: false, held: true };
+        drawSaid();
+        drawFoot();
+        return false;
+      }
+    }
     outcome = result;
     drawSaid();
     drawFoot();
@@ -392,19 +483,36 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   }
 
   // ---- the host the screens draw in (sections.js)
+  // reload(): the area reads its Onshape group's configuration again, for a screen that saved with
+  // its own request (History's Put back and Put back from a file), so the next save of any section
+  // is based on that save; it resolves to saving.read's answer and draws nothing
+  async function reload() {
+    const opened = generation;
+    const got = await saving.read(group);
+    if (got.ok && shown && opened === generation) read = got.read;
+    return got;
+  }
   const configuration = {
     current: () => read,
     save: (spec) => save(spec),
+    reload,
   };
   const host = {
     body: () => content,
-    title(text, under = null) { title = text; kindLine = under; drawChrome(); },
-    back(label, open) { back = { label, open: () => guarded(open) }; drawChrome(); },
+    // {names}: the names in the line under the title to set apart, each found after the one before
+    title(text, under = null, { names = [] } = {}) { title = text; kindLine = under; kindNames = names; drawChrome(); },
+    // {keep: true}: the way back keeps the form (a profile's advanced settings back to its screen,
+    // which reads "Changes not saved"), so it asks nothing and tells the screen with {kept: true}
+    back(label, open, { keep = false } = {}) {
+      back = { label, open: keep ? () => { menuOpen = false; drawMenu(); open({ kept: true }); } : () => guarded(open) };
+      drawChrome();
+    },
     form(spec) { form = spec; drawFoot(); },
     changed() { drawFoot(); },
     confirm(spec) { confirmation = spec; drawFoot(); },
     open(sectionId, screenId = null, params = {}) { guarded(() => go(sectionId, screenId, params)); },
     tell({ kind: k = 'ok', text }) { flash = { kind: k, text }; drawTop(); },
+    groups(spec) { groups = spec ?? null; menuOpen = false; drawChrome(); },
     context: { api, store, clock, storage, configuration },
   };
 
@@ -426,7 +534,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     for (const selector of COVERED) { const covered = $(selector); if (covered) covered.inert = true; }
     view.hidden = false;
     scroller.replaceChildren(column);
-    const first = sectionId ?? (registry.sections()[0] ? registry.sections()[0].id : null);
+    groups = null;
+    const first = sectionId ?? (listed()[0] ? listed()[0].id : null);
     at = first ? { section: first, screen: null, params } : null;
     drawChrome();
     setFlags();
@@ -456,6 +565,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     outcome = null;
     read = null;
     at = null;
+    groups = null;
     view.hidden = true;
     for (const selector of COVERED) { const covered = $(selector); if (covered) covered.inert = false; }
     setFlags();

@@ -12,9 +12,8 @@ Every shape of
 [the plan for printer delivery after the first prints](../../../docs/plans/2026-12-04-printer-after-first-prints-plan.md#the-pull-requests),
 of [the build plan for a printer that cannot be connected to](../../../docs/plans/2026-12-08-printer-unreachable-plan.md),
 of [the build plan for the last print's ending](../../../docs/plans/2026-12-08-last-print-ending-plan.md)
-and of stages 1 and 2 of [the plan before other Onshape groups](../../../docs/plans/2026-12-17-before-other-groups-plan.md#units)
-is built, so the folder holds no example today; the next design that fixes a shape before
-it is built puts its example here.
+and of the three stages of [the plan before other Onshape groups](../../../docs/plans/2026-12-17-before-other-groups-plan.md#units)
+is built, so the folder holds no example and the table below no row.
 
 `python3 contracts/scripts/check_to_be_built.py` holds this folder to the table: every file
 here has its row, and every row its file.

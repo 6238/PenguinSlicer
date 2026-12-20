@@ -6,9 +6,17 @@
 // sliced file that has expired is told to the page rather than to the browser's download, and then
 // saves the file by a plain link naming the current group, so that the page never holds it.
 // A sliced file refused as expired, here or anywhere, becomes slicing.js's expired message.
+//
+// From stage 3 (unit 3W5, the editing design's "A plate that is open when the configuration
+// changes"): the store's `sliceRunning`, true while the slicing card follows a slice of the plate
+// (not while it only waits for parts still arriving), which configuration.js's waitsForSlice reads
+// beside `sliced`; and the line "The configuration changed after these parts were sliced." with
+// Slice again (`changed()`), shown on the result and on the Send step while a newer configuration
+// waits (the store's `configurationWaiting`).
 import { EXPIRED_CODE, STILL_HERE_NOTICE, clockText, isDetails } from './slicing.js';
 import * as R from './result-sentences.js';
-import { badAnswer } from './sentences.js';
+import { CONFIG_CHANGED_AFTER_SLICE, badAnswer } from './sentences.js';
+import { SLICE_AGAIN, WAITING_PARTS } from './slicing-sentences.js';
 import { fileSize } from './units.js';
 
 export { STILL_HERE_NOTICE };
@@ -23,13 +31,34 @@ export function hoursMinutes(seconds) {
   return h ? `${h} h ${minutes % 60} min` : `${minutes} min`;
 }
 
-// createResult({api, slicing, store, panel, geometry, save}):
+// Whether the slicing model follows a slice of the plate: the card, but for its wait for parts still
+// arriving, before any slice was asked for.
+const runsSlice = (m) => m.kind === 'card' && !(m.card && m.card.stage === WAITING_PARTS);
+
+// createResult({api, slicing, store, panel, geometry, save, takeWaiting}):
 //   save(href, name)  the download seam (seams/download.js): the browser saves `href` as `name`
-export function createResult({ api, slicing, store, panel, geometry, save }) {
+//   takeWaiting()     the opening's (opening.js): takes the configuration waiting; resolves true once
+//                     taken (Slice again)
+export function createResult({ api, slicing, store, panel, geometry, save, takeWaiting = () => Promise.resolve(false) }) {
   const done = () => {
     const m = slicing.model();
     return m.kind === 'done' ? m : null;
   };
+
+  // `sliceRunning` follows the slicing model, set after the change that moved it has been told to
+  // every listener (never a store change inside another's telling, which would hand a later
+  // listener an older state after a newer one), and only when it changes.
+  let mirroring = false;
+  function mirror() {
+    if (mirroring) return;
+    mirroring = true;
+    queueMicrotask(() => {
+      mirroring = false;
+      const running = runsSlice(slicing.model());
+      if (Boolean(store.get().sliceRunning) !== running) store.set({ sliceRunning: running });
+    });
+  }
+  if (typeof slicing.subscribe === 'function') slicing.subscribe(mirror);
   const filament = () => store.get().plate.filament ?? '';
   const path = (slice, what) => `/api/slices/${encodeURIComponent(slice)}/${what}`;
 
@@ -77,6 +106,15 @@ export function createResult({ api, slicing, store, panel, geometry, save }) {
 
     // The sliced plate's id, or null.
     slice: () => (done() ? done().slice : null),
+
+    // The line on the result and the Send step while a newer configuration waits for a sliced plate:
+    // {text, action, run}, run() taking the configuration waiting (Slice again: a plate the newer
+    // configuration changes is then no longer the sliced plate, and slicing.js slices it again,
+    // from the Send step on the Preview step); null with no sliced plate or nothing waiting.
+    changed() {
+      if (!done() || !store.get().configurationWaiting) return null;
+      return { text: CONFIG_CHANGED_AFTER_SLICE, action: SLICE_AGAIN, run: () => takeWaiting() };
+    },
 
     // The ghost of the plate for the layer preview: the sliced plate configuration's instances and
     // each part's corners under the key its instances name; null when a part's corners are not at

@@ -46,12 +46,14 @@ test('the unusable form is answered to shape=new when the test asks for it, and 
   assert.deepEqual((await ask(server, 'GET', '/api/configuration?shape=new')).body, example('wizard-front/configuration-unusable.json'));
 });
 
-test('the table of settings in format 2 holds today\'s settings and the example\'s filament settings and catalog; format 1 to every other read', async () => {
+test('the table of settings in format 2 holds today\'s settings (those of the format 2 example as it gives them) and the example\'s filament settings and catalog; format 1 to every other read', async () => {
   const server = new FakeFrontServer();
   const answer = await ask(server, 'GET', '/api/settings-table?format=2');
   assert.deepEqual([answer.status, answer.version, answer.body], [200, VERSION, settingsTable2()]);
   assert.equal(answer.body.format, 2);
-  assert.deepEqual(answer.body.settings, example('settings-table.json').settings);
+  const two = new Map(example('settings-table-2.json').settings.map((s) => [s.name, s]));
+  assert.deepEqual(answer.body.settings, example('settings-table.json').settings.map((s) => two.get(s.name) ?? s));
+  assert.equal(answer.body.settings.find((s) => s.name === 'layer_height').follows_nozzle, true);
   assert.deepEqual(answer.body.catalog, example('settings-table-2.json').catalog);
   assert.equal(settingsTableProblem(answer.body), null);
   assert.deepEqual((await ask(server, 'GET', '/api/settings-table')).body, example('settings-table.json'));
@@ -67,6 +69,8 @@ test('the catalog entries are worked out from the request: each known alias\'s f
   assert.equal(entriesProblem(answer.body), null);
   assert.deepEqual(answer.body.filaments.map((f) => [f.alias, f.profiles[0].name]), [['Generic PETG', 'Generic PETG @BBL H2S'], ['Generic PLA', 'Generic PLA @BBL H2S']]);
   assert.ok(answer.body.filaments[0].profiles[0].fits.some((fit) => fit.printer === DEFAULT_TARGET.printer && fit.nozzle_flow === 'high_flow'));
+  // as the real answer, fits on a printer type not asked, its High Flow fit marked
+  assert.deepEqual(answer.body.filaments[0].profiles[1].fits[1], { printer: 'Bambu Lab P1S 0.4 nozzle', nozzle_flow: 'high_flow', no_high_flow_form: true });
   assert.deepEqual(answer.body.layers, { [DEFAULT_TARGET.printer]: example('slice-http/catalog-entries.json').layers[DEFAULT_TARGET.printer] });
   assert.deepEqual(answer.body.process_values['0.24mm Balanced Quality @BBL H2S 0.6 nozzle'],
     example('settings-table.json').process_values['0.24mm Balanced Quality @BBL H2S 0.6 nozzle'], 'today\'s whole values');

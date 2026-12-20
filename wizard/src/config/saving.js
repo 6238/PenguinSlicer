@@ -86,9 +86,10 @@ export function conflictOf({ before, after, item, itemName, onItem, nowMs, offse
 //   read(group)   resolves to {ok: true, read} (the answer of the shape=new read: configuration,
 //                 differences, default_version, name, revision, unusable) or {ok: false, report}
 //   save({group, read, apply, line, item, itemName, onItem})
-//                 one press of Save: `apply(differences)` gives the differences with the user's one
-//                 change, made on a copy of read.differences; `line` the history's line of that
-//                 change; `item`, `itemName` and `onItem` for a 409's message (conflictOf).
+//                 one press of Save: `apply(differences, read)` gives the differences with the
+//                 user's one change, made on a copy of read.differences (read: the answer it
+//                 applies to, whose merged configuration an edit by id reads); `line` the history's line of that
+//                 change, or a function of the read it applies to giving it; `item`, `itemName` and `onItem` for a 409's message (conflictOf).
 export function createConfigSaving({ api, clock, newSaveId = makeSaveId, offsetMin }) {
   async function read(group) {
     const answer = await api.get(CONFIGURATION_PATH, { group });
@@ -102,11 +103,16 @@ export function createConfigSaving({ api, clock, newSaveId = makeSaveId, offsetM
 
   async function save({ group, read: from, apply, line, item = null, itemName = null, onItem = true }) {
     const base = from.differences ? structuredClone(from.differences) : { format: 2 };
-    const differences = apply(base);
+    // (the read it applies to, second: an edit by id needs the merged configuration it changes,
+    // the newer one at Save again; src/config/differences.js)
+    const differences = apply(base, from);
     const answer = await api.put(SAVE_PATH, { json: { differences, based_on: from.revision ?? null, save: newSaveId() }, group });
     if (answer.ok) {
       const body = answer.body ?? {};
-      return { kind: 'saved', revision: body.revision ?? null, name: body.name ?? null, repeated: body.repeated === true, message: LINE_SENTENCE(line) };
+      // (a line made from the read it applied to names the item as that read had it: at Save again,
+      // as the other user left it)
+      const said = typeof line === 'function' ? line(from) : line;
+      return { kind: 'saved', revision: body.revision ?? null, name: body.name ?? null, repeated: body.repeated === true, message: LINE_SENTENCE(said) };
     }
     const report = answer.report;
     if (answer.status === 409 && report.code === 'front.configuration_changed') {

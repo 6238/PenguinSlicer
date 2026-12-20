@@ -54,7 +54,12 @@ def test_a_slice_that_ends_after_an_instance_moved_on_the_layout_step_is_never_o
     assert w.problems == []
 
 
-def test_the_configuration_read_again_on_the_send_step_takes_the_old_sliced_file_away_and_slices_again(page, front_server):
+def test_the_configuration_read_again_on_the_send_step_waits_and_slice_again_takes_the_old_sliced_file_away(page, front_server):
+    # From stage 3 (unit 3W5, the editing design's "A plate that is open when the configuration
+    # changes") a newer configuration read on the Send step waits: the sliced file stays on offer
+    # with the line "The configuration changed after these parts were sliced.", and its Slice again
+    # takes the newer configuration, which takes the old sliced file away and slices again. Only a
+    # browser shows the line drawn on the step and the button reaching the opening through main.js.
     w = open_preview(page, front_server, width=680)
     w.until("return wizard.slicing.model().kind === 'done';")
     w.page.click("#btn-next")
@@ -67,13 +72,22 @@ def test_the_configuration_read_again_on_the_send_step_takes_the_old_sliced_file
         for profile in filament["profiles"]:
             profile["overrides"] = {**(profile.get("overrides") or {}), "wall_loops": "5"}
     front_server.configuration_new = edited
+    w.run("await wizard.panel.reloadConfiguration();")
+    w.until("return document.querySelector('#send-printer .config-changed') !== null;")
+    line = w.page.locator("#send-printer .config-changed")
+    assert line.inner_text() == "The configuration changed after these parts were sliced. Slice again"
+    assert w.run("return wizard.store.get().step;") == "send"
+    assert w.page.locator("#send-summary .card").is_visible()
+    assert not w.page.locator("#btn-do").is_disabled()
+    assert len(submissions(front_server)) == 1
     # the next slice's stream waits, so that the step it lands on can be seen
     front_server.script("GET", EVENTS, stream(version_event(front_server.version), progress_event(running()), hold=True))
     # The card shows as the submission starts, before it reaches the front server: the
     # submission's answer is the event that says the front server has it.
     with w.page.expect_response(submitted):
-        w.run("wizard.panel.reloadConfiguration();")
+        line.locator("button.config-slice-again").click()
     w.until("return wizard.store.get().step === 'preview' && wizard.slicing.model().kind === 'card';")
+    assert w.run("return wizard.store.get().configurationWaiting;") is None
     sent = submissions(front_server)
     assert len(sent) == 2
     assert sent[1]["overrides"]["wall_loops"] == "5"

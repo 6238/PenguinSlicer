@@ -187,7 +187,9 @@ export function createSlicing({
     if (worked && sliceFor && (worked.printer !== sliceFor.printer || worked.nozzle_flow !== sliceFor.nozzle_flow)) {
       return { configuration: null, problem: `the configuration is worked out for ${worked.printer} ${worked.nozzle_flow}, not ${sliceFor.printer} ${sliceFor.nozzle_flow}` };
     }
-    return plateConfiguration({ plate, configuration: store.get().configuration, plateId: plate.plate_id, submissionId, now: clock.now() });
+    // (the table of settings tells the plate's filament changes apart, and refuses a profile holding
+    // a setting PenguinSlicer no longer has: unit 3W2)
+    return plateConfiguration({ plate, configuration: store.get().configuration, plateId: plate.plate_id, submissionId, now: clock.now(), table: store.get().settingsTable });
   }
 
   function setSliced(value) {
@@ -206,15 +208,15 @@ export function createSlicing({
   function stands() {
     if (!current || !current.body) return false;
     const revision = storage.revision();
-    const { configuration } = store.get();
-    if (standing && standing.revision === revision && standing.configuration === configuration && standing.current === current) return standing.answer;
+    const { configuration, settingsTable: table } = store.get();
+    if (standing && standing.revision === revision && standing.configuration === configuration && standing.table === table && standing.current === current) return standing.answer;
     const plate = storage.plate();
     let answer = false;
     if (plate.plate_id === current.body.plate_id && laidOut(plate)) {
-      const built = plateConfiguration({ plate, configuration, plateId: plate.plate_id, submissionId: 'probe', now: clock.now() });
+      const built = plateConfiguration({ plate, configuration, plateId: plate.plate_id, submissionId: 'probe', now: clock.now(), table });
       answer = Boolean(built.configuration) && fingerprint(built.configuration) === current.fingerprint;
     }
-    standing = { revision, configuration, current, answer };
+    standing = { revision, configuration, table, current, answer };
     return answer;
   }
 
@@ -536,7 +538,7 @@ export function createSlicing({
     const built = make(submissionId);
     if (!built.configuration) {
       current = null;
-      fail(T.plateNotReady(built.problem));
+      fail(built.report ?? T.plateNotReady(built.problem));
       return;
     }
     const body = built.configuration;
@@ -744,7 +746,7 @@ export function createSlicing({
       stopFollowing();
       endWaits();
       current = null;
-      fail(T.plateNotReady(built.problem));
+      fail(built.report ?? T.plateNotReady(built.problem));
       return;
     }
     const fp = fingerprint(built.configuration);
@@ -769,7 +771,15 @@ export function createSlicing({
   }
 
   store.subscribe((state, before) => {
-    if (state.step === 'preview' && before.step !== 'preview') enter();
+    if (state.step === 'preview' && before.step !== 'preview') { enter(); return; }
+    // a refusal of the page's own (a profile holding a setting PenguinSlicer no longer has) is about
+    // the plate's profile as it was: when the configuration, the table or the plate's profile changes
+    // under it (another user dropped the setting, the plate moved to another profile), the step is
+    // drawn again as on entering it, so the refusal never stands under "The parts now use …"
+    if (state.step === 'preview' && view.kind === 'failed' && view.report && view.report.code === 'wizard.plate_not_ready'
+      && (state.configuration !== before.configuration || state.settingsTable !== before.settingsTable
+        || state.plate?.profile !== before.plate?.profile || state.plate?.profileId !== before.plate?.profileId
+        || state.plate?.filament !== before.plate?.filament || state.plate?.filamentId !== before.plate?.filamentId)) enter();
   });
   // The page comes back to its stored plate once it has opened, whatever step it opens on.
   cameBack();

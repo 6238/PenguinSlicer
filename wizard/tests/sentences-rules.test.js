@@ -13,7 +13,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', 'src');
-const UNIT_FILES = ['config-sentences.js', 'printers-sentences.js', 'settings-sentences.js', 'send-sentences.js'];
+// every file of src/sentences/ (stage 2's four, and from stage 3 the shared words and one file for
+// each unit), each of which the text table re-exports
+const UNIT_FILES = readdirSync(join(SRC, 'sentences')).filter((f) => f.endsWith('-sentences.js')).sort();
 const NAME = 'Shop H2S';
 
 export const RULES = [
@@ -59,7 +61,11 @@ async function keyLists() {
   return lists;
 }
 
-test('the four sentence files of the build are part of the text table', async () => {
+test('every sentence file of the build is part of the text table, none exporting a name another exports', async () => {
+  assert.deepEqual(UNIT_FILES, [
+    'advanced-sentences.js', 'config-sentences.js', 'filaments-sentences.js', 'history-sentences.js', 'open-plate-sentences.js',
+    'printers-sentences.js', 'profile-words-sentences.js', 'profiles-sentences.js', 'send-sentences.js', 'settings-sentences.js',
+  ]);
   const table = await import(pathToFileURL(join(SRC, 'sentences.js')).href);
   for (const file of UNIT_FILES) {
     const module = await import(pathToFileURL(join(SRC, 'sentences', file)).href);
@@ -79,7 +85,7 @@ test('every sentence of src/sentences/ follows the wording rules', async () => {
 test('every sentence the units list follows the wording rules', async () => {
   const faults = [];
   const lists = await keyLists();
-  assert.deepEqual(lists.map(([file]) => file), ['2A.js', '2W1.js', '2W2.js', '2W3.js', '2W4.js', '2X.js']);
+  assert.deepEqual(lists.map(([file]) => file), ['2A.js', '2W1.js', '2W2.js', '2W3.js', '2W4.js', '2X.js', '3W1.js', '3W2.js', '3W3.js', '3W4.js', '3W5.js']);
   for (const [file, keys] of lists) {
     for (const { module, key, args, plate } of keys) {
       const source = await import(pathToFileURL(join(SRC, module)).href);

@@ -33,6 +33,9 @@
 //   layoutChecking whether the plate's instances wait for their first check (the stored plate's,
 //                 from the opening until its check answers), which holds Next (layout.js)
 //   sliced        whether the plate has a sliced file
+//   sliceRunning  whether a slice of the plate runs: the slicing card follows one, but not while it
+//                 only waits for parts still arriving (result.js keeps it; configuration.js's
+//                 waitsForSlice reads it beside `sliced`)
 //   expired       whether the plate's sliced file has expired, the expired message shown in place of
 //                 the result and of Send (slicing.js)
 //   printerStatus the current group's printer as GET /api/printer last gave it (printer.js), from
@@ -59,6 +62,10 @@
 //                 the printer-status icon moves into its band while it is)
 //   configDirty   whether a form of the configuration area has changes not saved (config/area.js
 //                 sets it; reloading.js waits while it is true)
+//   configurationWaiting  a newer configuration read and not taken, {revision, default_version}, or
+//                 null (stage 3, the editing design's "A plate that is open"): opening.js holds it
+//                 back while configuration.js's waitsForSlice says so (unit 3W5 fills that rule),
+//                 and takes it with takeWaiting()
 export const EMPTY_PRINTERS = Object.freeze({ printers: [], connectors: [], additions: [], removed: [], answeredAt: null, slice: null, before: false });
 
 export function createStore() {
@@ -79,9 +86,11 @@ export function createStore() {
     layoutProblem: null,
     layoutChecking: false,
     sliced: false,
+    sliceRunning: false,
     expired: false,
     printerStatus: null,
     printers: null,
+    configurationWaiting: null,
   };
   const listeners = new Set();
   return {

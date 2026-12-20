@@ -311,9 +311,10 @@ def _from_file(value):
     by = value["by"]
     if not isinstance(by, dict) or set(by) != {"name"}:
         raise _bad("from_file.by is not an object with a name")
+    # the file's own form: a time in UTC, or the date alone of PenguinSlicer's own entry's file
     if not isinstance(value["at"], str) or not re.fullmatch(
-            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z", value["at"]):
-        raise _bad("from_file.at is not a time in UTC")
+            r"\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z)?", value["at"]):
+        raise _bad("from_file.at is not a time in UTC or a date")
     return {"file_name": plain_name(value["file_name"], "from_file.file_name"),
             "group": _group_id(value["group"], "from_file.group"),
             "group_name": plain_name(value["group_name"], "from_file.group_name"),

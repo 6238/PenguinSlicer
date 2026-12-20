@@ -48,7 +48,20 @@ _SHA256 = re.compile(r"[0-9a-f]{64}")
 WHAT = ("part_not_drawable", "storage_refused", "storage_cleared", "drawing_context_lost",
         "layout_failed", "page_failed", "loop_guard_tripped", "printer_case_shown",
         "last_ending_badge_shown", "last_ending_seen", "source_chosen", "printer_chosen",
-        "catalog_lost_shown", "printer_type_none")
+        "catalog_lost_shown", "printer_type_none", "config_file_chosen",
+        "config_history_downloaded")
+#: The page's line of stage 3 before other Onshape groups (contracts/wizard-front-server.md,
+#: "The page's line when a file is chosen for Put back from a file"): how a press of Put back from a
+#: file ended, the file's size and whether the page could read it, never its name or contents, so
+#: that the first use inside Onshape's panel shows whether the chooser opened there.
+CONFIG_FILE_CHOSEN = "config_file_chosen"
+CHOOSER_ENDS = ("file", "cancelled", "no_answer")
+FILE_READS = ("configuration", "not_json", "not_configuration", "too_large", "unreadable")
+#: The page's line when a History entry's file is downloaded (contracts/wizard-front-server.md,
+#: "The page's line when a History entry's file is downloaded"): the entry's id and nothing of
+#: the file, so that the first use inside Onshape's panel shows a Download was pressed.
+CONFIG_HISTORY_DOWNLOADED = "config_history_downloaded"
+HISTORY_ENTRY = re.compile(r"[a-z0-9]{20}")
 #: The page's lines of several printers and the wider catalog (contracts/wizard-front-server.md,
 #: "To be built: several printers and other Bambu Lab models", the page's lines): a user picking
 #: another printer or printer type, the catalog's lost names shown, and a printer for which no
@@ -100,6 +113,8 @@ WHAT_KINDS = {
     # the Sentry design's row of the front server's lines that go nowhere
     "printer_chosen": KIND_NOTE, "catalog_lost_shown": KIND_NOTE,
     "printer_type_none": KIND_NOTE,
+    # stage 3's routine page lines
+    "config_file_chosen": KIND_NOTE, "config_history_downloaded": KIND_NOTE,
 }
 STEP = ("parts", "settings", "advanced", "layout", "preview", "send", "none")
 VIEW = ("layout", "preview")
@@ -244,6 +259,24 @@ def _text_or_null(length):
     return lambda value: None if value is None else check(value)
 
 
+def _bytes_or_null(value):
+    """A file's size: a JSON whole number from 0, or null."""
+    if value is None:
+        return None
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 \
+        else _Bad
+
+
+def _history_entry(value):
+    """A history entry's id: 20 characters of a-z and 0-9."""
+    return value if isinstance(value, str) and HISTORY_ENTRY.fullmatch(value) else _Bad
+
+
+def _one_of_or_null(allowed):
+    check = _one_of(allowed)
+    return lambda value: None if value is None else check(value)
+
+
 class _Bad:
     """A value of the wrong kind, or off its list."""
 
@@ -278,6 +311,10 @@ FIELDS = {
         ("diameter_mm", _diameter, ("with", PRINTER_TYPE_NONE)),
         ("flow", _flow_or_null, ("with", PRINTER_TYPE_NONE)),
         ("reason", _one_of(TYPE_NONE_REASONS), ("with", PRINTER_TYPE_NONE)),
+        ("chooser", _one_of(CHOOSER_ENDS), ("with", CONFIG_FILE_CHOSEN)),
+        ("file_bytes", _bytes_or_null, ("with", CONFIG_FILE_CHOSEN)),
+        ("file_read", _one_of_or_null(FILE_READS), ("with", CONFIG_FILE_CHOSEN)),
+        ("entry", _history_entry, ("with", CONFIG_HISTORY_DOWNLOADED)),
     ),
     "drawing": (
         ("page", _page, REQUIRED), ("view", _one_of(VIEW), REQUIRED),

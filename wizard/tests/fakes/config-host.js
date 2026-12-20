@@ -6,7 +6,9 @@
 //   const host = new FakeConfigHost({context});
 //   host.draw(section, screenId, params)   draws a screen of a section in this host
 //   host.calls                             [{method, args}], in order
-//   host.titleText, host.line, host.backLabel, host.formSpec, host.confirmation, host.told, host.opened
+//   host.titleText, host.line, host.backLabel, host.formSpec, host.confirmation, host.told, host.opened,
+//   host.groupsSpec                        what the screen last gave groups() (null after draw())
+//   host.chooseGroup(id)                   an item of those groups chosen
 //   host.pressBack()                       the back button
 //   await host.pressSave()                 the foot's Save: the form's save(), when dirty and valid
 //   host.pressRevert()                     the foot's Revert
@@ -28,21 +30,33 @@ export class FakeConfigHost {
     this.told = [];
     this.opened = [];
     this.screen = null;
+    this.groupsSpec = null;
   }
 
   note(method, args) { this.calls.push({ method, args }); }
 
   body() { this.note('body', []); return this.element; }
   title(text, line = null) { this.note('title', [text, line]); this.titleText = text; this.line = line; }
-  back(label, open) { this.note('back', [label]); this.backLabel = label; this.backOpen = open; }
+  // {keep: true}: the area's back keeps the form and calls open({kept: true}) without its guard
+  back(label, open, { keep = false } = {}) {
+    this.note('back', [label]);
+    this.backLabel = label;
+    this.backOpen = keep ? () => open({ kept: true }) : open;
+  }
   form(spec) { this.note('form', [spec]); this.formSpec = spec; }
   changed() { this.note('changed', []); this.changes += 1; }
   confirm(spec) { this.note('confirm', [spec]); this.confirmation = spec; }
   open(section, screen, params = {}) { this.note('open', [section, screen, params]); this.opened.push({ section, screen, params }); }
   tell(message) { this.note('tell', [message]); this.told.push(message); }
+  // a profile's advanced settings: its groups in the list's place (unit 3A); null puts the sections back
+  groups(spec) { this.note('groups', [spec]); this.groupsSpec = spec ?? null; }
+
+  // chooses an item of the groups shown, as a click on it in the list or the band's menu would
+  chooseGroup(id) { if (this.groupsSpec) this.groupsSpec.choose(id); }
 
   draw(section, screenId = section.first, params = {}) {
     if (this.screen && typeof this.screen.close === 'function') this.screen.close();
+    this.groupsSpec = null;
     this.screen = section.screens[screenId](this, params) ?? null;
     return this.screen;
   }

@@ -130,7 +130,8 @@ function overridesForFlow(changes, flow) {
 // sorted by name, each with its id, name, catalog filament (and `no_longer_offered` when marked),
 // each profile with its id, name, purpose and Layers and the names it slices with: `printer`,
 // `nozzle_flow`, `filament` and `process` (null where the catalog gives none), `overrides`, and
-// `filament_overrides` written for the flow.
+// `filament_overrides` written for the flow, and `filament_overrides_flows`, those changes for both
+// flows as merged.
 export function resolveConfiguration(answer, entries, target) {
   const configuration = answer.configuration;
   const row = isObject(entries.layers) ? entries.layers[target.printer] : null;
@@ -157,9 +158,39 @@ export function resolveConfiguration(answer, entries, target) {
         process: isObject(row) && isText(row[p.layers]) ? row[p.layers] : null,
         overrides: isObject(p.overrides) ? { ...p.overrides } : {},
         filament_overrides: overridesForFlow(p.filament_overrides, target.nozzle_flow),
+        // the same changes for both flows, as merged, for the Settings step's line about a change
+        // that holds for one flow only (advanced-rules.js's settingsFlowLines)
+        filament_overrides_flows: isObject(p.filament_overrides) ? structuredClone(p.filament_overrides) : {},
       })),
     })),
   };
+}
+
+// ---- an open plate when the configuration changes (the editing design's "A plate that is open",
+// unit 3W5). opening.js asks both rules; it holds a newer read back as `configurationWaiting` while
+// waitsForSlice says so, takes it at once after the user's own save, and takes it when takesWaiting
+// says so or when its takeWaiting() is called (Slice again, result.js).
+
+// The steps where the user changes the plate: moving to one takes the configuration waiting, so the
+// next slice uses it.
+const CHANGING_STEPS = new Set(['parts', 'settings', 'layout']);
+
+// Whether a newer configuration read now waits rather than being taken: while a slice of the plate
+// runs (`sliceRunning`, which result.js keeps from the slicing card) or the plate has a sliced file
+// (`sliced`), so the parts keep the configuration they are sliced with and the slice can still be
+// sent. An expired sliced file is no slice: with no slice, a newer configuration is taken at once.
+export function waitsForSlice(state) {
+  if (!state || state.expired === true) return false;
+  return state.sliced === true || state.sliceRunning === true;
+}
+
+// Whether a change of the store (`state` after, `before` before it) takes the waiting
+// configuration: a move to the Parts, Settings or Layout step, or the slice it waited for gone (a
+// slice that failed, a sliced file that expired, a plate changed so its sliced file no longer
+// stands), after which nothing holds the configuration back.
+export function takesWaiting(state, before) {
+  if (state.step !== before.step && CHANGING_STEPS.has(state.step)) return true;
+  return waitsForSlice(before) && !waitsForSlice(state);
 }
 
 // The table of settings as the page uses it: the table as answered, its `process_values` (format 1's,

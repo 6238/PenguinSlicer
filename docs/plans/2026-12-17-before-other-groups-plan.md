@@ -32,37 +32,88 @@ is back is in [For the owner when he is back](#for-the-owner-when-he-is-back).
 
 ## For the owner when he is back
 
-Kept current by the orchestrator at each stage's end. Stages 1 and 2 are built; nothing has
-shipped yet.
+Kept current by the orchestrator at each stage's end; this is the state at the end of the
+build, Sun 2026-12-20.
 
-- **What you must do after stage 2 ships: restart your printer connector.** At the computer
-  running it, stop it (Ctrl-C in its window) and start it again, as the section
+- **What shipped.** Stage 1, the configuration's new form and Orca's wider catalog under the
+  screens, shipped Thu 2026-12-17 (the first deploy that morning could not slice and was put
+  back within minutes; the fix, and a slice the slice service now makes at its start before it
+  counts itself healthy, shipped the same morning). Stage 2, several printers, other Bambu Lab
+  models and the configuration area with its Printers section, shipped Sat 2026-12-19 23:41 PT.
+  Stage 3, the screens for filaments, profiles and the History, is built and reviewed (Sun
+  2026-12-20), with the review's findings fixed: a profile added to G-Flex PETG now slices, and
+  "Standard nozzle values on a High Flow nozzle." shows only where it is true. It is not shipped
+  yet.
+- **What you must do: restart your printer connector, once.** If you have not restarted it since
+  the stage 2 deploy (Sat 2026-12-19 23:41 PT), stop it at its computer (Ctrl-C in its window)
+  and start it again, as the section
   [After the update: getting your printer back](../guides/printer-connector.md#after-the-update-getting-your-printer-back)
-  of the guide for the printer connector says. No pairing again: 2J1's test of the printer
-  connector as released showed it keeps its token and its printer, so at its first sync after
-  the restart the H2S is listed in the new Printers section and a send goes through. Until the
-  restart, the page shows the H2S as Not connected, its details and the Send step say "The
-  printer connector <name> needs a restart to take PenguinSlicer's update." with the step to
-  restart it at its computer, you cannot send to it, watch or stop a print from the page, and a
-  send not yet started ends with "The print did not start, because the printer connector needs
-  a restart to take PenguinSlicer's update." and "Restart the printer connector on its
-  computer, then send again."; a print going at the printer goes on printing. The restarted
-  printer connector also writes its line about the printer's certificate with any serial
-  number in the issuer's name cut to its last four characters. If the H2S is not listed after the restart, the guide's last step
-  adds it again from the Printers section. This was shown against the simulated printer only.
-- **Unproven after stage 2, and what will show it.** Any X1, P1, A1 or P2S printer: every cell
-  of their family rows is believed, until such a printer's messages reach the log bucket (its
-  first report writes the Sentry error "model not yet seen", which mails you) and
-  [First prints on a new model](../guides/first-prints-on-a-new-model.md) is followed; the
-  template for its record is [beside what the H2S sends](../orchestration/printer/model-messages-template.md).
-  The H2S with the new printer connector: the restart above, adding a printer from the
-  Printers section, a printer's screen asking for its serial number, IP address and access
-  code, a 0.4 mm standard slice and send, a nozzle swap waited for, the start sent as the
-  printer connector's own message, and the merge of the printer's reports, each listed in
-  [the session at the H2S](../guides/session-at-the-h2s.md#several-printers-and-the-new-nozzles).
-  Every reading of a printer's messages stays believed until a calibration run shows it.
-- **Choices the units settled that change something a spec said**, each in the build record
-  named:
+  of the guide for the printer connector says. No pairing again: it keeps its token and its
+  printer, so after the restart the H2S is listed in the Printers section and a send goes
+  through. Until then the page shows the H2S as Not connected and says "The printer connector
+  <name> needs a restart to take PenguinSlicer's update.", and you cannot send to it, watch or
+  stop a print from the page; a print already going at the printer goes on printing. If the H2S
+  is not listed after the restart, the guide's last step adds it again from the Printers section.
+  This was shown against the simulated printer only.
+- **Unproven, and what will show it.**
+  - Any X1, P1, A1 or P2S printer: every reading of them is believed until such a printer's
+    messages reach the log (its first report sends you the Sentry mail "model not yet seen") and
+    [First prints on a new model](../guides/first-prints-on-a-new-model.md) is followed.
+  - The H2S with the new printer connector, until your first send after the restart; then a
+    printer's screen asking for its serial number, IP address and access code, a 0.4 mm standard
+    slice and send, a nozzle swap waited for, and the rest
+    [the session at the H2S](../guides/session-at-the-h2s.md#several-printers-and-the-new-nozzles)
+    lists.
+  - Put back from a file and Download inside real Onshape's panel: no agent reaches real Onshape,
+    and the review of stage 3 could not try the file chooser there. Each press of Put back from a
+    file writes a line saying how the file chooser ended, so its first real use shows whether it
+    opens there; each press of Download writes a line naming the entry, so the log shows the press,
+    though only you will see whether the file reached your computer. If the chooser does not open
+    in the panel, a browser tab does it.
+  - The new screens in Firefox and Safari: every browser test runs in Chromium only, so how the
+    configuration area, its file chooser and its downloads behave in the other two browsers is
+    unseen.
+  - A real printer with stage 3: the review sliced with the real Orca but sent nothing to a
+    printer; the first print of a profile your Onshape group made (G-Flex PETG's in particular)
+    will be the first.
+  - Which of Orca's print settings each Layers takes on printers other than the H2S: worked out
+    by rule, not yet seen in prints.
+  - What a real printer's certificate gives as its issuer, to note at the session at the H2S.
+- **Choices of stage 3 that change something a spec said**, each in the build record named:
+  - A second filament made from one catalog filament is named with the next free number,
+    "Generic PETG 2", and a name another filament or profile already has is refused with
+    capitals and small letters counted alike (3W1, choices 1 and 2; 3W3, choice 6).
+  - Add a filament is off past 20 filaments and says why only in its tooltip, as the mockup
+    has it; when another user's save leaves no room, there is no Save again, only the reason
+    (3J, choices 3 and 4). A touch screen shows no tooltip.
+  - A setting PenguinSlicer no longer has is named by Orca's own name ("pressure_advance"),
+    since the list of settings no longer holds its label (3W2, choice 2; 3W3, choice 3).
+  - A profile PenguinSlicer ships is never refused before a slice and never marked for the
+    settings it sets beyond the list, which its screen shows under "Also set by"; a profile an
+    Onshape group made is refused at the Preview step for a setting PenguinSlicer no longer has,
+    and also for a value it no longer takes, with its own sentence (3W2, choices 1 to 3; 3W3,
+    choice 2).
+  - Slice again after a configuration change slices again only when the change touches what
+    the parts are sliced with; otherwise the sliced file stays and the line goes. A newer
+    configuration is also taken when the slice it waited for fails or expires (3W5, choices 2
+    and 3).
+  - Put back is offered only on a save whose saved copy is kept, and the file of one of
+    PenguinSlicer's own entries, which carries a day and no time, is taken as it is (3W4,
+    choice 3; 3J, choice 1).
+  - The Filament tab asks for the filament's values once; if that fails, the tab alone says so
+    and asks again the next time it opens (3W2, choice 4).
+  - A file the browser cannot read says "PenguinSlicer could not read <file>, so nothing was put
+    back." and points to a browser tab (3W4, choice 9).
+  - From the review's fixes ([their record](../orchestration/before-other-teams/build/3X-review-fixes.md)):
+    a setting PenguinSlicer ships with G-Flex PETG and sets outside the list of settings (its
+    filament id among them) is never "a setting PenguinSlicer no longer has" in a profile copied
+    from it; a name typed for a filament or a profile loses characters nobody sees, and a name
+    that differs only by a full-width or other compatibility form of its letters counts as taken
+    (a letter of another script that looks the same, a Cyrillic "Р", is still another name);
+    "What it changes" tells apart settings whose labels read alike ("Fan speed (min fan speed
+    threshold) 50 %"), and a price reads "per kg"; the History keeps an entry whose time cannot
+    be read, with no time.
+- **Choices of stage 2 that change something a spec said**, each in the build record named:
   - The section "After the update: getting your printer back" has no step of pairing again
     or adding the H2S as the plan foresaw: the restart is the whole of it (2J1).
   - A printer type without the nozzle chosen, picked at the Send step, is held there with
@@ -96,41 +147,37 @@ shipped yet.
   - The Layout step's line "Laid out for <name>, chosen on the Send step." stays until a
     sliced file is made for the plate, so a slice that failed still offers Go back (2J2,
     choice 4).
-- **After the stage's review.** [The review of stage 2](../orchestration/before-other-teams/reviews/stage-2-whole-build-review.md)
-  found one must-fix (the joined suite's real-Orca walk could not be collected) and thirteen
-  should-fix findings; each is fixed, as [the record of the fixes](../orchestration/before-other-teams/build/2X-review-fixes.md)
-  says, and the joined suite's real-Orca walk passes. What the review judged may wait is in
-  the backlog: a save while the slice service cannot be reached, a change of plate size at the
-  Send step, the line `printer_model_disagrees`, a sliced file kept for each printer type, and
-  the link "How to check" on the print card. The log bucket keeps the printer's own messages
-  whole, with a whole serial number or IP address inside them, for calibration runs: your
-  decision of Sat 2026-12-19 ([your feedback, section 13](../orchestration/before-other-teams/owner-feedback.md#13-whole-serial-numbers-and-ip-addresses-in-the-log-bucket-owner-sat-2026-12-19-about-2255-pt));
-  every line of PenguinSlicer's own carries at most a serial number's last four characters.
-  Still not known: what a real printer's certificate gives as its issuer, read at the session
-  at the H2S. The joined test that sends to a second printer while the first prints failed
-  once and was not reproduced; the review found the joined browser tests fail the same way
-  when no virtual display runs.
-- **Decisions made while planning that change yours.** (1) The X1, P1 and A1 fault tables are
-  not taken from Bambu Lab's server in this build: their address is in a file of Orca's source
-  not on this machine and the terms are unread ([backlog entry](penguin-slicer-plan.md#fault-sentences-for-the-x1-p1-and-a1),
-  decision 7). (2) Uploading a configuration file (Put back from a file) is not tried in real
-  Onshape's panel during the build, though you asked for that, since no agent reaches real
-  Onshape; a line
-  records its first real use (decision 8).
-- **What stage 1 changes that you can see.** A new plate still starts on PETG · Structural.
-  Filaments are listed by name. G-Flex PETG now slices as Generic PETG with G-Flex's 29
-  changes: same G-code, but the sliced file's summary and the sends report read "Generic
-  PETG" where they read "Polymaker G-Flex PETG"; its filament id is unchanged, so sends are
-  unaffected. Every built-in default profile is refused by Orca on the H2S's 0.8 mm nozzle
-  (supports on), which a page can choose from stage 2 on, once that nozzle is in the H2S's list
-  of nozzles; there a user sees the slice refused at the Preview step ("The slicer cannot use
-  these print settings together on this printer.").
-  [The backlog entry](penguin-slicer-plan.md#profiles-for-the-real-printer).
-- **Shipped:** stage 1 (under the screens): not yet. Stage 2 (several printers, other models):
-  built, not yet. Stage 3 (filaments, profiles, History): not yet.
-- **Unproven beyond stage 2, and the record that will show it:** the file chooser in Onshape's
-  panel (the line `config_file_chosen`); the slice service's memory at Railway (its load lines
-  after the stage 1 deploy). Details: [What cannot be proven here](#what-cannot-be-proven-here).
+- **Open doubts of stage 3.** The joined tests carry the History's save, list, Download and Put
+  back from a file through the real servers, not Put back of an earlier save, the filament's
+  values or the check of a profile, which the front server's own tests hold; the review drove all
+  three, and the file of one of PenguinSlicer's own entries, through the real page and servers
+  once, and they agreed. Two rare cases, harmless: a Save again on Add a filament after
+  another user added one of the same name tells the names of before; a configuration read in
+  the instant a slice starts slices that plate again. The rest are small leftovers in
+  [the backlog](penguin-slicer-plan.md#small-leftovers-of-stage-3s-page).
+- **Points still open with you**, none blocking:
+  - The choice of a profile's layers is named **Layers** (Thin, Medium, Thick), the
+    orchestrator's rename of "Quality"; yours to overrule.
+  - Orca refuses every built-in profile on the H2S's 0.8 mm nozzle (their supports), which a user
+    can now choose: the slice is refused at the Preview step
+    ([the backlog entry](penguin-slicer-plan.md#profiles-for-the-real-printer)).
+  - G-Flex PETG now slices as Generic PETG with G-Flex's 29 changes: same G-code, but the
+    sliced file's summary and the sends report read "Generic PETG"; its filament id is
+    unchanged, so sends are unaffected.
+  - The fault tables of the X1, P1 and A1 are not taken from Bambu Lab's server: their address
+    is in a file of Orca's source not on this machine and the terms are unread
+    ([the backlog entry](penguin-slicer-plan.md#fault-sentences-for-the-x1-p1-and-a1)).
+  - Recommended and not built: the deploy command puts the slice service back by itself when
+    the walk after a deploy fails, as it does not today.
+  - PENGUINSLICER-4 in Sentry is open and not investigated.
+  - The statbotics mirror's mail rule also fires for PenguinSlicer's issues.
+  - The log keeps the printer's own messages whole, a whole serial number or IP address inside
+    them, for calibration runs, as you decided on Sat 2026-12-19
+    ([your feedback, section 13](../orchestration/before-other-teams/owner-feedback.md#13-whole-serial-numbers-and-ip-addresses-in-the-log-bucket-owner-sat-2026-12-19-about-2255-pt));
+    PenguinSlicer's own lines carry at most a serial number's last four characters.
+  - What else waits is in [the backlog](penguin-slicer-plan.md#known-future-work), among it a
+    save while the slice service cannot be reached, a change of plate size at the Send step, a
+    sliced file kept for each printer type, and the link "How to check" on the print card.
 
 ## Terms of this plan
 
@@ -1384,7 +1431,7 @@ These stay marked unproven (believed) after the build, each with the record that
 |---|---|---|
 | A real X1, P1, P2S or A1: every cell of their family rows, the start's `url`, the card's state, the signing bits, the least gap between whole reports | No such printer is reachable | The first printer of such a model: its messages whole in the log bucket, the connector's notes, the Sentry error "model not yet seen" that mails the owner; a calibration run then corrects rows and marks the model seen |
 | The H2S with the new nozzle flows: a 0.4 mm standard slice sent and printed, the nozzle swap seen by the poll, the start as the connector's own message, the merge of reports | No real printer is reached by an agent | The session at the H2S's new cases; the `send` line and the sends report; the printer's messages |
-| Real Onshape's panel: the file chooser of Put back from a file, Download of a configuration | No agent reaches real Onshape (the yearly allowance), and the owner is away | `config_file_chosen` and the history's Download line in the panel's story (`make -C front log ARGS="--report panel"`) |
+| Real Onshape's panel: the file chooser of Put back from a file, Download of a configuration | No agent reaches real Onshape (the yearly allowance), and the owner is away | `config_file_chosen` and `config_history_downloaded` (each Download's press, added by the review's fixes) in the panel's story (`make -C front log ARGS="--report panel"`); whether a downloaded file reached the computer only the user sees |
 | The slice service's memory and start time at Railway with the whole catalog | Railway is reached only at the deploy | The deploy check's health and the slice service's load lines after the stage 1 deploy |
 | Orca's behaviour past a printer's limit, and on every printer type and nozzle but those the real-Orca suite slices | The one-off slice shows Orca accepts each pair, not that prints are good | Test prints; the Preview step's failures with Orca's sentence in the log |
 | Bambu Lab's fault sentences for the X1, P1 and A1 | Not built (decision 7) | Nothing until [the backlog entry](penguin-slicer-plan.md#fault-sentences-for-the-x1-p1-and-a1) is built; meanwhile such a fault shows the printer's code with the existing sentence |
@@ -1443,6 +1490,16 @@ Each stage ends the same way, by the orchestrator:
   the saves made since; a fault after stage 2 is fixed by a new commit, never by redeploying an
   older one. Within the overlap, a deploy that fails is taken up by the previous front server's
   relay, the overlap's own mechanism.
+- **Stage 3's deploy overlap, known and harmless** (seen in stage 3's review, N5): while a front
+  server of stage 2 still answers beside the new one, the stage 3 page's Put back from a file of
+  PenguinSlicer's own entry (its `at` a day alone) is refused `400` and shown in the service's
+  words, and the page lines `config_file_chosen` and `config_history_downloaded` are refused
+  `400`, which the page drops for that load as designed. All end with the overlap; nothing is
+  changed for it.
+- **A rollback from stage 3 to stage 2's page drops a plate's filament change silently** (stage
+  3's review, N6): the stage 2 page reads a stored set of parts whose settings hold a filament
+  change (`changes: {nozzle_temperature: "244"}`) as having none and slices with the profile's
+  value, saying nothing. A reason more to fix stage 3 forward, never to redeploy stage 2.
 
 ## Decisions made while planning
 

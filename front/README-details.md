@@ -126,7 +126,7 @@ with those names and `kept-routes` ([The log](#the-log), "Reading"); and the cod
 `front.configuration_invalid` a failure of the service ([Error reports](#error-reports)).
 Of [stage 2 before other Onshape groups](#before-other-onshape-groups-stage-2), built
 Thu 2026-12-17 against the stand-in relay and printer delivery's real relay, joined in
-`together/` against two simulated printers, and not yet shipped: the whole of
+`together/` against two simulated printers, and shipped Sat 2026-12-19: the whole of
 [Several printers: the front server's half](#several-printers-the-front-servers-half)
 (`GET /api/printers`, the six writes and the fetch of a printer's three values with their
 refusals, the send's `printer`, `GET /api/printer` kept and counted as a kept route, the
@@ -138,6 +138,11 @@ of `serial` and of a `values` object, and the four new result words
 plate needs gaining the printer type sliced for (the same "As built"); the command
 `previous-key-connectors` printing a printer connector record's name; and the two guide pages
 of other Bambu Lab models ([Guide pages](#guide-pages)).
+Of [stage 3 before other Onshape groups](#before-other-onshape-groups-stage-3), built
+Sun 2026-12-20 and not yet shipped: the page lines `config_file_chosen` and
+`config_history_downloaded`
+([The page's reports about itself](#the-pages-reports-about-itself)) and a date alone taken in
+`from_file.at` ([Saving](#saving)); the History's round trip joined in `together/`.
 What this file says of those is true of the code in `front/` and `together/`;
 every other sentence is design: it restates each requirement of the guide in the builder's
 terms, with the code-level names (requests, settings, constants, error codes, records) and
@@ -2850,7 +2855,10 @@ file carries (`file_name`, `group_name`, `by.name`) is held to the rule every na
 before it is stored (`plain_name`: 1 to 120 characters after trimming, none a control, format
 or direction character); `from_file.group` to an Onshape group id's form (1 to 200
 characters, no control, space or path separator, `MAX_GROUP_ID_CHARS`); `from_file.entry` to
-the entry id's form; `at` to a time in UTC. Past `SAVES_PER_MINUTE` (20) saves in any minute
+the entry id's form; `at` to a time in UTC, or the date alone (`YYYY-MM-DD`) that the file of
+PenguinSlicer's own entry carries, which the page sends as the file holds it (`_from_file`; stage
+3, unit 3J: refusing it broke the contract on the front server's own side, and the save keeps only
+the file's `group` and `entry`, so nothing kept changes). Past `SAVES_PER_MINUTE` (20) saves in any minute
 by one user, `429` `front.too_many_requests` with `Retry-After`; the counter is made on first
 use in the application's context (`configuration_saves`), and the file's preview, the Settings
 step's check and printer entries of the history are not counted.
@@ -2970,6 +2978,13 @@ bucket `penguinslicer-state` (within [the limits at Cloudflare](../CLAUDE.md#lim
 so the next read converts again from the kept format 1 document; before the Onshape group's
 first save this loses nothing, and from stage 2 on it loses the saves made since the
 conversion ([the plan's "Rollback and recovery"](../docs/plans/2026-12-17-before-other-groups-plan.md#rollback-and-recovery)).
+**Known at stage 3's deploy, changed for nothing** (stage 3's review, N5 and N6): during the
+overlap a front server of stage 2 refuses `400` the `from_file` of PenguinSlicer's own entry,
+whose `at` is a day alone (`from_file.at` took only a time before stage 3), and the page lines
+`config_file_chosen` and `config_history_downloaded`; the page shows the first in the service's
+words and drops the lines for that load, and each ends with the overlap. After a rollback to
+stage 2, its page reads a stored set of parts whose settings hold a filament change as holding
+none and slices with the profile's value, saying nothing; stage 3 is fixed forward.
 
 ### Tests
 
@@ -3787,7 +3802,7 @@ with no row, saying "give the event a row in `sentry.ROUTES`". The rows:
 | connector telemetry with a verified token, event `error` | Error `Printer connector failed: <class> in <function> (printer connector)`, fingerprint `[connector, error, <class>, <file>:<function>]`, within the connector's limit; `trace` and `kind` dropped, `frames` and `exception_class` rebuilt from what the connector's own code defines (below) |
 | connector telemetry with a verified token, `level` `warning` | Early warning `connector-warning`, by connector, printer and event |
 | any other connector telemetry, and any without a verified token | Nothing |
-| wizard `failure_report` | By `reports.WHAT_KINDS`: a `what` of the service's kind (`layout_failed`, `page_failed`) an error `Page failed: <what> on the <step> step (page)`, fingerprint `[page, <what>, <step>]`; one a user can act on (`part_not_drawable`, `storage_refused`, `storage_cleared`, `drawing_context_lost`) a line `user_failure`; `loop_guard_tripped` an error `Loop guard tripped: <step> (page)`; the notes (`printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, and from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`) nothing |
+| wizard `failure_report` | By `reports.WHAT_KINDS`: a `what` of the service's kind (`layout_failed`, `page_failed`) an error `Page failed: <what> on the <step> step (page)`, fingerprint `[page, <what>, <step>]`; one a user can act on (`part_not_drawable`, `storage_refused`, `storage_cleared`, `drawing_context_lost`) a line `user_failure`; `loop_guard_tripped` an error `Loop guard tripped: <step> (page)`; the notes (`printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`, and from stage 3 `config_file_chosen` and `config_history_downloaded`) nothing |
 | wizard `drawing_report`; the panel's lines (`onshape` `panel_*`) | Nothing |
 
 **What each carries** (`Sender._common`; the contract's names). `component` is the line's,
@@ -5339,7 +5354,7 @@ units 2A, 2F and 2J1) from [the design of several printers](../docs/specs/2026-1
 and [the design of other Bambu Lab models](../docs/specs/2026-12-15-other-bambu-models-design-details.md),
 against the stand-in relay and through printer delivery's real relay
 (`tests/test_real_relay.py`), and joined in `together/` against two simulated printers; never
-met a real printer other than the H2S, and not yet shipped. Guide:
+met a real printer other than the H2S, and shipped Sat 2026-12-19. Guide:
 [Several printers](README.md#several-printers). Contracts:
 [the wizard and the front server](../contracts/wizard-front-server.md) and
 [the relay and its caller](../contracts/relay-caller.md). The relay keeps every printer
@@ -5457,6 +5472,24 @@ refused `400` `front.bad_request`):
   `printer_type_and_nozzle_not_offered`);
 - `printer_case_shown` gains its optional `printer` and the tenth case
   ([A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to-the-front-servers-half)).
+
+**The page's line of stage 3** (`reports.CONFIG_FILE_CHOSEN`, the same rules):
+`config_file_chosen`, written once a press of Put back from a file ends, with exactly `chooser`
+(`file`, `cancelled` or `no_answer`), `file_bytes` (a whole number from 0, or `null`) and
+`file_read` (`configuration`, `not_json`, `not_configuration`, `too_large`, `unreadable`, or
+`null`); never the file's name or contents. A note in Sentry's routing, which sends nothing. It is
+the record of whether the browser's file chooser opens inside real Onshape's panel (the plan's
+decision 8). A front server of before stage 3 refuses it `400` during a deploy's overlap, and the
+page drops that line alone. Test: `tests/test_reports_config_file.py`, against the contract's
+example, and the kinds table in `tests/test_reports.py`.
+
+**The History's Download** (`reports.CONFIG_HISTORY_DOWNLOADED`, the same rules):
+`config_history_downloaded`, written once a press of an entry's Download, with exactly `entry`
+(20 characters of `a`–`z` and `0`–`9`, `reports.HISTORY_ENTRY`); never anything of the file. A
+note, which sends nothing to Sentry. `GET /api/configuration/history/<entry>/file` itself writes
+no line, so this is the record of a Download's first use inside real Onshape's panel. A front
+server that does not know it refuses it `400` during a deploy's overlap, and the page drops that
+line alone. Test: `tests/test_reports_history_downloaded.py`, against the contract's example.
 
 Each is a note (`reports.WHAT_KINDS`), routed nowhere in Sentry, and counted toward the page's
 reports a minute. No page line carries a serial number, an IP address or an access code.
@@ -7302,7 +7335,7 @@ from the designs [several printers](../docs/specs/2026-12-15-several-printers-de
 and [other Bambu Lab models](../docs/specs/2026-12-15-other-bambu-models-design-details.md),
 and built Thu 2026-12-17 as the front server's part of its units 2A (the seams), 2F (the
 printer routes), 2M (the guide pages) and 2J1 (the joins with the real relay), joined by 2J2.
-Not yet shipped. Every item is built against the stand-in relay and through printer delivery's
+Shipped Sat 2026-12-19. Every item is built against the stand-in relay and through printer delivery's
 real relay in the fast suite; the joined suite runs the real page, front server, relay and
 printer connector against two simulated printers. None of it has met a real printer.
 
@@ -7345,6 +7378,30 @@ address or serial number, which are in the log bucket's files only; and `previou
 names each printer connector by its name. **Believed until production shows it:** every model
 but the H2S; a printer connector as released meeting this relay across the deploy (shown only
 against a copy of its code, `delivery/tests/test_previous_connector.py`).
+
+### Before other Onshape groups, stage 3
+
+Stage 3 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)
+brings the page's screens of filaments, profiles and the history, which call only routes stage 1
+shipped. Built Sun 2026-12-20 as the front server's part of units 3A and 3J; not yet shipped.
+
+1. **Built: the page line `config_file_chosen`**, its three fields checked and its kind a note
+   ([The page's reports about itself](#the-pages-reports-about-itself), unit 3A).
+2. **Built: a date alone in `from_file.at`**, taken as the file of PenguinSlicer's own entry
+   carries it ([Saving](#saving), unit 3J), with `tests/test_configuration_file.py` (that file
+   taken, four malformed `at` refused).
+3. **Joined: the History's round trip** through the real front server,
+   `together/tests/test_browser_history.py`: a save from a filament's section, the entry in the
+   real history list, its file downloaded under the name the page shows, and the file put back
+   through the real preview and the save with `from_file`. Put back by an entry, the filament
+   values and the profile check are held by this suite against the contract's examples only.
+4. **Built: the page line `config_history_downloaded`** (the stage 3 review's fixes), its entry id
+   checked and its kind a note ([The page's reports about itself](#the-pages-reports-about-itself)).
+
+**Believed until production shows it:** the browser's file chooser and Download inside real
+Onshape's panel. The chooser is read from `config_file_chosen` and a Download's press from
+`config_history_downloaded` in the log's report `panel`; whether the file then reached the
+user's computer only the user sees.
 
 ### In no phase
 

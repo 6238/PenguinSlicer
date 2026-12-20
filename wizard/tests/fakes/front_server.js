@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { KeptConfiguration } from './configuration-kept.js';
 import { FakePrinter, PRINTER_CODES } from './printer.js';
 import { boxFile } from './stl.js';
 
@@ -220,8 +221,9 @@ export function partRecordOf(path, body) {
 //     and the format 2 example's filament settings and catalog;
 //   - the catalog entries: worked out from the request over today's catalog (settings-table.json's
 //     catalog: each filament profile's alias, fitting each of its printer profiles with either
-//     flow) and the rows of layers and process values of the examples, a name it does not hold
-//     under `lost`;
+//     flow, and, as the real answer, fits on a printer type not asked, the P1S's with its High
+//     Flow fit marked no_high_flow_form) and the rows of layers and process values of the
+//     examples, a name it does not hold under `lost`;
 //   - the offered catalog filaments: the example.
 // A front server of before (`before`) gives none of them: it ignores `shape=new` and `format=2`
 // and answers the catalog's two routes as any unknown request.
@@ -238,12 +240,27 @@ export function builtInDefaultAnswer(name = example('wizard-front/me.json').grou
   };
 }
 
-// The table of settings in format 2 the fake answers: today's settings with the format 2
-// example's filament settings and catalog.
+// The table of settings in format 2 the fake answers: today's settings, each the format 2 example
+// also holds taken as that example gives it (its `follows_nozzle` among them, unit 3A), with the
+// format 2 example's filament settings and catalog.
 export function settingsTable2() {
   const today = example('settings-table.json');
   const two = example('settings-table-2.json');
-  return { format: 2, orca_version: today.orca_version, settings: today.settings, filament_settings: two.filament_settings, catalog: two.catalog };
+  const ofTwo = new Map(two.settings.map((s) => [s.name, s]));
+  return { format: 2, orca_version: today.orca_version, settings: today.settings.map((s) => ofTwo.get(s.name) ?? s), filament_settings: two.filament_settings, catalog: two.catalog };
+}
+
+// The real answer gives each filament's fits on every printer type and nozzle of the catalog it
+// fits (all 57 at Orca 2.4.2), whatever printers were asked, some of them marked no_high_flow_form
+// (seen in the stage 3 review: Generic PETG's fits on 57, 12 marked, none of the H2S's). The fake
+// gives each filament, beside today's H2S profile, a P1S profile with its High Flow fit marked, as the
+// slice service's example marks the X1 Carbon's, whatever was asked (the P1S, which the format 2
+// example's catalog does not hold, so that a test choosing an X1 Carbon keeps its own fits).
+function otherPrinterProfile(alias) {
+  return {
+    name: `${alias} @BBL P1S`,
+    fits: [{ printer: 'Bambu Lab P1S 0.4 nozzle', nozzle_flow: 'standard' }, { printer: 'Bambu Lab P1S 0.4 nozzle', nozzle_flow: 'high_flow', no_high_flow_form: true }],
+  };
 }
 
 // The catalog entries' answer to a request ({printers, filaments}), worked out as the module's
@@ -259,7 +276,10 @@ export function catalogEntriesFor(request) {
     const profile = known.get(alias);
     return {
       alias, vendor, material: material.join(' '), offered: true,
-      profiles: [{ name: profile.name, fits: profile.printers.flatMap((printer) => ['standard', 'high_flow'].map((flow) => ({ printer, nozzle_flow: flow }))) }],
+      profiles: [
+        { name: profile.name, fits: profile.printers.flatMap((printer) => ['standard', 'high_flow'].map((flow) => ({ printer, nozzle_flow: flow }))) },
+        otherPrinterProfile(alias),
+      ],
     };
   });
   const layers = {};
@@ -345,6 +365,76 @@ function stage2Step(method, path) {
   return null;
 }
 
+// ---- stage 3 of the plan before other Onshape groups (unit 3A): the routes stage 1 shipped that the
+// page of stage 3 calls first, from contracts/examples/. By default:
+//   GET  /api/configuration/history              configuration-history.json
+//   GET  /api/configuration/history/<entry>      configuration-history-entry.json, named <entry>
+//   GET  /api/configuration/history/<entry>/file configuration-file.json, with Content-Disposition
+//   POST /api/configuration/file-preview         configuration-file-preview.json
+//   GET  /api/filament-values                    the slice service's filament-values.json
+//                                                (`filamentValuesFail`: 503 front.slice_unreachable)
+//   POST /api/profiles/check                     {problems: profileProblems} (none unless set)
+// An <entry> not of the id's form is 400 front.bad_request. With the configuration kept
+// (`keepsConfiguration`, or keepConfiguration(differences) mid-test; configuration-kept.js), the
+// shape=new read, the save, the history and its two routes answer from what is kept, and
+// saveFirst({differences, by}) writes another user's save, so that the page's next save on the
+// revision it read meets 409. refuseConfiguration(method, path, file or code) refuses the next such
+// request with a refusal example (CONFIGURATION_REFUSALS) or the front server's report of that code.
+// A front server of before stage 1 (`before`) answers each 404 front.no_such_request.
+export const CONFIGURATION_REFUSALS = {
+  'configuration-invalid.json': 422, 'configuration-save-unknown.json': 404,
+  'configuration-file-invalid-rule.json': 422, 'configuration-file-invalid-value.json': 422,
+};
+const HISTORY_ENTRY = /^\/api\/configuration\/history\/([^/]+)$/;
+const HISTORY_FILE = /^\/api\/configuration\/history\/([^/]+)\/file$/;
+const ENTRY_ID = /^[a-z0-9]{20}$/;
+
+function parsed(body) {
+  try { return JSON.parse(String(body)); } catch { return null; }
+}
+
+// A refusal of the kept configuration ({code}) as the front server's report of that code.
+const keptRefusal = (status, body) => steps.answer(status, body.code === 'front.configuration_save_unknown'
+  ? example('wizard-front/configuration-save-unknown.json') : errorReport(body.code));
+
+// The answer of a stage 3 request, or null for any other.
+function stage3Step(server, method, path, body) {
+  const route = path.split('?')[0];
+  const query = new URLSearchParams(path.split('?')[1] ?? '');
+  const kept = server.kept;
+  if (kept && method === 'GET' && route === '/api/configuration' && query.get('shape') === 'new') return steps.answer(200, kept.answer());
+  if (kept && method === 'PUT' && route === '/api/configuration') {
+    const [status, answer] = kept.save(parsed(body));
+    return status === 200 ? steps.answer(200, answer) : keptRefusal(status, answer);
+  }
+  if (method === 'GET' && route === '/api/configuration/history') return steps.answer(200, kept ? kept.history() : example('wizard-front/configuration-history.json'));
+  const file = HISTORY_FILE.exec(route);
+  if (method === 'GET' && file) {
+    if (kept) {
+      const [status, answer, headers] = kept.file(file[1]);
+      return status === 200 ? steps.answer(200, answer, headers) : keptRefusal(status, answer);
+    }
+    if (!ENTRY_ID.test(file[1])) return steps.report(errorReport('front.bad_request'));
+    const group = query.get('group') ?? example('wizard-front/me.json').groups[0].id;
+    return steps.answer(200, example('configuration-file.json'), { 'Content-Disposition': `attachment; filename="penguinslicer-${group}-2026-12-15.json"` });
+  }
+  const entry = HISTORY_ENTRY.exec(route);
+  if (method === 'GET' && entry) {
+    if (kept) {
+      const [status, answer] = kept.entry(entry[1]);
+      return status === 200 ? steps.answer(200, answer) : keptRefusal(status, answer);
+    }
+    if (!ENTRY_ID.test(entry[1])) return steps.report(errorReport('front.bad_request'));
+    return steps.answer(200, { ...example('wizard-front/configuration-history-entry.json'), entry: entry[1] });
+  }
+  if (method === 'POST' && route === '/api/configuration/file-preview') return steps.answer(200, example('wizard-front/configuration-file-preview.json'));
+  if (method === 'GET' && route === '/api/filament-values') {
+    return server.filamentValuesFail ? steps.report(errorReport('front.slice_unreachable')) : steps.answer(200, example('slice-http/filament-values.json'));
+  }
+  if (method === 'POST' && route === '/api/profiles/check') return steps.answer(200, { problems: server.profileProblems ?? [] });
+  return null;
+}
+
 // Whether a request is one of stage 2's new routes, which a front server of before does not know.
 function isStage2Route(method, path) {
   return stage2Step(method, path) !== null;
@@ -394,7 +484,19 @@ export class FakeFrontServer {
   // and DELETE /api/printer/pairing answer 404 front.no_such_request, as a front server of stage 2
   // does now that the page pairs from the Printers section; on by default for a front server of
   // now, off for one of stage 1 or before (or when a test turns it off).
-  constructor({ version, checksMark = true, before = false, configurationUnusable = false, printersBefore = false, pairingRetired = !(before || printersBefore) } = {}) {
+  //
+  // keepsConfiguration (stage 3): the Onshape group's configuration kept and saved (above,
+  // stage3Step); profileProblems: what POST /api/profiles/check answers (none unless set);
+  // filamentValuesFail: GET /api/filament-values answers 503 front.slice_unreachable.
+  constructor({
+    version, checksMark = true, before = false, configurationUnusable = false, printersBefore = false, pairingRetired = !(before || printersBefore),
+    keepsConfiguration = false, profileProblems = null, filamentValuesFail = false,
+  } = {}) {
+    this.kept = null;
+    this.configurationRefusals = [];  // [{method, path, file or code}], each met once
+    this.profileProblems = profileProblems;
+    this.filamentValuesFail = filamentValuesFail;
+    if (keepsConfiguration) this.keepConfiguration();
     this.before = before;
     this.printersBefore = printersBefore;
     this.pairingRetired = pairingRetired;
@@ -459,6 +561,28 @@ export class FakeFrontServer {
   refusePrinters(method, path, file) {
     if (!(file in PRINTERS_REFUSALS)) throw new Error(`${file} is not a refusal of stage 2's routes`);
     this.printersRefusals.push({ method, path, file });
+    return this;
+  }
+
+  // ---- stage 3: the configuration kept (configuration-kept.js)
+
+  // From now on the Onshape group's configuration is kept, starting from `differences` (none when
+  // null) as another user's save; gives the KeptConfiguration, whose addEntry adds a test's entry.
+  keepConfiguration(differences = null) {
+    const me = example('wizard-front/me.json');
+    this.kept = new KeptConfiguration({ def: example('configuration-default-2.json'), group: me.groups[0].id, name: me.groups[0].name, user: me.user.name, differences });
+    return this.kept;
+  }
+
+  // Another user's save, written now, the configuration kept from now on if it was not.
+  saveFirst(spec) { return (this.kept ?? this.keepConfiguration()).saveFirst(spec); }
+
+  // The next request matching `method` and `path` (a string or a regular expression) is refused
+  // with a refusal example of CONFIGURATION_REFUSALS, or with the front server's report of a code
+  // ('front.slice_unreachable', 'front.too_many_requests', …) at the contract's status.
+  refuseConfiguration(method, path, refusal) {
+    if (!(refusal in CONFIGURATION_REFUSALS) && !(refusal in FRONT_CODES)) throw new Error(`${refusal} is neither a refusal example of stage 3 nor a front server's code`);
+    this.configurationRefusals.push({ method, path, refusal });
     return this;
   }
 
@@ -538,6 +662,15 @@ export class FakeFrontServer {
     const printer = this.printer.answer(method, path, headers, body);
     if (printer && printer[0] === 'stream') return this.deliveryStream(printer[1]);
     if (printer) return steps.answer(printer[1], printer[2], printer[3]);
+    if (!this.before) {
+      const refused = this.configurationRefusals.findIndex((r) => r.method === method && matches(r.path, path));
+      if (refused >= 0) {
+        const [{ refusal }] = this.configurationRefusals.splice(refused, 1);
+        return refusal in CONFIGURATION_REFUSALS ? steps.answer(CONFIGURATION_REFUSALS[refusal], example(`wizard-front/${refusal}`)) : steps.report(errorReport(refusal));
+      }
+      const stage3 = stage3Step(this, method, path, body);
+      if (stage3) return stage3;
+    }
     return stage1Step(method, path, body, headers, this) ?? defaultStep(method, path, body);
   }
 

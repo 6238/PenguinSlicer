@@ -266,8 +266,9 @@ export function createPanel(root, { api, clock, store }) {
     clearInPlace,
     onReloadConfiguration(listener) { reloadConfiguration = listener; },
     // a read of the configuration, as a move between steps makes one: the configuration area's on
-    // leaving it and after each save (config/area.js), where the reload glyph made one before
-    reloadConfiguration: () => reloadConfiguration(),
+    // leaving it and after each save (config/area.js), where the reload glyph made one before;
+    // `options` passed on: {ownSave: true} after a save of the user's own (stage 3, opening.js)
+    reloadConfiguration: (options) => reloadConfiguration(options),
     // the printer details close the change details when they open (decision 44)
     closeChangeDetails() { if (changeDetails) changeDetails.close(); },
     tell: {

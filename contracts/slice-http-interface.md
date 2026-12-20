@@ -540,7 +540,7 @@ on. A name past these bounds is never sent: the conversion reads it as lost.
 |---|---|
 | `format` | `1` |
 | `orca_version` | The catalog's Orca version |
-| `filaments` | For each alias asked that the catalog holds: `alias`, `vendor`, `material`, `offered` (false when the offered list names it), `profiles`, each with `name` (the filament profile) and `fits` as `[{"printer", "nozzle_flow"}]`, a fit carrying `"no_high_flow_form": true` where the filament has no form for that flow |
+| `filaments` | For each alias asked that the catalog holds: `alias`, `vendor`, `material`, `offered` (false when the offered list names it), `profiles`, each with `name` (the filament profile) and `fits` as `[{"printer", "nozzle_flow"}]`, a fit carrying `"no_high_flow_form": true` where the filament has no form for that flow. The fits are every printer type and nozzle of the catalog the profile fits, whatever `printers` asked (Generic PETG: 57, 12 marked); a reader that wants the printer types it asked for picks them out |
 | `layers` | For each printer type and nozzle asked that the catalog holds, under its printer profile's name, that printer profile's row of the table of layers: `thin`, `medium`, `thick` (each the name of Orca print settings), `thin_as_medium`, `thick_as_medium` (booleans). The flow chooses nothing: one row serves both flows |
 | `processes` | Each set of Orca print settings the rows name: `name`, `layer_height` (number, millimetres, resolved through `inherits`), `fits` as above, `standard_speeds_on_high_flow` (true when the set holds another speed for the High Flow nozzle, which Orca 2.4.2 does not use) |
 | `named_processes` | For each name of `process_names` the catalog holds, the same fields as `processes`; `[]` when none was asked |

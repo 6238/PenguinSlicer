@@ -30,6 +30,7 @@ import { createPrinterStatus, createPrintersList, pollSecondsOf } from './printe
 import { createConfigArea } from './config/area.js';
 import { createSectionRegistry } from './config/sections.js';
 import { createPrintersSection } from './config/printers/section.js';
+import { registerStage3Sections } from './config/stage-3.js';
 import { createPairing } from './pairing.js';
 import { createConnectionChange } from './connection-change.js';
 import { createPrintCard } from './panel/print-card.js';
@@ -238,9 +239,12 @@ const settings = createSettings({ store, storage });
 // the Settings step asks the slice service's check of the profile's changes for the plate's printer
 // type and nozzle (POST /api/profiles/check), and writes the page lines catalog_lost_shown and
 // printer_type_none (several printers)
+// (stage 3: advanced settings' Filament tab and Save as profile, unit 3W2's, save the configuration
+// with the clock and the storage, and read it again as the user's own save)
 const settingsStep = createSettingsStep({
   root: document.getElementById('wizard'), settings, store, window, api,
   report: (what, fields) => { reports.pageLine(what, fields).catch(() => {}); },
+  clock: realClock, storage, reloadConfiguration: (options) => panel.reloadConfiguration(options),
 });
 // the plate's changes as a map, as the Settings step's check sends them
 const changesMap = () => Object.fromEntries(settings.changes().map((c) => [c.name, c.value]));
@@ -286,7 +290,9 @@ const slicing = createSlicing({
   printer: { find: (slice) => printing.find(slice), resume: (found, how) => printing.resume(found, how) },
 });
 // The result around the layer preview, and the Send step with Download as its one button.
-const result = createResult({ api, slicing, store, panel, geometry, save: saveLink });
+// (stage 3, unit 3W5: Slice again takes the configuration waiting, through the opening's takeWaiting)
+const takeWaiting = () => opened.then((outcome) => (outcome.opened && outcome.takeWaiting ? outcome.takeWaiting() : false));
+const result = createResult({ api, slicing, store, panel, geometry, save: saveLink, takeWaiting });
 const previewStep = createPreviewStep(document.querySelector('section.step[data-step="preview"]'), {
   slicing, store, clock: realClock, result, frames: realFrames, reportDrawing,
   createView: (container, options) => createLayerPreview(container, {
@@ -321,6 +327,16 @@ const printersList = createPrintersList({
 const configSections = createSectionRegistry();
 // the Printers section asks the list again after each of its writes
 configSections.register(createPrintersSection({ api, store, clock: realClock, printersList }));
+// Stage 3: under "Filaments" a section for each filament with its profiles' screens, Add a filament,
+// then History (config/stage-3.js), each module its unit's to fill, all given the same modules
+registerStage3Sections({
+  registry: configSections,
+  deps: {
+    api, store, clock: realClock, storage, panel, printersList, doc: document, saveFile: saveLink,
+    pageLine: (what, fields) => reports.pageLine(what, fields),
+    reloadConfiguration: (options) => panel.reloadConfiguration(options),
+  },
+});
 const configArea = createConfigArea({
   root: document.getElementById('wizard'), registry: configSections, store, api, clock: realClock, storage, panel,
 });
@@ -368,6 +384,8 @@ const sending = createSending({
 const sendStep = createSendStep(document.querySelector('section.step[data-step="send"]'), {
   slicing, result, store, root: document.getElementById('wizard'), sending,
   openPrinterDetails: () => printerIcon.open(), caseShown,
+  // (stage 3: the line "The configuration changed after these parts were sliced." with Slice again
+  // comes from result.changed(), which takes the configuration waiting)
 });
 const printCard = createPrintCard(document.getElementById('wizard'), { printing, store, confirm });
 // An ending is seen when the user acts while its sentence is on the screen: the open printer

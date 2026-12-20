@@ -14,8 +14,16 @@
 // order they were made, and written at once. Whether advanced settings is open is kept as the stored
 // plate's `advanced`, so a refresh on the Settings step reopens it. The store holds the change
 // details' lines (`plate.changes`), from which the plate summary draws its pill, and `advanced`.
+//
+// From stage 3 before other Onshape groups (unit 3W2) the table's `filament_settings` are settings
+// too, the Filament tab's, in the same one map of changes (Orca's option names are one namespace):
+// a filament setting's profile value is the profile's filament change for the nozzle's flow (the
+// configuration worked out for the flow holds it), else the value GET /api/filament-values gave for
+// the plate's catalog filament, Orca's printer profile and flow (`setFilamentValues`, which advanced
+// settings calls with what it read); "nil", someone else's value, is taken where the entry allows it.
+// The plate configuration takes the plate's filament changes apart from its others (splitChanges).
 import {
-  CHANGES_BOX_TITLE, IN_ADVANCED_SETTINGS, PROFILE_CLEARS, settingRefused,
+  ADVANCED_NIL_LABELS, CHANGES_BOX_TITLE, IN_ADVANCED_SETTINGS, PROFILE_CLEARS, SETTING_UNIT_WORDS, settingRefused,
 } from './sentences.js';
 
 // The quick changes, each written into the changes as Orca writes it. Infill's and Walls' values
@@ -53,10 +61,13 @@ const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 // The unit shown after a plain number: Orca's unit, less its " or %" where the setting takes either.
+// Orca writes degrees Celsius as one character, ℃; the page writes °C, as the specs do.
 function plainUnit(entry) {
-  const unit = entry.unit ?? '';
+  const unit = (entry.unit ?? '').replace(/\u2103/g, '°C');
   const either = /^(.*) or %$/.exec(unit);
-  return either ? either[1] : unit;
+  const plain = either ? either[1] : unit;
+  // (Orca's "money/kg", the price's, read as "per kg")
+  return Object.hasOwn(SETTING_UNIT_WORDS, plain) ? SETTING_UNIT_WORDS[plain] : plain;
 }
 
 // A value as advanced settings, the changes box and the change details show it: a number with Orca's
@@ -65,6 +76,7 @@ export function formatValue(entry, value) {
   if (value === undefined || value === null) return '';
   const v = String(value);
   if (!entry) return v;
+  if (v === NIL && entry.nil_allowed === true) return ADVANCED_NIL_LABELS[entry.nil_label] ?? v;
   if (entry.kind === 'choice') {
     const choice = (entry.choices ?? []).find((c) => c.value === v);
     return choice ? choice.label : v;
@@ -119,6 +131,9 @@ export function readInput(entry, text, current) {
   const figure = percent ? t.slice(0, -1) : t;
   if (form === 'integer' && (Number(figure) < INT_RANGE[0] || Number(figure) > INT_RANGE[1])) return notForm();
   const n = Number(figure);
+  if (entry.min_exclusive === true && 'min' in entry && n <= entry.min) {
+    return refuse(`must be more than ${bound(entry, entry.min)}`, `${t} not above the exclusive min ${entry.min}`);
+  }
   const below = 'min' in entry && n < entry.min;
   const above = 'max' in entry && n > entry.max;
   if (below || above) {
@@ -128,6 +143,47 @@ export function readInput(entry, text, current) {
     return below ? refuse(`must be at least ${bound(entry, entry.min)}`, detail) : refuse(`must be at most ${bound(entry, entry.max)}`, detail);
   }
   return { ok: true, value: `${shortest(figure)}${percent ? '%' : ''}` };
+}
+
+// "nil", someone else's value (contracts/settings-table.md, `nil_allowed`), exactly as written.
+export const NIL = 'nil';
+
+// readSetting(entry, text, current): readInput, with "nil" taken where the entry allows someone
+// else's value (the slice service takes "nil" there and refuses "NIL").
+export function readSetting(entry, text, current) {
+  if (entry && entry.nil_allowed === true && String(text ?? '') === NIL) return { ok: true, value: NIL };
+  return readInput(entry, text, current);
+}
+
+// The plate's changes taken apart for the plate configuration: those the table names under
+// `filament_settings` are its filament changes, every other one a change of a setting, as before
+// the table had filament settings (a table of format 1, or none).
+export function splitChanges(changes, table) {
+  const filament = new Set(table && Array.isArray(table.filament_settings) ? table.filament_settings.map((s) => s.name) : []);
+  const overrides = {};
+  const filamentOverrides = {};
+  for (const [name, value] of Object.entries(isObject(changes) ? changes : {})) (filament.has(name) ? filamentOverrides : overrides)[name] = value;
+  return { overrides, filament_overrides: filamentOverrides };
+}
+
+// One flow's value of a setting in GET /api/filament-values' answer: a value kept for each variant is
+// a list in the order of `variants`, each variant named with its flow word ("Direct Drive High
+// Flow"); a filament profile of one variant (an A1's) gives its one value to any flow. Null when the
+// answer holds none.
+export function variantFlow(variant) {
+  if (/high flow/i.test(String(variant))) return 'high_flow';
+  if (/standard/i.test(String(variant))) return 'standard';
+  return null;
+}
+export function answerValue(answer, name, flow) {
+  const values = answer && isObject(answer.values) ? answer.values : null;
+  if (!values || !Object.hasOwn(values, name)) return null;
+  const value = values[name];
+  if (!Array.isArray(value)) return typeof value === 'string' ? value : null;
+  if (value.length === 1) return typeof value[0] === 'string' ? value[0] : null;
+  const variants = Array.isArray(answer.variants) ? answer.variants : [];
+  const at = variants.findIndex((v) => variantFlow(v) === flow);
+  return at >= 0 && typeof value[at] === 'string' ? value[at] : null;
 }
 
 // Whether two values of a setting are the same value: numbers compared as numbers, a percentage
@@ -167,11 +223,12 @@ export function profileValues(table, profile) {
   return { ...(isObject(processValues) ? processValues : {}), ...(profile && isObject(profile.overrides) ? profile.overrides : {}) };
 }
 
-// The table's sections, each with its setting groups, each with its settings, in the table's order.
-export function sectionsOf(table) {
-  if (!table || !Array.isArray(table.settings)) return [];
+// The table's sections, each with its setting groups, each with its settings, in the table's order:
+// of its `settings` (the Print settings tab), or of the array `key` names (`filament_settings`).
+export function sectionsOf(table, key = 'settings') {
+  if (!table || !Array.isArray(table[key])) return [];
   const sections = new Map();
-  for (const entry of table.settings) {
+  for (const entry of table[key]) {
     if (!sections.has(entry.section)) sections.set(entry.section, { section: entry.section, groups: new Map() });
     const groups = sections.get(entry.section).groups;
     if (!groups.has(entry.group)) groups.set(entry.group, { group: entry.group, settings: [] });
@@ -205,14 +262,25 @@ export function createSettings({ store, storage }) {
   let resumed = false;
   let pending = false;
   const listeners = new Set();
-  let byName = { table: null, map: new Map() };
+  let byName = { table: null, map: new Map(), kinds: new Map() };
+  let filamentAnswer = null;     // {key, body}: GET /api/filament-values' answer and what it was asked for
 
   const table = () => store.get().settingsTable;
-  function entryOf(name) {
+  function index() {
     const t = table();
-    if (byName.table !== t) byName = { table: t, map: new Map((t && Array.isArray(t.settings) ? t.settings : []).map((s) => [s.name, s])) };
-    return byName.map.get(name) ?? null;
+    if (byName.table !== t) {
+      const map = new Map();
+      const kinds = new Map();
+      for (const [key, kind] of [['filament_settings', 'filament'], ['settings', 'print']]) {
+        for (const s of (t && Array.isArray(t[key]) ? t[key] : [])) { map.set(s.name, s); kinds.set(s.name, kind); }
+      }
+      byName = { table: t, map, kinds };
+    }
+    return byName;
   }
+  const entryOf = (name) => index().map.get(name) ?? null;
+  // 'print' for a setting of the Print settings tab, 'filament' for one of the Filament tab, or null
+  const kindOf = (name) => index().kinds.get(name) ?? null;
   // The chosen filament and profile of the configuration: by the plate's ids first, then by name.
   function chosenFilament() {
     const { configuration, plate } = store.get();
@@ -227,7 +295,23 @@ export function createSettings({ store, storage }) {
     return (known(plate.profileId) ? filament.profiles.find((p) => p.id === plate.profileId) : null)
       ?? filament.profiles.find((p) => p.name === plate.profile) ?? null;
   }
-  const profileValue = (name) => profileValues(table(), configProfile())[name];
+  // What the plate's filament values are asked for: the table's Orca version, the catalog filament,
+  // Orca's printer profile and the flow, as one key; null while the configuration does not say.
+  function filamentKey() {
+    const filament = chosenFilament();
+    const profile = configProfile();
+    if (!filament || !profile || !filament.catalog_filament || !profile.printer || !profile.nozzle_flow) return null;
+    const t = table();
+    return JSON.stringify([t && t.orca_version ? t.orca_version : null, filament.catalog_filament, profile.printer, profile.nozzle_flow]);
+  }
+  function profileValue(name) {
+    const profile = configProfile();
+    if (kindOf(name) !== 'filament') return profileValues(table(), profile)[name];
+    const own = profile && isObject(profile.filament_overrides) ? profile.filament_overrides[name] : undefined;
+    if (typeof own === 'string') return own;
+    if (!filamentAnswer || filamentAnswer.key !== filamentKey()) return undefined;
+    return answerValue(filamentAnswer.body, name, profile.nozzle_flow) ?? undefined;
+  }
   const value = (name) => (Object.hasOwn(changes, name) ? changes[name] : profileValue(name));
   const quickOf = (name) => QUICK.find((q) => q.name === name) ?? null;
 
@@ -241,16 +325,21 @@ export function createSettings({ store, storage }) {
 
   // The change details' lines: "Quality › Layer height: 0.2 mm (profile 0.24 mm)", a setting with
   // a quick change named in its words ("Others › Brim: Off (profile Auto)").
+  // A filament setting's line is named by its whole name where the table gives one ("Nozzle
+  // temperature", where the row says "Other layers" under Print temperature) and marked `filament`,
+  // so that the changes box ends it with " (filament)".
   function lines() {
     return Object.keys(changes).map((name) => {
       const entry = entryOf(name);
       const quick = quickOf(name);
+      const filament = kindOf(name) === 'filament';
       return {
         name,
         section: entry ? entry.section : '',
-        label: quick ? quick.label : (entry ? entry.label : name),
+        label: quick ? quick.label : (entry ? (filament && entry.full_label) || entry.label : name),
         value: words(name, changes[name]),
         profile: words(name, profileValue(name)),
+        ...(filament ? { filament: true } : {}),
       };
     });
   }
@@ -296,7 +385,7 @@ export function createSettings({ store, storage }) {
     let altered = false;
     for (const [name, v] of Object.entries(changes)) {
       const entry = entryOf(name);
-      const read = entry ? readInput(entry, v) : { ok: false };
+      const read = entry ? readSetting(entry, v) : { ok: false };
       if (!read.ok || sameValue(entry, read.value, profileValue(name))) {
         delete changes[name];
         altered = true;
@@ -342,9 +431,30 @@ export function createSettings({ store, storage }) {
     isChanged: (name) => Object.hasOwn(changes, name),
     // The changes, in the order made: [{name, value}].
     changes: () => Object.entries(changes).map(([name, v]) => ({ name, value: v })),
-    // The number of changes among the table's settings that `test(entry)` accepts.
-    changedIn: (test) => Object.keys(changes).filter((name) => { const e = entryOf(name); return e && test(e); }).length,
-    sections: () => sectionsOf(table()),
+    // The changes taken apart into those of settings and those of filament settings.
+    split: () => splitChanges(changes, table()),
+    // The number of changes among the table's settings that `test(entry, kind)` accepts, `kind`
+    // 'print' or 'filament'.
+    changedIn: (test) => Object.keys(changes).filter((name) => { const e = entryOf(name); return e && test(e, kindOf(name)); }).length,
+    kindOf,
+    // The Print settings tab's sections ('print', the default) or the Filament tab's ('filament').
+    sections: (kind = 'print') => sectionsOf(table(), kind === 'filament' ? 'filament_settings' : 'settings'),
+    // The key of the filament values the plate's Filament tab needs, and their answer when read: a
+    // change that equals the profile's value read in it is then no change.
+    filamentKey,
+    setFilamentValues(key, body) {
+      filamentAnswer = { key, body };
+      if (key === filamentKey()) { settle(); publish(); }
+    },
+    // The plate moved to a saved profile, by its id (Save as profile): the configuration may not
+    // hold it yet, since the save is read again after it; every change goes, as at any choice.
+    useProfile({ filamentId, profileId, name }) {
+      const { plate } = store.get();
+      changes = {};
+      write({ filament: plate.filament, profile: name, config_filament_id: filamentId ?? null, config_profile_id: profileId ?? null });
+      store.set({ plate: { profile: name, filamentId: filamentId ?? null, profileId: profileId ?? null, changes: [] } });
+      publish();
+    },
 
     // The Filament menu: each filament's name and colour; the Profile menu: the chosen filament's
     // profiles, each with its purpose.
@@ -398,7 +508,7 @@ export function createSettings({ store, storage }) {
     set(name, text) {
       const entry = entryOf(name);
       if (!entry) return { ok: false, report: settingRefused(name, 'is not a setting PenguinSlicer can change', null, `${name} is not in the table of settings`) };
-      const read = readInput(entry, text, value(name));
+      const read = readSetting(entry, text, value(name));
       if (read.ok) { setChange(name, read.value); commit(); }
       return read;
     },

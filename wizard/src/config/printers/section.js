@@ -244,7 +244,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
       const m = form.model();
       if (closed) return;
       if (m.gone) { if (!removing) leave([P.GONE_CONNECTOR]); return; }
-      host.title(m.connector.name, connectorTitleLine(m.connector, groupName(store.get()), timing()));
+      host.title(m.connector.name, connectorTitleLine(m.connector, groupName(store.get()), timing()), { names: [groupName(store.get())] });
       const line = connectorAboutLine(m.connector, { offsetMin });
       about.replaceChildren(...(line ? [note(line, 'cfg-under-kind')] : []));
       nameBad.textContent = m.nameProblem ?? '';
@@ -293,7 +293,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
     const task = createPairTask({ api, store, printersList });
     const body = host.body();
     back(host);
-    host.title(P.ADD_A_CONNECTOR, P.PAIR_LINE(groupName(store.get())));
+    host.title(P.ADD_A_CONNECTOR, P.PAIR_LINE(groupName(store.get())), { names: [groupName(store.get())] });
     const steps = el('ol', 'cfg-steps');
     const run = el('li', null, `${P.PAIR_STEP_RUN} `);
     run.append(pageLink(P.HOW_TO_RUN, LINKS.run));
@@ -335,7 +335,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
     back(host);
     if (start.gone) { task.close(); toList(host, [P.GONE_CONNECTOR]); return null; }
     const body = host.body();
-    host.title(P.ADD_PRINTER, P.ADD_PRINTER_LINE(start.connector.name));
+    host.title(P.ADD_PRINTER, P.ADD_PRINTER_LINE(start.connector.name), { names: [start.connector.name] });
     const lan = el('p', 'cfg-note', `${P.LAN_ONLY} `);
     lan.append(pageLink(P.WHAT_THIS_CHANGES, LINKS.whatChanges));
     const where = el('p', 'cfg-note');

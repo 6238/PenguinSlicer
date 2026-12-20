@@ -191,7 +191,7 @@ const field = (label, control, after = null) => {
 export function drawAddDownload(host, params = {}, { section = 'printers', sectionLabel = 'Printers' } = {}) {
   const configuration = host.context.configuration;
   const read = configuration.current();
-  host.title(DOWNLOAD_ADD_TASK, DOWNLOAD_ADD_LINE(read ? read.name : ''));
+  host.title(DOWNLOAD_ADD_TASK, DOWNLOAD_ADD_LINE(read ? read.name : ''), { names: [read ? read.name : ''] });
   host.back(sectionLabel, () => host.open(section, null, {}));
   let choice = { model: params.model, diameter_mm: params.diameter_mm, flow: params.flow };
   let now = null;

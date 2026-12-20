@@ -5,6 +5,7 @@
 // Onshape group's configuration, "The configuration button", "The configuration area", "Saving",
 // "When another user saved first"; the wider profile catalog's details, "Add a printer type for
 // download" and "Words").
+import { dayAndTime } from '../config/history/history-time.js';
 
 // ---- the gear and the frame
 export const GEAR_TIP = 'Configuration';
@@ -13,6 +14,10 @@ export const AREA_CAPTION = (name) => `Configuration · ${name}`;
 export const AREA_CLOSE = 'Close';
 export const AREA_SECTIONS = 'Sections of the configuration';
 export const AREA_BACK_TO = (label) => `Back to ${label}`;
+// a profile's advanced settings: its own list in the sections' place, named for a screen reader
+// (unit 3A; the mockup's "Groups of settings" says "group" alone, which the words rule refuses)
+export const AREA_GROUPS = 'Advanced settings';
+export const AREA_GROUPS_NAMED = (name) => `Advanced settings: ${name}`;
 
 // ---- a form's foot and the question when leaving it
 export const FORM_SAVE = 'Save';
@@ -67,17 +72,50 @@ export const millimetres = (d) => String(Number(Number(d).toFixed(2)));
 export const PRINTER_TYPE_AND_NOZZLE = (model, diameter, flow) => `${model}, ${millimetres(diameter)} mm ${FLOW_WORDS[flow] ?? flow} nozzle`;
 
 // ---- the history's line, as the green message after a save says it ("Saving") and as the History
-// will show it: the contract's one shape, {what, how, name, ...}. A `what` the page does not know
-// reads "Changed <section>.", as the contract asks.
+// shows it (unit 3W4): the contract's one shape, {what, how, name, ...}. A `what` the page does not
+// know reads "Changed <section>.", as the contract asks. The printers' lines are the several printers
+// design's ("Added a 0.4 mm standard nozzle to Shop H2S.", "Renamed the printer Shop H2S to Garage
+// H2S.") and the mockup's ("Added the printer Alex's A1 to the printer connector Alex's house.",
+// "Paired the printer connector Alex's house."). A Put back's time is read at `offsetMin` minutes
+// behind UTC (the browser's own unless given).
 const listed = (names) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 // The size of nozzle an Orca printer profile's name ends with ("Bambu Lab X1 Carbon 0.4 nozzle").
 const nozzleOfPrinter = (printer) => {
   const found = typeof printer === 'string' ? printer.match(/(\d+(?:\.\d+)?) nozzle$/) : null;
   return found ? Number(found[1]) : null;
 };
-export function LINE_SENTENCE(line) {
+// "a 0.4 mm standard nozzle", from a printer's nozzle ({diameter_mm, flow}); a flow not known is left out.
+const nozzleWords = (nozzle) => {
+  const n = nozzle && typeof nozzle === 'object' ? nozzle : {};
+  const flow = n.flow ? ` ${FLOW_WORDS[n.flow] ?? n.flow}` : '';
+  return `${millimetres(n.diameter_mm)} mm${flow} nozzle`;
+};
+export function LINE_SENTENCE(line, offsetMin) {
   if (!line || typeof line !== 'object') return 'Changed the configuration.';
   const { what, how, name } = line;
+  if (what === 'put_back') {
+    // (a value that is not a time the page can read says no time)
+    const when = typeof line.value === 'string' && line.value ? dayAndTime(line.value, offsetMin) : null;
+    return when !== null
+      ? `Put back this Onshape group's changes as they were on ${when}.`
+      : 'Put back this Onshape group\'s changes as they were after an earlier save.';
+  }
+  if (what === 'put_back_file') return `Put back this Onshape group's changes from the file ${line.file_name}.`;
+  if (what === 'replaced_from_file') return `Replaced this Onshape group's filaments and profiles with those of ${line.value}, from the file ${line.file_name}.`;
+  if (what === 'printer') {
+    const connector = line.connector_name ? ` the printer connector ${line.connector_name}` : '';
+    if (how === 'added') return `Added the printer ${name}${connector ? ` to${connector}` : ''}.`;
+    if (how === 'renamed') return `Renamed the printer ${line.old_name} to ${name}.`;
+    if (how === 'removed') return `Removed the printer ${name}${connector ? ` from${connector}` : ''}.`;
+  }
+  if (what === 'printer_connector') {
+    if (how === 'added') return `Paired the printer connector ${name}.`;
+    if (how === 'renamed') return `Renamed the printer connector ${line.old_name} to ${name}.`;
+    if (how === 'removed') return `Removed the printer connector ${name}.`;
+  }
+  if (what === 'nozzle' && how === 'added') return `Added a ${nozzleWords(line.nozzle)} to ${name}.`;
+  if (what === 'nozzle' && how === 'removed') return `Removed the ${nozzleWords(line.nozzle)} from ${name}.`;
+  if (what === 'more') return `And ${line.count} more change${line.count === 1 ? '' : 's'}.`;
   const of = line.filament ? `${name} of ${line.filament}` : name;
   if (what === 'filament' && how === 'added') {
     const profiles = Array.isArray(line.profiles) ? line.profiles : [];
