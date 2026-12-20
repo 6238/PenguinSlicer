@@ -42,10 +42,25 @@ export function sourceWords(s) {
   };
 }
 
+// configChangedLine(line): the muted line "The configuration changed after these parts were
+// sliced." with Slice again as a link-like button after it (the mockup "before other Onshape
+// groups", send-config-changed), from result.js's changed() model {text, action, run} (unit 3W5).
+// The result on the Preview step draws the same line from the same model.
+export function configChangedLine(line) {
+  const p = el('p', 'grey-line config-changed', `${line.text} `);
+  const again = el('button', 'linkish config-slice-again', line.action);
+  again.type = 'button';
+  again.addEventListener('click', (event) => { event.stopPropagation(); line.run(); });
+  p.append(again);
+  return p;
+}
+
 // createSendStep(section, {slicing, result, store, root, sending, openPrinterDetails, caseShown}):
 // `root` is the panel, which holds the footer's button; `sending` is sending.js's (none: the step as
 // phase 2 built it); `openPrinterDetails()` opens the printer details (the link of a printer that
 // cannot be connected to); `caseShown(name)` is told each case whose text the step shows.
+// The line of a configuration changed after the slice (result.js's changed(), with its Slice again)
+// is the last of the step's lines, in the table's grey row (stage 3, unit 3W5).
 export function createSendStep(section, { slicing, result, store, root, sending = null, openPrinterDetails = () => {}, caseShown = () => {} }) {
   const $ = (selector) => section.querySelector(selector);
   const summary = $('#send-summary');
@@ -347,8 +362,9 @@ export function createSendStep(section, { slicing, result, store, root, sending 
     if (card) drawCard(card.model, s && m.kind === 'done' ? s.view.name : null, sources, choice); else clearCard();
     // the printer's part is drawn afresh only when what it says changes, so that no button is
     // replaced under the pointer at each answer of GET /api/printer
+    const changed = m.kind === 'done' && typeof result.changed === 'function' ? result.changed() : null;
     const key = JSON.stringify([m.kind, m.kind === 'expired' ? [m.what, m.todo] : null, s && m.kind === 'done' ? [s.view, s.refusalReport, Boolean(s.sent), Boolean(s.following)] : null,
-      choice ? [choice.lines, choice.noPrinter] : null]);
+      choice ? [choice.lines, choice.noPrinter] : null, changed ? changed.text : null]);
     if (key === printerKey) { /* unchanged */ } else if (holding && m.kind !== 'done' && m.kind !== 'expired') {
       warningBox = null;
       printer.replaceChildren(...orderedLines(choice.lines).map(choiceLine));
@@ -395,8 +411,9 @@ export function createSendStep(section, { slicing, result, store, root, sending 
         rows.clear.push(notice);
       }
       if (v.clearLine && !away && sendOn) rows.clear.push(clearLine(v.clearLine));
+      if (changed) rows.grey.push(configChangedLine(changed));
       printer.replaceChildren(...orderedLines(rows).flat());
-    } else { warningBox = null; printer.replaceChildren(); }
+    } else { warningBox = null; printer.replaceChildren(...(changed ? [configChangedLine(changed)] : [])); }
     printerKey = key;
     if (s && m.kind === 'done') setChoice(s);
     // the page's line when it first shows a case's text, here or in the printer details
@@ -437,7 +454,8 @@ export function createSendStep(section, { slicing, result, store, root, sending 
   // step's own state is put back after it, and the step drawn afresh when it shows or the printer's
   // status changes
   store.subscribe((state, before) => {
-    if (state.step !== before.step || state.printerStatus !== before.printerStatus || state.group !== before.group) draw();
+    if (state.step !== before.step || state.printerStatus !== before.printerStatus || state.group !== before.group
+      || state.configurationWaiting !== before.configurationWaiting) draw();
     else drawButton();
   });
   draw();
