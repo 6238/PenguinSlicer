@@ -31,6 +31,7 @@ import {
   FILAMENTS_REMOVE, FILAMENTS_REMOVE_YES, FILAMENTS_THIS,
 } from '../../sentences/filaments-sentences.js';
 import { filamentOf, removeFilament, renameFilament } from '../differences.js';
+import { rowLostLine } from '../profiles/profile-model.js';
 import { FILAMENT_SCREENS, STAGE_3_SECTIONS, filamentSectionId } from '../sections.js';
 import {
   NAME_MAX, catalogLine, nameProblem, onlyFilament, profileRowLine, removeLine, removeQuestion, renameLine, shownName, sortedFilaments,
@@ -43,11 +44,13 @@ function button(label, className, onClick) {
   return b;
 }
 
-// A row that opens an item: its name, its line, a chevron (the area's classes).
-function openRow(name, line, onClick) {
+// A row that opens an item: its name, its line, an amber line when given, a chevron (the area's
+// classes).
+function openRow(name, line, onClick, amber = null) {
   const row = button(null, 'cfg-row cfg-open', onClick);
   const text = el('span', 'cfg-row-text');
   text.append(el('b', null, name), el('small', null, line));
+  if (amber) text.append(el('small', 'amber', amber));
   row.append(text, el('span', 'cfg-chev', '›'));
   return row;
 }
@@ -77,7 +80,9 @@ function drawFilament(host, filamentId, params, { store }) {
 
   const parts = [el('div', 'cfg-grp', FILAMENTS_PROFILES)];
   for (const profile of Array.isArray(filament.profiles) ? filament.profiles : []) {
-    const row = openRow(profile.name, profileRowLine(profile), () => host.open(sectionId, FILAMENT_SCREENS.profile, { filament: filamentId, profile: profile.id }));
+    // a profile holding a setting PenguinSlicer no longer has or takes says so in amber (unit 3W3)
+    const lost = rowLostLine(profile, store ? store.get().settingsTable : null);
+    const row = openRow(profile.name, profileRowLine(profile), () => host.open(sectionId, FILAMENT_SCREENS.profile, { filament: filamentId, profile: profile.id }), lost);
     row.dataset.profile = profile.id;
     parts.push(row);
   }
