@@ -13,7 +13,8 @@ import pytest
 from penguin_delivery_relay import SlicedFileGone, StoreUnavailable
 
 import together.caller as caller_module
-from service_fakes import AGENT, IDLE, Clock, Log, running
+from joined_steps import ADDITION, CONNECTOR_NAME, PRINTER_NAME, STAND_IN_VALUES
+from service_fakes import AGENT, IDLE, Clock, Log, printers_body, running
 from together.caller import SLICE, USER, StandInCaller
 
 DATA = b'the sample sliced file, whole'
@@ -33,21 +34,25 @@ class Shop:
         self.caller.relay._started_at = self.clock.now()
         self.client = _client(self.caller.app)
         self.token = None
+        self.printer_id = None
 
     def offer(self):
         answer = self.client.post('/printer/connector/pair', headers=AGENT,
-                                  json={'code': CODE, 'connector': CONNECTOR,
-                                        'printer_name': 'Shop H2S', 'printer_model': 'H2S'})
+                                  json={'code': CODE, 'connector': CONNECTOR})
         if answer.status_code == 200:
             self.token = answer.get_json()['token']
         return answer
 
-    def sync(self, snapshot=IDLE, progress=None):
-        body = dict(snapshot)
-        if progress is not None:
-            body['job_progress'] = progress
+    def sync(self, snapshot=IDLE, progress=None, changes=()):
+        body = printers_body(snapshot, self.printer_id, progress)
+        body['connection_changes'] += list(changes)
         return self.client.post('/printer/connector/sync', json=body,
                                 headers=dict(AGENT, Authorization=f'Bearer {self.token}'))
+
+    def job(self, answer):
+        """The one job a sync answer hands out, or None."""
+        jobs = answer.get_json()['jobs']
+        return jobs[0] if jobs else None
 
     def connector(self, method, path, **kwargs):
         return self.client.open(path, method=method,
@@ -55,11 +60,25 @@ class Shop:
                                 **kwargs)
 
     def paired(self):
+        """The printer connector paired through the page, its printer added through the page,
+        the addition collected and reported `applied`, and the printer listed."""
         assert self.offer().status_code == 404
-        answer = self.client.post('/api/printer/pairing', json={'code': 'b6mq-dn77'})
+        answer = self.client.post('/api/printer/connectors',
+                                  json={'code': 'b6mq-dn77', 'name': CONNECTOR_NAME})
         assert answer.status_code == 201, answer.get_json()
         assert self.offer().status_code == 200
         assert self.sync().status_code == 200
+        answer = self.client.post('/api/printer/printers', json={
+            'connector': CONNECTOR, 'name': PRINTER_NAME, 'values': dict(STAND_IN_VALUES),
+            'addition': ADDITION})
+        assert answer.status_code == 202, answer.get_json()
+        printer_id = answer.get_json()['printer']
+        handed = self.sync().get_json()['connection_changes']
+        assert [(c['id'], c['add']) for c in handed] == [(ADDITION, True)]
+        self.printer_id = printer_id
+        assert self.sync(changes=[{'id': ADDITION, 'printer': printer_id,
+                                   'results': {'add': 'applied'}, 'existing': None}]
+                         ).status_code == 200
         return self
 
     def send(self):
@@ -84,18 +103,29 @@ def shop(tmp_path):
     return Shop(tmp_path)
 
 
-def test_pairing_through_the_page_hands_the_connector_its_token(shop):
+def test_pairing_and_adding_through_the_page_hands_the_connector_its_token_and_printer(shop):
     assert shop.client.get('/api/printer').get_json()['printer']['state'] == 'no_printer'
+    assert shop.client.get('/api/printers').get_json()['printers'] == []
     shop.paired()
     printer = shop.client.get('/api/printer').get_json()['printer']
-    assert printer['pairing'] == 'complete' and printer['name'] == 'Shop H2S'
+    assert printer['pairing'] == 'complete' and printer['name'] == PRINTER_NAME
     assert printer['state'] == 'free'
+    listed = shop.client.get('/api/printers').get_json()
+    assert [p['id'] for p in listed['printers']] == [shop.printer_id]
+    assert [c['name'] for c in listed['connectors']] == [CONNECTOR_NAME]
+
+
+@pytest.mark.parametrize('method', ['POST', 'DELETE'])
+def test_the_pairing_of_one_printer_is_retired_as_at_the_front_server(shop, method):
+    answer = shop.client.open('/api/printer/pairing', method=method, json={'code': CODE})
+    assert answer.status_code == 404
+    assert answer.get_json()['code'] == 'front.no_such_request'
 
 
 def test_a_whole_delivery_through_the_page_and_the_connectors_routes(shop):
     shop.paired()
     delivery = shop.send()
-    job = shop.sync().get_json()['job']
+    job = shop.job(shop.sync())
     assert job['id'] == delivery
     fetched = shop.client.get(job['download_path'])
     assert fetched.status_code == 200 and fetched.get_data() == DATA
@@ -128,12 +158,23 @@ def test_a_cancel_and_a_stop_following_reach_the_relay(shop):
     assert answer.get_json()['progress']['state'] == 'cancelled'
 
 
-def test_unpairing_through_the_page(shop):
+def test_removing_the_printer_connector_through_the_page(shop):
     shop.paired()
-    answer = shop.client.delete('/api/printer/pairing')
-    assert answer.status_code == 200
-    assert answer.get_json()['printer']['state'] == 'no_printer'
-    assert shop.sync().status_code == 403
+    connector, = shop.client.get('/api/printers').get_json()['connectors']
+    answer = shop.client.delete(f'/api/printer/connectors/{CONNECTOR}?pairing='
+                                f'{connector["paired"]["at"]}')
+    assert answer.status_code == 200 and answer.get_json() == {'removed': True}
+    assert shop.client.get('/api/printer').get_json()['printer']['state'] == 'no_printer'
+    refused = shop.sync()
+    assert refused.status_code == 403 and refused.get_json()['removed'] is True
+
+
+def test_removing_the_printer_through_the_page(shop):
+    shop.paired()
+    answer = shop.client.delete(f'/api/printer/printers/{shop.printer_id}')
+    assert answer.status_code == 200 and answer.get_json() == {'removed': True}
+    assert shop.sync().get_json()['forget'] == [shop.printer_id]
+    assert shop.client.get('/api/printers').get_json()['printers'] == []
 
 
 @pytest.mark.parametrize('body, detail', [
@@ -147,11 +188,16 @@ def test_a_send_that_cannot_be_read_is_bad_request(shop, body, detail):
     assert answer.get_json()['code'] == 'front.bad_request'
 
 
-def test_a_pairing_without_a_code_is_bad_request(shop):
-    answer = shop.client.post('/api/printer/pairing', json={'code': None})
+@pytest.mark.parametrize('path, body', [
+    ('/api/printer/connectors', {'code': None, 'name': 'Shop'}),
+    ('/api/printer/connectors', {'code': CODE}),
+    ('/api/printer/printers', {'connector': CONNECTOR, 'name': 'Shop H2S',
+                               'addition': ADDITION}),
+])
+def test_a_pairing_or_addition_that_cannot_be_read_is_bad_request(shop, path, body):
+    answer = shop.client.post(path, json=body)
     assert answer.status_code == 400
     assert answer.get_json()['code'] == 'front.bad_request'
-    assert 'code' in answer.get_json()['detail']
 
 
 def test_a_send_of_another_slice_is_slice_unknown(shop):

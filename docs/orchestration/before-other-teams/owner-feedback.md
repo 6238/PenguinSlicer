@@ -696,3 +696,22 @@ reference for the look of the new screens, as the print wizard mockup is for the
   it,** without waiting for the owner to read the specs again. Use sub-agents and
   workflows as appropriate, with the usual rule for models (not Fable for implementation
   work). The owner is away overnight; work through the night.
+
+## 13. Whole serial numbers and IP addresses in the log bucket (owner, Sat 2026-12-19 about 22:55 PT)
+
+- **The question**, raised by [the review of stage 2](reviews/stage-2-whole-build-review.md#the-owners-rules):
+  may the log bucket keep the printer's own messages whole, with a whole serial number or IP
+  address inside them, as the several printers design says, or must no line in the log hold
+  either?
+- **Decided (owner): "for calibration runs that is ok".** The log bucket keeps the printer's
+  own messages whole, and the printer connector's lines about reaching a printer with the IP
+  address tried, for calibration runs, which need the messages as the printer sent them; the
+  log bucket is PenguinSlicer's own, deleted under its control.
+- **What follows.** The rule is stated in [the architecture's security](../../architecture.md),
+  [the several printers design's "What is kept where"](../../specs/2026-12-15-several-printers-design.md#what-is-kept-where-and-who-can-see-it)
+  and [the front server's details, "The log"](../../../front/README-details.md#the-log). Everything
+  else stands: the access code is in no message passed on; nothing whole reaches Sentry, the
+  state bucket, a page's line or the printed output; and every line of PenguinSlicer's own
+  carries at most a serial number's last four characters, so the printer connector's
+  `printer_certificate` line, which is not a printer's message, reduces a serial number in the
+  certificate's issuer to its last four characters (the review's F8, fixed in stage 2).

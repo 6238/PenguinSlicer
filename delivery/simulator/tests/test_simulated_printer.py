@@ -24,6 +24,7 @@ from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_connector.config import ConnectorConfig
 from penguin_delivery_relay.relay import PrinterRelay
 
+import joined_steps
 from connector_fakes import JOB, SUFFIXED, FakeClock, FakeRelay, ThreadClock
 from network_fakes import Arrivals
 from simulator import printer as sp
@@ -66,10 +67,13 @@ class SimTestCase(unittest.TestCase):
                                      f'{self.arrivals.ceiling:g} s')
 
     def connect(self, access_code, ports=None):
+        # The gate on whole reports open (`whole_report_seconds` 0): these tests are of the
+        # H2S's requests as they were before the gate, which test_connector_whole_report_gate.py
+        # and test_simulated_other_models.py hold.
         link = pr.PrinterLink('127.0.0.1', self.sim.serial, access_code,
                               ports=ports or self.sim.ports, clock=self.clock,
                               log=self.logged.append, wall_clock=self.wall,
-                              on_printer_message=self.hear)
+                              on_printer_message=self.hear, whole_report_seconds=0)
         link.connect()
         self.addCleanup(link.disconnect)
         # PrinterLink's own hook on the library's message callback, which it uses to
@@ -258,13 +262,23 @@ class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
                     self.wait_until(lambda: self.has(last), 'the answer to the start')
 
         config = ConnectorConfig(backend_url=base, pairing_code='B6MQDN77',
-                              connector_id='d3f8a61c09b27e450', printer_name='Shop H2S',
-                              printer_model='H2S', path=os.path.join(self.tmp, 'c.toml'))
+                                 connector_id='d3f8a61c09b27e450',
+                                 path=os.path.join(self.tmp, 'c.toml'))
         client = RelayClient(base, session=session)
-        loop = rl.RunLoop(config, client, self.link, clock=self.clock, sleep=sleep,
+        # The scenario does not answer the model question: the link is given the model, as
+        # `run` gives it the model its settings file holds. The real check of an addition
+        # against the simulated printer is test_simulated_pairing.py's; here it answers
+        # `applied` as that check does.
+        self.link.model = 'H2S'
+        # Connected already, in setUp: the run of the printer added connects it no second time.
+        self.link.connect = lambda: self.link
+        loop = rl.RunLoop(config, client, None, clock=self.clock, sleep=sleep,
                           log=self.logged.append, executor=rl.InlineExecutor(),
                           download_dir=self.tmp, rand=lambda: 0.0, instance='sim',
-                          save_token=lambda *a: None)
+                          save_token=lambda *a: None,
+                          start_printer=lambda _entry: (self.link, None),
+                          check_addition=joined_steps.APPLIED_CHECK,
+                          addition_executor=rl.InlineExecutor())
 
         def tick(seconds):
             sleep(seconds)
@@ -302,12 +316,21 @@ class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
 
         self.link.upload = slow_upload
 
-        # Pairing: offered, typed on the page, collected, the first sync.
+        # Pairing: offered, typed on the page, collected, the first sync; then the printer
+        # added on the page, handed out, checked and listed.
         loop.tick()
-        self.assertEqual(relay.pair(USER, 'b6mq-dn77').status, 201)
+        self.assertEqual(relay.pair_connector(USER, 'b6mq-dn77', 'Shop').status, 201)
         tick(30)
         self.assertTrue(client.token)
         tick(1)
+        values = {'serial': self.sim.serial, 'access_code': self.access_code,
+                  'address': '127.0.0.1'}
+        self.assertEqual(relay.add_printer(USER, 'd3f8a61c09b27e450', 'Shop H2S', values,
+                                           joined_steps.ADDITION).status, 202)
+        for _ in range(15):
+            tick(1)
+            if relay.printer(USER).body['printer']['state'] == 'free':
+                break
         printer = relay.printer(USER).body['printer']
         self.assertEqual((printer['state'], printer['name']), ('free', 'Shop H2S'))
         # The printer's word fresh on the fake clock before the send, as the printer's own
@@ -318,7 +341,7 @@ class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
         # inline job meanwhile, would mark the delivery job stale (an extra report, at an
         # elapsed time that depended on that thread).
         self.link.request_report()
-        self.wait_until(lambda: rl.RunLoop._fresh(self.link.snapshot()),
+        self.wait_until(lambda: rl.PrinterRun._fresh(self.link.snapshot()),
                         "the printer's fresh report before the send")
 
         # The send, followed as a page's stream follows it.
@@ -692,7 +715,7 @@ def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
         assert ready.wait(10)                                  # a ceiling
         sim = holder['printer']
         link = pr.PrinterLink('127.0.0.1', sim.serial, sim.access_code, ports=sim.ports,
-                              clock=clock)
+                              clock=clock, whole_report_seconds=0)   # the gate open
         arrivals = Arrivals()
         arrivals.attach(link)
         link.connect()
@@ -727,9 +750,11 @@ def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
     assert not thread.is_alive()
     text = out.getvalue()
     assert f'MQTT {sim.mqtt_port}, FTPS {sim.ftps_port}' in text
-    assert '--printer-ports' in text and 'access code 12345678' in text
-    # The pair command it names is the downloaded file's, which carries the address itself.
-    assert "uv run connector.py pair --printer-ports" in text and '--backend' not in text
+    assert 'access code 12345678' in text
+    # The address to type on the page carries its ports (the simulated printer's form,
+    # taken by a printer connector of a PenguinSlicer that is not hosted).
+    assert f'IP address 127.0.0.1:{sim.mqtt_port},{sim.ftps_port}' in text
+    assert '--printer-ports' not in text
     assert f'received {SUFFIXED}' in text and '"gcode_state": "FINISH"' in text
     assert text.rstrip().endswith('stopped')
     # --keep-files: the file the printer received, whole, for the joined suite to compare.
@@ -801,11 +826,14 @@ class TestReportsChanges(SimTestCase):
     def test_with_reports_changes_the_whole_status_is_sent_only_when_asked_for(self):
         idle = self.scenario['idle']
         self.wait_to_hear(1, 'the answer to the request at the connection')
-        self.assertEqual(json.loads(self.heard[0][0]), {'print': idle})
+        # Marked as a printer of changes marks them (msg 0 whole, msg 1 a change; believed).
+        self.assertEqual(json.loads(self.heard[0][0]),
+                         {'print': {**idle, 'command': 'push_status', 'msg': 0}})
         before = len(self.heard)
         self.sim.publish({'stg_cur': 7, 'mc_percent': idle['mc_percent']})
         self.wait_to_hear(before + 1, 'the change')
-        self.assertEqual(json.loads(self.heard[before][0]), {'print': {'stg_cur': 7}})
+        self.assertEqual(json.loads(self.heard[before][0]),
+                         {'print': {'command': 'push_status', 'msg': 1, 'stg_cur': 7}})
         self.wait_until(lambda: self.link.raw_report().get('stg_cur') == 7, 'the change merged')
         # The whole report heard at the connection is kept: every idle key is still there.
         report = self.link.raw_report()

@@ -54,6 +54,8 @@
       "ended_after": "2026-12-07T19:39:48Z",
       "ended_age_s": 1200
     },
-    "printer_notice": null
+    "printer_notice": null,
+    "model_standing": "seen",
+    "printer_warnings": []
   }
 }

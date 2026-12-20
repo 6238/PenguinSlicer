@@ -31,8 +31,10 @@ def cookie(clock, user):
 
 
 def open_stream(port, clock, user, job):
-    """A page's progress stream on `job`, open once its first two events are read."""
-    page = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S,
+    """A page's progress stream on `job`, open once its first two events are read. The client
+    loads no certificate store (`verify=False`): the address is plain HTTP on loopback, and
+    forty clients loading it were most of a test's time (the stage 2 review's F10)."""
+    page = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S, verify=False,
                         cookies={COOKIE_NAME: cookie(clock, user)})
     answer = page.send(page.build_request("GET", f"/api/slices/{job}/events",
                                           headers=DEV_GROUP), stream=True)

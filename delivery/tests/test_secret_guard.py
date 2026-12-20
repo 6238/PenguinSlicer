@@ -42,8 +42,29 @@ def test_a_pairing_code_in_any_of_its_forms_is_found(no_secret_in_a_line, paired
 
 def test_a_code_typed_wrong_is_a_secret_too(no_secret_in_a_line):
     bench = Bench()
-    assert bench.relay.pair(ALEX, 'QQQQ-RRRR').status == 404
+    assert bench.relay.pair_connector(ALEX, 'QQQQ-RRRR', 'Shop').status == 404
     assert planted(no_secret_in_a_line, bench, typed='QQQQRRRR')
+
+
+def test_an_access_code_typed_in_an_addition_is_found(no_secret_in_a_line, paired):
+    values = {'serial': '0938TESTPRINTR2', 'address': '192.168.1.52', 'access_code': '73915820'}
+    paired.relay.add_printer(ALEX, paired.connector_record()['connector'], 'Garage H2S',
+                             values, 'c' + '1' * 16)
+    assert planted(no_secret_in_a_line, paired, detail='refused 73915820')
+
+
+def test_an_access_code_handed_to_a_connector_in_an_addition_is_found(no_secret_in_a_line):
+    from penguin_delivery_connector import additions
+    from penguin_delivery_connector.config import SettingsWriter
+    writer = SettingsWriter(ConnectorConfig(backend_url='https://relay.test'),
+                            save=lambda config: None)
+    taken = additions.Additions(writer=writer, check=None, executor=None,
+                                note=lambda *a, **k: None, add_secret=lambda code: None,
+                                on_added=None, token=lambda: 't', ports_allowed=False)
+    taken.given({'id': 'c' + '2' * 16, 'printer': 'p' + '2' * 16, 'add': True,
+                 'values': {'serial': '0938TESTPRINTR2', 'address': '192.168.1.52',
+                            'access_code': '81726354'}})
+    assert connector_said(no_secret_in_a_line, 'refused 81726354')
 
 
 def test_a_download_address_is_found(no_secret_in_a_line, paired):

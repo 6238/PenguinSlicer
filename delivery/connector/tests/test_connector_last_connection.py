@@ -102,24 +102,10 @@ def test_a_damaged_file_is_none(tmp_path):
 
 
 class TestPair(PairTestCase):
-    def test_pair_writes_the_file(self):
-        network = FakeNetwork(self.clock, tool_output=LINUX)
-        with mock.patch.object(main_mod, 'network_tools',
-                               lambda os_name, clock=None: network.tools()):
-            rc = self.run_pair(['10.0.0.42', '01P00A', '12345678'])
-        self.assertEqual(rc, 0)
-        written = last_connection.load(last_connection.path_in(self.dir))
-        self.assertEqual(written['by'], 'pair')
-        self.assertEqual(written['at'], WALL + self.clock())
-        self.assertEqual(written['printer_address'], '10.0.0.42')
-        self.assertEqual(written['address'], '192.168.1.23')
-        with open(last_connection.path_in(self.dir), encoding='utf-8') as handle:
-            self.assertNotIn('12345678', handle.read())
-
-    def test_a_printer_that_does_not_answer_pair_writes_no_file(self):
-        from test_connector_cli import SilentPrinterLink
-        self.check.fails = 'ports'
-        self.run_pair(['10.0.0.42', '01P00A', '12345678'], link=SilentPrinterLink)
+    def test_pair_writes_no_file_of_the_last_connection(self):
+        """`pair` reaches no printer (several printers: printers are added on the page), so
+        it writes no file of the last connection; `run` writes one for each printer."""
+        self.assertEqual(self.run_pair(), 0)
         self.assertFalse(os.path.exists(last_connection.path_in(self.dir)))
 
 
@@ -132,3 +118,27 @@ def test_the_file_written_by_pair_gives_the_second_last_connected_sentences_sour
     assert looking.outage.report()['last_message_from'] == 'pair'
     assert looking.outage.report()['last_message_age_s'] == 300
     assert BACKEND
+
+
+def test_each_printer_has_its_own_file_and_the_printer_of_before_keeps_the_old_name(tmp_path):
+    """The several printers design: the file of the last connection becomes one per printer,
+    by printer id; the printer of a home of before (no id yet) keeps the file's old name,
+    which `moved` renames once the relay assigns its id."""
+    home = str(tmp_path)
+    assert last_connection.path_in(home) == os.path.join(home, 'last-connection.json')
+    assert last_connection.path_in(home, 'p2179899153f1b1a3') == os.path.join(
+        home, 'last-connection-p2179899153f1b1a3.json')
+    assert last_connection.path_in(home, '') == last_connection.path_in(home)
+    last_connection.save(last_connection.path_in(home), at=5.0, by='run')
+    assert last_connection.moved(home, 'p2179899153f1b1a3') is True
+    assert last_connection.load(last_connection.path_in(home, 'p2179899153f1b1a3'))['at'] == 5.0
+    assert not os.path.exists(last_connection.path_in(home))
+    assert last_connection.moved(home, 'p2179899153f1b1a3') is False
+
+
+def test_a_forgotten_printers_file_is_removed(tmp_path):
+    home = str(tmp_path)
+    path = last_connection.path_in(home, 'p2179899153f1b1a3')
+    last_connection.save(path, at=5.0, by='run')
+    assert last_connection.remove(path) is True and not os.path.exists(path)
+    assert last_connection.remove(path) is True

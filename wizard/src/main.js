@@ -11,6 +11,7 @@ import { browserEnvironment, randomId, softwareDrawing } from './environment.js'
 import { createGeometryClient } from './geometry-client.js';
 import { createHoldMeter } from './hold-meter.js';
 import { createLayout, printerOf } from './layout.js';
+import { catalogPrinter } from './configuration.js';
 import { createLayerPreview } from './panel/layer-preview.js';
 import { createLayoutStep } from './panel/layout-step.js';
 import { createSendStep } from './panel/send-step.js';
@@ -25,7 +26,10 @@ import { createPartsStep } from './panel/parts-step.js';
 import { createPrinterIcon } from './panel/printer-icon.js';
 import { createSeenEndings, watchSeen } from './seen-endings.js';
 import { sendLead } from './last-ending.js';
-import { createPrinterStatus, pollSecondsOf } from './printer.js';
+import { createPrinterStatus, createPrintersList, pollSecondsOf } from './printer.js';
+import { createConfigArea } from './config/area.js';
+import { createSectionRegistry } from './config/sections.js';
+import { createPrintersSection } from './config/printers/section.js';
 import { createPairing } from './pairing.js';
 import { createConnectionChange } from './connection-change.js';
 import { createPrintCard } from './panel/print-card.js';
@@ -231,7 +235,15 @@ const layoutStep = createLayoutStep(document.querySelector('section.step[data-st
   }),
 });
 const settings = createSettings({ store, storage });
-const settingsStep = createSettingsStep({ root: document.getElementById('wizard'), settings, store, window });
+// the Settings step asks the slice service's check of the profile's changes for the plate's printer
+// type and nozzle (POST /api/profiles/check), and writes the page lines catalog_lost_shown and
+// printer_type_none (several printers)
+const settingsStep = createSettingsStep({
+  root: document.getElementById('wizard'), settings, store, window, api,
+  report: (what, fields) => { reports.pageLine(what, fields).catch(() => {}); },
+});
+// the plate's changes as a map, as the Settings step's check sends them
+const changesMap = () => Object.fromEntries(settings.changes().map((c) => [c.name, c.value]));
 // the changes may turn supports on or off: the Layout step's spacing follows, and nothing moves
 settings.subscribe(() => layout.settingsChanged());
 
@@ -267,7 +279,9 @@ let printing = null;
 const slicing = createSlicing({
   api, clock: realClock, storage, store, settings, layout, panel, newId: () => randomId(),
   report: (what, fields) => reports.failure(what, fields),
-  ready: () => opened.then(() => parts.idle()).then(() => layout.catchUp()).then(() => layout.idle()),
+  // (and once the configuration is worked out for the plate's printer type and nozzle)
+  ready: () => opened.then(() => parts.idle()).then(() => layout.catchUp()).then(() => layout.idle())
+    .then(() => opened).then((outcome) => (outcome.workedOut ? outcome.workedOut() : null)),
   back: () => opened.then((outcome) => (outcome.opened ? { quiet: Boolean(outcome.selfReload) || signIn.cameBack() } : null)),
   printer: { find: (slice) => printing.find(slice), resume: (found, how) => printing.resume(found, how) },
 });
@@ -287,14 +301,28 @@ const previewStep = createPreviewStep(document.querySelector('section.step[data-
 // After Send: the user's own delivery job followed on the print card, Cancel sending and Stop
 // following, the last-print note, and the returning page's delivery job.
 const pollMeta = document.querySelector('meta[name="penguinslicer-printer-poll-s"]');
+// on the Send step with a sliced plate, the status is asked for that plate (PR-13)
+const plateSlice = () => {
+  if (store.get().step !== 'send') return null;
+  const m = slicing.model();
+  return m.kind === 'done' ? m.slice : null;
+};
 const printerStatus = createPrinterStatus({
-  api, clock: realClock, store, pollS: pollSecondsOf(pollMeta ? pollMeta.content : null),
-  // on the Send step with a sliced plate, the status is asked for that plate (PR-13)
-  plateSlice: () => {
-    if (store.get().step !== 'send') return null;
-    const m = slicing.model();
-    return m.kind === 'done' ? m.slice : null;
-  },
+  api, clock: realClock, store, pollS: pollSecondsOf(pollMeta ? pollMeta.content : null), plateSlice,
+});
+// Several printers (stage 2): the printers list (GET /api/printers, kept in the store as `printers`),
+// started where the printer's status is; and the configuration area behind the gear, which lists the
+// registered sections, Printers first. Each is a module its unit fills (printer.js's
+// createPrintersList, config/area.js, config/printers/section.js); until then none asks or draws
+// anything.
+const printersList = createPrintersList({
+  api, clock: realClock, store, pollS: pollSecondsOf(pollMeta ? pollMeta.content : null), plateSlice,
+});
+const configSections = createSectionRegistry();
+// the Printers section asks the list again after each of its writes
+configSections.register(createPrintersSection({ api, store, clock: realClock, printersList }));
+const configArea = createConfigArea({
+  root: document.getElementById('wizard'), registry: configSections, store, api, clock: realClock, storage, panel,
 });
 printing = createPrinting({ api, clock: realClock, store, slicing, printerStatus, panel });
 const pairing = createPairing({ api, clock: realClock, store, panel, printerStatus });
@@ -319,12 +347,23 @@ store.subscribe((state, before) => { if (before && state.printerStatus !== befor
 const printerIcon = createPrinterIcon(document.getElementById('wizard'), {
   store, clock: realClock, closeChangeDetails: () => panel.closeChangeDetails(), pairing, confirm, printing,
   connectionChange, caseShown, seen,
+  // "How to pair a printer" opens the configuration area on Add a printer connector
+  openConfig: (section, screen) => configArea.open(section, screen),
 });
-opened.then((outcome) => { if (outcome.opened) { printerStatus.start(); printing.start(); } });
+opened.then((outcome) => { if (outcome.opened) { printerStatus.start(); printersList.start(); printing.start(); } });
 // The page's line when the user picks a filament source other than the preselected one.
 const sending = createSending({
   api, clock: realClock, store, slicing, printerStatus, printing,
   sourceChosen: (line) => reports.sourceChosen(line).catch(() => {}),
+  // several printers: the user's last printer kept, the check of a change of printer type with the
+  // plate's changes, the fit of the instances as laid out on the other printer type's plate, and
+  // the page line printer_chosen
+  storage, changes: changesMap,
+  fitCheck: (type) => {
+    const entry = catalogPrinter(store.get().settingsTable, type.printer, type.nozzle_flow);
+    return entry ? layout.fitOn(entry) : Promise.resolve(null);
+  },
+  printerChosen: (line) => reports.pageLine('printer_chosen', line),
 });
 const sendStep = createSendStep(document.querySelector('section.step[data-step="send"]'), {
   slicing, result, store, root: document.getElementById('wizard'), sending,
@@ -413,7 +452,7 @@ const opening = endOpening(opened, {
   mark: (how) => { document.documentElement.dataset.opened = how; },
 });
 
-export const wizard = { version, home, signIn, onshape, onshapePanel, groupChoice, groupDetails, signOut, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, printerStatus, pairing, printerIcon, sending, printing, printCard, opening, reloader };
+export const wizard = { version, home, signIn, onshape, onshapePanel, groupChoice, groupDetails, signOut, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, printerStatus, printersList, configSections, configArea, pairing, printerIcon, sending, printing, printCard, opening, reloader };
 
 document.documentElement.dataset.version = version;
 document.documentElement.dataset.started = 'true';

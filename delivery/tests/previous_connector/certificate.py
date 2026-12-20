@@ -1,0 +1,238 @@
+"""The serial check: the serial number in a device's certificate against the paired printer's
+(README-details.md, "The serial check").
+
+The printer's certificate holds its serial number as the certificate's common name (seen
+once, at the first setup at the H2S; believed for every printer). Neither the connector nor
+the printer library verifies the certificate, so Python gives it only in its binary (DER)
+form: `read` is a small reader of that form, standard library only, which takes out the
+subject's and the issuer's common names and the public key.
+
+`CheckedContext` stands in front of an SSL context: every socket it wraps has finished its
+handshake and passed the serial check before it is handed back, so no byte after the
+handshake (the login, the access code) reaches a device that is not the paired printer. A
+failed check closes the socket and raises `OtherSerial`, an `ssl.SSLError`, inside the
+caller's own connect: the printer library's MQTT client and its file-port client both
+connect inside a `try` that turns an `OSError` into a failed attempt, and neither calls
+anything of ours in between that could swallow it. That is why the check is in the wrap and
+not in paho's socket-open callback, whose exceptions the connector has paho swallow.
+
+The check demands the serial number and nothing more, so it can never refuse a real
+printer. The issuer and a digest of the key are read and logged at each working connection
+(`printer_certificate`), so that a stricter check can be designed from the record.
+"""
+
+import hashlib
+import ssl
+from dataclasses import dataclass
+
+#: The object identifier of a name's common name (2.5.4.3), as DER encodes it.
+_COMMON_NAME = bytes.fromhex('550403')
+#: The string types a common name may be written in.
+_STRINGS = {0x0c: 'utf-8', 0x13: 'ascii', 0x16: 'ascii', 0x14: 'latin-1', 0x1e: 'utf-16-be',
+            0x1c: 'utf-32-be'}
+#: The most characters of the issuer's name kept.
+MAX_ISSUER_CHARS = 120
+
+
+class Unreadable(ValueError):
+    """Bytes that are not a certificate this reader understands."""
+
+
+@dataclass(frozen=True)
+class Certificate:
+    """What the serial check reads of a certificate: the subject's common name (the serial
+    number), the issuer's common name, and the first 16 hexadecimal digits of the SHA-256 of
+    the public key in its DER form."""
+    common_name: str
+    issuer: str
+    key_digest: str
+
+    @property
+    def serial_end(self):
+        return self.common_name[-4:]
+
+
+def _element(data, offset):
+    """(tag, start of the content, end of the content) of the DER element at `offset`."""
+    if offset + 2 > len(data):
+        raise Unreadable('the certificate ends inside an element')
+    tag = data[offset]
+    length = data[offset + 1]
+    start = offset + 2
+    if length & 0x80:
+        count = length & 0x7f
+        if count == 0 or count > 4 or start + count > len(data):
+            raise Unreadable('an element has a length this reader does not take')
+        length = int.from_bytes(data[start:start + count], 'big')
+        start += count
+    end = start + length
+    if end > len(data):
+        raise Unreadable('an element runs past the end of the certificate')
+    return tag, start, end
+
+
+def _children(data, start, end):
+    """The (tag, start, end, whole start) of each element between `start` and `end`."""
+    found = []
+    offset = start
+    while offset < end:
+        tag, child_start, child_end = _element(data, offset)
+        found.append((tag, child_start, child_end, offset))
+        offset = child_end
+    return found
+
+
+def _common_name(data, start, end):
+    """The first common name in a Name (a SEQUENCE of SETs of SEQUENCEs of an object
+    identifier and a value), or ''."""
+    for _tag, set_start, set_end, _ in _children(data, start, end):
+        for _tag2, pair_start, pair_end, _ in _children(data, set_start, set_end):
+            parts = _children(data, pair_start, pair_end)
+            if len(parts) < 2 or parts[0][0] != 0x06:
+                continue
+            if data[parts[0][1]:parts[0][2]] != _COMMON_NAME:
+                continue
+            tag, value_start, value_end, _ = parts[1]
+            encoding = _STRINGS.get(tag)
+            if encoding is None:
+                continue
+            return data[value_start:value_end].decode(encoding, 'replace')
+    return ''
+
+
+def read(der):
+    """The Certificate in `der`, the binary form `getpeercert(binary_form=True)` gives.
+    Raises Unreadable for anything else."""
+    data = bytes(der or b'')
+    tag, start, end = _element(data, 0)
+    if tag != 0x30:
+        raise Unreadable('a certificate is a SEQUENCE')
+    tbs_tag, tbs_start, tbs_end = _element(data, start)
+    if tbs_tag != 0x30:
+        raise Unreadable('the signed part of a certificate is a SEQUENCE')
+    parts = _children(data, tbs_start, tbs_end)
+    if parts and parts[0][0] == 0xa0:            # the explicit version, when it is there
+        parts = parts[1:]
+    # serialNumber, signature, issuer, validity, subject, subjectPublicKeyInfo
+    if len(parts) < 6 or any(parts[i][0] != 0x30 for i in (1, 2, 3, 4, 5)):
+        raise Unreadable('the signed part of a certificate lacks its six first fields')
+    issuer, subject, key = parts[2], parts[4], parts[5]
+    key_der = data[key[3]:key[2]]
+    return Certificate(common_name=_common_name(data, subject[1], subject[2]).strip(),
+                       issuer=_common_name(data, issuer[1], issuer[2]).strip()[:MAX_ISSUER_CHARS],
+                       key_digest=hashlib.sha256(key_der).hexdigest()[:16])
+
+
+def same_serial(certificate, serial):
+    """Does this certificate name the paired printer? Its common name is the serial number,
+    compared without case and spaces around it."""
+    return (certificate is not None and bool(serial)
+            and certificate.common_name.strip().upper() == str(serial).strip().upper())
+
+
+class OtherSerial(ssl.SSLError):
+    """The device at the address completed the secure connection with a certificate that
+    does not name the paired printer: nothing more is sent to it. `certificate` is what was
+    read, None when it could not be read."""
+
+    def __init__(self, certificate, expected):
+        self.certificate = certificate
+        named = (f'ending in {certificate.serial_end}' if certificate is not None
+                 and certificate.common_name else 'that could not be read')
+        super().__init__(f"the device's certificate names another serial number, {named}, "
+                         f"not the paired printer's")
+        self.expected = expected
+
+    @property
+    def serial_end(self):
+        if self.certificate is None or not self.certificate.common_name:
+            return None
+        return self.certificate.serial_end
+
+
+class CheckedContext:
+    """An SSL context that hands back only sockets whose peer passed the serial check.
+
+    `inner` is the context that does the work (the printer's certificate is not verified, as
+    the printer library does not verify it); `serial` is the paired printer's serial number,
+    read afresh at each wrap (`serial()` when it is a callable), so a change of printer needs
+    no new context; `port` is `status` or `file`, as `printer_certificate` names it.
+    `on_certificate(port, certificate)` hears each check that passed, `on_other(port,
+    error)` each that failed; neither may raise into the connection (they are called inside
+    a `try`).
+
+    Everything else is the inner context's (`check_hostname`, `verify_mode`, ...), so a
+    library that reads or sets them sees what it expects."""
+
+    def __init__(self, inner, serial, port, *, on_certificate=None, on_other=None):
+        object.__setattr__(self, '_inner', inner)
+        object.__setattr__(self, '_serial', serial)
+        object.__setattr__(self, 'port', port)
+        object.__setattr__(self, 'on_certificate', on_certificate)
+        object.__setattr__(self, 'on_other', on_other)
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def __setattr__(self, name, value):
+        if name in ('on_certificate', 'on_other'):
+            object.__setattr__(self, name, value)
+        else:
+            setattr(self._inner, name, value)
+
+    def expected(self):
+        return self._serial() if callable(self._serial) else self._serial
+
+    def wrap_socket(self, sock, *args, **kwargs):
+        """Wrap and finish the handshake now, whatever the caller asked; then the check. A
+        socket whose handshake completed once does it again at no cost, so a caller that
+        asked for `do_handshake_on_connect=False` and calls `do_handshake()` itself is
+        served the same."""
+        kwargs['do_handshake_on_connect'] = False
+        secure = self._inner.wrap_socket(sock, *args, **kwargs)
+        try:
+            secure.do_handshake()
+            self.check(secure)
+        except BaseException:
+            _close(secure)
+            raise
+        return secure
+
+    def check(self, secure):
+        """Raise OtherSerial, before anything is sent, when the peer is not the paired
+        printer."""
+        expected = self.expected()
+        try:
+            certificate = read(secure.getpeercert(binary_form=True))
+        except (Unreadable, ValueError, OSError):
+            certificate = None
+        if same_serial(certificate, expected):
+            self._tell(self.on_certificate, certificate)
+            return certificate
+        error = OtherSerial(certificate, expected)
+        self._tell(self.on_other, error)
+        raise error
+
+    def _tell(self, hook, value):
+        if hook is None:
+            return
+        try:
+            hook(self.port, value)
+        except Exception:                   # noqa: BLE001  (never into the connection)
+            pass
+
+
+def _close(sock):
+    try:
+        sock.close()
+    except Exception:                       # noqa: BLE001  (closing; nothing left to say)
+        pass
+
+
+def unverified_context():
+    """The context the printer's connections use: TLS, its certificate not verified (it is
+    signed by nobody a computer knows)."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    return context

@@ -354,30 +354,27 @@ No mechanism defends against the owner or a user of the same Onshape group.
 
 ## Differences from the code as built
 
-- `delivery/connector/penguin_delivery_connector/__main__.py`: `SUPPORTED_MODEL` and the
-  pairing warning go.
-- `printer_report.py`: the merge as above (today every message merges and lists replace
-  whole; `reset` at a connection stays); `KEEP` gains three keys.
-- `printer.py`: the start becomes the connector's own message, its answer read; the gate in
-  front of `request_report` and of the library's own `pushall`; the upload folder from the
-  family. `_whole_since_connect`, `_carries_main_state` and `_ask_model` exist and are reused.
-- `run_loop.py`: the before-start report for a changes-only family; the waits'
-  `request_report` through the gate. `connection_check.py`: its `PUSHALL` through the gate.
-- `printer_reading.py`: `_loaded`'s unlisted slot; the card state; the signing bits; the
-  model's identity order. The family table is new beside `MODEL_IDS` and `SERIAL_PREFIXES`.
-- `plate_fit.py`: the model refusal and the card refusals before the nozzle's;
-  `printer_warnings`.
-- `delivery/simulator/printer.py`: the new scenario keys beside `reports`.
-- Contracts: the printer object, the connector and the relay, under "To be built" with
-  examples under `contracts/examples/to-be-built/`.
-- `make -C delivery fault-tables`: today it reads Orca's repository only; it gains Bambu
-  Lab's server for the X1, P1 and A1 families.
-- `delivery/README.md` "Which printers are supported" and "The printer's required mode",
-  `delivery/README-details.md`, `docs/guides/how-to-pair-a-printer.md`, the two new guide
-  pages, the plan's backlog
-  entry "Other Bambu Lab models" (closed by this work, beside the entry
-  [one nozzle of a two-nozzle printer](../plans/penguin-slicer-plan.md#one-nozzle-of-a-two-nozzle-printer)), and the scenarios'
-  README.
+Built in stage 2 of [the plan](../plans/2026-12-17-before-other-groups-plan.md) (Thu
+2026-12-17, not yet shipped), units 2M and 2N; printer delivery's `README-details.md` states it
+as built. Where the code differs from these details:
+
+- `make -C delivery fault-tables` reads Orca's repository only: Bambu Lab's server is not
+  reached for the X1, P1 and A1 families (the plan's decision 7), and `table_key` gives None
+  for them, so their faults show their code with no sentence.
+- The standing is worked out from the printer record's `model` alone; the serial's prefix is
+  read only for a record that keeps no model, and a disagreement only where both are given
+  (2M, decisions 1 and 2).
+- `printer_family` of the P2S gives `start_address`, `upload_folder` and `reports` as null
+  ("not known"); a two-nozzle model, or one listed outside the catalog, has no family (null).
+  `start_refusal` returns the code.
+- `model_name` and the sentences name a model no table lists in the one form, "Bambu Lab "
+  and the text as the printer reported it, cut to 40 characters.
+- The design's `upload_refused` and `start_not_shown` are `delivery.upload_failed` and
+  `delivery.start_timeout`, whose remedies hold the step about LAN Only Mode and Developer
+  Mode in their own sentences; the link "How to check" beside it on the print card is not
+  built ([the backlog entry](../plans/penguin-slicer-plan.md#how-to-check-on-the-print-card)).
+- `ams_slot_empty`'s emptied tray (`{"id": "1"}`, no `tray_type`) keeps its old `tray_type`
+  under the merge by id; which is right stays for a calibration run (2N, 2J1).
 
 ## Adversarial review (folded in)
 

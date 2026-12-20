@@ -134,9 +134,9 @@ def test_a_printer_link_that_cannot_delete_leaves_the_printers_files_alone(tmp_p
 
 
 def test_the_size_of_a_file_already_gone_is_unknown(tmp_path):
-    assert rl.RunLoop._size_of(str(tmp_path / 'gone.3mf')) is None
+    assert rl.PrinterRun._size_of(str(tmp_path / 'gone.3mf')) is None
     (tmp_path / 'here.3mf').write_bytes(b'12345')
-    assert rl.RunLoop._size_of(str(tmp_path / 'here.3mf')) == 5
+    assert rl.PrinterRun._size_of(str(tmp_path / 'here.3mf')) == 5
 
 
 def test_the_printer_librarys_word_of_an_unknown_kind_is_ignored_on_its_thread(connector):

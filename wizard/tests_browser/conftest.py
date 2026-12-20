@@ -105,9 +105,14 @@ class Wizard:
     def phase_2_printer(self, message):
         """Whether a console error is the browser's line for the 404 front.no_such_request a front
         server of phase 2 answers to the page's one ask for the printer's status: the answer that
-        hides the icon, not a problem of the page."""
+        hides the icon, not a problem of the page. Likewise the 404 a front server of before stage
+        2 answers to the page's first ask for the printers list (GET /api/printers), after which
+        the page reads GET /api/printer as built and asks the list no more."""
         url = (message.location or {}).get("url", "")
-        return self.server.printer is None and urllib.parse.urlsplit(url).path == "/api/printer"
+        path = urllib.parse.urlsplit(url).path
+        if path == "/api/printers":
+            return self.server.printer is None or self.server.before or self.server.printers_before
+        return self.server.printer is None and path == "/api/printer"
 
     def wait_opened(self):
         self.page.wait_for_selector('html[data-started="true"]', state="attached")

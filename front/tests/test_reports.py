@@ -471,5 +471,7 @@ def test_each_what_has_its_kind_as_the_sentry_design_tabulates_it():
         "layout_failed": reports.KIND_SERVICE, "page_failed": reports.KIND_SERVICE,
         "loop_guard_tripped": reports.KIND_OWN_ROW,
         "printer_case_shown": reports.KIND_NOTE, "last_ending_badge_shown": reports.KIND_NOTE,
-        "last_ending_seen": reports.KIND_NOTE, "source_chosen": reports.KIND_NOTE}
+        "last_ending_seen": reports.KIND_NOTE, "source_chosen": reports.KIND_NOTE,
+        "printer_chosen": reports.KIND_NOTE, "catalog_lost_shown": reports.KIND_NOTE,
+        "printer_type_none": reports.KIND_NOTE}
     assert set(reports.WHAT_KINDS) == set(reports.WHAT)

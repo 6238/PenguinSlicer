@@ -76,7 +76,8 @@ def test_not_paired():
 def test_connector_never_reported():
     bench = Bench()
     assert bench.offer().status_code == 404
-    assert bench.relay.pair(ALEX, 'B6MQDN77').status == 201      # no token collected yet
+    assert bench.relay.pair_connector(ALEX, 'B6MQDN77', 'Shop').status == 201   # no token yet
+    bench.printer_added()
     report = refused_send(bench)
     assert report['code'] == 'delivery.connector_never_reported'
     assert report['retryable'] is True

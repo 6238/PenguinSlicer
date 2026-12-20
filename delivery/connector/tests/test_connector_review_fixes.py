@@ -96,58 +96,20 @@ class TestTheScreenSaysPenguinSlicer(PairTestCase):
         self.assertNotIn('Relay:', text)
         self.assertNotIn('the relay', text)
 
-    def test_an_already_paired_connector_names_penguinslicers_address(self):
-        self.run_pair(['10.0.0.42', '01P00A', '12345678'])
-        cfg.save_token('signed', self.path)
-        self.out = io.StringIO()
-        self.run_pair([])
-        text = self.out.getvalue()
-        self.assertIn('already paired', text)
-        self.assertIn('PenguinSlicer at https://example.test', text)
-        self.assertNotIn('relay', text)
+class TestTheOfferCarriesTheEarlierPairing(LoopCase):
+    """The several printers design: the former token and `--fresh` are gone; the offer
+    carries the earlier pairing the connector holds, and no token."""
 
-
-# -- pair --fresh keeps its former token as proof --------------------------------------------
-
-class TestFreshKeepsItsFormerToken(PairTestCase):
-    def test_fresh_keeps_the_former_token_apart_from_the_token(self):
-        self.run_pair(['10.0.0.42', '01P00A', '12345678'])
-        cfg.save_token('signed-a', self.path)
-        self.run_pair(['10.0.0.42', '01P00A', '12345678'], argv=['--fresh'])
-        written = cfg.load_config(self.path)
-        self.assertEqual((written.token, written.former_token), ('', 'signed-a'))
-
-    def test_a_saved_token_drops_the_former_one(self):
-        cfg.save_config(cfg.ConnectorConfig(backend_url='https://example.test',
-                                         former_token='signed-a'), path=self.path)
-        cfg.save_token('signed-b', self.path)
-        written = cfg.load_config(self.path)
-        self.assertEqual((written.token, written.former_token), ('signed-b', ''))
-
-
-class TestTheOfferCarriesTheFormerToken(LoopCase):
-    def test_the_code_is_offered_with_the_former_token_until_a_new_one_is_collected(self):
-        self.config.former_token = 'signed-a'
+    def test_the_code_is_offered_with_the_earlier_pairing(self):
+        self.config.pairing = {'group': '61a9c0d2e4b7f80012345678',
+                               'paired_at': '2026-11-21T16:04:52Z'}
         cfg.save_config(self.config, path=self.path)
         pairing.save_code(self.code_path, 'B6MQDN77')
         self.relay.exchange_result = None
         loop = self.make()
         loop.tick()
-        self.assertEqual(self.relay.offers[-1]['former_token'], 'signed-a')
-        self.relay.exchange_result = 'signed-b'
-        self.clock.advance(31)
-        loop.tick()
-        self.assertEqual(loop.config.former_token, '')
-        self.assertEqual(cfg.load_config(self.path).former_token, '')
-
-    def test_the_client_sends_the_former_token_as_its_bearer(self):
-        session = HeaderSession(Response(404, {'error': 'not paired'}))
-        client = RelayClient('https://example.test', session=session)
-        self.assertIsNone(client.exchange('B6MQDN77', connector='d3f8a61c09b27e450',
-                                          former_token='signed-a'))
-        self.assertEqual(session.headers[0]['Authorization'], 'Bearer signed-a')
-        self.assertEqual(session.posted[0][1], {'code': 'B6MQDN77',
-                                                'connector': 'd3f8a61c09b27e450'})
+        self.assertEqual(self.relay.offers[-1]['pairing'], self.config.pairing)
+        self.assertNotIn('former_token', self.relay.offers[-1])
 
     def test_without_a_former_token_the_offer_carries_no_bearer(self):
         session = HeaderSession(Response(404, {'error': 'not paired'}))
@@ -265,20 +227,26 @@ class TestStatusInPlainWords(unittest.TestCase):
 
     def test_a_connector_with_no_token_and_no_code_says_how_to_pair(self):
         text = self.status('', PingingRelay())
-        self.assertIn('PenguinSlicer: not paired: run `uv run connector.py pair`', text)
+        # `run` with no token makes a pairing code and offers it (several printers).
+        self.assertIn('PenguinSlicer: not paired: run `uv run connector.py run`', text)
 
     def test_a_token_penguinslicer_refuses_is_said_in_plain_words(self):
-        from penguin_delivery_connector.relay_client import TokenRejected, Unpaired
+        from penguin_delivery_connector.relay_client import Removed, TokenRejected, Unpaired
         relay = PingingRelay(token='signed')
         relay.ping_error = TokenRejected('the relay rejected the token')
         self.assertIn("it no longer accepts the printer connector's pairing",
                       self.status('signed', relay))
         self.out = io.StringIO()
-        relay.ping_error = Unpaired('ping answered 403: this connector has been unpaired')
-        self.assertIn('the printer has been unpaired there', self.status('signed', relay))
+        relay.ping_error = Unpaired('ping answered 403')
+        self.assertIn("it did not recognise this printer connector's pairing",
+                      self.status('signed', relay))
+        self.out = io.StringIO()
+        relay.ping_error = Removed('ping answered 403', '2026-11-21T16:04:52Z')
+        self.assertIn('someone removed this printer connector there',
+                      self.status('signed', relay))
 
     def test_a_printer_named_by_its_model_only(self):
-        self.assertEqual(main_mod._printer_named(cfg.ConnectorConfig(printer_model='H2S')),
+        self.assertEqual(main_mod._printer_named(cfg.PrinterSettings(printer_model='H2S')),
                          'Bambu Lab H2S')
 
     def test_a_paired_connector_says_in_plain_words_what_penguinslicer_sees(self):

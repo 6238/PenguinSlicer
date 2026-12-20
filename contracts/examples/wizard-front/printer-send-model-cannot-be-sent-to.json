@@ -1,0 +1,7 @@
+{
+  "code": "delivery.model_cannot_be_sent_to",
+  "message": "PenguinSlicer cannot send to a Bambu Lab P2S yet.",
+  "remedy": "Choose another printer.",
+  "retryable": false,
+  "detail": "slicing_only: printer p9a4d7e2c05b1f836 is a Bambu Lab P2S, standing slicing_only"
+}

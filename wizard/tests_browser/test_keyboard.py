@@ -101,7 +101,9 @@ def test_a_plate_is_taken_from_parts_to_download_by_keyboard_alone(page, front_s
 def test_a_plate_is_taken_from_parts_through_send_to_a_prints_end_by_keyboard_alone(page):
     """Phase 5: the same walk against the fake front server with a free printer, Send by Enter, the
     print card followed to its end, the card of the last print, and Send back for the same sliced plate."""
-    with FakeFrontServer(DIST, printer=True) as server:
+    # (a front server of stage 1, so that the page reads GET /api/printer as the one printer, as
+    # this walk scripts it; the printers list's own walks are in test_send_choice.py)
+    with FakeFrontServer(DIST, printer=True, printers_before=True) as server:
         server.set_printer(example("printer-free.json"))
         w = Wizard(page, server, width=320)
         walk_to_send(w, page)

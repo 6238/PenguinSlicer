@@ -176,8 +176,8 @@ components is fixed here and in the contracts.
 - **A failed slice** for the other printer type and nozzle: the Preview step's failure as built, with
   **Go back to <name>** restoring the previous target and its slice from `slices`.
 - **The nozzle's line** (`send-step.js`), only once `slices` holds a slice for the target's
-  printer type and the nozzle chosen: fitted `null`, "<name> has not reported its nozzle yet, so PenguinSlicer
-  cannot check it." / "Send turns on when it does. You can download the file now."; fitted
+  printer type and the nozzle chosen: fitted `null`, "PenguinSlicer cannot check the nozzle until <name>
+  reports it." / "Send turns on when it does. You can download the file now."; fitted
   differing, "<name> has a <fitted> nozzle. Fit the <chosen> nozzle." with **Slice for the
   <fitted> nozzle instead** when the catalog holds the fitted nozzle for the printer type (it
   sets `nozzle`, clears nothing else and opens the Preview step); fitted matching by diameter
@@ -405,14 +405,15 @@ configuration document and does not go through the configuration's save.
   deploy's overlap, a relay started since, a request already gone) is answered `404` and
   dropped, with the line `printer_values_dropped` (`group`, `connector`, `printer`, `ask`,
   `why` `no_ask`), never a value. The page answer is `200 {"serial", "address",
-  "access_code"}`; `409 delivery.connector_offline`; `504 delivery.values_no_answer` after the
-  wait. **Four cases on the page:** asking, "Asking <connector>…"; shown; not connected,
-  "<connector> is not connected, so these cannot be shown."; no answer, "<connector> did not
-  answer." with **Try again**, which sends a new request. No answer covers a front server that
-  stopped while the request waited (the page's request ends without an answer, read as no
-  answer), the two relays of a deploy each holding half the exchange, and a connector without
-  `printer_values` (an older connector: the relay puts no ask, and the request waits out its
-  15 s). The request lives only in the relay's memory; neither the relay nor the front server
+  "access_code"}`; `409 delivery.connector_offline`; `409 delivery.connector_needs_restart` at
+  once for a connector without `printer_values` (an older connector: the relay puts no ask);
+  `504 delivery.values_no_answer` after the wait. **Five cases on the page:** asking, "Asking
+  <connector>…"; shown; not connected, "These cannot be shown while <connector> is not
+  connected."; needs a restart, "<connector> needs a restart to take PenguinSlicer's update.
+  Restart it on its computer, then try again." with **Try again**; no answer, "<connector> did
+  not answer." with **Try again**, which sends a new request. No answer covers a front server
+  that stopped while the request waited (the page's request ends without an answer, read as no
+  answer) and the two relays of a deploy each holding half the exchange. The request lives only in the relay's memory; neither the relay nor the front server
   retries it, and the page does not either until Try again.
 
   **What holds "never kept, logged or sent to Sentry":** (1) the front server's log withholds
@@ -497,7 +498,7 @@ that produces it on purpose; each passes `check_user_words.py`
 | `delivery.too_many_printers` | `409` | add | false | "The printer connector Shop already serves 10 printers." "Remove one before adding another." |
 | `delivery.too_many_connectors` | `409` | pair | false | "This Onshape group already has 20 printer connectors." "Remove one before pairing another." |
 | `delivery.printer_not_named` | `409` | send without `printer`, several printers | false | "This Onshape group has several printers, and this page did not say which." "Reload the page to choose a printer." |
-| `delivery.connector_needs_restart` | final report of a delivery job | not started at the upgrade | false | "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update." "Send it again once it has restarted." |
+| `delivery.connector_needs_restart` | final report of a delivery job; `409` of a send to such a printer connector's printer; `409` of a printer's three values, at once, from a printer connector without `printer_values` (variant `values`) | not started at the upgrade; the printer connector cannot be asked | false | "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update." "Restart the printer connector on its computer, then send again."; for the three values "The printer connector Shop needs a restart to take PenguinSlicer's update." "Restart it on its computer, then try again." |
 
 `delivery.printer_unknown` (`404`) gains the routes that name a printer it has no record of
 (send, rename), and its built sentence, which uses the retired word "paired" and the printer
@@ -542,8 +543,20 @@ Every result is written into the printer record (`result`) by whichever relay he
 page learns a `rejected` reported to the relay that does not hold the addition.
 
 **The outage case `connector_needs_restart`**, the tenth: the printer's connector synced without
-the ability `several_printers`. "The printer connector <name> needs a restart to take
-PenguinSlicer's update."; its one step links "How to restart the printer connector".
+the ability `several_printers`. The relay sends it with the state `offline` while the printer
+connector is online. "The printer connector <name> needs a restart to take PenguinSlicer's
+update." "It keeps its pairing and its printers. Until it restarts, PenguinSlicer cannot send to
+<printer> or show its state."; its one step, "At the computer running the printer connector
+<name>, restart it.", links "How to restart the printer connector" to the guide page's section
+"After the update: getting your printer back"; the Send step says "Send is off until the printer
+connector is restarted on its computer."
+
+**The steps of a printer of the list** point to the printer's screen in the configuration's
+Printers section wherever the steps of a printer that cannot be connected to say "below" (the
+fields to change the access code or the IP address, and Unpair this printer, which the printer
+details of the list do not draw): for example "Enter it in the configuration's Printers section:
+open it with the gear and choose Shop H2S. Press Change beside the access code, type it and press
+Save.", and a printer whose serial number is gone is removed there and the printer at hand added.
 
 ## Two users at once
 
@@ -1023,7 +1036,7 @@ To be built, since a command reads them.
 | `remove_connector(asker, connector, pairing)` | `DELETE /api/printer/connectors/<id>?pairing=<paired.at>` | `200`, whatever the connector's printers are doing; `429`; `StoreUnavailable` as every call. Unknown, already removed, or a `pairing` that is not the current one is `200` with nothing changed |
 | `add_printer(asker, connector, name, values, addition)` | `POST /api/printer/printers` | `202` `{"addition", "printer", "result"?}` (a repeat of one addition answers with the same ids); `404` connector, `printer_was_removed`; `409` taken, too many, `connector_offline`; `422` name, serial, access code, address; `429`; `StoreUnavailable` as every call |
 | `update_printer(asker, printer, save, name=None, nozzles_added=None, nozzles_removed=None)` | `PATCH /api/printer/printers/<id>` | as `rename_connector`, plus `404` `delivery.printer_was_removed` and `422` `delivery.nozzles_invalid`; a repeated `save` answers as the first and writes nothing; one history entry with a line for each change |
-| `printer_values(asker, printer)` | `GET /api/printer/printers/<id>/values` | `200` `{"serial", "address", "access_code"}`; `404` unknown or removed; `409` `delivery.connector_offline`; `504` `delivery.values_no_answer` (also for a connector without `printer_values`); `429`. Writes `printer_values_asked` with its outcome, never a value. Never retried by the relay or the front server |
+| `printer_values(asker, printer)` | `GET /api/printer/printers/<id>/values` | `200` `{"serial", "address", "access_code"}`; `404` unknown or removed; `409` `delivery.connector_offline`; `409` `delivery.connector_needs_restart` at once for a connector without `printer_values`; `504` `delivery.values_no_answer`; `429`. Writes `printer_values_asked` with its outcome, never a value. Never retried by the relay or the front server |
 | `remove_printer(asker, printer)` | `DELETE /api/printer/printers/<id>` | `200`, whatever the printer is doing; unknown or already removed is `200`; `429`; `StoreUnavailable` as every call |
 | `send(asker, sliced_file, print_from=None, printer=None)` | `POST /api/printer/deliveries` | as built, plus `404` `delivery.printer_was_removed` and `delivery.printer_unknown` and `409` `delivery.printer_not_named` before `delivery.not_paired` |
 | `mine(asker)` | `GET /api/printer/mine` | gains `lives`, every live delivery job of the user; `live` stays, the latest sent |
@@ -1245,47 +1258,39 @@ pairing codes keep their own 10.
 
 ## Differences from the code as built
 
-- `delivery/connector`: `config.py` (one printer to a list), `__main__.py` (`pair` prompts and
-  `--fresh`, discovery at `pair`, `run` pairing when unpaired, `status` per printer, `403`
-  handling), `looking.py` and `observe.py` (per printer), `last_connection.py` (per printer),
-  the run loop (several links, additions off the sync loop), telemetry (`printer`), the model
-  from `model_marks`, no `serial_mark` or address in the sync body, the answer to an ask for
-  a printer's three values.
-- `delivery/relay`: `service.py` (keys, `_live`, records and states, pairing, send, calls, the
-  upgrade, `forget`, `assign`), `telemetry.py`, `outage.py` (address and serial fields dropped
-  from what is kept), `printer_reading.py` and `faults.py` (keyed by model in place of the
-  serial's first three characters), the day's ceiling per printer with `printer_messages_day`,
-  removal at any time with `delivery.printer_removed`, `serial_end` and `nozzles` in the
-  printer record, `update_printer` (additions and removals, a press's `save`) and
-  `printer_values` with its lines, `values_in_hand()` taking passing values only, printer
-  history ids in the save identifier's form, the store's paths; tests `test_relay_one_group_per_connector.py` and `test_relay_two_groups.py`
-  rewritten.
-- `front/`: the routes in `printer.py`, the log's withheld names, the history entries, the
-  guide pages.
-- `wizard/`: `state.js` (`printerStatus` to a list), `printer.js`, `panel/printer-icon.js`,
-  `pairing.js` and `connection-change.js` (moved to the Printers section), `sending.js`,
-  `printing.js`, `panel/send-step.js`, `storage.js` (`target`, `nozzle`, `slices`,
-  `lastPrinter`), the Settings step's Printer and Nozzle menus, the summary's third line, the
-  Layout step's line of figures with the sizes only, the nozzle's lines at Send, the
-  troubleshooting sentences without addresses, the plate-clear line, the printers that are not
-  supported left out of the main screens, the warning of one printer on two printer
-  connectors, the printer's form with its nozzles and its three fetched values.
+Built in stage 2 of [the plan](../plans/2026-12-17-before-other-groups-plan.md) (Thu
+2026-12-17, not yet shipped), in printer delivery, the front server and the wizard, against
+fakes and the simulated printer; each component's `README-details.md` states it as built and
+each unit's build record under `docs/orchestration/before-other-teams/build/` holds its
+choices. Where the code differs from these details:
+
+- The ask for a printer's three values goes to `POST /printer/connector/printer-values`, under
+  every connector route's prefix, not `/api/connector/…` (2A). A connector's `missing` answer
+  ends the fetch at once as `504 delivery.values_no_answer` (2V).
+- The sync body's printers entry flattens the descriptive object into `model`, `found_by` and
+  `found_age_s`; the start's answer reaches the relay on the acknowledgement as `start_answer`
+  (2A). `printer_values_given` is a telemetry event of both halves, not a `note` (2J1).
+- The relay accepts an address with the simulated printer's ports (`host:mqtt,ftps`) from any
+  front server (2J1). A job ended by a removal ends `failed` with `delivery.printer_removed`,
+  and a print stop not yet taken shows on its final report as `lapsed` with
+  `delivery.stop_after_removal` (2R, 2J1).
+- The limits (20 printer connectors, 10 printers, 5 additions waiting, 24 hours, 10 minutes)
+  are constants of `printer_records.py`, not `RelaySettings` (2R).
+- `sending.js` keeps `slices` in memory only, and slicing never uses a kept slice of another
+  printer type ("Choosing an entry whose printer type and nozzle have a live slice uses it").
+  A change of printer type at the Send step moves the instances at once (`layout.js`'s centre
+  move follows the store's plate size). A change to a printer type that lacks the nozzle
+  chosen is held (`pending`, `heldTarget`) with Change settings and Go back (2J2).
+- `REMOVE_CONNECTOR_QUESTION` says "delete it from that computer. Its files hold their access
+  codes." (2W2).
 - **From the text before the mockup rounds** (none of it built): the Layout step's menu of the
   printer choice; `supported` depending on the fitted nozzle selecting a printer type; Nozzle
   not known greyed; "PenguinSlicer cannot send to <name> with the nozzle it now reports.";
   "No printer of this Onshape group can be sent to." with its link Printers; the printer
   details' link Printers; the Printers section with Rename, Change the access code and Change
   the IP address acting at once; `rename_printer`.
-- Contracts: the three above, their examples, `check_to_be_built.py`'s rules for the new examples.
-- The plan's Known future work gains the entry retiring `GET /api/printer`.
-- Documents (the narrative sweep): `delivery/README.md` ("A group has one printer", pairing,
-  the table of what the connector keeps), `wizard/README.md` (the printer-status icon, the
-  printer details, Pairing a printer, the Send step, the troubleshooting sentences),
-  `front/README.md`, `docs/architecture.md` (Printers, Security), the plan's terms (group, "one
-  printer") and its three backlog entries, `docs/guides/how-to-pair-a-printer.md`,
-  `docs/guides/printer-connector.md` (with the new section "Moving the printer connector to
-  another computer", and its guide page rendered again), `docs/guides/session-at-the-h2s.md`,
-  `CLAUDE.md`'s component table and gotchas.
+- The retirement of `GET /api/printer` is the plan's entry
+  [Retiring the shapes kept for pages of before](../plans/penguin-slicer-plan.md#retiring-the-shapes-kept-for-pages-of-before).
 
 ## Adversarial review (folded in)
 

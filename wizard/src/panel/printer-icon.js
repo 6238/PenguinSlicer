@@ -21,7 +21,22 @@ import { groupName, unpairModel } from '../pairing.js';
 import * as O from '../outage-sentences.js';
 import { detailsOf, iconOf, isPrinter, stopFollowingOf } from '../printer-model.js';
 import * as T from '../printer-sentences.js';
+import { printerRowsOf, printerSubOf, severalIconOf, supportedOf } from '../several-printers.js';
+import * as S from '../sentences/send-sentences.js';
 import { el } from './telling.js';
+
+// Several printers (several printers' details, "The printer-status icon"): while the printers list
+// is read from a front server of now (the store's `printers`, `before` false), the icon counts the
+// supported printers by severalIconOf's rules, and the details list them, each row with its dot,
+// word, line and badge; a row opens that printer's details as built (detailsOf), headed by its
+// second line (printerSubOf), less the pairing form, Unpair and the two fields of a connection
+// change, which the Printers section holds. With no supported printer, "How to pair a printer"
+// opens the configuration area on the task that pairs a printer connector (`openConfig`), under
+// "PenguinSlicer cannot send to this Onshape group's printers yet." when its printers are not
+// supported. While the configuration area is open (the store's `configOpen`) the icon and its
+// details sit in the area's band, as they do in advanced settings.
+const listOf = (state) => (state.printers && !state.printers.before ? state.printers : null);
+const catalogOf = (state) => (state.settingsTable && state.settingsTable.catalog && Array.isArray(state.settingsTable.catalog.printers) ? state.settingsTable.catalog.printers : []);
 
 const { CLOSE_DETAILS } = T;
 
@@ -44,17 +59,19 @@ const DETAILS_LEFT_GAP_PX = 8;
 // sits on the glyph (`.pbadge`), apart from the word. `newsWindowMs` is the news window.
 export function createPrinterIcon(root, {
   store, clock, closeChangeDetails = () => {}, offsetMin, pairing = null, confirm = null, printing = null,
-  connectionChange = null, caseShown = () => {}, seen = null, newsWindowMs = NEWS_WINDOW_MS,
+  connectionChange = null, caseShown = () => {}, seen = null, newsWindowMs = NEWS_WINDOW_MS, openConfig = null,
 }) {
   const icon = root.querySelector('#pstat');
   const pop = root.querySelector('#pstat-pop');
   const header = root.querySelector('#wiz-header');
   const brandRow = header.querySelector('.brand-row');
   const advBrand = root.querySelector('#adv-brand');
+  const configBrand = root.querySelector('#config .adv-brand');
   let pinned = false;
   let openTimer = null;
   let closeTimer = null;
-  let inAdvanced = false;
+  let place_ = 'header';        // where the icon sits: 'header', 'advanced' or 'config'
+  let openRow = null;           // the printer whose details are open in the list, by id
 
   // The rows, drawn afresh, and below them the pairing form or Unpair this printer, kept.
   const main = el('div', 'pp-main');
@@ -122,7 +139,7 @@ export function createPrinterIcon(root, {
   let openByCase = null;
 
   function drawChange() {
-    const m = connectionChange ? connectionChange.model() : null;
+    const m = connectionChange && !listOf(store.get()) ? connectionChange.model() : null;
     changeBox.hidden = !m || !m.offered;
     if (!m || !m.offered) return;
     for (const [key, f] of Object.entries(fields)) {
@@ -201,6 +218,8 @@ export function createPrinterIcon(root, {
   let stopping = false;
 
   function drawTail() {
+    // read from the printers list, the details hold no pairing form, Unpair or Stop following
+    if (listOf(store.get())) { tail.hidden = true; return; }
     const status = store.get().printerStatus;
     const printer = status && isPrinter(status.printer) ? status.printer : null;
     const m = pairing ? pairing.model() : null;
@@ -291,11 +310,15 @@ export function createPrinterIcon(root, {
     const hidden = Boolean(status && !status.offered);
     icon.hidden = hidden;
     if (hidden) { close(); return; }
-    const model = iconOf(status ? status.printer : null, {
-      now: clock.now(), answeredAt: status ? status.answeredAt : clock.now(), offsetMin, newsWindowMs,
-      // (no badge until the browser's record of seen endings has been read once)
-      unpairedAt: unpairedOf(status), seen: seen ? (id) => !seen.known() || seen.isSeen(id) : () => false,
-    });
+    // (no badge until the browser's record of seen endings has been read once)
+    const seenOf = seen ? (id) => !seen.known() || seen.isSeen(id) : () => false;
+    const list = listOf(state);
+    const model = list
+      ? severalIconOf(list.printers, catalogOf(state), { now: clock.now(), answeredAt: list.answeredAt ?? clock.now(), offsetMin, newsWindowMs, seen: seenOf })
+      : iconOf(status ? status.printer : null, {
+        now: clock.now(), answeredAt: status ? status.answeredAt : clock.now(), offsetMin, newsWindowMs,
+        unpairedAt: unpairedOf(status), seen: seenOf,
+      });
     icon.className = `pstat s-${model.key}`;
     icon.querySelector('.ptext').textContent = model.text;
     icon.setAttribute('aria-label', model.sentence);
@@ -306,24 +329,112 @@ export function createPrinterIcon(root, {
   }
 
   let shownInDetails = null;   // the ending whose sentence the open details show, for "seen"
+  function headOf(title) {
+    const head = el('div', 'pp-head');
+    head.append(el('span', 'pp-title', title ?? ''));
+    const x = el('button', 'pp-close', '×');
+    x.type = 'button';
+    x.setAttribute('aria-label', CLOSE_DETAILS);
+    x.addEventListener('click', (event) => { event.stopPropagation(); close(); });
+    head.append(x);
+    return head;
+  }
+
+  // The details read from the printers list: every supported printer's row, one open at a time.
+  function drawList(list) {
+    const state = store.get();
+    const catalog = catalogOf(state);
+    const printers = supportedOf(list.printers, catalog);
+    const options = { now: clock.now(), answeredAt: list.answeredAt ?? clock.now(), offsetMin, newsWindowMs };
+    const seenOf = seen ? (id) => !seen.known() || seen.isSeen(id) : () => false;
+    const title = printers.length === 0 ? T.NO_PRINTER_TITLE : (printers.length === 1 ? S.DETAILS_PRINTER : S.DETAILS_PRINTERS);
+    const nodes = [headOf(title)];
+    shownInDetails = null;
+    if (!printers.length) {
+      if (list.printers.length) nodes.push(el('div', 'pp-note', S.CANNOT_SEND_YET));
+      const note = el('div', 'pp-note', T.NEEDS_PAIRING);
+      const how = el('button', 'linkish pp-how-to-pair', T.HOW_TO_PAIR);
+      how.type = 'button';
+      how.addEventListener('click', (event) => { event.stopPropagation(); close(); if (openConfig) openConfig('printers', 'pair'); });
+      note.append(textNode(' '), how);
+      nodes.push(note);
+    }
+    if (openRow && !printers.some((p) => p.id === openRow)) openRow = null;
+    const ul = el('ul', 'pp-list');
+    for (const r of printerRowsOf(list.printers, catalog, { ...options, seen: seenOf })) {
+      const li = el('li', `pp-row${openRow === r.id ? ' open' : ''}`);
+      const b = el('button', 'pp-row-btn');
+      b.type = 'button';
+      b.dataset.printer = r.id;
+      b.setAttribute('aria-expanded', String(openRow === r.id));
+      const mid = el('span', 'pp-mid');
+      const top = el('span', 'pp-top');
+      top.append(el('span', 'pp-name', r.name), el('span', `pp-word s-${r.key}`, r.word));
+      mid.append(top);
+      if (r.line) mid.append(el('span', 'pp-line', r.line));
+      b.append(el('span', `pp-dot s-${r.key}`), mid);
+      if (r.badge) {
+        const badgeKind = { failed: '!', done: '✓', stopped: '' }[r.badge] ?? '';
+        const mark = el('span', `pp-badge b-${r.badge}`, badgeKind);
+        mark.setAttribute('aria-hidden', 'true');
+        b.append(mark);
+      }
+      b.addEventListener('click', (event) => {
+        event.stopPropagation();
+        openRow = openRow === r.id ? null : r.id;
+        drawDetails();
+        if (openRow && seen && shownInDetails) seen.acted(shownInDetails);
+      });
+      li.append(b);
+      if (openRow === r.id) {
+        const p = printers.find((x) => x.id === r.id);
+        const model = detailsOf(p, options);
+        shownInDetails = model.shown ?? null;
+        const detail = el('div', 'pp-detail');
+        detail.append(el('div', 'pp-sub', printerSubOf(p)), ...rowNodes(model.rows));
+        if (model.case) caseShown(model.case);
+        li.append(detail);
+      }
+      ul.append(li);
+    }
+    if (printers.length) nodes.push(ul);
+    main.replaceChildren(...nodes);
+    trouble.hidden = true;
+    trouble.replaceChildren();
+    drawChange();
+    drawTail();
+    place();
+  }
+  const textNode = (text) => document.createTextNode(text);
+
   function drawDetails() {
+    const list = listOf(store.get());
+    if (list) { drawList(list); return; }
     const status = store.get().printerStatus;
     const model = detailsOf(status ? status.printer : null, {
       now: clock.now(), answeredAt: status ? status.answeredAt : clock.now(), offsetMin, newsWindowMs,
       unpairedAt: unpairedOf(status),
     });
     shownInDetails = model.shown ?? null;
-    const head = el('div', 'pp-head');
-    head.append(el('span', 'pp-title', model.title ?? ''));
-    const x = el('button', 'pp-close', '×');
-    x.type = 'button';
-    x.setAttribute('aria-label', CLOSE_DETAILS);
-    x.addEventListener('click', (event) => { event.stopPropagation(); close(); });
-    head.append(x);
-    const nodes = [head];
+    const nodes = [headOf(model.title)];
     // the heading's second line: the serial number's end and the IP address
     if (model.sub) nodes.push(el('div', 'pp-sub', model.sub));
-    for (const row of model.rows) {
+    nodes.push(...rowNodes(model.rows));
+    main.replaceChildren(...nodes);
+    // the grey troubleshooting details, under the two fields
+    trouble.hidden = !model.trouble;
+    trouble.replaceChildren(...(model.trouble ? [el('div', 'pp-trouble-head', model.trouble.title), ...model.trouble.lines.map((l) => el('div', null, l))] : []));
+    openByCase = model.open ?? null;
+    if (model.case) caseShown(model.case);
+    drawChange();
+    drawTail();
+    place();
+  }
+
+  // The nodes of the details' rows (detailsOf's).
+  function rowNodes(rows) {
+    const nodes = [];
+    for (const row of rows) {
       if (row.heading) {
         nodes.push(el('div', 'pp-todo-head', row.heading));
       } else if (row.steps) {
@@ -370,15 +481,7 @@ export function createPrinterIcon(root, {
         nodes.push(note);
       }
     }
-    main.replaceChildren(...nodes);
-    // the grey troubleshooting details, under the two fields
-    trouble.hidden = !model.trouble;
-    trouble.replaceChildren(...(model.trouble ? [el('div', 'pp-trouble-head', model.trouble.title), ...model.trouble.lines.map((l) => el('div', null, l))] : []));
-    openByCase = model.open ?? null;
-    if (model.case) caseShown(model.case);
-    drawChange();
-    drawTail();
-    place();
+    return nodes;
   }
 
   // Joined to the icon: the details' top-right corner under the icon's right edge, at least
@@ -464,19 +567,24 @@ export function createPrinterIcon(root, {
   window.addEventListener('resize', place);
 
   // Advanced settings fill the panel, header included: the icon and its details move into its name line.
-  function placeIcon(advanced) {
-    if (!advBrand || advanced === inAdvanced) return;
-    inAdvanced = advanced;
+  // The configuration area covers the panel the same way: while it is open the icon sits in its band.
+  function placeIcon(state) {
+    const where = state.configOpen && configBrand ? 'config' : (state.advanced && advBrand ? 'advanced' : 'header');
+    if (where === place_) return;
+    place_ = where;
     close();
-    if (advanced) advBrand.append(icon, pop);
+    if (where === 'config') configBrand.append(icon, pop);
+    else if (where === 'advanced') advBrand.append(icon, pop);
     else { brandRow.append(icon); header.append(pop); }
   }
 
-  // drawn afresh only when the printer's status changes or advanced settings opens or closes, so that nothing is
-  // replaced under the pointer for a change elsewhere in the panel
+  // drawn afresh only when the printer's status or the printers list changes, or advanced settings
+  // or the configuration area opens or closes, so that nothing is replaced under the pointer for a
+  // change elsewhere in the panel
   function draw(state, before) {
-    if (before && before.printerStatus === state.printerStatus && before.advanced === state.advanced) return;
-    placeIcon(Boolean(state.advanced));
+    if (before && before.printerStatus === state.printerStatus && before.advanced === state.advanced
+      && before.configOpen === state.configOpen && before.printers === state.printers && before.settingsTable === state.settingsTable) return;
+    placeIcon(state);
     drawIcon(state);
     if (isOpen()) drawDetails();
   }

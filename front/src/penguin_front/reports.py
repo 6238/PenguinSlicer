@@ -47,7 +47,24 @@ _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 WHAT = ("part_not_drawable", "storage_refused", "storage_cleared", "drawing_context_lost",
         "layout_failed", "page_failed", "loop_guard_tripped", "printer_case_shown",
-        "last_ending_badge_shown", "last_ending_seen", "source_chosen")
+        "last_ending_badge_shown", "last_ending_seen", "source_chosen", "printer_chosen",
+        "catalog_lost_shown", "printer_type_none")
+#: The page's lines of several printers and the wider catalog (contracts/wizard-front-server.md,
+#: "To be built: several printers and other Bambu Lab models", the page's lines): a user picking
+#: another printer or printer type, the catalog's lost names shown, and a printer for which no
+#: printer type and nozzle can be sliced.
+PRINTER_CHOSEN, CATALOG_LOST_SHOWN, PRINTER_TYPE_NONE = \
+    "printer_chosen", "catalog_lost_shown", "printer_type_none"
+PRINTER_ID = re.compile(r"p[0-9a-f]{16}")
+CHOSEN_WHERE = ("settings", "send")
+CHOSEN_OUTCOMES = ("same_slice", "slice_again", "lay_out", "change_settings", "kept_slice",
+                   "download_only", "redrawn", "wait_for_swap", "slice_instead")
+NOZZLE_FLOWS = ("standard", "high_flow")
+TYPE_NONE_REASONS = ("model_not_known", "model_not_in_catalog", "nozzle_not_in_catalog",
+                     "printer_type_and_nozzle_not_offered")
+#: The most names of each kind a `catalog_lost_shown` line keeps, and their length
+#: (*proposed*: a configuration holds at most 20 filaments, and Orca's names are short).
+LOST_NAMES, LOST_NAME_CHARS = 50, 120
 #: The page's line when a user picks, on the Send step, a filament source other than the one
 #: preselected (contracts/wizard-front-server.md, "The page's line when a user picks another
 #: filament source"): the place shown as preselected (or null), the place picked and the
@@ -65,7 +82,9 @@ NEWS_ENDED = ("done", "failed", "stopped")
 CASE_SHOWN = "printer_case_shown"
 PRINTER_CASES = ("connector_offline", "access_code_rejected", "connected_no_status",
                  "connector_computer_moved", "other_device", "blocked_on_computer",
-                 "printer_not_accepting", "no_answer", "not_known")
+                 "printer_not_accepting", "no_answer", "not_known",
+                 # the tenth, of several printers: a connector of before the release
+                 "connector_needs_restart")
 #: Each `what`'s kind, for Sentry (docs/specs/2026-12-15-sentry-design-details.md, the table
 #: of the page's `what`): a failure the user can act on (a line), the service's (an error),
 #: the loop guard's own row, or a note (nothing).
@@ -78,6 +97,9 @@ WHAT_KINDS = {
     "loop_guard_tripped": KIND_OWN_ROW,
     "printer_case_shown": KIND_NOTE, "last_ending_badge_shown": KIND_NOTE,
     "last_ending_seen": KIND_NOTE, "source_chosen": KIND_NOTE,
+    # the Sentry design's row of the front server's lines that go nowhere
+    "printer_chosen": KIND_NOTE, "catalog_lost_shown": KIND_NOTE,
+    "printer_type_none": KIND_NOTE,
 }
 STEP = ("parts", "settings", "advanced", "layout", "preview", "send", "none")
 VIEW = ("layout", "preview")
@@ -160,6 +182,68 @@ def _slice_id(value):
     return value if isinstance(value, str) and SLICE_ID.fullmatch(value) else _Bad
 
 
+def _slice_or_null(value):
+    return None if value is None else _slice_id(value)
+
+
+def _printer_id(value):
+    return value if isinstance(value, str) and PRINTER_ID.fullmatch(value) else _Bad
+
+
+def _printer_id_or_null(value):
+    return None if value is None else _printer_id(value)
+
+
+def _printer_or_download(value):
+    return "download" if value == "download" else _printer_id(value)
+
+
+def _diameter(value):
+    """A nozzle's diameter in millimetres: a plain number above 0 and at most 2."""
+    value = _number(value)
+    return value if value is not _Bad and 0 < value <= 2 else _Bad
+
+
+def _flow_or_null(value):
+    return value if value is None or value in NOZZLE_FLOWS else _Bad
+
+
+def _nozzle(value):
+    """A nozzle of the contract's: exactly `diameter_mm` and `flow` (`null` only where a
+    printer does not report its flow)."""
+    if isinstance(value, dict) and value.keys() == {"diameter_mm", "flow"}:
+        diameter, flow = _diameter(value["diameter_mm"]), _flow_or_null(value["flow"])
+        if diameter is not _Bad and flow is not _Bad:
+            return {"diameter_mm": diameter, "flow": flow}
+    return _Bad
+
+
+def _nozzle_or_null(value):
+    return None if value is None else _nozzle(value)
+
+
+def _names(value):
+    if not isinstance(value, list) or len(value) > LOST_NAMES or \
+            not all(isinstance(name, str) for name in value):
+        return _Bad
+    return [name[:LOST_NAME_CHARS] for name in value]
+
+
+def _lost(value):
+    """The catalog's lost names shown: exactly `printers` and `filaments`, each a list of
+    names."""
+    if isinstance(value, dict) and value.keys() == {"printers", "filaments"}:
+        printers, filaments = _names(value["printers"]), _names(value["filaments"])
+        if printers is not _Bad and filaments is not _Bad:
+            return {"printers": printers, "filaments": filaments}
+    return _Bad
+
+
+def _text_or_null(length):
+    check = _text(length)
+    return lambda value: None if value is None else check(value)
+
+
 class _Bad:
     """A value of the wrong kind, or off its list."""
 
@@ -179,6 +263,21 @@ FIELDS = {
         ("ending_id", _ending_id, ENDING), ("ended", _one_of(NEWS_ENDED), ENDING),
         ("preselected", _place_or_null, CHOSEN), ("picked", _place, CHOSEN),
         ("slice", _slice_id, CHOSEN),
+        # the printer whose case is shown: sent by a page of several printers, not before
+        ("printer", _printer_id, ("optional with", CASE_SHOWN)),
+        ("where", _one_of(CHOSEN_WHERE), ("with", PRINTER_CHOSEN)),
+        ("from", _printer_or_download, ("with", PRINTER_CHOSEN)),
+        ("to", _printer_or_download, ("with", PRINTER_CHOSEN)),
+        ("nozzle", _nozzle, ("with", PRINTER_CHOSEN)),
+        ("fitted", _nozzle_or_null, ("with", PRINTER_CHOSEN)),
+        ("outcome", _one_of(CHOSEN_OUTCOMES), ("with", PRINTER_CHOSEN)),
+        ("slice", _slice_or_null, ("with", PRINTER_CHOSEN)),
+        ("lost", _lost, ("with", CATALOG_LOST_SHOWN)),
+        ("printer", _printer_id_or_null, ("with", PRINTER_TYPE_NONE)),
+        ("model", _text_or_null(64), ("with", PRINTER_TYPE_NONE)),
+        ("diameter_mm", _diameter, ("with", PRINTER_TYPE_NONE)),
+        ("flow", _flow_or_null, ("with", PRINTER_TYPE_NONE)),
+        ("reason", _one_of(TYPE_NONE_REASONS), ("with", PRINTER_TYPE_NONE)),
     ),
     "drawing": (
         ("page", _page, REQUIRED), ("view", _one_of(VIEW), REQUIRED),
@@ -261,9 +360,11 @@ def _fields(kind, body):
             continue            # an ending's fields only with its two lines; dropped otherwise
         if when == CHOSEN and not source_chosen:
             continue            # the places and the slice only with `source_chosen`
+        if isinstance(when, tuple) and not (kind == "failure" and body.get("what") == when[1]):
+            continue            # a field of one `what` only with it; dropped otherwise
         value = check(body[name]) if name in body else _Bad
         if value is _Bad:
-            if when == OPTIONAL:
+            if when == OPTIONAL or (isinstance(when, tuple) and when[0] == "optional with"):
                 continue
             raise FrontError("front.bad_request",
                              f"a {kind} report whose {name} is missing, of the wrong kind or "

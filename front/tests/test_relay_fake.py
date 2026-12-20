@@ -61,6 +61,20 @@ def contract_calls():
     return calls
 
 
+def contract_calls_of_several_printers():
+    """{call: argument names} from the calls table of the contract's "Several printers and
+    other Bambu Lab models", for each call whose arguments it lists whole: those arguments
+    stand over the ones the table of the page's calls lists for the same call."""
+    text = section(CONTRACT.read_text(), "Several printers and other Bambu Lab models")
+    calls = {}
+    for line in text.splitlines():
+        match = re.match(r"^\| `(\w+)\(([^)]*)\)` \|", line)
+        if match and "..." not in match.group(2):
+            calls[match.group(1)] = [a.split("=")[0].strip()
+                                     for a in match.group(2).split(",") if a.strip()]
+    return calls
+
+
 def contract_own_calls():
     text = section(CONTRACT.read_text(), "What the front server asks of the relay for itself")
     return re.findall(r"^\| `(\w+)", text, re.M)
@@ -100,7 +114,12 @@ def test_the_stand_in_offers_every_name_the_contract_imports():
 
 def test_every_call_of_the_contract_is_offered_with_its_arguments():
     stand_in = relay()
+    several = contract_calls_of_several_printers()
     for name, (arguments, _requests, _statuses) in contract_calls().items():
+        offered = list(inspect.signature(getattr(stand_in, name)).parameters)
+        assert offered == several.get(name, arguments), name
+    # the calls of several printers
+    for name, arguments in several.items():
         offered = list(inspect.signature(getattr(stand_in, name)).parameters)
         assert offered == arguments, name
     for name in contract_own_calls():
@@ -109,9 +128,12 @@ def test_every_call_of_the_contract_is_offered_with_its_arguments():
         assert callable(getattr(stand_in, name)), name
 
 
-def test_the_relay_is_made_with_the_contracts_six_arguments():
+def test_the_relay_is_made_with_the_contracts_seven_arguments():
+    # The seventh, `history`, from several printers (contracts/relay-caller.md, "The history
+    # callable"), a keyword that defaults to None.
     assert list(inspect.signature(Relay).parameters) == [
-        "store", "sliced_files", "clock", "log", "secret_keys", "settings"]
+        "store", "sliced_files", "clock", "log", "secret_keys", "settings", "history"]
+    assert inspect.signature(Relay).parameters["history"].default is None
     assert "dev" not in RelaySettings.__dataclass_fields__
     with pytest.raises(Exception):
         RelaySettings().printer_messages = False  # frozen
@@ -193,8 +215,13 @@ def test_the_answers_mapped_are_the_printer_files_a_relay_call_answers():
               "printer-connection-change-request.json",
               "printer-connection-change-again-request.json"}
     assert (own | bodies).isdisjoint(files)
+    # The examples of several printers, the README's rows of stage 2, are answered from the
+    # stand-in's own table of them (relay_fake.STAGE_2_ANSWERS), never from these rows.
+    several = set(re.findall(r"^\| \[([\w.-]+)\]\([^)]+\) \| .+ \| stage 2 \|$",
+                             (EXAMPLES / "README.md").read_text(), re.M))
+    assert several.isdisjoint(files)
     printer_files = {p.name for p in EXAMPLES.glob("printer-*.json")}
-    assert printer_files - files == own | bodies
+    assert printer_files - files - several == own | bodies
 
 
 def test_each_call_answers_its_example_by_default_as_an_answer_of_the_contract():

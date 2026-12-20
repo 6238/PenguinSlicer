@@ -2,7 +2,7 @@
 
 The suite that runs the real front server and the real slice service together on one
 machine, beside printer delivery's connector and simulated printer, and drives the real wizard
-over them in a browser. It is a smoke run of fifteen tests: each shows what no fast suite can, that
+over them in a browser. It is a smoke run of sixteen tests: each shows what no fast suite can, that
 the real parts agree with each other, start, and survive a stop or a restart. Every other
 behaviour is tested once, in the fast suite of the component that owns it. What the suite is
 for is in the front server's details file,
@@ -18,12 +18,14 @@ make -C together test TESTS=tests/test_browser_printer.py   # part of the suite,
 make -C together connector-dependencies   # the wheels of the connector's pinned dependencies again, after a pin changed (install runs it)
 ```
 
-The fifteen tests took 35.15 s by pytest's own figure on a quiet aarch64 Linux machine of 8
-processors (Thu 2026-12-17, after stage 1 of
-[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#1j-joins)),
-no test over its target of 10 s and the slowest 4.81 s; the guard's run before it, `10 passed`.
-The walks with the real Orca, `make -C together test-orca`, took 13.48 s for their four tests
-that day. Earlier figures, for comparison: the eleven tests of Fri 2026-12-04 took 21 to 23 s,
+The sixteen tests took 40.82 s by pytest's own figure on an aarch64 Linux machine of 8
+processors (Thu 2026-12-17, after stage 2 of
+[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#2j2-joins-joined-browser-and-look);
+whether the machine was quiet, and the slowest test, were not recorded); the guard's run,
+`10 passed`. Earlier figures, for comparison: the fifteen tests of stage 1, the same day, took
+35.15 s on a quiet machine, no test over its target of 10 s and the slowest 4.81 s, and the
+walks with the real Orca, `make -C together test-orca`, 13.48 s for their four tests; the
+eleven tests of Fri 2026-12-04 took 21 to 23 s,
 the slowest the browser's two printer walks, about 4 s and 3.5 s; with the intervals of the run
 before them (a second's printer step, a fifth of a second's holds and polls) the suite took
 43.5 s, the slowest tests 13.7, 12.0 and 6.9 s; the suite of 96 tests before that took about
@@ -38,16 +40,33 @@ before them (a second's printer step, a fifth of a second's holds and polls) the
 | `test_restarts.py`, a stop drains | a slice service stopped as a deploy stops it ends the waiting slice, refuses new ones and finishes the running one before it exits |
 | `test_restarts.py`, collected at start | a slice that ended while the front server was down is collected by the next one, its end time crossing the seam in a form the front server takes |
 | `test_log.py`, the last lines at a stop | a stopping slice service exits only once the front server has gathered its last lines, each once |
-| `test_browser_walk.py` | the wizard's build in Chromium over the real servers: parts, layout, slice, the layer preview of the stand-in's file, Download's bytes, and the page's report in the log. Since stage 1 it also holds what the page read through the real front server: the table of settings in format 2, with the Orca print settings' values from the catalog's entries passed through from the real slice service (format 2 holds none of its own), and the built-in default's three filaments by their ids |
+| `test_browser_walk.py` | the wizard's build in Chromium over the real servers: parts, layout, slice, the layer preview of the stand-in's file, Download's bytes, and the page's report in the log. Since stage 1 it also holds what the page read through the real front server: the table of settings in format 2, with the Orca print settings' values from the catalog's entries passed through from the real slice service (format 2 holds none of its own), and the built-in default's three filaments by their ids. With no printer, the Send step shows its two lines of no printer |
 | `test_browser_sign_in.py` | an open page following a slice signs in again by the trip when the front server restarts with a new cookie key, and comes back to the same slice job |
 | `test_browser_onshape_sign_in.py` (phase 3) | with the development identity off and the sign-in sent to a stand-in for Onshape on loopback (`joined/onshape.py`, standard library only): Chromium follows the real redirects across two origins, keeps the trip's own cookie by its real path and attributes, and the page opens signed in as the Onshape user; the page's Sign out lands on the signed-out page with nothing sent to Onshape; a refused trip ends on the front server's failed sign-in page, not the wizard's. It found the page's trip, started by a request answered not signed in while signing out, cutting the leaving short and signing the user straight back in (fixed in the wizard, Sat 2026-12-05) |
 | `test_browser_onshape_panel.py` (phase 4) | the page in Onshape's panel: the wizard's build in Chromium inside the fake Onshape's page (`onshape/fake/`, served on another port: another origin, the same site), over the real front server signing in and calling Onshape's interface through the stand-in (`joined/onshape.py`, which also answers a pick's calls from the files of `contracts/examples/onshape-interface/`). The front server's Connect page runs the real small script; a real second window makes the trip and its last page tells a real opener; the page loads again as the wizard; a real message crosses from the fake Onshape's page into the frame and back; a click becomes a part on the Parts step with its name and units; then the front server's log folder holds the panel's story, read by the story command, with no token, code, cookie or secret in any line. Its first run found the stand-in's units: the example spacer is in millimetres, and read as inches it was refused as too large |
 | `test_deploy_walk.py` (phase 3) | the deploy command's walk ([deploy/README.md](../deploy/README.md#the-walk)) whole against the shared servers: the test identity's cookie made by the front server's own code in a process of its own opens in the running front server, and every request the walk makes, written against a stand-in in `deploy/`'s suite, is accepted and answered as it expects, from who is signed in to the sliced file downloaded and signing out; about 0.2 s. It imports the walk from the checkout, the one module of another project the suite imports |
-| `test_printer.py`, the connector's story | the real connector's telemetry reaches the real front server's log folder through the real relay, with the printer's messages, and no secret of any of them is written there; and the name the connector wrote on the printer travels back through the relay to the real printer library's delete, removing the printed file from the simulated printer |
-| `test_browser_printer.py`, the walk | from no printer to pairing, Send, the share sent, every stage of the print card and the icon, to the card of the last print, with the printer receiving the bytes of the sliced file the front server stored |
+| `test_printer.py`, the connector's story | over HTTP, the printer connector paired with `POST /api/printer/connectors` and the simulated printer added with `POST /api/printer/printers`, its address with its two ports, then a send naming the printer: the real connector's telemetry reaches the real front server's log folder through the real relay, with the printer's messages, and no secret of any of them is written there, nor the printer's whole serial number (one field set aside, below); and the name the connector wrote on the printer travels back through the relay to the real printer library's delete, removing the printed file from the simulated printer. It plays the scenario `whole_print`, whose printer reports no nozzle: the relay refuses no send for a nozzle not known, which only the page does |
+| `test_browser_printer.py`, the walk | from no printer to pairing a printer connector and adding the simulated printer in the Printers section of the configuration area, as a user does, then Send, the share sent, every stage of the print card and the icon, to the card of the last print, with the printer receiving the bytes of the sliced file the front server stored |
 | `test_browser_printer.py`, a restart during a print | the relay answers the held syncs at the stop, is restored at the start, and the page's stream comes back with the card's figures kept |
-| `test_browser_printer_unreachable.py`, a printer whose access code changed | the real printer connector, logging in with the real printer library, meets the simulated printer started again with another access code (its `--access-code`), and its case reaches the real page through the real relay; the access code typed into the page's field reaches the real printer connector through the front server and a held sync, is tried at the printer and taken, and the icon turns Free; no line of the front server's log folder and none of the connector's screen holds it. Its first run found the front server's log withholding every result of a change, the relay's lines naming each value by its name (`access_code`): the log now writes a result word there as it is. Its one real wait is the printer library's own first reconnection after the printer's restart, a second at most |
-| `test_connector_file.py`, `connector.py` downloaded and run | the wheel the real front server packs from the checkout holds everything the connector needs to run, and the real `uv` takes the real front server's file and wheel route: `pair` reaches the simulated printer and `run` pairs, from the fetched code (the fast tests run the connector from its source folder, and `uv` over a toy package) |
+| `test_browser_printer.py`, a second printer | a second simulated printer, started with a serial number of its own, added from the page to the same printer connector, and sent the plate while the first prints. It shows what no fast test can: that the real page, front server, relay and printer connector agree on which printer a send goes to across real processes, each send's line naming its printer; that the serial number typed in Chromium reaches the printer connector's settings file and no state bucket record or front server line; and that no access code is in any file of the log folder or on the printer connector's screen. Its first runs found a print followed on one printer holding Send off on every printer, fixed in the wizard. Each half's rules of several printers are held by the fast suites against fakes of the other, and their orderings by printer delivery's |
+| `test_browser_printer_unreachable.py`, a printer whose access code changed | the real printer connector, logging in with the real printer library, meets the simulated printer started again with another access code (its `--access-code`), and its case reaches the real page through the real relay; the access code typed into the field of the printer's screen in the Printers section reaches the real printer connector through the front server and a held sync, is tried at the printer and taken, and the icon turns Free; no line of the front server's log folder, none of the connector's screen and none of its log file holds it. Its first run found the front server's log withholding every result of a change, the relay's lines naming each value by its name (`access_code`): the log now writes a result word there as it is. Its one real wait is the printer library's own first reconnection after the printer's restart, a second at most |
+| `test_connector_file.py`, `connector.py` downloaded and run | the wheel the real front server packs from the checkout holds everything the connector needs to run, and the real `uv` takes the real front server's file and wheel route: `pair` asks nothing and shows a code, and `run` pairs through the page's request, from the fetched code; no printer is added (the fast tests run the connector from its source folder, and `uv` over a toy package) |
+
+**An open finding.** The second printer's test failed once, run first in its session (seed
+2657675428, Thu 2026-12-17): after the slice, its Send button read "Send to Bench H2S" and
+stayed off for 60 s. It passed alone and in two later runs, one of them the whole suite. The
+cause is not found: what keeps Send off is the printer choice's own refusal, the view being
+built, a filament source to choose or a send in flight, and that failure's message showed
+none of them. The wait before the press names the Send step's state in its message, so a next
+failure says which. The test is not retried.
+
+**The simulated printer's certificate names its serial number.** The simulated printer's
+certificate is self-signed, so its issuer is its own serial number, which the printer
+connector's certificate line carries into the log folder; the H2S's issuer is believed to be
+Bambu Lab's own. The two tests that search the log folder for a serial number set that one
+field aside. Until the simulated printer's issuer is made like the H2S's, or the printer
+connector stops passing on an issuer equal to the serial number, a log folder of a simulated
+printer holds its whole serial number in that line.
 
 A test is added here only for something no faster test can show; name what it shows before
 adding it. A behaviour already held by a fast test is not repeated here.
@@ -105,9 +124,11 @@ once found, is held by the front server's fast suite with the real signal and no
 
 **A target for each test, reported, never failed.** No test passes or fails by how long it
 took: on a busy machine every test is slower, and failing one for it would be a false failure.
-A test that takes longer than `TEST_TARGET_S` (10 s, over twice the slowest test's 4.81 s, in
-`tests/conftest.py`), its own servers' start-ups included, still passes, and the run names it
-in one line at the end as a finding, not a failure. Confirm a finding on a quiet machine, with
+A test that takes longer than `TEST_TARGET_S` (10 s, over twice the slowest test's 4.81 s of
+stage 1's run, in `tests/conftest.py`), its own servers' start-ups included, still passes, and the run names it
+in one line at the end as a finding, not a failure. The start of the servers the run shares,
+and of Chromium, falls in whichever test runs first: the run says its time on a line of its own
+and leaves it out of that test's time (`shared_start`). Confirm a finding on a quiet machine, with
 `make -C together test` and nothing else running; if the test is over the target there too, it
 waits on something real: find the wait and give its component a setting, rather than raise the
 target. The run also prints its ten slowest tests; a test that has grown by a second or two,
@@ -147,15 +168,27 @@ wizard's built page, never by importing their code.
   reads it, for the tests whose point is elsewhere (the restarts, the log, the connector's
   story) and for the walk over HTTP with the real Orca, which slices the format 1
   configuration's first profile. The deploy command's walk reads the configuration in format 1
-  with its own code.
+  with its own code. For the printer it pairs a printer connector with
+  `POST /api/printer/connectors`, adds a printer with `POST /api/printer/printers` (an addition
+  id of the page's form, `c` and sixteen hexadecimal digits) and sends naming the printer.
 - **The wizard** (`joined/browser.py`) is the real one, in Chromium through Playwright for
   Python, headless, drawing in software. A test acts as a user does and reads the wizard's
   state only to know when a step has settled.
 - **The simulated printer and the connector** (`joined/printer.py`) run from printer
   delivery's environment (`make -C delivery install`, which `install` runs): the simulated
   printer on two ports the system chooses, found by the line naming them, keeping each file
-  it receives for the test to compare with the sliced file; the connector's `pair` answered on
-  its standard input as an administrator answers it, its `run` stopped by Ctrl-C (`SIGINT`).
+  it receives for the test to compare with the sliced file. Its `address`, typed as the IP
+  address when it is added, is `127.0.0.1:<mqtt>,<ftps>`, the address with its two ports,
+  which the printer connector takes only from a PenguinSlicer that is not hosted; its serial
+  number and access code are read from the line it prints at its start.
+  `SimulatedPrinter(serial=)` starts one with a serial number of its own (`--serial`), since
+  two simulated printers of the default serial number cannot be added to one printer
+  connector. A test plays the scenario its `scenario` mark names: the browser tests play
+  `nozzle_new_form`, a whole print whose printer reports its 0.6 mm High Flow nozzle as the
+  H2S does (a printer whose nozzle is not known keeps the page's Send off), and
+  `test_printer.py` keeps `whole_print`, its send being checked by the relay alone. The
+  connector's `pair` asks nothing and shows its code, its `run` stopped by Ctrl-C (`SIGINT`);
+  a printer is added to it from the page, never by a command.
   A test marked `upload_rate` has the simulated printer read an upload at that many bytes a
   second (`--upload-bytes-per-second`), with the sliced file padded to 8 MB, larger than the
   kernel's buffers on loopback hold, so that the share sent is seen rising. A test that must
@@ -188,7 +221,10 @@ wizard's built page, never by importing their code.
 - **The printer in the browser** (`joined/wizard_printer.py`): the icon's word and the print
   card's model are kept by the page itself as they change (`watch`, `seen`), so that a test can
   say they followed a delivery job through every stage without having looked at each moment;
-  pairing is done in the printer details as a user does it.
+  pairing a printer connector and adding a printer are done in the Printers section of the
+  configuration area as a user does them (`pair_and_add`, `add_in_the_printers_section`), and
+  Send is pressed once the wait for it, whose message names the Send step's state, sees it on
+  (`press_send`).
 
 Every wait is on an event: a line a server writes when it listens or when something
 happens, a report on a progress stream, a process ending, the page reaching a state it is
@@ -210,5 +246,5 @@ slice service sets Orca's own.
 | `joined/` | The fixtures: the servers, the page, the wizard in the browser, the printer's processes, the plates |
 | `tests/` | The joined suite, `make -C together test`: the HTTP tests, and the browser tests (`test_browser_*.py`) |
 | `tests_guard/` | The fast tests of the Makefile's guard on `TESTS` (`make -C together test-guard`, ten dry runs of `make -n`, under a second), which `make -C together test` runs before the joined run: no word of `TESTS` can make pytest collect `tests_orca/` and run the real Orca without its lock |
-| `tests_orca/` | The three walks with the real Orca, `make -C together test-orca`: over HTTP, in the browser to a download, and in the browser from pairing to a finished print on the simulated printer; beside them the deploy command's walk ([deploy/README.md](../deploy/README.md#the-walk)) with the real Orca, which slices its tiny part in about 0.2 s; the browser walks are marked `keep_sliced`, the wrapper running the pinned Orca as its child and keeping a copy of the sliced file to compare with the download and with the file the printer received |
+| `tests_orca/` | The three walks with the real Orca, `make -C together test-orca`: over HTTP, in the browser to a download, and in the browser from pairing to a finished print on the simulated printer; beside them the deploy command's walk ([deploy/README.md](../deploy/README.md#the-walk)) with the real Orca, which slices its tiny part in about 0.2 s; the browser walks are marked `keep_sliced`, the wrapper running the pinned Orca as its child and keeping a copy of the sliced file to compare with the download and with the file the printer received (`SliceService.sliced_files`, which leaves out the sliced file of the slice service's start-up slice). The printer walk (`test_real_orca_printer.py`) pairs a printer connector and adds the simulated printer through the Printers section with the joined suite's helper (`pair_and_add`), the printer playing `nozzle_new_form` |
 | `look_printer_walk.py` | The walk from pairing to a finished print with a picture of each step, against the five processes run by hand ([its pictures](../docs/orchestration/printer/look/final/index.html)) |

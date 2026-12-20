@@ -72,8 +72,8 @@ class TestRunPutsTheLookingTogether(RunTestCase):
         looking = self.loops[-1].looking
         self.assertEqual(looking.found_by, 'entered')
         keys = looking.snapshot_keys({'state': 'idle'})
-        self.assertEqual(keys['printer']['found_by'], 'entered')
-        self.assertEqual(keys['printer']['found_age_s'], 300)
+        self.assertEqual(keys['found_by'], 'entered')
+        self.assertEqual(keys['found_age_s'], 300)
 
 
 def a_link():
@@ -94,8 +94,11 @@ def test_the_printer_is_asked_its_model_at_each_connection_and_its_answer_read()
     link, printer = a_link()
     mqtt = printer.mqtt_client
     mqtt.attempt_connects()
-    [(topic, payload, _qos)] = mqtt._client.published
+    # The model question, then the connection's request for a whole report (through the
+    # gate on whole reports, test_connector_whole_report_gate.py).
+    [(topic, payload, _qos), (_, request, _)] = mqtt._client.published
     assert topic == mqtt.command_topic and json.loads(payload) == pr.MODEL_QUESTION
+    assert json.loads(request) == pr.PUSHALL_MESSAGE
     mqtt.delivers(json.dumps({'info': {'command': 'get_version', 'module': [
         {'name': 'mc', 'product_name': 'nothing'},
         {'name': 'ota', 'product_name': 'Bambu Lab H2S', 'sw_ver': '01.00.00.00'}]}}).encode())

@@ -115,7 +115,10 @@ def test_connect_a_click_in_onshape_and_the_part_on_the_parts_step_with_the_pane
         frame.locator("body[data-penguinslicer-page=connect] #connect").wait_for()
         with page.expect_popup() as popup:
             frame.locator("#connect").click()
-        popup.value.wait_for_event("close")
+        # (a window already closed is not waited for: Playwright's wait for a close already past
+        # never ends, and the small window may close before the wait begins on a busy machine)
+        if not popup.value.is_closed():
+            popup.value.wait_for_event("close")
 
         # Signed in, the Connect page loads its own address again: now the wizard, which says
         # hello to Onshape's page and asks it for one solid body.

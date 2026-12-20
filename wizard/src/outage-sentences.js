@@ -7,6 +7,23 @@
 // with its own preposition where the design gives one ("at 2:15 pm", "on Sat 2:15 pm": `at`) and
 // bare where it gives none (`t`). Every value is the front server's, set as text.
 
+// ---- the names a sentence takes (several printers)
+// The sentences below that name the printer or the printer connector take `names`,
+// {printer, connector}, each the name to write or null. A null name writes the words of before
+// ("the printer", "the printer connector"). namesOf gives a printer of GET /api/printers (one that
+// carries `printer_connector`) its `name` and its printer connector's name; a printer of
+// GET /api/printer, the one printer of a front server of before, keeps the words of before. A name
+// is never put in quotation marks.
+export const NO_NAMES = Object.freeze({ printer: null, connector: null });
+const nameText = (v) => (typeof v === 'string' && v.trim() ? v : null);
+export function namesOf(printer) {
+  const connector = printer && typeof printer === 'object' ? printer.printer_connector : null;
+  if (!connector || typeof connector !== 'object') return NO_NAMES;
+  return { printer: nameText(printer.name), connector: nameText(connector.name) };
+}
+const printerWord = (names, capital = false) => names?.printer ?? (capital ? 'The printer' : 'the printer');
+const connectorWord = (names, capital = false) => names?.connector ?? (capital ? 'The printer connector' : 'the printer connector');
+
 // ---- the icon, a screen reader's sentence, the heading
 export const NOT_CONNECTED = 'Not connected';
 export const HEARD_NOT_CONNECTED = (name) => `PenguinSlicer is not connected to ${name}.`;
@@ -17,9 +34,9 @@ export const PUBLIC_ADDRESS = 'a public IP address';
 export const HEADING_JOIN = ' · ';
 
 // ---- the last-connected sentence
-export const LAST_CONNECTED = (at) => `The printer was last connected ${at}.`;
-export const NOT_CONNECTED_SINCE_PAIRED = (at) => `The printer has not been connected since it was paired ${at}.`;
-export const DISCONNECTED_AT_LEAST = (t) => `The printer has been disconnected since at least ${t}.`;
+export const LAST_CONNECTED = (at, names) => `${printerWord(names, true)} was last connected ${at}.`;
+export const NOT_CONNECTED_SINCE_PAIRED = (at, names) => `${printerWord(names, true)} has not been connected since it was paired ${at}.`;
+export const DISCONNECTED_AT_LEAST = (t, names) => `${printerWord(names, true)} has been disconnected since at least ${t}.`;
 
 // ---- the line about the computer
 export const RUNS_ON = {
@@ -38,7 +55,7 @@ export const WITHIN_1_MINUTE = 'When it works, the printer\'s status appears her
 export const WITHIN_2_MINUTES = 'When it works, the printer\'s status appears here within 2 minutes.';
 
 // ---- connector_offline
-export const OFFLINE_FIRST = 'The printer connector is offline.';
+export const OFFLINE_FIRST = (names) => `${connectorWord(names, true)} is offline.`;
 export const OFFLINE_HEARD_AT = (at) => `PenguinSlicer last heard from it ${at}.`;
 export const OFFLINE_HEARD_FOR_AT_LEAST = (minutes) => `PenguinSlicer has not heard from it for at least ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`;
 export const OFFLINE_WHAT_IT_IS = 'The printer connector is the program that links PenguinSlicer to the printer. PenguinSlicer cannot tell whether the printer is on until the printer connector is online again.';
@@ -47,8 +64,17 @@ export const OFFLINE_STEPS = [
   'Check that the printer connector is running on this computer. If it is not, start it.',
 ];
 
+// ---- connector_needs_restart (several printers): the printer's connector synced without the
+// ability `several_printers`, a printer connector started before PenguinSlicer's update
+// (docs/specs/2026-12-15-several-printers-design-details.md, "The outage case
+// connector_needs_restart"). Its one step links the guide's "After the update".
+const connectorNamed = (names) => (names?.connector ? `the printer connector ${names.connector}` : 'the printer connector');
+export const NEEDS_RESTART_FIRST = (names) => `${names?.connector ? `The printer connector ${names.connector}` : 'The printer connector'} needs a restart to take PenguinSlicer's update.`;
+export const NEEDS_RESTART_UNTIL = (names) => `It keeps its pairing and its printers. Until it restarts, PenguinSlicer cannot send to ${printerWord(names)} or show its state.`;
+export const NEEDS_RESTART_STEP = (names) => `At the computer running ${connectorNamed(names)}, restart it.`;
+
 // ---- access_code_rejected
-export const REJECTED_FIRST = 'The printer rejected the access code.';
+export const REJECTED_FIRST = (names) => `${printerWord(names, true)} rejected the access code.`;
 export const REJECTED_STEPS = [
   'On the printer\'s screen, open Settings, then LAN Only. Read the access code.',
   'Type it under "Change the access code" below and press Save.',
@@ -116,7 +142,7 @@ export const NOT_ACCEPTING_STEPS = (address) => [
 ];
 
 // ---- no_answer, and not_known with its steps
-export const CANNOT_CONNECT = 'PenguinSlicer cannot connect to the printer.';
+export const CANNOT_CONNECT = (names) => `PenguinSlicer cannot connect to ${printerWord(names)}.`;
 export const NOTHING_RESPONDS = (address) => `Nothing responds at its IP address, ${address}.`;
 export const REJECTED_EARLIER = (at) => `Just before it stopped responding, ${at}, the printer rejected the access code. The access code may have changed. You can read it on the printer's screen (Settings, then LAN Only) and enter it under "Change the access code" below now.`;
 export const NO_ANSWER_STEPS = (address) => [
@@ -126,8 +152,28 @@ export const NO_ANSWER_STEPS = (address) => [
   'Check that the computer running the printer connector is on its usual network and is not using a VPN.',
 ];
 
+// ---- with a printers list (several printers): the fields to change the access code or the IP
+// address, and removing a printer, are on the printer's screen in the configuration's Printers
+// section, not below the printer details. Each step or sentence above that points below is read
+// with its phrase replaced by the place in the Printers section (`listedText`); `[phrase, words]`,
+// `words(names)` the replacement.
+const inPrinters = (names) => `in the configuration's Printers section: open it with the gear and choose ${printerWord(names)}`;
+export const LISTED_PLACES = [
+  ['Type it under "Change the access code" below and press Save.', (names) => `Enter it ${inPrinters(names)}. Press Change beside the access code, type it and press Save.`],
+  ['enter it under "Change the access code" below now.', (names) => `enter it now ${inPrinters(names)}.`],
+  ['Type it under "Change the IP address" below and press Save.', (names) => `Enter it ${inPrinters(names)}. Press Change beside the IP address, type it and press Save.`],
+  ['type it under "Change the IP address" below and press Save.', (names) => `enter it ${inPrinters(names)}. Press Change beside the IP address, type it and press Save.`],
+  ['Type that IP address under "Change the IP address" below and press Save.', (names) => `Enter that IP address ${inPrinters(names)}. Press Change beside the IP address, type it and press Save.`],
+  ['press "Unpair this printer" below and pair the printer you have.', (names) => `remove ${printerWord(names)} in the configuration's Printers section, which the gear opens, and add the printer you have.`],
+];
+export const LISTED_WORDS = (names) => LISTED_PLACES.map(([, words]) => words(names));
+export const listedText = (text, names) => LISTED_PLACES.reduce((t, [phrase, words]) => t.split(phrase).join(words(names)), text);
+export const REJECTED_WORKS_LISTED = (names) => `When it works, a line beside the access code on that screen says that ${printerWord(names)} accepted the new access code.`;
+export const OTHER_PRINTER_WORKS_LISTED = (names) => `When it works, a line beside the IP address on that screen says that ${printerWord(names)} is connected at the new IP address.`;
+
 // ---- the Send step
 export const SEND_OFF = 'Send is off until the printer is connected.';
+export const SEND_OFF_RESTART = 'Send is off until the printer connector is restarted on its computer.';
 export const SEND_OFF_CONNECTOR = 'Send is off until the printer connector is online again.';
 export const OPEN_DETAILS = 'Open the printer details to see what to do.';
 export const KEPT_UNTIL = (t) => `Your sliced plate is kept until ${t}.`;
@@ -175,21 +221,21 @@ export const WHERE_ON_SCREEN = {
 };
 export const SAVE = 'Save';
 export const VALUE_WORDS = { access_code: 'access code', address: 'IP address' };
-export const SENDING = (value) => `Sending the new ${value} to the printer connector.`;
-export const CONNECTOR_OFFLINE_KEEPS_TRYING = (value) => `The printer connector is offline. PenguinSlicer will keep trying to send the new ${value} for 10 minutes. Start the printer connector on its computer to send it sooner.`;
-export const STAYED_OFFLINE = (value) => `The printer connector stayed offline, and the new ${value} was not sent. Start the printer connector on its computer. Then enter the ${value} again.`;
-export const ACCEPTED = 'The printer accepted the new access code.';
-export const REJECTED_THAT = 'The printer rejected that access code. Read the access code on the printer\'s screen again and enter it.';
-export const PENDING = 'PenguinSlicer cannot connect to the printer right now. It will try the new access code as soon as the printer responds.';
-export const RESTARTED_FIRST = 'The printer connector restarted before it could try the new access code. Enter the access code again.';
-export const CONNECTED_AT = (address) => `The printer is connected at ${address}.`;
+export const SENDING = (value, names) => `Sending the new ${value} to ${connectorWord(names)}.`;
+export const CONNECTOR_OFFLINE_KEEPS_TRYING = (value, names) => `${connectorWord(names, true)} is offline. PenguinSlicer will keep trying to send the new ${value} for 10 minutes. Start ${connectorWord(names)} on its computer to send it sooner.`;
+export const STAYED_OFFLINE = (value, names) => `${connectorWord(names, true)} stayed offline, and the new ${value} was not sent. Start ${connectorWord(names)} on its computer. Then enter the ${value} again.`;
+export const ACCEPTED = (names) => `${printerWord(names, true)} accepted the new access code.`;
+export const REJECTED_THAT = (names) => `${printerWord(names, true)} rejected that access code. Read the access code on the printer's screen again and enter it.`;
+export const PENDING = (names) => `PenguinSlicer cannot connect to ${printerWord(names)} right now. It will try the new access code as soon as the printer responds.`;
+export const RESTARTED_FIRST = (names) => `${connectorWord(names, true)} restarted before it could try the new access code. Enter the access code again.`;
+export const CONNECTED_AT = (address, names) => `${printerWord(names, true)} is connected at ${address}.`;
 export const NOT_FOUND_AT = (entered) => `PenguinSlicer could not find a printer at ${entered}.`;
 export const STILL_USING = (address) => `It is still using ${address}.`;
 export const READ_IP_AGAIN = 'Read the IP address on the printer\'s screen again and enter it.';
 export const OTHER_SERIAL_AT = (entered, other) => `The printer at ${entered} has a different serial number, ending in ${other}.`;
 export const PENGUINSLICER_STILL_USING = (address) => `PenguinSlicer is still using ${address}.`;
 export const READ_IP_OF = (end) => `Read the IP address on the screen of the printer whose serial number ends in ${end} and enter it.`;
-export const TOO_OLD = 'This printer connector is too old to take changes from this page. Restart it on its computer, then enter the change again.';
+export const TOO_OLD = (names) => `${names?.connector ?? 'This printer connector'} is too old to take changes from this page. Restart it on its computer, then enter the change again.`;
 export const ENTERED_BY = (name, value, at) => `${name} entered a new ${value} ${at}.`;
 export const THE_PRINTER_REJECTED_IT = 'The printer rejected it.';
 export const AFTER_YOURS = (name, value, at) => `${name} entered a new ${value} ${at}, after yours. Yours was not sent.`;

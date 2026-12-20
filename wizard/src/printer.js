@@ -17,6 +17,7 @@
 // answer's state is other than not_heard_from, a change of group, or PAIRED_POLL_FOR_S have
 // passed; an answer that holds no printer the page can show does not end it.
 import { PAIRED_POLL_FOR_S, PAIRED_POLL_S, PRINTER_POLL_S } from './page-constants.js';
+import { supported } from './printer-choice.js';
 import { isPrinter } from './printer-model.js';
 
 const PATH = '/api/printer';
@@ -149,7 +150,38 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S,
     if (again || waitingNext.length) ask(); else schedule();
   }
 
+  // Following the printers list (above): `follow` is 'own' (asking GET /api/printer as built: no
+  // list made for this store, or a front server of before), 'list' (the chosen printer of the list
+  // shown, nothing asked) or 'waiting' (started, the list's first answer not yet in).
+  let follow = 'own';
+  const list = () => printersListOf(store);
+  function mirror(state) {
+    const printers = state.printers;
+    if (!printers || printers.before) return;
+    const printer = chosenOf(printers, state) ?? { state: 'no_printer' };
+    const before = state.printerStatus;
+    if (before && before.offered && before.printer === printer && before.answeredAt === printers.answeredAt) return;
+    store.set({ printerStatus: shown(printer, printers.answeredAt, printers.slice) });
+  }
+  store.subscribe((state, prior) => {
+    if (follow === 'own') return;
+    if (!state.printers) {
+      // another Onshape group's list forgotten: so is its printer
+      if (follow === 'list' && prior && prior.printers && state.printerStatus && state.printerStatus.printer) {
+        store.set({ printerStatus: { offered: true, printer: null, answeredAt: clock.now() } });
+      }
+      return;
+    }
+    if (state.printers.before) {
+      if (follow === 'waiting') { follow = 'own'; ask(); }
+      return;
+    }
+    follow = 'list';
+    if (!prior || state.printers !== prior.printers || targetPrinterOf(state) !== targetPrinterOf(prior) || state.settingsTable !== prior.settingsTable) mirror(state);
+  });
+
   store.subscribe((state) => {
+    if (follow !== 'own') { group = state.group; return; }
     if (state.group === group) {
       // the Send step shows a sliced plate the last ask was not made for: asked at once
       const want = started && offered ? plateSlice() : null;
@@ -171,12 +203,20 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S,
       if (started) return;
       started = true;
       group = store.get().group;
+      // with a printers list for this store, its first answer says whether to ask at all
+      if (list()) {
+        const printers = store.get().printers;
+        if (!printers) { follow = 'waiting'; return; }
+        if (!printers.before) { follow = 'list'; mirror(store.get()); return; }
+      }
       ask();
     },
     // refresh(): asks at once (or once more after an ask under way) and resolves with the
     // store's `printerStatus` once that answer is shown; at once, with what is shown, before
-    // the page has opened or against a front server without the printer's requests.
+    // the page has opened or against a front server without the printer's requests. Following
+    // the printers list, the list is asked.
     refresh() {
+      if (follow !== 'own' && list()) return list().refresh().then(() => store.get().printerStatus);
       if (!started || !offered) return Promise.resolve(store.get().printerStatus);
       return new Promise((resolve) => { waitingNext.push(resolve); ask(); });
     },
@@ -186,6 +226,7 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S,
     // requests. `until(printer)`, given, says instead what the quicker asking waits for (a
     // connection change that has left `sending` and `collected`: connection-change.js).
     quickly(until = null) {
+      if (follow !== 'own' && list()) { list().quickly(until); return; }
       if (!started || !offered) return;
       quickWhile = until ? (printer) => !until(printer) : (printer) => printer.state === 'not_heard_from';
       quickUntil = clock.now() + PAIRED_POLL_FOR_S * 1000;
@@ -194,8 +235,263 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S,
     // show(printer): the printer of a pairing's or an unpairing's answer, shown at once as the
     // latest news; a body the page cannot show changes nothing.
     show(printer) {
-      if (!offered || !isPrinter(printer)) return;
+      if (follow !== 'own' || !offered || !isPrinter(printer)) return;
       store.set({ printerStatus: shown(printer, clock.now()) });
     },
   };
+}
+
+// ---- The printers list (several printers' details, "The printer choice at the Send step" and "The
+// printer-status icon"; contracts/wizard-front-server.md, "To be built: several printers")
+//
+// GET /api/printers asked once the page has opened, every pollS after each answer (the printer's
+// status's rhythm), and at once when asked to; with `?slice=` while the Send step shows a sliced
+// plate (`plateSlice()`), so that each printer carries `for_plate`, and at once when that slice
+// changes. Its answer is kept in the store as `printers` (state.js): the lists as given, but for
+// the page's two rules of a deploy, where two front servers answer: a printer an answer lacks is
+// kept until two answers in a row lack it, and dropped at once when an answer lists it under
+// `removed` or a send answers `delivery.printer_was_removed` (dropped()); and a list once heard is
+// kept through one answer of a front server of before (404 front.no_such_request), the second in a
+// row making the page read the front server as one of before. Against a front server of before
+// (`before` true) the page asks GET /api/printer as built (createPrinterStatus) and reads its
+// printer as the list's one printer, or none.
+//
+// The printer's status (createPrinterStatus) made with the same store follows the list: against a
+// front server of now it asks nothing itself and shows, as `printerStatus`, the chosen printer of
+// the list (the plate's target printer when listed, else the first supported printer by name, as
+// GET /api/printer would give it; `no_printer` when none), so that the print card, the last ending
+// and the Send step's lines of the built page read the printer the user chose. The two are paired
+// through the store (printersListOf), so main.js makes each as before.
+const LIST_PATH = '/api/printers';
+const lists = new WeakMap();
+
+// The printers list made for a store, or null.
+export const printersListOf = (store) => lists.get(store) ?? null;
+
+const foldedName = (name) => String(name ?? '').normalize('NFKC').toLowerCase();
+const byName = (a, b) => {
+  const x = foldedName(a.name);
+  const y = foldedName(b.name);
+  if (x !== y) return x < y ? -1 : 1;
+  return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+};
+
+// Whether a body of GET /api/printers holds the four lists, each printer a printer the page can
+// show with its id.
+export function isPrintersList(body) {
+  if (!body || typeof body !== 'object') return false;
+  if (!['printers', 'connectors', 'additions', 'removed'].every((k) => Array.isArray(body[k]))) return false;
+  return body.printers.every((p) => isPrinter(p) && p.state !== 'no_printer' && typeof p.id === 'string');
+}
+
+// withoutAddresses(printer): a printer object of GET /api/printer as the list holds a printer: no IP
+// address anywhere (its `address`, `followed`'s `from` and `to`, and `outage.computer`'s
+// `address_now` and `address_then` left out), so that no IP address shows outside a printer's own
+// screen.
+export function withoutAddresses(p) {
+  const { address: _address, ...rest } = p;
+  if (rest.followed && typeof rest.followed === 'object') {
+    const { from: _from, to: _to, ...followed } = rest.followed;
+    rest.followed = followed;
+  }
+  if (rest.outage && typeof rest.outage === 'object' && rest.outage.computer && typeof rest.outage.computer === 'object') {
+    const { address_now: _now, address_then: _then, ...computer } = rest.outage.computer;
+    rest.outage = { ...rest.outage, computer };
+  }
+  return rest;
+}
+
+// keepPrinters({shown, lacking, answer, dropped}): the printers to show after an answer of
+// GET /api/printers, {printers, lacking}: every printer the answer lists, and each printer shown
+// before that it lacks, while fewer than two answers in a row have lacked it (`lacking`, by id, the
+// count of answers in a row that lacked it); never one the answer lists under `removed` or one in
+// `dropped` (ids). By name, after case folding.
+export function keepPrinters({ shown = [], lacking = {}, answer, dropped = new Set() }) {
+  const removed = new Set((answer.removed ?? []).map((r) => r && r.printer).filter((id) => typeof id === 'string'));
+  const gone = (id) => removed.has(id) || dropped.has(id);
+  const listed = answer.printers.filter((p) => !gone(p.id));
+  const ids = new Set(listed.map((p) => p.id));
+  const kept = [];
+  const next = {};
+  for (const p of shown) {
+    if (ids.has(p.id) || gone(p.id)) continue;
+    const count = (lacking[p.id] ?? 0) + 1;
+    if (count < 2) { kept.push(p); next[p.id] = count; }
+  }
+  return { printers: [...listed, ...kept].sort(byName), lacking: next };
+}
+
+// createPrintersList({api, clock, store, pollS, plateSlice}):
+//   start()        asks once the page has opened, then every pollS
+//   refresh()      asks at once (after a write of the Printers section, a send, a refused send) and
+//                  resolves with the store's `printers` once that answer is shown
+//   quickly(until) asks every PAIRED_POLL_S (or pollS when shorter) for PAIRED_POLL_FOR_S, or until
+//                  `until(printer)` holds for the chosen printer (a connection change)
+//   dropped(id)    a send answered delivery.printer_was_removed for printer `id`: it leaves the list
+//                  at once and is not shown again in this page
+//   stop()         asks no more
+export function createPrintersList({ api, clock, store, pollS = PRINTER_POLL_S, plateSlice = () => null }) {
+  let started = false;
+  let stopped = false;
+  let before = null;          // null until an answer says; true: a front server of before
+  let refusedInRow = 0;       // answers of before in a row since the list was last heard
+  let asking = false;
+  let again = false;
+  let timer = null;
+  let controller = null;
+  let askedSlice = null;
+  let lacking = {};
+  const dropped = new Set();
+  let group = store.get().group;
+  let waitingThis = [];
+  let waitingNext = [];
+  let quickUntil = null;
+  let quickWhile = null;
+
+  const tell = (list) => { for (const resolve of list) resolve(store.get().printers); };
+  const quick = () => {
+    if (quickUntil !== null && clock.now() >= quickUntil) quickUntil = null;
+    return quickUntil !== null;
+  };
+
+  function schedule() {
+    if (timer !== null) clock.cancel(timer);
+    timer = null;
+    if (stopped || before) return;
+    const s = quick() ? Math.min(PAIRED_POLL_S, pollS) : pollS;
+    timer = clock.after(s * 1000, () => { timer = null; ask(); });
+  }
+
+  // Against a front server of before the list is the printer's status's one printer, or none,
+  // without its IP addresses (withoutAddresses).
+  function fromStatus(status) {
+    const p = status && status.printer;
+    const printers = p && isPrinter(p) && p.state !== 'no_printer' ? [withoutAddresses(p)] : [];
+    return { printers, connectors: [], additions: [], removed: [], answeredAt: status ? status.answeredAt : clock.now(), slice: status && status.slice ? status.slice : null, before: true };
+  }
+
+  function becomeBefore() {
+    before = true;
+    if (timer !== null) { clock.cancel(timer); timer = null; }
+    store.set({ printers: fromStatus(store.get().printerStatus) });
+  }
+
+  async function ask() {
+    if (stopped || before) { tell(waitingNext.splice(0)); return; }
+    if (asking) { again = true; return; }
+    if (timer !== null) { clock.cancel(timer); timer = null; }
+    asking = true;
+    again = false;
+    waitingThis = waitingNext;
+    waitingNext = [];
+    const askedFor = store.get().group;
+    const slice = plateSlice() || null;
+    askedSlice = slice;
+    controller = new AbortController();
+    const answer = await api.get(slice ? `${LIST_PATH}?slice=${encodeURIComponent(slice)}` : LIST_PATH, { signal: controller.signal });
+    asking = false;
+    controller = null;
+    const unanswered = () => { waitingNext = [...waitingThis, ...waitingNext]; waitingThis = []; };
+    if (answer.guarded) { tell(waitingThis.splice(0)); tell(waitingNext.splice(0)); return; }
+    if (answer.stopped) { unanswered(); if (!stopped) ask(); else tell(waitingNext.splice(0)); return; }
+    if (askedFor !== store.get().group) { unanswered(); ask(); return; }
+    const answeredAt = clock.now();
+    if (answer.ok && isPrintersList(answer.body)) {
+      before = false;
+      refusedInRow = 0;
+      const shown = store.get().printers && !store.get().printers.before ? store.get().printers.printers : [];
+      const kept = keepPrinters({ shown, lacking, answer: answer.body, dropped });
+      lacking = kept.lacking;
+      const { connectors, additions, removed } = answer.body;
+      if (quickWhile) {
+        const chosen = chosenOf({ printers: kept.printers }, store.get());
+        if (chosen && !quickWhile(chosen)) { quickUntil = null; quickWhile = null; }
+      }
+      store.set({ printers: { printers: kept.printers, connectors, additions, removed, answeredAt, slice, before: false } });
+    } else if (!answer.ok && answer.report && answer.report.code === 'front.no_such_request') {
+      refusedInRow += 1;
+      if (before === null || refusedInRow >= 2) {
+        becomeBefore();
+        tell(waitingThis.splice(0));
+        tell(waitingNext.splice(0));
+        return;
+      }
+    }
+    // any other refusal keeps what the page shows, and the asking goes on
+    tell(waitingThis.splice(0));
+    if (again || waitingNext.length) ask(); else schedule();
+  }
+
+  store.subscribe((state, prior) => {
+    if (before && prior && state.printerStatus !== prior.printerStatus) {
+      store.set({ printers: fromStatus(state.printerStatus) });
+      return;
+    }
+    if (state.group === group) {
+      const want = started && !stopped && !before ? plateSlice() : null;
+      if (want && want !== askedSlice) ask();
+      return;
+    }
+    group = state.group;
+    quickUntil = null;
+    quickWhile = null;
+    lacking = {};
+    if (!started || stopped || before) return;
+    // the list shown was another Onshape group's: forgotten, and asked for the new one at once
+    store.set({ printers: null });
+    if (controller) { again = true; controller.abort(); } else ask();
+  });
+
+  const list = {
+    start() {
+      if (started) return;
+      started = true;
+      group = store.get().group;
+      ask();
+    },
+    refresh() {
+      if (!started || stopped || before) return Promise.resolve(store.get().printers);
+      return new Promise((resolve) => { waitingNext.push(resolve); ask(); });
+    },
+    quickly(until = null) {
+      if (!started || stopped || before) return;
+      quickWhile = until ? (printer) => !until(printer) : null;
+      quickUntil = clock.now() + PAIRED_POLL_FOR_S * 1000;
+      if (timer !== null) schedule();
+    },
+    dropped(id) {
+      if (typeof id !== 'string' || dropped.has(id)) return;
+      dropped.add(id);
+      const shown = store.get().printers;
+      if (shown && !shown.before && shown.printers.some((p) => p.id === id)) {
+        store.set({ printers: { ...shown, printers: shown.printers.filter((p) => p.id !== id) } });
+      }
+    },
+    stop() {
+      stopped = true;
+      if (timer !== null) { clock.cancel(timer); timer = null; }
+      if (controller) controller.abort();
+    },
+    // whether the front server is one of before (null until an answer says)
+    before: () => before,
+  };
+  lists.set(store, list);
+  return list;
+}
+
+// The printer id of the plate's target (the store's `plate.target`, plate-target.js's), or null.
+export const targetPrinterOf = (state) => (state.plate && state.plate.target && typeof state.plate.target.printer === 'string' ? state.plate.target.printer : null);
+
+// chosenOf(printers, state): the printer the printer's status shows from the list: the plate's
+// target printer when the list holds it, else the first printer by name whose model is supported
+// (as GET /api/printer gives it: `model_standing` seen or believed, and a printer type the
+// catalog offers a nozzle for when the table of settings is read), or null.
+export function chosenOf(printers, state) {
+  const list = printers && Array.isArray(printers.printers) ? printers.printers : [];
+  const catalog = state.settingsTable && state.settingsTable.catalog && Array.isArray(state.settingsTable.catalog.printers)
+    ? state.settingsTable.catalog.printers : null;
+  const usable = (p) => (catalog ? supported(p, catalog) : ['seen', 'believed'].includes(p.model_standing));
+  const id = targetPrinterOf(state);
+  const chosen = id ? list.find((p) => p.id === id && usable(p)) : null;
+  return chosen ?? list.find(usable) ?? null;
 }

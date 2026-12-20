@@ -125,19 +125,21 @@ class TestPairing(ScreenTestCase):
         self.relay.exchange_result = 'signed-0123'
         loop.tick()
         self.assertEqual(self.shown(), [
-            'Pairing code: 7K3M-Q9XW. Type it into PenguinSlicer, in the printer details, '
-            'within 15 minutes.',
+            'Pairing code: 7K3M-Q9XW. Type it into PenguinSlicer, under Add a printer '
+            'connector, within 15 minutes.',
             'The printer connector is paired with PenguinSlicer.'])
         self.assertTrue(self.logged('waiting for the pairing code'))
 
-    def test_unpaired_in_penguinslicer_is_on_the_screen_once(self):
+    def test_a_pairing_not_recognised_is_on_the_screen_once(self):
         loop = self.make()
-        self.relay.sync_error = Unpaired('unpaired')
+        self.relay.sync_error = Unpaired('unpaired', self.relay.token)
         loop.tick()
         self.clock.advance(rl.IDLE_LOG_EVERY)
+        self.relay.sync_error = Unpaired('unpaired', self.relay.token)
         loop.tick()
         self.assertEqual(len(self.shown()), 1)
-        self.assertIn('has been unpaired in PenguinSlicer', self.shown()[0])
+        self.assertIn("PenguinSlicer did not recognise this printer connector's pairing",
+                      self.shown()[0])
 
 
 class TestADeliveryJob(ScreenTestCase):

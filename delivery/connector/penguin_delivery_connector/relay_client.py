@@ -11,21 +11,109 @@ naming what arrived, never an AttributeError deep in the run loop.
 
 import hashlib
 import os
+import re
 
 import requests
 
 from penguin_delivery_connector import USER_AGENT, abilities, print_stop
 
-#: The most names of a sync answer's `remove` that are read (the relay names at most 20).
-MAX_REMOVE = 20
+#: The most entries of a sync answer's `remove` that are read (the relay names at most 20 for
+#: each printer, and a connector holds at most ten).
+MAX_REMOVE = 200
+#: The most entries of each other list of a sync answer that are read: no honest relay sends
+#: more for ten printers.
+MAX_LISTED = 50
+_PRINTER_ID = re.compile(r'p[0-9a-f]{16}')
+_ASK_ID = re.compile(r'v[0-9a-f]{16}')
+#: A serial number's first three characters, and a model's short form, as `model_marks` holds
+#: them.
+_MARK = re.compile(r'[0-9A-Za-z]{1,8}')
+MAX_MODEL_CHARS = 64
+
+
+def is_printer_id(value):
+    return isinstance(value, str) and _PRINTER_ID.fullmatch(value) is not None
+
+
+def _printer_of(item):
+    """The printer an item of a sync answer names: its id, or None for an item that names
+    none (which the run loop gives to the connector's only printer)."""
+    value = item.get('printer')
+    return value if is_printer_id(value) else None
 
 
 def read_remove(value):
-    """The sync answer's `remove`: its first MAX_REMOVE texts; anything but a list is none.
-    Each name is checked by the run loop (file_removal.py), never here."""
+    """The sync answer's `remove`: its first MAX_REMOVE entries `{"printer", "file"}` whose
+    file is a text; anything else is none. Each name is checked by the run loop
+    (file_removal.py), never here."""
     if not isinstance(value, list):
         return []
-    return [name for name in value[:MAX_REMOVE] if isinstance(name, str)]
+    return [{'printer': _printer_of(item), 'file': item['file']}
+            for item in value[:MAX_REMOVE]
+            if isinstance(item, dict) and isinstance(item.get('file'), str)]
+
+
+def _read_print_stops(value):
+    """`print_stops`: each checked against the contract's form (print_stop.read), with its
+    printer; (the stops, how many were of another form)."""
+    if not isinstance(value, list):
+        return [], 0 if value is None else 1
+    stops, dropped = [], 0
+    for item in value[:MAX_LISTED]:
+        if not isinstance(item, dict):
+            dropped += 1
+            continue
+        stop, bad = print_stop.read({k: v for k, v in item.items() if k != 'printer'})
+        if stop is None:
+            dropped += int(bad)
+            continue
+        stops.append(dict(stop, printer=_printer_of(item)))
+    return stops, dropped
+
+
+def _read_printers(value):
+    """`printers`: `{"printer", "name", "printer_family"}` for each printer of the connector
+    the relay knows, for its screen and the link's reading of its family; never a list to
+    forget by."""
+    if not isinstance(value, list):
+        return []
+    read = []
+    for item in value[:MAX_LISTED]:
+        if not isinstance(item, dict) or not is_printer_id(item.get('printer')):
+            continue
+        name = item.get('name')
+        family = item.get('printer_family')
+        read.append({'printer': item['printer'],
+                     'name': name.strip()[:MAX_MODEL_CHARS] if isinstance(name, str) else '',
+                     'printer_family': family if isinstance(family, dict) else None})
+    return read
+
+
+def _read_marks(value):
+    if not isinstance(value, dict):
+        return {}
+    return {key: model for key, model in list(value.items())[:MAX_LISTED]
+            if isinstance(key, str) and _MARK.fullmatch(key) and isinstance(model, str)
+            and 0 < len(model) <= MAX_MODEL_CHARS}
+
+
+def _read_asks(value):
+    if not isinstance(value, list):
+        return []
+    return [{'ask': item['ask'], 'printer': item['printer']} for item in value[:MAX_LISTED]
+            if isinstance(item, dict) and isinstance(item.get('ask'), str)
+            and _ASK_ID.fullmatch(item['ask']) and is_printer_id(item.get('printer'))]
+
+
+def _read_jobs(value):
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise RelayError(f"sync answered jobs of the wrong shape ({value!r:.120})")
+    for job in value:
+        if not (isinstance(job, dict) and isinstance(job.get('id'), str) and job.get('id')):
+            raise RelayError(f"sync answered a job of the wrong shape ({job!r:.120})")
+    return list(value[:MAX_LISTED])
 
 
 class RelayError(Exception):
@@ -63,9 +151,26 @@ class TokenRejected(RelayError):
 
 
 class Unpaired(RelayError):
-    """The relay answered 403 with {"error": "unpaired"}: the token verifies, but the group
-    has unpaired this connector. Final: the connector blanks its token, says so on its screen and
-    sends nothing more until `pair` is run again."""
+    """The relay answered a bare 403 {"error": "unpaired"}: no record names the pairing of the
+    token (a lost or restored record, a front server of before during a deploy's overlap).
+    Rule 8: the connector keeps its token and every printer, says once that PenguinSlicer did
+    not recognise its pairing, and tries again by the one retry policy. `sent_token` is the
+    token the request carried."""
+
+    def __init__(self, message, sent_token=None):
+        super().__init__(message)
+        self.sent_token = sent_token
+
+
+class Removed(Unpaired):
+    """The relay answered 403 {"error": "unpaired", "removed": true, "pairing": <paired_at>}:
+    a user removed the printer connector, and the token is of the pairing removed. Acted on
+    only when `pairing` is the connector's own and `sent_token` the token it holds now (rule
+    8): then it forgets that pairing's printers and its token and shows a new pairing code."""
+
+    def __init__(self, message, pairing, sent_token=None):
+        super().__init__(message, sent_token)
+        self.pairing = pairing
 
 
 class RateLimited(RelayError):
@@ -120,6 +225,8 @@ class RelayClient:
         self.relays_abilities: frozenset[str] = frozenset()
         #: The `printer_messages_through` of the last telemetry answer (`telemetry`).
         self.printer_messages_through: int | None = None
+        #: What the answer that last gave a token said of the printers (`exchange`).
+        self.last_paired: dict | None = None
 
     def relay_can(self, ability):
         """Did the relay's last answer list this ability? The connector uses a new thing only
@@ -226,108 +333,177 @@ class RelayClient:
 
     # -- protocol ----------------------------------------------------------------------
 
-    def _refused(self, response, what):
-        """The two refusals of a route with a token: 401 `repair` (the token does not
-        verify) and 403 `unpaired` (the group unpaired this connector). Any other 403 (a relay
-        that asks for HTTPS, a proxy's page) is left to `_check`, a plain failure."""
+    def _refused(self, response, what, sent_token=None):
+        """The refusals of a route with a token: 401 `repair` (the token does not verify), the
+        403 of a removed pairing (`Removed`, naming its `paired_at`) and the bare 403
+        `unpaired` (`Unpaired`), each read only from the relay's own JSON body (rule 8).
+        `sent_token` is the token the request carried. Any other 403 (a relay that asks for
+        HTTPS, a proxy's page) is left to `_check`, a plain failure."""
         if response.status_code == 401:
             raise TokenRejected("PenguinSlicer rejected the token")
         if response.status_code == 403:
+            content_type = (response.headers.get('Content-Type') or '').lower()
+            if 'json' not in content_type:
+                return
             try:
                 payload = response.json()
             except ValueError:
                 return
-            if isinstance(payload, dict) and payload.get('error') == 'unpaired':
-                raise Unpaired(f"{what} answered 403: this connector has been unpaired")
+            if not isinstance(payload, dict) or payload.get('error') != 'unpaired':
+                return
+            pairing = payload.get('pairing')
+            if payload.get('removed') is True and isinstance(pairing, str) and pairing:
+                raise Removed(f"{what} answered 403: this printer connector was removed in "
+                              "PenguinSlicer", pairing, sent_token)
+            raise Unpaired(f"{what} answered 403: PenguinSlicer did not recognise this "
+                           "printer connector's pairing", sent_token)
 
-    def exchange(self, pairing_code, *, connector=None, printer_name=None, printer_model=None,
-                 former_token=None):
-        """Offer the pairing code, with the connector id and the printer's name and model when
-        known, and take the token once a user has typed the code. None means "not yet":
-        nobody has typed this code, or it is no longer on offer. `former_token`, the token
-        of the pairing `pair --fresh` started over from, goes as the offer's bearer: the
-        relay's proof that the connector id offered is this connector's own."""
+    def exchange(self, pairing_code, *, connector=None, pairing=None):
+        """Offer the pairing code with the connector id and the earlier pairing the connector
+        holds (`{"group", "paired_at"}`, or None), and take the token once a user has typed
+        the code. None means "not yet": nobody has typed this code, or it is no longer on
+        offer. The offer carries no token.
+
+        `last_paired` is then what the answer that gave the token says of the printers:
+        `{"connector_name", "kept", "earlier_removed", "said"}`, `said` true only when the
+        answer holds `kept` as a list (an answer of before says nothing, and the connector
+        then keeps every printer); None until a token is given."""
         body = {'code': pairing_code}
-        for key, value in (('connector', connector), ('printer_name', printer_name),
-                           ('printer_model', printer_model)):
-            if value:
-                body[key] = value
+        if connector:
+            body['connector'] = connector
+        body['pairing'] = ({'group': pairing.get('group') or '',
+                            'paired_at': pairing.get('paired_at') or ''}
+                           if isinstance(pairing, dict) and pairing.get('paired_at') else None)
         response = self._request('POST', '/printer/connector/pair', authorized=False,
-                                 token=former_token or None, json=body)
+                                 json=body)
         self._check(response, 'pair', handled=(404,))
         if self._relays_404(response, 'pair', 'not paired'):
             return None
-        token = self._payload(response).get('token')
-        if not token:
+        payload = self._payload(response)
+        token = payload.get('token')
+        if not token or not isinstance(token, str):
             raise RelayError("pair answered 200 with no token")
+        kept = payload.get('kept')
+        name = payload.get('connector_name')
+        self.last_paired = {
+            'connector_name': name.strip()[:MAX_MODEL_CHARS] or None
+            if isinstance(name, str) else None,
+            'kept': [p for p in kept[:MAX_LISTED] if is_printer_id(p)]
+            if isinstance(kept, list) else [],
+            'earlier_removed': payload.get('earlier_removed') is True,
+            'said': isinstance(kept, list)}
         self.token = token
         return token
 
-    def sync(self, snapshot, job_progress=None):
-        """Post the status snapshot (and the connector's word on the job it holds); return the
-        job to act on, or None."""
-        return self.sync_answer(snapshot, job_progress)['job']
+    def sync(self, body):
+        """Post a sync body; return the first job of the answer, or None (the shorthand of a
+        connector with one printer)."""
+        jobs = self.sync_answer(body)['jobs']
+        return jobs[0] if jobs else None
 
     #: A held sync's time limit: the relay holds it up to 55 s, so the connector waits that
     #: and twenty seconds more for its answer before it counts the sync as failed.
     HELD_SYNC_TIMEOUT = 75.0
 
-    def sync_answer(self, snapshot, job_progress=None, *, hold=False):
-        """The sync's whole answer: {"job", "holds", "stopping", "printer_messages",
-        "printer_messages_filter", "print_stop", "print_stop_dropped", "remove", "token"}. With `hold`, the
-        sync asks to be held (`"hold": true`) and waits up to HELD_SYNC_TIMEOUT for its
-        answer. `token` is a new token when the relay hands one, else None.
-        `holds` is true when the relay says it holds an idle sync (the older relay says
-        nothing, which is false), `stopping` when it is stopping for a deploy; anything but
-        `true` is false."""
-        body = dict(snapshot)
+    def sync_answer(self, body, job_progress=None, *, hold=False):
+        """Post the sync body (contracts/connector-relay.md, To be built: `boot`, `os`,
+        `connection_changes`, `checking`, `printers`) and read its whole answer, each list
+        checked item by item: {"jobs", "print_stops", "print_stops_dropped", "remove",
+        "connection_changes", "printers", "forget", "assign", "connector_name",
+        "model_marks", "values_asked", "holds", "stopping", "printer_messages",
+        "printer_messages_filter", "token"}. With `hold`, the sync asks to be held (`"hold":
+        true`) and waits up to HELD_SYNC_TIMEOUT for its answer. `token` is a new token when
+        the relay hands one, else None. `holds` is true when the relay says it holds an idle
+        sync, `stopping` when it is stopping for a deploy; anything but `true` is false.
+        `job_progress`, when given, goes at the top level (a stand-in's form)."""
+        body = dict(body)
         if job_progress is not None:
             body['job_progress'] = job_progress
         timeout = self.timeout
         if hold:
             body['hold'] = True
             timeout = max(self.timeout, self.HELD_SYNC_TIMEOUT)
+        sent = self.token
         response = self._request('POST', '/printer/connector/sync', json=body, timeout=timeout)
-        self._refused(response, 'sync')
+        self._refused(response, 'sync', sent)
         self._check(response, 'sync')
         payload = self._payload(response)
-        job = payload.get('job')
-        if job is not None and not (isinstance(job, dict) and isinstance(job.get('id'), str)
-                                    and job.get('id')):
-            raise RelayError(f"sync answered a job of the wrong shape ({job!r:.120})")
+        jobs = _read_jobs(payload.get('jobs'))
         # `token`: a new token the relay hands a connector whose token was signed with its
         # previous secret key. The client does not switch to it: the run loop does, once it
         # has saved it.
         token = payload.get('token')
-        # `print_stop`: a print stop to act on, checked against the contract's form; one of
-        # another shape is dropped (`print_stop_dropped`), never acted on.
-        stop, dropped = print_stop.read(payload.get('print_stop'))
+        # `print_stops`: each checked against the contract's form; one of another shape is
+        # dropped (counted in `print_stops_dropped`), never acted on.
+        stops, dropped = _read_print_stops(payload.get('print_stops'))
+        changes = payload.get('connection_changes')
+        assign = payload.get('assign')
+        name = payload.get('connector_name')
         # `printer_messages`: whether to send the printer's messages; left out is no.
         # `printer_messages_filter`: as sent; the store reads it (printer_messages.py).
-        # `remove`: the files to remove from the printer, its first texts; the run loop
-        # checks each for itself (file_removal.py).
-        return {'job': job, 'holds': payload.get('holds') is True,
+        # `remove`: the files to remove from each printer; the run loop checks each name
+        # for itself (file_removal.py). `connection_changes`: as sent, each read by
+        # connection_change.read or the additions' reader.
+        return {'jobs': jobs, 'holds': payload.get('holds') is True,
                 'stopping': payload.get('stopping') is True,
                 'printer_messages': payload.get('printer_messages') is True,
                 'printer_messages_filter': payload.get('printer_messages_filter'),
-                'print_stop': stop, 'print_stop_dropped': dropped,
+                'print_stops': stops, 'print_stops_dropped': dropped,
                 'remove': read_remove(payload.get('remove')),
-                # `connection_change`: as sent; connection_change.read checks its shape.
-                'connection_change': payload.get('connection_change'),
+                'connection_changes': [c for c in changes[:MAX_LISTED] if isinstance(c, dict)]
+                if isinstance(changes, list) else [],
+                'printers': _read_printers(payload.get('printers')),
+                'forget': [p for p in payload.get('forget')[:MAX_LISTED] if is_printer_id(p)]
+                if isinstance(payload.get('forget'), list) else [],
+                'assign': {'printer': assign['printer']}
+                if isinstance(assign, dict) and is_printer_id(assign.get('printer')) else None,
+                'connector_name': name.strip()[:MAX_MODEL_CHARS] or None
+                if isinstance(name, str) else None,
+                'model_marks': _read_marks(payload.get('model_marks')),
+                'values_asked': _read_asks(payload.get('values_asked')),
                 'token': token if isinstance(token, str) and token else None}
 
+    #: The most bytes of the answer for a printer's three values (the contract's figure).
+    MAX_VALUES_BYTES = 1024
+
+    def printer_values(self, ask, printer, *, values=None, missing=False):
+        """Answer an ask for a printer's three values, once: `values` (`{"serial", "address",
+        "access_code"}`, read from the settings file) or `missing` for a printer this
+        connector does not hold. True when the relay took it (`204`); False when it holds no
+        such ask (`404 unknown ask`), which is never sent again. No error names a value."""
+        body = {'ask': ask, 'printer': printer}
+        if missing or values is None:
+            body['missing'] = True
+        else:
+            body['values'] = {'serial': values.get('serial') or '',
+                              'address': values.get('address') or '',
+                              'access_code': values.get('access_code') or ''}
+        sent = self.token
+        response = self._request('POST', '/printer/connector/printer-values', json=body)
+        self._refused(response, 'printer-values', sent)
+        if response.status_code in (200, 204):
+            return True
+        self._check(response, 'printer-values', handled=(404,))
+        if self._relays_404(response, 'printer-values', 'unknown ask'):
+            return False
+        return True
+
     def ack(self, job_id, ok, error=None, *, code=None, detail=None, fields=None,
-            printer_file=None):
+            printer_file=None, start_answer=None):
         """Report a job's outcome, with the failure's code, evidence and the figures that
-        fill its sentence, and `printer_file`, the name the file was written under on the
-        printer, once it was uploaded. False means the relay no longer holds it: final."""
+        fill its sentence, `printer_file`, the name the file was written under on the
+        printer, once it was uploaded, and `start_answer`, the printer's answer to the start
+        when one was heard. False means the relay no longer holds it: final."""
         body = {'ok': bool(ok), 'error': error, 'code': code, 'detail': detail}
         if fields:
             body['fields'] = fields
         if printer_file:
             body['printer_file'] = printer_file
+        if start_answer is not None:
+            body['start_answer'] = start_answer
+        sent = self.token
         response = self._request('POST', f'/printer/connector/jobs/{job_id}/ack', json=body)
-        self._refused(response, 'ack')
+        self._refused(response, 'ack', sent)
         self._check(response, 'ack', handled=(404,))
         if self._relays_404(response, 'ack', 'unknown job'):
             return False
@@ -338,9 +514,10 @@ class RelayClient:
         """Ask the relay whether this connector process may start the job's file now. One of
         'start', 'cancelled', 'refused' (another connector process holds the start) or
         'unknown' (the relay no longer holds the job)."""
+        sent = self.token
         response = self._request('POST', f'/printer/connector/jobs/{job_id}/start',
                                  json={'instance': instance})
-        self._refused(response, 'start')
+        self._refused(response, 'start', sent)
         self._check(response, 'start', handled=(404,))
         if self._relays_404(response, 'start', 'unknown job'):
             return 'unknown'
@@ -355,7 +532,8 @@ class RelayClient:
     def telemetry(self, body, *, token=None):
         """Connector telemetry's request (telemetry.py), with `token` when the connector has one it
         may use. Returns (outcome, value): ('accepted', accepted_through), ('repair', None)
-        for a 401, ('unpaired', None) for the 403 of an unpaired connector, ('refused', None)
+        for a 401, ('removed', None) for the 403 of a removed pairing, ('unpaired', None) for a
+        bare 403 `unpaired`, ('refused', None)
         for a 400, ('rate_limited', Retry-After seconds) for a 429. Raises RelayUnreachable
         for no answer or a 5xx, and RelayError for anything else.
 
@@ -378,7 +556,8 @@ class RelayClient:
         if status == 401 and payload.get('error') == 'repair':
             return 'repair', None
         if status == 403 and payload.get('error') == 'unpaired':
-            return 'unpaired', None
+            # The 403 of a removed pairing, told from a bare one (rule 8).
+            return ('removed' if payload.get('removed') is True else 'unpaired'), None
         through = payload.get('accepted_through')
         if status == 200 and isinstance(through, int) and not isinstance(through, bool):
             marked = payload.get('printer_messages_through')
@@ -390,8 +569,9 @@ class RelayClient:
     def ping(self):
         """Read-only health check for the status command. Stores nothing on the
         relay, so it cannot disturb the running service."""
+        sent = self.token
         response = self._request('GET', '/printer/connector/ping')
-        self._refused(response, 'ping')
+        self._refused(response, 'ping', sent)
         self._check(response, 'ping')
         return self._payload(response)
 

@@ -3,7 +3,8 @@ widths, the header, the step tabs, the plate summary, Back and Next, the six way
 the tooltips, and the panel line with retrying. Time is the page's fake clock."""
 import pytest
 
-from tests_browser.fake_front_server import error_report
+from tests_browser.conftest import DIST, Wizard
+from tests_browser.fake_front_server import FakeFrontServer, error_report
 
 STEPS = ["parts", "settings", "layout", "preview", "send"]
 PLATE = {"parts": 1, "instances": 1, "filament": "PETG", "filamentFull": "PETG", "profile": "Structural", "changes": []}
@@ -69,22 +70,24 @@ def test_a_panel_widened_across_480_px_changes_its_tabs_with_no_reload(wizard):
 
 # ---- the header
 
-def test_the_header_names_the_product_and_the_configuration_with_its_reload_glyph(wizard):
+def test_the_header_names_the_product_and_the_configuration_with_its_gear(wizard):
     w = wizard(320)
     assert w.page.locator("#wiz-header .brand").inner_text() == "PenguinSlicer"
     w.set({"configName": None})
     assert not visible(w.page, "#config-status")
     w.set({"configName": "6238 (Popcorn Penguins)"})
-    assert w.page.locator("#config-status").inner_text() == "Config: 6238 (Popcorn Penguins)↻"
+    # one line on the screen; the browser's innerText puts each flex item of the line on its own
+    assert w.page.locator("#config-status").inner_text().replace("\n", "") == "Config: 6238 (Popcorn Penguins)"
+    assert visible(w.page, "#config-open")
     w.set({"configName": "PenguinSlicer default"})
     assert w.page.locator("#config-name").inner_text() == "PenguinSlicer default"
 
 
-def test_the_reload_glyph_asks_its_listener(wizard):
+def test_a_read_of_the_configuration_asks_its_listener(wizard):
     w = wizard(320)
     w.set({"configName": "6238 (Popcorn Penguins)"})
     w.run("window.reloads = 0; wizard.panel.onReloadConfiguration(() => { window.reloads += 1; });")
-    w.page.click("#config-refresh")
+    w.run("wizard.panel.reloadConfiguration();")
     assert w.page.evaluate("window.reloads") == 1
 
 
@@ -169,13 +172,40 @@ def test_on_the_send_step_the_one_button_is_download_the_sliced_file(wizard):
 
 # ---- the plate summary
 
-def test_no_summary_on_the_parts_step_and_two_lines_from_the_settings_step(wizard):
+def test_no_summary_on_the_parts_step_and_three_lines_from_the_settings_step(wizard):
+    # the third, the plate's target and the nozzle chosen, from several printers (unit 2W3): with no
+    # printers list, the built-in default's printer type and nozzle
     w = wizard(320)
     w.set({"plate": PLATE})
     assert not visible(w.page, "#wiz-summary")
+    expected = ["1 part · 1 instance", "PETG · Structural", "Bambu Lab H2S · 0.6 mm High Flow nozzle"]
     for step in STEPS[1:]:
         w.set({"step": step, "sliced": True})
-        assert w.page.locator("#wiz-summary .sum-line").all_inner_texts() == ["1 part · 1 instance", "PETG · Structural"]
+        # a step's move reads the configuration again, which draws the summary again: the lines
+        # and the third's width are read together, once the lines are drawn (unit 2J2: the width
+        # was read once from a line drawn after its text was read)
+        w.until("return JSON.stringify([...document.querySelectorAll('#wiz-summary .sum-line')].map((e) => e.innerText)) === JSON.stringify(arg);", expected)
+        assert w.run("const e = document.querySelector('#wiz-summary .sum-target'); "
+                     "return [e.textContent, e.scrollWidth <= e.clientWidth && getComputedStyle(e).whiteSpace === 'nowrap'];") == [expected[2], True]
+
+
+@pytest.mark.parametrize("width", [320, 640])
+def test_with_a_printers_list_the_summary_stands_at_the_top_of_every_step_from_settings(page, width):
+    """The summary's lines (the parts, filament · profile, printer · nozzle) above each step's own
+    content from the Settings step on, named from the page's own printers list (unit 2J2)."""
+    with FakeFrontServer(DIST, printer=True) as server:
+        w = Wizard(page, server, width)
+        w.set({"plate": PLATE})
+        w.until("return wizard.store.get().printers !== null && wizard.store.get().plate.target && wizard.store.get().plate.target.printer;")
+        name = w.run("return wizard.store.get().plate.target.name;")
+        expected = ["1 part · 1 instance", "PETG · Structural", f"{name} · 0.6 mm High Flow nozzle"]
+        for step in STEPS[1:]:
+            w.set({"step": step, "sliced": True})
+            w.until("return JSON.stringify([...document.querySelectorAll('#wiz-summary .sum-line')].map((e) => e.innerText)) === JSON.stringify(arg);", expected)
+            assert w.run("const s = document.getElementById('wiz-summary').getBoundingClientRect(); "
+                         "const h = document.querySelector(`section.step[data-step=${arg}] h2`).getBoundingClientRect(); "
+                         "return s.height > 0 && s.bottom <= h.top + 1;", step), step
+        assert w.problems == []
 
 
 def test_the_summary_updates_at_once(wizard):

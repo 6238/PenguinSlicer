@@ -1,11 +1,13 @@
 // The panel as a whole (wizard/README-details.md, "The panel as a whole"), drawn into the
 // markup of index.html, which is the mockup's from #wizard down: the header (the name, the
-// configuration line with its reload glyph, the step tabs, the panel line), the plate summary
+// configuration line with its gear, which the configuration area binds, the step tabs, the panel
+// line), the plate summary
 // and its change details, the notifications, each step's body, and Back and Next. Every part is
 // drawn from the store, so the panel shows one state.
 import { createPanelLine } from './panel-line.js';
 import { STEPS, heldBy, stepIndex } from './steps.js';
 import { summaryModel } from './summary.js';
+import { contextOf } from '../plate-target.js';
 import { card, confirmation, el, joinedBox, line, message, notification } from './telling.js';
 import { bindTooltips } from './tooltips.js';
 import { MAX_INSTANCES } from '../geometry/constants.js';
@@ -22,6 +24,9 @@ export function whyNotLeave(step, state) {
     if (plate.parts === 0 && arriving === 0) return 'add a part.';
     if (plate.instances + (plate.arrivingInstances ?? 0) > MAX_INSTANCES) return INSTANCES_HELD(MAX_INSTANCES);
   }
+  // the Settings step's word that the parts cannot be sliced for the printer (unit 2W3,
+  // settings-step.js): a change refused for the printer type and nozzle, or no filament that fits
+  if (step === 'settings' && state.settingsHeld) return state.settingsHeld;
   if (step === 'layout') {
     if (plate.instances === 0) return 'there are no instances.';
     if (state.layoutChecking) return CHECKING_HELD;
@@ -109,7 +114,6 @@ export function createPanel(root, { api, clock, store }) {
     const i = stepIndex(store.get().step);
     if (i > 0) store.set({ step: STEPS[i - 1].id });
   });
-  $('#config-refresh').addEventListener('click', (event) => { event.preventDefault(); reloadConfiguration(); });
 
   // ---- drawing
   function drawHeader(state) {
@@ -137,8 +141,9 @@ export function createPanel(root, { api, clock, store }) {
 
   function drawSummary(state) {
     const box = $('#wiz-summary');
-    const model = state.plate.filament && state.plate.profile ? summaryModel(state.step, state.plate)
-      : summaryModel(state.step, { ...state.plate, filament: '', profile: '' });
+    const ctx = contextOf(state);
+    const model = state.plate.filament && state.plate.profile ? summaryModel(state.step, state.plate, ctx)
+      : summaryModel(state.step, { ...state.plate, filament: '', profile: '' }, ctx);
     box.replaceChildren();
     box.hidden = model === null;
     if (model === null) { if (changeDetails) changeDetails.close(); return; }
@@ -148,6 +153,11 @@ export function createPanel(root, { api, clock, store }) {
     if (state.plate.filament) text.title = model.secondFull;
     second.append(text);
     box.append(second);
+    if (model.third) {
+      const third = el('div', 'sum-line sum-target', model.third);
+      third.title = model.third;
+      box.append(third);
+    }
     if (!model.pill) { if (changeDetails) changeDetails.close(); return; }
     const pill = el('button', 'chip adv chg-chip', model.pill.text);
     pill.type = 'button';
@@ -255,6 +265,9 @@ export function createPanel(root, { api, clock, store }) {
     showInPlace,
     clearInPlace,
     onReloadConfiguration(listener) { reloadConfiguration = listener; },
+    // a read of the configuration, as a move between steps makes one: the configuration area's on
+    // leaving it and after each save (config/area.js), where the reload glyph made one before
+    reloadConfiguration: () => reloadConfiguration(),
     // the printer details close the change details when they open (decision 44)
     closeChangeDetails() { if (changeDetails) changeDetails.close(); },
     tell: {

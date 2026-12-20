@@ -16,10 +16,23 @@ Written whole, like the note of a start command: a temporary file, flushed, rena
 the old one, mode 600.
 """
 
+import base64
 import json
 import os
 import re
 import secrets
+import zlib
+
+# The run lock's system calls: `fcntl` where the system has it, else Windows' `msvcrt`.
+# Imported here, never inside a function (entry.py imports every module before a command).
+try:
+    import fcntl
+except ImportError:                         # Windows
+    fcntl = None
+try:
+    import msvcrt
+except ImportError:                         # every system but Windows
+    msvcrt = None
 
 # Crockford base32 without I, L, O and U. Deliberately duplicated from the relay's
 # penguin_delivery_relay/relay.py: the relay is not installed beside the connector, which never
@@ -128,3 +141,107 @@ def clear_code(path):
     except OSError:
         return False
     return True
+
+
+#: The lock `run` holds for its whole life, in the connector's home: `pair` refuses to start
+#: while another process holds it, so the settings file has one writer (rule 10).
+LOCK_NAME = 'run.lock'
+
+
+def lock_path(home):
+    return os.path.join(home, LOCK_NAME)
+
+
+class RunLock:
+    """A lock on a file in the connector's home, held by `run` while it runs. The system holds
+    it: a process that ends however it ends lets it go, so a crash never leaves the connector
+    locked. `fcntl.flock` where the system has it, else Windows' `msvcrt.locking` (the
+    connector runs wherever Python does)."""
+
+    def __init__(self, path):
+        self.path = path
+        self._handle = None
+
+    def take(self):
+        """True when the lock is now this object's; False when another holds it, or the file
+        cannot be opened (a folder that cannot be written)."""
+        if self._handle is not None:
+            return True
+        try:
+            directory = os.path.dirname(self.path)
+            if directory:
+                os.makedirs(directory, exist_ok=True)
+            handle = open(self.path, 'a+b')
+        except OSError:
+            return False
+        try:
+            _lock(handle)
+        except OSError:
+            handle.close()
+            return False
+        self._handle = handle
+        return True
+
+    def release(self):
+        handle, self._handle = self._handle, None
+        if handle is None:
+            return
+        try:
+            _unlock(handle)
+        except OSError:
+            pass
+        handle.close()
+
+    @classmethod
+    def held_elsewhere(cls, path):
+        """Does another process (or another lock object) hold it now?"""
+        probe = cls(path)
+        if probe.take():
+            probe.release()
+            return False
+        return os.path.exists(path)
+
+
+def _lock(handle):
+    if fcntl is None:                       # Windows
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        return
+    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _unlock(handle):
+    if fcntl is None:                       # Windows
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        return
+    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def token_pairing(token):
+    """The pairing a token names, `{"group", "paired_at"}`, read from its payload (the
+    relay's tokens are itsdangerous' URL-safe form: JSON, compressed with zlib behind a
+    leading dot when that is shorter, then a dot and the signature); None when the token
+    names none. The signature is never checked: only the relay can, and the connector reads
+    only its own token. The pair answer does not say the pairing, so this is where the
+    connector learns the `paired_at` a `403 removed` names and its next offer carries."""
+    if not isinstance(token, str) or not token:
+        return None
+    compressed = token.startswith('.')
+    body = token[1:] if compressed else token
+    payload, dot, _signature = body.partition('.')
+    if not dot or not payload:
+        return None
+    try:
+        data = base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4))
+        if compressed:
+            data = zlib.decompress(data)
+        claims = json.loads(data.decode('utf-8'))
+    except (ValueError, zlib.error, UnicodeDecodeError):
+        return None
+    if not isinstance(claims, dict):
+        return None
+    group, paired = claims.get('group'), claims.get('paired')
+    if not (isinstance(group, str) and group and isinstance(paired, str) and paired):
+        return None
+    return {'group': group, 'paired_at': paired}

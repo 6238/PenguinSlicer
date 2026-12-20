@@ -218,16 +218,49 @@ class StandInCaller:
                 return answer(relay.printer(USER, plate=self.sliced.needs))
             return answer(relay.printer(USER))
 
-        @page.post('/api/printer/pairing')
-        def pair():
-            code = body_field('code')
-            if code is None:
-                return jsonify(bad_request("the body's 'code' is missing or not a string")), 400
-            return answer(relay.pair(USER, code))
+        @page.get('/api/printers')
+        def printers():
+            if request.args.get('slice') == SLICE:
+                return answer(relay.printers(USER, plate=self.sliced.needs))
+            return answer(relay.printers(USER))
 
-        @page.delete('/api/printer/pairing')
-        def unpair():
-            return answer(relay.unpair(USER))
+        @page.post('/api/printer/connectors')
+        def connector_pair():
+            code, name = body_field('code'), body_field('name')
+            if code is None or name is None:
+                return jsonify(bad_request("the body's 'code' or 'name' is missing or not a "
+                                           "string")), 400
+            return answer(relay.pair_connector(USER, code, name))
+
+        @page.delete('/api/printer/connectors/<connector>')
+        def connector_remove(connector):
+            return answer(relay.remove_connector(USER, connector,
+                                                 request.args.get('pairing', '')))
+
+        @page.post('/api/printer/printers')
+        def printer_add():
+            body = request.get_json(silent=True)
+            fields = ('connector', 'name', 'addition')
+            if (not isinstance(body, dict) or not all(isinstance(body.get(f), str)
+                                                      for f in fields)
+                    or not isinstance(body.get('values'), dict)):
+                return jsonify(bad_request("the body is not an addition of a printer")), 400
+            return answer(relay.add_printer(USER, body['connector'], body['name'],
+                                            body['values'], body['addition']))
+
+        @page.delete('/api/printer/printers/<printer>')
+        def printer_remove(printer):
+            return answer(relay.remove_printer(USER, printer))
+
+        @page.route('/api/printer/pairing', methods=['POST', 'DELETE'])
+        def pairing_retired():
+            # Retired with several printers, as the front server retires it.
+            return jsonify(_report(
+                'front.no_such_request', 'Something went wrong inside PenguinSlicer.',
+                'Tell PenguinSlicer developers what you were doing when it happened.',
+                f'The server does not offer this request. {request.method} '
+                '/api/printer/pairing was retired with several printers; a page of before '
+                'reloads for the new version')), 404
 
         @page.post('/api/printer/deliveries')
         def send():

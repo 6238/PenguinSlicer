@@ -9,10 +9,14 @@ process.
     relay.stop()
 
 The relay's working memory is the engine of the code as built (`PrinterRelay` and
-`Delivery`, keyed here by connector id). What must outlast a restart is in the store: the
-paired-printer record of each group and a record for each delivery job, written at the
-moments the contract names. The relay reads a group's records the first time a call or a
-connector's request needs them and keeps them in memory; the store stays the record of truth.
+`Delivery`, keyed here by `(group, printer id)`). What must outlast a restart is in the store:
+a printer connector record and a printer record for each of a group's printer connectors and
+printers (printer_records.py) and a record for each delivery job, written at the moments the
+contract names. The relay reads a group's records the first time a call or a connector's
+request needs them and keeps them in memory; the store stays the record of truth, and every
+check that decides a hand-out, a start or a removal reads the printer record from the store.
+The paired-printer record of before is read only to be upgraded, then removed at the end of
+the overlap.
 
 Locks: the relay's own lock guards its memory and is held only briefly, never while it
 calls the store, the sliced files, the log or a listener. The store's conditional writes
@@ -40,9 +44,12 @@ from . import connection_change as cc
 from . import deliveries as dl
 from . import endings as en
 from . import errors
+from . import model_families as mf
 from . import outage as og
 from . import plate_fit
 from . import printer_reading as pr
+from . import printer_records as prc
+from . import printer_values as pv
 from . import records as rec
 from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, PlateNeeds,
                        RelaySettings, SliceUse, StoreUnavailable, UnknownDelivery)
@@ -79,6 +86,15 @@ MAX_DROPPED = 200
 #: How much later than the recorded time of loss the connector's own measure (`run`) of the
 #: loss must be to move it: its ages are whole seconds, read a sync apart.
 LOST_AT_MOVES_S = 60
+
+
+#: The ability that stands for the whole several-printers release (contracts/connector-relay.md).
+SEVERAL_PRINTERS = 'several_printers'
+
+
+def model_marks():
+    """The sync answer's `model_marks`, from the relay's one table (printer_reading)."""
+    return pr.model_marks()
 
 
 def _printer_text(value):
@@ -126,15 +142,15 @@ def connector_key(value):
 
 
 def printer_key(value):
-    """The engine's key for one printer: `(group, connector id)`, else None.
+    """The engine's key for one printer: `(group, printer id)`, else None.
 
-    Everything the relay holds for a printer (its job slot, its status, its held syncs, its
-    last sync, its limits and its telemetry) is reached through the group as well as the
-    connector, so that a paired-printer record planted in the store, or left over, never
-    shares any of it with another group's: a connector id is chosen by the connector, the group
-    by the relay's own signature on the token."""
+    Everything the relay holds for a printer (its job slot, its status, its marks) is reached
+    through the group as well as the printer's id, so that a record planted in the store, or
+    left over, never shares any of it with another group's. What the relay holds for a printer
+    connector (its held syncs, its last sync, its abilities) is keyed `(group, connector id)`."""
     if (isinstance(value, tuple) and len(value) == 2 and isinstance(value[0], str)
-            and value[0] and connector_key(value[1])):
+            and value[0] and isinstance(value[1], str)
+            and prc.PRINTER_ID_RE.fullmatch(value[1])):
         return value
     return None
 
@@ -311,6 +327,9 @@ class _Delivery:
     printer_file: Optional[str] = None
     #: Whether `filament_source_not_used` was written for it: once in a process.
     source_not_used_logged: bool = False
+    #: Whether its record, written before printers had ids, was read with its `printer` filled
+    #: in memory only, until the upgrade writes it.
+    printer_filled: bool = False
 
     @property
     def id(self):
@@ -321,9 +340,16 @@ class _Delivery:
         return self.record['connector']
 
     @property
+    def printer_id(self):
+        """The id of the printer it was sent to: the record's `printer`, set when the record
+        is read for one written before printers had ids (the connector record's
+        `upgraded_printer`)."""
+        return self.record.get('printer')
+
+    @property
     def printer(self):
         """The engine's key of the printer it was sent to (printer_key)."""
-        return (self.group, self.record['connector'])
+        return (self.group, self.record.get('printer'))
 
     @property
     def sender_key(self):
@@ -336,14 +362,33 @@ class _Delivery:
 
 @dataclass
 class _Group:
-    paired: Optional[dict] = None
-    paired_marker: Optional[str] = None
+    """A group's records as this relay holds them: each printer connector record and each
+    printer record by id with its marker, its delivery jobs' ids, and the paired-printer record
+    of before while it is still in the store (`legacy`), until the end of the overlap."""
+    connectors: dict = field(default_factory=dict)
+    connector_markers: dict = field(default_factory=dict)
+    printers: dict = field(default_factory=dict)
+    printer_markers: dict = field(default_factory=dict)
     deliveries: set = field(default_factory=set)
+    legacy: Optional[dict] = None
+    legacy_marker: Optional[str] = None
+
+
+@dataclass
+class _Addition:
+    """An addition's typed values, held in memory only until its connector collects it (lists
+    it in `checking` or reports its result) or its ten minutes pass."""
+    addition: str
+    connector: str
+    values: dict
+    held_at: float
 
 
 @dataclass
 class _Heard:
-    """What the relay heard from one connector since it started (its memory only)."""
+    """What the relay heard since it started (its memory only): of one printer connector in
+    `Relay._heard` (its requests, its abilities, its run), and of one printer in
+    `Relay._seen` (the print it watches, what was seen going and ending, its notices)."""
 
     any_at: Optional[float] = None
     last_sync: Optional[float] = None
@@ -382,17 +427,14 @@ class _Heard:
 class _Offer:
     """A connector's offer of a pairing code: `at` its last repeat, `first_at` the first offer
     of this code by this connector, from which the code's fifteen minutes count, `address`
-    the address it came from, `proof` the (group, paired_at) of the paired-printer record
-    naming its connector id that the offer was proven against (its token or its code), None
-    when no record named the connector id as it was offered."""
+    the address it came from, `pairing` the earlier pairing the offer names
+    (`(group, paired_at)`) or None."""
 
     code_hash: str
-    printer_name: str
-    printer_model: Optional[str]
     at: float
     first_at: float = 0.0
     address: Optional[str] = None
-    proof: Optional[tuple] = None
+    pairing: Optional[tuple] = None
 
     def on_offer(self, now, settings):
         return (now - self.at <= settings.offer_fresh_s
@@ -446,7 +488,8 @@ class Subscription:
 class Relay:
     """The relay of contracts/relay-caller.md."""
 
-    def __init__(self, *, store, sliced_files, clock, log, secret_keys, settings=None):
+    def __init__(self, *, store, sliced_files, clock, log, secret_keys, settings=None,
+                 history=None):
         current = secret_keys.current
         if not isinstance(current, (bytes, bytearray)) or len(current) < MIN_KEY_BYTES:
             raise ValueError(f'the relay\'s secret key must be at least {MIN_KEY_BYTES} bytes')
@@ -461,6 +504,10 @@ class Relay:
         self._log_function = log
         self._keys = secret_keys
         self.settings = settings if settings is not None else RelaySettings()
+        #: The caller's history writer, `history(group, user, entry, lines)` answering whether
+        #: the entry is written (contracts/relay-caller.md, To be built), or None for none.
+        #: Kept here by unit 2A; unit 2R calls it.
+        self.history = history
         self.engine = PrinterRelay(clock=clock.now, key=printer_key,
                                    stale_after_s=self.settings.stale_after_s,
                                    end_settle_s=self.settings.end_settle_s)
@@ -472,16 +519,24 @@ class Relay:
         self._groups = {}               # group -> _Group, once its records are read
         self._deliveries = {}           # delivery id -> _Delivery
         self._heard = {}                # (group, connector id) -> _Heard
+        self._seen = {}                 # (group, printer id) -> _Heard
+        #: (group, printer id) -> _Addition: the typed values of an addition, until collected.
+        self._additions = {}
+        #: (group, connector id) of each connector whose last sync lacked `several_printers`:
+        #: its printers read `connector_needs_restart` until it syncs with it.
+        self._needs_restart = set()
+        #: (group, printer id) of each printer a connector listed that the relay has no record
+        #: of, so that `printer_unknown_to_relay` is written once in a process.
+        self._unknown_logged = set()
         #: (connector id, code hash) -> _Offer: each code a connector id offers is an offer of its
         #: own, so that a stranger offering under that id never displaces the connector's.
         self._offers = {}
         #: (connector id, code hash) -> (first offer, last offer): when each code a connector
         #: offers was first offered, so its fifteen minutes count from then.
         self._first_offers = {}
-        self._hashes = None             # code hash -> (group, connector), once scanned
-        #: connector id -> the group whose paired-printer record names it, once scanned: a
-        #: connector id belongs to at most one group at any moment.
-        self._connectors = None
+        #: code hash -> (group, connector) of each printer connector record whose pairing
+        #: waits for its token, once scanned.
+        self._hashes = None
         #: Whether a round has read every group's records since the start, so that its
         #: sweeps reach the groups nobody has asked about since.
         self._all_read = False
@@ -497,14 +552,14 @@ class Relay:
         #: (`{"kind": "user", "user_key", "name"}`): a print seen at the printer ends stopped by
         #: that user.
         self._stopped_here = {}
-        #: group -> (connector, ending, reading) of a last ending the store did not take,
-        #: written again at the next round.
+        #: (group, printer) -> (connector, ending, reading) of a last ending the store did not
+        #: take, written again at the next round.
         self._endings_due = {}
-        #: group -> the connection change the relay holds for its paired printer
+        #: (group, printer) -> the connection change the relay holds for that printer
         #: (connection_change.Change), in memory only (README-details.md, "A connection
         #: change").
         self._changes = {}
-        #: (group, connector) -> the case of its outage this process last wrote or saw, for
+        #: (group, printer) -> the case of its outage this process last wrote or saw, for
         #: `printer_case` at each change of it.
         self._cases = {}
         #: The results for a change the relay does not hold that it wrote a
@@ -532,7 +587,7 @@ class Relay:
         self._thread = None
         from .telemetry import Intake
         #: Connector telemetry's memory: what each key took, and the day's counts.
-        self.telemetry = Intake(self)
+        self.telemetry = Intake(self, printer_added=self.printer_is_added)
         from .connector_app import make_connector_app
         self.connector_app = make_connector_app(self)
 
@@ -578,26 +633,27 @@ class Relay:
     # -- the values the front server's Sentry gate replaces ------------------------------
 
     def values_in_hand(self):
-        """A frozen set of the serial numbers, addresses and access codes the relay holds at
-        this moment (contracts/relay-caller.md, "What the front server's Sentry sender
-        reads"): each paired-printer record's `printer_serial` as loaded, the serials and
-        addresses named by the syncs being answered and by the snapshots the engine keeps of
-        them, and the values of the connection changes passing through or held. Memory
-        only; never raises: a fault part way gives what was gathered before it."""
+        """A frozen set of the serial numbers, addresses and access codes passing through the
+        relay's memory at this moment (contracts/relay-caller.md, To be built:
+        "`values_in_hand()`, amended"): the values of the requests and calls being answered
+        that name them, of the additions and connection changes held, and the three values
+        fetched for a printer's screen while they wait (printer_values). No record holds one,
+        so none is read from a record. Memory only; never raises: a fault part way gives what
+        was gathered before it."""
         found = set()
         try:
             with self._lock:
-                records = [group.paired for group in self._groups.values()
-                           if isinstance(group.paired, dict)]
                 changes = list(self._changes.values())
+                additions = [held.values for held in self._additions.values()]
                 passing = [value for values in self._passing.values() for value in values]
             found.update(passing)
-            for record in records:
-                found.add(record.get('printer_serial'))
             for change in changes:
                 found.add(change.serial)
                 found.update((change.values or {}).values())
-            found.update(self.engine.named_values())
+            for values in additions:
+                found.update(values.values())
+            # the three values fetched for a printer's screen while they pass (printer_values)
+            found.update(pv.values_in_hand())
         except Exception:       # the gate reads it at each event: it must never fail one
             pass
         return frozenset(value for value in map(held_value, found) if value is not None)
@@ -765,35 +821,22 @@ class Relay:
         self._note_silences(groups, now)
         self._ending_round()
         for group_id, group in groups:
-            # A connection change's ten minutes and its hour after it ended (in memory only:
-            # a relay stood down does this too, through its calls and syncs).
-            self._change_step(group_id, group)
+            with self._lock:
+                printers = [pid for pid, record in group.printers.items()
+                            if record.get('state') == 'added']
+            for printer_id in printers:
+                # A connection change's ten minutes and its hour after it ended (in memory
+                # only: a relay stood down does this too, through its calls and syncs).
+                self._change_step(group_id, printer_id)
+                with self._lock:
+                    stop = (group.printers.get(printer_id) or {}).get('print_stop')
+                if stop is not None:
+                    # A print stop's minute and its thirty seconds, between the syncs and the
+                    # status requests that also apply them.
+                    self._print_stop_step(group_id, printer_id)
         for group_id, group in groups:
-            if group.paired is not None and group.paired.get('print_stop') is not None:
-                # A print stop's minute and its thirty seconds, between the syncs and the
-                # status requests that also apply them.
-                self._print_stop_step(group_id)
-        def uncollected(paired):
-            return (paired is not None and paired.get('token_collected_at') is None
-                    and now - rec.seconds_of(paired['paired_at'])
-                    >= self.settings.token_collection_s)
-
-        for group_id, group in groups:
-            paired = group.paired
-            if uncollected(paired) and self._others_may_write():
-                # The token may have been collected through the other front server: the
-                # record is read again before the pairing is undone.
-                self._read_group_again(group_id, group)
-                paired = group.paired
-            if uncollected(paired):
-                try:
-                    self._remove_paired(group_id, paired)
-                except StoreUnavailable as error:
-                    self.log('record_remove_failed', group=group_id, error=str(error))
-                    continue
-                self.log('pairing_undone', group=group_id, connector=paired['connector'],
-                         why='the connector did not collect its token within '
-                             f'{int(self.settings.token_collection_s // 60)} minutes')
+            self._undo_uncollected(group_id, group, now)
+            self._printers_round(group_id, group, now)
         self._progress_lines()
 
     def _progress_lines(self):
@@ -826,14 +869,17 @@ class Relay:
                 record, _marker = self._read(name, 'paired-printer record')
                 if record is not None and isinstance(record.get('group'), str):
                     groups.add(record['group'])
-            folders = {}
-            for name in self.store.list(rec.DELIVERIES_PREFIX):
-                folder = name[len(rec.DELIVERIES_PREFIX):].split('/', 1)[0]
-                folders.setdefault(folder, name)
-            for name in folders.values():
-                record, _marker = self._read(name, 'delivery job\'s record')
-                if record is not None and isinstance(record.get('group'), str):
-                    groups.add(record['group'])
+            for prefix, kind in ((rec.DELIVERIES_PREFIX, 'delivery job\'s record'),
+                                 (prc.CONNECTORS_PREFIX, 'printer connector record'),
+                                 (prc.PRINTERS_PREFIX, 'printer record')):
+                folders = {}
+                for name in self.store.list(prefix):
+                    folder = name[len(prefix):].split('/', 1)[0]
+                    folders.setdefault(folder, name)
+                for name in folders.values():
+                    record, _marker = self._read(name, kind)
+                    if record is not None and isinstance(record.get('group'), str):
+                        groups.add(record['group'])
             for group_id in sorted(groups):
                 self._group(group_id)
             self._index()
@@ -847,73 +893,76 @@ class Relay:
 
     def _note_silences(self, groups, now):
         """Each connector this process has heard sync, gone offline since (no sync within
-        `online_s`), has the time of its last sync written to its group's paired-printer
-        record, once: a record that holds that time already is left alone, and a store that
-        refuses the write is written in the log and tried again at the next round. A connector
-        not heard since the start has no time to write; the printer object then counts its
-        silence "at least" from the start."""
+        `online_s`), has the time of its last sync written to its printer connector record,
+        once: a record that holds that time already is left alone, and a store that refuses
+        the write is written in the log and tried again at the next round. A connector not
+        heard since the start has no time to write; the printer object then counts its silence
+        "at least" from the start. Each of its printers with an outage held then reads the
+        relay's own case, `connector_offline`."""
         for group_id, group in groups:
             with self._lock:
-                paired = group.paired
-                connector = paired.get('connector') if paired is not None else None
-                heard = self._heard.get((group_id, connector)) if connector is not None else None
-                last_sync = heard.last_sync if heard is not None else None
-            if (last_sync is None or paired.get('token_collected_at') is None
-                    or now - last_sync <= self.settings.online_s):
-                continue
-            stamp = rec.stamp(last_sync)
-            if paired.get('silent_since') == stamp:
-                continue
+                connectors = [copy.deepcopy(record) for record in group.connectors.values()
+                              if record.get('state') == 'paired']
+            for connector_record in connectors:
+                connector = connector_record['connector']
+                with self._lock:
+                    heard = self._heard.get((group_id, connector))
+                    last_sync = heard.last_sync if heard is not None else None
+                if (last_sync is None or connector_record.get('token_collected_at') is None
+                        or now - last_sync <= self.settings.online_s):
+                    continue
+                stamp = rec.stamp(last_sync)
+                if connector_record.get('silent_since') == stamp:
+                    continue
+                made = []
 
-            # The change made on the last attempt, empty when the record needed none (re-paired
-            # with another connector, or the time already written by another process). The
-            # update returns only after writing a change, so a change left here was written.
-            made = []
+                def change(record, stamp=stamp, made=made):
+                    made.clear()
+                    if record.get('state') != 'paired' or record.get('silent_since') == stamp:
+                        return None
+                    record['silent_since'] = stamp
+                    made.append(record)
+                    return record
 
-            def change(record, connector=connector, stamp=stamp, made=made):
-                made.clear()
-                if record.get('connector') != connector or record.get('silent_since') == stamp:
-                    return None
-                record['silent_since'] = stamp
-                made.append(record)
-                return record
-
-            try:
-                self._update_paired(group_id, change)
-            except _Abort:
-                continue                          # unpaired meanwhile
-            except StoreUnavailable as error:
-                self.log('record_write_failed', group=group_id, connector=connector,
-                         what='silent_since', error=str(error))
-                continue
-            if made:                              # this process wrote the time
+                try:
+                    self._update_connector(group_id, connector, change)
+                except _Abort:
+                    continue                          # removed meanwhile
+                except StoreUnavailable as error:
+                    self.log('record_write_failed', group=group_id, connector=connector,
+                             what='silent_since', error=str(error))
+                    continue
+                if not made:                          # another process wrote the time
+                    continue
                 self.log('connector_offline', group=group_id, connector=connector,
                          silent_since=stamp)
-                # An outage held: its case is the relay's own from now on.
-                with self._lock:
-                    previous = self._cases.get((group_id, connector))
-                if previous is not None or made[0].get('printer_lost_at') is not None:
-                    self._case_line(group_id, connector, og.CONNECTOR_OFFLINE, previous)
+                for printer_id in self._printers_of(group_id, connector):
+                    # An outage held: its case is the relay's own from now on.
+                    with self._lock:
+                        previous = self._cases.get((group_id, printer_id))
+                        lost = (group.printers.get(printer_id) or {}).get('printer_lost_at')
+                    if previous is not None or lost is not None:
+                        self._case_line(group_id, connector, og.CONNECTOR_OFFLINE, previous,
+                                        printer_id=printer_id)
 
     def clear_silence(self, connector, group_id):
-        """The connector has synced again: a time of silence in its group's paired-printer
-        record is cleared to null. A store that refuses it is written in the log, and the
-        next sync tries again (the record in memory still holds the time)."""
+        """The connector has synced again: a time of silence in its printer connector record
+        is cleared to null. A store that refuses it is written in the log, and the next sync
+        tries again (the record in memory still holds the time)."""
         group = self._group(group_id)
         with self._lock:
-            paired = group.paired
-            if (paired is None or paired.get('connector') != connector
-                    or paired.get('silent_since') is None):
+            record = group.connectors.get(connector)
+            if record is None or record.get('silent_since') is None:
                 return
 
         def change(record):
-            if record.get('connector') != connector or record.get('silent_since') is None:
+            if record.get('silent_since') is None:
                 return None
             record['silent_since'] = None
             return record
 
         try:
-            self._update_paired(group_id, change)
+            self._update_connector(group_id, connector, change)
         except _Abort:
             return
         except StoreUnavailable as error:
@@ -958,15 +1007,16 @@ class Relay:
             self.clock.wake()
 
     def may_hold(self, printer, snapshot, progress, job):
-        """Is this sync one to hold? Only an idle connector's: no job to hand it, no delivery
-        job of its own that has not ended, no progress of one, and a printer that is not
-        printing (nothing is held during a print, whoever started it)."""
+        """May this printer's part of a sync be held? Only an idle printer's: no job to hand
+        it, no delivery job of its own that has not ended, no progress of one, and a printer
+        that is not printing (nothing is held during a print, whoever started it). A sync is
+        held only when every printer it names may be (`connector_may_hold` for the rest)."""
         if job is not None or progress is not None or self._stopped:
             return False
         if self.change_waiting(printer):            # a connection change to give at once
             return False
         with self._lock:
-            heard = self._heard.get(printer)
+            heard = self._seen.get(printer)
             if heard is not None and heard.end_held is not None:
                 # An end at the printer waits for a cancelling code, as a delivery job's held
                 # end keeps it live: the next report comes within a second.
@@ -1005,92 +1055,138 @@ class Relay:
             if self._others_may_write():
                 self._read_group_again(group_id, group)
             return group
-        paired, paired_marker = self._read(rec.paired_name(group_id), 'paired-printer record')
-        found = []
-        for name in self.store.list(rec.deliveries_prefix(group_id)):
-            record, marker = self._read(name, 'delivery job\'s record')
-            if record is not None:
-                try:
-                    self._check_delivery_record(record)
-                except rec.Unreadable as error:
-                    self.log('record_unreadable', name=name, error=str(error))
-                    raise StoreUnavailable(f'{name}: {error}') from error
-                found.append((record, marker))
-        restore = []
+        connectors, printers, legacy = self._load_records(group_id)
+        found = self._load_deliveries(group_id)
         with self._lock:
             group = self._groups.get(group_id)
             if group is not None:
                 return group
-            group = _Group(paired=paired, paired_marker=paired_marker)
-            for record, marker in found:
-                delivery = _Delivery(group=group_id, record=record, marker=marker,
-                                     notified=int(record.get('sequence') or 0),
-                                     ended_logged=record.get('ended') is not None)
-                self._deliveries[delivery.id] = delivery
-                group.deliveries.add(delivery.id)
-                if delivery.ended is None:
-                    restore.append(delivery)
+            group = _Group()
+            for connector, (record, marker) in connectors.items():
+                group.connectors[connector], group.connector_markers[connector] = record, marker
+            for printer_id, (record, marker) in printers.items():
+                group.printers[printer_id], group.printer_markers[printer_id] = record, marker
+            group.legacy, group.legacy_marker = legacy
             self._groups[group_id] = group
-            if paired is not None and paired.get('code_hash') and self._hashes is not None:
-                self._hashes[paired['code_hash']] = (group_id, paired['connector'])
-            if paired is not None and self._connectors is not None:
-                self._connectors.setdefault(paired['connector'], group_id)
+            if self._hashes is not None:
+                for record in group.connectors.values():
+                    if record.get('code_hash'):
+                        self._hashes[record['code_hash']] = (group_id, record['connector'])
+        # The paired-printer record of before becomes a printer connector record and a
+        # printer record, before any delivery job is taken up (each names its printer).
+        self._upgrade(group_id, group)
+        restore = self._take_deliveries(group_id, group, found)
+        if group.legacy is not None:
+            # Each delivery job record of before, now held, gains its printer.
+            self._upgrade(group_id, group)
         for delivery in restore:
             self._restore(delivery)
-        stop = paired.get('print_stop') if paired is not None else None
-        if isinstance(stop, dict) and stop.get('state') == 'sent' and stop.get('job'):
-            # The connector said before the restart that it told the printer to stop it.
-            self.engine.print_stop_sent(stop['job'], _stop_user(stop))
+        with self._lock:
+            stops = [record.get('print_stop') for record in group.printers.values()]
+        for stop in stops:
+            if isinstance(stop, dict) and stop.get('state') == 'sent' and stop.get('job'):
+                # The connector said before the restart that it told the printer to stop it.
+                self.engine.print_stop_sent(stop['job'], _stop_user(stop))
         if restore:
             self._settle([d.id for d in restore])
         return group
+
+    def _load_records(self, group_id):
+        """The group's printer connector records and printer records, each id -> (record,
+        marker), and its paired-printer record of before as (record, marker)."""
+        connectors, printers = {}, {}
+        for name in self.store.list(prc.connectors_prefix(group_id)):
+            record, marker = self._read(name, 'printer connector record')
+            if record is not None and connector_key(record.get('connector')) \
+                    and record.get('group') == group_id:
+                connectors[record['connector']] = (record, marker)
+        for name in self.store.list(prc.printers_prefix(group_id)):
+            record, marker = self._read(name, 'printer record')
+            if (record is not None and isinstance(record.get('printer'), str)
+                    and prc.PRINTER_ID_RE.fullmatch(record['printer'])
+                    and record.get('group') == group_id):
+                printers[record['printer']] = (record, marker)
+        legacy = self._read(rec.paired_name(group_id), 'paired-printer record')
+        return connectors, printers, legacy
+
+    def _load_deliveries(self, group_id, skip=lambda delivery_id: False):
+        found = []
+        for name in self.store.list(rec.deliveries_prefix(group_id)):
+            delivery_id = name[len(rec.deliveries_prefix(group_id)):-len('.json')]
+            if skip(delivery_id):
+                continue
+            record, marker = self._read(name, 'delivery job\'s record')
+            if record is None:
+                continue
+            try:
+                self._check_delivery_record(record)
+            except rec.Unreadable as error:
+                self.log('record_unreadable', name=name, error=str(error))
+                raise StoreUnavailable(f'{name}: {error}') from error
+            found.append((record, marker))
+        return found
+
+    def _take_deliveries(self, group_id, group, found):
+        """Hold the delivery jobs' records read; returns those to take up (not ended). A
+        record written before printers had ids is read as naming its connector record's
+        `upgraded_printer`, else the printer of the paired-printer record of before."""
+        restore = []
+        with self._lock:
+            for record, marker in found:
+                if record['id'] in self._deliveries:
+                    continue        # another request's reading took it in between
+                filled = not isinstance(record.get('printer'), str)
+                if filled:
+                    record['printer'] = self._upgraded_printer(group_id, group,
+                                                               record['connector'])
+                delivery = _Delivery(group=group_id, record=record, marker=marker,
+                                     notified=int(record.get('sequence') or 0),
+                                     ended_logged=record.get('ended') is not None,
+                                     printer_filled=filled)
+                self._deliveries[delivery.id] = delivery
+                group.deliveries.add(delivery.id)
+                if delivery.ended is None and printer_key(delivery.printer):
+                    restore.append(delivery)
+        return restore
+
+    @staticmethod
+    def _upgraded_printer(group_id, group, connector):
+        """The printer id a delivery job record of before stands for. Caller holds the lock."""
+        record = group.connectors.get(connector) or {}
+        if isinstance(record.get('upgraded_printer'), str):
+            return record['upgraded_printer']
+        legacy = group.legacy
+        if isinstance(legacy, dict) and legacy.get('connector') == connector:
+            return og.printer_id(group_id, connector, legacy.get('paired_at'))
+        return None
 
     # -- what another front server's relay wrote (README-details.md, "Two relays at once") --
 
     def _read_group_again(self, group_id, group):
         """Take what the store holds of a group this relay holds in memory and another
-        front server's relay wrote: a paired-printer record whose marker is not the one held
-        (made, changed or removed there), and every delivery job's record not held (a send
-        made there). A delivery job this relay is making itself (its engine knows it before
-        its record is written) is left to that call. A store that fails leaves the memory as
-        it is, with a `records_unread` line: the call goes on from what is held."""
+        front server's relay wrote: each printer connector record and printer record whose
+        marker is not the one held (made, changed or removed there), the paired-printer record
+        of before, and every delivery job's record not held (a send made there). A delivery
+        job this relay is making itself (its engine knows it before its record is written) is
+        left to that call. A store that fails leaves the memory as it is, with a
+        `records_unread` line: the call goes on from what is held."""
+
+        def held(delivery_id):
+            with self._lock:
+                if delivery_id in self._deliveries:
+                    return True
+            return self.engine.facts(delivery_id) is not None
+
         try:
-            paired, paired_marker = self._read(rec.paired_name(group_id),
-                                               'paired-printer record')
-            found = []
-            for name in self.store.list(rec.deliveries_prefix(group_id)):
-                delivery_id = name[len(rec.deliveries_prefix(group_id)):-len('.json')]
-                with self._lock:
-                    held = delivery_id in self._deliveries
-                if held or self.engine.facts(delivery_id) is not None:
-                    continue
-                record, marker = self._read(name, 'delivery job\'s record')
-                if record is None:
-                    continue
-                try:
-                    self._check_delivery_record(record)
-                except rec.Unreadable as error:
-                    self.log('record_unreadable', name=name, error=str(error))
-                    raise StoreUnavailable(f'{name}: {error}') from error
-                found.append((record, marker))
+            connectors, printers, legacy = self._load_records(group_id)
+            found = self._load_deliveries(group_id, skip=held)
         except StoreUnavailable as error:
             self.log('records_unread', group=group_id, error=str(error),
                      why='reading again what another front server may have written; the '
                          'relay goes on from what it holds')
             return False
-        self._take_paired(group_id, group, paired, paired_marker)
-        restore = []
-        with self._lock:
-            for record, marker in found:
-                if record['id'] in self._deliveries:  # pragma: no cover - a race
-                    continue        # another request's reading took it in between
-                delivery = _Delivery(group=group_id, record=record, marker=marker,
-                                     notified=int(record.get('sequence') or 0),
-                                     ended_logged=record.get('ended') is not None)
-                self._deliveries[delivery.id] = delivery
-                group.deliveries.add(delivery.id)
-                if delivery.ended is None:
-                    restore.append(delivery)
+        self._take_records(group_id, group, connectors, printers, legacy)
+        restore = self._take_deliveries(group_id, group, found)
         for record, _marker in found:
             self.log('record_found', group=group_id, delivery=record['id'],
                      why='written by another front server\'s relay')
@@ -1100,31 +1196,45 @@ class Relay:
             self._settle([d.id for d in restore])
         return True
 
-    def _take_paired(self, group_id, group, paired, marker):
-        """Hold the paired-printer record read from the store, when it is not the one held,
-        with the index of code hashes and connector ids kept to it."""
+    def _take_records(self, group_id, group, connectors, printers, legacy):
+        """Hold the records read from the store wherever their marker is not the one held,
+        with the index of code hashes kept to them; a print stop another relay said sent is
+        told to the engine."""
+        found = []
         with self._lock:
-            if marker == group.paired_marker:
-                return
-            current = group.paired
-            group.paired, group.paired_marker = paired, marker
-            if self._hashes is not None:
-                if current is not None and current.get('code_hash'):
-                    self._hashes.pop(current['code_hash'], None)
-                if paired is not None and paired.get('code_hash'):
-                    self._hashes[paired['code_hash']] = (group_id, paired['connector'])
-            if self._connectors is not None:
-                if current is not None and self._connectors.get(current['connector']) == group_id:
-                    del self._connectors[current['connector']]
-                if paired is not None:
-                    self._connectors[paired['connector']] = group_id
-        self.log('record_found', group=group_id,
-                 connector=(paired or current or {}).get('connector'),
-                 paired=paired is not None, why='the paired-printer record in the store is not '
-                                                'the one held')
-        stop = paired.get('print_stop') if paired is not None else None
-        if isinstance(stop, dict) and stop.get('state') == 'sent' and stop.get('job'):
-            self.engine.print_stop_sent(stop['job'], _stop_user(stop))
+            for connector in set(group.connectors) | set(connectors):
+                record, marker = connectors.get(connector, (None, None))
+                if marker == group.connector_markers.get(connector):
+                    continue
+                current = group.connectors.pop(connector, None)
+                group.connector_markers.pop(connector, None)
+                if record is not None:
+                    group.connectors[connector] = record
+                    group.connector_markers[connector] = marker
+                if self._hashes is not None:
+                    if current is not None and current.get('code_hash'):
+                        self._hashes.pop(current['code_hash'], None)
+                    if record is not None and record.get('code_hash'):
+                        self._hashes[record['code_hash']] = (group_id, connector)
+                found.append(('connector', connector, record is not None))
+            for printer_id in set(group.printers) | set(printers):
+                record, marker = printers.get(printer_id, (None, None))
+                if marker == group.printer_markers.get(printer_id):
+                    continue
+                group.printers.pop(printer_id, None)
+                group.printer_markers.pop(printer_id, None)
+                if record is not None:
+                    group.printers[printer_id] = record
+                    group.printer_markers[printer_id] = marker
+                found.append(('printer', printer_id, record is not None))
+            group.legacy, group.legacy_marker = legacy
+            stops = [record.get('print_stop') for record in group.printers.values()]
+        for kind, which, there in found:
+            self.log('record_found', group=group_id, **{kind: which}, present=there,
+                     why=f'the {kind} record in the store is not the one held')
+        for stop in stops:
+            if isinstance(stop, dict) and stop.get('state') == 'sent' and stop.get('job'):
+                self.engine.print_stop_sent(stop['job'], _stop_user(stop))
 
     def _read_held_groups_again(self):
         """The first round once the overlap after the start is over: every group held is
@@ -1134,7 +1244,7 @@ class Relay:
         to give is tried again at the next round."""
         with self._lock:
             groups = list(self._groups.items())
-            self._hashes, self._connectors = None, None
+            self._hashes = None
         read = [self._read_group_again(group_id, group) for group_id, group in groups]
         self._reread_after_overlap = all(read)
 
@@ -1144,6 +1254,9 @@ class Relay:
                     'sent_at'):
             if not isinstance(record.get(key), str):
                 raise rec.Unreadable(f'a delivery job\'s record without {key}')
+        if record.get('printer') is not None and not (
+                isinstance(record['printer'], str) and prc.PRINTER_ID_RE.fullmatch(record['printer'])):
+            raise rec.Unreadable('a delivery job\'s record naming a printer that is not an id')
         sender = record.get('sender')
         if not isinstance(sender, dict) or not isinstance(sender.get('user_key'), str):
             raise rec.Unreadable('a delivery job\'s record without its sender')
@@ -1221,92 +1334,204 @@ class Relay:
         for subscription in subscriptions:
             subscription._give(None)
 
-    def _update_paired(self, group_id, change):
-        """The same for a group's paired-printer record."""
-        name = rec.paired_name(group_id)
+    def _update_record(self, group_id, kind, key, change):
+        """Write a change to one of the group's printer connector records (`kind`
+        'connector') or printer records ('printer'): `change(record)` gives the new record,
+        None for no change, or raises _Abort. The record is written with `revision` one more,
+        kept apart from another writer by the store's marker: on a conflict the record is
+        read again and the change worked out again. _Abort('gone') when there is no record."""
         group = self._group(group_id)
-        for _attempt in range(3):
+        if kind == 'connector':
+            name, held, markers = prc.connector_name(group_id, key), group.connectors, \
+                group.connector_markers
+            label = 'printer connector record'
+        else:
+            name, held, markers = prc.printer_name(group_id, key), group.printers, \
+                group.printer_markers
+            label = 'printer record'
+        for _attempt in range(4):
             with self._lock:
-                current, marker = group.paired, group.paired_marker
+                current, marker = held.get(key), markers.get(key)
             if current is None:
-                raise _Abort('unpaired')
+                raise _Abort('gone')
             new = change(copy.deepcopy(current))
             if new is None:
                 return current
+            new['revision'] = int(current.get('revision') or 0) + 1
             try:
                 written = self.store.put(name, rec.encode(new), if_marker=marker)
             except ConditionFailed:
-                fresh, fresh_marker = self._read(name, 'paired-printer record')
+                fresh, fresh_marker = self._read(name, label)
                 with self._lock:
-                    group.paired, group.paired_marker = fresh, fresh_marker
+                    if fresh is None:
+                        held.pop(key, None)
+                        markers.pop(key, None)
+                    else:
+                        held[key], markers[key] = fresh, fresh_marker
                 continue
             with self._lock:
-                group.paired, group.paired_marker = new, written
-                if self._hashes is not None:
+                held[key], markers[key] = new, written
+                if kind == 'connector' and self._hashes is not None:
                     if current.get('code_hash'):
                         self._hashes.pop(current['code_hash'], None)
                     if new.get('code_hash'):
-                        self._hashes[new['code_hash']] = (group_id, new['connector'])
+                        self._hashes[new['code_hash']] = (group_id, key)
             return new
         raise StoreUnavailable(f'{name} kept changing under the relay')
 
-    def _remove_paired(self, group_id, paired):
-        self.store.delete(rec.paired_name(group_id))
+    def _update_connector(self, group_id, connector, change):
+        return self._update_record(group_id, 'connector', connector, change)
+
+    def _update_printer(self, group_id, printer_id, change):
+        return self._update_record(group_id, 'printer', printer_id, change)
+
+    def _write_new(self, group_id, kind, key, record):
+        """Write a record that must not exist yet (`if_absent`): True when written, False when
+        one was there (then read into memory)."""
+        group = self._group(group_id)
+        if kind == 'connector':
+            name, held, markers = prc.connector_name(group_id, key), group.connectors, \
+                group.connector_markers
+            label = 'printer connector record'
+        else:
+            name, held, markers = prc.printer_name(group_id, key), group.printers, \
+                group.printer_markers
+            label = 'printer record'
+        try:
+            marker = self.store.put(name, rec.encode(record), if_absent=True)
+        except ConditionFailed:
+            fresh, fresh_marker = self._read(name, label)
+            with self._lock:
+                if fresh is not None:
+                    held[key], markers[key] = fresh, fresh_marker
+            return False
         with self._lock:
-            # The printer's connection change goes with its pairing, in any state, and so
-            # do the last ending (in the record) and what is held in memory toward one.
-            self._changes.pop(group_id, None)
-            self._endings_due.pop(group_id, None)
-            heard = self._heard.get((group_id, paired['connector']))
-            if heard is not None:
-                heard.going, heard.end_held = None, None
-            group = self._groups.get(group_id)
-            if group is not None:
-                group.paired, group.paired_marker = None, None
-            if self._hashes is not None and paired.get('code_hash'):
-                self._hashes.pop(paired['code_hash'], None)
-            if self._connectors is not None and self._connectors.get(paired['connector']) == group_id:
-                del self._connectors[paired['connector']]
+            held[key], markers[key] = record, marker
+            if kind == 'connector' and self._hashes is not None and record.get('code_hash'):
+                self._hashes[record['code_hash']] = (group_id, key)
+        return True
+
+    def _fresh_printer(self, group_id, printer_id):
+        """The printer record read from the store at this moment (every check that decides a
+        hand-out, a start, an addition or a removal reads it so), taken into memory; None
+        when there is none."""
+        group = self._group(group_id)
+        if not isinstance(printer_id, str) or not prc.PRINTER_ID_RE.fullmatch(printer_id):
+            return None
+        record, marker = self._read(prc.printer_name(group_id, printer_id), 'printer record')
+        with self._lock:
+            if record is None:
+                group.printers.pop(printer_id, None)
+                group.printer_markers.pop(printer_id, None)
+            elif marker != group.printer_markers.get(printer_id):
+                group.printers[printer_id], group.printer_markers[printer_id] = record, marker
+            return copy.deepcopy(record)
+
+    def _fresh_connector(self, group_id, connector):
+        group = self._group(group_id)
+        record, marker = self._read(prc.connector_name(group_id, connector),
+                                    'printer connector record')
+        with self._lock:
+            if record is None:
+                group.connectors.pop(connector, None)
+                group.connector_markers.pop(connector, None)
+            elif marker != group.connector_markers.get(connector):
+                group.connectors[connector], group.connector_markers[connector] = record, marker
+            return copy.deepcopy(record)
 
     def _code_hashes(self):
-        return self._index()[0]
+        return self._index()
 
     def _index(self):
-        """(code hash -> (group, connector), connector id -> group): every code hash a
-        paired-printer record holds, and which group's record names each connector id. Read
-        from the store once, then kept by this relay's own writes. Two records naming one
-        connector id (planted, or written before a connector id was kept to one group) are a
-        `connector_in_two_groups` line; the one held in memory, else the first read, is the
-        connector's group."""
+        """code hash -> (group, connector): the code hash of every printer connector record
+        whose pairing waits for its token. Read from the store once, then kept by this relay's
+        own writes and readings."""
         with self._lock:
-            if self._hashes is not None and self._connectors is not None:
-                return dict(self._hashes), dict(self._connectors)
-        hashes, connectors, twice = {}, {}, []
-        for name in self.store.list(rec.PAIRED_PREFIX):
-            record, _marker = self._read(name, 'paired-printer record')
-            if record is None or not isinstance(record.get('group'), str):
-                continue
-            if record.get('code_hash'):
+            if self._hashes is not None:
+                return dict(self._hashes)
+        hashes = {}
+        for name in self.store.list(prc.CONNECTORS_PREFIX):
+            record, _marker = self._read(name, 'printer connector record')
+            if (record is not None and isinstance(record.get('group'), str)
+                    and record.get('code_hash') and connector_key(record.get('connector'))):
                 hashes[record['code_hash']] = (record['group'], record['connector'])
-            connector = record.get('connector')
-            if connector in connectors and connectors[connector] != record['group']:
-                twice.append((connector, connectors[connector], record['group']))
-            else:
-                connectors[connector] = record['group']
         with self._lock:
-            if self._hashes is None or self._connectors is None:
-                self._hashes, self._connectors = hashes, connectors
+            if self._hashes is None:
+                self._hashes = hashes
             for group_id, group in self._groups.items():
-                paired = group.paired
-                if paired is None:
-                    continue
-                if paired.get('code_hash'):
-                    self._hashes[paired['code_hash']] = (group_id, paired['connector'])
-                self._connectors[paired['connector']] = group_id
-            found = dict(self._hashes), dict(self._connectors)
-        for connector, first, second in twice:
-            self.log('connector_in_two_groups', connector=connector, group=first, other_group=second)
-        return found
+                for record in group.connectors.values():
+                    if record.get('code_hash'):
+                        self._hashes[record['code_hash']] = (group_id, record['connector'])
+            return dict(self._hashes)
+
+    # -- records: what the calls share -----------------------------------------------------
+
+    def _printers_of(self, group_id, connector, states=('added',)):
+        """The ids of the group's printer records naming this connector, in these states."""
+        with self._lock:
+            group = self._groups.get(group_id)
+            if group is None:
+                return []
+            return sorted(pid for pid, record in group.printers.items()
+                          if record.get('connector') == connector
+                          and record.get('state') in states)
+
+    def _printer_record(self, group_id, printer_id):
+        """A copy of the printer record held in memory, or None."""
+        with self._lock:
+            group = self._groups.get(group_id)
+            record = group.printers.get(printer_id) if group is not None else None
+            return copy.deepcopy(record)
+
+    def _connector_record(self, group_id, connector):
+        with self._lock:
+            group = self._groups.get(group_id)
+            record = group.connectors.get(connector) if group is not None else None
+            return copy.deepcopy(record)
+
+    def _connector_of(self, printer):
+        """The connector id of a printer (`(group, printer id)`), from its record, or None."""
+        record = self._printer_record(*printer) if printer_key(printer) else None
+        return record.get('connector') if record is not None else None
+
+    def _paired_view(self, group_id, printer_id):
+        """The printer record of an `added` printer, joined with its printer connector record's
+        pairing (`paired_by`, `paired_at`, `token_collected_at`, `silent_since`,
+        `connector_os`): what one printer's object and its sync are worked out from, as the
+        paired-printer record was. None when the printer is not `added`."""
+        with self._lock:
+            group = self._groups.get(group_id)
+            if group is None:
+                return None
+            record = group.printers.get(printer_id)
+            if record is None or record.get('state') != 'added':
+                return None
+            connector = group.connectors.get(record.get('connector')) or {}
+            view = copy.deepcopy(record)
+        for key in ('paired_by', 'paired_at', 'token_collected_at', 'silent_since',
+                    'connector_os', 'token_key'):
+            view[key] = copy.deepcopy(connector.get(key))
+        view['connector_name'] = connector.get('name')
+        view['connector_state'] = connector.get('state')
+        return view
+
+    def _added_printers(self, group_id):
+        """The group's printers `added`, by name then id."""
+        with self._lock:
+            group = self._groups.get(group_id)
+            if group is None:
+                return []
+            added = [record for record in group.printers.values()
+                     if record.get('state') == 'added']
+        return [record['printer'] for record in sorted(
+            added, key=lambda r: (prc.name_key(r.get('name') or ''), r['printer']))]
+
+    def _wake_connector(self, group_id, connector):
+        if connector is not None:
+            self._wake_holds((group_id, connector))
+
+    def _wake_printer(self, printer):
+        self._wake_connector(printer[0], self._connector_of(printer))
 
     # -- after the engine moved: the records, the log and the listeners -----------------
 
@@ -1322,8 +1547,9 @@ class Relay:
         gone = []
         for step in self.engine.drain_transitions():
             delivery = self._deliveries.get(step.job_id)
-            self.log('delivery_stage', delivery=step.job_id, connector=step.code[1],
-                     group=delivery.group if delivery else None,
+            self.log('delivery_stage', delivery=step.job_id,
+                     connector=delivery.connector if delivery else None,
+                     printer=step.code[1], group=delivery.group if delivery else None,
                      user_key=delivery.sender_key if delivery else None,
                      state=step.state, stage=step.stage, code=step.error_code,
                      **self._codes_of_a_fault(step.state, step.stage, step.printer_codes))
@@ -1441,7 +1667,8 @@ class Relay:
             start = rec.seconds_of(record.get('start_sent_at'))
             end = facts['finished_at'] or now
             self.log('delivery_ended', group=delivery.group, user_key=delivery.sender_key,
-                     delivery=delivery.id, connector=delivery.connector, slice=record['slice'],
+                     delivery=delivery.id, connector=delivery.connector,
+                     printer=delivery.printer_id, slice=record['slice'],
                      ended=record.get('ended') or self._ending(delivery, facts),
                      stopped_by=((facts['report'] or {}).get('stopped_by') or {}).get('kind'),
                      code=((facts['report'] or {}).get('error') or {}).get('code'),
@@ -1560,9 +1787,11 @@ class Relay:
         with self._lock:
             return [self._deliveries[i] for i in group.deliveries if i in self._deliveries]
 
-    def _live(self, group_id):
-        """The group's delivery job that has not ended, or None (there is at most one)."""
-        live = [d for d in self._of_group(group_id) if d.ended is None]
+    def _live(self, group_id, printer_id=None):
+        """The printer's delivery job that has not ended, or None (there is at most one); with
+        no printer named, the group's latest."""
+        live = [d for d in self._of_group(group_id) if d.ended is None
+                and (printer_id is None or d.printer_id == printer_id)]
         for delivery in live:
             facts = self.engine.facts(delivery.id)
             if facts is not None and facts['final']:
@@ -1630,14 +1859,21 @@ class Relay:
         if isinstance(stopped_by, dict) and stopped_by.get('kind') == 'user':
             report['stopped_by'] = {'kind': 'user', 'name': stopped_by.get('name'),
                                     'you': stopped_by.get('user_key') == asker.user_key}
-        if report.get('state') in dl.FINAL:
-            return report
-        group = self._group(asker.group)
+        self._group(asker.group)
         with self._lock:
-            paired = group.paired
-            stop = copy.deepcopy(paired.get('print_stop')) if paired is not None else None
-            heard = self._heard.get((asker.group, paired['connector'])) \
-                if paired is not None else None
+            delivery = self._deliveries.get(delivery_id)
+        if report.get('state') in dl.FINAL:
+            lapsed = (delivery.record.get('print_stop_after_removal')
+                      if delivery is not None else None)
+            if isinstance(lapsed, dict) and isinstance(lapsed.get('stop'), dict):
+                report['print_stop'] = self._print_stop_shown(lapsed['stop'], asker,
+                                                              removal=lapsed)
+            return report
+        printer_id = delivery.printer_id if delivery is not None else None
+        record = self._printer_record(asker.group, printer_id) or {}
+        stop = copy.deepcopy(record.get('print_stop'))
+        with self._lock:
+            heard = self._heard.get((asker.group, record.get('connector')))
             can_stop = heard is not None and 'print_stop' in heard.abilities
         if self._names(stop, delivery_id):
             report['print_stop'] = self._print_stop_shown(stop, asker)
@@ -1653,11 +1889,12 @@ class Relay:
     UNREACHABLE_FIELDS = ('id', 'serial_end', 'address', 'address_source', 'connector_os',
                           'paired', 'outage', 'followed', 'connection_change')
 
-    def _printer_object(self, asker, group):
-        """The printer object: the fields as built, then those of a printer that cannot be
-        connected to (`_unreachable_fields`), from the same paired-printer record."""
-        with self._lock:
-            paired = copy.deepcopy(group.paired)
+    def _printer_object(self, asker, group, printer_id=None, *, listed=False):
+        """The printer object of one printer (`added`), or of none: the fields as built, then
+        those of a printer that cannot be connected to (`_unreachable_fields`), from the same
+        records. With `listed`, as `GET /api/printers` lists it (contracts/wizard-front-server.md,
+        To be built): no `address`, and its printer connector, model, nozzles and revision."""
+        paired = self._paired_view(asker.group, printer_id) if printer_id is not None else None
         printer = self._printer_object_as_built(asker, group, paired)
         printer.update(self._unreachable_fields(asker, group, paired, printer['state']))
         printer['last_ending'] = None
@@ -1667,9 +1904,23 @@ class Relay:
             # The record's last ending, the same for every user of the group, in every state
             # but no_printer; a record of before has none.
             printer['last_ending'] = en.for_page(paired.get('last_ending'), asker.user_key, now)
-            notice = self._notice_step((asker.group, paired['connector']), now)
+            notice = self._notice_step((asker.group, printer_id), now)
             if printer['state'] == 'free' and notice is not None:
                 printer['printer_notice'] = notice.as_object()
+        # The model's standing and the printer's warnings (model_families), the warnings from
+        # the reading of its last report.
+        reading = self.engine.printer_reading((asker.group, printer_id))[0] \
+            if paired is not None else None
+        printer.update(mf.printer_fields(paired, reading=reading))
+        if listed:
+            printer.pop('address', None)
+            printer['outage'] = og.listed_outage(printer['outage'])
+            printer['followed'] = og.listed_followed(printer['followed'])
+            printer['printer_connector'] = {'id': paired['connector'],
+                                            'name': paired.get('connector_name')}
+            printer['model'] = paired.get('model')
+            printer['nozzles'] = copy.deepcopy(paired.get('nozzles') or [])
+            printer['revision'] = paired.get('revision')
         return printer
 
     def _printer_object_as_built(self, asker, group, paired):
@@ -1681,21 +1932,23 @@ class Relay:
         if paired is None:
             return empty
         connector = paired['connector']
+        printer_id = paired['printer']
+        key = (asker.group, printer_id)
         with self._lock:
             heard = copy.copy(self._heard.get((asker.group, connector)))
+            seen = copy.copy(self._seen.get(key))
+            needs_restart = (asker.group, connector) in self._needs_restart
         can_stop = heard is not None and 'print_stop' in heard.abilities
         stop = paired.get('print_stop') if isinstance(paired.get('print_stop'), dict) else None
-        live = self._live(asker.group)
-        # Named from the paired-printer record, and from the connector's last sync this
-        # process holds for what the record does not name. The one snapshot read here names
-        # the printer and gives its state below: a sync that stores its snapshot while this
-        # object is built (its time already the last sync's) must not give a state its name
-        # was not read with ("Bambu Lab printer" shown Free, before the serial was seen).
-        snapshot, _received = self.engine.printer_status((asker.group, connector))
-        printer = dict(empty, name=self._shown_name(paired, snapshot),
+        live = self._live(asker.group, printer_id)
+        # The one snapshot read here gives the state below: a sync that stores its snapshot
+        # while this object is built must not give a state it was not read with.
+        snapshot, _received = self.engine.printer_status(key)
+        printer = dict(empty, name=paired.get('name') or prc.UNNAMED,
                        pairing='complete' if paired.get('token_collected_at')
                        else 'awaiting_connector',
-                       last_print=self._last_print(asker, group, now))
+                       last_print=self._last_print(asker, group, now, printer_id))
+        printer['nozzle'] = copy.deepcopy(paired.get('nozzle'))
         if heard is not None and heard.any_at is not None:
             printer['connector'] = {'code_of': heard.code_of, 'build_time': heard.build_time,
                                     'outdated': self._outdated(heard.abilities)}
@@ -1731,10 +1984,16 @@ class Relay:
             printer['silent_for_s'] = int(now - last_sync)
             printer['silent_at_least'] = False
             return printer
+        if needs_restart:
+            # Its connector synced without `several_printers`: offline, with the case
+            # `connector_needs_restart` (`_unreachable_fields`).
+            printer['state'] = 'offline'
+            return printer
         if not snapshot:
             printer['state'] = 'not_heard_from'
             return printer
-        reading, seen = self.engine.printer_reading((asker.group, connector))
+        watching = seen.watching if seen is not None else None
+        reading, seen = self.engine.printer_reading(key)
         if reading is not None:
             printer['nozzle'] = plate_fit.nozzle_object(reading.nozzle)
             printer['filament_sources'] = plate_fit.source_objects(
@@ -1747,7 +2006,6 @@ class Relay:
         if main == 'unreachable':
             printer['state'] = 'unreachable'
         elif main in ('running', 'paused'):
-            watching = heard.watching if heard is not None else None
             current = self._current_at_the_printer(
                 snapshot, reading, seen, watching['id'] if watching else None, can_stop,
                 stop, asker)
@@ -1768,28 +2026,6 @@ class Relay:
         else:
             printer['state'] = 'not_understood'
         return printer
-
-    @staticmethod
-    def _shown_name(paired, snapshot):
-        """The printer's name as the printer object gives it: the name the printer announced;
-        else "Bambu Lab" and the model the printer gave, else the relay's table's from the
-        serial number's first 3 characters; else "Bambu Lab printer".
-
-        The record's `printer_name` holds the announced name, or "Bambu Lab" and the model
-        when none was announced (as the offer and `_printer_heard` write it), or "Bambu Lab
-        printer" (or nothing) when neither was known. Its `printer_model` and
-        `printer_serial` are kept from the syncs, so that the name stays across a restart of
-        the front server; the last sync this process holds stands in for what the record
-        does not name yet."""
-        stored = paired.get('printer_name')
-        if isinstance(stored, str) and stored and stored != UNNAMED_PRINTER:
-            return stored
-        named = snapshot.get('printer') if isinstance(snapshot, dict) else None
-        named = named if isinstance(named, dict) else {}
-        model = paired.get('printer_model') or named.get('model')
-        serial = paired.get('printer_serial') or named.get('serial')
-        known = pr.model_name(model, serial)
-        return f'Bambu Lab {known}' if known else UNNAMED_PRINTER
 
     @staticmethod
     def _outdated(listed):
@@ -1911,15 +2147,26 @@ class Relay:
         return (isinstance(stop, dict) and delivery_id is not None
                 and (stop.get('print') == delivery_id or stop.get('job') == delivery_id))
 
-    def _print_stop_shown(self, stop, asker):
+    def _print_stop_shown(self, stop, asker, removal=None):
         """The page's `print_stop`: its state, who asked (`you` by user key), when, and with
-        `lapsed` or `not_stopped` the error report that says why it did not stop the print."""
+        `lapsed` or `not_stopped` the error report that says why it did not stop the print.
+        `removal`: the removal of its printer that lapsed it before the connector took it
+        (`{"remover", "name", "connector", "printer", "removed_at"}`), then
+        `delivery.stop_after_removal`."""
         asked_by = stop.get('asked_by') or {}
         state = stop.get('state')
         what = (f'delivery job {stop["job"]}' if stop.get('job')
                 else f'the print watched as {stop.get("watch")}')
         error = None
-        if state == 'lapsed':
+        if state == 'lapsed' and removal is not None:
+            remover = removal.get('remover')
+            error = errors.report_for_code(
+                'delivery.stop_after_removal', remover=remover,
+                name=removal.get('name') if remover else None,
+                detail=f'print stop {stop.get("id")} of {what} was not taken by connector '
+                       f'{removal.get("connector")} before printer {removal.get("printer")} '
+                       f'was removed at {removal.get("removed_at")}')
+        elif state == 'lapsed':
             given = (f'was given at {stop["given_at"]}' if stop.get('given_at')
                      else 'was never given to the connector')
             error = errors.report_for_code(
@@ -1952,8 +2199,8 @@ class Relay:
                  print=stop.get('print'), delivery=stop.get('job'), watch=stop.get('watch'),
                  user_key=asked_by.get('user_key'), user_name=asked_by.get('name'), **fields)
 
-    def _print_stop_verdict(self, group_id, connector, stop, now):
-        """What is due to the group's print stop now: None, `('drop', why, stopped)` when its
+    def _print_stop_verdict(self, group_id, printer_id, stop, now):
+        """What is due to a printer's print stop now: None, `('drop', why, stopped)` when its
         print has ended (`stopped`: after the connector sent it, so the print was stopped
         from here), `('lapsed',)` or `('not_stopped',)`."""
         state = stop.get('state')
@@ -1973,7 +2220,7 @@ class Relay:
                     ended = 'finished' if delivery.ended == 'done' else 'ended'
                 going = ended is None
         else:
-            snapshot, _received = self.engine.printer_status((group_id, connector))
+            snapshot, _received = self.engine.printer_status((group_id, printer_id))
             main = (snapshot or {}).get('state')
             if main in ('running', 'paused'):
                 going = True
@@ -1995,19 +2242,18 @@ class Relay:
             return ('not_stopped',)
         return None
 
-    def _print_stop_step(self, group_id):
-        """Apply what is due to the group's print stop (its print ended, its minute, its
+    def _print_stop_step(self, group_id, printer_id):
+        """Apply what is due to a printer's print stop (its print ended, its minute, its
         thirty seconds), write it and its line, and return the print stop as it stands
         after, or None. A store that refuses the write is a `record_write_failed` line, and
         the next sync, round or status request applies it again."""
-        group = self._group(group_id)
-        with self._lock:
-            paired = group.paired
-            stop = copy.deepcopy(paired.get('print_stop')) if paired is not None else None
-            connector = paired['connector'] if paired is not None else None
-        if not isinstance(stop, dict):
+        self._group(group_id)
+        record = self._printer_record(group_id, printer_id) or {}
+        stop = copy.deepcopy(record.get('print_stop'))
+        connector = record.get('connector')
+        if not isinstance(stop, dict) or record.get('state') != 'added':
             return None
-        verdict = self._print_stop_verdict(group_id, connector, stop, self.clock.now())
+        verdict = self._print_stop_verdict(group_id, printer_id, stop, self.clock.now())
         if verdict is None:
             self._withdraw_if_not_stopped(stop)
             return stop
@@ -2020,29 +2266,30 @@ class Relay:
                     stop.get('id'), stop.get('state')):
                 return None
             if verdict[0] == 'drop':
-                del record['print_stop']
+                record['print_stop'] = None
             else:
                 current['state'] = verdict[0]
             made.append(True)
             return record
 
         try:
-            written = self._update_paired(group_id, change)
+            written = self._update_printer(group_id, printer_id, change)
         except _Abort:
             return None
         except StoreUnavailable as error:
             self.log('record_write_failed', group=group_id, connector=connector,
-                     what=f'print stop {verdict[0]}', error=str(error))
+                     printer=printer_id, what=f'print stop {verdict[0]}', error=str(error))
             return stop
         if made:
             if verdict[0] == 'drop':
                 if verdict[2]:
                     with self._lock:
-                        self._stopped_here[(group_id, connector)] = _stop_user(stop)
+                        self._stopped_here[(group_id, printer_id)] = _stop_user(stop)
                 self._stop_line('print_stop_dropped', group_id, connector, stop,
-                                why=verdict[1], state=stop.get('state'))
+                                why=verdict[1], state=stop.get('state'), printer=printer_id)
             else:
-                self._stop_line(f'print_stop_{verdict[0]}', group_id, connector, stop)
+                self._stop_line(f'print_stop_{verdict[0]}', group_id, connector, stop,
+                                printer=printer_id)
         self._withdraw_if_not_stopped(written.get('print_stop'))
         return written.get('print_stop')
 
@@ -2063,26 +2310,26 @@ class Relay:
         again; the delivery job learns it at once either way."""
         watching = read_watching(body.get('watching'))
         with self._lock:
-            heard = self._heard.setdefault(printer, _Heard())
+            heard = self._seen.setdefault(printer, _Heard())
             heard.watching = watching
             if body.get('state') in ('running', 'paused'):
                 self._stopped_here.pop(printer, None)
         sent = read_sent_ids(body.get('print_stops_sent'))
-        group_id, connector = printer
+        group_id, printer_id = printer
         try:
-            group = self._group(group_id)
+            self._group(group_id)
         except StoreUnavailable:
             if sent:
                 raise                              # as before: the sync's word is not lost
             return
-        with self._lock:
-            paired = group.paired
-            stop = copy.deepcopy(paired.get('print_stop')) if paired is not None else None
+        paired = self._printer_record(group_id, printer_id) or {}
+        connector = paired.get('connector')
+        stop = copy.deepcopy(paired.get('print_stop'))
         # Before this report's end is read: a print stop another process found not obeyed.
         self._withdraw_if_not_stopped(stop)
         if not sent:
             return
-        if (not isinstance(stop, dict) or paired.get('connector') != connector
+        if (not isinstance(stop, dict) or paired.get('state') != 'added'
                 or stop.get('id') not in sent
                 or stop.get('state') not in ('asked', 'given', 'lapsed')):
             return
@@ -2102,16 +2349,16 @@ class Relay:
             return record
 
         try:
-            self._update_paired(group_id, change)
+            self._update_printer(group_id, printer_id, change)
         except _Abort:
             return
         except StoreUnavailable as error:
             self.log('record_write_failed', group=group_id, connector=connector,
-                     what='print stop sent', error=str(error))
+                     printer=printer_id, what='print stop sent', error=str(error))
         if stop.get('job'):
             self.engine.print_stop_sent(stop['job'], _stop_user(stop))
         if made:
-            self._stop_line('print_stop_sent', group_id, connector, stop)
+            self._stop_line('print_stop_sent', group_id, connector, stop, printer=printer_id)
 
     def print_stop_answered(self, printer, body):
         """A sync's `print_stop_answers`: the printer's answers to a stop, heard by the
@@ -2129,7 +2376,8 @@ class Relay:
         ours = next((a for a in answers if answers_our_stop(a, sequence)), None)
         if ours is None:
             return
-        group_id, connector = printer
+        group_id, printer_id = printer
+        connector = self._connector_of(printer)
         refused = ours['result'] != 'SUCCESS'
         now = self.clock.now()
         made = []
@@ -2158,39 +2406,42 @@ class Relay:
             return record
 
         try:
-            written = self._update_paired(group_id, change)
+            written = self._update_printer(group_id, printer_id, change)
         except _Abort:
             return
         except StoreUnavailable as error:
             # The connector names the answers again at the next sync.
             self.log('record_write_failed', group=group_id, connector=connector,
-                     what='print stop answered', error=str(error))
+                     printer=printer_id, what='print stop answered', error=str(error))
             return
         if not made:
             return
         if refused:
             self._stop_line('print_stop_refused', group_id, connector, made[0],
-                            result=ours['result'], reason=ours.get('reason'))
+                            result=ours['result'], reason=ours.get('reason'),
+                            printer=printer_id)
             self._withdraw_if_not_stopped(written.get('print_stop'))
         else:
             self._stop_line('print_stop_accepted', group_id, connector, made[0],
-                            result=ours['result'], reason=ours.get('reason'))
+                            result=ours['result'], reason=ours.get('reason'),
+                            printer=printer_id)
 
     def print_stop_for_sync(self, printer, can_stop):
-        """The sync answer's `print_stop` for this connector, or None: the group's print stop
-        while it is asked, given or sent, to a connector that lists `print_stop`, and never
-        while the connector watches a print other than the one the print stop names. The
-        first giving is written (`given`, `given_at`) and is a line."""
-        group_id, connector = printer
-        stop = self._print_stop_step(group_id)
+        """The print stop to give this printer in the sync answer's `print_stops`, or None:
+        its print stop while it is asked, given or sent, to a connector that lists
+        `print_stop`, and never while the connector watches a print other than the one the
+        print stop names. The first giving is written (`given`, `given_at`) and is a line."""
+        group_id, printer_id = printer
+        stop = self._print_stop_step(group_id, printer_id)
         if not isinstance(stop, dict) or stop.get('state') not in LIVE_STOP or not can_stop:
             return None
-        group = self._group(group_id)
+        self._group(group_id)
+        paired = self._printer_record(group_id, printer_id) or {}
+        connector = paired.get('connector')
         with self._lock:
-            paired = group.paired
-            heard = self._heard.get(printer)
+            heard = self._seen.get(printer)
             watching = heard.watching if heard is not None else None
-        if paired is None or paired.get('connector') != connector:
+        if paired.get('state') != 'added':
             return None
         if (stop.get('watch') is not None and watching is not None
                 and watching['id'] != stop['watch']):
@@ -2211,38 +2462,39 @@ class Relay:
                 return record
 
             try:
-                self._update_paired(group_id, change)
+                self._update_printer(group_id, printer_id, change)
             except _Abort:
                 return None
             except StoreUnavailable as error:
                 # Given all the same: the connector acts on it once, and the next sync
                 # writes the giving.
                 self.log('record_write_failed', group=group_id, connector=connector,
-                         what='print stop given', error=str(error))
+                         printer=printer_id, what='print stop given', error=str(error))
             if made:
-                self._stop_line('print_stop_given', group_id, connector, stop)
-        return {'id': stop['id'], 'watch': stop.get('watch'), 'job': stop.get('job')}
+                self._stop_line('print_stop_given', group_id, connector, stop,
+                                printer=printer_id)
+        return {'id': stop['id'], 'printer': printer_id, 'watch': stop.get('watch'),
+                'job': stop.get('job')}
 
     def _ended_within_keep(self, deliveries, now):
         ended = [d for d in deliveries if d.ended is not None
                  and now - rec.seconds_of(d.record['ended_at']) <= self.settings.record_keep_s]
         return max(ended, key=lambda d: d.record['ended_at']) if ended else None
 
-    def _under_pairing(self, group, deliveries):
-        """The delivery jobs sent under the group's pairing that holds now (sent at or after
-        its `paired_at`); none while the group has no printer. A last print belongs to the
-        pairing it was sent under: a page opened after a new pairing never shows the
-        earlier pairing's (contracts/wizard-front-server.md, `last_print`)."""
+    def _under_pairing(self, group, deliveries, printer_id=None):
+        """The delivery jobs sent to a printer that is `added` now (to `printer_id` when it is
+        named); none for a printer removed. A printer's id is its addition's, so a last print
+        belongs to the printer it was sent to: a page never shows a removed printer's
+        (contracts/wizard-front-server.md, `last_print`)."""
         with self._lock:
-            paired_at = None if group.paired is None else group.paired['paired_at']
-        if paired_at is None:
-            return []
-        since = rec.seconds_of(paired_at)
-        return [d for d in deliveries if rec.seconds_of(d.record['sent_at']) >= since]
+            added = {pid for pid, record in group.printers.items()
+                     if record.get('state') == 'added'}
+        return [d for d in deliveries if d.printer_id in added
+                and (printer_id is None or d.printer_id == printer_id)]
 
-    def _last_print(self, asker, group, now):
+    def _last_print(self, asker, group, now, printer_id=None):
         delivery = self._ended_within_keep(
-            self._under_pairing(group, self._of_group(asker.group)), now)
+            self._under_pairing(group, self._of_group(asker.group), printer_id), now)
         if delivery is None:
             return None
         record = delivery.record
@@ -2283,17 +2535,19 @@ class Relay:
 
     # -- the last print's ending and the printer notice (README-details.md) ----------------
 
-    def _write_ending(self, group_id, connector, ending, reading):
-        """Write `ending` into the group's paired-printer record when it takes the place of the
-        one the record holds (endings.replaces), by a conditional write, and its
-        `printer_ending` line once, by the process that wrote it. A record of another
-        connector, or none, takes nothing. A store that refuses it is a `record_write_failed`
-        line, and the next round writes it again. True when this process wrote it."""
+    def _write_ending(self, printer, ending, reading):
+        """Write `ending` into the printer record (`(group, printer id)`) when it takes the
+        place of the one the record holds (endings.replaces), by a conditional write, and its
+        `printer_ending` line once, by the process that wrote it. A record not `added` takes
+        nothing. A store that refuses it is a `record_write_failed` line, and the next round
+        writes it again. True when this process wrote it."""
+        group_id, printer_id = printer
+        connector = self._connector_of(printer)
         made = []
 
         def change(record):
             made.clear()
-            if record.get('connector') != connector \
+            if record.get('state') != 'added' \
                     or not en.replaces(record.get('last_ending'), ending, self.clock.now()):
                 return None
             record['last_ending'] = dict(ending)
@@ -2301,44 +2555,41 @@ class Relay:
             return record
 
         try:
-            self._update_paired(group_id, change)
+            self._update_printer(group_id, printer_id, change)
         except _Abort:
             return False
         except StoreUnavailable as error:
             self.log('record_write_failed', group=group_id, connector=connector,
-                     what='last_ending', error=str(error))
+                     printer=printer_id, what='last_ending', error=str(error))
             with self._lock:
-                self._endings_due[group_id] = (connector, ending, reading)
+                self._endings_due[printer] = (connector, ending, reading)
             return False
         with self._lock:
-            due = self._endings_due.get(group_id)
+            due = self._endings_due.get(printer)
             if due is not None and due[1] is ending:
-                del self._endings_due[group_id]
+                del self._endings_due[printer]
         if made:
-            self.log_fields('printer_ending', en.log_fields(
+            fields = en.log_fields(
                 group_id, connector, ending, reading.given if reading is not None else None,
-                reading.health if reading is not None else ()))
+                reading.health if reading is not None else ())
+            self.log_fields('printer_ending', dict(fields, printer=printer_id))
         return bool(made)
 
     def _write_endings_due(self):
         """A round writes again each last ending the store refused."""
         with self._lock:
             due = list(self._endings_due.items())
-        for group_id, (connector, ending, reading) in due:
+        for printer, (_connector, ending, reading) in due:
             with self._lock:
-                if self._endings_due.get(group_id, (None, None))[1] is not ending:
+                if self._endings_due.get(printer, (None, None))[1] is not ending:
                     continue
-                del self._endings_due[group_id]
-            self._write_ending(group_id, connector, ending, reading)
+                del self._endings_due[printer]
+            self._write_ending(printer, ending, reading)
 
     def _under_current_pairing(self, delivery):
-        """Is the delivery job one of its group's pairing that holds now?"""
-        with self._lock:
-            group = self._groups.get(delivery.group)
-            paired = group.paired if group is not None else None
-        if paired is None or paired.get('connector') != delivery.connector:
-            return False
-        return rec.seconds_of(delivery.record['sent_at']) >= rec.seconds_of(paired['paired_at'])
+        """Is the delivery job's printer `added` now (a removed printer takes no ending)?"""
+        record = self._printer_record(delivery.group, delivery.printer_id)
+        return record is not None and record.get('state') == 'added'
 
     def _delivery_ending(self, delivery, facts):
         """Rule `delivery_job`: a delivery job of the pairing that holds now ended; its ending
@@ -2356,7 +2607,7 @@ class Relay:
         if ending is None or not self._under_current_pairing(delivery):
             return
         reading, _seen = self.engine.printer_reading(delivery.printer)
-        self._write_ending(delivery.group, delivery.connector, ending, reading)
+        self._write_ending(delivery.printer, ending, reading)
 
     def _print_name(self, snapshot, reading):
         """The name the printer gives the print going: the connector's file or job name, else
@@ -2383,13 +2634,13 @@ class Relay:
             return
         now = self.clock.now()
         state = snapshot.get('state')
-        group_id, connector = printer
+        group_id, printer_id = printer
         try:
             if state in ('running', 'paused'):
                 self._going_seen(printer, snapshot, reading, now)
             elif state in FREE_STATES:
                 with self._lock:
-                    heard = self._heard.setdefault(printer, _Heard())
+                    heard = self._seen.setdefault(printer, _Heard())
                     going = heard.going
                     if going is not None and not going['at_printer']:
                         heard.going = None          # a delivery job's: rule 1 reads its end
@@ -2402,7 +2653,8 @@ class Relay:
                 elif state == 'error':
                     self._printer_word(printer, snapshot, reading)
         except StoreUnavailable as error:
-            self.log('records_unread', group=group_id, connector=connector, error=str(error),
+            self.log('records_unread', group=group_id, connector=self._connector_of(printer),
+                     printer=printer_id, error=str(error),
                      why='reading the last ending; the next sync tries again')
         if state in ('running', 'paused'):
             self._notice_step(printer, now, stand={})
@@ -2414,22 +2666,21 @@ class Relay:
     def _going_seen(self, printer, snapshot, reading, now):
         """A print going: the delivery job's when a live one of the group is named by it,
         else one at the printer, whose ending's id is fixed when it is first seen."""
-        group_id, connector = printer
+        group_id, printer_id = printer
         name = self._print_name(snapshot, reading)
         at_printer = not any(d.ended is None for d in self._jobs_named(group_id, name))
         _reading, seen = self.engine.printer_reading(printer)
         given = seen is not None and seen.figures_given and reading is not None
         with self._lock:
-            heard = self._heard.setdefault(printer, _Heard())
+            heard = self._seen.setdefault(printer, _Heard())
             going = heard.going
             heard.end_held = None
         if going is None or going['name'] != name or going['at_printer'] != at_printer:
-            group = self._group(group_id)
-            with self._lock:
-                paired = group.paired or {}
+            self._group(group_id)
+            paired = self._printer_record(group_id, printer_id) or {}
             previous = en.readable(paired.get('last_ending'))
             going = {'name': name, 'at_printer': at_printer,
-                     'id': en.new_id(group_id, connector, paired.get('paired_at'), name,
+                     'id': en.new_id(group_id, printer_id, paired.get('added_at'), name,
                                      previous['id'] if previous else None),
                      'layer': None, 'total_layers': None}
         going = dict(going, at=now)
@@ -2440,12 +2691,10 @@ class Relay:
 
     def _stop_user_for(self, printer):
         """The user of a print stop sent for the print going at the printer, held in the
-        paired-printer record or in memory once dropped, or None."""
-        group_id, _connector = printer
+        printer record or in memory once dropped, or None."""
+        stop = (self._printer_record(*printer) or {}).get('print_stop')
         with self._lock:
-            group = self._groups.get(group_id)
-            stop = (group.paired or {}).get('print_stop') if group is not None else None
-            heard = self._heard.get(printer)
+            heard = self._seen.get(printer)
             watching = heard.watching if heard is not None else None
             kept = self._stopped_here.get(printer)
         if (isinstance(stop, dict) and stop.get('state') == 'sent' and watching is not None
@@ -2459,10 +2708,10 @@ class Relay:
         (in `print_error`, then `fail_reason`), is `stopped`; FAILED with neither is held for
         `end_settle_s` from when it was first shown, then `failed` with the fault that says
         most. A printer back at IDLE with neither ends nothing (believed: not seen)."""
-        group_id, connector = printer
+        group_id, _printer_id = printer
         state = snapshot.get('state') if snapshot is not None else None
         with self._lock:
-            heard = self._heard.get(printer)
+            heard = self._seen.get(printer)
             held = heard.end_held if heard is not None else None
         if held is None:
             return
@@ -2508,14 +2757,14 @@ class Relay:
             ended_after=going['at'], job=job)
         if reading is None:
             reading, _seen = self.engine.printer_reading(printer)
-        self._write_ending(group_id, connector, ending, reading)
+        self._write_ending(printer, ending, reading)
 
     def _printer_word(self, printer, snapshot, reading):
         """Rule `printer_word`: the printer reports FAILED with no delivery job going and no
         print of its own seen ending; written when the record knows no ending, or one the
         printer contradicts."""
-        group_id, connector = printer
-        if self._live(group_id) is not None:
+        group_id, printer_id = printer
+        if self._live(group_id, printer_id) is not None:
             return
         if reading is not None:
             fault = reading.end_fault
@@ -2526,11 +2775,9 @@ class Relay:
             ending = en.printer_word('stopped', None)
         else:
             ending = en.printer_word('failed', fault.as_object() if fault is not None else None)
-        with self._lock:
-            group = self._groups.get(group_id)
-            current = (group.paired or {}).get('last_ending') if group is not None else None
+        current = (self._printer_record(group_id, printer_id) or {}).get('last_ending')
         if en.replaces(current, ending, self.clock.now()):
-            self._write_ending(group_id, connector, ending, reading)
+            self._write_ending(printer, ending, reading)
 
     def _notice_step(self, printer, now, stand=None):
         """The printer notice of this printer now, a Fault or None, and its lines: with
@@ -2538,10 +2785,10 @@ class Relay:
         while a print goes), each stretch begun, kept or ended; then each report that has stood
         `printer_notice_after_s` comes (`printer_notice` `came`), and each gone goes (`went`).
         The most serious is the notice: the lowest level, the first read of equals."""
-        group_id, connector = printer
+        group_id, printer_id = printer
         lines = []
         with self._lock:
-            heard = self._heard.get(printer)
+            heard = self._seen.get(printer)
             if heard is None:
                 return None
             if stand is not None:
@@ -2562,8 +2809,9 @@ class Relay:
                     heard.notices_came.add(key)
                     lines.append(('came', fault, now - first))
         for notice, fault, stood in lines:
-            self.log('printer_notice', group=group_id, connector=connector, notice=notice,
-                     code=fault.code_shown, level=fault.level, stood_s=int(stood))
+            self.log('printer_notice', group=group_id, connector=self._connector_of(printer),
+                     printer=printer_id, notice=notice, code=fault.code_shown,
+                     level=fault.level, stood_s=int(stood))
         if not shown:
             return None
         return min(shown, key=lambda item: (item[0], item[1]))[2]
@@ -2574,17 +2822,18 @@ class Relay:
         counted, each ending the store refused written again."""
         now = self.clock.now()
         with self._lock:
-            printers = list(self._heard)
+            printers = list(self._seen)
         for printer in printers:
             with self._lock:
-                held = self._heard[printer].end_held
+                held = self._seen[printer].end_held
             if held is not None:
                 snapshot, _received = self.engine.printer_status(printer)
                 reading, _seen = self.engine.printer_reading(printer)
                 try:
                     self._end_at_printer(printer, snapshot, reading, now)
                 except StoreUnavailable as error:
-                    self.log('records_unread', group=printer[0], connector=printer[1],
+                    self.log('records_unread', group=printer[0],
+                             connector=self._connector_of(printer), printer=printer[1],
                              error=str(error), why='reading the last ending; the next round '
                                                    'tries again')
             self._notice_step(printer, now)
@@ -2592,34 +2841,26 @@ class Relay:
 
     # -- a printer that cannot be connected to (README-details.md) -------------------------
 
-    @staticmethod
-    def _id_of(paired):
-        """The printer's id of a paired-printer record (outage.printer_id), or None."""
-        if paired is None:
-            return None
-        return og.printer_id(paired['group'] if isinstance(paired.get('group'), str) else '',
-                             paired['connector'], paired.get('paired_at'))
-
     def _unreachable_fields(self, asker, group, paired, state):
         """The printer object's fields of a printer that cannot be connected to, every one
-        present: from the paired-printer record (the id, who paired, the computer's system,
-        the time of the last connection), the last snapshot this process holds (the address
-        and how it was found, the outage, a followed printer), and the connection change it
-        holds in memory. Every age is moved on to now."""
+        present: from the printer record and its printer connector record (the id, the end of
+        the serial number, who paired, the computer's system, the time of the last
+        connection), the last snapshot this process holds (how the address was found, the
+        outage, a followed printer; never an address), and the connection change it holds in
+        memory. Every age is moved on to now."""
         shown = dict.fromkeys(self.UNREACHABLE_FIELDS)
         if paired is None:
             return shown
         now = self.clock.now()
         connector = paired['connector']
-        snapshot, received = self.engine.printer_status((asker.group, connector))
+        printer_id = paired['printer']
+        snapshot, received = self.engine.printer_status((asker.group, printer_id))
         snapshot = snapshot or {}
         moved = int(now - received) if received is not None else 0
         named = snapshot.get('printer') if isinstance(snapshot.get('printer'), dict) else {}
-        shown['id'] = self._id_of(paired)
-        shown['serial_end'] = og.serial_end(paired.get('printer_serial')
-                                            or named.get('serial'))
-        shown['address'] = named.get('address')
-        if shown['address'] is not None:
+        shown['id'] = printer_id
+        shown['serial_end'] = paired.get('serial_end')
+        if named.get('found_by') is not None:
             found_by = named.get('found_by')
             age = named.get('found_age_s')
             entered = paired.get('address_entered')
@@ -2640,7 +2881,11 @@ class Relay:
                            'at': paired.get('paired_at')}
         lost_at = paired.get('printer_lost_at')
         lost_at_least = bool(paired.get('printer_lost_at_least'))
-        if state == 'offline':
+        with self._lock:
+            needs_restart = (asker.group, connector) in self._needs_restart
+        if state == 'offline' and needs_restart:
+            shown['outage'] = og.needs_restart_object()
+        elif state == 'offline':
             shown['outage'] = og.offline_object(lost_at, lost_at_least)
         elif state == 'unreachable':
             kept = snapshot.get('outage')
@@ -2651,7 +2896,7 @@ class Relay:
                 lost_at_least = age is None
             shown['outage'] = og.unreachable_object(kept, moved, lost_at, lost_at_least)
         shown['followed'] = og.followed_object(snapshot.get('followed'), moved)
-        change = self._change_step(asker.group, group)
+        change = self._change_step(asker.group, printer_id)
         if change is not None:
             shown['connection_change'] = change.shown(asker.user_key, rec.stamp)
         return shown
@@ -2673,22 +2918,25 @@ class Relay:
         return boot, previous
 
     def outage_heard(self, printer, boot):
-        """After a sync's snapshot is stored: what the paired-printer record keeps of it
-        (the serial number, the model and the name, the computer's system, the time of the
-        last connection, who entered the address in use) written when it differs, and the
-        lines of an outage (`printer_outage`, `printer_case`, `printer_connected`). A store
-        that refuses the write is a `record_write_failed` line; the next sync tries again."""
-        group_id, connector = printer
+        """After a sync's snapshot of one printer (`(group, printer id)`) is stored: what its
+        printer record keeps of it (the model, the nozzle fitted and the first into its list
+        of nozzles, the time of the last connection, who entered the address in use) written
+        when it differs, and the lines of an outage (`printer_outage`, `printer_case`,
+        `printer_connected`). A store that refuses the write is a `record_write_failed` line;
+        the next sync tries again."""
+        group_id, printer_id = printer
         snapshot, received = self.engine.printer_status(printer)
         if not snapshot:
             return
-        group = self._group(group_id)
+        self._group(group_id)
+        paired = self._printer_record(group_id, printer_id)
         with self._lock:
-            paired = copy.deepcopy(group.paired)
-            heard = self._heard.setdefault(printer, _Heard())
+            heard = self._seen.setdefault(printer, _Heard())
             connected_boot = heard.connected_boot
-        if paired is None or paired.get('connector') != connector:
+        if paired is None or paired.get('state') != 'added':
             return
+        connector = paired['connector']
+        reading, _seen = self.engine.printer_reading(printer)
         now = received if received is not None else self.clock.now()
         state = snapshot.get('state')
         named = snapshot.get('printer') if isinstance(snapshot.get('printer'), dict) else {}
@@ -2711,21 +2959,27 @@ class Relay:
             with self._lock:
                 heard.connected_boot = boot
         made = []
+        paired_at = (self._connector_record(group_id, connector) or {}).get('paired_at')
 
         def change(record):
             made.clear()
-            if record.get('connector') != connector:
+            if record.get('state') != 'added':
                 return None
             before = copy.deepcopy(record)
-            self._printer_heard(record, named, snapshot)
+            self._printer_heard(record, named, reading)
+            # The model the sync names, for `printer_model_not_yet_seen` (model_families,
+            # once for each printer id: a write tried again repeats nothing).
+            if record.get('model'):
+                mf.model_seen(printer_id, record['model'], self.log, group=group_id,
+                              connector=connector, printer_name=record.get('name'))
             if state == 'unreachable':
                 recorded = record.get('printer_lost_at')
                 source = (kept or {}).get('last_message_from')
                 since = lost
-                if source in ('file', 'pair') and record.get('paired_at') is not None:
+                if source in ('file', 'pair') and paired_at is not None:
                     # An age read from the file compares two readings of the computer's
                     # wall clock, which may be wrong: never before the pairing.
-                    since = max(lost, rec.seconds_of(record['paired_at']))
+                    since = max(lost, rec.seconds_of(paired_at))
                 # The connector's own measure of a later loss: the printer was connected
                 # again while the connector could not reach PenguinSlicer, then lost again.
                 later = (recorded is not None and not least and source == 'run'
@@ -2744,12 +2998,12 @@ class Relay:
             return None if record == before else record
 
         try:
-            self._update_paired(group_id, change)
+            self._update_printer(group_id, printer_id, change)
         except _Abort:
             return
         except StoreUnavailable as error:
             self.log('record_write_failed', group=group_id, connector=connector,
-                     what='printer', error=str(error))
+                     printer=printer_id, what='printer', error=str(error))
             made.clear()
         with self._lock:
             previous = self._cases.get(printer)
@@ -2761,53 +3015,74 @@ class Relay:
         ended = [m for m in made if m[0] == 'ended']
         if began:
             _what, lost_at, least = began[0]
-            self.log('printer_outage', group=group_id, connector=connector, case=case,
-                     lost_at=lost_at, lost_at_least=least,
+            self.log('printer_outage', group=group_id, connector=connector, printer=printer_id,
+                     case=case, lost_at=lost_at, lost_at_least=least,
                      last_message_from=(kept or {}).get('last_message_from'))
         elif state == 'unreachable' and previous is not None and previous != case:
-            self._case_line(group_id, connector, case, previous, kept)
+            self._case_line(group_id, connector, case, previous, kept, printer_id=printer_id)
         if ended:
             _what, lost_at, _least = ended[0]
             followed = snapshot.get('followed')
             self.log('printer_connected', group=group_id, connector=connector,
-                     lost_at=lost_at, out_s=max(0, int(now - rec.seconds_of(lost_at))),
+                     printer=printer_id, lost_at=lost_at,
+                     out_s=max(0, int(now - rec.seconds_of(lost_at))),
                      found_by=named.get('found_by'), followed=followed is not None)
 
-    def _case_line(self, group_id, connector, case, previous, kept=None):
-        """`printer_case`: the outage's case changed (the relay's `connector_offline`
-        included)."""
+    def _case_line(self, group_id, connector, case, previous, kept=None, *, printer_id=None):
+        """`printer_case`: the outage's case of one printer changed (the relay's
+        `connector_offline` included)."""
         with self._lock:
-            self._cases[(group_id, connector)] = case
+            self._cases[(group_id, printer_id)] = case
         kept = kept or {}
-        self.log('printer_case', group=group_id, connector=connector, case=case,
-                 previous=previous, tries=kept.get('tries'), last_reason=kept.get('last_reason'),
-                 rejected_age_s=kept.get('rejected_age_s'))
+        self.log('printer_case', group=group_id, connector=connector, printer=printer_id,
+                 case=case, previous=previous, tries=kept.get('tries'),
+                 last_reason=kept.get('last_reason'), rejected_age_s=kept.get('rejected_age_s'))
 
     @staticmethod
-    def _printer_heard(record, named, snapshot):
-        """The paired-printer record's printer fields from a sync, each changed only when the
-        sync names a value that differs: the serial number, the model (and the name made of
-        it, while the record holds no announced name), the announced name, and the computer's
-        system."""
-        serial = named.get('serial')
-        if isinstance(serial, str) and serial and record.get('printer_serial') != serial:
-            record['printer_serial'] = serial[:MAX_PRINTER_TEXT]
+    def _printer_heard(record, named, reading):
+        """The printer record's fields from a sync, each changed only when the sync names a
+        value that differs: the model ("Bambu Lab " and the connector's short form), the nozzle
+        fitted (`nozzle`), and that nozzle into an empty list of nozzles, a `null` flow written
+        as standard."""
         model = _printer_text(named.get('model'))
-        if model is not None and record.get('printer_model') != model:
-            old = record.get('printer_model')
-            made_of_old = {UNNAMED_PRINTER, ''} | (
-                {f'Bambu Lab {pr.model_name(old, None) or old}'[:MAX_PRINTER_TEXT]}
-                if old else set())
-            if (record.get('printer_name') or '') in made_of_old:
-                record['printer_name'] = \
-                    f'Bambu Lab {pr.model_name(model, None) or model}'[:MAX_PRINTER_TEXT]
-            record['printer_model'] = model
-        name = _printer_text(named.get('name'))
-        if name is not None and record.get('printer_name') != name:
-            record['printer_name'] = name
-        system = snapshot.get('os')
-        if isinstance(system, str) and system and record.get('connector_os') != system:
+        # The one form for a listed model, else "Bambu Lab " and the text as the connector
+        # sent it (model_families.one_form).
+        model = (mf.one_form(model) or
+                 prc.long_model(model[:MAX_PRINTER_TEXT - len(prc.MODEL_PREFIX)])) \
+            if model else None
+        if model is not None and record.get('model') != model:
+            record['model'] = model
+        nozzle = plate_fit.nozzle_object(reading.nozzle) if reading is not None else None
+        nozzle = prc.read_nozzle(nozzle, flow_may_be_null=True) if nozzle else None
+        if nozzle is not None:
+            if record.get('nozzle') != nozzle:
+                record['nozzle'] = nozzle
+            if not record.get('nozzles'):
+                listed = prc.listed_nozzle(nozzle)
+                if listed is not None:
+                    record['nozzles'] = [listed]
+
+    def connector_system(self, group_id, connector, system):
+        """The computer's system a sync names, written to the printer connector record when
+        it differs. A store that refuses it is a line; the next sync tries again."""
+        system = og.system(system)
+        record = self._connector_record(group_id, connector)
+        if not system or record is None or record.get('connector_os') == system:
+            return
+
+        def change(record):
+            if record.get('connector_os') == system:
+                return None
             record['connector_os'] = system
+            return record
+
+        try:
+            self._update_connector(group_id, connector, change)
+        except _Abort:
+            return
+        except StoreUnavailable as error:
+            self.log('record_write_failed', group=group_id, connector=connector,
+                     what='connector_os', error=str(error))
 
     # A connection change (README-details.md, "A connection change").
 
@@ -2818,7 +3093,7 @@ class Relay:
             heard = self._heard.get((group_id, change.connector))
             listed = heard.abilities if heard is not None else frozenset()
         self.log('connection_change', group=group_id, connector=change.connector,
-                 user_key=change.by.get('user_key'), change_id=change.id,
+                 printer=change.printer, user_key=change.by.get('user_key'), change_id=change.id,
                  values=list(change.names), state=change.state,
                  results={name: change.results.get(name) for name in change.names},
                  connector_abilities=self._lists_change(listed, change.names), **fields)
@@ -2829,21 +3104,23 @@ class Relay:
         needed = {abilities.CONNECTION_CHANGE} | {abilities.CONNECTION_VALUES[n] for n in names}
         return needed <= set(listed)
 
-    def _change_step(self, group_id, group):
-        """The group's connection change after its deadlines (ten minutes uncollected: it
-        ends `not_collected`; an hour after it ended: forgotten) and after the group's
-        pairing (another pairing, or none: forgotten), or None. Returns the change held."""
+    def _change_step(self, group_id, printer_id):
+        """A printer's connection change after its deadlines (ten minutes uncollected: it
+        ends `not_collected`; an hour after it ended: forgotten) and after its printer record
+        (not `added`, or on another connector: forgotten), or None. Returns the change held."""
         now = self.clock.now()
+        key = (group_id, printer_id)
+        record = self._printer_record(group_id, printer_id) or {}
         with self._lock:
-            change = self._changes.get(group_id)
+            change = self._changes.get(key)
             if change is None:
                 return None
-            if change.printer != self._id_of(group.paired):
-                del self._changes[group_id]
+            if record.get('state') != 'added' or record.get('connector') != change.connector:
+                del self._changes[key]
                 return None
             if change.ended:
                 if now - change.ended_at >= self.settings.connection_change_kept_s:
-                    del self._changes[group_id]
+                    del self._changes[key]
                     return None
                 return change
             expired = (change.state == cc.SENDING
@@ -2857,28 +3134,27 @@ class Relay:
     def change_waiting(self, printer):
         """Is a connection change held for this printer that its connector has not collected?
         Such a sync is answered at once, never held."""
-        group_id, connector = printer
         with self._lock:
-            change = self._changes.get(group_id)
-            return change is not None and change.state == cc.SENDING \
-                and change.connector == connector
+            change = self._changes.get(printer)
+            return change is not None and change.state == cc.SENDING
 
     def change_heard(self, printer, report, boot, previous_boot):
-        """A sync's `connection_change` (`report`, the body's as it came) and its run: the
-        change it names collected, its results taken (done once every value has a final one,
-        and the address's `applied` written to the record as who entered it); a change
-        collected by an earlier run that this run's first sync does not name is `forgotten`;
-        a result for a change the relay does not hold is one
-        `connection_change_result_dropped` line and dropped."""
-        group_id, connector = printer
-        group = self._group(group_id)
-        self._change_step(group_id, group)
+        """A sync's report of a printer's connection change (`report`, its entry of
+        `connection_changes` as it came) and its run: the change it names collected, its
+        results taken (done once every value has a final one, and the address's `applied`
+        written to the record as who entered it); a change collected by an earlier run that
+        this run's first sync does not name is `forgotten`; a result for a change the relay
+        does not hold is one `connection_change_result_dropped` line and dropped."""
+        group_id, printer_id = printer
+        connector = self._connector_of(printer)
+        self._group(group_id)
+        self._change_step(group_id, printer_id)
         read = cc.read_report(report)
         now = self.clock.now()
         lines = []
         entered = None
         with self._lock:
-            change = self._changes.get(group_id)
+            change = self._changes.get(printer)
             if change is not None and change.connector != connector:
                 change = None
             named = read is not None and change is not None and read[0] == change.id
@@ -2905,11 +3181,11 @@ class Relay:
         for each in lines:
             self._change_line(group_id, each)
         if read is not None and not named and any(r is not None for r in read[1].values()):
-            self._dropped_line(group_id, connector, read)
+            self._dropped_line(group_id, connector, read, printer_id)
         if entered is not None:
-            self._address_entered(group_id, connector, entered)
+            self._address_entered(printer, entered)
 
-    def _dropped_line(self, group_id, connector, read):
+    def _dropped_line(self, group_id, connector, read, printer_id=None):
         key = (group_id, connector, read[0], tuple(sorted(read[1].items())))
         with self._lock:
             if key in self._dropped:
@@ -2918,48 +3194,49 @@ class Relay:
             while len(self._dropped) > MAX_DROPPED:
                 del self._dropped[next(iter(self._dropped))]
         self.log('connection_change_result_dropped', group=group_id, connector=connector,
-                 change_id=read[0], results=dict(read[1]))
+                 printer=printer_id, change_id=read[0], results=dict(read[1]))
 
-    def _address_entered(self, group_id, connector, entered):
+    def _address_entered(self, printer, entered):
+        group_id, printer_id = printer
+
         def change(record):
-            if record.get('connector') != connector or record.get('address_entered') == entered:
+            if record.get('state') != 'added' or record.get('address_entered') == entered:
                 return None
             record['address_entered'] = entered
             return record
 
         try:
-            self._update_paired(group_id, change)
+            self._update_printer(group_id, printer_id, change)
         except _Abort:
             return
         except StoreUnavailable as error:
-            self.log('record_write_failed', group=group_id, connector=connector,
-                     what='address_entered', error=str(error))
+            self.log('record_write_failed', group=group_id, connector=self._connector_of(printer),
+                     printer=printer_id, what='address_entered', error=str(error))
 
     def change_for_sync(self, printer, listed):
-        """The sync answer's `connection_change` for this printer, or None: a change held and
-        not yet collected, given only to a connector that lists `connection_change` and the
-        ability of each of its values. One that a connector without them syncs to is
-        `too_old`."""
-        group_id, connector = printer
-        self._change_step(group_id, self._group(group_id))
+        """A printer's entry of the sync answer's `connection_changes`, or None: a change held
+        and not yet collected, given only to a connector that lists `connection_change` and
+        the ability of each of its values, as `{"id", "printer", "add": false, "values"}`. One
+        that a connector without them syncs to is `too_old`."""
+        group_id, printer_id = printer
+        self._group(group_id)
+        self._change_step(group_id, printer_id)
         with self._lock:
-            change = self._changes.get(group_id)
-            if change is None or change.connector != connector or change.state != cc.SENDING:
+            change = self._changes.get(printer)
+            if change is None or change.state != cc.SENDING:
                 return None
             if self._lists_change(listed, change.names):
-                if change.serial is None:
-                    snapshot, _at = self.engine.printer_status(printer)
-                    named = (snapshot or {}).get('printer') or {}
-                    change.serial = named.get('serial') if isinstance(named, dict) else None
-                return change.for_sync()
+                return {'id': change.id, 'printer': printer_id, 'add': False,
+                        'values': dict(change.values or {})}
             change.end(cc.TOO_OLD, self.clock.now())
         self._change_line(group_id, change)
         return None
 
     def connection_change(self, asker, printer, values, change=None, entered_age_s=0):
         """`POST /api/printer/connection-change` (contracts/relay-caller.md, "The call for a
-        connection change"): a new access code, IP address or both for the group's paired
-        printer, held in memory for its connector. Nothing of it is written to the store,
+        connection change"): a new access code, IP address or both for one printer of the
+        group (`printer`, its id), held in memory for its connector, the later replacing the
+        earlier for that printer. Nothing of it is written to the store,
         and no value is in any line or answer. What the user typed is in hand
         (`values_in_hand`) while the call passes, refused or not."""
         token = self.hold_values(values.values() if isinstance(values, dict) else ())
@@ -2974,15 +3251,13 @@ class Relay:
         if limited is not None:
             return limited
         group = self._group(asker.group)
-        with self._lock:
-            paired = copy.deepcopy(group.paired)
-        held_id = self._id_of(paired)
-        if paired is None or not isinstance(printer, str) or printer != held_id:
+        paired = self._paired_view(asker.group, printer) if isinstance(printer, str) else None
+        held_id = printer
+        if paired is None:
             shown = printer[:MAX_ID_CHARS] if isinstance(printer, str) else None
             return self._refused('connection_change', asker, 404, errors.report_for_code(
                 'delivery.printer_unknown',
-                detail=f'printer {shown} is not the id of group {asker.group}\'s paired printer'
-                + ('; the group has none' if paired is None else '')))
+                detail=f'printer {shown} is no printer of Onshape group {asker.group} that is added'))
         values = values if isinstance(values, dict) else {}
         names = tuple(name for name in cc.VALUES if name in values)
         connector = paired['connector']
@@ -3011,10 +3286,11 @@ class Relay:
         age = entered_age_s if isinstance(entered_age_s, int) \
             and not isinstance(entered_age_s, bool) else 0
         asked_at = now - max(0, min(age, int(self.settings.connection_change_hold_s)))
-        self._change_step(asker.group, group)
+        self._change_step(asker.group, held_id)
+        key = (asker.group, held_id)
         made = None
         with self._lock:
-            current = self._changes.get(asker.group)
+            current = self._changes.get(key)
             if change is not None and not (isinstance(change, str)
                                            and cc.CHANGE_ID_RE.fullmatch(change)):
                 change = None
@@ -3027,44 +3303,59 @@ class Relay:
                 change_id = change if change is not None else cc.new_id()
                 made = cc.Change(
                     id=change_id, printer=held_id, connector=connector,
-                    serial=paired.get('printer_serial'), names=names,
+                    serial=None, names=names,
                     values={name: values[name] for name in names},
                     by={'user_key': asker.user_key, 'name': asker.user_name},
                     asked_at=asked_at, results=dict.fromkeys(names))
-                self._changes[asker.group] = made
+                self._changes[key] = made
         if made is not None:
             self._change_line(asker.group, made)
             # A held sync of the connector is answered now, to give it at once.
             self._wake_holds((asker.group, connector))
             # Ten minutes from its entry: one entered long ago ends now.
-            self._change_step(asker.group, group)
-        return Answer(202, {'printer': self._printer_object(asker, group)})
+            self._change_step(asker.group, held_id)
+        return Answer(202, {'printer': self._printer_object(asker, group, held_id)})
 
     # -- the calls for a page's requests -------------------------------------------------
 
     @_uncounted_on_store_failure
     def printer(self, asker, plate: Optional[PlateNeeds] = None):
-        """`GET /api/printer`; with `plate`, what a sliced plate needs, the printer object
-        carries `for_plate`, the verdict a send of that plate would meet as far as the
-        nozzle goes."""
+        """`GET /api/printer`, kept for pages of before: the printer object of the group's
+        first printer by name whose model's standing is `seen` or `believed`, or `no_printer`;
+        with `plate`, what a sliced plate needs, it carries `for_plate`, the verdict a send of
+        that plate would meet."""
         limited = self._status_limited('printer', asker)
         if limited is not None:
             return limited
         group = self._group(asker.group)
-        self._print_stop_step(asker.group)        # its minute and its thirty seconds
-        printer = self._printer_object(asker, group)
-        if plate is not None:
-            reading, can_choose = self._reading(asker, group)
+        printer_id = next((pid for pid in self._added_printers(asker.group)
+                           if mf.model_standing((self._printer_record(asker.group, pid) or {})
+                                                .get('model')) in ('seen', 'believed')), None)
+        printer = self._shown_printer(asker, group, printer_id, plate)
+        self.log('printer', status=200, group=asker.group, user_key=asker.user_key,
+                 printer=printer_id, state=printer['state'])
+        return Answer(200, {'printer': printer})
+
+    def _shown_printer(self, asker, group, printer_id, plate=None, *, listed=False):
+        """One printer's object with its print stop's deadlines applied, and with `plate`
+        its `for_plate`."""
+        if printer_id is not None:
+            self._print_stop_step(asker.group, printer_id)    # its minute and thirty seconds
+        printer = self._printer_object(asker, group, printer_id, listed=listed)
+        if plate is not None and printer_id is not None:
+            reading, can_choose = self._reading(asker, printer_id)
             # The sources are offered only as the printer object shows them: none while it
             # shows none (offline, or no report).
             sources = reading.sources if reading is not None \
                 and printer['filament_sources'] is not None else None
             printer['for_plate'] = plate_fit.for_plate(
                 plate, reading.nozzle if reading is not None else None, sources,
-                can_choose=can_choose)
-        self.log('printer', status=200, group=asker.group, user_key=asker.user_key,
-                 state=printer['state'])
-        return Answer(200, {'printer': printer})
+                can_choose=can_choose,
+                model_refusal=mf.send_refusal(self._paired_view(asker.group, printer_id),
+                                              plate, reading=reading))
+        elif plate is not None:
+            printer['for_plate'] = plate_fit.for_plate(plate, None, None, can_choose=False)
+        return printer
 
     @_uncounted_on_store_failure
     def stop_print(self, asker, print_id):
@@ -3076,16 +3367,25 @@ class Relay:
         if limited is not None:
             return limited
         group = self._group(asker.group)
-        self._print_stop_step(asker.group)
-        with self._lock:
-            paired = copy.deepcopy(group.paired)
+        printer_id = None
+        if isinstance(print_id, str) and DELIVERY_ID_RE.fullmatch(print_id):
+            printer_id = self._of_askers_group(asker, print_id).printer_id
+        elif isinstance(print_id, str) and WATCH_ID_RE.fullmatch(print_id):
+            with self._lock:
+                printer_id = next((pid for (gid, pid), seen in self._seen.items()
+                                   if gid == asker.group and seen.watching is not None
+                                   and seen.watching['id'] == print_id), None)
+        if printer_id is not None:
+            self._print_stop_step(asker.group, printer_id)
+        paired = self._paired_view(asker.group, printer_id) if printer_id else None
         connector = paired['connector'] if paired is not None else None
         with self._lock:
             heard = copy.copy(self._heard.get((asker.group, connector)))
-        watching = heard.watching if heard is not None else None
+            seen = copy.copy(self._seen.get((asker.group, printer_id)))
+        watching = seen.watching if seen is not None else None
         if isinstance(print_id, str) and DELIVERY_ID_RE.fullmatch(print_id):
             delivery = self._of_askers_group(asker, print_id)
-            self._live(asker.group)                # an end the engine holds is written
+            self._live(asker.group, printer_id)    # an end the engine holds is written
             what = f'delivery job {delivery.id}'
             if delivery.ended is not None:
                 return self._refused('stop_print', asker, 409, errors.report_for_code(
@@ -3110,8 +3410,8 @@ class Relay:
             # The watch's job only while that delivery job of this group's pairing is going:
             # a reprint at the screen of a file sent earlier names an ended (or forgotten)
             # delivery job, and its stop is judged from the printer's state alone.
-            job = watching['job'] if self._going_delivery(asker, group, watching['job']) \
-                else None
+            job = watching['job'] \
+                if self._going_delivery(asker, group, watching['job'], printer_id) else None
             watch = print_id
         else:
             self.log('delivery_unknown', group=asker.group, user_key=asker.user_key,
@@ -3144,7 +3444,7 @@ class Relay:
             return record
 
         try:
-            self._update_paired(asker.group, change)
+            self._update_printer(asker.group, printer_id, change)
         except _Abort:
             return self._nothing_printing(asker, print_id, connector, None)
         if made:
@@ -3154,21 +3454,23 @@ class Relay:
                     self.engine.print_stop_withdrawn(old['job'])
                 self._stop_line('print_stop_dropped', asker.group, connector, old,
                                 why='a print stop of another print replaced it',
-                                state=old.get('state'))
-            self._stop_line('print_stop_asked', asker.group, connector, made[0])
+                                state=old.get('state'), printer=printer_id)
+            self._stop_line('print_stop_asked', asker.group, connector, made[0],
+                            printer=printer_id)
             # A held sync of the connector is answered now, to give it at once.
             self._wake_holds((asker.group, connector))
         self.log('stop_print', status=202, group=asker.group, user_key=asker.user_key,
-                 user_name=asker.user_name, connector=connector, delivery=job,
-                 print_stop=made[0]['id'] if made else None, repeat=not made or None)
-        return Answer(202, {'printer': self._printer_object(asker, group)})
+                 user_name=asker.user_name, connector=connector, printer=printer_id,
+                 delivery=job, print_stop=made[0]['id'] if made else None,
+                 repeat=not made or None)
+        return Answer(202, {'printer': self._printer_object(asker, group, printer_id)})
 
-    def _going_delivery(self, asker, group, job):
-        """Is `job` the asker's group's delivery job, sent under the pairing that holds now,
-        that has not ended (an end the engine holds is written first)?"""
+    def _going_delivery(self, asker, group, job, printer_id):
+        """Is `job` the printer's delivery job, sent while it is `added`, that has not ended
+        (an end the engine holds is written first)?"""
         if job is None:
             return False
-        live = self._live(asker.group)
+        live = self._live(asker.group, printer_id)
         return live is not None and live.id == job and bool(self._under_pairing(group, [live]))
 
     def _nothing_printing(self, asker, print_id, connector, watching):
@@ -3179,22 +3481,25 @@ class Relay:
             detail=f'print stop of {print_id} asked in group {asker.group}; {held}'
                    + (f' for connector {connector}' if connector else '')))
 
-    def pair(self, asker, code):
-        """Each typing is counted toward the user's wrong codes before it is looked at, and
-        given back when it was not a wrong one, so that typings in flight together cannot
-        pass the limit between its check and its count."""
+    # -- the Printers section's writes (several printers' details) -------------------------
+
+    def pair_connector(self, asker, code, name):
+        """`POST /api/printer/connectors`: pair the printer connector offering `code` with the
+        asker's group, named `name`. Each typing is counted toward the user's wrong codes
+        before it is looked at, and given back when it was not a wrong one, so that typings in
+        flight together cannot pass the limit between its check and its count; a right code
+        counts toward the user's changes a minute."""
         key = f'user:{asker.user_key}'
         held = self.limiter.hit('wrong_code', key,
                                 Limit(self.settings.wrong_codes_per_minute, 60.0))
         if held is not None:
             retry = max(1, min(60, int(-(-held // 1))))
-            return self._limited('pair', asker, retry, 'Too many wrong codes.',
+            return self._limited('pair_connector', asker, retry, 'Too many wrong codes.',
                                  f'{self.settings.wrong_codes_per_minute} wrong pairing '
                                  'codes from this user in the last minute, the limit')
-        self._counting.ended = None
         self._counting.wrong = False
         try:
-            answer = self._pair(asker, code)
+            answer = self._pair_connector(asker, code, name)
         except BaseException:
             self.limiter.give_back('wrong_code', key)
             raise
@@ -3202,20 +3507,23 @@ class Relay:
             self.limiter.give_back('wrong_code', key)
         return answer
 
-    def _pair(self, asker, code):
+    @_uncounted_on_store_failure
+    def _pair_connector(self, asker, code, name):
         normal = normalize_code(code)
         group = self._group(asker.group)
         hashed = rec.code_hash(normal) if normal else None
         with self._lock:
-            paired = copy.deepcopy(group.paired)
-        # 2: the same code typed again by this group before the connector collected its token.
-        if paired is not None and hashed is not None and paired.get('code_hash') == hashed:
-            self.log('pair', status=201, group=asker.group, user_key=asker.user_key,
-                     connector=paired['connector'], repeat=True)
-            return Answer(201, {'printer': self._printer_object(asker, group)})
-        # 1: no connector offers it now, two connectors offer it, or another group's record holds
-        # it. Of two connectors offering one code neither is chosen: whoever only saw the code
-        # on a screen could otherwise offer it too and become the group's connector.
+            repeat = next((dict(record) for record in group.connectors.values()
+                           if hashed is not None and record.get('code_hash') == hashed
+                           and record.get('state') == 'paired'), None)
+        # The same code typed again by this group before the connector collected its token.
+        if repeat is not None:
+            self.log('pair_connector', status=201, group=asker.group, user_key=asker.user_key,
+                     connector=repeat['connector'], repeat=True)
+            return Answer(201, {'connector': repeat['connector']})
+        # No connector offers it now, two connectors offer it, or a record holds it. Of two
+        # connectors offering one code neither is chosen: whoever only saw the code on a
+        # screen could otherwise offer it too and become the group's printer connector.
         now = self.clock.now()
         offering = {}
         if hashed is not None:
@@ -3230,184 +3538,1309 @@ class Relay:
             report = errors.report_for_code(
                 'delivery.pairing_code_unknown',
                 detail=f'{len(offering)} connectors offer the code typed' if offering else
-                'no connector is offering the code typed, or its hash is in a paired-printer '
-                'record')
-            return self._refused('pair', asker, 404, report)
-        (offer_connector, chosen), = offering.items()
-        # 3: the group already has a printer.
-        if paired is not None:
-            return self._already_paired(asker, paired)
-        # 4: a connector id belongs to one group at a time: the connector another group's record
-        # names leaves that group, which then has no printer paired.
-        _hashes, connectors = self._index()
-        owner = connectors.get(offer_connector)
-        if owner is not None and owner != asker.group:
-            refusal = self._end_pairing_elsewhere(asker, owner, offer_connector, chosen)
-            if refusal is not None:
-                return refusal
-        record = {
-            'format': rec.FORMAT, 'group': asker.group, 'connector': offer_connector,
-            'printer_name': chosen.printer_name, 'printer_model': chosen.printer_model,
-            'paired_by': {'user_key': asker.user_key, 'name': asker.user_name},
-            'paired_at': rec.stamp(now), 'code_hash': hashed, 'token_collected_at': None,
-            'token_key': None, 'silent_since': None,
-        }
-        name = rec.paired_name(asker.group)
-        try:
+                'no connector is offering the code typed, or its hash is in a printer '
+                'connector record')
+            return self._refused('pair_connector', asker, 404, report)
+        (connector, _offer), = offering.items()
+        # A pairing with a right code counts toward the user's changes a minute.
+        limited = self._changes_limited('pair_connector', asker)
+        if limited is not None:
+            return limited
+        refused = self._name_refused('pair_connector', asker, name)
+        if refused is not None:
+            return refused
+        name = name.strip()
+        current = self._fresh_connector(asker.group, connector)
+        if current is not None and current.get('state') == 'paired' \
+                and current.get('code_hash') == hashed:
+            # Written by another front server's relay at the same moment: a repeat.
+            self.log('pair_connector', status=201, group=asker.group, user_key=asker.user_key,
+                     connector=connector, repeat=True)
+            return Answer(201, {'connector': connector})
+        with self._lock:
+            others = [record for cid, record in group.connectors.items()
+                      if cid != connector and record.get('state') == 'paired']
+        if any(prc.name_key(record.get('name') or '') == prc.name_key(name) for record in others):
+            return self._refused('pair_connector', asker, 409, errors.report_for_code(
+                'delivery.connector_name_taken', name=name,
+                detail=f'another printer connector of Onshape group {asker.group} has that name'),
+                connector=connector)
+        if len(others) >= prc.MAX_CONNECTORS:
+            return self._refused('pair_connector', asker, 409, errors.report_for_code(
+                'delivery.too_many_connectors',
+                detail=f'Onshape group {asker.group} has {len(others)} printer connectors paired'),
+                connector=connector)
+        pairing = {'name': name, 'state': 'paired', 'paired_by': prc.user(asker),
+                   'paired_at': rec.stamp(now), 'code_hash': hashed,
+                   'token_collected_at': None, 'token_key': None, 'silent_since': None,
+                   'removed_pairing': None, 'removed_by': None, 'removed_at': None}
+        lines = [{'what': 'printer_connector', 'how': 'added', 'name': name}]
+        if current is None:
+            record = dict({'format': rec.FORMAT, 'group': asker.group, 'connector': connector,
+                           'revision': 1, 'connector_os': None, 'upgraded_printer': None,
+                           'renamed_by': None, 'renamed_at': None, 'history_due': None},
+                          **pairing)
+            prc.add_due(record, prc.user(asker), lines)
+            if not self._write_new(asker.group, 'connector', connector, record):
+                raise StoreUnavailable(f'the printer connector record of {connector} came '
+                                       'while it was written')
+        else:
+            # Pairing an id whose record is `paired` or `removed` replaces its pairing (rule 9
+            # of the details): its printers stay with it; the pairing before is kept beside
+            # it, so that a token never collected puts it back (`_undo_uncollected`).
+            def change(record):
+                before = {key: value for key, value in record.items()
+                          if key not in ('before_pairing', 'history_due', 'history_waiting')}
+                record.update(pairing)
+                record['before_pairing'] = before
+                prc.add_due(record, prc.user(asker), lines)
+                return record
+
             try:
-                marker = self.store.put(name, rec.encode(record), if_absent=True)
-            except ConditionFailed:
-                fresh, fresh_marker = self._read(name, 'paired-printer record')
-                with self._lock:
-                    group.paired, group.paired_marker = fresh, fresh_marker
-                if fresh is not None and fresh.get('code_hash') == hashed:
-                    self._counting.ended = None
-                    return Answer(201, {'printer': self._printer_object(asker, group)})
-                if fresh is not None:
-                    self._restore_ended_pairing()
-                    return self._already_paired(asker, fresh)
-                raise StoreUnavailable(f'{name} came and went while it was written') from None
-        except StoreUnavailable:
-            self._restore_ended_pairing()
-            raise
-        with self._lock:
-            group.paired, group.paired_marker = record, marker
-            if self._hashes is not None:
-                self._hashes[hashed] = (asker.group, offer_connector)
-            if self._connectors is not None:
-                self._connectors[offer_connector] = asker.group
-            ended = getattr(self._counting, 'ended', None)
-            self._counting.ended = None
-        if ended is not None:
-            self.log('pairing_ended', group=ended[0], connector=offer_connector,
-                     by_group=asker.group, user_key=asker.user_key,
-                     why='its connector was paired with another group')
-        self.log('pair', status=201, group=asker.group, user_key=asker.user_key,
-                 connector=offer_connector)
-        return Answer(201, {'printer': self._printer_object(asker, group)})
+                self._update_connector(asker.group, connector, change)
+            except _Abort:
+                raise StoreUnavailable(f'the printer connector record of {connector} went '
+                                       'while it was written') from None
+        self._write_history_due(asker.group, 'connector', connector)
+        self.log('pair_connector', status=201, group=asker.group, user_key=asker.user_key,
+                 user_name=asker.user_name, connector=connector,
+                 again=current is not None or None)
+        return Answer(201, {'connector': connector})
 
-    def _end_pairing_elsewhere(self, asker, owner, connector, offer):
-        """The connector a typed code names is the one another group's paired-printer record
-        names: that record is removed first, so that no moment has two records naming one
-        connector, and the connector's held sync for that group is answered (its next request is
-        refused unpaired). Only an offer proven against that very record (made with its
-        token, or its code) does so: any other offer on file under the connector id, such as
-        a stranger's made before the record named the connector, is refused as a wrong code
-        is, and counted. A delivery job of that group that has not ended keeps it, as an
-        unpairing would be refused: the code is then refused as a wrong one is, without
-        being counted. Returns the refusal, or None once the record is removed (kept in
-        `_counting.ended` so that a failed write of the new record puts it back)."""
-        group = self._group(owner)
-        with self._lock:
-            paired = copy.deepcopy(group.paired)
-        if paired is None or paired.get('connector') != connector:
-            with self._lock:                      # the index was behind the record
-                if self._connectors is not None and self._connectors.get(connector) == owner:
-                    del self._connectors[connector]
+    def _name_refused(self, call, asker, name, **fields):
+        """The refusal of a typed name (`delivery.name_invalid` by the rule broken), or None."""
+        why = prc.name_refusal(name)
+        if why is None:
             return None
-        if offer.proof != (owner, paired.get('paired_at')):
-            self._counting.wrong = True
-            report = errors.report_for_code(
-                'delivery.pairing_code_unknown',
-                detail='no connector is offering the code typed, or its hash is in a '
-                       'paired-printer record')
-            return self._refused('pair', asker, 404, report, connector=connector)
-        live = self._live(owner)
-        if live is not None:
-            report = errors.report_for_code(
-                'delivery.pairing_code_unknown',
-                detail=f'connector {connector} is paired with another group, whose delivery job '
-                       f'{live.id} has not ended')
-            return self._refused('pair', asker, 404, report, connector=connector)
-        self._remove_paired(owner, paired)
-        self._counting.ended = (owner, paired)
-        self._wake_holds((owner, connector))
-        return None
-
-    def _restore_ended_pairing(self):
-        """The new paired-printer record was not written: the record removed for it is put
-        back, so that the call changes nothing. One the store will not take back either is
-        a `record_write_failed` line, and that group has no printer paired."""
-        ended = getattr(self._counting, 'ended', None)
-        self._counting.ended = None
-        if ended is None:
-            return
-        owner, paired = ended
-        try:
-            marker = self.store.put(rec.paired_name(owner), rec.encode(paired), if_absent=True)
-        except (StoreUnavailable, ConditionFailed) as error:
-            self.log('record_write_failed', group=owner, connector=paired['connector'],
-                     what='paired-printer record put back', error=str(error))
-            return
-        group = self._group(owner)
-        with self._lock:
-            group.paired, group.paired_marker = paired, marker
-            if self._connectors is not None:
-                self._connectors[paired['connector']] = owner
-
-    def _already_paired(self, asker, paired):
-        report = errors.report_for_code(
-            'delivery.already_paired', name=paired['printer_name'],
-            detail=f'group {asker.group} has a paired-printer record naming connector '
-                   f'{paired["connector"]}')
-        return self._refused('pair', asker, 409, report, connector=paired['connector'])
+        return self._refused(call, asker, 422, errors.report_for_code(
+            'delivery.name_invalid', variant=why[0], detail=why[1]), **fields)
 
     @_uncounted_on_store_failure
-    def unpair(self, asker):
-        limited = self._changes_limited('unpair', asker)
+    def rename_connector(self, asker, connector, name):
+        """`PATCH /api/printer/connectors/<id>`: last write wins, `renamed_by` and
+        `renamed_at` kept, and a history entry for each rename that changed the name."""
+        limited = self._changes_limited('rename_connector', asker)
         if limited is not None:
             return limited
         group = self._group(asker.group)
+        current = self._fresh_connector(asker.group, connector) \
+            if connector_key(connector) else None
+        if current is None or current.get('state') != 'paired':
+            return self._refused('rename_connector', asker, 404, errors.report_for_code(
+                'delivery.connector_unknown',
+                detail=f'no printer connector of Onshape group {asker.group} is paired under that id'))
+        refused = self._name_refused('rename_connector', asker, name, connector=connector)
+        if refused is not None:
+            return refused
+        name = name.strip()
         with self._lock:
-            paired = copy.deepcopy(group.paired)
-        live = self._live(asker.group)
-        if live is not None:
-            report = errors.report_for_code(
-                'delivery.unpair_while_printing',
-                name=paired['printer_name'] if paired else None,
-                detail=f'delivery job {live.id} of group {asker.group} has not ended '
-                       f'(stage {self._report(live)["stage"]})')
-            return self._refused('unpair', asker, 409, report, delivery=live.id)
-        if paired is not None:
-            self._remove_paired(asker.group, paired)
-            # A held sync of the connector is answered now; its next one is refused unpaired.
-            self._wake_holds((asker.group, paired['connector']))
-            self.log('unpair', status=200, group=asker.group, user_key=asker.user_key,
-                     connector=paired['connector'])
-        else:
-            self.log('unpair', status=200, group=asker.group, user_key=asker.user_key)
-        return Answer(200, {'printer': self._printer_object(asker, group)})
+            taken = any(prc.name_key(record.get('name') or '') == prc.name_key(name)
+                        for cid, record in group.connectors.items()
+                        if cid != connector and record.get('state') == 'paired')
+        if taken:
+            return self._refused('rename_connector', asker, 409, errors.report_for_code(
+                'delivery.connector_name_taken', name=name,
+                detail=f'another printer connector of Onshape group {asker.group} has that name'),
+                connector=connector)
+        now = self.clock.now()
+
+        def change(record):
+            if record.get('state') != 'paired':
+                raise _Abort('gone')
+            if record.get('name') == name:
+                return None
+            old = record.get('name')
+            record['name'] = name
+            record['renamed_by'] = prc.user(asker)
+            record['renamed_at'] = rec.stamp(now)
+            prc.add_due(record, prc.user(asker), [{'what': 'printer_connector',
+                                                    'how': 'renamed', 'name': name,
+                                                    'old_name': old}])
+            return record
+
+        try:
+            written = self._update_connector(asker.group, connector, change)
+        except _Abort:
+            return self._refused('rename_connector', asker, 404, errors.report_for_code(
+                'delivery.connector_unknown',
+                detail=f'printer connector {connector} was removed meanwhile'))
+        self._write_history_due(asker.group, 'connector', connector)
+        self._wake_connector(asker.group, connector)        # its new name on its screen
+        self.log('rename_connector', status=200, group=asker.group, user_key=asker.user_key,
+                 connector=connector)
+        return Answer(200, {'connector': connector, 'name': written['name'],
+                            'revision': written['revision']})
 
     @_uncounted_on_store_failure
-    def send(self, asker, sliced_file, print_from: Optional[dict] = None):
-        """`POST /api/printer/send`. `print_from`: the filament source's place, as the page
-        sent it; None is the external spool."""
+    def remove_connector(self, asker, connector, pairing):
+        """`DELETE /api/printer/connectors/<id>?pairing=<paired.at>` (rule 9): one write, the
+        connector record `removed`, then everything else completed from that record by
+        whichever relay next reads it. Never refused for what its printers are doing."""
+        limited = self._changes_limited('remove_connector', asker)
+        if limited is not None:
+            return limited
+        self._group(asker.group)
+        current = self._fresh_connector(asker.group, connector) \
+            if connector_key(connector) else None
+        if (current is None or current.get('state') != 'paired'
+                or current.get('paired_at') != pairing):
+            if current is not None:
+                self._complete_connector(asker.group, connector)
+            self.log('remove_connector', status=200, group=asker.group,
+                     user_key=asker.user_key, connector=connector_key(connector),
+                     removed=False)
+            return Answer(200, {'removed': False})
+        now = self.clock.now()
+
+        def change(record):
+            if record.get('state') != 'paired' or record.get('paired_at') != pairing:
+                raise _Abort('changed')
+            with self._lock:
+                group = self._groups.get(asker.group)
+                printers = [dict(p) for p in group.printers.values()
+                            if p.get('connector') == connector
+                            and p.get('state') in ('adding', 'added')]
+            lines = [{'what': 'printer_connector', 'how': 'removed',
+                      'name': record.get('name')}]
+            lines += [{'what': 'printer', 'how': 'removed', 'name': p.get('name'),
+                       'connector_name': record.get('name')}
+                      for p in sorted(printers, key=lambda p: p['printer'])]
+            record.update({'state': 'removed', 'removed_pairing': record.get('paired_at'),
+                           'removed_by': prc.user(asker), 'removed_at': rec.stamp(now),
+                           'code_hash': None, 'token_collected_at': None, 'token_key': None,
+                           'before_pairing': None})
+            prc.add_due(record, prc.user(asker), lines)
+            return record
+
+        try:
+            self._update_connector(asker.group, connector, change)
+        except _Abort:
+            self._complete_connector(asker.group, connector)
+            return Answer(200, {'removed': False})
+        self._complete_connector(asker.group, connector)
+        self._wake_connector(asker.group, connector)
+        self.log('remove_connector', status=200, group=asker.group, user_key=asker.user_key,
+                 user_name=asker.user_name, connector=connector, removed=True)
+        return Answer(200, {'removed': True})
+
+    def _complete_connector(self, group_id, connector):
+        """What a printer connector record `removed` leaves due, each step safe to repeat:
+        each printer record naming it and not `ended` written `ended` (no history entry: the
+        connector's names them), each live delivery job on those printers ended, and the
+        history entry written. A store that fails is a line; the next tick goes on."""
+        record = self._connector_record(group_id, connector)
+        if record is None or record.get('state') != 'removed':
+            return
+        remover = record.get('removed_by') or {}
+        for printer_id in self._printers_of(group_id, connector,
+                                            ('adding', 'added', 'removing')):
+            def change(printer, at=record.get('removed_at')):
+                if printer.get('state') == 'ended':
+                    return None
+                if printer.get('state') == 'adding':
+                    printer['result'] = 'removed'
+                    printer['result_at'] = at
+                printer.update({'removed_by': dict(remover), 'removed_at': at,
+                                'why': 'connector_removed'})
+                return prc.ended(printer)
+
+            try:
+                self._update_printer(group_id, printer_id, change)
+            except _Abort:
+                continue
+            except StoreUnavailable as error:
+                self.log('record_write_failed', group=group_id, connector=connector,
+                         printer=printer_id, what='ended with its connector', error=str(error))
+                continue
+            with self._lock:
+                self._additions.pop((group_id, printer_id), None)
+            self._end_removed_jobs(group_id, printer_id, remover,
+                                   f'the printer connector {record.get("name")}')
+        self._write_history_due(group_id, 'connector', connector)
+
+    @_uncounted_on_store_failure
+    def add_printer(self, asker, connector, name, values, addition):
+        """`POST /api/printer/printers` (rule 1): the printer record `adding`, named by the
+        addition's id, written before its values are held; a repeat of one addition answered
+        from the record alone. The typed values are in hand (`values_in_hand`) while the call
+        passes, and held in memory only until the connector collects them."""
+        token = self.hold_values(values.values() if isinstance(values, dict) else ())
+        try:
+            return self._add_printer(asker, connector, name, values, addition)
+        finally:
+            self.release_values(token)
+
+    def _addition_answer(self, asker, record):
+        """The answer to an addition whose record exists, from the record alone."""
+        body = {'addition': record.get('addition'), 'printer': record['printer']}
+        state = record.get('state')
+        if state in ('removing', 'ended') and record.get('why') == 'removed':
+            return self._was_removed('add_printer', asker, record, 'list')
+        if state == 'added':
+            body['result'] = 'applied'
+        elif record.get('result') is not None:
+            body['result'] = record['result']
+        self.log('add_printer', status=202, group=asker.group, user_key=asker.user_key,
+                 connector=record.get('connector'), printer=record['printer'], repeat=True,
+                 result=body.get('result'))
+        return Answer(202, body)
+
+    def _was_removed(self, call, asker, record, variant):
+        """`404 delivery.printer_was_removed`, naming who removed it, carrying its id."""
+        remover = (record.get('removed_by') or {}).get('name')
+        report = errors.report_for_code(
+            'delivery.printer_was_removed', variant=variant, remover=remover,
+            name=record.get('name') if remover else None,
+            detail=f'printer {record["printer"]} of Onshape group {asker.group} is '
+                   f'{record.get("state")} since {record.get("removed_at")}')
+        report['where'] = {'printer': record['printer']}
+        return self._refused(call, asker, 404, report, printer=record['printer'])
+
+    def _add_printer(self, asker, connector, name, values, addition):
+        limited = self._changes_limited('add_printer', asker)
+        if limited is not None:
+            return limited
+        if not (isinstance(addition, str) and prc.ADDITION_ID_RE.fullmatch(addition)):
+            raise ValueError('an addition is named by `c` and sixteen hexadecimal digits')
         group = self._group(asker.group)
-        live = self._live(asker.group)
+        printer_id = prc.printer_id_for(asker.group, addition)
+        existing = self._fresh_printer(asker.group, printer_id)
+        values = values if isinstance(values, dict) else {}
+        if existing is not None:
+            if existing.get('state') == 'adding':
+                with self._lock:
+                    if (asker.group, printer_id) not in self._additions and \
+                            self._values_refusal(values) is None:
+                        self._additions[(asker.group, printer_id)] = _Addition(
+                            addition, existing['connector'],
+                            {key: values[key] for key in ('serial', 'address', 'access_code')},
+                            self.clock.now())
+                self._wake_connector(asker.group, existing['connector'])
+            return self._addition_answer(asker, existing)
+        current = self._fresh_connector(asker.group, connector) \
+            if connector_key(connector) else None
+        if current is None or current.get('state') != 'paired':
+            return self._refused('add_printer', asker, 404, errors.report_for_code(
+                'delivery.connector_unknown',
+                detail=f'no printer connector of Onshape group {asker.group} is paired under that id'))
+        with self._lock:
+            heard = self._heard.get((asker.group, connector))
+            last_sync = heard.last_sync if heard is not None else None
+        if last_sync is None or self.clock.now() - last_sync > self.settings.online_s:
+            return self._refused('add_printer', asker, 409, errors.report_for_code(
+                'delivery.connector_offline', name=current.get('name'),
+                detail=f'printer connector {connector} has not synced within '
+                       f'{int(self.settings.online_s)} s'), connector=connector)
+        refused = self._name_refused('add_printer', asker, name, connector=connector)
+        if refused is not None:
+            return refused
+        name = name.strip()
+        why = self._values_refusal(values)
+        if why is not None:
+            code, detail = why
+            return self._refused('add_printer', asker, 422,
+                                 errors.report_for_code(code, detail=detail),
+                                 connector=connector)
+        with self._lock:
+            records = list(group.printers.values())
+        live = [r for r in records if r.get('state') in ('adding', 'added')]
+        if any(prc.name_key(r.get('name') or '') == prc.name_key(name) for r in live):
+            return self._refused('add_printer', asker, 409, errors.report_for_code(
+                'delivery.printer_name_taken', name=name,
+                detail=f'another printer of Onshape group {asker.group} has that name'),
+                connector=connector)
+        if sum(1 for r in live if r.get('connector') == connector) >= prc.MAX_PRINTERS:
+            return self._refused('add_printer', asker, 409, errors.report_for_code(
+                'delivery.too_many_printers', name=current.get('name'),
+                detail=f'printer connector {connector} serves {prc.MAX_PRINTERS} printers'),
+                connector=connector)
+        if sum(1 for r in live if r.get('connector') == connector
+               and r.get('state') == 'adding') >= prc.MAX_ADDITIONS:
+            return self._limited('add_printer', asker, 60,
+                                 'This printer connector is already adding '
+                                 f'{prc.MAX_ADDITIONS} printers.',
+                                 f'{prc.MAX_ADDITIONS} additions held for printer connector '
+                                 f'{connector}, the limit')
+        now = self.clock.now()
+        record = {
+            'format': rec.FORMAT, 'group': asker.group, 'printer': printer_id,
+            'addition': addition, 'connector': connector, 'name': name, 'state': 'adding',
+            'why': None, 'result': None, 'result_at': None, 'asked_at': rec.stamp(now),
+            'revision': 1, 'added_by': prc.user(asker), 'added_at': None,
+            'renamed_by': None, 'renamed_at': None, 'removed_by': None, 'removed_at': None,
+            'history_due': None, 'serial_end': prc.serial_end(values['serial']),
+            'model': None, 'nozzle': None, 'nozzles': [], 'changed_by': None,
+            'changed_at': None, 'last_ending': None, 'print_stop': None,
+            'printer_lost_at': None, 'printer_lost_at_least': None, 'address_entered': None,
+        }
+        if not self._write_new(asker.group, 'printer', printer_id, record):
+            existing = self._printer_record(asker.group, printer_id)
+            if existing is None:
+                raise StoreUnavailable(f'the printer record {printer_id} came and went')
+            return self._addition_answer(asker, existing)
+        with self._lock:
+            self._additions[(asker.group, printer_id)] = _Addition(
+                addition, connector,
+                {key: values[key] for key in ('serial', 'address', 'access_code')}, now)
+        self._wake_connector(asker.group, connector)
+        self.log('add_printer', status=202, group=asker.group, user_key=asker.user_key,
+                 user_name=asker.user_name, connector=connector, printer=printer_id)
+        return Answer(202, {'addition': addition, 'printer': printer_id})
+
+    @staticmethod
+    def _values_refusal(values):
+        """(code, detail) refusing an addition's typed values, or None. No refusal names any
+        part of a value, its length or its characters."""
+        if set(values) != {'serial', 'address', 'access_code'}:
+            return 'delivery.serial_invalid', 'the addition does not hold its three values'
+        why = prc.serial_refusal(values['serial'])
+        if why is not None:
+            return 'delivery.serial_invalid', why
+        if cc.access_code_refusal(values['access_code']) is not None:
+            return ('delivery.access_code_invalid',
+                    'the access code typed is not of the printer\'s form')
+        if cc.address_refusal(values['address']) is not None:
+            return 'delivery.address_invalid', 'the IP address typed is not one'
+        return None
+
+    @_uncounted_on_store_failure
+    def update_printer(self, asker, printer, save, name=None, nozzles_added=None,
+                       nozzles_removed=None):
+        """`PATCH /api/printer/printers/<id>`: a printer's form. Its removals then its additions
+        applied to the list of nozzles as the record holds it at the write; a nozzle added that
+        the list holds, or removed that it does not, changes nothing; a rename last write wins.
+        A repeated `save` answers as the first and writes nothing. One history entry, a line
+        for each change the write made."""
+        limited = self._changes_limited('update_printer', asker)
+        if limited is not None:
+            return limited
+        self._group(asker.group)
+        if not (isinstance(save, str) and prc.SAVE_ID_RE.fullmatch(save)):
+            raise ValueError('a save is named by 20 characters of [a-z0-9]')
+        current = self._fresh_printer(asker.group, printer)
+        if current is None or current.get('state') == 'adding':
+            return self._refused('update_printer', asker, 404, errors.report_for_code(
+                'delivery.printer_unknown',
+                detail=f'no printer of Onshape group {asker.group} is added under that id'))
+        if current.get('state') in ('removing', 'ended'):
+            return self._was_removed('update_printer', asker, current, 'list')
+        if current.get('saved') == save:
+            return Answer(200, self._form_answer(current))
+        if name is not None:
+            refused = self._name_refused('update_printer', asker, name, printer=printer)
+            if refused is not None:
+                return refused
+            name = name.strip()
+            with self._lock:
+                group = self._groups.get(asker.group)
+                taken = any(prc.name_key(r.get('name') or '') == prc.name_key(name)
+                            for pid, r in group.printers.items()
+                            if pid != printer and r.get('state') in ('adding', 'added'))
+            if taken:
+                return self._refused('update_printer', asker, 409, errors.report_for_code(
+                    'delivery.printer_name_taken', name=name,
+                    detail=f'another printer of Onshape group {asker.group} has that name'),
+                    printer=printer)
+        added = self._nozzles_read(nozzles_added)
+        removed = self._nozzles_read(nozzles_removed)
+        if added is None or removed is None:
+            return self._refused('update_printer', asker, 422, errors.report_for_code(
+                'delivery.nozzles_invalid', detail='a nozzle sent is not of the form'),
+                printer=printer)
+        now = self.clock.now()
+        refusal = []
+
+        def change(record):
+            refusal.clear()
+            if record.get('state') != 'added':
+                raise _Abort('removed')
+            if record.get('saved') == save:
+                return None
+            lines = []
+            if name is not None and record.get('name') != name:
+                lines.append({'what': 'printer', 'how': 'renamed', 'name': name,
+                              'old_name': record.get('name')})
+                record['name'] = name
+                record['renamed_by'] = prc.user(asker)
+                record['renamed_at'] = rec.stamp(now)
+            nozzles = [dict(n) for n in record.get('nozzles') or []]
+            shown_name = record.get('name')
+            for nozzle in removed:
+                if any(prc.nozzle_key(n) == prc.nozzle_key(nozzle) for n in nozzles):
+                    nozzles = [n for n in nozzles if prc.nozzle_key(n) != prc.nozzle_key(nozzle)]
+                    lines.append({'what': 'nozzle', 'how': 'removed', 'name': shown_name,
+                                  'nozzle': dict(nozzle)})
+            for nozzle in added:
+                if not any(prc.nozzle_key(n) == prc.nozzle_key(nozzle) for n in nozzles):
+                    nozzles.append(dict(nozzle))
+                    lines.append({'what': 'nozzle', 'how': 'added', 'name': shown_name,
+                                  'nozzle': dict(nozzle)})
+            if added or removed:
+                why = prc.nozzles_refusal(nozzles)
+                if why is not None:
+                    refusal.append(why)
+                    return None
+            record['nozzles'] = nozzles
+            record['saved'] = save
+            if lines:
+                record['changed_by'] = prc.user(asker)
+                record['changed_at'] = rec.stamp(now)
+                prc.add_due(record, prc.user(asker), lines)
+            return record
+
+        try:
+            written = self._update_printer(asker.group, printer, change)
+        except _Abort:
+            return self._was_removed('update_printer', asker,
+                                     self._printer_record(asker.group, printer) or current,
+                                     'list')
+        if refusal:
+            return self._refused('update_printer', asker, 422, errors.report_for_code(
+                'delivery.nozzles_invalid', detail=refusal[0]), printer=printer)
+        self._write_history_due(asker.group, 'printer', printer)
+        self._wake_connector(asker.group, written.get('connector'))     # its name
+        self.log('update_printer', status=200, group=asker.group, user_key=asker.user_key,
+                 printer=printer, connector=written.get('connector'))
+        return Answer(200, self._form_answer(self._printer_record(asker.group, printer)
+                                             or written))
+
+    @staticmethod
+    def _form_answer(record):
+        return {'printer': record['printer'], 'name': record.get('name'),
+                'revision': record.get('revision'),
+                'nozzles': copy.deepcopy(record.get('nozzles') or [])}
+
+    @staticmethod
+    def _nozzles_read(value):
+        """A list of nozzles a page sent (at most 8), or None when it is not one."""
+        if value is None:
+            return []
+        if not isinstance(value, list) or len(value) > prc.MAX_NOZZLES:
+            return None
+        read = [prc.read_nozzle(item) for item in value]
+        return None if any(item is None for item in read) else read
+
+    @_uncounted_on_store_failure
+    def remove_printer(self, asker, printer):
+        """`DELETE /api/printer/printers/<id>` (rule 6): one decision written once, the record
+        `removing`, then everything else completed from the record by whichever relay next
+        reads it. Never refused for what the printer is doing."""
+        limited = self._changes_limited('remove_printer', asker)
+        if limited is not None:
+            return limited
+        self._group(asker.group)
+        current = self._fresh_printer(asker.group, printer) if isinstance(printer, str) else None
+        if current is None or current.get('state') not in ('adding', 'added'):
+            if current is not None:
+                self._complete_printer(asker.group, printer)
+            self.log('remove_printer', status=200, group=asker.group, user_key=asker.user_key,
+                     printer=printer if current is not None else None, removed=False)
+            return Answer(200, {'removed': False})
+        now = self.clock.now()
+        connector_name = (self._connector_record(asker.group, current['connector'])
+                          or {}).get('name')
+
+        def change(record):
+            if record.get('state') not in ('adding', 'added'):
+                raise _Abort('removed')
+            if record['state'] == 'adding':
+                record['result'] = 'removed'
+                record['result_at'] = rec.stamp(now)
+            record.update({'state': 'removing', 'why': 'removed',
+                           'removed_by': prc.user(asker), 'removed_at': rec.stamp(now)})
+            line = {'what': 'printer', 'how': 'removed', 'name': record.get('name')}
+            if connector_name:
+                line['connector_name'] = connector_name
+            prc.add_due(record, prc.user(asker), [line])
+            return record
+
+        try:
+            self._update_printer(asker.group, printer, change)
+        except _Abort:
+            self._complete_printer(asker.group, printer)
+            return Answer(200, {'removed': False})
+        self._complete_printer(asker.group, printer)
+        self._wake_connector(asker.group, current['connector'])     # `forget` at once
+        self.log('remove_printer', status=200, group=asker.group, user_key=asker.user_key,
+                 user_name=asker.user_name, connector=current['connector'], printer=printer,
+                 removed=True)
+        return Answer(200, {'removed': True})
+
+    def _complete_printer(self, group_id, printer_id):
+        """What a printer record `removing` leaves due, each step safe to repeat: the
+        addition's values dropped, each live delivery job ended with
+        `delivery.printer_removed`, a print stop not yet taken ended, and the history entry
+        written."""
+        record = self._printer_record(group_id, printer_id)
+        if record is None or record.get('state') not in ('removing', 'ended'):
+            return
+        with self._lock:
+            self._additions.pop((group_id, printer_id), None)
+            # Its connection change goes with it, in any state.
+            self._changes.pop((group_id, printer_id), None)
+        if record.get('state') == 'removing' and record.get('why') == 'removed':
+            remover = record.get('removed_by') or {}
+            self._end_removed_jobs(group_id, printer_id, remover, record.get('name'))
+            self._stop_after_removal(group_id, printer_id)
+        self._write_history_due(group_id, 'printer', printer_id)
+
+    def _stop_after_removal(self, group_id, printer_id):
+        """A print stop not yet taken by the connector when its printer was removed ends
+        `lapsed` with `delivery.stop_after_removal`."""
+        record = self._printer_record(group_id, printer_id) or {}
+        stop = record.get('print_stop')
+        if not isinstance(stop, dict) or stop.get('state') not in ('asked', 'given'):
+            return
+
+        def change(record):
+            current = record.get('print_stop')
+            if not isinstance(current, dict) or current.get('state') not in ('asked', 'given'):
+                return None
+            current['state'] = 'lapsed'
+            current['after_removal'] = True
+            return record
+
+        try:
+            self._update_printer(group_id, printer_id, change)
+        except (_Abort, StoreUnavailable):
+            return
+        if stop.get('job'):
+            self.engine.print_stop_withdrawn(stop['job'])
+        self._stop_line('print_stop_lapsed', group_id, record.get('connector'), stop,
+                        printer=printer_id, why='its printer was removed')
+
+    def _end_removed_jobs(self, group_id, printer_id, remover, name):
+        """End each live delivery job on a printer no longer `added` with
+        `delivery.printer_removed`, its `detail` read from the job's record at the ending's
+        own conditional write (`not_started`, `starting`, `printing`), so that of a start
+        granted at the gate and this ending decided at once, exactly one wins."""
+        with self._lock:
+            live = [d for d in self._deliveries.values()
+                    if d.group == group_id and d.printer_id == printer_id and d.ended is None]
+        printer = self._printer_record(group_id, printer_id) or {}
+        stop = printer.get('print_stop')
+        for delivery in live:
+            facts = self.engine.facts(delivery.id) or {}
+            how = []
+            # A print stop of this job not yet taken by the connector: shown on the job's
+            # final report as `lapsed` with `delivery.stop_after_removal`.
+            untaken = (copy.deepcopy(stop) if isinstance(stop, dict)
+                       and stop.get('state') in ('asked', 'given')
+                       and self._names(stop, delivery.id) else None)
+
+            def change(record, facts=facts, how=how, untaken=untaken):
+                how.clear()
+                if record.get('ended') is not None or record.get('printer_removed'):
+                    how.append(record.get('printer_removed'))
+                    return None
+                seen = pr.Seen.from_record(record)
+                if record.get('start_allowed_at') is None and not facts.get('gate_passed'):
+                    detail = 'not_started'
+                elif (seen.stages or record.get('figures_first') is not None
+                      or facts.get('stage') in dl.FOLLOWING):
+                    detail = 'printing'
+                else:
+                    detail = 'starting'
+                record['printer_removed'] = detail
+                if untaken is not None:
+                    record['print_stop_after_removal'] = {
+                        'stop': dict(untaken, state='lapsed', after_removal=True),
+                        'remover': remover.get('name'), 'name': name,
+                        'connector': printer.get('connector'), 'printer': printer_id,
+                        'removed_at': printer.get('removed_at')}
+                how.append(detail)
+                return record
+
+            try:
+                self._update(delivery, change)
+            except RecordGone:
+                continue
+            except StoreUnavailable as error:
+                self.log('record_write_failed', group=group_id, delivery=delivery.id,
+                         printer=printer_id, what='printer removed', error=str(error))
+                continue
+            detail = how[0] if how else 'not_started'
+            if detail is None:
+                continue
+            report = errors.report_for_code(
+                'delivery.printer_removed', variant=detail, remover=remover.get('name'),
+                name=name if remover.get('name') else None,
+                detail=f'{detail}: printer {printer_id} of delivery job {delivery.id} was '
+                       'removed')
+            self.engine.end_job(delivery.printer, delivery.id, report)
+            self._settle([delivery.id])
+
+    def _write_history_due(self, group_id, kind, key):
+        """Hand each history entry a record holds due to the caller's writer, and clear it
+        from the record once the writer answered that it is written. A writer that fails, or
+        answers no, leaves it for the next repeat or tick (`configuration_history_failed`)."""
+        if self.history is None:
+            return
+        record = self._connector_record(group_id, key) if kind == 'connector' \
+            else self._printer_record(group_id, key)
+        if record is None:
+            return
+        entries = [entry for entry in [record.get('history_due')] +
+                   list(record.get('history_waiting') or []) if isinstance(entry, dict)]
+        written = []
+        for entry in entries:
+            try:
+                done = bool(self.history(group_id, entry.get('user'), entry.get('entry'),
+                                         entry.get('lines')))
+            except Exception as error:      # the writer's fault fails nothing
+                done = False
+                self.log('configuration_history_failed', group=group_id, entry=entry.get('entry'),
+                         error=errors.exception_text(error))
+            if done:
+                written.append(entry.get('entry'))
+            else:
+                break
+        if not written:
+            return
+
+        def change(record):
+            due = record.get('history_due')
+            waiting = list(record.get('history_waiting') or [])
+            kept = [e for e in [due] + waiting if isinstance(e, dict)
+                    and e.get('entry') not in written]
+            if len(kept) == len([e for e in [due] + waiting if isinstance(e, dict)]):
+                return None
+            record['history_due'] = kept[0] if kept else None
+            if kept[1:]:
+                record['history_waiting'] = kept[1:]
+            else:
+                record.pop('history_waiting', None)
+            return record
+
+        try:
+            self._update_record(group_id, kind, key, change)
+        except (_Abort, StoreUnavailable):
+            pass        # written again at the next tick: the writer recognises the entry
+
+    # -- `GET /api/printers` -----------------------------------------------------------------
+
+    @_uncounted_on_store_failure
+    def printers(self, asker, plate: Optional[PlateNeeds] = None):
+        """`GET /api/printers` (contracts/wizard-front-server.md, To be built): the group's
+        printers `added` by name, its printer connectors paired, its additions (each record
+        `adding`, and each whose result was written within the last 10 minutes) and its
+        removals; with `plate`, each printer's `for_plate`. Never a typed value."""
+        limited = self._status_limited('printers', asker)
+        if limited is not None:
+            return limited
+        group = self._group(asker.group)
+        now = self.clock.now()
+        printers = [self._shown_printer(asker, group, printer_id, plate, listed=True)
+                    for printer_id in self._added_printers(asker.group)]
+        with self._lock:
+            connectors = [copy.deepcopy(r) for r in group.connectors.values()
+                          if r.get('state') == 'paired']
+            records = [copy.deepcopy(r) for r in group.printers.values()]
+        body = {
+            'printers': printers,
+            'connectors': [self._connector_object(asker, record, now) for record in sorted(
+                connectors, key=lambda r: (prc.name_key(r.get('name') or ''), r['connector']))],
+            'additions': [self._addition_object(asker, record) for record in sorted(
+                records, key=lambda r: (r.get('asked_at') or '', r['printer']))
+                if self._addition_listed(record, now)],
+            'removed': [{'printer': record['printer'], 'name': record.get('name'),
+                         'by': self._by(asker, record.get('removed_by'))}
+                        for record in sorted(records, key=lambda r: r['printer'])
+                        if record.get('state') in ('removing', 'ended')
+                        and record.get('why') in ('removed', 'connector_removed',
+                                                  'not_on_connector')],
+        }
+        self.log('printers', status=200, group=asker.group, user_key=asker.user_key,
+                 printers=len(body['printers']), connectors=len(body['connectors']))
+        return Answer(200, body)
+
+    @staticmethod
+    def _by(asker, who):
+        if not isinstance(who, dict):
+            return None
+        return {'name': who.get('name'), 'you': who.get('user_key') == asker.user_key}
+
+    @staticmethod
+    def _addition_listed(record, now):
+        if record.get('addition') is None:
+            return False             # a printer of the upgrade was never an addition
+        if record.get('state') == 'adding':
+            return True
+        at = rec.seconds_of(record.get('result_at'))
+        return at is not None and now - at <= prc.RESULT_LISTED_S
+
+    def _addition_object(self, asker, record):
+        return {'id': record.get('addition'), 'printer': record['printer'],
+                'connector': record.get('connector'), 'name': record.get('name'),
+                'state': record.get('state'), 'result': record.get('result'),
+                'existing': record.get('existing'), 'by': self._by(asker, record.get('added_by')),
+                'asked_at': record.get('asked_at')}
+
+    def _connector_object(self, asker, record, now):
+        connector = record['connector']
+        with self._lock:
+            heard = copy.copy(self._heard.get((asker.group, connector)))
+        shown = {'id': connector, 'name': record.get('name'), 'revision': record.get('revision'),
+                 'state': 'offline', 'silent_for_s': None, 'silent_at_least': None,
+                 'connector_os': record.get('connector_os'),
+                 'paired': {'by': self._by(asker, record.get('paired_by')),
+                            'at': record.get('paired_at')},
+                 'connector': None}
+        if heard is not None and heard.any_at is not None:
+            shown['connector'] = {'code_of': heard.code_of, 'build_time': heard.build_time,
+                                  'outdated': self._outdated(heard.abilities)}
+        if record.get('token_collected_at') is None:
+            shown['state'] = 'pairing'
+            return shown
+        last_sync = heard.last_sync if heard is not None else None
+        collected = rec.seconds_of(record['token_collected_at'])
+        if last_sync is not None and now - last_sync <= self.settings.online_s:
+            shown['state'] = 'online'
+        elif last_sync is not None:
+            shown['silent_for_s'], shown['silent_at_least'] = int(now - last_sync), False
+        else:
+            since = max(collected, self._started_at if self._started_at is not None
+                        else collected)
+            silent_since = rec.seconds_of(record.get('silent_since'))
+            if now - since <= self.settings.online_s:
+                shown['state'] = 'not_heard_from'
+            elif silent_since is not None:
+                shown['silent_for_s'], shown['silent_at_least'] = int(now - silent_since), False
+            else:
+                shown['silent_for_s'] = int(now - since)
+                shown['silent_at_least'] = since != collected
+        return shown
+
+    # -- the connector's sync, by printer (connector_app.py) -----------------------------------
+
+    def connector_synced(self, connector, listed):
+        """A sync of this connector (`(group, connector id)`) passed the gate: whether it lists
+        `several_printers`. One without it gets the case `connector_needs_restart` for its
+        printers, keeps nothing of its snapshot, and each live delivery job of its printers
+        not yet started ends with `delivery.connector_needs_restart`."""
+        group_id, connector_id = connector
+        if SEVERAL_PRINTERS in listed:
+            with self._lock:
+                self._needs_restart.discard(connector)
+            return True
+        with self._lock:
+            first = connector not in self._needs_restart
+            self._needs_restart.add(connector)
+        for printer_id in self._printers_of(group_id, connector_id):
+            with self._lock:
+                live = [d for d in self._deliveries.values()
+                        if d.group == group_id and d.printer_id == printer_id
+                        and d.ended is None]
+            for delivery in live:
+                facts = self.engine.facts(delivery.id) or {}
+                if delivery.record.get('start_allowed_at') is not None \
+                        or facts.get('gate_passed'):
+                    continue              # its print may be going: it stays live
+                self.engine.end_job(delivery.printer, delivery.id, errors.report_for_code(
+                    'delivery.connector_needs_restart',
+                    detail=f'connector {connector_id} synced without several_printers'))
+                self._settle([delivery.id])
+            if first:
+                with self._lock:
+                    previous = self._cases.get((group_id, printer_id))
+                self._case_line(group_id, connector_id, og.CONNECTOR_NEEDS_RESTART, previous,
+                                printer_id=printer_id)
+        return False
+
+    def sync_records(self, connector, entries, reports, checking):
+        """What a sync of `several_printers` says of the printer records (rules 2 to 6, 9
+        and 11 of several printers' details), before its printers' snapshots are read:
+        `entries` its `printers` (each with its id, or null for a legacy printer), `reports`
+        its `connection_changes`, `checking` its additions collected. Returns
+        `(snapshots, assign)`: `[(printer id, entry)]` of the entries of printers `added` on
+        this connector, and the printer id a legacy printer is given (`assign`), or None."""
+        group_id, connector_id = connector
+        self._group(group_id)
+        checking = {p for p in checking if isinstance(p, str)} if isinstance(checking, list) \
+            else set()
+        listed, assign, snapshots = set(), None, []
+        for entry in entries:
+            printer_id = entry.get('printer')
+            if printer_id is None:
+                upgraded = (self._connector_record(group_id, connector_id)
+                            or {}).get('upgraded_printer')
+                if upgraded is None:
+                    continue
+                printer_id = assign = upgraded
+            if not (isinstance(printer_id, str) and prc.PRINTER_ID_RE.fullmatch(printer_id)):
+                continue
+            listed.add(printer_id)
+            snapshots.append((printer_id, entry))
+        with self._lock:
+            for printer_id in checking | listed:
+                held = self._additions.get((group_id, printer_id))
+                if held is not None and printer_id in checking \
+                        and held.connector == connector_id:
+                    del self._additions[(group_id, printer_id)]      # collected
+        for report in reports:
+            results = report.get('results') if isinstance(report, dict) else None
+            if isinstance(results, dict) and 'add' in results \
+                    and isinstance(report.get('printer'), str):
+                if results.get('add') == 'applied':
+                    # The connector holds it: never settled by this sync, so that a record
+                    # expired meanwhile is forgotten by the connector (rule 5).
+                    listed.add(report['printer'])
+                with self._lock:
+                    self._additions.pop((group_id, report['printer']), None)
+                self._addition_result(group_id, connector_id, report['printer'],
+                                      results.get('add'), report.get('existing'))
+        for printer_id in sorted(listed):
+            record = self._printer_record(group_id, printer_id)
+            if record is None:
+                record = self._fresh_printer(group_id, printer_id)
+            if record is None:
+                self._unknown_printer(group_id, connector_id, printer_id)
+            elif record.get('connector') != connector_id \
+                    and record.get('state') in ('adding', 'added'):
+                self.log('printer_listed_by_other_connector', group=group_id,
+                         connector=connector_id, printer=printer_id)
+            elif record.get('state') == 'adding':
+                self._addition_result(group_id, connector_id, printer_id, 'applied', None)
+        self._settle_removals(group_id, connector_id, listed, checking)
+        self._kept_check(group_id, connector_id, listed, checking)
+        kept = [(printer_id, entry) for printer_id, entry in snapshots
+                if (self._printer_record(group_id, printer_id) or {}).get('state') == 'added'
+                and (self._printer_record(group_id, printer_id) or {}).get('connector')
+                == connector_id]
+        return kept, assign
+
+    def _unknown_printer(self, group_id, connector_id, printer_id):
+        """Rule 11: a printer the connector lists that the relay has no record of. Its
+        snapshot is kept nowhere; one line a process."""
+        with self._lock:
+            if (group_id, printer_id) in self._unknown_logged:
+                return
+            self._unknown_logged.add((group_id, printer_id))
+        self.log('printer_unknown_to_relay', group=group_id, connector=connector_id,
+                 printer=printer_id)
+
+    def _addition_result(self, group_id, connector_id, printer_id, result, existing):
+        """An addition's result heard (rule 4), by whichever relay hears it: `applied`
+        writes the record `adding` to `added`; any other writes the result and the record to
+        `removing`, so that the connector is told to forget anything under that id."""
+        if result not in prc.ADDITION_RESULTS or result in ('not_added', 'removed'):
+            return
+        record = self._fresh_printer(group_id, printer_id)
+        if record is None or record.get('connector') != connector_id \
+                or record.get('state') != 'adding':
+            return
+        now = self.clock.now()
+        connector_name = (self._connector_record(group_id, connector_id) or {}).get('name')
+
+        def change(record):
+            if record.get('state') != 'adding':
+                return None
+            record['result'] = result
+            record['result_at'] = rec.stamp(now)
+            if result == 'applied':
+                record['state'] = 'added'
+                record['added_at'] = rec.stamp(now)
+                line = {'what': 'printer', 'how': 'added', 'name': record.get('name')}
+                if connector_name:
+                    line['connector_name'] = connector_name
+                prc.add_due(record, record.get('added_by') or {}, [line])
+            else:
+                record['state'] = 'removing'
+                record['why'] = result
+                if result == 'already_added' and isinstance(existing, str) \
+                        and prc.PRINTER_ID_RE.fullmatch(existing):
+                    record['existing'] = existing
+            return record
+
+        try:
+            self._update_printer(group_id, printer_id, change)
+        except (_Abort, StoreUnavailable) as error:
+            self.log('record_write_failed', group=group_id, connector=connector_id,
+                     printer=printer_id, what=f'addition {result}', error=str(error))
+            return
+        self.log('printer_addition', group=group_id, connector=connector_id,
+                 printer=printer_id, result=result)
+        self._write_history_due(group_id, 'printer', printer_id)
+
+    def _settle_removals(self, group_id, connector_id, listed, checking):
+        """Rule 6's settling: the first sync of a record's connector that neither lists the
+        printer nor names it in `checking` writes the record `removing` to `ended`."""
+        for printer_id in self._printers_of(group_id, connector_id, ('removing',)):
+            if printer_id in listed or printer_id in checking:
+                continue
+            self._write_history_due(group_id, 'printer', printer_id)
+
+            def change(record):
+                if record.get('state') != 'removing':
+                    return None
+                return prc.ended(record)
+
+            try:
+                self._update_printer(group_id, printer_id, change)
+            except (_Abort, StoreUnavailable) as error:
+                self.log('record_write_failed', group=group_id, connector=connector_id,
+                         printer=printer_id, what='settled', error=str(error))
+                continue
+            self.log('printer_settled', group=group_id, connector=connector_id,
+                     printer=printer_id)
+
+    def _kept_check(self, group_id, connector_id, listed, checking):
+        """At the first sync of a new pairing (rule 9), each printer `added` it kept that the
+        sync does not list ends `not_on_connector`, so that no printer stays on the page that
+        is in no settings file."""
+        record = self._connector_record(group_id, connector_id) or {}
+        kept = record.get('kept_check')
+        if not kept:
+            return
+        for printer_id in kept:
+            if printer_id in listed or printer_id in checking:
+                continue
+
+            def change(printer):
+                if printer.get('state') != 'added' or printer.get('connector') != connector_id:
+                    return None
+                printer['why'] = 'not_on_connector'
+                printer['removed_at'] = rec.stamp(self.clock.now())
+                return prc.ended(printer)
+
+            try:
+                self._update_printer(group_id, printer_id, change)
+            except (_Abort, StoreUnavailable):
+                continue
+            self._end_removed_jobs(group_id, printer_id, {}, None)
+            self.log('printer_not_on_connector', group=group_id, connector=connector_id,
+                     printer=printer_id)
+
+        def clear(record):
+            if not record.get('kept_check'):
+                return None
+            record['kept_check'] = None
+            return record
+
+        try:
+            self._update_connector(group_id, connector_id, clear)
+        except (_Abort, StoreUnavailable):
+            pass
+
+    def forget_for(self, connector):
+        """The sync answer's `forget`: each printer record of this connector `removing`."""
+        return self._printers_of(connector[0], connector[1], ('removing',))
+
+    def additions_for(self, connector):
+        """The additions to hand this connector (rule 2): each whose values this relay holds
+        and whose record, read from the store for this answer, is `adding` and names this
+        connector; otherwise its values are dropped."""
+        group_id, connector_id = connector
+        with self._lock:
+            held = [(pid, a) for (gid, pid), a in self._additions.items()
+                    if gid == group_id and a.connector == connector_id]
+        given = []
+        for printer_id, addition in sorted(held, key=lambda item: item[0]):
+            record = self._fresh_printer(group_id, printer_id)
+            if record is None or record.get('state') != 'adding' \
+                    or record.get('connector') != connector_id:
+                with self._lock:
+                    self._additions.pop((group_id, printer_id), None)
+                continue
+            given.append({'id': addition.addition, 'printer': printer_id, 'add': True,
+                          'values': dict(addition.values)})
+        return given
+
+    def connector_may_hold(self, connector):
+        """May this connector's sync be held, beside each of its printers' word? Not while an
+        addition, a removal (`forget`) or a connection change waits for it."""
+        group_id, connector_id = connector
+        with self._lock:
+            if any(gid == group_id and a.connector == connector_id
+                   for (gid, _pid), a in self._additions.items()):
+                return False
+        if self.forget_for(connector) or self.values_asked(connector):
+            return False
+        return not any(self.change_waiting((group_id, pid))
+                       for pid in self._printers_of(group_id, connector_id))
+
+    def connector_ping(self, connector):
+        """The connector's status command's answer: `online` when one of its printers'
+        snapshots is fresh, `waiting` while none of its printers has been heard."""
+        answers = [self.engine.ping((connector[0], printer_id))
+                   for printer_id in self._printers_of(*connector)]
+        heard = [a for a in answers if not a.get('waiting')]
+        return {'ok': True, 'waiting': not heard,
+                'online': any(a.get('online') for a in heard)}
+
+    def connector_name_of(self, connector):
+        return (self._connector_record(*connector) or {}).get('name')
+
+    # -- the relay's round for the records ---------------------------------------------------
+
+    def _undo_uncollected(self, group_id, group, now):
+        """A pairing whose token was not collected within `token_collection_s` is undone: a
+        new record is deleted, and a pairing that replaced an earlier one puts that one back
+        (`before_pairing`)."""
+        def uncollected(record):
+            return (record is not None and record.get('state') == 'paired'
+                    and record.get('token_collected_at') is None
+                    and now - rec.seconds_of(record['paired_at'])
+                    >= self.settings.token_collection_s)
+
+        with self._lock:
+            waiting = [cid for cid, record in group.connectors.items() if uncollected(record)]
+        for connector in waiting:
+            record = self._fresh_connector(group_id, connector) if self._others_may_write() \
+                else self._connector_record(group_id, connector)
+            if not uncollected(record):
+                continue
+            before = record.get('before_pairing')
+            try:
+                if isinstance(before, dict):
+                    def change(current, before=before):
+                        if not uncollected(current):
+                            return None
+                        restored = dict(before)
+                        restored['history_due'] = current.get('history_due')
+                        if current.get('history_waiting'):
+                            restored['history_waiting'] = current['history_waiting']
+                        return restored
+                    self._update_connector(group_id, connector, change)
+                else:
+                    self.store.delete(prc.connector_name(group_id, connector))
+                    with self._lock:
+                        group.connectors.pop(connector, None)
+                        group.connector_markers.pop(connector, None)
+                        if self._hashes is not None and record.get('code_hash'):
+                            self._hashes.pop(record['code_hash'], None)
+            except (_Abort, StoreUnavailable) as error:
+                self.log('record_remove_failed', group=group_id, connector=connector,
+                         error=str(error))
+                continue
+            self.log('pairing_undone', group=group_id, connector=connector,
+                     why='the connector did not collect its token within '
+                         f'{int(self.settings.token_collection_s // 60)} minutes')
+
+    def _printers_round(self, group_id, group, now):
+        """A round's work for the group's records: the upgrade tried again, the paired-printer
+        record of before removed once the overlap is over, each addition past its ten minutes
+        expired (rule 5), each removal completed (rules 6 and 9), each history entry due
+        written, each ended record past its day deleted (rule 7). Every step safe to repeat;
+        a store that fails is a line and the next round goes on."""
+        try:
+            self._upgrade(group_id, group)
+            self._end_of_overlap(group_id, group)
+        except StoreUnavailable as error:
+            self.log('record_write_failed', group=group_id, what='upgrade', error=str(error))
+        with self._lock:
+            printers = [copy.deepcopy(r) for r in group.printers.values()]
+            connectors = [copy.deepcopy(r) for r in group.connectors.values()]
+        for record in printers:
+            printer_id = record['printer']
+            try:
+                if record.get('state') == 'adding':
+                    asked = rec.seconds_of(record.get('asked_at'))
+                    if asked is not None and now - asked >= self.settings.connection_change_hold_s:
+                        self._expire_addition(group_id, printer_id, now)
+                elif record.get('state') == 'removing':
+                    self._complete_printer(group_id, printer_id)
+                elif record.get('state') == 'ended':
+                    at = rec.seconds_of(record.get('removed_at')) \
+                        or rec.seconds_of(record.get('result_at'))
+                    if at is None or now - at >= prc.ENDED_KEEP_S:
+                        self.store.delete(prc.printer_name(group_id, printer_id))
+                        with self._lock:
+                            group.printers.pop(printer_id, None)
+                            group.printer_markers.pop(printer_id, None)
+                        self.log('printer_record_removed', group=group_id, printer=printer_id,
+                                 why='a day after it ended')
+                if record.get('state') in ('added', 'removing') and (
+                        record.get('history_due') or record.get('history_waiting')):
+                    self._write_history_due(group_id, 'printer', printer_id)
+            except StoreUnavailable as error:
+                self.log('record_write_failed', group=group_id, printer=printer_id,
+                         what='round', error=str(error))
+        for record in connectors:
+            try:
+                if record.get('state') == 'removed':
+                    self._complete_connector(group_id, record['connector'])
+                elif record.get('history_due') or record.get('history_waiting'):
+                    self._write_history_due(group_id, 'connector', record['connector'])
+            except StoreUnavailable as error:
+                self.log('record_write_failed', group=group_id, connector=record['connector'],
+                         what='round', error=str(error))
+        with self._lock:
+            for key, held in list(self._additions.items()):
+                if key[0] == group_id and \
+                        now - held.held_at >= self.settings.connection_change_hold_s:
+                    del self._additions[key]
+
+    def _expire_addition(self, group_id, printer_id, now):
+        """Rule 5: an addition 600 s past its first request, with no result, ends `removing`
+        with `not_added`; a conditional write, so that of it and a completion exactly one
+        wins."""
+        def change(record):
+            asked = rec.seconds_of(record.get('asked_at'))
+            if record.get('state') != 'adding' or asked is None \
+                    or now - asked < self.settings.connection_change_hold_s:
+                return None
+            record.update({'state': 'removing', 'why': 'not_added', 'result': 'not_added',
+                           'result_at': rec.stamp(now)})
+            return record
+
+        try:
+            written = self._update_printer(group_id, printer_id, change)
+        except _Abort:
+            return
+        with self._lock:
+            self._additions.pop((group_id, printer_id), None)
+        if written.get('state') == 'removing':
+            self._wake_connector(group_id, written.get('connector'))
+            self.log('printer_addition', group=group_id, connector=written.get('connector'),
+                     printer=printer_id, result='not_added')
+
+    # -- the paired-printer record of before (the moment this ships) --------------------------
+
+    def _upgrade(self, group_id, group):
+        """At a group's first reading (`start()`, `take_up()`, any call), a paired-printer
+        record of before with no printer connector record for its connector becomes one, and
+        a printer record (`added`, the id of the rule as built, the moved fields), each written
+        `if_absent`; each delivery job record of the group gains `printer`. A refused write is
+        tried again at each round. Line `printer_record_upgraded`."""
+        with self._lock:
+            legacy = copy.deepcopy(group.legacy)
+        if not isinstance(legacy, dict) or not connector_key(legacy.get('connector')):
+            return
+        connector = legacy['connector']
+        printer_id = og.printer_id(group_id, connector, legacy.get('paired_at'))
+        with self._lock:
+            done = connector in group.connectors and printer_id in group.printers
+        if done:
+            self._upgrade_deliveries(group_id, printer_id, connector)
+            return
+        try:
+            paired_by = legacy.get('paired_by') if isinstance(legacy.get('paired_by'), dict) \
+                else {}
+            system = og.system(legacy.get('connector_os'))
+            owner = _printer_text(paired_by.get('name')) or 'Someone'
+            name = (f"{owner}'s {system} computer" if system else f"{owner}'s computer")
+            name = name[:prc.MAX_NAME_CHARS].strip()
+            connector_record = {
+                'format': rec.FORMAT, 'group': group_id, 'connector': connector, 'name': name,
+                'state': 'paired', 'revision': 1, 'paired_by': copy.deepcopy(paired_by) or None,
+                'paired_at': legacy.get('paired_at'), 'code_hash': legacy.get('code_hash'),
+                'token_collected_at': legacy.get('token_collected_at'),
+                'token_key': legacy.get('token_key'), 'silent_since': legacy.get('silent_since'),
+                'connector_os': legacy.get('connector_os'), 'upgraded_printer': printer_id,
+                'renamed_by': None, 'renamed_at': None, 'history_due': None}
+            known = pr.model_name(legacy.get('printer_model'), legacy.get('printer_serial'))
+            moved = {key: copy.deepcopy(legacy.get(key)) for key in prc.MOVED}
+            printer_record = dict({
+                'format': rec.FORMAT, 'group': group_id, 'printer': printer_id,
+                'addition': None, 'connector': connector,
+                'name': f'Bambu Lab {known}' if known else prc.UNNAMED, 'state': 'added',
+                'why': None, 'result': None, 'result_at': None, 'asked_at': None,
+                'revision': 1, 'added_by': copy.deepcopy(paired_by) or None,
+                'added_at': legacy.get('paired_at'), 'renamed_by': None, 'renamed_at': None,
+                'removed_by': None, 'removed_at': None, 'history_due': None,
+                'serial_end': prc.serial_end(legacy.get('printer_serial')),
+                'model': prc.long_model(known), 'nozzle': None, 'nozzles': [],
+                'changed_by': None, 'changed_at': None, 'upgrade_copy': moved}, **moved)
+            self._write_new(group_id, 'connector', connector, connector_record)
+            self._write_new(group_id, 'printer', printer_id, printer_record)
+        except StoreUnavailable as error:
+            self.log('record_write_failed', group=group_id, connector=connector,
+                     printer=printer_id, what='upgrade', error=str(error))
+            return
+        self.log('printer_record_upgraded', group=group_id, connector=connector,
+                 printer=printer_id)
+        self._upgrade_deliveries(group_id, printer_id, connector)
+
+    def _upgrade_deliveries(self, group_id, printer_id, connector):
+        """Each delivery job record of the group without `printer` gains it."""
+        with self._lock:
+            deliveries = [d for d in self._deliveries.values() if d.group == group_id
+                          and d.connector == connector
+                          and (d.printer_filled or d.record.get('printer') is None)]
+        for delivery in deliveries:
+            def change(record):
+                record['printer'] = printer_id
+                return record
+            try:
+                self._update(delivery, change)
+            except StoreUnavailable:
+                continue                   # read as `upgraded_printer` meanwhile
+            delivery.printer_filled = False
+
+    def _end_of_overlap(self, group_id, group):
+        """At the end of the overlap (`overlap_s`), the moved fields are copied again from the
+        paired-printer record when it changed since the first copy (written by the previous
+        front server), and the record, which holds the whole serial number, is removed. A
+        refused removal is tried again at each round; line `paired_printer_record_removed`."""
+        with self._lock:
+            legacy = copy.deepcopy(group.legacy)
+        if not isinstance(legacy, dict) or self._others_may_write():
+            return
+        fresh, _marker = self._read(rec.paired_name(group_id), 'paired-printer record')
+        connector = (fresh or legacy).get('connector')
+        printer_id = og.printer_id(group_id, connector, (fresh or legacy).get('paired_at'))
+        record = self._printer_record(group_id, printer_id)
+        if record is None and fresh is not None:
+            return                          # the upgrade is not written yet
+        if fresh is not None and record is not None:
+            moved = {key: copy.deepcopy(fresh.get(key)) for key in prc.MOVED}
+            if moved != record.get('upgrade_copy'):
+                def change(current, moved=moved):
+                    if current.get('upgrade_copy') == moved:
+                        return None
+                    current.update(copy.deepcopy(moved))
+                    current['upgrade_copy'] = moved
+                    return current
+                try:
+                    self._update_printer(group_id, printer_id, change)
+                except _Abort:
+                    pass
+        self.store.delete(rec.paired_name(group_id))
+        with self._lock:
+            group.legacy, group.legacy_marker = None, None
+        self.log('paired_printer_record_removed', group=group_id, connector=connector)
+
+    @_uncounted_on_store_failure
+    def send(self, asker, sliced_file, print_from: Optional[dict] = None, printer=None):
+        """`POST /api/printer/deliveries`. `print_from`: the filament source's place, as the
+        page sent it; None is the external spool. `printer`: the printer's id; left out, the
+        group's printer when it has exactly one."""
+        group = self._group(asker.group)
+        printer_id, refusal = self._send_printer(asker, printer)
+        if refusal is not None:
+            choice = dict.fromkeys(self.SEND_CHOICE_FIELDS)
+            if refusal['code'] == 'delivery.printer_not_named':
+                return self._send_refused(asker, refusal, choice, slice=sliced_file.slice)
+            self._log_send(choice, status=404, code=refusal['code'], group=asker.group,
+                           user_key=asker.user_key, user_name=asker.user_name,
+                           slice=sliced_file.slice)
+            return Answer(404, refusal)
+        live = self._live(asker.group, printer_id) if printer_id is not None else None
         if (live is not None and live.record['slice'] == sliced_file.slice
                 and live.sender_key == asker.user_key):
             limited = self._status_limited('send', asker)
             if limited is not None:
                 return limited
-            self._log_send(self._send_choice(asker, group, sliced_file, print_from),
+            self._log_send(self._send_choice(asker, printer_id, sliced_file, print_from),
                            status=202, group=asker.group, user_key=asker.user_key,
-                           delivery=live.id, slice=sliced_file.slice, repeat=True)
+                           delivery=live.id, printer=printer_id, slice=sliced_file.slice,
+                           repeat=True)
             return Answer(202, {'delivery': self._delivery_object(live, asker)})
         limited = self._changes_limited('send', asker)
         if limited is not None:
             return limited
         # What the plate needs, the printer offers and the relay preselects, at this moment,
         # for the line `send` alone: it decides nothing.
-        choice = self._send_choice(asker, group, sliced_file, print_from)
-        with self._lock:
-            paired = copy.deepcopy(group.paired)
+        choice = self._send_choice(asker, printer_id, sliced_file, print_from)
+        paired = self._paired_view(asker.group, printer_id) if printer_id is not None else None
         refusal = self._send_refusal(asker, paired, live, sliced_file.needs, print_from)
         if refusal is not None:
             return self._send_refused(asker, refusal, choice, slice=sliced_file.slice)
         # Past the refusals, `print_from` is None or a place of one of the two forms.
         print_from = plate_fit.place_of(print_from)
         connector = paired['connector']
-        printer = (asker.group, connector)
+        printer = (asker.group, printer_id)
         with self._lock:
             # A delivery job's id is the relay's alone, and never two jobs' at once.
             delivery_id = new_job_id()
@@ -3424,7 +4857,7 @@ class Relay:
         now = self.clock.now()
         record = {
             'format': rec.FORMAT, 'id': delivery_id, 'group': asker.group, 'connector': connector,
-            'slice': sliced_file.slice, 'file': sliced_file.file,
+            'printer': printer_id, 'slice': sliced_file.slice, 'file': sliced_file.file,
             'size_bytes': sliced_file.size_bytes, 'sha256': sliced_file.sha256,
             'sender': {'user_key': asker.user_key, 'name': asker.user_name},
             'description': sliced_file.description, 'sent_at': rec.stamp(now),
@@ -3450,26 +4883,50 @@ class Relay:
             self._deliveries[delivery_id] = delivery
             group.deliveries.add(delivery_id)
         self.engine.publish_job(printer, delivery_id)
-        self._wake_holds(printer)           # a held sync of that connector is answered now
+        self._wake_connector(asker.group, connector)   # its held sync is answered now
         self._settle([delivery_id])
         self._log_send(choice, status=202, group=asker.group, user_key=asker.user_key,
-                       delivery=delivery_id, connector=connector, slice=sliced_file.slice,
-                       size_bytes=sliced_file.size_bytes)
+                       delivery=delivery_id, connector=connector, printer=printer_id,
+                       slice=sliced_file.slice, size_bytes=sliced_file.size_bytes)
         return Answer(202, {'delivery': self._delivery_object(delivery, asker)})
+
+    def _send_printer(self, asker, printer):
+        """(the printer a send goes to, or None when the group has none; a refusal, or None),
+        the contract's refusals before `delivery.not_paired`: `delivery.printer_unknown` and
+        `delivery.printer_was_removed` for a printer named, `delivery.printer_not_named` for
+        none named with several. A printer named is read from the store, so that one removed
+        through the other relay of a deploy is refused."""
+        if printer is None:
+            added = self._added_printers(asker.group)
+            if len(added) > 1:
+                return None, errors.report_for_code(
+                    'delivery.printer_not_named',
+                    detail=f'Onshape group {asker.group} has {len(added)} printers')
+            return (added[0] if added else None), None
+        record = self._fresh_printer(asker.group, printer) if isinstance(printer, str) else None
+        if record is not None and record.get('state') == 'added':
+            return printer, None
+        if record is not None and record.get('removed_by'):
+            answer = self._was_removed('send', asker, record, 'send')
+            return None, answer.body
+        shown = printer[:MAX_ID_CHARS] if isinstance(printer, str) else None
+        return None, errors.report_for_code(
+            'delivery.printer_unknown',
+            detail=f'printer {shown} is no printer of Onshape group {asker.group} that is added')
 
     #: The fields of the line `send` about the choice of filament source, each `null` when
     #: there is nothing to say (contracts/relay-caller.md, "The line of a send").
     SEND_CHOICE_FIELDS = ('needs', 'sources', 'nozzle', 'preselected', 'print_from',
                           'changed')
 
-    def _send_choice(self, asker, group, sliced_file, print_from):
+    def _send_choice(self, asker, printer_id, sliced_file, print_from):
         """The line `send`'s six fields, from the plate's needs and the relay's reading of the
-        paired printer's last report, by `plate_fit.choices`, the rule the printer's status
+        printer's last report, by `plate_fit.choices`, the rule the printer's status
         preselects with. `sources`, `nozzle` and `preselected` are `null` with no report.
         Never raises: a fault here writes `send_choice_failed` and every field `null`, and
         changes no answer."""
         try:
-            reading, can_choose = self._reading(asker, group)
+            reading, can_choose = self._reading(asker, printer_id)
             return plate_fit.send_choice(
                 sliced_file.needs, reading.nozzle if reading is not None else None,
                 reading.sources if reading is not None else None, print_from,
@@ -3492,17 +4949,16 @@ class Relay:
                        user_key=asker.user_key, user_name=asker.user_name, **fields)
         return Answer(409, report)
 
-    def _reading(self, asker, group):
-        """The relay's reading of the paired printer's report at its connector's last sync
-        (None when there is none), and whether that connector lists `filament_sources`."""
+    def _reading(self, asker, printer_id):
+        """The relay's reading of the printer's report at its connector's last sync (None when
+        there is none), and whether that connector lists `filament_sources`."""
+        connector = self._connector_of((asker.group, printer_id)) if printer_id else None
         with self._lock:
-            paired = group.paired
-            connector = paired['connector'] if paired is not None else None
             heard = self._heard.get((asker.group, connector))
             can_choose = heard is not None and 'filament_sources' in heard.abilities
         if connector is None:
             return None, False
-        reading, _seen = self.engine.printer_reading((asker.group, connector))
+        reading, _seen = self.engine.printer_reading((asker.group, printer_id))
         return reading, can_choose
 
     def _send_refusal(self, asker, paired, live, needs=None, print_from=None):
@@ -3510,11 +4966,16 @@ class Relay:
         order."""
         if paired is None:
             return _without_send_stage(errors.report_for_code(
-                'delivery.not_paired', detail=f'group {asker.group} has no paired-printer '
-                                              'record'))
+                'delivery.not_paired', detail=f'Onshape group {asker.group} has no printer'))
         connector = paired['connector']
+        key = (asker.group, paired['printer'])
         with self._lock:
             heard = copy.copy(self._heard.get((asker.group, connector)))
+            needs_restart = (asker.group, connector) in self._needs_restart
+        if needs_restart:
+            return _without_send_stage(errors.report_for_code(
+                'delivery.connector_needs_restart',
+                detail=f'connector {connector} synced without several_printers'))
         now = self.clock.now()
         if paired.get('token_collected_at') is None or heard is None \
                 or heard.last_sync is None:
@@ -3527,14 +4988,19 @@ class Relay:
             return _without_send_stage(errors.report_for_code(
                 'delivery.connector_silent', minutes=int(age // 60),
                 detail=f'connector {connector} last synced {int(age)} s ago'))
-        reason = self.engine.refusal_for((asker.group, connector))
+        reason = self.engine.refusal_for(key)
         if reason is not None:
             return _without_send_stage(errors.error_report(reason))
         if live is not None:
             return _without_send_stage(errors.report_for_code(
                 'delivery.job_in_flight',
-                detail=f'delivery job {live.id} of this group has not ended'))
-        reading, _seen = self.engine.printer_reading((asker.group, connector))
+                detail=f'delivery job {live.id} of this printer has not ended'))
+        reading, _seen = self.engine.printer_reading(key)
+        # The printer's model against the plate and the storage card (model_families), before
+        # the nozzle's.
+        refusal = mf.send_refusal(paired, needs, reading=reading)
+        if refusal is not None:
+            return refusal
         refusal = plate_fit.nozzle_refusal(needs,
                                            reading.nozzle if reading is not None else None)
         if refusal is not None:
@@ -3681,13 +5147,15 @@ class Relay:
         limited = self._status_limited('mine', asker)
         if limited is not None:
             return limited
+        self._live(asker.group)                    # an end the engine holds is written
         own = [d for d in self._of_group(asker.group) if d.sender_key == asker.user_key]
-        live = self._live(asker.group)
-        if live is not None and live.sender_key != asker.user_key:
-            live = None
+        lives = sorted((d for d in own if d.ended is None),
+                       key=lambda d: (d.record['sent_at'], d.id))
+        live = lives[-1] if lives else None
         last = self._ended_within_keep(self._under_pairing(self._group(asker.group), own),
                                        self.clock.now())
         body = {'live': self._delivery_object(live, asker) if live is not None else None,
+                'lives': [self._delivery_object(d, asker) for d in lives],
                 'last_print': self._delivery_object(last, asker) if last is not None
                 else None}
         self.log('mine', status=200, group=asker.group, user_key=asker.user_key,
@@ -3733,10 +5201,10 @@ class Relay:
     # -- what the front server asks for itself ----------------------------------------
 
     def slice_use(self, group_id, slice_id):
+        self._live(group_id)                       # an end the engine holds is written
         same = [d for d in self._of_group(group_id) if d.record['slice'] == slice_id]
-        live = self._live(group_id)
         ends = [rec.seconds_of(d.record['ended_at']) for d in same if d.record.get('ended_at')]
-        return SliceUse(live=live is not None and live.record['slice'] == slice_id,
+        return SliceUse(live=any(d.ended is None for d in same),
                         last_ended_at=max(ends) if ends else None)
 
     def previous_key_connectors(self):
@@ -3744,11 +5212,12 @@ class Relay:
             return []
         fingerprint = rec.key_fingerprint(bytes(self._keys.previous))
         found = []
-        for name in self.store.list(rec.PAIRED_PREFIX):
-            record, _marker = self._read(name, 'paired-printer record')
-            if record is not None and record.get('token_key') == fingerprint:
+        for name in self.store.list(prc.CONNECTORS_PREFIX):
+            record, _marker = self._read(name, 'printer connector record')
+            if (record is not None and record.get('state') == 'paired'
+                    and record.get('token_key') == fingerprint):
                 found.append({'group': record['group'], 'connector': record['connector'],
-                              'printer_name': record['printer_name']})
+                              'name': record.get('name')})
         return found
 
     # -- what the connector's requests use (connector_app.py) --------------------------------
@@ -3801,11 +5270,10 @@ class Relay:
         its group's paired-printer record's `token_key` to the current key when it still
         shows another: the connector has saved its new token. A store that refuses that write
         is a `record_write_failed` line, and the next request tries again."""
+        self._group(group_id)
+        paired = self._connector_record(group_id, connector)
         if which == 'previous' or paired_at is None:
-            group = self._group(group_id)
-            with self._lock:
-                paired = group.paired
-                pairing = paired.get('paired_at') if paired is not None else None
+            pairing = paired.get('paired_at') if paired is not None else None
             if which == 'previous':
                 self.log('previous_key_used', connector=connector, group=group_id, route=route)
             else:
@@ -3813,25 +5281,22 @@ class Relay:
                          why='the token named no pairing')
             return self.issue_token(connector, group_id, pairing)
         current = rec.key_fingerprint(bytes(self._keys.current))
-        group = self._group(group_id)
-        with self._lock:
-            paired = group.paired
-            if paired is None or paired.get('token_key') == current:
-                return None
-            was = paired.get('token_key')
+        if paired is None or paired.get('token_key') == current:
+            return None
+        was = paired.get('token_key')
 
         moved = []          # empty when another process moved it first
 
         def change(record):
             moved.clear()
-            if record.get('connector') != connector or record.get('token_key') == current:
+            if record.get('state') != 'paired' or record.get('token_key') == current:
                 return None
             record['token_key'] = current
             moved.append(record)
             return record
 
         try:
-            self._update_paired(group_id, change)
+            self._update_connector(group_id, connector, change)
         except _Abort:
             return None
         except StoreUnavailable as error:
@@ -3865,9 +5330,70 @@ class Relay:
         if not isinstance(body, dict) or 'printer_report' not in body:
             return None
         printer_object = body.get('printer')
-        serial = printer_object.get('serial') if isinstance(printer_object, dict) else None
-        return pr.read(bounded_report(body.get('printer_report')), serial,
-                       self._unread.for_printer(group=printer[0], connector=printer[1]))
+        printer_object = printer_object if isinstance(printer_object, dict) else {}
+        # The fault tables' key, by model (model_families.table_key): no sync of several
+        # printers names any character of a serial number.
+        key = mf.table_key(printer_object.get('model'), printer_object.get('serial'))
+        return pr.read(bounded_report(body.get('printer_report')), key,
+                       self._unread.for_printer(group=printer[0],
+                                                connector=self._connector_of(printer)))
+
+    def values_asked(self, connector):
+        """The asks for a printer's three values to put in this connector's sync answer
+        (printer_values.asks_for), this relay's own only; `[]` when none."""
+        return pv.asks_for(connector[0], connector[1], relay=self)
+
+    @_uncounted_on_store_failure
+    def printer_values(self, asker, printer):
+        """`GET /api/printer/printers/<id>/values` (contracts/relay-caller.md, To be built):
+        the user's questions a minute, the printer record `added` in the asker's group (read
+        from the store), then printer_values.fetch with its connector and the connector's
+        name. Never retried here."""
+        limited = self._status_limited('printer_values', asker)
+        if limited is not None:
+            return limited
+        self._group(asker.group)
+        record = self._fresh_printer(asker.group, printer) if isinstance(printer, str) else None
+        if record is None or record.get('state') != 'added':
+            shown = printer[:MAX_ID_CHARS] if isinstance(printer, str) else None
+            return self._refused('printer_values', asker, 404, errors.report_for_code(
+                'delivery.printer_unknown',
+                detail=f'printer {shown} is no printer of Onshape group {asker.group} that is added'))
+        name = (self._connector_record(asker.group, record['connector']) or {}).get('name')
+        return pv.fetch(self, asker, printer, record['connector'], name)
+
+    def printer_is_added(self, group_id, connector, printer_id):
+        """For the day's ceiling (telemetry.Intake.printer_added): is this printer's record
+        `added` on this connector, in memory? Never raises."""
+        try:
+            record = self._printer_record(group_id, printer_id)
+        except Exception:          # telemetry must never fail on it
+            return False
+        return bool(record is not None and record.get('state') == 'added'
+                    and record.get('connector') == connector)
+
+    def answer_printer_values(self, printer, body):
+        """A connector's answer to an ask for the three values (printer_values.answer): True
+        when an ask this relay holds took it."""
+        return pv.answer(printer[0], printer[1], body, self.log)
+
+    def sync_printers(self, connector_key_):
+        """The sync answer's `printers` for a connector (`(group, connector)`,
+        contracts/connector-relay.md, To be built): each of its printers `added`, by id, with
+        its name for the connector's screen and its family's facts
+        (model_families.printer_family)."""
+        group_id, connector = connector_key_
+        listed = []
+        for printer_id in self._printers_of(group_id, connector):
+            record = self._printer_record(group_id, printer_id) or {}
+            listed.append({'printer': printer_id, 'name': record.get('name'),
+                           'printer_family': mf.printer_family(record.get('model'))})
+        return listed
+
+    def start_answered(self, answer):
+        """The code a printer's answer to the start ends its delivery job with
+        (model_families.start_refusal), or None."""
+        return mf.start_refusal(answer)
 
     def connector_can(self, connector_id: str, ability: str) -> bool:
         """Did this connector list `ability` in the last request the relay heard from it? False
@@ -3882,73 +5408,58 @@ class Relay:
         return ability in max(heard, key=lambda h: h.any_at).abilities
 
     def paired_connector(self, connector, group_id, paired_at=None):
-        """Is this connector the one the group's paired-printer record names, with its token
-        collected, and was the token issued for this pairing? A token that names no
+        """Is this connector paired with the group in its printer connector record, with its
+        token collected, and was the token issued for this pairing? A token that names no
         pairing (issued before tokens did) is taken for the pairing the record holds, and
-        the sync hands its connector one that names it. Before a no, the group's records
-        are read again from the store: the pairing may have been made, or its token
-        collected, through another front server alive at the same time (a deploy)."""
-        group = self._group(group_id)
-        if self._names_connector(group, connector, paired_at):
+        the sync hands its connector one that names it. Before a no, the record is read again
+        from the store: the pairing may have been made, or its token collected, through
+        another front server alive at the same time (a deploy)."""
+        self._group(group_id)
+        if self._names_connector(group_id, connector, paired_at):
             return True
-        self._read_group_again(group_id, group)
-        return self._names_connector(group, connector, paired_at)
+        self._fresh_connector(group_id, connector)
+        return self._names_connector(group_id, connector, paired_at)
 
-    def _names_connector(self, group, connector, paired_at):
-        with self._lock:
-            paired = group.paired
-            return (paired is not None and paired.get('connector') == connector
-                    and paired.get('token_collected_at') is not None
-                    and (paired_at is None or paired_at == paired.get('paired_at')))
+    def _names_connector(self, group_id, connector, paired_at):
+        record = self._connector_record(group_id, connector)
+        return (record is not None and record.get('state') == 'paired'
+                and record.get('token_collected_at') is not None
+                and (paired_at is None or paired_at == record.get('paired_at')))
 
-    def _may_offer(self, connector, owner, hashed, token):
-        """May an offer under a connector id that a group's paired-printer record names be on
-        offer? Only the connector's own: one carrying its token for that pairing (`pair
-        --fresh` keeps the former token for this), or, before the token is collected, the
-        code whose hash the record holds. Anyone else offering that connector id is a
-        stranger, whose code must never name the connector. Returns (may, proof): `proof` the
-        (group, paired_at) of the record the offer was proven against, None when no
-        record names the connector."""
-        group = self._group(owner)
-        with self._lock:
-            paired = copy.deepcopy(group.paired)
-        if paired is None or paired.get('connector') != connector:
-            return True, None
-        proof = (owner, paired.get('paired_at'))
-        if paired.get('token_collected_at') is None:
-            return paired.get('code_hash') == hashed, proof
-        identity = self.read_token_and_key(token)
-        return (identity is not None and identity[0] == connector and identity[1] == owner
-                and identity[3] in (None, paired.get('paired_at'))), proof
+    def removed_pairing(self, connector, group_id, paired_at):
+        """The removed pairing a refused token names, when its printer connector record is
+        `removed` with that very pairing (`403 {"error": "unpaired", "removed": true,
+        "pairing"}`), else None (a bare `403`). Read from the store."""
+        if not isinstance(paired_at, str):
+            return None
+        record = self._fresh_connector(group_id, connector)
+        if record is not None and record.get('state') == 'removed' \
+                and record.get('removed_pairing') == paired_at:
+            return paired_at
+        return None
 
     def offer(self, body, agent, token=None, address=None, *, listed=frozenset()):
-        """A connector offers its pairing code, with its former token when it has one, and
-        the abilities it lists (`listed`), kept once the offer collects its token.
-        Returns (token, connector, group, why): the token when a paired-printer record names
-        this connector and holds the code's hash, else None with `why` the log's code for it
-        (`not_paired`, or `connector_id_taken` for an offer under a connector id another connector
-        holds)."""
+        """A connector offers its pairing code, with the earlier pairing it holds
+        (`pairing`), and the abilities it lists (`listed`), kept once the offer collects its
+        token. Returns (answer, connector, group, why): the answer that gives the token
+        (`{"token", "connector_name", "kept", "earlier_removed"}`) when a printer connector
+        record of a group names this connector and holds the code's hash, else None with `why`
+        the log's code for it (`not_paired`)."""
         code = normalize_code(body.get('code'))
         if code is None:
             return None, None, None, 'not_paired'
         connector = connector_key(body.get('connector')) or connector_id_for_code(code)
-        model = _printer_text(body.get('printer_model'))
-        name = _printer_text(body.get('printer_name')) or (
-            f'Bambu Lab {pr.model_name(model, None) or model}'[:MAX_PRINTER_TEXT] if model
-            else UNNAMED_PRINTER)
+        earlier = body.get('pairing')
+        earlier = ((earlier['group'], earlier['paired_at'])
+                   if isinstance(earlier, dict) and isinstance(earlier.get('group'), str)
+                   and isinstance(earlier.get('paired_at'), str) else None)
         hashed = rec.code_hash(code)
         now = self.clock.now()
         with self._lock:
             if hashed in self._used:
                 # A code is used once: offered again, it is not on offer.
                 return None, connector, None, 'not_paired'
-        hashes, connectors = self._index()
-        owner = connectors.get(connector)
-        proof = None
-        if owner is not None:
-            may, proof = self._may_offer(connector, owner, hashed, token)
-            if not may:
-                return None, connector, None, 'connector_id_taken'
+        hashes = self._index()
         with self._lock:
             # The first offer of this code by this connector, whatever else it offered in
             # between: other codes under the same connector id never restart its count.
@@ -3957,41 +5468,47 @@ class Relay:
             self._first_offers[(connector, hashed)] = (first_at, now)
             # A new code from the same connector id and the same address replaces its earlier
             # ones (the connector shows only its newest); one from another address never does.
-            for (other, other_hash), earlier in list(self._offers.items()):
+            for (other, other_hash), offered in list(self._offers.items()):
                 if (other == connector and other_hash != hashed and address is not None
-                        and earlier.address == address):
+                        and offered.address == address):
                     del self._offers[(other, other_hash)]
-            self._offers[(connector, hashed)] = _Offer(hashed, name, model, now, first_at,
-                                                    address, proof)
+            self._offers[(connector, hashed)] = _Offer(hashed, now, first_at, address, earlier)
         found = hashes.get(hashed)
         if (found is None or found[1] != connector) and self._others_may_write():
             # A pairing made through another front server alive at the same time (a deploy)
             # is in the store, not in the index: it is read afresh before the answer.
             with self._lock:
-                self._hashes, self._connectors = None, None
-            found = self._index()[0].get(hashed)
+                self._hashes = None
+            found = self._index().get(hashed)
         if found is None or found[1] != connector:
             return None, connector, None, 'not_paired'
         group_id = found[0]
+        self._group(group_id)
         key = rec.key_fingerprint(bytes(self._keys.current))
-        made = []
+        made, replaced = [], []
 
-        def change(paired):
+        def change(record):
             made.clear()
-            if paired.get('code_hash') != hashed or paired.get('connector') != connector:
+            if record.get('code_hash') != hashed or record.get('state') != 'paired':
                 raise _Abort('changed')
-            if now - rec.seconds_of(paired['paired_at']) >= self.settings.token_collection_s:
-                # Past the fifteen minutes the round removes such a record in: never
-                # collected now, whether or not the round has reached it.
+            if now - rec.seconds_of(record['paired_at']) >= self.settings.token_collection_s:
+                # Past the fifteen minutes the round undoes such a pairing in: never collected
+                # now, whether or not the round has reached it.
                 raise _Abort('late')
-            paired['code_hash'] = None
-            paired['token_collected_at'] = rec.stamp(now)
-            paired['token_key'] = key
-            made.append(paired)
-            return paired
+            replaced.clear()
+            replaced.append(record.get('before_pairing'))
+            record['code_hash'] = None
+            record['token_collected_at'] = rec.stamp(now)
+            record['token_key'] = key
+            record['before_pairing'] = None
+            # The printers kept under the new pairing: at its first sync, one of them the
+            # connector does not list ends `not_on_connector` (rule 9).
+            record['kept_check'] = self._printers_of(group_id, connector)
+            made.append(record)
+            return record
 
         try:
-            self._update_paired(group_id, change)
+            self._update_connector(group_id, connector, change)
         except _Abort:
             return None, connector, group_id, 'not_paired'
         with self._lock:
@@ -4002,8 +5519,23 @@ class Relay:
         # offers before it are a stranger's (the printer object's `connector` is null until
         # then).
         self.heard((group_id, connector), agent, listed)
-        return (self.issue_token(connector, group_id, made[0]['paired_at']), connector, group_id,
-                None)
+        earlier_removed = False
+        if earlier is not None:
+            # The earlier pairing's record, `removed` with that pairing: in this same group,
+            # the record the new pairing replaced; in another, the record there.
+            if earlier[0] == group_id:
+                before = replaced[0] if replaced else None
+            else:
+                before = self._read(prc.connector_name(earlier[0], connector),
+                                    'printer connector record')[0] if earlier[0] else None
+            earlier_removed = bool(isinstance(before, dict)
+                                   and before.get('state') == 'removed'
+                                   and before.get('removed_pairing') == earlier[1])
+        answer = {'token': self.issue_token(connector, group_id, made[0]['paired_at']),
+                  'connector_name': made[0].get('name'),
+                  'kept': list(made[0].get('kept_check') or []),
+                  'earlier_removed': earlier_removed}
+        return answer, connector, group_id, None
 
     def find_download(self, delivery_id):
         """The delivery job a fetch names, reading its group's records when they are not
@@ -4023,21 +5555,39 @@ class Relay:
                         return self._deliveries.get(delivery_id)
         return None
 
-    def start_gate(self, printer, delivery_id, instance):
+    def start_gate(self, connector, delivery_id, instance):
         """The start gate of the code as built, with its yes written to the delivery job's
         record before it is answered: a store that fails the write raises
         StoreUnavailable, and no yes is given. Of two front server processes at once, only
-        the one whose write holds the record's marker gives it."""
-        outcome, first = self.engine.peek_start(printer, delivery_id, instance)
+        the one whose write holds the record's marker gives it. `connector` is the asking
+        connector's `(group, connector id)`: a job id names its printer. The printer record is
+        read from the store at each ask, and a job on a printer whose record is not `added` is
+        refused; a job ended by its printer's removal at its own conditional write is refused
+        too, so that of a grant and that ending decided at once, exactly one wins."""
+        group_id, connector_id = connector
+        self._group(group_id)
         with self._lock:
-            delivery = self._deliveries.get(delivery_id)
-            if delivery is not None and delivery.printer != printer:
+            delivery = self._deliveries.get(delivery_id) if isinstance(delivery_id, str) \
+                else None
+            if delivery is not None and (delivery.group != group_id
+                                         or delivery.connector != connector_id):
                 delivery = None
-        if outcome == 'start' and first and delivery is not None:
+        if delivery is None:
+            return 'unknown'
+        printer = delivery.printer
+        outcome, first = self.engine.peek_start(printer, delivery_id, instance)
+        if outcome == 'start':
+            record = self._fresh_printer(group_id, delivery.printer_id)
+            if record is None or record.get('state') != 'added' \
+                    or delivery.record.get('printer_removed'):
+                return 'refused'
+        if outcome == 'start' and first:
             now = self.clock.now()
             name = instance[:64]
 
             def change(record):
+                if record.get('printer_removed'):
+                    raise _Abort('refused')
                 if record.get('cancel_asked_at') is not None:
                     raise _Abort('cancelled')
                 if record.get('start_allowed_to') is not None:
@@ -4053,16 +5603,26 @@ class Relay:
                 if abort.outcome != 'start':
                     return abort.outcome
         outcome = self.engine.grant_start(printer, delivery_id, instance)
-        self._settle([delivery_id] if delivery is not None else ())
+        self._settle([delivery_id])
         return outcome
 
     def live_of_connector(self, printer):
-        """The ids of this printer's (`(group, connector)`) delivery jobs whose record has not
-        ended: a sync settles them all, so that a repeat of a sync answered 503 writes the
+        """The ids of this printer's (`(group, printer id)`) delivery jobs whose record has
+        not ended: a sync settles them all, so that a repeat of a sync answered 503 writes the
         moment the first one brought, which the engine no longer counts as a change."""
         with self._lock:
             return [d.id for d in self._deliveries.values()
                     if d.printer == printer and d.ended is None]
+
+    def job_printer(self, connector, delivery_id):
+        """The printer (`(group, printer id)`) of a delivery job of this connector
+        (`(group, connector id)`), or None: job ids are unique across printers."""
+        with self._lock:
+            delivery = self._deliveries.get(delivery_id) if isinstance(delivery_id, str) \
+                else None
+            if delivery is None or (delivery.group, delivery.connector) != tuple(connector):
+                return None
+            return delivery.printer
 
     def source_used(self, printer, reading):
         """After a start that named a filament source, the source the printer's report shows
@@ -4121,21 +5681,20 @@ class Relay:
         first: ended, sent to this connector under the group's pairing that holds now, with a
         `printer_file` and no `file_removed_at`. A record is removed a day after its delivery
         job ended, so a file not reported removed within that day is never named again."""
-        group_id, connector = printer
+        group_id, printer_id = printer
         group = self._group(group_id)
-        with self._lock:
-            paired = group.paired
-        if paired is None or paired.get('connector') != connector:
+        record = self._printer_record(group_id, printer_id) or {}
+        if record.get('state') != 'added':
             return []
-        named = [d for d in self._under_pairing(group, self._of_group(group_id))
-                 if d.connector == connector and d.ended is not None
+        named = [d for d in self._under_pairing(group, self._of_group(group_id), printer_id)
+                 if d.connector == record.get('connector') and d.ended is not None
                  and isinstance(d.record.get('printer_file'), str)
                  and d.record.get('file_removed_at') is None]
         return sorted(named, key=lambda d: (rec.seconds_of(d.record.get('ended_at')) or 0.0,
                                             d.id))
 
     def files_to_remove(self, printer):
-        """The sync answer's `remove`: at most MAX_FILES_TO_REMOVE names, oldest first."""
+        """A printer's names for the sync answer's `remove`, oldest first."""
         return [d.record['printer_file'] for d in self._files_named(printer)[:MAX_FILES_TO_REMOVE]]
 
     def files_removed(self, printer, removed):

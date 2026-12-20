@@ -22,9 +22,11 @@ const GROUP = '61a9c0d2e4b7f80012345678';
 const GROUP_NAME = '6238 (Popcorn Penguins)';
 const PAIRING = '/api/printer/pairing';
 
+// (the built pairing of one printer, against a front server of stage 1, whose pairing routes it
+// calls; a front server of now has retired them and the Printers section pairs)
 async function setUp({ printer = file('printer-no-printer.json') } = {}) {
   const clock = new FakeClock();
-  const server = new FakeFrontServer();
+  const server = new FakeFrontServer({ printersBefore: true });
   server.setPrinter(printer);
   const store = createStore();
   store.set({ group: GROUP, groups: file('me.json').groups });

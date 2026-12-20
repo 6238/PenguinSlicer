@@ -114,7 +114,7 @@ The Settings step asks for the filament, the printer, the nozzle and the profile
 Profile menu one quiet line says what slices: "Print settings: Orca's 0.24mm Balanced Quality
 @BBL H2S 0.6 nozzle, with Structural's changes." Where the Layers word has no Orca print
 settings of its own: "Print settings: Orca's 0.10mm Standard @BBL H2S 0.2 nozzle, with Pulley's
-changes. Orca has nothing thinner for a 0.2 mm nozzle, so Thin prints as Medium here."
+changes. Orca has nothing thinner for a 0.2 mm nozzle. Thin prints as Medium here."
 
 **A change this printer type and nozzle do not allow** shows one amber sentence naming the
 profile, the setting and the limit, and Next is off until another nozzle or profile is chosen:

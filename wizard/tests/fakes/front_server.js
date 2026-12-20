@@ -292,6 +292,64 @@ function stage1Step(method, path, body, headers, { before, configurationUnusable
   return null;
 }
 
+// ---- stage 2 of the plan before other Onshape groups (the contract's "Several printers and
+// other Bambu Lab models"), from contracts/examples/wizard-front/. The default answers:
+// GET /api/printers the list of printers.json (with `slice`, printers-for-plate.json), each of
+// the six writes and the fetch its success. A test scripts a
+// refusal with `refusePrinters` (the example and its status, the contract's), or any other answer
+// with `script`. A front server of before (`before`, or `printersBefore` for one of stage 1, with
+// the stage 1 routes) answers every one of them 404 front.no_such_request. The pairing routes are
+// retired (`pairingRetired`, 404 front.no_such_request), as a front server of stage 2 retires them
+// now that the page pairs from the Printers section; a front server of stage 1 or before answers
+// them as built (the printer's model).
+
+// One example of stage 2's page requests.
+export function printersExample(name) {
+  return example(`wizard-front/${name}`);
+}
+
+// The status of each refusal example of stage 2, as the contract gives it.
+export const PRINTERS_REFUSALS = {
+  'printer-connector-name-taken.json': 409, 'printer-name-taken.json': 409,
+  'printer-name-invalid.json': 422, 'printer-serial-invalid.json': 422,
+  'printer-connector-unknown.json': 404, 'printer-connector-offline.json': 409,
+  'printer-nozzles-invalid.json': 422, 'printer-values-no-answer.json': 504,
+  'printer-values-needs-restart.json': 409,
+  'printer-was-removed.json': 404, 'printer-too-many-printers.json': 409,
+  'printer-too-many-connectors.json': 409, 'printer-send-printer-not-named.json': 409,
+  'printer-pairing-retired.json': 404, 'printer-send-model-cannot-be-sent-to.json': 409,
+  'printer-send-plate-for-another-model.json': 409, 'printer-send-storage-card-missing.json': 409,
+  'printer-send-storage-card-problem.json': 409,
+};
+
+const CONNECTOR_PATH = /^\/api\/printer\/connectors\/d[0-9a-f]{16}$/;
+const PRINTER_PATH = /^\/api\/printer\/printers\/p[0-9a-f]{16}$/;
+const VALUES_PATH = /^\/api\/printer\/printers\/p[0-9a-f]{16}\/values$/;
+
+// The default answer of a stage 2 request, or null for any other request.
+function stage2Step(method, path) {
+  const [route, query] = [path.split('?')[0], new URLSearchParams(path.split('?')[1] ?? '')];
+  const answer = (status, file) => steps.answer(status, printersExample(file));
+  if (method === 'GET' && route === '/api/printers') return answer(200, query.get('slice') ? 'printers-for-plate.json' : 'printers.json');
+  if (method === 'POST' && route === '/api/printer/connectors') return answer(201, 'printer-connector-paired.json');
+  if (CONNECTOR_PATH.test(route)) {
+    if (method === 'PATCH') return answer(200, 'printer-connector-renamed.json');
+    if (method === 'DELETE') return answer(200, 'printer-removed.json');
+  }
+  if (method === 'POST' && route === '/api/printer/printers') return answer(202, 'printer-add-accepted.json');
+  if (PRINTER_PATH.test(route)) {
+    if (method === 'PATCH') return answer(200, 'printer-updated.json');
+    if (method === 'DELETE') return answer(200, 'printer-removed.json');
+  }
+  if (method === 'GET' && VALUES_PATH.test(route)) return answer(200, 'printer-values.json');
+  return null;
+}
+
+// Whether a request is one of stage 2's new routes, which a front server of before does not know.
+function isStage2Route(method, path) {
+  return stage2Step(method, path) !== null;
+}
+
 // The default answer to each request of the contract that phase 2 makes, from its examples.
 function defaultStep(method, path, body) {
   const route = path.split('?')[0];
@@ -316,7 +374,7 @@ function defaultStep(method, path, body) {
 
 // The requests that change something, which carry the wizard's mark (the contract's "The wizard's
 // mark and the origin"); the front server checks it from phase 3.
-const CHANGING = new Set(['POST', 'PUT', 'DELETE']);
+const CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 export const MARK = 'x-penguinslicer-wizard';
 
 export class FakeFrontServer {
@@ -331,8 +389,16 @@ export class FakeFrontServer {
   // unless `version` is given; `serveAsBefore(on)` turns it on or off mid-test.
   // configurationUnusable: `GET /api/configuration?shape=new` answers the unusable form
   // (configuration-unusable.json) in place of the built-in default; a field a test may set.
-  constructor({ version, checksMark = true, before = false, configurationUnusable = false } = {}) {
+  // printersBefore: a front server of stage 1 (the stage 1 routes, not stage 2's): GET
+  // /api/printers and stage 2's writes and fetch 404 front.no_such_request. pairingRetired: POST
+  // and DELETE /api/printer/pairing answer 404 front.no_such_request, as a front server of stage 2
+  // does now that the page pairs from the Printers section; on by default for a front server of
+  // now, off for one of stage 1 or before (or when a test turns it off).
+  constructor({ version, checksMark = true, before = false, configurationUnusable = false, printersBefore = false, pairingRetired = !(before || printersBefore) } = {}) {
     this.before = before;
+    this.printersBefore = printersBefore;
+    this.pairingRetired = pairingRetired;
+    this.printersRefusals = [];   // [{method, path, file}], each met once
     this.newerVersion = version ?? VERSION;
     this.version = version ?? (before ? BEFORE_VERSION : VERSION);
     this.configurationUnusable = configurationUnusable;
@@ -385,6 +451,14 @@ export class FakeFrontServer {
   // and example file the contract's, with `Retry-After: retryAfter` when given.
   refuse(kind, code, { retryAfter } = {}) {
     this.printer.refusals.push({ kind, code, retryAfter });
+    return this;
+  }
+
+  // The next request matching `method` and `path` (a string, or a regular expression) is refused
+  // with that stage 2 refusal example, at the status the contract gives it.
+  refusePrinters(method, path, file) {
+    if (!(file in PRINTERS_REFUSALS)) throw new Error(`${file} is not a refusal of stage 2's routes`);
+    this.printersRefusals.push({ method, path, file });
     return this;
   }
 
@@ -447,6 +521,20 @@ export class FakeFrontServer {
   // The answer a request meets when no script gives it one: the printer's model, else the
   // contract's example.
   unscripted(method, path, body, headers = {}) {
+    const refusal = this.printersRefusals.findIndex((r) => r.method === method && matches(r.path, path));
+    if (refusal >= 0) {
+      const [{ file }] = this.printersRefusals.splice(refusal, 1);
+      return steps.answer(PRINTERS_REFUSALS[file], printersExample(file));
+    }
+    if (this.pairingRetired && path.split('?')[0] === '/api/printer/pairing' && ['POST', 'DELETE'].includes(method)) {
+      return steps.answer(404, printersExample('printer-pairing-retired.json'));
+    }
+    if (isStage2Route(method, path)) {
+      if (this.before || this.printersBefore) return steps.report(errorReport('front.no_such_request'));
+      // every printer request names the Onshape group, as the printer's model checks it
+      if (!headers['x-penguinslicer-group']) return steps.report(errorReport('front.group_not_allowed'));
+      return stage2Step(method, path);
+    }
     const printer = this.printer.answer(method, path, headers, body);
     if (printer && printer[0] === 'stream') return this.deliveryStream(printer[1]);
     if (printer) return steps.answer(printer[1], printer[2], printer[3]);

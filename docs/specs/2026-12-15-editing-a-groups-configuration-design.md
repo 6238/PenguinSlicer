@@ -380,15 +380,18 @@ Nothing beyond approving this design: no choice is left here.
 
 ## Differences from the code as built
 
-- The header's reload glyph becomes the gear; the line reads "Config: PenguinSlicer default"
-  for an Onshape group that never saved. The area and reads are new.
 - Built in stage 1 of [the plan](../plans/2026-12-17-before-other-groups-plan.md) (Thu
   2026-12-17), under the screens: the differences, the conversion, profiles with Layers, the
   built-in default's identifiers and changes, the save with its identifier, limit and
   history, the history and file routes, the page's read by id and "The parts now use …", and
-  the reworded sentences. What remains: no screen saves, and Download and Put back from a
-  file have no page; a newer configuration read on the Preview or Send step still always
-  slices again; the upload switch stays.
+  the reworded sentences. Built in stage 2 (Thu 2026-12-17), not yet shipped: the gear, the
+  area with its band, list, menu and named back button, one form at a time with its guard,
+  the save with its identifier, retries and three conflict messages, and For download with
+  its task; the area lists Printers only. A save while the slice service cannot be reached
+  shows "Saving…" through the quiet retries and then the panel line, not a refusal on the
+  form. What remains: no filament's section, Add a filament or History, so Download and Put
+  back from a file have no page; a newer configuration read on the Preview or Send step still
+  always slices again; the upload switch stays.
 - **From the text before the mockup rounds:** the header, card rows, "Close configuration" and
   "Back to configuration" became the band, the list and the named back button; one section per
   filament replaced Filaments and Profiles; Uploaded files, a filament's colour and place, a

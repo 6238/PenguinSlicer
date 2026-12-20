@@ -1,9 +1,12 @@
 # Printer delivery
 
 Printer delivery takes a sliced file and gets it printed on a Bambu Lab printer, and says
-at every moment how that is going. As built, only one printer is known to it: **the H2S**,
-the Bambu Lab H2S of FRC Team 6238, the first printer. Whether any other model is
-supported is undecided ([Which printers are supported](#which-printers-are-supported)).
+at every moment how that is going. An Onshape group may have several printers, reached
+through one or more printer connectors, each serving up to ten printers
+([Printer connectors and printers](#printer-connectors-and-printers)). One printer has
+been seen printing from PenguinSlicer: **the H2S**, the Bambu Lab H2S of FRC Team 6238.
+The other single-nozzle Bambu Lab models are sent to on what is believed of them until
+their first prints are read ([Which printers are supported](#which-printers-are-supported)).
 This guide is for the person who decides whether
 printer delivery is being built correctly: what it must do, how it does the hard parts,
 its limits, its security, and what is still open. What a builder needs (every setting,
@@ -27,7 +30,7 @@ What only the session at the real printer can still settle is listed in
 [What only the session at the H2S can settle](#what-only-the-session-at-the-h2s-can-settle),
 and what is built and what is not in
 [What is built and what is not](#what-is-built-and-what-is-not). The wizard's Send step
-offers the download of the sliced file and, with a printer paired, sending to the
+offers the download of the sliced file and, with a printer added, sending to a chosen
 printer, the print card (the card on which the Send step follows a print) and the
 printer-status icon (the small pill in the wizard's header that shows the printer's
 state).
@@ -42,8 +45,9 @@ it. It also answers, at any time, what the printer is doing, whoever started the
 
 It is a component of its own because it is the only one that knows printers. It owns:
 
-- the link between a group (the users who share one configuration and one printer) and
-  the printer connector that reaches its printer;
+- the link between an **Onshape group** (the users who share one configuration and its
+  printers) and the printer connectors that reach its printers, and which printer each
+  printer connector serves;
 - the **delivery job**: one sliced file on its way to one printer, from the moment it is
   sent until the print ends;
 - the decision to start a print, and the guarantee that a print is never started twice;
@@ -53,10 +57,11 @@ It is a component of its own because it is the only one that knows printers. It 
 
 It knows nothing of slicing. The sliced file is opaque to it: the profiles the plate was
 sliced with travel inside the file ([the sliced file's contract](../contracts/sliced-file.md)),
-and of the plate it knows only three facts the sliced file's summary gives with each send:
-the filament's material, the nozzle's diameter and the nozzle's flow. It compares them with
-what the printer reports, refusing a send for another nozzle and warning of another
-material, and lets the user choose which filament source the print is drawn from. It never
+and of the plate it knows only four facts the sliced file's summary gives with each send:
+the printer type it was sliced for, the filament's material, the nozzle's diameter and the
+nozzle's flow. It compares them with what the printer reports, refusing a send for another
+model or another nozzle and warning of another material, and lets the user choose which
+filament source the print is drawn from. It never
 signs anyone in and never learns how its caller does. It never holds a sliced file longer
 than a delivery needs.
 
@@ -142,15 +147,14 @@ printer on Sat 2026-12-05; what is still unseen there waits for **the session at
 session of trying and measuring at the real printer
 ([What only the session at the H2S can settle](#what-only-the-session-at-the-h2s-can-settle)).
 
-**At the printer.** The printer must be in its LAN-only mode with its Developer Mode
-switched on, both set at the printer's own screen. The connector as built says why when a
-printer does not answer it: the printer's firmware refuses a print started by software
-other than Bambu's in any other mode. The administrator also reads the printer's
-**access code** (the password the printer shows on its screen for programs on its
-network) and, where the connector cannot find the printer by itself, its network address
-and serial number. What the printer gives up while in that mode (Bambu's own cloud
-services, for example) is not yet known
-([The printer's required mode](#the-printers-required-mode)).
+**At the printer.** The printer must be in its LAN Only Mode with its Developer Mode
+switched on, both set at the printer's own screen; the firmware refuses a print started by
+software other than Bambu's in any other mode
+([The printer's required mode](#the-printers-required-mode)). The administrator also reads,
+on the printer's screen, its **serial number**, its **IP address** and its **access code**
+(the password the printer shows for programs on its network): the three values typed on the
+page to add the printer. Where each is on each family's screen is in the guide page
+[Getting a Bambu Lab printer ready for PenguinSlicer](../docs/guides/bambu-lab-printer-ready.md).
 
 **At the connector's computer.** The administrator:
 
@@ -160,19 +164,16 @@ services, for example) is not yet known
    PenguinSlicer at, followed by "/connector.py", into a folder of its own that is not synced to a cloud (the settings
    kept beside the file hold the printer's access code). Nobody signs in to download it,
    and the file already carries the address it came from, so no address is ever typed;
-3. runs the connector's pair command in a terminal window. The connector listens on the
-   local network for five seconds for printers announcing themselves and lists those it
-   hears, to choose from by number. If it hears none, which is usual on a network that
-   keeps its computers apart, it asks for the printer's address and checks at once that
-   it can reach the printer there, then asks for the serial number. It then asks for the
-   access code, connects to the printer and waits up to twenty seconds for the printer's
-   first status document. A printer that does not answer gets the connection check's one
-   sentence for the first thing that is wrong, and nothing is saved
-   ([The connection check](#the-connection-check)). On success the connector shows the
-   pairing code ([Pairing](#pairing));
-4. runs the connector's run command and leaves that terminal window open. The connector runs
-   only while that window and that computer do; nothing starts it again after a
-   restart ([A connector that was switched off](#a-connector-that-was-switched-off)).
+3. runs the connector's run command in a terminal window and leaves it open. It asks
+   nothing: with no pairing yet it shows a **pairing code**, to type into PenguinSlicer
+   under Add a printer connector ([Pairing](#pairing)). The connector runs only while that
+   window and that computer do; nothing starts it again after a restart
+   ([A connector that was switched off](#a-connector-that-was-switched-off));
+4. then, on PenguinSlicer's page, adds each printer to that printer connector with its
+   serial number, IP address and access code
+   ([Printer connectors and printers](#printer-connectors-and-printers)). The printer
+   connector checks the printer at once and the page says whether it was added, or the one
+   thing in the way.
 
 The commands are given in the form the person's own system takes, read from how the file
 was saved: on Windows the file is started through `uv`, and on macOS and Linux the file
@@ -187,18 +188,21 @@ it and starting it again. When PenguinSlicer or the package index cannot be reac
 file says so in one line and runs the copy already on that computer, so a connector that
 was working keeps working; only the very first start needs both.
 
-A third command, status, runs the connection check and says what the connector sees (its
-settings without its secrets, each step of the check, whether PenguinSlicer hears it) and
-disturbs nothing, so it can be run beside a running connector when the wizard says the
-printer is offline.
+Two other commands exist. Status runs the connection check for each printer in turn and
+says what the connector sees (its settings without its secrets, each step of the check,
+whether PenguinSlicer hears it) and disturbs nothing, so it can be run beside a running
+connector when the wizard says a printer is offline. Pair shows a new pairing code and keeps
+the printers; it refuses to start while the run command runs on that computer, since the
+two would write the same settings.
 
 **What the connector's screen shows while it runs.** Only what the person at that computer
 needs, each line beginning with the date and the time. Every sentence the connector shows
 an administrator, on its screen, in its help and in its failure reasons, calls the relay
 "PenguinSlicer", the name the administrator knows it by, and calls itself "the printer
-connector". The screen says: that it started, for which PenguinSlicer and which printer;
+connector". The screen says: that it started, for which PenguinSlicer and which printers;
 the pairing code to type into PenguinSlicer, and a new one when the old has run out; that
-it is paired, or that it has been unpaired and how to pair it again; that PenguinSlicer, or
+it is paired, and under which name; that a printer was added or removed; that it was
+removed in PenguinSlicer, or that its pairing was not recognised, and what to do; that PenguinSlicer, or
 the printer, has stopped answering, said once with the time it began, and once more when it
 answers again, with how long it was out; that a print arrived from PenguinSlicer; that the
 print could not be sent to the printer, and at which step; for a print it sent, that the
@@ -216,9 +220,9 @@ A program installed with a double click, with no terminal, is not built and not 
 ### The connection check
 
 When the printer connector cannot talk to the printer, it finds the first thing in the way
-and says that one thing, in place of one paragraph of every possible cause. The pair
-command runs it when the printer does not answer, and the status command every time. It
-takes six steps, in order, and stops at the first that fails:
+and says that one thing, in place of one paragraph of every possible cause. The status
+command runs it for each printer. It takes six steps, in order, and stops at the first that
+fails:
 
 1. **The ports.** It opens the printer's two network ports, its status port and its file
    port, each within five seconds. If either fails: this computer cannot reach the printer at
@@ -234,10 +238,11 @@ takes six steps, in order, and stops at the first that fails:
    Windows fills it in.
 3. **The secure connection** on the status port. If it fails, the sentence names what failed.
 4. **The access code.** The printer must accept the access code typed. If it refuses: check
-   it against the one on the printer's screen, and type it again at the next pair. Only a
-   refusal the printer gives for a wrong code is said this way; a login the printer does not
-   answer, or turns down for another cause, is said as a login that did not complete, with
-   what failed, and the advice to pair again and, if it goes on, turn the printer off and on.
+   it against the one on the printer's screen, and enter it again on that printer's screen
+   in PenguinSlicer's Printers section. Only a refusal the printer gives for a wrong code is
+   said this way; a login the printer does not answer, or turns down for another cause, is
+   said as a login that did not complete, with what failed, and the advice, if it goes on,
+   to turn the printer off and on.
 5. **The first message.** Asked for its whole report under the serial number typed, the
    printer must send one message within ten seconds. If it accepts the code and sends
    nothing: check the serial number, then that the printer is in LAN-only mode with Developer
@@ -253,44 +258,44 @@ connector's and not PenguinSlicer's, since only that computer can reach the prin
 
 ## Pairing
 
-Pairing links a group to the printer connector that reaches its printer. A group has one printer.
+Pairing links an Onshape group to one **printer connector**: the connector on one
+computer, on the same network as the printers it serves. An Onshape group may pair up to
+twenty printer connectors, and each serves up to ten printers, added on the page
+([Printer connectors and printers](#printer-connectors-and-printers)).
 
 ### How a group and a connector are paired
 
 Pairing needs someone at the connector's computer and a signed-in user; they may be the same
 person or two people on the telephone.
 
-1. **The connector makes the code.** Someone runs the connector's pair command on the connector's
-   computer, from the file downloaded from the PenguinSlicer the group uses, which carries
-   that address; nobody types it. A connector paired with one PenguinSlicer and started from
-   a file of another says so and asks to be paired again before it does anything. The
-   connector finds the printer, asks for its access code, and makes two
-   things: a **pairing code**, eight letters and digits shown as two groups of four
-   (forty random bits, with the letters that are easily misread left out), and a **connector
-   id**, a random id it keeps for good. It also reads **the printer's name**: the name
-   the printer itself reports, which its owner gave it at the printer. The printer
-   reports its name and model only when it announces itself on the network; a printer
-   whose address had to be typed has neither, and PenguinSlicer then names it "Bambu
-   Lab printer". The pair command shows the code and keeps it in a small file of its own
-   beside the connector's settings, never in the settings themselves, until the connector has
-   its token. The connector's run command shows the code too and, every six seconds,
-   offers the relay the code, its connector id and the printer's name and model. The relay
-   remembers, in its memory only, which connector is offering which code.
-2. **A user types the code into PenguinSlicer, once.** Any signed-in user of the group
-   may do it, from any computer, in the pairing form, which is in the printer details
-   (the small box that opens from the printer-status icon) and nowhere else. If a connector
-   is offering that code, the relay writes the group's **paired-printer record** (one
-   small document for each group, kept in the state bucket) naming that connector and
-   holding the printer's name and a hash of the code. Nobody types the printer's name:
-   the name every page shows is the one the connector sent. If no connector is offering the
-   code, the user is told at once that no connector is showing that code and to try again
-   in a moment.
-3. **The connector's next offer is answered with its token.** The relay checks the offered
-   code against the hash in the record, gives the connector **the connector's token**, removes
-   the hash, and the code is dead. The token names the connector and its group, is signed
-   with **the relay's secret key** (one of the front server's secrets, described under
-   [Security](#security)), and is what the connector presents on every request from then
-   on.
+1. **The connector makes the code.** Someone starts the connector's run command on the
+   connector's computer, from the file downloaded from the PenguinSlicer the Onshape group
+   uses, which carries that address; nobody types it. A connector paired with one
+   PenguinSlicer and started from a file of another says so before it does anything. With
+   no pairing, it makes two things: a **pairing code**, eight letters and digits shown as
+   two groups of four (forty random bits, with the letters that are easily misread left
+   out), and a **connector id**, a random id it keeps for good. It shows the code and keeps
+   it in a small file of its own beside the connector's settings, never in the settings
+   themselves, until the connector has its token, and every six seconds offers the relay
+   the code, its connector id and the pairing it held before, if any. The relay remembers,
+   in its memory only, which connector is offering which code. The pair command makes a new
+   code in the same way for a connector already paired.
+2. **A user types the code into PenguinSlicer, once**, with a name for the printer
+   connector: any signed-in user of the Onshape group, from any computer, under Add a
+   printer connector in the Printers section of the configuration area. If a connector is
+   offering that code, the relay writes the printer connector's **record** (one small
+   document for each printer connector, kept in the state bucket) naming it and holding a
+   hash of the code. If no connector is offering the code, the user is told at once that no
+   printer connector is showing that code and to try again in a moment. A name another
+   printer connector of the Onshape group has, or a twenty-first printer connector, is
+   refused with its own sentence.
+3. **The connector's next offer is answered with its token** and its name. The relay checks
+   the offered code against the hash in the record, gives the connector **the connector's
+   token**, removes the hash, and the code is dead. The token names the connector, its
+   Onshape group and this pairing, is signed with **the relay's secret key** (one of the
+   front server's secrets, described under [Security](#security)), and is what the
+   connector presents on every request from then on. Its screen says that it is paired with
+   PenguinSlicer under its name.
 
 A code is good for fifteen minutes and for one use. A connector still unpaired after the
 fifteen minutes makes a new one and shows it, so a code left on a screen overnight opens
@@ -305,49 +310,28 @@ is typed until the connector collects its token, normally a few seconds: the con
 offers its code every six seconds, the fastest the relay's ten offers a minute from one
 address allows.
 
-**What a user sees.** With no printer paired, the printer-status icon reads "No
-printer" and the printer details hold the pairing form. The Send step has no form of its
-own and offers no Send: it says that the sliced file cannot be sent directly to the
-printer, links to the instructions for pairing a printer, which say that the code is typed
-in the printer details, and offers the download of the sliced file. Once a right code is
-typed the form goes, and the icon shows a grey dot and "…" until the connector's first
-sync, within a few seconds: the tab that paired asks every second for up to thirty seconds,
-so the icon turns within a second of the connector's first report. The form, its words and what it shows for a wrong
-code are the wizard's ([its guide](../wizard/README.md#pairing-a-printer)).
+**What a user sees.** With no printer added, the printer-status icon reads "No printer".
+The Send step offers no Send: it says that the sliced file cannot be sent directly to a
+printer, links to the instructions for adding a printer, and offers the download of the
+sliced file. The Printers section's screens, their words and what they show for a wrong code
+are the wizard's ([its guide](../wizard/README.md)).
 
-**Unpairing** removes the paired-printer record. It is offered in the printer details
-and nowhere else, and any user of the group may unpair; there are no permissions inside
-a group. Unpairing is off while a print is being followed, that is, while a delivery job
-of the group has not ended: the wizard shows the link switched off and says why, and the
-relay itself refuses an unpairing then, naming the printer, so that a second page or an
-old one cannot do what the wizard withholds. That refusal is the recommendation of an
-item still open to the owner
-([Unpairing while a delivery job has not ended](#unpairing-while-a-delivery-job-has-not-ended)).
-After an unpairing the connector's next request is refused: the relay gives an unpaired
-connector an answer of its own, apart from the one for a token it cannot read. The connector says plainly on its
-own screen that it has been unpaired, forgets its token and any answer it still had to
-give the relay, starts no print it had not yet started, and waits for its pair command
-to be run again; once that is run and the new code typed, the same connector is paired
-again under its same connector id. It sends nothing more until then but its reports about
-itself, which are kept marked as unproven ([Connector telemetry](#connector-telemetry)).
+**Pairing again** keeps the printers wherever it can. The pair command, run at the
+connector's computer, asks nothing and clears no printer: it makes a new code and offers it
+with the pairing it held. When the code is typed, the answer that gives the token says what
+stands: typed into the same Onshape group, every printer stays; if the earlier pairing was
+removed in PenguinSlicer, the connector clears that pairing's printers and starts empty;
+if PenguinSlicer has no record of the earlier pairing (a lost record, or a pairing into
+another Onshape group), the connector keeps those printers but uses none of them until they
+are added again, and says so on its screen. A printer PenguinSlicer still lists that the
+connector no longer holds (its settings were lost) is taken off the page at the first sync,
+so no printer is listed that no printer connector holds. A pairing whose token is never
+collected is undone fifteen minutes after the code was typed.
 
-**Pair run again on a paired connector** says that it is already paired, names
-PenguinSlicer's address and the printer, asks nothing and changes nothing. To pair it
-again on purpose, someone unpairs it in PenguinSlicer and runs the pair command with its
-option to start afresh, which keeps the connector id, keeps its former token as the proof
-that the id is its own (see [Security](#security)), and shows a new code. If nobody
-unpaired it first and the new code is typed into another group, the first group's
-pairing ends then; typed into the same group, the user is told the group already has a
-printer.
-
-**Pairing again** after unpairing is pairing: the pair command is run on the connector's
-computer and a user types the new code. Three cases of pairing again are built on the
-recommendations of an item still open to the owner
-([Pairing again: three cases](#pairing-again-three-cases)): a group that types a code
-while it has a paired-printer record is refused, and told to unpair its printer first; a
-paired connector whose pair command is run again says so and changes nothing, as above; and
-a record whose connector never collects its token is removed fifteen minutes after the code
-was typed, so that the group reads "No printer" again.
+**Moving a printer connector to another computer** is copying its settings to the new
+computer and pairing it again there under the same name: its id travels in the settings,
+so its printers stay and nothing is typed again
+([the printer connector's guide](../docs/guides/printer-connector.md)).
 
 ### A settings file that holds a pairing code
 
@@ -355,21 +339,207 @@ The connector's settings never hold a pairing code. A settings file written by t
 first release, which called itself 1.0.0, may hold one, since that version kept its code as a lasting secret
 there. The connector drops such a code from its settings when it next starts. If that connector
 was never paired, it offers the code once more until someone types it; if it was already
-paired, it never offers that code again, so an unpairing later leaves it waiting for a new
-code from the pair command.
+paired, it never offers that code again, so a removal later leaves it waiting for a new
+code.
+
+## Printer connectors and printers
+
+An Onshape group's printers and printer connectors are kept in the Printers section of the
+configuration area, which any user of the Onshape group may change; there are no
+permissions inside an Onshape group. Each printer belongs to one printer connector. The
+relay keeps one small record for each printer connector and one for each printer in the
+state bucket, and no record holds a printer's serial number, IP address or access code.
+
+**The limits**, each with its own sentence on the page: twenty printer connectors for an
+Onshape group; ten printers for a printer connector; five printers being added to one
+printer connector at once. A name is one to forty characters, unique among the Onshape
+group's printer connectors, or among its printers, whatever the letters' case. A rename is
+taken as the last one typed, never refused because someone else changed the printer
+meanwhile. A printer's list of nozzles holds one to eight, each of 0.2, 0.4, 0.6 or 0.8 mm,
+standard or High Flow (a 0.2 mm nozzle standard only); two users adding a nozzle at once
+both keep theirs.
+
+### Adding a printer
+
+A user types the printer's name, serial number, IP address and access code under Add a
+printer, on the printer connector it is reached from. The relay writes the printer's record,
+holds the three values in its memory only until the printer connector collects them at its
+next sync, and the printer connector checks them at once, one printer at a time, without
+holding up its other printers:
+
+1. It reads the printer's certificate at that IP address within fifteen seconds and checks
+   that it names the serial number typed. Nothing answering, another serial number, or the
+   same printer already added under another name each ends the addition with its own
+   sentence.
+2. It logs in with the access code and waits up to twenty seconds for the printer's first
+   status. A refused access code, or a printer that answers but sends no status (the usual
+   sign of LAN Only Mode or Developer Mode off), ends it with its own sentence.
+3. Only then does it write the printer, with its access code, into its own settings, and
+   report that it was added.
+
+The page shows the result, and every user of the Onshape group sees it in the Printers
+section for ten minutes. An addition with no result ten minutes after the press ends "not
+added" and the printer connector drops anything it held of it. Every repeat of one press (a
+lost answer, a second click, a reload) reaches the same printer, so one press is never two
+printers. No answer, sentence or log line holds any part of a typed value.
+
+### Removing a printer or a printer connector
+
+A removal is never refused for what the printer is doing. It is one decision, written once
+in the record, and everything that follows it is completed from the record by whichever
+front server reads it next, so a restart or a deploy in the middle leaves nothing half done:
+
+- A print not yet started on that printer is ended, and its sender reads that the printer was
+  removed before it started, or, for one being started, to check the printer's screen.
+- **A print going at the printer goes on printing**, no longer followed by PenguinSlicer; its
+  sender reads that, and to look at the printer's screen for how it ends. A stop asked and not
+  yet taken by the printer connector is ended with the words to stop it on the printer's
+  screen.
+- The printer connector is told at its next sync to forget the printer: it drops the printer
+  and its access code from its settings, and starts nothing more on it.
+
+Removing a printer connector removes its printers the same way, and the printer connector,
+at its next request, forgets the access codes of every printer it served there and shows a
+new pairing code. A printer connector that PenguinSlicer merely fails to recognise (a lost
+record, or a deploy in progress) keeps its printers and its token and keeps trying; it
+forgets nothing unless PenguinSlicer says plainly that its pairing was removed.
+
+Each pairing, rename, addition and removal, and each nozzle added or removed, is a line in
+the Onshape group's configuration history, written once whatever restarts in between.
+
+**Restarts and two front servers.** During a deploy two front servers share the state
+bucket for a couple of minutes. Every decision about a printer or a printer connector is
+read from the state bucket at the moment it is made and written so that of two decisions at
+once exactly one wins. A table of required orderings (a deploy, a restart, a lost request or
+a lost answer at each moment of an addition and a removal) is held by tests that run the
+real printer connector and the relay together on a fake clock.
+
+### The three values
+
+A printer's serial number, IP address and access code are kept only in its printer
+connector's settings, on the connector's computer. When a user opens the printer's screen in
+the Printers section, PenguinSlicer asks the printer connector for them at its next sync and
+passes them to the page: they **pass only through the front server's memory**, and are never
+stored, written to a log or sent to Sentry. A printer connector that is offline is said at
+once; one that does not answer within fifteen seconds is said with Try again. Neither the
+page nor the server asks again by itself. A test plants made-up values and searches the
+state bucket, every log line, the printed output and the Sentry stand-in for them.
+
+### Sending to one of several printers
+
+A send names its printer, chosen on the Send step. Each printer holds its own delivery job,
+so two printers of one printer connector print at once; a second send to a busy printer is
+refused as before. A send to a printer that was removed is refused, naming who removed it.
+The printer messages each printer sends are counted against the day's ceiling for that
+printer, so one busy printer never silences the others
+([Connector telemetry](#connector-telemetry)).
+
+## Which printers are supported
+
+Every single-nozzle Bambu Lab model PenguinSlicer slices for may be sent to, but only one has
+been seen doing it. The relay holds one table of the models, grouped by **family** (models
+that report, start a print and take files the same way): the X1 family (X1 Carbon, X1,
+X1E), the P1 family (P1P, P1S), the A1 family (A1, A1 mini), the P2S, and the H2 family
+(H2S). For each family the table says how the printer reports its state, whether it prints
+only from a storage card, where a sliced file is put and how the start names it, how often it
+may be asked for its whole report, where the two modes are on its screen, and which fault
+table its codes are read from. Every fact carries a mark saying where it comes from: seen at
+the H2S, read in Orca's files, said by Bambu Lab's blog, said by a third-party guide, or
+claimed by a community library or report. **Every fact but the H2S's is believed.**
+
+Each model has a **standing**, worked out from the model the printer reports, never from a
+user's choice:
+
+| Standing | Models | What it means |
+|---|---|---|
+| Seen | H2S | Printed from PenguinSlicer and read right from its own messages |
+| Believed | X1 Carbon, X1, X1E, P1P, P1S, A1, A1 mini | Sent to on the family's believed facts; its first prints are read from the log to move it to seen |
+| Slicing only | P2S | Sliced for and downloaded, never sent to: nothing read says how it reports or starts a print |
+| Two nozzles | H2D, H2D Pro, X2D | Neither sliced for nor sent to ([the backlog entry](../docs/plans/penguin-slicer-plan.md#one-nozzle-of-a-two-nozzle-printer)) |
+| Not in the catalog | H2C, A2L, and any model no table names | Neither sliced for nor sent to |
+| Model not known | A printer that has not said which model it is, or whose answer and serial number disagree | Not sent to until it says |
+
+**How the model is learned.** The printer connector asks each printer which model it is at
+each connection (seen answered by the H2S on Sun 2026-12-13); with no answer, it reads the
+model from the first three characters of the serial number, by a table PenguinSlicer sends
+it. It sends the model to PenguinSlicer, never any part of the serial number.
+
+**At Send**, a printer whose standing is not seen or believed is refused with a sentence that
+says why ("PenguinSlicer does not slice for a Bambu Lab A2L yet." and its like). A plate
+sliced for another printer type than the printer's model is refused, saying to slice it again
+for that printer. A model of a family that prints only from a storage card, whose report says
+it has no card or a card in trouble, is refused, saying to put a card in or check it. A start
+the printer refuses because it could not verify where the command came from ends the print
+with the advice to check the two modes; a printer whose report shows it may take only signed
+commands carries a warning, which refuses nothing.
+
+**From believed to seen.** The first time a printer of a believed model reports, the relay
+writes one line, which the front server sends to Sentry once a model as "model not yet seen",
+so the owner learns that a new model has arrived. Everything the printer sends is already
+kept whole in the log, and the printer connector notes, for a believed model only, the
+printer's answer to the model question, the start it sent and the printer's answer to it,
+and the file it put on the printer. A calibration run reads those and corrects the family's
+facts as data, never code; one whole print read right moves the model to seen. A person at
+such a printer follows [First prints on a new model](../docs/guides/first-prints-on-a-new-model.md).
+A fault from an X1, P1 or A1 printer shows the printer's own code with no sentence, since
+those families' fault tables are not fetched yet
+([the backlog entry](../docs/plans/penguin-slicer-plan.md#fault-sentences-for-the-x1-p1-and-a1)).
+
+## One reading for every model
+
+The printer connector reads every model's report the same way. A printer that sends its
+whole state each time (the H2S, believed of the X1) and one that sends its whole state once
+and then only what changed (believed of the P1 and A1) both end in one picture, merged in
+the connector, which PenguinSlicer reads as before. Asking a printer for its whole report
+too often can trouble the P1 and A1 families, so every such request passes through one gate
+for each printer, kept at the family's least gap (five minutes for the P1 and A1, believed;
+three seconds for the H2S); a request the gate holds is sent when the gap ends, never
+dropped. Before starting a print on a printer that reports only what changed, the connector
+asks for one whole report and checks the chosen filament source against it, so a slot
+emptied meanwhile stops the print before it starts. The start is the connector's own
+message, field for field the one the H2S took on Sat 2026-12-05, but for where it names the
+file: on the printer's own storage for the H2S, on the storage card for the P1 and A1
+(believed). The file is put where the family keeps it.
+
+Believed and open: what the merge does with a slot emptied while the printer sends only what
+changed (it keeps the slot's last material until the next whole report) waits for a slot run
+out at the H2S, the checklist's case "a slot run out"; and every fact of the families but
+the H2S's.
+
+## A printer connector of before, after the release
+
+The release that brings several printers changes what passes between the printer connector
+and PenguinSlicer, all at once, so a printer connector that keeps running the code it had
+before the release cannot serve the new shapes. Tested against a copy of the printer
+connector as released, from a home paired before the update, with a print going at the
+printer and another sent and not yet collected:
+
+- **It keeps its token and its printer.** Nothing is forgotten on either side: PenguinSlicer
+  turns the old record into a printer connector named after the person who paired it, with
+  its one printer, and the printer connector's settings are untouched.
+- **It is given nothing to do, and it does nothing to the printer.** No start, no file, no
+  stop. A print not yet started ends with "The print did not start, because the printer
+  connector needs a restart to take PenguinSlicer's update.", and the printer reads, on the
+  page, that the printer connector needs a restart, with a link to how to restart it. Its own
+  screen says nothing of it: the code it runs has no words for this.
+- **A print going at the printer goes on printing**, and its delivery job stays open.
+- **It must be restarted.** Stopping it and starting it again fetches the new code; it then
+  keeps its token, is given its printer's new id at its first sync, and sends work again; a
+  print that ended meanwhile shows how it ended. **No pairing again** is needed on this path.
 
 ## A connector that was switched off
 
 The connector's computer may be restarted, put to sleep, or switched off for a summer. Once
 the connector is started again it reconnects and works, with no pairing again.
 
-- **Its token has no end date.** The relay accepts a token by its signature and, in phase
-  5, by the paired-printer record naming that connector, however long the connector was silent.
+- **Its token has no end date.** The relay accepts a token by its signature and by the
+  printer connector's record naming that pairing, however long the connector was silent.
   The one exception is a replacement of the relay's secret key while the connector was off
   for more than a week ([Replacing the relay's secret key](#replacing-the-relays-secret-key)):
-  the connector is then refused, shows a new pairing code at once and says to unpair the
-  printer in PenguinSlicer and type the new code. Built, and tested with a connector off for
-  a week, with and without a restart of the front server meanwhile.
+  the connector is then refused, shows a new pairing code at once and keeps its printers;
+  typing the new code under Add a printer connector pairs it again with its printers. Built,
+  and tested with a connector off for a week, with and without a restart of the front
+  server meanwhile.
 - **While the connector is silent** the printer-status icon shows Not connected, the printer
   details say how long the printer connector has been offline
   ([How long a printer has been silent](#how-long-a-printer-has-been-silent)), and Send
@@ -394,19 +564,21 @@ for the printer connector:
 
 | What | Why it is there | How long |
 |---|---|---|
-| A settings file: PenguinSlicer's address, the connector id, the connector's token, and the printer's address, serial number, access code, name and model; after starting afresh, the former token too, until the new one arrives. Never a pairing code | Everything needed to reconnect after any time off | Until paired again |
-| The pairing code being offered | So that the run command offers the code the pair command showed, and shows a new one when it runs out | From the pair command until the connector collects its token; each code lasts fifteen minutes |
-| The start note: which print the connector was about to start, or has started, and has not yet seen settle | So that a restart can never lead to a second start | The minutes between a start command and the printer showing what became of it |
+| A settings file: PenguinSlicer's address, the connector id, the connector's token and its pairing, and for each printer its id, name, IP address, serial number, access code and model. Never a pairing code | Everything needed to reconnect after any time off, and the one place the three values of each printer are kept | A printer until it is removed in PenguinSlicer; the token until the printer connector is removed or paired again |
+| The pairing code being offered | So that the run command offers the code it showed, and shows a new one when it runs out | Until the connector collects its token; each code lasts fifteen minutes |
+| A lock held while the run command runs | So that the pair command, or a second run command, never writes the settings at the same moment | While the run command runs |
+| For each printer, the start note: which print the connector was about to start, or has started, and has not yet seen settle | So that a restart can never lead to a second start | The minutes between a start command and the printer showing what became of it |
+| For each printer, where it was last connected and when | So that a printer that moved to another IP address on the network can be followed | Until the printer is removed |
 | The sliced file being delivered | It is fetched from the relay, then uploaded to the printer | The length of one delivery; anything left by a connector that stopped is removed when it next starts |
 | Log files: every line the running connector shows on its screen and every line it notes beside it, each with its date and time, the pairing code it offers among them; readable only by the connector's own user. Never a printer message | So that what the connector said can be read after its window was closed, on a computer nobody was watching | Five files of two megabytes each, the oldest removed as a new one begins |
 | The printer connector's code and the programs it needs, fetched by `uv` at each start, kept in `uv`'s own place on that computer | So that a start whose fetch fails runs the copy already there | Until `uv`'s own cleaning removes it |
 | A one-word marker of the last run: running, or stopped on purpose. Never a secret | So that the next start reports whether the previous run was cut off ([Connector telemetry](#connector-telemetry)) | Rewritten at each start and stop |
 
 The settings file is readable only by the connector's own user. It is not protected further:
-the token and the printer's access code are stored as plain text, with no use of the
+the token and the printers' access codes are stored as plain text, with no use of the
 operating system's keychain. Anyone who can read that file can act as that connector and can
-talk to that printer; that is accepted, since such a person is already at a computer on
-the printer's network.
+talk to its printers; that is accepted, since such a person is already at a computer on
+the printers' network.
 
 ## How the relay tells a connector to print
 
@@ -458,7 +630,8 @@ that says so; otherwise it keeps the 5-second rhythm
 ([Without the held wait](#without-the-held-wait)). It reads this from every answer, so a
 connector whose relay stops saying so goes back to that rhythm at its next sync. A held sync
 is answered at once when a
-print is sent to that printer, when its group unpairs it, and when the relay is asked to
+print is sent to one of its printers, when a printer is added to it or removed from it,
+when it or its pairing is removed, when someone asks for a printer's three values, and when the relay is asked to
 stop. The connector gives a held sync 75 seconds to be answered, the relay's 55 and twenty
 more, before it counts it as failed.
 
@@ -592,7 +765,10 @@ whose sentence says what is in the way:
 
 | What is in the way | What the user is told | Send again unchanged? |
 |---|---|---|
-| The user's current group has no paired-printer record | That no printer is paired | No |
+| The send names a printer that was removed, or one the current Onshape group does not have, or names none while the Onshape group has several | That the printer was removed (and by whom), or is no longer in the Onshape group, or to reload the page to choose one | No |
+| The user's current Onshape group has no printer | That no printer is paired | No |
+| The printer's connector runs the code of before the release of several printers | That the printer connector needs a restart to take PenguinSlicer's update | No |
+| The printer's model is not sent to, the plate was sliced for another printer type, or a model that prints only from a storage card reports none or a problem with it | Why, in a sentence ([Which printers are supported](#which-printers-are-supported)) | No |
 | The sliced file is gone | That the sliced file has expired and the plate must be sliced again, with slicing again offered as the one action (the front server's refusal, before the relay is asked) | No |
 | No connector has been heard yet, or none for more than two minutes | That the connector has not been heard from, and for how many minutes when that is known | Yes, once it is back |
 | The connector cannot reach the printer | That the printer is off or unreachable | Yes |
@@ -851,9 +1027,9 @@ looked for in two of the printer's fields, the error of the print and then the r
 failed, because the first clears after the end while the second keeps the code until the next
 print; so a stop is told as a stop even when it is read late or after a restart.
 
-The last ending is written into the record of the paired printer, once for each print, so it
+The last ending is written into the printer's record, once for each print, so it
 survives a restart of the server and two servers at once during a deploy write it once.
-Unpairing removes it. A record written before this change has none: the printer details then
+Removing the printer removes it. A record written before this change has none: the printer details then
 show nothing of the last print until the next one ends, or the printer's word alone.
 
 **When it ended.** The printer reports no time for a print's end. The relay keeps two
@@ -1103,7 +1279,7 @@ job.
 ## A printer that cannot be connected to: the connector's half
 
 [The design](../docs/specs/2026-12-07-printer-unreachable-design.md) says what a user reads
-when PenguinSlicer cannot connect to the paired printer, and
+when PenguinSlicer cannot connect to a printer, and
 [its reference](../docs/specs/2026-12-07-printer-unreachable-reference.md) how it works. This
 section is the connector's half: what it observes, how it decides the case, how it finds a
 printer whose IP address changed, and how it takes a new access code or IP address entered on
@@ -1141,7 +1317,7 @@ that shows whether one changed.
 **Finding a printer whose IP address changed.** While the case is one where the printer may
 have moved, the connector searches the network its own computer is on: it opens the printer's
 status port at each address, 50 at a time and 1 second each, reads the certificate where one
-opens, and compares the serial number in it with the paired printer's. It sends nothing else,
+opens, and compares the serial number in it with the printer's. It sends nothing else,
 no login and no access code. A network of 254 addresses takes about 6 seconds; one of more
 than 1,022 addresses is not searched, nor a network outside the private ranges that homes,
 schools and offices use (a computer given a public IP address would otherwise open a port at
@@ -1151,18 +1327,19 @@ that falls due while the case is one where the printer cannot have moved waits, 
 as soon as the case becomes one where it may have. It also listens for the printer's
 announcement while an outage lasts. An announcement alone moves nothing, since anyone can send
 one: the connector checks the serial number at the announced address first. When it finds the
-paired printer elsewhere, it writes the new address to its settings, connects there with the
+printer elsewhere, it writes the new address to its settings, connects there with the
 access code it has, says so on its screen and tells PenguinSlicer, which shows it in the
 printer details for 24 hours. A device with another serial number is never followed; it is
 noted in the log and shown to nobody.
 
 **The serial check on every connection that sends the access code.** Before the connector
 sends the access code, on either of the printer's ports, it reads the serial number in the
-device's certificate and goes on only when it is the paired printer's. A second printer or a
+device's certificate and goes on only when it is that printer's. A second printer or a
 device that took the printer's address never receives the access code. The check demands the
 serial number and nothing more, so it cannot lock out a real printer; the issuer and a digest
 of the key are logged at every connection so that a stricter check can be designed from the
-record. The connection check that pairing and the status command run makes the same check,
+record, the issuer with any serial number in it cut to its last four characters, since a
+printer's whole serial number never leaves the connector in a line of its own. The connection check that pairing and the status command run makes the same check,
 and a serial number typed wrong at pairing is now said as such.
 
 **Its model.** The connector asks the printer its model at each connection and passes it on,
@@ -1283,8 +1460,7 @@ the relay gives each:
 - **How the last print ended, and when**, and for a failed print at which layer it
   stopped: the relay's answer about the printer carries the last print of the group that
   ended within the day. A last print belongs to the pairing it was sent under: once the
-  printer is unpaired, and after it is paired again, the relay names no print of the earlier
-  pairing, so no page describes the earlier printer's print as the new one's.
+  printer connector is paired again, the relay names no print of the earlier pairing.
 - **Finding one's own work after a refresh.** A page that has lost its state asks for
   its user's live delivery job and its user's last print (under the pairing that holds
   now, as above), and reopens on the Send step.
@@ -1303,15 +1479,26 @@ which the day covers. The live figures of a print (percent, layer, minutes left)
 status are not in the record: they stay in the relay's memory, change every few seconds,
 and are back within seconds of a restart from the connector's next sync.
 
-**The paired-printer record**, one for each group, holds the id of the group's connector,
-the printer's name as the connector sent it, who paired it and when, which of the relay's
-secret keys signed the token the connector is known to use (there are two, the current one
-and the previous one: [Replacing the relay's secret key](#replacing-the-relays-secret-key);
-a connector handed a new token is counted as using it only once it has sent a request with
-it),
-the time of the connector's last sync, written once when the connector goes offline, and, from
-the moment a user types the pairing code until the connector collects its token, a hash of
-that code. It is kept until the group unpairs.
+**The printer connector's record**, one for each printer connector of an Onshape group,
+holds its id, its name, who paired it and when, which of the relay's secret keys signed the
+token the connector is known to use (there are two, the current one and the previous one:
+[Replacing the relay's secret key](#replacing-the-relays-secret-key); a connector handed a
+new token is counted as using it only once it has sent a request with it), the time of the
+connector's last sync, written once when the connector goes offline, and, from the moment a
+user types the pairing code until the connector collects its token, a hash of that code. It
+says "removed" once a user removes the printer connector, and is kept so.
+
+**The printer's record**, one for each printer, holds its name, its printer connector, its
+state (being added, added, being removed, removed), its model, the last four characters of
+its serial number, its list of nozzles, and what outlasts a restart about it: its last
+print's ending, a stop asked, and when it was lost from view. Never its whole serial number,
+its IP address or its access code. A removed printer's record is deleted a day later.
+
+**The upgrade.** Before several printers, an Onshape group had one record for its one
+printer, which held the printer's whole serial number. At the release, each becomes a
+printer connector's record (named after the person who paired it and the computer's system,
+"Sam's Windows computer") and a printer's record, and the old record is deleted once the
+deploy's overlap is over, so the serial number leaves the state bucket.
 
 **Pairing codes on offer** stay in the relay's memory only. A restart loses them, and
 each unpaired connector offers again within six seconds; a user who types a code in those
@@ -1355,7 +1542,7 @@ must still be able to say so after a restart of the front server, when the relay
 is empty. The rule has three parts.
 
 1. When a connector goes offline (no sync for 2 minutes), the relay writes the time of that
-   connector's last sync to the paired-printer record: one write at that moment, not one a
+   connector's last sync to the printer connector's record: one write at that moment, not one a
    minute while the connector is healthy, and no further write however long it stays off.
 2. A recorded time survives a restart of the front server and is used as it is: the
    wizard says how long the printer connector has been offline, counted from that time.
@@ -1455,7 +1642,7 @@ wrong clock on that computer changes nothing; the relay moves each age on to the
 answers the page.
 
 Two facts must outlast a restart of the front server, and two front servers alive at once
-during a deploy, so they are written to the paired-printer record in the state bucket: the
+during a deploy, so they are written to the printer's record in the state bucket: the
 time the printer was last connected, and who entered from the page the IP address in use.
 The time is written once, at the first sync of an outage, and removed at the first sync in
 which the printer is connected again; a restart of either half in between leaves it as it
@@ -1480,7 +1667,7 @@ the user to the computer running the printer connector.
 ### A change of the access code or the IP address from the page
 
 Every user of the group may enter a new access code, a new IP address or both, as every user
-may pair and unpair. The relay checks that the printer is still the group's paired printer,
+may add and remove printers. The relay checks that the printer is still one of the Onshape group's printers,
 that each value has a possible form (an access code of 4 to 32 printable characters without a
 space; an IP address or a host name), and that the printer connector, if it has been heard
 since the front server started, says it can take such a change. A printer connector not heard
@@ -1567,11 +1754,11 @@ size is a measurement.
 | A delivery job's record, a day after it ends (built) | How long a returning user can learn how a print ended | The design; the wizard needs 12 hours |
 | A sliced file, two hours after its slice ended or after its last print ended, whichever is later (the front server's) | How long Send works for a sliced plate | The front server's rule |
 | A sliced file of at most 50 MB (the front server's) | The size of each fetch and upload | The front server's and the slice service's limit; under the 100 MB Cloudflare allows one request |
-| The time of a connector's last sync, written once when the connector goes offline and kept in the paired-printer record (built) | That the wizard can say how long a printer has been silent, also after a restart of the front server | The design |
+| The time of a connector's last sync, written once when the connector goes offline and kept in the printer connector's record (built) | That the wizard can say how long a printer has been silent, also after a restart of the front server | The design |
 | A pairing code, fifteen minutes, used once (built) | How long a code on a screen is worth anything | The design |
 | The previous secret key, one week (the procedure for replacing it) | How long a connector may be off across a planned key replacement | The design |
-| 64 kilobytes (65,536 bytes) for any request the relay reads but telemetry; for a telemetry request, one megabyte (1,048,576 bytes) from a paired connector and 32 kilobytes (32,768 bytes) from anyone else, decided before the request is read (built) | Memory a single request can take | A proposal; the megabyte is the design of printer delivery after the first prints |
-| A printer message of at most 256 kilobytes (262,144 bytes); eight megabytes (8,388,608 bytes) of them waiting in a connector's memory; one gigabyte (1,073,741,824 bytes) of them kept from one connector in one day (built) | What one printer can add to a request, to a connector's memory and to the log | The design of printer delivery after the first prints; the idle H2S's status, measured on Sat 2026-12-05, is about 14 kilobytes as sent and 7 as a line of the log |
+| 64 kilobytes (65,536 bytes) for any request the relay reads but a sync and telemetry; for a sync, 64 kilobytes and 52 kilobytes (53,248 bytes) for each printer beyond the first, at most 544,768 bytes for ten; for a telemetry request, one megabyte (1,048,576 bytes) from a paired connector and 32 kilobytes (32,768 bytes) from anyone else, decided before the request is read (built) | Memory a single request can take | A proposal; the megabyte is the design of printer delivery after the first prints |
+| A printer message of at most 256 kilobytes (262,144 bytes); eight megabytes (8,388,608 bytes) of them waiting in a connector's memory; one gigabyte (1,073,741,824 bytes) of them kept from one printer in one day (built) | What one printer can add to a request, to a connector's memory and to the log | The design of printer delivery after the first prints; the idle H2S's status, measured on Sat 2026-12-05, is about 14 kilobytes as sent and 7 as a line of the log |
 | A printer message that only repeats the last of its kind, but for a temperature or the wireless signal, left out; one of each kind passed on at least every minute (built) | How much of the log an idle printer fills | Measured on the idle H2S on Sat 2026-12-05: four in five of its messages repeated the one before, and the rest differed only in a temperature |
 | Text from a connector or the printer cut to fixed lengths: an error's evidence to 2,000 characters, a log value to 200 (built) | Nothing in a progress report, an answer or a log line grows with what a connector or a caller sends | A proposal |
 | A sliced file of 0.08 to 14.1 MB on the plates measured ([the architecture](../docs/architecture.md#the-sliced-file)) | The usual size of a fetch and an upload | Measured on the slice service's target plates |
@@ -1599,8 +1786,8 @@ of its pairing code.
 
 **What the relay trusts, and what its caller must do.** The relay trusts its caller for
 two things it cannot check. The first is who is asking: the signed-in user and the
-current group. Three of the relay's rules rest on it: a send goes to the current group's
-printer, pairing and unpairing act on the current group, and a request that names a
+current group. Three of the relay's rules rest on it: a send goes to one of the current
+Onshape group's printers, pairing, adding and removing act on the current Onshape group, and a request that names a
 delivery job is answered only for one of the current group. The second is whose a sliced file is. The relay
 cannot tell that, so its caller must refuse a send that names a sliced file the
 signed-in user may not use. That check is the front server's, by user key (the signed-in
@@ -1614,29 +1801,23 @@ refuse.
 **The connector's token.** It is what makes a program the connector of a group. It names the
 connector id, the group and the pairing it was issued for (the moment the code was typed),
 and is signed with the relay's secret key; the relay accepts it when the signature
-verifies and the group's paired-printer record names that connector and that pairing. It has
-no end date and is revoked by unpairing: pairing the same connector into the same group again
-gives it a new token, and the old one never works again. A token issued before tokens
-named their pairing is accepted for the pairing the record holds and replaced at the
-connector's next sync.
+verifies and the printer connector's record holds that pairing. It has no end date and is
+revoked by the printer connector's removal, after which it is answered plainly that the
+pairing was removed: pairing the same connector into the same Onshape group again gives it
+a new token, and the old one never works again. A token issued before tokens named their
+pairing is accepted for the pairing the record holds and replaced at the connector's next
+sync.
 
-**A connector belongs to one group at a time.** Everything the relay holds for a printer (the
-print it is about to hand out, the printer's status, the connector's waiting request, its
-last sync, its limits) is kept for the group and the connector together, so that nothing of
-one group's printer is ever reached from another group. A connector id is chosen by the
-connector and is not a secret: it is in the log, and the status command shows it. So an
-offer of a pairing code under the id of a connector that a group has paired counts only when
-it comes from that connector itself, proven by its token of that pairing; a stranger who
-offers a code of her own under that id and types it into her own group pairs nothing.
-That holds too for an offer she made before the group paired the connector: a code ends
-another group's pairing only when its offer was proven against that very pairing, so an
-offer left over from before it, or from an earlier pairing of the same connector, is refused
-as a wrong code is. When a paired connector is paired into a second group (its pair command run again with its
-option to start afresh, and the new code typed in the other group), the first group's
-pairing ends at that moment and its users see no printer paired, unless a print of the
-first group has not ended: then the code is refused as a wrong one would be, and the
-print goes on. Starting afresh keeps the connector's former token beside its settings for
-this proof, until the new token arrives.
+**One Onshape group's printers are never reached from another.** Everything the relay holds
+for a printer (the print it is about to hand out, the printer's status, its stop, its case)
+is kept for the Onshape group and the printer together, and what it holds for a printer
+connector (its waiting request, its last sync, its limits) for the Onshape group and the
+printer connector together. A connector id is chosen by the connector and is not a secret:
+it is in the log, and the status command shows it. A token names one Onshape group's
+pairing, so a printer connector paired into a second Onshape group (its pair command run,
+and the code typed there) stays listed, offline, in the first, with its printers, and the
+first Onshape group's sends never reach the second one's token. A stranger offering a code under
+a paired connector's id never obtains its Onshape group's token.
 
 **The relay's secret key** signs every connector's token. It is one of the front server's
 secrets, an environment setting that is in no file, bucket or log line. Whoever holds it
@@ -1645,8 +1826,9 @@ its printer; it cannot start a print by itself, because a print starts only from
 which needs a sign-in.
 
 **Nothing read from the state bucket can start a print or pose as a connector.** A
-paired-printer record holds only a hash of the pairing code, and only until the connector
-has its token. Writing to the state bucket is another matter: someone who could write to
+printer connector's record holds only a hash of the pairing code, and only until the
+connector has its token; no record holds a printer's serial number, IP address or access
+code. Writing to the state bucket is another matter: someone who could write to
 it could plant a delivery job's record, which is why only the front server's credential
 and the owner can.
 
@@ -1685,8 +1867,8 @@ have after a restart. The printer's record moves to the new key only once the co
 its new token, so the relay's list of connectors still to be given one names exactly those
 that have not saved it, and the previous key could be removed as soon as that list is
 empty. Every use of the previous key writes a line in the log. After an emergency
-replacement each connector says on its screen that it must be paired again: unpair the
-printer in PenguinSlicer, then type the new code the connector shows.
+replacement each connector shows a new pairing code and keeps its printers: typing that
+code under Add a printer connector pairs it again with its printers.
 
 The relay gives the list to its caller, and a command of the front server prints it
 ([the front server's guide](../front/README.md#secrets)): run where the front server's settings
@@ -1697,9 +1879,9 @@ say.
 
 ### Who may send, and the accepted risk
 
-A print is started only by a signed-in user whose current group has a
-paired-printer record. Inside a group there is no further limit: any user of the group
-may send, pair and unpair, and follow, cancel, stop or stop following any print of the
+A print is started only by a signed-in user whose current Onshape group has the printer
+added. Inside an Onshape group there is no further limit: any user of it may send, pair,
+add, rename and remove printer connectors and printers, see a printer's three values, and follow, cancel, stop or stop following any print of the
 group, whoever sent it, and a print started at the printer's screen too. Two consequences are accepted on purpose:
 
 - **Any user of a group can start a print from anywhere.** They need not be near the
@@ -1726,12 +1908,10 @@ Other risks accepted:
   code.
 - **A copy of the connector's settings file is the connector**, as far as the relay can tell.
   The start gate still lets only one of the two start a given file.
-- **A connector id known before its connector is paired can be taken first.** A signed-in user
-  who knows the id of a connector that no group has paired (a former user of its group, after
-  an unpairing) can offer a code of her own under it, type it into her own group, and so
-  keep the real connector from pairing until her group unpairs. She gains nothing of the
-  other group's: no print, no sliced file. The remedy is the connector's to make a new id,
-  which as built it does not do by itself.
+- **A connector id is not a secret.** A signed-in user who knows a connector's id can offer
+  a code of her own under it and pair that id into her own Onshape group. She gains nothing
+  of another Onshape group's: no token, no print, no sliced file, no printer; the real
+  connector still pairs wherever its own code is typed.
 - **The stand-in caller signs everyone in.** The stand-in caller, with which printer
   delivery is tried alone on one machine, listens only on that machine, over plain HTTP,
   and treats every request as signed in. It must never be given a network address: anyone who reached it could
@@ -1767,8 +1947,9 @@ as the progress streams one user may hold, are in
 
 Built, with the recommended figures (below,
 [The rate limits](#the-rate-limits)), each a setting: for each user,
-120 requests a minute about the printer, 120 about their own print, 10 sends, cancels,
-stop-followings and unpairings, and 10 wrong pairing codes; for each connector, 120 syncs and
+120 requests a minute about the printers, 120 about their own print, 10 sends, cancels,
+stop-followings, stops, pairings, additions, renames and removals together, and 10 wrong
+pairing codes; for each connector, 120 syncs and
 60 other requests a minute; for the offers of a pairing code, 10 a minute from one address
 and 60 for the whole relay. An offer is counted for its address first, and only one its
 address allows counts toward the sixty, so a stranger offering without pause from one
@@ -1937,8 +2118,9 @@ message before it notes it, whatever the message is, and cuts every text to a fi
 
 **What proves a report comes from a paired connector.** The connector's token, the same one its
 syncs carry. A report sent with a token that the relay accepts, and that names the connector
-the group's paired-printer record names, is marked as the paired connector's, with its group.
-Without a token, which is the case before pairing and after an unpairing, when telemetry is
+a printer connector's record names with that pairing, is marked as the paired connector's,
+with its Onshape group and, for a report about one printer, that printer.
+Without a token, which is the case before pairing and after a removal, when telemetry is
 most needed, the connector still sends, and the relay keeps the reports marked as unproven:
 nothing shows which connector sent them, so they are never put with a group, and they are
 counted against the address they came from, as an unpaired connector's offers of a pairing
@@ -2060,8 +2242,11 @@ a connector that is not the group's paired one. A request with them is at most o
 every ten seconds, of which the reports keep their 32 kilobytes; one message is at most 256
 kilobytes, and a larger one is dropped and counted. They count toward none of the limits on
 reports, and a busy minute of reports holds no message back. The one bound of their own is
-a day's ceiling: one gigabyte from one connector in a day, past which the relay drops that
-connector's messages until the day is out and says so in one line. That count is kept in
+a day's ceiling: one gigabyte from one printer in a day, past which the relay drops that
+printer's messages until the day is out and says so in one line. A printer that is not yet
+added, or no longer is, counts under its printer connector's own ceiling, so one printer
+connector stays bounded however many printers it names. Once an hour the relay writes, for
+each printer that sent messages, one line with its count against the ceiling. That count is kept in
 the relay's memory, so it starts again at each restart of the front server, which a deploy
 is; what bounds the log on a disk is the front server's own limit on the size of its log
 folder ([the front server's guide](../front/README.md)). A message the relay took may be
@@ -2250,7 +2435,7 @@ session runs the front server on the connector's computer itself, reached by the
 computer's own address, so that nobody else on the printer's network can reach it, or on
 another computer reached through a tunnel to its own address. A front server listening on
 the printer's network needs no tunnel, but on one machine it signs in whoever opens its
-address, so anyone on that network could pair, send and unpair while it runs: that choice is
+address, so anyone on that network could pair, send and remove while it runs: that choice is
 the owner's alone, for a network with nobody else on it, and is not recommended. The cases
 to make at the printer are the owner's checklist,
 [the session at the H2S](../docs/guides/session-at-the-h2s.md), which supersedes the walk
@@ -2311,13 +2496,10 @@ sequences among them, and the check that no test waits on the wall clock
 runs in its own process, with its records in the store the front server gives it
 ([Records in a store the front server supplies](#records-in-a-store-the-front-server-supplies)),
 and an answer for each of the page's printer requests in the page's contract's shapes.
-With it, on both halves: pairing with a code typed once into the printer details, the
-connector id kept for good, the printer's name and model sent with the code, a new code
-every fifteen minutes counted by both halves, the paired-printer record, a pairing whose
-connector never collects its token undone after fifteen minutes, and the pair command that
-changes nothing on a paired connector unless asked to start afresh; unpairing, refused while
-a print is followed, and the connector refused after it, saying so on its screen and sending
-nothing more; a connector off for any time reconnecting with its saved token; the held wait
+With it, on both halves: pairing with a code typed once, the connector id kept for good, a
+new code every fifteen minutes counted by both halves, and a pairing whose connector never
+collects its token undone after fifteen minutes; a connector off for any time reconnecting
+with its saved token; the held wait
 and the three rhythms, with the random wait after a deploy
 ([The rhythms](#the-rhythms)); a print gone quiet after 40 seconds;
 and how long a printer has been silent, written once into its record when the connector goes
@@ -2352,6 +2534,22 @@ connector runs on" in what a user reads, which never says that computer is besid
 printer; and a standing check, run by every component's fast suite, that the connector's
 name of before its rename is in no file of the repository but the dated records and the
 tests that look for it.
+
+**Built: several printers and other Bambu Lab models, not yet shipped.** Stage 2 of
+[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
+built Thu 2026-12-17 and joined in printer delivery's own suite against fakes and the
+simulated printer: up to twenty printer connectors for an Onshape group and ten printers for
+each, paired, added, renamed and removed from the page, each decision holding through a
+deploy, a restart and a lost request at any moment
+([Printer connectors and printers](#printer-connectors-and-printers)); a printer's three
+values passing through memory only; the day's ceiling on printer messages counted per
+printer; the family table of the other single-nozzle Bambu Lab models with each model's
+standing and the refusals at Send ([Which printers are supported](#which-printers-are-supported));
+one reading of the printer's report for every model on the connector's side
+([One reading for every model](#one-reading-for-every-model)); and what a printer connector
+of before does when it meets this release
+([A printer connector of before, after the release](#a-printer-connector-of-before-after-the-release)).
+Never run with two real printers, nor at any model but the H2S.
 
 **Built: setting up, the screen, and from the log to a test.** The first part of
 [the design of printer delivery after the first prints](../docs/specs/2026-12-03-printer-after-first-prints-design.md)
@@ -2441,7 +2639,7 @@ address named by its model.
 **Built: the last print's ending and the printer's state (Tue 2026-12-08).** The relay's
 part, against fakes and four scenarios of the simulated printer: an idle printer is free
 whatever its last print did; the last ending, from a delivery job, a print seen at the
-printer or the printer's word alone, kept in the record of the paired printer with its two
+printer or the printer's word alone, kept in the printer's record with its two
 moments; the printer notice; and their lines in the log
 ([its section](#what-the-printer-can-do-now-how-its-last-print-ended-and-a-message-on-its-screen)).
 Not yet seen at the H2S.
@@ -2467,7 +2665,7 @@ reports about itself and the printer's messages in the log folder with no secret
 and the printer connector's file downloaded from the real front server and run with this
 machine's own tool for running it, as far as a paired connector, with that tool given the
 connector's dependencies from a folder on the machine in place of the public package index.
-Every other rule (the refusals, cancels, a print gone quiet, unpairing, restarts, a
+Every other rule (the refusals, cancels, a print gone quiet, removals, restarts, a
 replaced key, a pairing that fails at the access code, what the connector's screen holds
 across a restart of the front server, the file brought up to date and running its copy when
 the server is out of reach) is tested once, in this component's everyday tests on a fake
@@ -2499,9 +2697,9 @@ reached through Cloudflare and Railway by the shop's connector since Sun 2026-12
 telemetry and the printer's messages in the hosted log. **Never done.** The hosted front
 server's memory with fifty held syncs is unmeasured.
 
-**Not handled, by design.** Pausing a running print, or resuming one, from PenguinSlicer. More than one printer
-for a group. A queue of prints. Checking the printer's certificate. Starting the connector
-at boot.
+**Not handled, by design.** Pausing a running print, or resuming one, from PenguinSlicer. A
+queue of prints. Checking the printer's certificate beyond the serial number it names.
+Starting the connector at boot. Printers with two nozzles.
 
 ## What is undecided or unmeasured
 
@@ -2542,86 +2740,31 @@ that recommendation.
 
 #### Unpairing while a delivery job has not ended
 
-Unpairing is off in the wizard while a delivery job of the group has not ended
-([Pairing](#pairing)). To be decided: whether the relay itself
-refuses an unpairing then, and if it does not, what becomes of the delivery job. It
-matters because a second page or an old page can ask for what the wizard withholds.
-
-- **The relay refuses to unpair while a delivery job of that group has not ended.** A
-  user who gets past the wizard is told that the printer is printing and to unpair when
-  the print has ended. The cost: a group whose connector's computer died during a print
-  cannot unpair until a user of the group has used
-  [Stop following](#stop-following), or until the relay gives the print up after a day.
-- **The relay allows it and ends the delivery job** as failed, saying that the printer
-  was unpaired and the print may still be running. The print goes on at the printer
-  with nobody following it, and the connector, refused at its next sync, cannot report its
-  end.
-- **The relay allows it only before the start gate**, cancelling the delivery job, and
-  refuses after.
-
-Recommendation: the first. It matches what the wizard shows, keeps every started print
-followed to an end, and Stop following already exists for the print nobody can hear.
-What is built is that recommendation: the relay refuses, naming the printer.
+Decided by [the design of several printers](../docs/specs/2026-12-15-several-printers-design.md),
+which replaces unpairing with the removal of a printer or a printer connector, and built: a
+removal is never refused for what the printer is doing. It ends each print not yet started
+with a sentence naming who removed the printer, and a print going at the printer goes on
+printing, no longer followed, its sender told to look at the printer's screen
+([Removing a printer or a printer connector](#removing-a-printer-or-a-printer-connector)).
+An Onshape group whose connector's computer died during a print can remove it at once.
 
 #### Pairing again: three cases
 
-Three cases of pairing again are to be decided. Each is described as a user would meet
-it, and each matters because it can take a working printer away from its group without
-anyone meaning to.
-
-1. **A group that has a paired-printer record types a second code.** A connector is
-   offering the code, perhaps the printer connector on a new computer for the same printer, perhaps a second
-   printer. Replacing the record silently unpairs the first connector, which then says on
-   its screen that it has been unpaired; if a print was being followed, the case above
-   arises. Refusing tells the user that the group already has a printer and to unpair it
-   first; it costs two steps for a group moving its connector to a new computer, and makes
-   the change deliberate. Recommendation: refuse, with that sentence.
-2. **The pair command is run again on a paired connector.** The code is dead once used, so
-   running pair again must make a new code, and the connector would give up a token that still works for
-   a pairing nobody may complete, taking a working printer offline. The options: pair
-   says that the connector is already paired and changes nothing unless told to start
-   afresh; or pair always starts afresh, and the old record names a connector that no
-   longer answers until the new code is typed (which then meets case 1). Whether a fresh
-   start keeps the connector id is part of the choice: keeping it lets the relay see the
-   same computer pairing again. Recommendation: pair says it is already paired and
-   stops; starting afresh is asked for in words, keeps the connector id, and the user
-   unpairs in PenguinSlicer first.
-3. **A record whose connector never collects its token.** A user types the code and the
-   connector's computer is switched off, or loses its network, before its next offer. The
-   record names a connector nobody hears: the group shows a printer that is offline, Send
-   is disabled, and the hash of the code stays in the record. The pairing code expires
-   on the connector after fifteen minutes, so a connector that returns later offers a new code
-   and can never collect the token. The options: leave the record until a user unpairs
-   it (the user sees "Offline" with no reason and must know to unpair and pair again);
-   or remove a record whose token was not collected within the code's fifteen minutes,
-   so that the group reads "No printer" again and the pairing form returns to the
-   printer details. Recommendation: remove it after the fifteen minutes, and have the
-   wizard say until then that pairing is not finished.
-
-What is built is the recommendation of each case: the relay refuses a second code with
-that sentence; pair says the connector is already paired and changes nothing unless asked to
-start afresh, which keeps the connector id; and a record whose token is not collected within
-the fifteen minutes is removed.
+Decided by [the design of several printers](../docs/specs/2026-12-15-several-printers-design.md),
+and built ([Pairing](#pairing)): an Onshape group may pair a second code, which pairs a
+second printer connector; the pair command at a paired connector asks nothing, makes a new
+code and keeps the printers, and the answer to the pairing says which of them stand; and a
+pairing whose token is never collected is undone after fifteen minutes, the pairing it
+replaced put back.
 
 #### A connector paired into a second group
 
-To be decided: what becomes of a group's pairing when its connector is paired into another
-group. Someone runs the pair command with its option to start afresh on a connector one group
-has paired, without unpairing it first, and a user of another group types the new code.
-It matters because it can take a working printer away from its group. A connector belongs
-to one group at a time ([Security](#security)), so one of the two pairings must go.
-
-- **The first pairing ends at that moment.** Its record is removed and its users see "No
-  printer"; the connector then works for the second group. The cost: a group can lose its
-  printer to whoever stands at the connector's computer, who could as well unplug it.
-- **The typing is refused until the first group unpairs.** The cost: a group handing its
-  printer to another group needs a user of the first group, and the user typing is told
-  only that no computer is showing that code, since the relay may not say which group
-  has the printer.
-
-Either way a print of the first group that has not ended keeps the connector where it is.
-Recommendation, and what is built: the first pairing ends, except while a print of the
-first group has not ended, when the code is refused as a wrong one would be.
+Decided by [the design of several printers](../docs/specs/2026-12-15-several-printers-design.md),
+and built: the typing is never refused, and the first Onshape group's pairing is not ended.
+Its printer connector stays listed there, offline, with its printers, until a user of that
+Onshape group removes it; the connector keeps the printers of the first pairing in its settings but
+uses none of them for the second Onshape group until they are added there
+([Security](#security)).
 
 #### Connector versions
 
@@ -2669,10 +2812,12 @@ its requests, and the front server writes on its own first line the code id and 
 of the code it hands out, so the two can be compared. Neither decides anything. What decides is what
 each side says it can do: with every request the connector names the newer things it can
 do, with every answer the relay names its own, and each uses a new thing only when the
-other has named it. One such thing exists so far, passing on the printer's messages. A
-connector that names fewer than the relay keeps pairing and printing exactly as before and
-is called out of date in the printer details, with how to bring it up to date; a connector
-the relay has not heard from since it started is not called out of date. A connector is
+other has named it. A connector that names fewer than the relay is called out of date in
+the printer details, with how to bring it up to date, and keeps working with what it can
+do, with one exception: a connector that cannot serve several printers is given no print
+and must be restarted
+([A printer connector of before, after the release](#a-printer-connector-of-before-after-the-release));
+a connector the relay has not heard from since it started is not called out of date. A connector is
 brought up to date without installing again, as built: the downloaded file fetches the
 connector's code from the PenguinSlicer it came from at every start, so stopping it and
 starting it again is all there is to it, and the code id on its first line says whether
@@ -2683,27 +2828,6 @@ The fetch is the self-updating the list above weighs, decided by the owner: the 
 comes only from the address the administrator downloaded the file from, never from a
 redirect, and over a plain address it is fetched unencrypted
 ([Security](#security)).
-
-#### Which printers are supported
-
-To be decided: whether any Bambu Lab printer other than the H2S is supported. It matters
-because a group with another model will try to pair it. Everything known is one H2S.
-The printer library is written for Bambu's printers in general, the relay's reading of the
-printer's report is written from Orca's source and one recorded status document of the H2S,
-the printer's own words for faults are kept for seven models, and the plate's size and the profiles come from the configuration and not
-from printer delivery. So another Bambu model may work, and nothing shows that it does.
-The options: say that
-only the H2S is supported and have the pair command warn when it meets another model
-(the connector learns the model from the printer when pairing); or pair with any Bambu
-printer and treat what goes wrong as findings. A user of an unsupported printer would
-see sends refused because its state is not understood, or prints reported wrongly.
-Recommendation: support the H2S only until the session at the H2S is done, and have the
-pair command say so, without refusing, for any other model. What is built is that
-recommendation. The pair command learns the model only from the printer's announcement on
-the network, so it cannot warn about a printer whose address was typed: the administrator
-types the address when no printer was heard announcing itself (the usual case on networks
-that block that announcement), when the printer is not on the list of those heard, and
-always with the simulated printer.
 
 #### The rate limits
 
@@ -2829,17 +2953,28 @@ measurement shows the H2S slow or keeping an old end.
 
 #### The printer's required mode
 
-To be learned: whether the H2S in fact refuses a start from the connector unless it is in
-LAN-only mode with Developer Mode on, as the connector as built tells the administrator,
-and what the printer no longer does in that mode. The first is tried at the session at
-the H2S; the second is read from Bambu's documentation for the H2S. Why it matters: a
-group may be giving up something it uses (Bambu's own services are the likely case) for
-PenguinSlicer, and should be told before pairing. The decision that depends on it:
-whether the requirement stays. If the cost to a group is high, the alternative is a
-connector that prints through Bambu's own services, which is a different design.
-Recommendation: keep the requirement, state its cost in this guide and in the page on
-how to pair a printer once it is known, and treat the requirement as unconfirmed until
-the session at the H2S.
+The requirement as built: every printer is in **LAN Only Mode with Developer Mode on**,
+both set at the printer's own screen. The H2S printed from PenguinSlicer in that mode on
+Sat 2026-12-05. For the other models the requirement rests on Bambu Lab's blog of Mon
+2025-01-20, which names Developer Mode for the X1, P1, A1 and A1 Mini, and on third-party
+guides for where each switch is on each family's screen; the P2S ships with Developer
+Mode, by a guide. What the modes cost (believed from Bambu Lab's posts and a third-party
+guide: the printer no longer reaches Bambu Lab's cloud or the Bambu Handy app, and no longer
+updates its firmware by itself) and where to set them on each family's screen is the guide page
+[Getting a Bambu Lab printer ready for PenguinSlicer](../docs/guides/bambu-lab-printer-ready.md),
+which Add a printer links to; its section
+[If a print does not start](../docs/guides/bambu-lab-printer-ready.md#if-a-print-does-not-start)
+covers a printer whose firmware asks for signed commands. Three things on the page say when
+the mode is off: an addition whose printer answers but sends no status ("Check that LAN Only
+Mode and Developer Mode are on."); a start the printer refuses because it could not verify
+where the command came from, which ends the print with the same advice and the link "How to
+check"; and a warning on a printer whose report shows it may take only signed commands,
+which refuses nothing. To be learned: whether each believed model refuses a start outside
+that mode as the H2S is believed to, which its first prints show
+([Which printers are supported](#which-printers-are-supported)). The decision that depends
+on it: whether the requirement stays for every model. If the cost to an Onshape group is
+high, the alternative is a connector that prints through Bambu's own services, which is a
+different design. Recommendation: keep the requirement.
 
 #### Progress streams through Cloudflare and Railway
 

@@ -26,21 +26,26 @@ STORY = ("job_received", "fetch_done", "upload_done", "gate_answered", "start_se
          "first_status_after_start", "job_ended", "file_removed")
 
 
-def paired(page, front, connector):
-    """Pairing as an administrator does it: `pair` on the connector's computer shows a code,
-    `run` offers it, the code is typed into the page, and the connector's next offer collects
-    its token; then its first sync. Gives the code."""
+def paired(page, front, connector, printer, name="Shop H2S"):
+    """Pairing and adding as an administrator does them: `pair` on the connector's computer
+    shows a code, `run` offers it, the code is typed into Add a printer connector, and the
+    connector's next offer collects its token; then Add a printer with the printer's serial
+    number, address and access code, which the connector checks at the printer before it is
+    listed. Gives the code and the printer's id."""
     code = connector.pair()
     mark = front.running.mark()
     connector.start()
     front.running.wait_for_event("connector_request", route="pair", status=404, since=mark)
-    status, body, _ = page.pair(code.lower().replace("-", " "))
+    status, body, _ = page.pair_connector(code.lower().replace("-", " "), "Shop")
     assert status == 201, body
-    assert body["printer"]["pairing"] == "awaiting_connector"
+    connector_id = body["connector"]
     front.running.wait_for_event("token_collected", since=mark)
     front.running.wait_for_event("connector_request", route="sync", status=200, since=mark)
     connector.wait_for(r"paired with PenguinSlicer", "the connector's word that it is paired")
-    return code
+    status, body, _ = page.add_printer(connector_id, name, printer.values())
+    assert status == 202, body
+    front.running.wait_for_event("printer_addition", printer=body["printer"], result="applied", since=mark)
+    return code, body["printer"]
 
 
 def sliced(page):
@@ -92,9 +97,9 @@ def connectors_lines(lines, connector_id):
 
 def test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret(
         page, front_server, connector, simulated_printer):
-    code = paired(page, front_server, connector)
+    code, printer_id = paired(page, front_server, connector, simulated_printer)
     slice_id = sliced(page)
-    status, body, _ = page.send(slice_id)
+    status, body, _ = page.send(slice_id, printer=printer_id)
     assert status == 202, body
     delivery = body["delivery"]
     page.delivery_stream(delivery["id"]).wait_closed()
@@ -140,3 +145,11 @@ def test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret(
             == ("connector", "printer_message")], "no printer message in the log folder"
     no_secret_in(lines, token, code, code.replace("-", ""), download,
                  simulated_printer.access_code, front_server.relay_key, front_server.cookie_key)
+    # nor the printer's whole serial number, typed in Add a printer (only its last four characters
+    # are kept outside the printer connector's settings file). The simulated printer's
+    # certificate is self-signed, so its issuer is its whole serial number: the connector's
+    # `printer_certificate` line tells it reduced to the last four characters.
+    no_secret_in(lines, simulated_printer.serial)
+    certificates = [line for line in lines if line.get("event") == "printer_certificate"]
+    assert certificates and all(line["issuer"] == f"<serial ending {simulated_printer.serial[-4:]}>"
+                                for line in certificates), certificates

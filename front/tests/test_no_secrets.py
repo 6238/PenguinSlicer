@@ -120,8 +120,8 @@ def test_a_pairing_code_the_page_types_is_watched_in_each_form_it_could_be_writt
     try:
         client = app.test_client()
         sign_in(client)
-        assert open_(client, "POST", "/api/printer/pairing",
-                     json={"code": "b6mq-dn77"}).status_code == 201
+        assert open_(client, "POST", "/api/printer/connectors",
+                     json={"code": "b6mq-dn77", "name": "Shop"}).status_code == 201
     finally:
         from front_helpers import shut
 

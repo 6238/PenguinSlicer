@@ -17,15 +17,21 @@ export const CASES = [
   'connector_offline', 'access_code_rejected', 'connected_no_status', 'connector_computer_moved', 'other_device',
   'blocked_on_computer', 'printer_not_accepting', 'no_answer', 'not_known',
 ];
+// The tenth, of several printers: the printer's connector synced without the ability
+// `several_printers` (a printer connector started before PenguinSlicer's update). The relay sends
+// it with the state offline while the printer connector itself is online.
+export const NEEDS_RESTART = 'connector_needs_restart';
 // The cases in which the connector searches: the search's line is shown only in these.
 const SEARCHING = new Set(['no_answer', 'other_device', 'printer_not_accepting', 'connector_computer_moved']);
 // The cases that send the user to the computer running the printer connector.
-const TO_THE_COMPUTER = new Set(['connector_offline', 'connector_computer_moved', 'blocked_on_computer']);
+const TO_THE_COMPUTER = new Set(['connector_offline', 'connector_computer_moved', 'blocked_on_computer', 'connector_needs_restart']);
 // The guide page the steps link to, "The printer connector: starting it, restarting it and checking
 // that it is running", at its two places (the contract's "The guide page the steps link to").
 export const CONNECTOR_GUIDE = 'https://penguinslicer.popcornpenguins.com/guides/printer-connector';
 export const CHECK_AND_START_LINK = { text: O.HOW_TO_CHECK_AND_START, href: `${CONNECTOR_GUIDE}#check-that-it-is-running` };
 export const RESTART_LINK = { text: O.HOW_TO_RESTART, href: `${CONNECTOR_GUIDE}#restart-it` };
+// The guide's section "After the update: getting your printer back", for connector_needs_restart.
+export const AFTER_UPDATE_LINK = { text: O.HOW_TO_RESTART, href: `${CONNECTOR_GUIDE}#after-the-update-getting-your-printer-back` };
 // A followed printer's notice is shown for 24 hours.
 export const FOLLOWED_NOTICE_S = 24 * 3600;
 
@@ -76,10 +82,12 @@ export function headingLine(printer) {
 // The printer's outage as the page reads it: the case, and the outage's keys, or null in a state
 // that is not offline or unreachable. A front server of before sends no `outage`: offline is then
 // connector_offline (the relay's whenever the state is offline) and unreachable is not_known, with
-// no time.
+// no time. The one exception is connector_needs_restart, which the relay sends with offline while
+// the printer connector itself is online.
 export function outageOf(printer) {
   if (!isObject(printer) || (printer.state !== 'offline' && printer.state !== 'unreachable')) return null;
   const o = isObject(printer.outage) ? printer.outage : {};
+  if (o.case === NEEDS_RESTART) return { ...o, case: NEEDS_RESTART };
   let kind = printer.state === 'offline' ? 'connector_offline' : o.case;
   if (printer.state === 'unreachable' && (!CASES.includes(kind) || kind === 'connector_offline')) kind = 'not_known';
   return { ...o, case: kind };
@@ -87,13 +95,13 @@ export function outageOf(printer) {
 
 // The last-connected sentence, {sentence, form, at}: `form` is 'last' ("…was last connected at…"),
 // 'paired' or 'at_least'; null when no time of the last connection is known.
-function lastConnected(o, when) {
+function lastConnected(o, when, names) {
   const ms = isText(o.lost_at) ? Date.parse(o.lost_at) : NaN;
   if (!Number.isFinite(ms)) return null;
   const m = when(ms);
-  if (o.lost_at_least === true) return { sentence: O.DISCONNECTED_AT_LEAST(m.t), form: 'at_least', m };
-  if (o.last_message_from === 'pair') return { sentence: O.NOT_CONNECTED_SINCE_PAIRED(m.at), form: 'paired', m };
-  return { sentence: O.LAST_CONNECTED(m.at), form: 'last', m };
+  if (o.lost_at_least === true) return { sentence: O.DISCONNECTED_AT_LEAST(m.t, names), form: 'at_least', m };
+  if (o.last_message_from === 'pair') return { sentence: O.NOT_CONNECTED_SINCE_PAIRED(m.at, names), form: 'paired', m };
+  return { sentence: O.LAST_CONNECTED(m.at, names), form: 'last', m };
 }
 
 // The line about the computer: its system, and who paired the printer and when; each sentence left
@@ -123,32 +131,39 @@ export function caseView(printer, { now, answeredAt = now, offsetMin } = {}) {
   if (!o) return null;
   const ago = (s) => answeredAt - s * 1000;
   const when = (ms) => moment(ms, { now, offsetMin });
-  const last = lastConnected(o, when);
+  const names = O.namesOf(printer);
+  const last = lastConnected(o, when, names);
   const address = addressText(printer.address);
   const serialEnd = isText(printer.serial_end) ? printer.serial_end : null;
   const lc = last ? [last.sentence] : [];
   const view = { case: o.case, first: null, paragraphs: [], computer: null, steps: [], works: O.WITHIN_2_MINUTES, open: null, trouble: [] };
-  const unknownFirst = () => { view.first = O.CANNOT_CONNECT; view.paragraphs.push([O.CANNOT_CONNECT, ...lc].join(' ')); };
+  const unknownFirst = () => { view.first = O.CANNOT_CONNECT(names); view.paragraphs.push([O.CANNOT_CONNECT(names), ...lc].join(' ')); };
   // A step compares the printer's screen with the IP address in use: never with "a public IP
   // address", whose steps take the form without an IP address.
   const stepAddress = printer.address === 'public' ? null : address;
   const noAnswerSteps = () => (stepAddress ? O.NO_ANSWER_STEPS(stepAddress) : O.NO_ANSWER_STEPS('').filter((_, i) => i !== 2)).map((s) => step(s));
   switch (o.case) {
     case 'connector_offline': {
-      view.first = O.OFFLINE_FIRST;
+      view.first = O.OFFLINE_FIRST(names);
       const silent = isCount(printer.silent_for_s) ? printer.silent_for_s + Math.max(0, (now - answeredAt) / 1000) : null;
       let heard = null;
       if (silent !== null) {
         heard = printer.silent_at_least === true ? O.OFFLINE_HEARD_FOR_AT_LEAST(Math.floor(silent / 60)) : O.OFFLINE_HEARD_AT(when(now - silent * 1000).at);
       }
-      view.paragraphs.push([O.OFFLINE_FIRST, heard].filter(Boolean).join(' '), O.OFFLINE_WHAT_IT_IS);
+      view.paragraphs.push([view.first, heard].filter(Boolean).join(' '), O.OFFLINE_WHAT_IT_IS);
       view.steps = [step(O.OFFLINE_STEPS[0]), step(O.OFFLINE_STEPS[1], CHECK_AND_START_LINK)];
       view.works = O.WITHIN_1_MINUTE;
       break;
     }
+    case 'connector_needs_restart':
+      view.first = O.NEEDS_RESTART_FIRST(names);
+      view.paragraphs.push(view.first, O.NEEDS_RESTART_UNTIL(names));
+      view.steps = [step(O.NEEDS_RESTART_STEP(names), AFTER_UPDATE_LINK)];
+      view.works = O.WITHIN_1_MINUTE;
+      break;
     case 'access_code_rejected':
-      view.first = O.REJECTED_FIRST;
-      view.paragraphs.push([O.REJECTED_FIRST, ...lc].join(' '));
+      view.first = O.REJECTED_FIRST(names);
+      view.paragraphs.push([view.first, ...lc].join(' '));
       view.steps = O.REJECTED_STEPS.map((s) => step(s));
       view.works = O.REJECTED_WORKS;
       view.open = 'access_code';
@@ -207,8 +222,8 @@ export function caseView(printer, { now, answeredAt = now, offsetMin } = {}) {
       break;
     case 'no_answer':
       if (address) {
-        view.first = O.CANNOT_CONNECT;
-        view.paragraphs.push([O.CANNOT_CONNECT, O.NOTHING_RESPONDS(address), ...lc].join(' '));
+        view.first = O.CANNOT_CONNECT(names);
+        view.paragraphs.push([view.first, O.NOTHING_RESPONDS(address), ...lc].join(' '));
       } else unknownFirst();
       if (isCount(o.rejected_age_s)) view.paragraphs.push(O.REJECTED_EARLIER(when(ago(o.rejected_age_s)).at));
       view.steps = noAnswerSteps();
@@ -219,7 +234,20 @@ export function caseView(printer, { now, answeredAt = now, offsetMin } = {}) {
   }
   if (TO_THE_COMPUTER.has(o.case)) view.computer = computerLine(printer, offsetMin);
   view.trouble = troubleLines(printer, o, { last, when, ago, address });
+  if (isObject(printer.printer_connector)) listed(view, names);
   return view;
+}
+
+// A printer of a printers list (one that carries `printer_connector`, several printers): the
+// printer details draw no field to change the access code or the IP address and no Unpair this
+// printer; those are on the printer's screen in the configuration's Printers section. Every step
+// and sentence that points below is read as pointing there, and no field opens.
+function listed(view, names) {
+  view.paragraphs = view.paragraphs.map((p) => O.listedText(p, names));
+  view.steps = view.steps.map((s) => ({ ...s, text: O.listedText(s.text, names) }));
+  if (view.works === O.REJECTED_WORKS) view.works = O.REJECTED_WORKS_LISTED(names);
+  if (view.works === O.OTHER_PRINTER_WORKS) view.works = O.OTHER_PRINTER_WORKS_LISTED(names);
+  view.open = null;
 }
 
 // The lines of "Troubleshooting details", in the design's order, each only when its value exists.
@@ -291,7 +319,8 @@ export function sendLines(view, { expiresAt = null, now, offsetMin } = {}) {
   const kept = Number.isFinite(expiresAt) ? `${O.KEPT_UNTIL(moment(expiresAt, { now, offsetMin }).t)} ${O.DOWNLOAD_NOW}` : O.DOWNLOAD_NOW;
   return {
     what: view.first,
-    todo: view.case === 'connector_offline' ? O.SEND_OFF_CONNECTOR : O.SEND_OFF,
+    todo: view.case === 'connector_offline' ? O.SEND_OFF_CONNECTOR
+      : view.case === 'connector_needs_restart' ? O.SEND_OFF_RESTART : O.SEND_OFF,
     open: O.OPEN_DETAILS,
     kept,
   };

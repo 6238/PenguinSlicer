@@ -63,8 +63,9 @@ class Asker:
 class PlateNeeds:
     """What a plate needs of the printer, from the sliced file's summary: the filament's
     material, the nozzle's diameter in millimetres and its flow (`standard`, `high_flow`),
-    and the filament profile's id and short name (`GFG99`, `Generic PETG`); each None when the
-    summary does not say it (the last two for every sliced file of before they were
+    and the filament profile's id and short name (`GFG99`, `Generic PETG`), and the printer
+    type sliced for (`Bambu Lab H2S`, the summary's `printer_model`); each None when the
+    summary does not say it (the last three for every sliced file of before they were
     written)."""
 
     material: Optional[str]
@@ -72,6 +73,7 @@ class PlateNeeds:
     nozzle_flow: Optional[str]
     filament_id: Optional[str] = None
     filament_profile: Optional[str] = None
+    printer_model: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -181,6 +183,10 @@ class RelaySettings:
     #: neither; the relay's suite sets them near zero.
     connection_change_hold_s: float = 600.0
     connection_change_kept_s: float = 3600.0
+    #: The longest a page's request for a printer's three values waits for its connector's
+    #: answer (printer_values.py), then `504 delivery.values_no_answer`. The front server
+    #: does not set it; the relay's suite moves the fake clock past it.
+    values_wait_s: float = 15.0
     #: Connector telemetry's limits (README-details.md, "Connector telemetry"). A paired connector:
     #: requests a minute (`429` past them), reports kept a minute (the rest sent later) and
     #: reports kept a day (the rest dropped, with one line).

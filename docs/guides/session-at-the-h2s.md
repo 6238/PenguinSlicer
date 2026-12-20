@@ -26,8 +26,8 @@ what each run found.
 - [ ] Stop any printer connector installed before the rename and unpair the printer in
       PenguinSlicer. The front server's store of printer records is cleared before the
       first deploy of the renamed connector; pair again after it.
-- [ ] Download the printer connector from PenguinSlicer's address into any folder, then
-      pair it and run it, as [How to pair a printer](how-to-pair-a-printer.md) says.
+- [ ] Download the printer connector from PenguinSlicer's address into any folder, run it,
+      pair it and add the printer, as [How to pair a printer](how-to-pair-a-printer.md) says.
       Nothing else is typed (on a Mac, the one line that lets the file run).
 - [ ] The printer's state shows in PenguinSlicer within about seven seconds of typing the
       right code.
@@ -77,7 +77,7 @@ from the AMS's first slot (slot 1 on the printer's screen). It showed:
 
 - the printer drew from the slot PenguinSlicer named, loading it while it prepared and
   holding it through every layer;
-- a plate sliced for Generic PETG printed from a slot set to PolyLite PETG, with no question
+- parts sliced for Generic PETG printed from a slot set to PolyLite PETG, with no question
   from the printer;
 - the printer unloaded the slot during the last layer, so after the print nothing was
   loaded;
@@ -154,9 +154,9 @@ In the order of the design's "What it is for".
       the printed file is gone within about a minute, and nothing else was removed. Note
       anything the printer said.
 - [ ] **The nozzle**: on the Send step, the printer's nozzle is the one fitted. With the
-      0.6 mm high-flow nozzle fitted, a plate sliced for the 0.6 mm printer profile (the
-      default) is allowed; a plate sliced for a profile of another diameter is refused with
-      the sentence naming both; if a standard nozzle is fitted, Send is off for every plate.
+      0.6 mm High Flow nozzle fitted, parts sliced for it (the default) may be sent; parts
+      sliced for another nozzle show the nozzle's line and Send stays off until the nozzle
+      chosen is fitted (see [Several printers and the new nozzles](#several-printers-and-the-new-nozzles)).
 - [ ] **The filament source**: the Send step lists the external spool and each AMS slot
       with the material, colour and name the printer shows, an empty slot marked empty.
       Choose a slot of the plate's material and send: the printer draws from that slot.
@@ -181,13 +181,17 @@ case's text; note what they said.
 - [ ] **The first connection after the update** (no action): the first sync names the
       printer's model as the H2S gives it when asked, and its own name, and each working
       connection writes a `printer_certificate` line whose serial number's end is the
-      paired printer's; note the issuer.
+      paired printer's; note the issuer (believed: it is Bambu Lab's own name, "BBL CA").
+      An issuer that held the printer's serial number reads `<serial ending XXXX>` with
+      "reduced" in the line, as the simulated printer's self-signed certificate does: the
+      printer connector never passes a whole serial number on.
 - [ ] **A restart of the printer**: the certificate's issuer and key digest before and
       after, and how long the printer takes to start (the time from `printer_outage` to
       `printer_connected`, and the searches before it).
 - [ ] **A changed access code**: change it at the printer's screen (Settings, then LAN
-      Only). The details say the printer rejected the access code, with its field open;
-      type the new one there and press Save: the line under the field says the printer
+      Only). The details say the printer rejected the access code; on the printer's screen in
+      the Printers section, press Change beside the access code, type the new one and press
+      Save: the line under the field says the printer
       accepted it, and the printer's status turns back. Then once with a wrong code first:
       the line says the printer rejected it, and the printer still works with neither
       changed. Whether the printer slows repeated wrong logins shows in the tries' times.
@@ -195,7 +199,8 @@ case's text; note what they said.
       take one at a restart. Within about ten minutes the printer connector finds it again
       by itself, and the details say the IP address changed. Note whether the line says it
       was found by the search or by the printer's announcement. Then enter an address by
-      hand under "Change the IP address": the printer's own, and once a wrong one.
+      hand with Change beside the IP address on the printer's screen in the Printers
+      section: the printer's own, and once a wrong one.
 - [ ] **LAN Only Mode off**, then **Developer Mode off**, each in turn: which case the
       details show (believed: the printer refuses connections, or connects with no status).
 - [ ] **A guest network that passes pings**, if one is at hand: believed to show that the
@@ -246,6 +251,40 @@ reported then) and `printer_notice` (when a caution came and went), and the page
       the ending was still read as a stop or a failure.
 
 Nothing reports what is on the plate, so the plate-clear line stays a reminder to look.
+
+## Several printers and the new nozzles
+
+Built on Thu 2026-12-17 and tried only against fakes and the simulated printer
+([several printers](../specs/2026-12-15-several-printers-design.md),
+[sending to other Bambu Lab models](../specs/2026-12-15-other-bambu-models-design.md)). An agent
+reads each case from the log folder: the relay's lines `printer_record_upgraded`, `send` and
+the delivery job's lines, the connector's notes, and the printer's messages.
+
+- [ ] **The restart after the update** (first, before anything else): restart the printer
+      connector as
+      [After the update: getting your printer back](printer-connector.md#after-the-update-getting-your-printer-back)
+      says. The H2S is listed in the Printers section under the printer connector with its
+      name and its nozzle, without pairing again, and a send goes through. If a print was
+      going at the update, note how its card ended. Shown only against the simulated printer
+      so far.
+- [ ] **A printer's screen**: open the H2S in the Printers section. Its serial number, IP
+      address and access code show within a few seconds, and are the printer's own.
+- [ ] **A 0.4 mm standard slice and send**: add a 0.4 mm standard nozzle to the H2S's list of
+      nozzles on its screen, fit it at the printer, choose it on the Settings step, slice and
+      send. The printer prints it, and an agent reads the `send` line of it.
+- [ ] **A nozzle swap waited for**: with the 0.6 mm High Flow nozzle fitted, open the Send step
+      of parts sliced for the 0.4 mm standard nozzle. The nozzle's line asks for the swap and
+      Send is off; swap the nozzle at the printer: Send turns on within about ten seconds,
+      without a reload.
+- [ ] **The start as the printer connector's own message**: every send above starts. An agent
+      compares the start in the connector's log file with the one recorded from Orca Slicer,
+      and reads the printer's answer to it on the acknowledgement.
+- [ ] **The merge of the printer's reports**: an agent reads whether any of the H2S's messages
+      during a whole print carries `msg` 1 (a report of changes only) and whether the
+      printer-status icon followed every stage.
+- [ ] **A second printer**, if another Bambu Lab printer is at hand: Add a printer under the
+      same printer connector, and send to each while the other prints. For a model other than
+      the H2S, follow [First prints on a new model](first-prints-on-a-new-model.md).
 
 ## On the Windows computer, over Tailscale
 

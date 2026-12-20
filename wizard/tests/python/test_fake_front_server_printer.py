@@ -31,7 +31,9 @@ def dist(tmp_path):
 
 @pytest.fixture
 def server(tmp_path):
-    with FakeFrontServer(dist(tmp_path), printer=True) as running:
+    # a front server of stage 1, whose printer's model answers the pairing routes a front server
+    # of now has retired (the Node twin, tests/printer-fakes.test.js, does the same)
+    with FakeFrontServer(dist(tmp_path), printer=True, printers_before=True) as running:
         yield running
 
 

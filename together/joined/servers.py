@@ -140,16 +140,19 @@ class SliceService:
         self.running = None
         self.previous = []
         self.starts = 0
+        #: The names of the kept sliced files the start-up slices wrote (`start`).
+        self.start_up_files = set()
 
     @property
     def url(self):
         return f"http://{LOOPBACK}:{self.port}"
 
     def sliced_files(self):
-        """The bytes of each sliced file the stand-in wrote, as kept (`keep_sliced`), oldest
-        first."""
+        """The bytes of each sliced file its Orca wrote for a slice job, as kept
+        (`keep_sliced`), oldest first; the start-up slice's are left out."""
         assert self.kept is not None, "made without keep_sliced"
-        return [path.read_bytes() for path in sorted(self.kept.iterdir(), key=lambda p: p.stat().st_mtime_ns)]
+        return [path.read_bytes() for path in sorted(self.kept.iterdir(), key=lambda p: p.stat().st_mtime_ns)
+                if path.name not in self.start_up_files]
 
     def orca_mode(self, mode):
         """How the stand-in Orca slices from the next slice on (slice/tests/fake_orca.py)."""
@@ -182,6 +185,7 @@ class SliceService:
         """Start a slice service process and wait until it listens: on a port the system
         chooses the first time, on the same one after."""
         self.starts += 1
+        before = {path.name for path in self.kept.iterdir()} if self.kept is not None and self.kept.is_dir() else set()
         argv = [SLICE_PYTHON, "-m", "penguin_slice", "serve", "--work", self.work,
                 "--host", LOOPBACK, "--port", self.port]
         self.running = Running(f"slice-{self.starts}", argv, cwd=ROOT,
@@ -189,6 +193,13 @@ class SliceService:
                                log_path=self.folder / "slice.log")
         started = self.running.wait_for_event("slice_service_started")
         self.port = started["port"]
+        if self.env.get("PENGUIN_SLICE_START_SLICE") != "0":
+            # The start-up slice of a slice service with the real Orca writes a sliced file of
+            # its own before the service is healthy: kept apart, so that `sliced_files` gives
+            # only the test's slices.
+            self.running.wait_for_event("slice_service_start_slice", outcome="ok")
+            if self.kept is not None:
+                self.start_up_files |= {path.name for path in self.kept.iterdir()} - before
         return self
 
     def stop(self):

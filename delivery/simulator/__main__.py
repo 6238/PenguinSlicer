@@ -2,8 +2,8 @@
 
     python -m simulator --scenario whole_print --mqtt-port 18883 --ftps-port 18990
 
-It listens on 127.0.0.1 only, prints the serial and access code a hand-run `pair` asks for,
-and plays the scenario's print one status document every `--step-seconds` once a start
+It listens on 127.0.0.1 only, prints the serial, access code and address (with its ports) to
+type on the page to add it, and plays the scenario's print one status document every `--step-seconds` once a start
 command has arrived, so a hand-run connector sees a whole print go by. A scenario of whole
 messages plays its messages before a start from the beginning, and those after a start once
 one has arrived; with `--as-recorded`, each its own `after_s` after the one before it. Every login, file,
@@ -45,7 +45,7 @@ def end_held(steps, hold_end_while):
 
 def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=None,
         ready=None, clock=time.monotonic, keep_files=None, upload_bytes_per_second=None,
-        as_recorded=False, access_code=None, hold_end_while=None):
+        as_recorded=False, access_code=None, hold_end_while=None, serial=None):
     """Serve until `stop` is set (or Ctrl-C). `ready(printer)` is called once listening.
     What the scenario plays goes one every `step_seconds`; `as_recorded`, a message of a
     scenario of whole messages goes its own `after_s` after the one before it.
@@ -62,14 +62,15 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
         print(f"{time.strftime('%H:%M:%S')}  {text}", file=out, flush=True)
 
     printer = SimulatedPrinter(scenario, upload_bytes_per_second=upload_bytes_per_second,
-                               **({'access_code': access_code} if access_code else {}))
+                               **({'access_code': access_code} if access_code else {}),
+                               **({'serial': serial} if serial else {}))
     printer.start(mqtt_port=mqtt_port, ftps_port=ftps_port)
     say(f"simulated printer, scenario {scenario}, on 127.0.0.1: MQTT {printer.mqtt_port}, "
         f"FTPS {printer.ftps_port}")
     say(f"serial {printer.serial}, access code {printer.access_code} (a test value)")
-    say("pair the printer connector, connector.py as downloaded from PenguinSlicer, with: "
-        f"uv run connector.py pair --printer-ports {printer.mqtt_port},{printer.ftps_port}"
-        " (IP 127.0.0.1)")
+    say("add it on the page to a printer connector paired with a PenguinSlicer that is not "
+        f"hosted, with this serial and access code and the IP address "
+        f"127.0.0.1:{printer.mqtt_port},{printer.ftps_port}")
     if ready is not None:
         ready(printer)
     seen = {'logins': 0, 'files': {}, 'commands': 0, 'published': 0, 'removals': 0}
@@ -154,12 +155,23 @@ def main(argv=None):
     parser.add_argument('--hold-end-while', default=None, metavar='FILE',
                         help="do not play the scenario's last step (a print's end) while FILE "
                              "exists, so that a test decides when the print may end")
+    parser.add_argument('--serial', type=_serial, default=None, metavar='SERIAL',
+                        help='the serial number it has (default 0930SIM00000001), so that two '
+                             'simulated printers can be added to one printer connector')
     args = parser.parse_args(argv)
     return run(args.scenario, mqtt_port=args.mqtt_port, ftps_port=args.ftps_port,
                step_seconds=args.step_seconds, keep_files=args.keep_files,
                upload_bytes_per_second=args.upload_bytes_per_second,
                as_recorded=args.as_recorded, access_code=args.access_code,
-               hold_end_while=args.hold_end_while)
+               hold_end_while=args.hold_end_while, serial=args.serial)
+
+
+def _serial(text):
+    """A serial number as a printer has one: 8 to 32 capital letters and digits. One starting
+    `093` is read as an H2S's, as the default is."""
+    if not (8 <= len(text) <= 32 and all(c.isascii() and (c.isdigit() or c.isupper()) for c in text)):
+        raise argparse.ArgumentTypeError('not a serial number: 8 to 32 capital letters and digits')
+    return text
 
 
 def _access_code(text):

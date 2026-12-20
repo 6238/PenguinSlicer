@@ -13,7 +13,7 @@ import pytest
 
 from penguin_delivery_relay import Asker, FolderStore
 
-from service_fakes import ALEX, GROUP, IDLE, SAM, Bench, running
+from service_fakes import ALEX, CONNECTOR, GROUP, IDLE, SAM, Bench, running
 
 DAY = 24 * 60 * 60
 
@@ -38,8 +38,9 @@ def test_a_whole_delivery_leaves_nothing_on_disk_but_the_records(tmp_path):
     bench.finish(job)
     written = sorted(os.path.relpath(os.path.join(root, name), tmp_path)
                      for root, _dirs, names in os.walk(tmp_path) for name in names)
-    assert written == [f'records/printer/deliveries/{GROUP}/{job}.json',
-                       f'records/printer/paired/{GROUP}.json']
+    assert written == [f'records/printer/connectors/{GROUP}/{CONNECTOR}.json',
+                       f'records/printer/deliveries/{GROUP}/{job}.json',
+                       f'records/printer/printers/{GROUP}/{bench.printer_id}.json']
 
 
 def test_the_fetch_opens_the_sliced_file_of_a_live_job_past_two_hours_after_its_slice(bench):
@@ -97,31 +98,20 @@ def test_the_last_print_is_there_for_a_day_after_it_ended_and_gone_after(bench):
     assert bench.clock.now() - ended_at == DAY + 1
 
 
-def test_a_last_print_belongs_to_the_pairing_it_was_sent_under(bench):
-    """The final review's finding 5 on the wizard: a page opened only after a new pairing
-    showed the earlier pairing's last print. The printer object's `last_print` and the
-    user's own, `GET /api/printer/mine`'s, name only a delivery job sent under the pairing
-    that holds now; none while the group has no printer."""
+def test_a_last_print_belongs_to_the_printer_it_was_sent_to(bench):
+    """The final review's finding 5 on the wizard: a page showed an earlier pairing's last
+    print. The printer object's `last_print` and the user's own, `GET /api/printer/mine`'s,
+    name only a delivery job sent to a printer that is `added` now; none once it is removed."""
     bench.paired()
     job = bench.printing()
     bench.finish(job)
     assert bench.relay.printer(ALEX).body['printer']['last_print']['delivery'] == job
     assert bench.relay.mine(ALEX).body['last_print']['id'] == job
     bench.clock.advance(60)
-    assert bench.relay.unpair(ALEX).status == 200
+    removed = bench.printer_id
+    assert bench.relay.remove_printer(ALEX, removed).body == {'removed': True}
     assert bench.relay.mine(ALEX).body['last_print'] is None
-    bench.clock.advance(60)
-    assert bench.offer(code='ZZZZ2222').status_code == 404
-    assert bench.relay.pair(ALEX, 'ZZZZ2222').status == 201
-    assert bench.offer(code='ZZZZ2222').status_code == 200
-    assert bench.sync().status_code == 200
     assert bench.relay.printer(ALEX).body['printer']['last_print'] is None
-    assert bench.relay.mine(ALEX).body['last_print'] is None
-    bench.clock.advance(60)
-    second = bench.printing()
-    bench.finish(second)
-    assert bench.relay.printer(ALEX).body['printer']['last_print']['delivery'] == second
-    assert bench.relay.mine(ALEX).body['last_print']['id'] == second
 
 
 def test_stop_following_from_another_user_of_the_group_is_answered_as_the_senders(bench):
@@ -168,7 +158,7 @@ def test_the_users_own_work_is_found_by_user_key_never_by_name(bench):
     bench.paired()
     job = bench.printing()
     assert bench.relay.mine(ALEX).body['live']['id'] == job
-    assert bench.relay.mine(twin).body == {'live': None, 'last_print': None}
+    assert bench.relay.mine(twin).body == {'live': None, 'lives': [], 'last_print': None}
     # Following is the group's (PR-10); whose print it is, is still told by user key.
     current = bench.relay.printer(twin).body['printer']['current']
     assert current['sender'] == {'name': ALEX.user_name, 'you': False}

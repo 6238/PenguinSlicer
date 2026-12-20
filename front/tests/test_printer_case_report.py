@@ -33,7 +33,10 @@ def test_the_nine_cases_are_the_designs():
     assert reports.PRINTER_CASES == (
         "connector_offline", "access_code_rejected", "connected_no_status",
         "connector_computer_moved", "other_device", "blocked_on_computer",
-        "printer_not_accepting", "no_answer", "not_known")
+        "printer_not_accepting", "no_answer", "not_known",
+        # the tenth, of several printers (contracts/wizard-front-server.md, "To be built:
+        # several printers and other Bambu Lab models")
+        "connector_needs_restart")
 
 
 @pytest.mark.parametrize("case", [None, "the printer is haunted", 7, ["no_answer"]])

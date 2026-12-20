@@ -49,7 +49,7 @@ each decision made there now lives.
   two hours after its slice ended or two hours after its last print ended, whichever is
   later, so the same plate can be sent again after a print of any length.
 - **What must last is in two object stores.** The state bucket holds each group's
-  configuration and paired-printer record (which connector is the group's), the sliced
+  configuration, its printer connector records and its printer records, the sliced
   files, and a record of each delivery job. The log bucket holds log lines.
 - **A deploy at any moment interrupts no user.** The project is deployed continuously,
   so a restart of either container is routine: connections drop briefly and come back
@@ -57,15 +57,15 @@ each decision made there now lives.
 - **Every user signs in with Onshape,** in Onshape's panel and outside Onshape alike,
   and signing in is not something a user manages: inside the panel it is not felt as
   separate from being signed in to Onshape. A **group** is the users who share one
-  configuration and one printer: an Onshape company or classroom, or a user who belongs to
+  configuration and its printers: an Onshape company or classroom, or a user who belongs to
   none. Every user of a group
   may edit its configuration.
 - **Development spends almost none of Onshape's yearly allowance of calls.** Work on one
   machine and the tests make no calls; the hosted service makes two at each sign-in and
   no others until phase 4.
 - **A pairing code is used once.** After pairing, the state bucket holds a record linking
-  a group to its connector, and nothing read from the state bucket lets anyone start a
-  print.
+  a group to that connector, and one record for each printer added under it, and nothing
+  read from the state bucket lets anyone start a print.
 - **An idle connector and the relay exchange about one request a minute, and a send still
   reaches the connector at once,** because the relay holds its answer until it has a
   delivery job to hand over. During a print the connector syncs every ten seconds.
@@ -86,15 +86,16 @@ server** and **wizard** are the plan's too, repeated here with what the hosted d
 
 | Term | Meaning |
 |---|---|
-| **group** | The users who share one configuration and one printer. It is one Onshape company or classroom, named by Onshape's id for it. A user who belongs to none is a group of one, named by the user's Onshape id. |
+| **group** | The users who share one configuration and its printers (the Onshape group of the specs). It is one Onshape company or classroom, named by Onshape's id for it. A user who belongs to none is a group of one, named by the user's Onshape id. |
 | **current group** | The one group, of those a user belongs to, whose configuration and printer the user is using now. |
 | **front server** | The component, and the one process, that serves the wizard's pages, signs users in, passes parts and slice jobs to the slice service, keeps sliced files and configurations in the state bucket and, from phase 5, runs the relay. Hosted, it runs in a container of its own on Railway; in phase 2 it is a process on the one machine. |
 | **wizard** | The code in the browser: the pages a user sees and what they keep in the browser's storage. It talks only to the front server. |
 | **slice container** | The container on Railway that runs one slice service process and nothing else. |
-| **state bucket** | The object store that holds everything that must outlast a restart of the front server: each group's configuration and paired-printer record, the sliced files, and a record of each delivery job. |
+| **state bucket** | The object store that holds everything that must outlast a restart of the front server: each group's configuration, its printer connector records and printer records, the sliced files, and a record of each delivery job. |
 | **log bucket** | The object store that holds log lines and connector telemetry as files. |
-| **paired-printer record** | One small document per group in the state bucket: the id of the group's connector, the printer's display name (the name the printer itself reports, sent by the connector when it is paired), who paired it and when, which of the relay's secret keys signed the token the connector is known to use (moved to the current key once the connector has used a token signed with it), the time of the connector's last sync, written once when the connector goes offline and cleared at the connector's next sync (built so, the recommendation of an item still open to the owner: [printer delivery's item](../delivery/README.md#clearing-the-recorded-time-of-silence)), how the printer's last print ended (the last ending), and, until the connector has its token, a hash of the pairing code. |
-| **connector id** | A random id a connector makes for itself when its `pair` command is run, and keeps. It names the connector in its token, in the paired-printer record and in the relay's memory. |
+| **printer connector record** | One small document per printer connector of a group in the state bucket: its id and name, who paired it and when, which of the relay's secret keys signed the token it is known to use (moved to the current key once it has used a token signed with it), the time of its last sync, written once when it goes offline and cleared at its next sync (built so, the recommendation of an item still open to the owner: [printer delivery's item](../delivery/README.md#clearing-the-recorded-time-of-silence)), its computer's system, and, until it has its token, a hash of the pairing code. |
+| **printer record** | One small document per printer of a group in the state bucket: its id, name and printer connector, its model, the last four characters of its serial number, its list of nozzles, how its last print ended (the last ending) and the time of its last connection during an outage. It holds no whole serial number, IP address or access code. |
+| **connector id** | A random id a connector makes for itself when it is first run or paired, and keeps. It names the connector in its token, in its printer connector record and in the relay's memory. |
 | **progress stream** | The connection, of server-sent events, on which a page follows a slice job and, from phase 5, a delivery job. |
 | **part store** | The slice service's folder of uploaded parts, each kept for two hours after it was last used. It is a cache: the browser's storage is the record of a user's parts. |
 | **user key** | The signed-in user's Onshape id, which the front server passes to the slice service with every request to say whose part or slice job it is. The slice service compares user keys and never interprets them. |
@@ -386,14 +387,28 @@ plain page saying that PenguinSlicer needs Chrome
 
 ## Printers
 
-A group is linked to the connector that reaches its printer by pairing: any signed-in user of the
-group types the pairing code the connector shows into PenguinSlicer, once, from any
-computer, in the wizard's printer details, and the relay writes the group's
-paired-printer record to the state bucket and gives the connector its token, after which the
-code is dead and a connector switched off for any length of time reconnects with no pairing
-again. The printer's name is the one the printer itself reports, sent by the connector when
-it is paired; nobody types it. Any user of the group may unpair, except while a print is
-being followed. A print whose connector has gone silent can be given up ("stop following")
+An Onshape group has up to 20 printer connectors, each serving up to 10 printers on its own
+network, all set up from the Printers section of the configuration area
+([several printers](specs/2026-12-15-several-printers-design.md), built Thu 2026-12-17, not
+yet shipped). Any signed-in user of the Onshape group pairs a printer connector by typing
+the code it shows, once, from any computer, with a name for it; the relay writes a printer
+connector record to the state bucket and gives the printer connector its token, after which
+the code is dead and a printer connector switched off for any length of time reconnects with
+no pairing again. A printer is then added under its printer connector with a name, its
+serial number, its IP address and its access code: the relay holds the three values in
+memory only until the printer connector collects them, checks them against the printer and
+writes them into its own settings file, and the relay writes a printer record holding the
+serial number's last four characters, the model and the list of nozzles, never the serial
+number, the IP address or the access code. A printer's screen asks the printer connector for
+the three values each time it opens; they pass through the relay's memory to the page and
+are kept nowhere on the server. Any user may rename or remove a printer or a printer
+connector at any time; a removal ends the printer's delivery jobs, and a print going at the
+printer goes on printing. A sliced file is sent to one named printer, and the relay refuses a
+send to a model PenguinSlicer does not send to, a sliced file for another printer type, or a
+nozzle other than the one fitted
+([sending to other Bambu Lab models](specs/2026-12-15-other-bambu-models-design.md)).
+
+A print whose printer connector has gone silent can be given up ("stop following")
 by any user of the group; otherwise the stale print holds the printer until the connector
 reports again or the relay gives the print up after a day without word. Any user of the
 group may also cancel a send before the print starts, or stop a print once its start is
@@ -402,8 +417,8 @@ printer is idle the relay holds its answer for up to 55 seconds (the held wait),
 idle connector costs about one request a minute and a send still reaches it at once. During
 a print the connector syncs every 10 seconds; the printer-status icon shows Not connected after 2
 minutes without a sync, and a running delivery job's report is stale after 40 seconds.
-When a connector goes offline the relay notes the time of its last sync in the paired-printer
-record, one write at that moment, so the wizard can say how long a printer has been
+When a connector goes offline the relay notes the time of its last sync in its record, one
+write at that moment, so the wizard can say how long a printer has been
 silent even after a restart of the front server. A connector that went silent just before
 a restart has no time noted; after the restart, a paired connector not heard from within two
 minutes, for which the record holds no offline time, is shown as silent for at least the
@@ -425,15 +440,24 @@ reading of the log corrects, never in the connector.
 
 When the connector cannot connect to the printer, it looks at the network and tells the
 relay what it saw (the case, when the printer was last connected), and the printer details
-say what to do; the time of the last connection is kept in the paired-printer record, so it
+say what to do; the time of the last connection is kept in the printer record, so it
 outlasts a restart of either half. The connector looks for a printer whose IP address changed
 on its own computer's network, by the serial number in the printer's certificate, and
-follows it. Any user of the group may enter a new access code or IP address in the printer
-details: the relay holds it in memory only, for up to 10 minutes, until the connector's next
+follows it. Any user of the Onshape group may enter a new access code or IP address on the
+printer's screen in the Printers section: the relay holds it in memory only, for up to 10 minutes, until the connector's next
 sync collects it, and the page's tab keeps it too and sends it again after a deploy
 ([A printer that cannot be connected to](../delivery/README.md#a-printer-that-cannot-be-connected-to-the-relays-half)).
 
-Pairing, sending and unpairing, the syncs and every limit are in printer delivery's guide:
+**One reading for every model, and never a signed command.** The printer connector reads
+every Bambu Lab model's report the same way, merging a model's reports of changes onto its
+last whole one, and the relay reads each model through one family table, every cell marked
+seen or believed (only the H2S's are seen). PenguinSlicer never signs a command with Bambu
+Lab's keys and never uses Bambu Lab's own software or cloud to reach a printer: it needs the
+printer's LAN Only Mode and Developer Mode, and a printer that takes only signed commands is
+warned of and cannot print from PenguinSlicer
+([Getting a Bambu Lab printer ready](guides/bambu-lab-printer-ready.md)).
+
+Pairing, adding and removing, sending, the syncs and every limit are in printer delivery's guide:
 [Pairing](../delivery/README.md#pairing),
 [How the relay tells a connector to print](../delivery/README.md#how-the-relay-tells-a-connector-to-print),
 [The life of a delivery job](../delivery/README.md#the-life-of-a-delivery-job),
@@ -615,11 +639,12 @@ own computer is described under
 | Sliced files, at most 50 MB each, with their summaries | The state bucket | Until two hours after the slice ended or two hours after its last print ended, whichever is later; at most about four days after it was last stored, by R2's three-day backstop rule | Kept |
 | Configuration | The state bucket: one document of differences per Onshape group, the document of before kept untouched beside it | Until saved again; an unusable one is left untouched and the built-in default is served in its place | Kept |
 | Configuration history | The state bucket, one entry per save, printer change or change of PenguinSlicer's, per Onshape group | The newest 100 entries | Kept |
-| Paired-printer record, with the time of its connector's last sync, noted when the connector goes offline | The state bucket, one per group | Until unpaired; the time is written once each time the connector goes offline and cleared at the connector's next sync, a clearing the bucket refused being tried again at each following sync (built so, the recommendation of an item still open to the owner: [Clearing the recorded time of silence](../delivery/README.md#clearing-the-recorded-time-of-silence)) | Kept |
+| Printer connector record (its name, who paired it and when, its pairing, the key of its token), with the time of its last sync, noted when it goes offline | The state bucket, one per printer connector of an Onshape group, at most 20 | Until removed, then kept `ended` for 24 hours; the time is written once each time the connector goes offline and cleared at the connector's next sync, a clearing the bucket refused being tried again at each following sync (built so, the recommendation of an item still open to the owner: [Clearing the recorded time of silence](../delivery/README.md#clearing-the-recorded-time-of-silence)) | Kept |
 | Delivery jobs, each naming the sliced file it used | The state bucket, one record each | Until a day after the delivery job ends | Kept |
 | Printer status and the progress of a print | The relay's memory | Until the next sync replaces them | Gone; the connector's next sync brings them back, within seconds |
-| The time of the printer's last connection during an outage, its serial number, model and name, and the computer's system | The paired-printer record, in the state bucket | The time until the printer is connected again; the rest until unpaired | Kept |
-| How the printer's last print ended (the last ending), and the time it was read | The paired-printer record, in the state bucket | Until the next print ends, or unpaired | Kept |
+| A printer: its name, its printer connector, its model, the last four characters of its serial number, its list of nozzles, and the time of its last connection during an outage | The printer record, in the state bucket, at most 10 for a printer connector | The time until the printer is connected again; the rest until removed, then kept `ended` for 24 hours | Kept |
+| How the printer's last print ended (the last ending), and the time it was read | The printer record, in the state bucket | Until the next print ends, or removed | Kept |
+| A printer's whole serial number, IP address and access code | The printer connector's settings file on its own computer; on the server only in the relay's memory while an addition, a change or a printer's screen passes them on | Until the printer is removed | Gone from memory; the settings file is not on the server |
 | The last moment the relay heard a print still going, and how long a health report has stood on an idle printer (a printer notice) | The relay's memory | Until the print ends; until the report goes or a print starts | Gone; an ending read after the restart has a bound for its time, never news, and a notice's 30 seconds count again |
 | Which endings a user has seen | The browser's storage, per browser | The news window, 12 hours | Kept: nothing of it is on a server |
 | A connection change (a new access code or IP address entered on the page) | The relay's memory, and the memory of the tab that entered it | Until the connector collects it, 10 minutes at most; its result an hour more, without the value | Gone; the tab sends it again, unasked, within its 10 minutes |
@@ -661,7 +686,7 @@ to be typed again.
 | A delivery job was waiting for its connector | The connector's next sync is accepted, since its token still verifies, and receives the delivery job from its record in the state bucket. It fetches the sliced file through the front server, which reads it from the state bucket |
 | A print was running | It goes on. Until the connector's next sync brings the printer's status and progress back, which is within ten seconds, plus the connector's short random wait, of the front server answering again, the printer's status is not known: the printer-status icon shows a grey dot and "…", the Send step says it is waiting to hear from the printer, and a print card that has shown Heating or Printing stays at that stage with no figure until the printer's own word comes back, never going back to Starting ([the wizard's guide](../wizard/README.md#after-send), [the printer-status icon](../wizard/README.md#the-printer-status-icon)) |
 | A connector had gone silent just before the restart | Its offline time was never noted. Two minutes after the restart its printer shows Offline, silent for at least the time since the front server started |
-| A pairing code had just been typed in | The paired-printer record is already in the state bucket, and the connector gets its token when it next offers its code, which the relay checks against the record |
+| A pairing code had just been typed in | The printer connector record is already in the state bucket, and the connector gets its token when it next offers its code, which the relay checks against the record |
 | A user types a pairing code in the half minute after the restart | They are told, as for any wrong code, that no connector is showing that code and to try again in a moment |
 
 The records of delivery jobs are in the state bucket, not the relay's memory, because a
@@ -769,7 +794,15 @@ of the rules here it is the one most easily broken by accident.
   ([the wizard's guide](../wizard/README.md#the-page-reloading-itself-for-a-new-version)).
 - **An installed connector,** which may be much older than the relay, keeps working. A
   change to the relay may add to what it sends a connector, and may not remove or change
-  what an installed connector relies on.
+  what an installed connector relies on. One release is the exception, decided with
+  [several printers](specs/2026-12-15-several-printers-design.md#the-moment-this-ships-one-printer-connector-release):
+  stage 2 of [the plan before other Onshape groups](plans/2026-12-17-before-other-groups-plan.md)
+  changes the connector and the relay together with no old and new together. A connector
+  of before keeps its token and its printer and harms nothing, but the relay gives it no
+  delivery job until it restarts and fetches the new code; the relay turns its
+  paired-printer record into a printer connector record and a printer record at its start,
+  and removes the record of before once the deploy's overlap ends
+  ([After the update: getting your printer back](guides/printer-connector.md#after-the-update-getting-your-printer-back)).
 - **A record in the state bucket** written by the old front server is read by the new one.
   Each record carries the number of its format.
 
@@ -925,11 +958,12 @@ believed).
   for fifteen minutes and used once, and wrong attempts are limited for each signed-in
   user.
 - **Sending needs a sign-in to the group.** A print is started only by a signed-in user
-  whose current group has a paired-printer record naming the connector, and the front
-  server accepts a current group only if the cookie lists it.
+  whose current group holds the printer connector record and the printer record named, and
+  the front server accepts a current group only if the cookie lists it.
 - **Nothing read from the state bucket can start a print.** Nothing it holds, the
-  configuration included, does once read: a paired-printer record holds a hash of the code only until
-  its connector has its token (see [How a group and a connector are paired](../delivery/README.md#how-a-group-and-a-connector-are-paired)). The two keys in the list of secrets
+  configuration included, does once read: a printer connector record holds a hash of the
+  code only until its printer connector has its token, and a printer record holds no serial
+  number, IP address or access code, only the serial number's last four characters (see [How a group and a connector are paired](../delivery/README.md#how-a-group-and-a-connector-are-paired)). The two keys in the list of secrets
   below could forge a sign-in or a connector's token, which is why they are secrets. Someone who
   could write to the state bucket could plant a record of a delivery job. Those who can
   write to it are the front server's credential, the owner, the agents' Cloudflare token
@@ -937,18 +971,35 @@ believed).
   through the front service's variables, every member of the Railway project.
 - **The connector opens no port.** It only calls out to the relay, so nothing on the
   internet can call the connector's computer.
-- **The printer's access code stays out of the buckets and the log.** A new access code
-  entered on the page is held in the relay's memory only, for up to 10 minutes, never written
-  to the state bucket, never in a log line and never sent back to a browser; the connector
-  keeps it in its settings once the printer accepts it. The connector sends an access code,
-  or moves to a new IP address, only to a device whose certificate names the paired
-  printer's serial number. PenguinSlicer sets no limit of its own on rejected access codes;
+- **A printer's serial number, IP address and access code stay out of the state bucket,
+  Sentry, the printed output and every line PenguinSlicer writes itself; the log bucket
+  keeps the printer's own messages whole.** Only the serial number's last four characters
+  reach the server in a line of PenguinSlicer's own. The one place on the server where a
+  whole serial number or IP address rests is the log bucket, inside the printer's own
+  messages and the printer connector's lines about reaching a printer (which name the IP
+  address tried), kept whole for calibration runs, which need the messages as the printer
+  sent them; the log bucket is PenguinSlicer's own and deleted under its control (the
+  owner's rule, Sat 2026-12-19). The access code is in none of them: the printer connector
+  replaces it in every message it passes on. Typed on the page to add a printer, or a new access code or IP address entered
+  there, they are held in the relay's memory only until the printer connector collects
+  them (10 minutes at most), never written to the state bucket and never in a log line or a
+  Sentry event: the front server withholds every field named `serial` or `access_code`, and
+  every typed value in any line written while its request runs. The printer connector keeps
+  them in its settings file once the printer accepts them. A printer's screen asks the
+  printer connector for the three values as it opens; the answer passes through the relay's
+  memory to that one page, with `Cache-Control: no-store`. The connector sends an access
+  code, or moves to a new IP address, only to a device whose certificate names the printer's
+  serial number. The connector's line about that certificate names its issuer with any
+  serial number in it reduced to the last four characters, since a self-signed
+  certificate, as the simulated printer's, names the whole serial number as its issuer.
+  PenguinSlicer sets no limit of its own on rejected access codes;
   each try is in the log with who, when and the result
   ([the design's security](specs/2026-12-07-printer-unreachable-design.md#changing-the-access-code-or-the-ip-address-from-the-page)).
 
 Inside a group there is no further limit, except that only the sender of a print may
-stop following it. Any user of a group can send a print from anywhere, pair or unpair
-its printer, change its access code or IP address, and a sent print starts by itself with nobody at the printer. That is accepted
+stop following it. Any user of a group can send a print from anywhere, pair or remove a
+printer connector, add, change or remove a printer, see its serial number, IP address and
+access code on its screen, and a sent print starts by itself with nobody at the printer. That is accepted
 for the small groups PenguinSlicer is meant for; permissions are added later if a group
 needs them.
 
@@ -990,14 +1041,14 @@ at any deploy.
 | Secret | How a planned replacement loses nothing |
 |---|---|
 | The cookie key | The front server holds two keys: the current one, and the previous one for reading only. A cookie read with the previous key is written back with the current one |
-| The relay's secret key | The relay accepts a token signed with either key, and answers a connector whose token was signed with the previous key by giving it a new one, which the connector saves. Each paired-printer record notes which key signed the token its connector is known to use, moved to the current key once the connector has used its new token ([the procedure](../delivery/README-details.md#replacing-the-relays-secret-key)) |
+| The relay's secret key | The relay accepts a token signed with either key, and answers a connector whose token was signed with the previous key by giving it a new one, which the connector saves. Each printer connector record notes which key signed the token its connector is known to use, moved to the current key once the connector has used its new token ([the procedure](../delivery/README-details.md#replacing-the-relays-secret-key)) |
 | The buckets' credentials | A new credential is made at Cloudflare and given to the front server, or for the read-only one to the owner's secrets, and the old one is then cancelled |
 | The Onshape app's secret | Onshape's developer portal makes a new secret for the same app. No cookie depends on it, so nobody is signed out |
 | The owner's sign-in to Cloudflare | Changed at Cloudflare; nothing in PenguinSlicer holds it |
 | The DSN | An agent makes a new client key for the project, the setup command writes its DSN to both services, both are deployed, and the old key is then revoked ([the deploy command's README](../deploy/README.md#sentry)). Nobody who uses PenguinSlicer notices; sends between the revoking and a container still holding the old key would be refused and counted as drops |
 
 The previous key of either pair is removed after one week, or sooner for the relay's
-secret key once every paired-printer record shows the current key. The front server
+secret key once every printer connector record shows the current key. The front server
 writes a log line each time a previous key is used, and a command of the front server
 prints the connectors still to be given a new token
 ([the command](../front/README-details.md#running-the-relay-from-phase-5), step 3 of
@@ -1056,12 +1107,12 @@ Each of these is believed and not yet checked.
   renewals run one at a time and a spent token's new pair is shared, as
   [the front server's guide](../front/README.md#the-cookie-and-why-there-are-no-sessions)
   says.)
-- **What the real Sentry does.** Nothing had been sent to it by Wed 2026-12-16. That the
-  organisation takes a third project, that a log line as the services build it is kept,
-  that Sentry mails again for an error on a resolved issue, that a service at Railway can
-  send after a request is answered, and whether the slice service's work folder survives
-  Railway restarting its container are each believed until the calibration run
-  ([the plan's section](plans/2026-12-16-sentry-plan.md#the-calibration-run)).
+- **What the real Sentry does.** The calibration run of Wed 2026-12-16
+  ([the plan's section](plans/2026-12-16-sentry-plan.md#the-calibration-run),
+  [its record](orchestration/sentry/records/2026-12-16-calibration.md)) sent and read back
+  every sender's test error and line and showed the slice service's work folder outliving a
+  killed process at Railway; the owner's mailbox showed that an error on a resolved issue
+  mails again ([the hosting guide's "Sentry"](guides/hosting.md#sentry)).
 - **An Onshape account with no company or classroom.** What Onshape answers for one was
   not checked.
 - **Memory and disk.** What the front server uses with fifty held syncs and forty

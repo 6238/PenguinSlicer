@@ -190,13 +190,13 @@ def test_a_delivery_jobs_permission_to_start_is_given_by_one_front_server_only(
         stored(bucket)
         sent = page(client, "POST", "/api/printer/deliveries", json={"slice": JOB})
         assert sent.status_code == 202, sent.get_json()
-        job = connector.sync().get_json()["job"]["id"]
+        job = connector.job()["id"]
         # The deploy: a new front server starts on the same buckets and the connector's next
         # requests reach it; the old one's memory still says nobody has the permission.
         new = app_on(tmp_path, clock, standin, bucket, "new", relay_package=real)
         new.extensions["penguin_front"]["relay"].start()
         moved = Connector(new.test_client())
-        moved.token = connector.token
+        moved.token, moved.printer = connector.token, connector.printer
         assert moved.sync().status_code == 200
         given = moved.http.post(f"/printer/connector/jobs/{job}/start",
                                 json={"instance": "shop-pc-4182-2"}, headers=moved.headers())

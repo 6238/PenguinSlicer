@@ -750,8 +750,8 @@ def test_a_note_that_cannot_be_written_reaches_the_caller_as_not_started(tmp_pat
     (tmp_path / 'start.json').mkdir()
     (tmp_path / 'start.json' / 'in-the-way').write_text('x')
     shop.restart_connector()                  # a new process that reads the unreadable note
+    shop.online()                             # its printer's run reads it as it is added
     shop.loops[0].hold = None              # (a damaged note holds; here only the write is tried)
-    shop.online()
     job_id = shop.send()
     assert shop.drive(600, lambda: shop.final(job_id))
     report = shop.report(job_id)

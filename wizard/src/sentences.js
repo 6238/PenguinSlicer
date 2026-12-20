@@ -8,6 +8,14 @@ import { fileSize } from './units.js';
 
 export { SERVICE_WORDS };
 
+// The sentences of the build before other Onshape groups, one file for each unit of the page, so
+// that units built at the same time never edit one file; the text table is this module with them.
+// (Each file's name is unique among the page's, since the build names every asset by its file's.)
+export * from './sentences/config-sentences.js';
+export * from './sentences/printers-sentences.js';
+export * from './sentences/settings-sentences.js';
+export * from './sentences/send-sentences.js';
+
 // The panel line's lasting use (the guide, "When the server is slow or cannot be reached").
 // A no-break space joins the figure to its unit, so a narrow panel never wraps between them.
 export const SERVER_SLOW = (seconds) => (seconds > 0

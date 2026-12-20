@@ -28,6 +28,15 @@ log writes of its own failures (`log_bucket_unwritable`, `log_lines_dropped`); a
 row can make a Sentry error first gets an `incident`, whether or not a limit then holds the
 error back. The gathered lines are never handed on: the slice service sends its own. After
 each minute's file, the sender's round (`Sender.round`) writes its record of faults sent.
+
+A request that holds values no line may carry (a printer's serial number, IP address and
+access code, typed for an addition or a connection change, or fetched for a printer's
+screen) holds them in its thread (`withholding`): while it does, every line that thread
+writes through `write_as` has each of them, wherever it stands in any text of the line (a
+field's name or value, a trace), written as `WITHHELD` before the line is printed, kept or
+handed to Sentry. A value shorter than `SHORTEST_WITHHELD` characters (4, the relay's shortest
+access code) is not looked for: it would match by chance and garble the line, and the relay
+refuses each such value anyway.
 """
 
 import json
@@ -50,6 +59,72 @@ MAX_PENDING_LINES = 100_000
 MAX_PENDING_BYTES = 67_108_864
 #: Attempts at a free file name before a minute's file waits for the next minute.
 NAME_ATTEMPTS = 5
+
+
+#: What a withheld value is written as, by this writer and by the relay's log
+#: (`relaying.relay_log`).
+WITHHELD = "<withheld by the front server>"
+#: The shortest value a thread's `withholding` looks for. The values it holds are a printer's
+#: serial number (8 to 32 characters), IP address (7 at least) and access code, which the
+#: relay takes from 4 characters (`connection_change.ACCESS_CODE_RE`, the design's 4 to 32;
+#: a real printer's is 8), so every value it may hold is looked for.
+SHORTEST_WITHHELD = 4
+
+#: The values each thread holds (`withholding`): a list of callables, each giving values.
+_HELD = threading.local()
+
+
+class withholding:
+    """`with log.withholding(values):` while the block runs, every line this thread writes
+    through `Log.write_as` has each text `values()` gives at that line (at least
+    `SHORTEST_WITHHELD` characters long) written as `WITHHELD`, wherever it stands. For a
+    request that holds a printer's three values; `printer.py` enters it for the rest of the
+    request and leaves it when the request ends, so that the error line and the trace of a
+    failure inside the request are covered too."""
+
+    def __init__(self, values):
+        self._values = values
+
+    def __enter__(self):
+        _HELD.values = [*(getattr(_HELD, "values", None) or []), self._values]
+        return self
+
+    def __exit__(self, *_exc):
+        held = list(getattr(_HELD, "values", None) or [])
+        for n in range(len(held) - 1, -1, -1):
+            if held[n] is self._values:
+                del held[n]
+                break
+        _HELD.values = held
+        return False
+
+
+def held_here():
+    """The texts this thread withholds now, longest first, so that a longer one is withheld
+    whole before a shorter one inside it."""
+    found = set()
+    for give in getattr(_HELD, "values", None) or []:
+        try:
+            found.update(value for value in give()
+                         if isinstance(value, str) and len(value) >= SHORTEST_WITHHELD)
+        except Exception:  # noqa: BLE001 - a holder that cannot say holds nothing back
+            pass
+    return sorted(found, key=len, reverse=True)
+
+
+def _replaced(value, held):
+    """`value`, as `jsonable` made it, with each of `held` in any text (a name or a value)
+    written as `WITHHELD`."""
+    if isinstance(value, str):
+        for text in held:
+            if text in value:
+                value = value.replace(text, WITHHELD)
+        return value
+    if isinstance(value, list):
+        return [_replaced(item, held) for item in value]
+    if isinstance(value, dict):
+        return {_replaced(key, held): _replaced(item, held) for key, item in value.items()}
+    return value
 
 
 def _file_suffix():
@@ -164,6 +239,11 @@ class Log:
         line = {"time": utc_milliseconds(self.clock.now()), "component": component,
                 "event": event}
         line.update((k, v) for k, v in fields.items() if k not in line)
+        held = held_here()
+        if held:
+            line = _replaced(jsonable(line), held)
+            fields = {k: v for k, v in line.items() if k not in ("time", "component",
+                                                                  "event")}
         sender = self.sentry
         if sender is not None and "incident" not in line \
                 and sender.would_error(component, event, fields):

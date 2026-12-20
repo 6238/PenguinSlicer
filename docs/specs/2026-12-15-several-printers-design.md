@@ -138,8 +138,8 @@ fitted one; the relay still refuses a send whose nozzle differs, as built.
   standard nozzle instead**, which chooses the fitted nozzle and slices again on the Preview
   step (not offered for a nozzle PenguinSlicer cannot slice for, such as an A1 reporting High
   Flow). Send turns on by itself when the printer reports the nozzle chosen.
-- **No nozzle reported yet:** "Shop H2S has not reported its nozzle yet, so PenguinSlicer
-  cannot check it." / "Send turns on when it does. You can download the file now.", Send off.
+- **No nozzle reported yet:** "PenguinSlicer cannot check the nozzle until Shop H2S reports
+  it." / "Send turns on when it does. You can download the file now.", Send off.
 - **A printer that does not report its flow** is checked by size; one grey line under the
   plate-clear line says "Shop P1S does not report its nozzle flow. Check that it has a 0.4 mm
   standard nozzle."
@@ -261,10 +261,11 @@ source, believed); whether a real P1S or X1 Carbon takes a High Flow nozzle is n
 The relay puts the page's request in the printer connector's next answer, and the printer
 connector answers from its settings file at its next contact: about a second while idle, up to
 about ten seconds while one of its printers prints (a contact every 10 seconds then, as built).
-The screen shows "Asking Shop…", then the three values; not connected, "Alex's house is not
-connected, so these cannot be shown."; with no answer in 15 seconds (a front server restarted,
-a deploy's two relays each taking half the exchange, a printer connector older than this
-release), "Shop did not answer." with **Try again**. The request lives only in the relay's
+The screen shows "Asking Shop…", then the three values; not connected, "These cannot be shown
+while Alex's house is not connected."; a printer connector started before PenguinSlicer's update,
+at once, "Alex's house needs a restart to take PenguinSlicer's update. Restart it on its
+computer, then try again."; with no answer in 15 seconds (a front server restarted,
+a deploy's two relays each taking half the exchange), "Shop did not answer." with **Try again**. The request lives only in the relay's
 memory and the server never retries it. The rest of the form works in every case.
 
 #### A printer connector's screen and the tasks
@@ -318,8 +319,13 @@ relay reads it; a printer connector forgets a printer only on an explicit word.
 | Sentry | The printer's id, the last four characters of its serial number, the names the Onshape group gave, the printer's fault text. Never a whole serial number, an IP address, an access code, or the fetch's answer |
 | The page | The last four characters of each serial number in the Printers section and the printer details. The three whole values on that printer's screen only, while it is open, in the tab's memory: never in storage, a report or a line. Typed values until the printer is added |
 
-The log bucket is the one place on the server where a whole serial number or IP address rests
-(the owner's decision, for calibration runs).
+The log bucket is the one place on the server where a whole serial number or IP address rests,
+and only inside the printer's own messages and the printer connector's lines about reaching a
+printer (the owner's decision, confirmed Sat 2026-12-19): calibration runs need the messages as
+the printer sent them, and the log bucket is PenguinSlicer's own, deleted under its control.
+Every line PenguinSlicer writes of its own carries at most the last four characters of a serial
+number; the printer connector's line about a printer's certificate reduces a serial number in
+the issuer's name to them.
 
 ## Security
 
@@ -380,15 +386,25 @@ that add or change a printer or fetch its three values; a fetch's line carries w
 
 ## Differences from the code as built
 
-- Today one paired-printer record per Onshape group holds the serial number, the printer
-  connector takes one printer at its computer, and the relay keys by printer connector; then
-  records per printer connector and per printer, the last four characters and the list of
-  nozzles, a printer connector holding a list and answering for the three values.
-- Today the page holds one printer and slices every plate for the 0.6 mm High Flow nozzle;
-  then it holds all and chooses printer and nozzle at the Settings step. Pairing, Unpair and
-  the connection fields move to the Printers section, the built words naming the printer and
-  the printer connector, never in quotation marks. A printer connector stops on a refusal that
-  names no removal; then it keeps trying.
+- Built in stage 2 of [the plan](../plans/2026-12-17-before-other-groups-plan.md) (Thu
+  2026-12-17), not yet shipped, against fakes and the simulated printer. Where the code
+  differs from this design, each settled in the unit's build record:
+  - Before it restarts, a printer connector of before makes the page read its printer as
+    offline ("<name> is offline." with the steps to check and start it): the page has no
+    words for the case `connector_needs_restart`.
+  - The printer details' steps for a printer that cannot be connected to still name
+    "Change the access code", "Change the IP address" and "Unpair this printer" below them;
+    those fields are on the printer's screen in the Printers section.
+  - The page keeps a printer type's sliced file in the tab's memory only and does not use it
+    again: going back to a printer type sliced for earlier slices again.
+  - At the Send step a printer type of another plate size moves the instances at once, and
+    the page may slice again by itself, before Lay out for or Slice for is pressed.
+  - A printer type that lacks the nozzle chosen, picked at the Send step, is held there with
+    Change settings and Go back, nothing sliced or stored until Change settings.
+  - The question when removing a printer connector says "delete it from that computer", the
+    word "folder" being refused in every sentence the page writes.
+  - The printer connector of before keeps its token, so getting the printer back after the
+    update is a restart alone.
 - **Section 6 of the owner's feedback relaxed for one screen:** only the last four characters
   of a serial number on the page, and never an IP address there, now hold everywhere but a
   printer's own screen, which shows the three whole values (the owner, Wed 2026-12-16).
@@ -396,5 +412,5 @@ that add or change a printer or fetch its three values; a fetch's line carries w
   selecting what it is sliced for from its reported nozzle, Nozzle not known greyed, the Printers
   links, a Printers screen of buttons that act at once, the Settings step checking a change by
   the table's bounds alone, and several entries of one printer type for download are gone.
-- Known future work gains the retirement of the route kept for pages of before; the guide
-  page on the printer connector gains a section on moving it.
+- The retirement of the route kept for pages of before is an entry of
+  [Known future work](../plans/penguin-slicer-plan.md#retiring-the-shapes-kept-for-pages-of-before).

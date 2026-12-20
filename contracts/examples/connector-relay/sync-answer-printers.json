@@ -1,0 +1,49 @@
+{
+  "jobs": [
+    {
+      "id": "j7d31a9e0",
+      "printer": "p2179899153f1b1a3",
+      "download_path": "/printer/download/j7d31a9e0/a9c0e1d2b3f4a5c6d7e8f90a1b2c3d4e",
+      "filename": "L_Bracket-20261218-0930.gcode.3mf",
+      "created_at": 1797586200.0,
+      "size": 2097152,
+      "sha256": "9f8e7d6c5b4a39281706f5e4d3c2b1a04b9e0c7d21f35a86e0d4c3b2a19f8e7d",
+      "cancel": false,
+      "start_granted": false
+    }
+  ],
+  "print_stops": [
+    {"id": "s4a9c0e2b7d1f3856", "printer": "p2179899153f1b1a3",
+     "watch": "w0c4e8a2f6b1d3957", "job": "j5b20e7c4"}
+  ],
+  "remove": [
+    {"printer": "p2179899153f1b1a3", "file": "Gusset_Plate-20261128-1205-j5b20e7c4.gcode.3mf"}
+  ],
+  "connection_changes": [
+    {"id": "c1e6b04a97d2f3c58", "printer": "p4d7a2c90e1f3b685", "add": true,
+     "values": {"serial": "01S00C00000002", "address": "192.168.1.52",
+                "access_code": "12345678"}}
+  ],
+  "printers": [
+    {"printer": "p2179899153f1b1a3", "name": "Shop H2S",
+     "printer_family": {"standing": "seen", "start_address": "store", "upload_folder": "",
+                        "whole_report_every_s": 3, "reports": "whole"}},
+    {"printer": "p8e04c6a1d93b257f", "name": "Garage P1S",
+     "printer_family": {"standing": "believed", "start_address": "sdcard",
+                        "upload_folder": "sdcard/", "whole_report_every_s": 300,
+                        "reports": "changes"}},
+    {"printer": "p4d7a2c90e1f3b685", "name": "Back room", "printer_family": null}
+  ],
+  "forget": ["p9b2e5d1c07a4f368"],
+  "assign": {"printer": "p2179899153f1b1a3"},
+  "connector_name": "Shop",
+  "model_marks": {"093": "H2S", "01P": "P1S"},
+  "values_asked": [{"ask": "v6e2a0c4d8b1f9357", "printer": "p8e04c6a1d93b257f"}],
+  "holds": true,
+  "stopping": false,
+  "printer_messages": true,
+  "printer_messages_filter": {
+    "ignored_paths": ["print.nozzle_temper", "print.bed_temper", "print.wifi_signal"],
+    "pass_on_every_s": 60
+  }
+}

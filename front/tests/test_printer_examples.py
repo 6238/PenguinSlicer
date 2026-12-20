@@ -347,8 +347,17 @@ def test_the_print_stop_moved_out_of_to_be_built_is_read_and_offered(client):
     assert answer.status_code == 202
 
 
+def stage_2_rows():
+    """The files of the README's rows of stage 2, the examples of several printers, whose
+    answers the stand-in relay's table of several printers holds (relay_fake.STAGE_2_ANSWERS)."""
+    return set(re.findall(r"^\| \[([\w.-]+)\]\([^)]+\) \| .+ \| stage 2 \|$",
+                          (EXAMPLES / "README.md").read_text(), re.M))
+
+
 def test_every_printer_example_answer_is_named_in_the_readme():
-    named = {file for file, *_rest in ROWS}
+    named = {file for file, *_rest in ROWS} | {
+        file for file in stage_2_rows() if file.startswith("printer-")}
+    assert {file for _call, file in relay_fake.STAGE_2_ANSWERS} <= stage_2_rows()
     answers = {p.name for p in EXAMPLES.glob("printer-*.json")} - {
         "printer-send-request.json", "printer-pairing-request.json",
         "printer-connection-change-request.json", "printer-connection-change-again-request.json"}

@@ -1,0 +1,30 @@
+{
+  "source": "invented",
+  "base": "whole_print",
+  "description": "An X1 Carbon reporting its whole report each time, as the H2S does, idle with its extruder's snow at 0xFF (255: unit 0, slot 255, a slot no AMS lists), which the relay reads as nothing loaded; one AMS unit with two spools; the file sent to the file store's root and started with url ftp:///<name>, echoed with SUCCESS. INVENTED; BELIEVED as below.",
+  "believed": [
+    "the X1 family reports whole (claim, OpenBambuAPI)",
+    "an idle X1 Carbon reports snow 0xFF under device.extruder.info (claim)",
+    "the X1 starts from the file store's root with url ftp:///<name> (src, Orca's profile has no ftp_folder; posts disagree)",
+    "the answer to get_version names the model 'Bambu Lab X1 Carbon' (claim)",
+    "the start's echo with result and reason SUCCESS, as the H2S's (seen at the H2S only)"
+  ],
+  "start_address": "store",
+  "start_answer": "accept",
+  "model_answer": "Bambu Lab X1 Carbon",
+  "idle": {"gcode_state": "IDLE", "stg_cur": -1, "mc_percent": 0, "mc_remaining_time": 0,
+           "layer_num": 0, "total_layer_num": 0, "gcode_file": "", "subtask_name": "",
+           "print_error": 0, "hms": [],
+           "device": {"extruder": {"info": [{"id": 0, "snow": 255}]}},
+           "nozzle_diameter": "0.4", "nozzle_type": "hardened_steel",
+           "ams": {"ams": [{"id": "0", "humidity": "3", "temp": "25.0",
+                            "tray": [{"id": "0", "tray_type": "PLA", "tray_color": "FFFFFFFF",
+                                      "tray_info_idx": "GFA00"},
+                                     {"id": "1", "tray_type": "PETG", "tray_color": "000000FF",
+                                      "tray_info_idx": "GFG99"},
+                                     {"id": "2"},
+                                     {"id": "3"}]}],
+                   "tray_exist_bits": "3", "ams_exist_bits": "1", "tray_now": "255"},
+           "vt_tray": {"id": "254", "tray_type": "", "tray_color": "00000000",
+                       "tray_info_idx": ""}}
+}

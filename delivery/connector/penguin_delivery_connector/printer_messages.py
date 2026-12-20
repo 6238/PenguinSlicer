@@ -242,16 +242,18 @@ class PrinterMessages:
 
     # -- from paho's thread ------------------------------------------------------------
 
-    def arrived(self, payload: bytes, at: float) -> None:
-        """One message as the printer sent it, heard at `at` (the wall clock). Gives it its
-        `seq` and appends it, unless the relay's filter leaves it out as unchanged, which
-        is counted for the next entry; never raises."""
+    def arrived(self, payload: bytes, at: float, printer: str | None = None) -> None:
+        """One message as the printer sent it, heard at `at` (the wall clock), from the
+        printer whose id is `printer` (None for the printer of before its id). Gives it its
+        `seq`, counted for the whole connector, and appends it with `printer`, unless the
+        relay's filter leaves it out as unchanged against that printer's own last message of
+        its kind, which is counted for the next entry; never raises."""
         try:
-            self._arrived(bytes(payload), at)
+            self._arrived(bytes(payload), at, printer)
         except Exception:                   # noqa: BLE001  (never into paho's thread)
             pass
 
-    def _arrived(self, payload, at):
+    def _arrived(self, payload, at, printer=None):
         with self._lock:
             if self._state == _NO:
                 return
@@ -259,7 +261,7 @@ class PrinterMessages:
         document, raw, found = self._read(payload)
         compared = None
         if message_filter is not None and document is not None:
-            compared = (_kind(document), message_filter.reduced(document))
+            compared = ((printer, _kind(document)), message_filter.reduced(document))
         now = self.clock() if compared is not None else None
         with self._lock:
             if self._state == _NO:
@@ -274,6 +276,8 @@ class PrinterMessages:
                 compared = None
             self._seq += 1
             entry = {'seq': self._seq, 'at': stamp(at), 'bytes': len(payload)}
+            if printer:
+                entry['printer'] = printer
             if self._left_out:
                 entry['unchanged_left_out'] = self._left_out
             if document is not None:

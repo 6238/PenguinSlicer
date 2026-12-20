@@ -21,23 +21,34 @@ from penguin_delivery_connector.relay_client import RelayClient
 
 import connector_fakes
 from link_faults import Shop
-from service_fakes import Bench, same_shape
+from service_fakes import AGENT, ALEX, CONNECTOR, Bench, same_shape
 from together.transport import InProcessSession
 
 CONTRACTS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
                                           '..', 'contracts'))
 EXAMPLES = os.path.join(CONTRACTS, 'examples', 'connector-relay')
 #: The keys of a sync body that only some syncs carry: `hold` on an idle connector's held
-#: sync, `job_progress` while the connector holds a delivery job.
-SOMETIMES = {'hold', 'job_progress'}
-#: The keys a connector sends only once the relay has listed `print_stop` (`watching`,
-#: `print_stops_sent`) and `remove_files` (`removed`).
-AFTER_ABILITIES = {'watching', 'print_stops_sent', 'removed'}
+#: sync; `boot` and `os` from a connector with telemetry (the shop's has none).
+SOMETIMES = {'hold', 'boot', 'os'}
+#: The keys of a printer's entry a connector sends only once the relay has listed
+#: `print_stop` (`watching`, `print_stops_sent`, `print_stop_answers`) and `remove_files`
+#: (`removed`).
+AFTER_ABILITIES = {'watching', 'print_stops_sent', 'print_stop_answers', 'removed'}
+#: The keys of a sync answer left out when there is nothing to give (contracts/connector-
+#: relay.md, "Several printers and other Bambu Lab models"), and `token`, given only with a
+#: renewed one.
+LEFT_OUT_WHEN_EMPTY = {'print_stops', 'remove', 'values_asked', 'assign', 'token'}
 
 
 def example(name):
     with open(os.path.join(EXAMPLES, name), encoding='utf-8') as handle:
         return json.load(handle)
+
+
+def same_items(items, shown, where):
+    """Every item of a list in the shape of the example's first item."""
+    for number, item in enumerate(items):
+        same_shape(item, shown[0], f'{where}[{number}]')
 
 
 def contract_text():
@@ -68,8 +79,6 @@ def exchanges(tmp_path_factory):
     The connector hears the printer through the real PrinterLink, so its snapshot is the one a
     connector at a real printer sends."""
     shop = Shop(tmp_path_factory.mktemp('shop'), linked=True)
-    shop.config.printer_name = 'Shop H2S'
-    shop.config.printer_model = 'H2S'
     seen = recorded(shop.link)
     shop.online()
     job = shop.send()
@@ -84,49 +93,77 @@ def bodies(exchanges, route):
 
 
 def test_the_sync_body_the_connector_sends_has_the_examples_keys(exchanges):
-    """The body of a connector of this version, which lists `fault_codes` and `print_stop`
-    (`sync-body-report.json`); `sync-body.json` is the body of the version before."""
-    expected = example('sync-body-report.json')
+    """The body of a connector of this version (`sync-body-printers.json`): the connector's
+    keys, and one entry for each printer it holds, of the example's keys."""
+    expected = example('sync-body-printers.json')
+    shown = expected['printers'][0]
     syncs = [dict(e['body']) for e in bodies(exchanges, '/sync')]
     assert syncs
     for body in syncs:
-        assert isinstance(body.pop('printer_report'), (dict, type(None)))
-        assert isinstance(body.pop('printer_report_cut'), bool)
-        expected.pop('printer_report', None)
-        expected.pop('printer_report_cut', None)
-        # `watching` and `print_stops_sent` go only to a relay that has listed `print_stop`,
-        # so not in the first sync.
-        assert ('watching' in body) == ('print_stops_sent' in body) == ('removed' in body)
-        if 'removed' in body:
-            assert isinstance(body['removed'], list)
-            assert all(isinstance(name, str) for name in body['removed'])
-        if 'watching' in body:
-            assert body['watching'] is None or set(body['watching']) == {'id', 'job'}
-            assert isinstance(body['print_stops_sent'], list)
-        assert set(body) - SOMETIMES - AFTER_ABILITIES == \
-            set(expected) - SOMETIMES - AFTER_ABILITIES, sorted(body)
-        assert set(body['printer']) == set(expected['printer'])
+        assert set(body) - SOMETIMES == set(expected) - SOMETIMES, sorted(body)
         if 'hold' in body:
             assert body['hold'] is True
-    assert any('watching' in body for body in syncs)
-    progress = [body['job_progress'] for body in syncs if 'job_progress' in body]
-    shown = expected['job_progress']
-    assert any(set(p) == set(shown) and p['stage'] == shown['stage'] for p in progress), \
-        progress
-    skipped = SOMETIMES | AFTER_ABILITIES
-    for body in syncs:
-        same_shape({k: v for k, v in body.items() if k not in skipped},
-                   {k: v for k, v in expected.items() if k not in skipped}, 'sync body')
+        assert isinstance(body['checking'], list)
+        same_items(body['connection_changes'], expected['connection_changes'],
+                   'connection_changes')
+        for entry in body['printers']:
+            # `watching`, `print_stops_sent`, `print_stop_answers` and `removed` go only to a
+            # relay that has listed `print_stop` and `remove_files`, so not in the first sync.
+            assert ('watching' in entry) == ('print_stops_sent' in entry) == \
+                ('removed' in entry)
+            assert set(entry) - AFTER_ABILITIES == \
+                set(shown) - AFTER_ABILITIES, json.dumps(entry)[:3000]
+            skipped = AFTER_ABILITIES | {'printer_report', 'job_progress'}
+            same_shape({k: v for k, v in entry.items() if k not in skipped},
+                       {k: v for k, v in shown.items() if k not in skipped},
+                       'sync body printer')
+            assert isinstance(entry['printer_report'], (dict, type(None)))
+    entries = [entry for body in syncs for entry in body['printers']]
+    assert entries and any('watching' in entry for entry in entries)
+    progress = [entry['job_progress'] for entry in entries if entry['job_progress']]
+    assert any(set(p) == set(shown['job_progress']) and p['stage'] == 'starting'
+               for p in progress), progress
+    # The result of the addition reported once, of the example's shape.
+    reported = [c for body in syncs for c in body['connection_changes']]
+    assert [c['results'] for c in reported] == [{'add': 'applied'}]
 
 
-def test_the_sync_answer_the_relay_gives_has_the_examples_keys():
+def test_a_whole_sync_answer_has_the_examples_keys_and_shapes():
+    """One sync answer that carries a delivery job, an addition handed out and a printer to
+    forget, beside every key each answer carries, held whole against
+    `sync-answer-printers.json`: the same keys but those left out when there is nothing to
+    give, and every item of the example's shape."""
     bench = Bench().paired()
-    idle = bench.sync().get_json()
-    assert idle == example('sync-answer-idle.json')
+    values = {'serial': '0938TESTPRINTR2', 'address': '192.168.1.52', 'access_code': '1234abcd'}
+    added = bench.relay.add_printer(ALEX, CONNECTOR, 'Garage H2S', values, 'c' + '1' * 16)
+    removed = bench.relay.add_printer(ALEX, CONNECTOR, 'Back room', dict(values, serial=
+                                      '0938TESTPRINTR3'), 'c' + '2' * 16).body['printer']
+    assert added.status == 202
+    assert bench.relay.remove_printer(ALEX, removed).body == {'removed': True}
     job = bench.send()
-    answer = bench.sync().get_json()
-    assert answer['job']['id'] == job
-    same_shape(answer, example('sync-answer-job.json'), 'sync answer')
+    # The connector still checks the addition removed, so the relay tells it to forget it.
+    body = dict(bench.body(), checking=[removed])
+    answer = bench.sync_body(body).get_json()              # the answer as sent, unread
+    expected = example('sync-answer-printers.json')
+    assert set(answer) == set(expected) - LEFT_OUT_WHEN_EMPTY, sorted(answer)
+    assert [j['id'] for j in answer['jobs']] == [job]
+    same_items([{k: v for k, v in j.items() if k not in WHEN_KNOWN} for j in answer['jobs']],
+               expected['jobs'], 'jobs')
+    assert [c['printer'] for c in answer['connection_changes']] == [added.body['printer']]
+    same_items(answer['connection_changes'], expected['connection_changes'],
+               'connection_changes')
+    assert answer['forget'] == [removed]
+    # The printers added to this connector (one still being added is named once added).
+    assert [p['printer'] for p in answer['printers']] == [bench.printer_id]
+    same_items(answer['printers'], expected['printers'], 'printers')
+    assert isinstance(answer['connector_name'], str)
+    assert answer['model_marks'] and all(
+        isinstance(mark, str) and isinstance(model, str)
+        for mark, model in answer['model_marks'].items())
+    same_shape(answer['printer_messages_filter'], expected['printer_messages_filter'],
+               'printer_messages_filter')
+    for key in ('holds', 'stopping', 'printer_messages'):
+        assert isinstance(answer[key], bool), key
 
 
 #: The keys of a handed job that the relay adds only when it knows them: the age of the start
@@ -135,26 +172,31 @@ WHEN_KNOWN = {'start_granted_age_s', 'previous_start'}
 
 
 def test_the_sync_answer_with_a_job_is_the_one_the_connector_was_handed(exchanges):
-    expected = example('sync-answer-job.json')
-    handed = [e['answer'] for e in bodies(exchanges, '/sync') if e['answer']['job']]
+    expected = example('sync-answer-printers.json')
+    answers = [e['answer'] for e in bodies(exchanges, '/sync')]
+    for answer in answers:
+        assert set(answer) <= set(expected), sorted(answer)
+        assert set(expected) - LEFT_OUT_WHEN_EMPTY <= set(answer), sorted(answer)
+    handed = [answer for answer in answers if answer['jobs']]
     assert handed
-    assert any('start_granted_age_s' in answer['job'] for answer in handed)
+    assert any('start_granted_age_s' in answer['jobs'][0] for answer in handed)
     for answer in handed:
-        job = {k: v for k, v in answer['job'].items() if k not in WHEN_KNOWN}
-        same_shape(dict(answer, job=job), expected, 'sync answer')
-        if 'start_granted_age_s' in answer['job']:
-            assert answer['job']['start_granted'] is True
-            assert isinstance(answer['job']['start_granted_age_s'], int)
-    idle = [e['answer'] for e in bodies(exchanges, '/sync') if e['answer']['job'] is None]
-    assert idle
+        jobs = [{k: v for k, v in j.items() if k not in WHEN_KNOWN} for j in answer['jobs']]
+        same_items(jobs, expected['jobs'], 'jobs')
+        for job in answer['jobs']:
+            if 'start_granted_age_s' in job:
+                assert job['start_granted'] is True
+                assert isinstance(job['start_granted_age_s'], int)
     # Once the print has ended, the relay names its file to remove until it is reported
-    # removed (`sync-answer-remove.json`); before, the idle answer is the example as it stands.
-    naming = [answer for answer in idle if 'remove' in answer]
+    # removed.
+    naming = [answer for answer in answers if 'remove' in answer]
     assert naming, 'the ended print\'s file was never named'
     for answer in naming:
-        same_shape(answer, example('sync-answer-remove.json'), 'sync answer naming files')
-    assert all(answer == example('sync-answer-idle.json') for answer in idle
-               if 'remove' not in answer)
+        same_items(answer['remove'], expected['remove'], 'remove')
+    # The addition handed out, of the example's shape, until the connector reported it.
+    given = [c for answer in answers for c in answer['connection_changes']]
+    assert given
+    same_items(given, expected['connection_changes'], 'connection_changes')
 
 
 @pytest.mark.parametrize('name', ['telemetry-request.json', 'telemetry-outage-reports.json'])
@@ -228,15 +270,20 @@ def test_the_connection_checks_report_has_the_examples_shape_and_is_taken_withou
 def test_a_large_telemetry_body_is_refused_as_the_contract_says():
     """Telemetry decides its own limit from its token, before every route's limit: without a
     token that verifies, 400 over 32,768 bytes, whatever the size; with one, 400 over
-    1,048,576. Every other route: the 413 over 65,536, which runs before the route."""
+    1,048,576. The sync: 413 over 65,536 bytes and 53,248 more for each printer past the
+    first, at most ten. Every other route: the 413 over 65,536, which runs before the
+    route."""
     from penguin_delivery_relay import telemetry as relay_tm
-    from penguin_delivery_relay.connector_app import MAX_REQUEST_BYTES
+    from penguin_delivery_relay.connector_app import (MAX_REQUEST_BYTES, MAX_SYNC_BYTES,
+                                                      sync_bytes_allowed)
     bench = Bench().paired()
 
     def post(size, path='/printer/connector/telemetry', token=None):
         body = '{"connector": "' + 'x' * (size - len('{"connector": ""}')) + '"}'
         assert len(body) == size
-        headers = {'Authorization': f'Bearer {token}'} if token else {}
+        # A connector of this version names its abilities (one without `several_printers` is
+        # answered at once with the word that it must restart).
+        headers = dict(AGENT, Authorization=f'Bearer {token}') if token else {}
         return bench.client.post(path, data=body, content_type='application/json',
                                  headers=headers)
 
@@ -249,22 +296,41 @@ def test_a_large_telemetry_body_is_refused_as_the_contract_says():
     assert proven.get_json() == {'error': 'connector is not a connector id'}
     over_proven = post(relay_tm.MAX_PROVEN_BODY_BYTES + 1, token=bench.token)
     assert over_proven.get_json() == {'error': 'request too large'}
-    over_every = post(MAX_REQUEST_BYTES + 1, path='/printer/connector/sync', token=bench.token)
+    over_every = post(MAX_REQUEST_BYTES + 1, path=f'/printer/connector/jobs/{"j" * 9}/ack',
+                      token=bench.token)
     assert over_every.status_code == 413
     answer = over_every.get_json()
     assert answer['error'] == 'request too large'
     assert answer['error_report']['code'] == 'delivery.request_too_large'
+    # A sync naming one printer is held to the first figure; past it, refused 413.
+    over_sync = post(sync_bytes_allowed(1) + 1, path='/printer/connector/sync',
+                     token=bench.token)
+    assert over_sync.status_code == 413
+    assert sync_bytes_allowed(1) == MAX_REQUEST_BYTES
+    assert MAX_SYNC_BYTES == sync_bytes_allowed(10) == MAX_REQUEST_BYTES + 9 * 53248
+    assert post(MAX_SYNC_BYTES + 1, path='/printer/connector/sync',
+                token=bench.token).status_code == 413
     text = contract_text()
     assert f"{relay_tm.MAX_BODY_BYTES:,}" in text and f'{MAX_REQUEST_BYTES:,}' in text
     assert f"{relay_tm.MAX_PROVEN_BODY_BYTES:,}" in text
+    assert f'{MAX_SYNC_BYTES:,}' in text
 
 
 def test_the_offer_has_the_examples_shape(exchanges):
+    """The offer of a connector of this version (`offer-pairing.json`), its earlier pairing
+    none here, and the answer that gives the token (`pair-answer.json`)."""
     offers = [e for e in exchanges if e['path'] == '/printer/connector/pair']
     assert offers
+    shown = example('offer-pairing.json')
     for offer in offers:
-        same_shape(offer['body'], example('offer.json'), 'offer')
-    assert offers[-1]['status'] == 200 and set(offers[-1]['answer']) == {'token'}
+        assert set(offer['body']) == set(shown)
+        same_shape({k: v for k, v in offer['body'].items() if k != 'pairing'},
+                   {k: v for k, v in shown.items() if k != 'pairing'}, 'offer')
+        assert offer['body']['pairing'] is None          # a connector never paired before
+    assert offers[-1]['status'] == 200
+    same_shape(offers[-1]['answer'], example('pair-answer.json'), 'pair answer')
+    assert (offers[-1]['answer']['kept'], offers[-1]['answer']['earlier_removed']) == (
+        [], False)
     assert all(o['answer'] == {'error': 'not paired'} for o in offers[:-1])
 
 
@@ -286,10 +352,12 @@ def test_the_start_gate_answer_has_the_examples_shape(exchanges):
 
 def test_a_connection_changes_sync_body_and_answer_have_the_examples_keys(tmp_path):
     """A printer that cannot be connected to: the sync body of a connector of now, its looking
-    on, has the keys of `sync-body-followed.json` (the printer's address and how it was found,
-    `boot`, `os`, `outage`, `followed`, `connection_change`), and the sync answer that hands
-    it a connection change has the shape of `sync-answer-connection-change.json`; the body
-    while the printer is unreachable has the outage of `sync-body-unreachable.json`."""
+    on, carries `boot` and `os`, each printer's entry `found_by`, `found_age_s`, `outage` and
+    `followed`, and its change's results in `connection_changes` (the example's entry with
+    the printer's id, `results` and `existing`, the built `other_serial_end` only when there
+    is one); the sync answer that hands it a change names the printer by its id; and the
+    entry while the printer is unreachable has the outage of `sync-body-printers.json`'s
+    printer out of reach, with no address in it."""
     from test_connection_change_together import ChangeShop
     shop = ChangeShop(tmp_path).paired()
     sent = []
@@ -304,36 +372,38 @@ def test_a_connection_changes_sync_body_and_answer_have_the_examples_keys(tmp_pa
     shop.session.post = recording
     assert shop.change({'access_code': 'NEWCODE9'}).status == 202
     shop.ticks()
-    followed = example('sync-body-followed.json')
-    # The snapshot's other keys are the printer link's, held by the sync body's test above
-    # (this shop's printer is the stand-in); these are the looking's.
-    new = set(followed) - set(example('sync-body-report.json')) - AFTER_ABILITIES
-    assert new == {'boot', 'os', 'outage', 'followed', 'connection_change'}
+    expected = example('sync-body-printers.json')
     for body, _answer in sent:
-        assert new <= set(body), sorted(new - set(body))
-        assert set(body['printer']) == set(followed['printer'])
-        same_shape(body['printer'], followed['printer'], 'sync body printer')
+        assert {'boot', 'os', 'connection_changes', 'printers'} <= set(body), sorted(body)
         assert re.fullmatch(r'[0-9a-f]{8}', body['boot']) and isinstance(body['os'], str)
-    reported = [body['connection_change'] for body, _ in sent if body['connection_change']]
-    assert reported and all(set(c) == set(followed['connection_change']) for c in reported)
-    given = [answer for _body, answer in sent if 'connection_change' in answer]
+        for entry in body['printers']:
+            assert {'found_by', 'found_age_s', 'outage', 'followed'} <= set(entry)
+    reported = [c for body, _ in sent for c in body['connection_changes']]
+    assert reported
+    for change in reported:
+        assert set(change) - {'other_serial_end'} == set(expected['connection_changes'][0])
+        assert change['printer'] == shop.bench.printer_id
+    given = [c for _body, answer in sent for c in answer['connection_changes']]
     assert given, 'no sync answer handed the change'
-    shown = example('sync-answer-connection-change.json')
-    for answer in given:
-        same_shape(answer['connection_change'], shown['connection_change'], 'change')
-        assert set(answer) - {'print_stop', 'remove'} == set(shown)
+    shown = example('sync-answer-connection-change.json')['connection_change']
+    for change in given:
+        # `{"id", "printer", "add", "values"}`: a change's `add` false (an addition's true).
+        assert set(change) == set(shown) | {'add'} and change['add'] is False
+        assert change['printer'] == shop.bench.printer_id
+        same_shape(change['values'], shown['values'], 'change values')
     # The printer lost: the outage the connector sends has the example's keys at every level.
     shop.printer._snapshot = dict(shop.printer._snapshot, state='unreachable')
     shop.loop.looking.on_connection('failed', reason='timeout', took_ms=5000)
     shop.ticks()
-    unreachable = example('sync-body-unreachable.json')
-    outages = [body['outage'] for body, _ in sent if body.get('outage')]
+    unreachable = expected['printers'][1]['outage']
+    outages = [entry['outage'] for body, _ in sent for entry in body['printers']
+               if entry.get('outage')]
     assert outages
     for outage in outages:
-        assert set(outage) == set(unreachable['outage'])
+        assert set(outage) == set(unreachable)
         for key, value in outage.items():
             if value is not None:       # a value not read or not known is null
-                same_shape(value, unreachable['outage'][key], f'outage.{key}')
+                same_shape(value, unreachable[key], f'outage.{key}')
 
 
 ROUTE_HEADING = re.compile(r'^### `(GET|POST) (/printer/\S+)`$', re.MULTILINE)
@@ -346,7 +416,8 @@ def generic(path):
 
 
 def test_every_route_the_contract_lists_is_served_and_no_other():
-    listed = {(method, generic(path)) for method, path in ROUTE_HEADING.findall(contract_text())}
+    text = contract_text()
+    listed = {(method, generic(path)) for method, path in ROUTE_HEADING.findall(text)}
     app = Bench().relay.connector_app
     served = {(method, generic(rule.rule)) for rule in app.url_map.iter_rules()
               if rule.endpoint != 'static'

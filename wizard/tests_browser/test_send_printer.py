@@ -26,7 +26,9 @@ CLEAR = "Check that the plate is clear and PETG is loaded. Send starts the print
 
 @pytest.fixture
 def printer_server():
-    with FakeFrontServer(DIST, printer=True) as server:
+    # (a front server of stage 1: the Send step with the one printer GET /api/printer gives; the
+    # printer choice of several printers is in test_send_choice.py)
+    with FakeFrontServer(DIST, printer=True, printers_before=True) as server:
         yield server
 
 

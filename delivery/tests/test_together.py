@@ -21,6 +21,7 @@ from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
 from penguin_delivery_relay import relay as relay_module
 
 import connector_fakes
+import joined_steps
 import relay_fakes
 from service_fakes import Clock, Log
 from together import __main__ as together_main
@@ -65,8 +66,7 @@ class Bench:
         self.printer = printer or StandInPrinter()
         self.logged = []
         self.config = ConnectorConfig(backend_url=BASE, pairing_code=CODE, connector_id=CONNECTOR,
-                                   printer_name='Stand-in printer', printer_model='Stand-in',
-                                   path=str(tmp_path / 'config.toml'))
+                                      path=str(tmp_path / 'config.toml'))
         self.loop = self.new_connector(executor)
 
     def advance(self, seconds):
@@ -74,14 +74,18 @@ class Bench:
         self.mono.advance(seconds)
 
     def new_connector(self, executor=None):
-        """A connector process starting from its settings: its token and its connector id."""
+        """A connector process starting from its settings: its token, its connector id and
+        the printers it holds."""
         client = RelayClient(BASE, token=self.config.token or None, session=self.session)
-        return RunLoop(self.config, client, self.printer, clock=self.mono,
+        return RunLoop(self.config, client, None, clock=self.mono,
                        sleep=self.advance, log=lambda *a: self.logged.append(
                            ' '.join(str(x) for x in a)),
                        executor=executor or InlineExecutor(),
                        download_dir=str(self.tmp_path / 'downloads'),
-                       save_token=lambda token, path: None)
+                       save_token=lambda token, path: None,
+                       start_printer=lambda _entry: (self.printer, None),
+                       check_addition=joined_steps.APPLIED_CHECK,
+                       addition_executor=InlineExecutor())
 
     def printer_object(self):
         return self.pages.get('/api/printer').get_json()['printer']
@@ -93,16 +97,26 @@ class Bench:
         return self.pages.get(f'/api/printer/deliveries/{delivery}').get_json()['progress']
 
     def online(self):
-        """The code offered, typed on the page, the token collected, the first sync."""
+        """The code offered, typed on the page, the token collected, the first sync; then the
+        printer added on the page, collected and checked by the connector, and listed."""
         assert self.printer_object()['state'] == 'no_printer'
         self.loop.tick()                         # the offer: not typed yet
-        assert self.pages.post('/api/printer/pairing',
-                               json={'code': 'b6mq-dn77'}).status_code == 201
+        assert self.pages.post('/api/printer/connectors', json={
+            'code': 'b6mq-dn77', 'name': joined_steps.CONNECTOR_NAME}).status_code == 201
         self.advance(30)
         self.loop.tick()                         # the offer again: the token
         assert self.loop.relay.token
         self.loop.tick()                         # the first sync
-        assert self.printer_object()['state'] == 'free'
+        assert self.pages.post('/api/printer/printers', json={
+            'connector': CONNECTOR, 'name': joined_steps.PRINTER_NAME,
+            'values': dict(joined_steps.STAND_IN_VALUES),
+            'addition': joined_steps.ADDITION}).status_code == 202
+        for _ in range(10):                      # handed out, collected, checked, listed
+            self.advance(1)
+            self.loop.tick()
+            if self.printer_object()['state'] == 'free':
+                return
+        raise AssertionError(('the printer was never added', self.printer_object()))
 
     def sync(self):
         self.advance(5)
@@ -251,8 +265,10 @@ def test_a_real_h2s_report_is_recognised_as_our_running_print(tmp_path):
         return holder['bambu']
 
     mono = connector_fakes.FakeClock()
+    # The fake printer does not answer the model question: the link is given the model, as
+    # `run` gives it the model its settings file holds.
     link = connector_printer.PrinterLink('10.0.0.42', '01P00A', 'not-a-real-code',
-                                      printer_factory=factory, clock=mono)
+                                      printer_factory=factory, clock=mono, model='H2S')
     link.connect()
     b = Bench(tmp_path, printer=link, mono=mono)
     b.online()

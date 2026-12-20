@@ -3,9 +3,11 @@ wizard in Chromium over the real front server running printer delivery's real re
 slice service with the stand-in Orca, the real connector as its own process and the simulated
 printer, each started by its own start command on ports the system chooses, with fresh folders.
 
-The walk a user takes, from a wizard with no printer paired to the card of the last print, and the
-front server restarted during a print. A test acts as a user does (the icon and its printer
-details, the pairing form, Send, the print card's buttons) and reads the wizard's state only to
+The walk a user takes, from a wizard with no printer paired to the card of the last print, the
+front server restarted during a print, and a second printer added from the page taking a send
+while the first prints. A test acts as a user does (the icon and its printer details, the
+Printers section's Add a printer connector and Add a printer, Send and the printer choice, the
+print card's buttons) and reads the wizard's state only to
 know when something has settled. Every other case of the printer's page (a busy printer, Cancel
 sending, a refresh, a print gone quiet, a failed print, unpairing) is held by the wizard's own
 suites against the fake front server, and the relay's rules by printer delivery's.
@@ -20,13 +22,16 @@ upload at a pace (`upload_rate`) on the plate whose sliced file is padded to a s
 (`pad_sliced_files`), so that its share sent is seen on its way. The connector offers its
 pairing code every 50 ms (`joined.printer.OFFER_S`)."""
 
+import json
+
 import pytest
 
 from joined.page import Page
 from joined.plates import CLAMP_PLATE, PULLEY
-from joined.wizard_printer import (PAIRED, close_details, last_print_note, open_details,
-                                   pair_in_the_details, press_send, seen, sliced_to_send,
-                                   wait_card, wait_icon, watch)
+from joined.printer import SimulatedPrinter
+from joined.wizard_printer import (add_in_the_printers_section, close_details, close_printers,
+                                   last_print_note, open_details, open_printers, pair_and_add,
+                                   press_send, seen, sliced_to_send, wait_card, wait_icon, watch)
 
 #: The padded sliced file and the pace of the simulated printer's upload: about a quarter of a
 #: second on its way, several of the page's asks of the printer's status and of the connector's
@@ -34,6 +39,10 @@ from joined.wizard_printer import (PAIRED, close_details, last_print_note, open_
 #: buffers on loopback hold, so the share sent rises.
 PADDED_BYTES = 8 * 1024 * 1024
 PACE = 32 * 1024 * 1024
+#: The simulated printer's whole print, reporting its nozzle as the H2S does (a 0.6 mm High
+#: Flow nozzle in `device.nozzle.info`): a printer whose nozzle is not known keeps Send off.
+NOZZLE_REPORTED = "nozzle_new_form"
+pytestmark = pytest.mark.scenario(NOZZLE_REPORTED)
 
 
 def kinds(cards):
@@ -56,16 +65,11 @@ def test_a_user_pairs_slices_sends_and_follows_the_print_to_the_last_print_note(
     open_details(w)
     assert "PenguinSlicer needs to be paired with a printer." in w.page.locator("#pstat-pop").inner_text()
     close_details(w)
-    name, said = pair_in_the_details(w, wizard_front, wizard_connector)
-    assert PAIRED.match(said), said
-    # The connector, paired by the printer's address, offered no model, so the pairing names
-    # the printer as its record does; the status then names its model, which the relay reads
-    # from the serial number the connector's syncs carry.
-    assert "Bambu Lab printer" in said and name == "Bambu Lab H2S", (said, name)
+    name, _printer_id = pair_and_add(w, wizard_front, wizard_connector, simulated_printer)
     slice_service.pad_sliced_files(PADDED_BYTES)
     details = sliced_to_send(w, [CLAMP_PLATE, PULLEY])
     assert w.page.locator("#btn-do").inner_text().startswith(f"Send to {name}")
-    assert "Check that the plate is clear" in w.page.locator("#send-printer").inner_text()
+    assert f"Check that the plate of {name} is clear" in w.page.locator("#send-printer").inner_text()
     delivery = press_send(w)
     # On its way: the card's share sent rises, and the icon says the share too.
     wait_card(w, "c && c.kind === 'sending' && c.pct !== '' && c.pct !== '0%'", "the share sent on the card")
@@ -108,7 +112,11 @@ def test_a_user_pairs_slices_sends_and_follows_the_print_to_the_last_print_note(
     w.until("const b = document.querySelector('#pstat .pbadge');"
             " return !!b && !b.hidden && b.classList.contains('b-done');",
             what="the finish's badge on the icon")
+    # the details list the printers: the printer's row opens its own details
     open_details(w)
+    w.page.locator("#pstat-pop .pp-row-btn").first.click()
+    w.until("return document.querySelector('#pstat-pop').innerText.includes('Nothing is printing.');",
+            what="the printer's own details")
     text = w.page.locator("#pstat-pop").inner_text()
     assert "Nothing is printing." in text, text
     assert "Your print of " in text and " finished at " in text, text
@@ -122,7 +130,7 @@ def test_the_front_server_restarted_during_a_print_the_pages_stream_comes_back_a
         wizard, wizard_front, wizard_connector, simulated_printer):
     w = wizard()
     watch(w)
-    pair_in_the_details(w, wizard_front, wizard_connector)
+    pair_and_add(w, wizard_front, wizard_connector, simulated_printer)
     sliced_to_send(w, [CLAMP_PLATE])
     # The print's end waits for the test: its few steps are shorter than a restart of the
     # front server, and a print that ended while no front server ran ends "before" a time,
@@ -136,8 +144,8 @@ def test_the_front_server_restarted_during_a_print_the_pages_stream_comes_back_a
     # The page's stream was closed with no final report; it reopens by itself, and once the
     # connector's sync of the print going and the page's stream reach the new front server,
     # the print may end, and the card follows it to its end.
-    wizard_front.running.wait_for_event("connector_request", route="sync", status=200,
-                                        state="running")
+    # (a sync of several printers names how many printers it carries, the printing one among them)
+    wizard_front.running.wait_for_event("connector_request", route="sync", status=200, printers=1)
     wizard_front.running.wait_for_event("stream_opened")
     simulated_printer.let_end()
     assert last_print_note(w).startswith("Your print finished at ")
@@ -155,4 +163,72 @@ def test_the_front_server_restarted_during_a_print_the_pages_stream_comes_back_a
     assert after and all(entry.split("|")[2] != "" for entry in after), cards
     assert len([line for line in simulated_printer.running.lines
                 if "command: project_file" in line.text]) == 1
+    assert w.problems == []
+
+
+@pytest.fixture
+def second_printer(tmp_path):
+    """A second simulated printer, from its own start command, on ports of its own."""
+    printer = SimulatedPrinter(tmp_path / "printer-2", NOZZLE_REPORTED, serial="0930SIM00000002")
+    try:
+        yield printer.start()
+    finally:
+        printer.close()
+
+
+def test_a_second_printer_added_from_the_page_takes_a_send_while_the_first_prints(
+        wizard, wizard_front, wizard_connector, simulated_printer, second_printer):
+    """What only real processes show: that the real page, front server, relay and printer
+    connector agree on which printer a send goes to, one printer connector holding two printers;
+    and that a serial number typed in Chromium reaches the printer connector's settings file and
+    no state bucket record or front server line, with no access code in any file of the log
+    folder or on the printer connector's screen. Each half's rules of several printers are held
+    by the fast suites against fakes of the other, and their orderings by printer delivery's."""
+    w = wizard()
+    watch(w)
+    bench, bench_id = pair_and_add(w, wizard_front, wizard_connector, simulated_printer, name="Bench H2S")
+    sliced_to_send(w, [CLAMP_PLATE])
+    assert w.page.locator("#btn-do").inner_text().startswith(f"Send to {bench}")
+    # The first printer's print goes on until the test lets it end.
+    simulated_printer.hold_end()
+    press_send(w)
+    wait_card(w, "c && c.kind === 'printing'", "the card printing on the first printer")
+    # A second printer, on the same printer connector, added from the Printers section.
+    open_printers(w)
+    shop_id = add_in_the_printers_section(w, wizard_front, "Shop", second_printer, "Shop H2S")
+    close_printers(w)
+    assert f'printer_serial = "{second_printer.serial}"' in wizard_connector.config_text()
+    # The Send step's printer choice: the second printer, free, takes the same sliced plate.
+    w.until("return (wizard.store.get().printers.printers || []).some((p) => p.id === arg && p.state === 'free');",
+            arg=shop_id, what="the second printer listed free")
+    w.page.click("#send-printer-choice")
+    w.page.locator("#send-summary .pick-item", has_text="Shop H2S").first.click()
+    w.until("const b = document.querySelector('#btn-do'); return b.textContent.startsWith('Send to Shop H2S') && !b.disabled;",
+            what="Send to the second printer")
+    w.page.click("#btn-do")
+    second_printer.wait_for(r"received \S+", "the second printer's word that it received the file")
+    assert len(second_printer.received()) == 1 and len(simulated_printer.received()) == 1
+    w.until("return wizard.store.get().printers.printers.some((p) => p.id === arg && p.state === 'printing');",
+            arg=bench_id, what="the first printer still printing")
+    simulated_printer.let_end()
+    # Stopped, the connector and the front server write what they hold into the log folder.
+    mark = wizard_front.running.mark()
+    assert wizard_connector.stop() == 0
+    wizard_front.running.wait_for_event("connector_request", since=mark)
+    wizard_front.stop()
+    lines = wizard_front.gathered()
+    sends = [line for line in lines if (line["component"], line["event"]) == ("relay", "send")]
+    assert [line.get("printer") for line in sends] == [bench_id, shop_id], sends
+    texts = [json.dumps(line) for line in lines]
+    for code in (simulated_printer.access_code, second_printer.access_code):
+        assert not [text for text in texts if code in text], "an access code in the log folder"
+        assert not [text for text in wizard_connector.screen() if code in text], \
+            "an access code on the connector's screen"
+    # The serial number typed: in no front server line (the connector's `printer_certificate`
+    # tells the simulated printer's self-signed issuer reduced to its last four characters) and
+    # in no state bucket record.
+    assert not [text for text in texts if second_printer.serial in text], "the serial number in the log folder"
+    records = [path for path in wizard_front.state.rglob("*") if path.is_file()]
+    assert records and not [path for path in records if second_printer.serial.encode() in path.read_bytes()], \
+        "the serial number in a state bucket record"
     assert w.problems == []

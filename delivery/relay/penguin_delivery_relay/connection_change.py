@@ -38,6 +38,10 @@ ACCESS_CODE_RE = re.compile(r'[!-~]{4,32}')
 HOST_NAME_RE = re.compile(r'[A-Za-z0-9.-]{1,253}')
 #: Digits and dots only: an IPv4 address in dotted form, or nothing (never a host name).
 DIGITS_AND_DOTS_RE = re.compile(r'[0-9.]+')
+#: The simulated printer's address: a host and its MQTT and FTPS ports (the connector's
+#: additions._WITH_PORTS reads the same form).
+WITH_PORTS_RE = re.compile(r'(?P<host>[A-Za-z0-9.-]{1,253}):(?P<mqtt>[0-9]{1,5}),'
+                           r'(?P<ftps>[0-9]{1,5})')
 
 
 def new_id():
@@ -59,9 +63,15 @@ def address_refusal(value):
     """The rule an address broke, in words that hold neither the value nor its length; None
     when it is an IPv4 address in dotted form, an IPv6 address or a host name. A text of
     digits and dots that is no IPv4 address is refused: it is a mistyped IP address, never a
-    host name."""
+    host name. The simulated printer's form, an IPv4 address or host name and its two ports
+    (`host:mqtt,ftps`, each port 1 to 65535), is one too: a printer connector takes the ports
+    only from a front server that is not hosted, and from a hosted one the host alone."""
     if not isinstance(value, str):
         return 'the IP address is not a text'
+    with_ports = WITH_PORTS_RE.fullmatch(value)
+    if with_ports is not None and all(0 < int(with_ports[port]) < 65536
+                                      for port in ('mqtt', 'ftps')):
+        value = with_ports['host']
     if og.ip_of(value) is not None and '%' not in value:     # the connector reads no zone
         return None
     if HOST_NAME_RE.fullmatch(value) and not DIGITS_AND_DOTS_RE.fullmatch(value):

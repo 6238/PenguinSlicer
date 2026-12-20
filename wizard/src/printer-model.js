@@ -169,7 +169,9 @@ export function iconOf(printer, { now = 0, answeredAt = now, offsetMin, newsWind
   return { ...icon, sentence, badge };
 }
 
-function stateIcon(printer, { now, answeredAt, offsetMin }) {
+// stateIcon(printer, {now, answeredAt, offsetMin}): iconOf's word, dot and sentence without the
+// badge (several-printers.js draws each printer's from it).
+export function stateIcon(printer, { now, answeredAt, offsetMin }) {
   if (!isPrinter(printer)) return { key: 'pending', text: T.ICON.pending, sentence: T.HEARD.unknown() };
   const { name, current } = printer;
   const state = stateOf(printer);

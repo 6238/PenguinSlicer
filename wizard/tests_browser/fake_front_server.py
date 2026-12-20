@@ -27,16 +27,27 @@ as the Node fake answers it: `GET /api/configuration?shape=new` the built-in def
 differences, named as the Onshape group the request names (with `configuration_unusable=True`, or
 the attribute set later, the unusable example), `GET /api/settings-table?format=2` today's settings
 in format 2, `POST /api/catalog/entries` worked out from the request over today's catalog, and
-`GET /api/catalog/offered` the slice service's example. With `before=True` (or
+`GET /api/catalog/offered` the slice service's example, `POST /api/profiles/check` no problem. With `before=True` (or
 `serve_as_before()` mid-test) the fake is a front server of before: `shape=new` and `format=2`
 ignored, the catalog's routes 404 front.no_such_request, and every answer's
 `X-PenguinSlicer-Version` BEFORE_VERSION unless `version` is given (the page's own HTML keeps the
 version it was made with).
+
+Stage 2 of that plan (the contract's "Several printers and other Bambu Lab models"),
+with `printer=True`, as the Node fake answers it: `GET /api/printers` the list example (with
+`slice`, the one for a plate), each of the six writes and the fetch of a printer's three values
+its success, from contracts/examples/wizard-front/; `refuse_printers(method, path,
+file)` refuses the next such request with a refusal example at the contract's status. A front
+server of before (`before=True`), or of stage 1 (`printers_before=True`), answers every one of them
+404 front.no_such_request. A front server of now has retired the pairing routes (404
+front.no_such_request), as one of stage 2 does now that the page pairs from the Printers
+section; `pairing_retired=False` keeps them, and one of stage 1 or before answers them as built.
 """
 import hashlib
 import html
 import json
 import queue
+import re
 import struct
 import threading
 import urllib.parse
@@ -298,6 +309,55 @@ def stage1_answer(method, path, configuration_unusable=False, body=b"", group=No
         return 200, catalog_entries_for(request)
     if method == "GET" and route == "/api/catalog/offered":
         return 200, example("slice-http/catalog-offered.json")
+    if method == "POST" and route == "/api/profiles/check":
+        # no problem by default: a test that wants the check's refusal scripts the slice service's
+        # example (slice-http/profiles-check.json)
+        return 200, {"problems": []}
+    return None
+
+
+def printers_example(name):
+    """One example of stage 2's page requests (contracts/examples/wizard-front/)."""
+    return example(f"wizard-front/{name}")
+
+
+# The status of each refusal example of stage 2, as the contract gives it: the Node fake's
+# PRINTERS_REFUSALS.
+PRINTERS_REFUSALS = {
+    "printer-connector-name-taken.json": 409, "printer-name-taken.json": 409,
+    "printer-name-invalid.json": 422, "printer-serial-invalid.json": 422,
+    "printer-connector-unknown.json": 404, "printer-connector-offline.json": 409,
+    "printer-nozzles-invalid.json": 422, "printer-values-no-answer.json": 504,
+    "printer-values-needs-restart.json": 409,
+    "printer-was-removed.json": 404, "printer-too-many-printers.json": 409,
+    "printer-too-many-connectors.json": 409, "printer-send-printer-not-named.json": 409,
+    "printer-pairing-retired.json": 404, "printer-send-model-cannot-be-sent-to.json": 409,
+    "printer-send-plate-for-another-model.json": 409, "printer-send-storage-card-missing.json": 409,
+    "printer-send-storage-card-problem.json": 409,
+}
+_CONNECTOR_PATH = re.compile(r"/api/printer/connectors/d[0-9a-f]{16}")
+_PRINTER_PATH = re.compile(r"/api/printer/printers/p[0-9a-f]{16}")
+_VALUES_PATH = re.compile(r"/api/printer/printers/p[0-9a-f]{16}/values")
+
+
+def stage2_answer(method, path):
+    """The default answers of stage 2 of the plan before other Onshape groups (the contract's "To
+    be built: several printers and other Bambu Lab models"), as the Node fake gives them (its
+    tests/fakes/front_server.js says why), or None for any other request."""
+    route = path.split("?")[0]
+    query = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+    if method == "GET" and route == "/api/printers":
+        return 200, printers_example("printers-for-plate.json" if query.get("slice") else "printers.json")
+    if method == "POST" and route == "/api/printer/connectors":
+        return 201, printers_example("printer-connector-paired.json")
+    if _CONNECTOR_PATH.fullmatch(route) and method in ("PATCH", "DELETE"):
+        return 200, printers_example("printer-connector-renamed.json" if method == "PATCH" else "printer-removed.json")
+    if method == "POST" and route == "/api/printer/printers":
+        return 202, printers_example("printer-add-accepted.json")
+    if _PRINTER_PATH.fullmatch(route) and method in ("PATCH", "DELETE"):
+        return 200, printers_example("printer-updated.json" if method == "PATCH" else "printer-removed.json")
+    if method == "GET" and _VALUES_PATH.fullmatch(route):
+        return 200, printers_example("printer-values.json")
     return None
 
 
@@ -332,10 +392,17 @@ def default_answer(method, path, body=b""):
 
 class FakeFrontServer:
     def __init__(self, dist, version=None, printer=False, extra_origin=None, panel_lines_s=None,
-                 before=False, configuration_unusable=False):
+                 before=False, configuration_unusable=False, printers_before=False, pairing_retired=None):
         # Stage 1 (the module's docstring): a front server of before, and the unusable form of
         # the merged configuration; both attributes a test may set later.
         self.before = before
+        # Stage 2 (the module's docstring): a front server of stage 1, the pairing routes retired,
+        # and the refusals a test asked for with `refuse_printers`.
+        self.printers_before = printers_before
+        # retired by default for a front server of now, which pairs from the Printers section; a
+        # front server of stage 1 or before answers the pairing routes as built
+        self.pairing_retired = not (before or printers_before) if pairing_retired is None else pairing_retired
+        self.printers_refusals = []
         self.configuration_unusable = configuration_unusable
         # The shape=new answer of every read when a test sets it (`new_answer(...)` makes one from
         # a configuration of the format 1 form); the built-in default when None.
@@ -489,7 +556,7 @@ class FakeFrontServer:
                     self.json(200, example("wizard-front/signout.json"), {
                         "Set-Cookie": "penguinslicer=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0"})
                     return
-                if server.checks_mark and method in ("POST", "PUT", "DELETE") and self.headers.get("X-PenguinSlicer-Wizard") != "1":
+                if server.checks_mark and method in ("POST", "PUT", "PATCH", "DELETE") and self.headers.get("X-PenguinSlicer-Wizard") != "1":
                     self.json(403, error_report("front.not_from_wizard"))
                     return
                 if server.withhold_cookie and self.path.startswith("/api/"):
@@ -515,6 +582,28 @@ class FakeFrontServer:
                         self.json(404, error_report("front.no_such_request"))
                     return
                 route = self.path.split("?")[0]
+                if scripted is None and server.printer:
+                    # stage 2 (the module's docstring): a refusal asked for, the pairing routes
+                    # retired, then the printers list, the six writes and the fetch
+                    with server.lock:
+                        found = next((r for r in server.printers_refusals
+                                      if r[0] == method and r[1] == route), None)
+                        if found is not None:
+                            server.printers_refusals.remove(found)
+                    if found is not None:
+                        self.json(PRINTERS_REFUSALS[found[2]], printers_example(found[2]))
+                        return
+                    if server.pairing_retired and route == "/api/printer/pairing" and method in ("POST", "DELETE"):
+                        self.json(404, printers_example("printer-pairing-retired.json"))
+                        return
+                    if stage2_answer(method, self.path) is not None:
+                        if server.before or server.printers_before:
+                            self.json(404, error_report("front.no_such_request"))
+                        elif not self.headers.get("X-PenguinSlicer-Group"):
+                            self.json(403, error_report("front.group_not_allowed"))
+                        else:
+                            self.json(*stage2_answer(method, self.path))
+                        return
                 if scripted is None and server.printer and route.startswith("/api/printer"):
                     gate = None
                     if method == "GET" and route == "/api/printer":
@@ -632,6 +721,9 @@ class FakeFrontServer:
             def do_DELETE(self):
                 self.handle_any("DELETE")
 
+            def do_PATCH(self):
+                self.handle_any("PATCH")
+
             def json(self, status, body, headers=None):
                 data = b"" if body is None else json.dumps(body).encode("utf-8")
                 self.answer(status, "application/json", data, headers=headers or {})
@@ -670,6 +762,14 @@ class FakeFrontServer:
     def script(self, method, path, *answers):
         with self.lock:
             self.scripts.setdefault((method, path), []).extend(answers)
+
+    def refuse_printers(self, method, path, file):
+        """The next `method` request to `path` (stage 2's routes) is refused with that refusal
+        example, at the status the contract gives it."""
+        if file not in PRINTERS_REFUSALS:
+            raise ValueError(f"{file} is not a refusal of stage 2's routes")
+        with self.lock:
+            self.printers_refusals.append((method, path, file))
 
     def serve_as_before(self, on=True):
         """From now on a front server of before (on) or the newer one (off), its answers' version

@@ -9,7 +9,7 @@ in any other shape (a bare exception, an exit code, a log line only) is a bug.
 |---|---|---|---|
 | `code` | string | yes | A stable name for this failure, `component.what`, for example `slice.empty_layers`. Tests and support refer to it. It never changes once released. A user never reads it. |
 | `message` | string | yes | What happened, in one sentence a user understands. No codes, no jargon, nothing of the inside of the service ([What a user never reads](#what-a-user-never-reads)). For a failure of the service, exactly [the service's words](#the-services-words). |
-| `where` | object | no | What the failure is about, when known. Any of `part` (name), `instance` (name), `other_instance` (the second instance's name, for a failure about two instances, such as two too close together), `height_mm`, `stage`, `missing_parts` (from phase 2, on a plate configuration naming parts the part store does not hold: one object for each missing part, as the plate configuration's contract defines it), and, for `front.configuration_invalid` and `front.configuration_file_invalid` only, `path` (the place in a configuration a rule or the check refused, `filaments.changed[0].profiles.changed[0].layers`), `why` (`"rule"` or `"value"`) and `problem` (the line "<profile> of <filament>: <the check's sentence>"). |
+| `where` | object | no | What the failure is about, when known. Any of `part` (name), `instance` (name), `other_instance` (the second instance's name, for a failure about two instances, such as two too close together), `height_mm`, `stage`, `missing_parts` (from phase 2, on a plate configuration naming parts the part store does not hold: one object for each missing part, as the plate configuration's contract defines it), and, for `front.configuration_invalid` and `front.configuration_file_invalid` only, `path` (the place in a configuration a rule or the check refused, `filaments.changed[0].profiles.changed[0].layers`), `why` (`"rule"` or `"value"`) and `problem` (the line "<profile> of <filament>: <the check's sentence>"), and, for `delivery.printer_was_removed` only, `printer` (the printer's id). |
 | `remedy` | string | yes | What to do next, in one sentence. For a failure of the service, exactly [the service's words](#the-services-words). |
 | `action` | string | no | The name of the single action that fixes it, when one exists, for example `enable_supports`. A user interface may offer it as a button. |
 | `retryable` | boolean | yes | Whether the same request may succeed if sent again unchanged. |
@@ -228,6 +228,39 @@ printer delivery's details and their examples beside the page's
 (`printer-connection-change-*.json`). No field of these four, the `detail` included, ever
 holds the access code or the address a user entered, or the access code's length: the
 `detail` names the rule the value broke.
+
+The codes of several printers and other Bambu Lab models, each one the user can act on, with
+the sentences printer delivery writes. A sentence that names a printer, a printer connector or
+the user who removed one has a form without the name for when the name is not known ("This
+printer was removed before the print started."). `delivery.already_paired` and
+`delivery.unpair_while_printing` belong to `POST` and `DELETE /api/printer/pairing`, which a
+front server of now answers `404 front.no_such_request`: no relay of now sends them, and a page
+keeps reading them from a front server of before.
+
+| Code | Kind | Note |
+|---|---|---|
+| `delivery.connector_name_taken` | Can act on | "Another printer connector of this Onshape group is named <name>." / "Choose another name." |
+| `delivery.printer_name_taken` | Can act on | "Another printer of this Onshape group is named <name>." / "Choose another name." |
+| `delivery.name_invalid` | Can act on | By the rule broken, named in the `detail`: "A name has 1 to 40 characters." / "Type a shorter name."; "A name cannot be empty." / "Type a name."; "A name cannot hold that character." / "Type the name again without it." |
+| `delivery.serial_invalid` | Can act on | "A serial number has 8 to 32 letters and digits." / "Copy it again from the printer's screen." No field holds any part of the typed value |
+| `delivery.connector_unknown` | Can act on | "This printer connector is no longer in this Onshape group." / "Look at the list of printers again." |
+| `delivery.connector_offline` | Can act on | "The printer connector <name> is offline." / "Start it, then press Add printer again." `retryable` true |
+| `delivery.nozzles_invalid` | Can act on | "A printer has at least one nozzle, each of a size and flow PenguinSlicer slices for." / "Look at the list of nozzles again." |
+| `delivery.values_no_answer` | Can act on | "<connector name> did not answer." / "Try again in a moment." `retryable` true |
+| `delivery.printer_removed` | Can act on | A delivery job's final report, by the `detail` (`not_started`, `starting`, `printing`): "<remover> removed <name> before the print started." / "Choose another printer, then send again."; "<remover> removed <name> as the print was starting." / "Check the printer's screen to see whether it started."; "<remover> removed <name>, and PenguinSlicer no longer follows this print." / "Check the printer's screen to see how it ends." For a removed printer connector, <name> is "the printer connector <its name>" |
+| `delivery.stop_after_removal` | Can act on | A print stop's `error`, its state `lapsed`: "<remover> removed <name> before the stop reached it." / "Stop the print on the printer's screen." |
+| `delivery.printer_was_removed` | Can act on | "<remover> removed <name>." / "Choose another printer, then send." (a rename or an addition: "Look at the list of printers again."); `where.printer` names the printer |
+| `delivery.too_many_printers` | Can act on | "The printer connector <name> already serves 10 printers." / "Remove one before adding another." |
+| `delivery.too_many_connectors` | Can act on | "This Onshape group already has 20 printer connectors." / "Remove one before pairing another." |
+| `delivery.printer_not_named` | Can act on | "This Onshape group has several printers, and this page did not say which." / "Reload the page to choose a printer." |
+| `delivery.connector_needs_restart` | Can act on | A delivery job's final report: "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update." / "Restart the printer connector on its computer, then send again."; and the three values asked of a printer connector that cannot be asked (`409`, at once): "The printer connector <connector name> needs a restart to take PenguinSlicer's update." / "Restart it on its computer, then try again." |
+| `delivery.printer_unknown` | Can act on | "This printer is no longer in this Onshape group." / "Choose another printer." |
+| `delivery.model_cannot_be_sent_to` | Can act on | By the `detail`: `model_not_known` "<name> has not told PenguinSlicer which Bambu Lab model it is."; `model_disagrees` "PenguinSlicer cannot tell which Bambu Lab model <name> is."; `two_nozzles` "PenguinSlicer cannot slice for or send to a printer with two nozzles yet."; `slicing_only` "PenguinSlicer cannot send to a <model> yet."; `not_in_catalog` "PenguinSlicer does not slice for a <model> yet."; each with "Choose another printer." |
+| `delivery.plate_for_another_model` | Can act on | "These parts were sliced for a <model sliced for>, and <name> is a <model>." / "Slice them again for <name>, then send." |
+| `delivery.storage_card_missing` | Can act on | "<name> has no storage card in it." / "Put a microSD card in the printer, then send again." |
+| `delivery.storage_card_problem` | Can act on | "<name> reports a problem with its storage card." / "Check the card in the printer, then send again." |
+| `delivery.start_refused_unverified` | Can act on | A delivery job's final report: "<name> refused to start the print. It answered that it could not verify where the command came from." / "Check that LAN Only Mode and Developer Mode are on, then send again." |
+| `delivery.signed_commands_possible` | Can act on | A printer's warning (`printer_warnings`), never a refusal: "<name> may not take commands from PenguinSlicer.", and on the page "If the print does not start, check that LAN Only Mode and Developer Mode are on." |
 
 ### The wizard's own
 

@@ -35,8 +35,11 @@ from test_real_relay import IDLE, Connector, paired
 
 SERIAL = "0938PLANTEDSNQZXW"
 ADDRESS = "192.168.77.7"     # a private address: the connector passes no other on
-#: The planted snapshot: the printer's serial and address, and the address it was followed to.
-PLANTED_SNAPSHOT = dict(IDLE, printer={**IDLE["printer"], "serial": SERIAL, "address": ADDRESS},
+#: The planted snapshot: the printer's serial and address in its entry, and the address it was
+#: followed to, which a connector of this version never sends (the relay leaves them out).
+#: Its computer's system named anew, so that the relay writes the printer connector record,
+#: which the bucket refuses (a `record_write_failed` from an exception).
+PLANTED_SNAPSHOT = dict(IDLE, serial=SERIAL, address=ADDRESS, os="Windows",
                         followed={"from": "192.168.77.6", "to": ADDRESS, "age_s": 5})
 TEXT = f"printer {SERIAL} at {ADDRESS}"
 #: What each relay row needs to make what it makes.
@@ -84,14 +87,22 @@ def _planted_everywhere(made, clock, holding=True):
     sign_in(client)
     connector = Connector(app.test_client())
     paired(client, connector)
+    # The planted serial and address typed for a second printer: held in the relay's memory
+    # until the connector collects the addition (several printers' rule 1), and only there.
+    added = client.post("/api/printer/printers", headers={
+        "X-PenguinSlicer-Group": "dev-group", "X-PenguinSlicer-Wizard": "1"}, json={
+        "connector": connector.connector, "name": "Planted", "addition": "c" + "e" * 16,
+        "values": {"serial": SERIAL, "address": ADDRESS, "access_code": "61803398"}})
+    assert added.status_code == 202, added.get_json()
     bucket.refuse_writes = True
-    assert connector.sync(PLANTED_SNAPSHOT).status_code == 200
+    assert connector.sync(PLANTED_SNAPSHOT).status_code in (200, 503)
     bucket.refuse_writes = False
     stored = "".join(bucket.get(entry.name)[0].decode() for entry in bucket.list("printer/"))
-    assert SERIAL not in stored, "the paired-printer record never took the planted serial"
-    in_memory = [group.paired for group in relay._groups.values() if group.paired]
-    assert in_memory and all(r.get("printer_serial") != SERIAL for r in in_memory), \
-        "nor did the record the relay holds in memory: the snapshot alone names it"
+    assert SERIAL not in stored and ADDRESS not in stored, "no record took the planted values"
+    in_memory = [record for group in relay._groups.values()
+                 for record in [*group.printers.values(), *group.connectors.values()]]
+    assert in_memory and SERIAL not in json.dumps(in_memory), \
+        "nor did a record the relay holds in memory: the addition's values alone name it"
     if holding:
         assert {SERIAL, ADDRESS} <= relay.values_in_hand(), "the real relay holds them in hand"
     # The clock stands still: the real relay's thread runs its rounds on it, and a round on a

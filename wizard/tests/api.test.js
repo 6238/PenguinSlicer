@@ -12,9 +12,10 @@ import { FakeFrontServer, errorReport, errorReportProblems, example, steps } fro
 const PAGE = '20261126T101010Z-abcdef0';
 const GROUP = '61a9c0d2e4b7f80012345678';
 
+// (a front server of stage 1, whose pairing routes this file's tests of a request's recovery use)
 function setUp({ group = GROUP } = {}) {
   const clock = new FakeClock();
-  const server = new FakeFrontServer();
+  const server = new FakeFrontServer({ printersBefore: true });
   const api = createApi({ transport: server.transport, clock, version: PAGE, currentGroup: () => group, random: () => 0.5 });
   return { clock, server, api };
 }

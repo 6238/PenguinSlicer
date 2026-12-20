@@ -179,6 +179,48 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [configuration-save-unknown.json](configuration-save-unknown.json) | `front.configuration_save_unknown` | stage 1 |
 | [profiles-check-request.json](profiles-check-request.json) | The body of `POST /api/profiles/check` | stage 1 |
 | [slice-submit.json](slice-submit.json) | A submit with `config_filament_id` and `config_profile_id` | stage 1 |
+| [printers.json](printers.json) | The answer to `GET /api/printers`: two printer connectors, three printers (an H2S free, a P1S of a believed model printing with the signed-commands warning, a P2S for slicing only), an addition adding, one ended `rejected`, one removal | stage 2 |
+| [printers-for-plate.json](printers-for-plate.json) | The same with `?slice=`: one printer that takes the plate, one refused `delivery.plate_for_another_model` | stage 2 |
+| [printers-needs-restart.json](printers-needs-restart.json) | The printer of the upgrade, its printer connector without `several_printers`: the case `connector_needs_restart` | stage 2 |
+| [printer-connector-pair-request.json](printer-connector-pair-request.json) | The body of `POST /api/printer/connectors` | stage 2 |
+| [printer-connector-paired.json](printer-connector-paired.json) | Its `201` answer | stage 2 |
+| [printer-connector-rename-request.json](printer-connector-rename-request.json) | The body of `PATCH /api/printer/connectors/<id>` | stage 2 |
+| [printer-connector-renamed.json](printer-connector-renamed.json) | Its `200` answer | stage 2 |
+| [printer-removed.json](printer-removed.json) | A removal's answer when this call made the removal | stage 2 |
+| [printer-remove-nothing.json](printer-remove-nothing.json) | A removal's answer when nothing changed | stage 2 |
+| [printer-add-request.json](printer-add-request.json) | The body of `POST /api/printer/printers`, with made-up values | stage 2 |
+| [printer-add-accepted.json](printer-add-accepted.json) | Its `202` answer | stage 2 |
+| [printer-add-applied.json](printer-add-applied.json) | Its `202` answer to a repeat after the result `applied` | stage 2 |
+| [printer-update-request.json](printer-update-request.json) | The body of `PATCH /api/printer/printers/<id>` | stage 2 |
+| [printer-updated.json](printer-updated.json) | Its `200` answer | stage 2 |
+| [printer-values.json](printer-values.json) | The answer to `GET /api/printer/printers/<id>/values`, made-up values | stage 2 |
+| [printer-send-request-printer.json](printer-send-request-printer.json) | The body of `POST /api/printer/deliveries` naming `printer` | stage 2 |
+| [printer-connector-name-taken.json](printer-connector-name-taken.json) | `delivery.connector_name_taken` | stage 2 |
+| [printer-name-taken.json](printer-name-taken.json) | `delivery.printer_name_taken` | stage 2 |
+| [printer-name-invalid.json](printer-name-invalid.json) | `delivery.name_invalid`, too long | stage 2 |
+| [printer-serial-invalid.json](printer-serial-invalid.json) | `delivery.serial_invalid` | stage 2 |
+| [printer-connector-unknown.json](printer-connector-unknown.json) | `delivery.connector_unknown` | stage 2 |
+| [printer-connector-offline.json](printer-connector-offline.json) | `delivery.connector_offline` at an addition | stage 2 |
+| [printer-nozzles-invalid.json](printer-nozzles-invalid.json) | `delivery.nozzles_invalid` | stage 2 |
+| [printer-values-no-answer.json](printer-values-no-answer.json) | `delivery.values_no_answer` | stage 2 |
+| [printer-values-needs-restart.json](printer-values-needs-restart.json) | `delivery.connector_needs_restart` at once for the three values, from a printer connector that cannot be asked | stage 2 |
+| [printer-was-removed.json](printer-was-removed.json) | `delivery.printer_was_removed`, at a send | stage 2 |
+| [printer-too-many-printers.json](printer-too-many-printers.json) | `delivery.too_many_printers` | stage 2 |
+| [printer-too-many-connectors.json](printer-too-many-connectors.json) | `delivery.too_many_connectors` | stage 2 |
+| [printer-send-printer-not-named.json](printer-send-printer-not-named.json) | `delivery.printer_not_named` | stage 2 |
+| [printer-pairing-retired.json](printer-pairing-retired.json) | `POST /api/printer/pairing` from a front server of now: `front.no_such_request` | stage 2 |
+| [printer-send-model-cannot-be-sent-to.json](printer-send-model-cannot-be-sent-to.json) | `delivery.model_cannot_be_sent_to`, for a P2S | stage 2 |
+| [printer-send-plate-for-another-model.json](printer-send-plate-for-another-model.json) | `delivery.plate_for_another_model` | stage 2 |
+| [printer-send-storage-card-missing.json](printer-send-storage-card-missing.json) | `delivery.storage_card_missing` | stage 2 |
+| [printer-send-storage-card-problem.json](printer-send-storage-card-problem.json) | `delivery.storage_card_problem` | stage 2 |
+| [printer-delivery-printer-removed.json](printer-delivery-printer-removed.json) | A delivery job ended `delivery.printer_removed` before the start | stage 2 |
+| [printer-delivery-connector-needs-restart.json](printer-delivery-connector-needs-restart.json) | A delivery job ended `delivery.connector_needs_restart` | stage 2 |
+| [printer-delivery-start-refused-unverified.json](printer-delivery-start-refused-unverified.json) | A delivery job ended `delivery.start_refused_unverified` | stage 2 |
+| [printer-print-stop-after-removal.json](printer-print-stop-after-removal.json) | A printing delivery job ended by a removal, its print stop `lapsed` with `delivery.stop_after_removal` | stage 2 |
+| [report-failure-printer-chosen.json](report-failure-printer-chosen.json) | The page's line `printer_chosen` | stage 2 |
+| [report-failure-printer-case-printer.json](report-failure-printer-case-printer.json) | The page's line `printer_case_shown` naming `printer` | stage 2 |
+| [report-failure-catalog-lost-shown.json](report-failure-catalog-lost-shown.json) | The page's line `catalog_lost_shown` | stage 2 |
+| [report-failure-printer-type-none.json](report-failure-printer-type-none.json) | The page's line `printer_type_none` | stage 2 |
 
 The printer objects written before a printer that cannot be connected to was built carry its
 nine fields as the relay gives them for a printer connector that names no address and no

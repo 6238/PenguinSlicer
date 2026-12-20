@@ -73,6 +73,40 @@ start drawing from the source it names (the key `start_from_slot`) and the file 
 answer to a removal (`remove_refused_while_printing`). Each such scenario lists what in it
 is believed under `believed`, so a calibration from the log replaces its data.
 
+Six scenarios stand for Bambu Lab models other than the H2S, written by hand and **believed
+in every key** until a real printer of that model is cut from the log (its model answer, its
+reports, its start and its storage card; the marks are in
+[the design for other models](../../../docs/specs/2026-12-15-other-bambu-models-design-details.md#which-models-and-the-family-table)):
+`p1_changes_only_print` (a P1S that reports only what changed, `msg` 1 after a whole report
+marked `msg` 0, printing from its card with `file:///sdcard/<name>`, the file under
+`sdcard/`), `p1_slot_emptied_before_start` (that P1S with an AMS slot emptied by a change
+after the Send step read it, which the whole report before the start finds),
+`p1_no_card` (that P1S with no card: `home_flag` reads 0 for the card and the file port
+refuses a file for `sdcard/`), `a1_mini_ams_lite_print` (an A1 mini with an AMS Lite, a
+start from its slot 2), `x1_idle_snow_ff` (an X1 Carbon that reports whole, idle with its
+extruder's `snow` at 0xFF, starting from the file store's root) and `signed_only_refused`
+(that X1 Carbon with `fun` bit 0x20000000 set, which answers a start with `result` failed
+and `reason` "mqtt message verify failed" and prints nothing). The H2S's answer to the
+model question (`model_answer` "Bambu Lab H2S") is the one key of these seen, once, in the
+hosted log of Sun 2026-12-13 (`get_version`, module `ota`); a scenario that leaves the key
+out answers nothing.
+
+`ams_slot_empty` sends the emptied slot as `{"id": "1"}`, with no `msg` and no main state.
+The printer connector merges a change into its picture of the report by `id`, so that slot
+keeps the material it last had until the next whole report: whether a printer that sends
+changes never removes an entry, or an emptied slot sends no `tray_type`, is believed either
+way until a slot is run out at the H2S (the checklist's "a slot run out").
+
+**The serial number.** A simulated printer's serial number is `0930SIM00000001` unless its
+start names another: `python -m simulator --serial <serial>` (8 to 32 capital letters and
+digits; one starting `093` reads as an H2S's, as the default does), or
+`SimulatedPrinter(serial=...)` in a test. Two simulated printers, each on its own ports and
+with its own serial number, can then be added to one printer connector. `{serial}` in a
+scenario is filled with it. `python -m simulator` prints its serial number, its access code
+and the IP address to type when adding it on the page, `127.0.0.1:<mqtt>,<ftps>`, the
+address with the simulated printer's two ports, which the printer connector takes only from
+a PenguinSlicer that is not hosted.
+
 | Key | Meaning |
 |---|---|
 | `description` | What the scenario plays, and what in it is invented |
@@ -89,8 +123,13 @@ is believed under `believed`, so a calibration from the log replaces its data.
 | `tls` | `1.2` (the default) caps both servers at TLS 1.2; `1.3` makes them speak only TLS 1.3; `fail` makes the handshake fail on both ports with the printer's alert (`tls_fail`) |
 | `listen` | `both` (the default); `status_only` or `files_only` keeps the other port bound and refusing every connection (`listen_status_only`, `listen_files_only`) |
 | `file_login` | `accept` (the default); `refuse` makes the file port answer 530 to the access code the status port takes (`file_login_refused`) |
-| `pushall` | `answer` (the default) answers the library's `pushall` with the whole status; `ignore` says nothing, as a printer whose stream went quiet (a test can also switch it with `answer_pushall`) |
-| `reports` | `whole` (the default) sends every status document as the whole status; `changes` sends the whole status only in answer to the library's `pushall`, which it sends at each connection, and after that only the keys that changed. Either way each message is `{"print": {...}}`; a test sends a message with other top-level keys, or bytes that are not JSON, with `publish_message` |
+| `pushall` | `answer` (the default) answers a request for the whole status (`pushall`) with it; `ignore` says nothing, as a printer whose stream went quiet (a test can also switch it with `answer_pushall`) |
+| `reports` | `whole` (the default) sends every status document as the whole status; `changes` sends the whole status only in answer to a request for it (`pushall`, which the printer connector makes at each connection), marked `"command": "push_status", "msg": 0`, and after that only the keys that changed, marked `"msg": 1`. Either way each message is `{"print": {...}}`; a test sends a message with other top-level keys, or bytes that are not JSON, with `publish_message`. A message marked `msg` 1 is merged into the status with lists of objects with ids merged by id, as a change names only the entries that changed (believed) |
+| `card` | The storage card, in bits 8 and 9 of the idle's `home_flag` (Orca's `SdcardState`): `none` (0; the file port then refuses a file for `sdcard/` with 550), `normal` (1), `abnormal` (2), `readonly` (3); `absent` (the default) leaves `home_flag` as the idle has it. Believed |
+| `fun`, `flag3` | Put into the status as given: `fun` a text of hexadecimal (bit 0x20000000 set: a printer that takes only signed commands, claim), `flag3` a number. Believed |
+| `start_answer` | Left out (the default), the printer answers a start with nothing of its own, as before; `accept` echoes it with `result` and `reason` `SUCCESS` and its `sequence_id`, as the H2S did on Sat 2026-12-05, then plays the print; `verify_failed` answers `result` failed, `reason` "mqtt message verify failed" (claim) and starts nothing |
+| `start_address` | The form of the start's `url` the printer takes: `store` (the default, `ftp:///<name>`, the file at the store's root; seen at the H2S) or `sdcard` (`file:///sdcard/<name>`, the file under `sdcard/`; claim). A start in the other form starts nothing. A start with no `url` names its file by `file` |
+| `model_answer` | The `product_name` the printer gives in its answer to the model question (`{"info": {"command": "get_version"}}`), as module `ota`'s; left out or `null`, the question is not answered. Seen for the H2S only ("Bambu Lab H2S") |
 | `print` | The status documents sent once the print starts, one per `step()`. Each is merged into the last, as the printer's own updates are. `{subtask}` is the uploaded name without `.gcode.3mf`, `{file}` the whole name, `{other}` the scenario's `other_subtask`, `{serial}` the printer's serial |
 | `messages_before_start` | Whole messages, each `{"after_s": number, "message": {...}}`, sent as written before any start, one per `step()` |
 | `messages_after_start` | In place of `print`: whole messages in the same form, the first sent at once in answer to the start, then one per `step()` |
@@ -110,8 +149,8 @@ the printer answers a `pushall` with, so `idle` is still the status before the f
 
 ## Replacing an invented sequence with one from the log
 
-1. Run a connector paired with the printer and send a print (or start one on the
-   printer's screen). Every message the printer sends reaches the front server's log
+1. Run a printer connector to which the printer is added and send a print (or start one on
+   the printer's screen). Every message the printer sends reaches the front server's log
    folder whole, as a printer message, but those the connector left out as repeating the
    last one (at least one a minute of each kind still arrives; a scenario cut from the log
    plays the messages kept, at their own times). `make -C delivery printer-messages LOG=<folder>`

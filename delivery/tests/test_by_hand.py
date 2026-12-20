@@ -1,44 +1,60 @@
 """Review 4, defect 5: the pieces of "Try it on one machine" that the suites can check
-without sockets: the relay on its own, the printer ports in the connector's configuration,
-and `pair --printer-ports`."""
+without sockets: the relay on its own and the printer ports in the connector's
+configuration. (The ports of the simulated printer travel in an addition's address now, read
+by the connector's additions.read and checked by the relay's address rule, each in its own
+suite.)"""
 
 import io
+import json
 import os
 
-import pytest
-
-from penguin_delivery_connector import __main__ as cli
 from penguin_delivery_connector import config as cfg
 
-from service_fakes import AGENT, Clock
+import joined_steps
+from service_fakes import AGENT, Clock, printers_body
 from together import relay_server
+
+CONNECTOR = 'd0123456789abcdef'
 
 
 def test_the_relay_on_its_own_pairs_over_plain_http_and_names_the_sample(tmp_path):
     """The contract's Relay behind the stand-in caller, in development mode: a connector's
-    offer over plain HTTP, the code typed through the page's request, the token collected;
-    the relay's lines on the terminal, and no pairing code among them."""
+    offer over plain HTTP, the code typed through the page's request, the token collected,
+    the printer added through the page and listed; the relay's lines on the terminal, and no
+    pairing code and no access code among them."""
     out = io.StringIO()
     sample = tmp_path / 'part.gcode.3mf'
     sample.write_bytes(b'3mf')
     caller = relay_server.build(str(tmp_path / 'state'), str(sample), out=out, clock=Clock())
     caller.relay._started_at = caller.clock.now()
     client = caller.relay.connector_app.test_client()
-    offer = {'code': '7K3MQ9XW', 'connector': 'd0123456789abcdef', 'printer_name': 'Sim'}
+    offer = {'code': '7K3MQ9XW', 'connector': CONNECTOR}
     assert client.post('/printer/connector/pair', json=offer, headers=AGENT).status_code == 404
     page = __import__('werkzeug.test', fromlist=['Client']).Client(caller.app)
-    assert page.post('/api/printer/pairing', json={'code': '7K3M-Q9XW'}).status_code == 201
+    assert page.post('/api/printer/connectors',
+                     json={'code': '7K3M-Q9XW', 'name': 'Sim'}).status_code == 201
     answer = client.post('/printer/connector/pair', json=offer, headers=AGENT)
     assert answer.status_code == 200 and answer.get_json()['token']
-    idle = {'state': 'idle', 'file': '', 'printer': {'model': 'H2S', 'name': 'Sim'}}
     headers = dict(AGENT, Authorization=f"Bearer {answer.get_json()['token']}")
-    assert client.post('/printer/connector/sync', json=idle, headers=headers).status_code == 200
+    idle = {'state': 'idle', 'file': '', 'printer': {'model': 'H2S', 'name': 'Sim'}}
+    assert client.post('/printer/connector/sync', json=printers_body(idle, None),
+                       headers=headers).status_code == 200
+    added = page.post('/api/printer/printers', json={
+        'connector': CONNECTOR, 'name': 'Sim H2S', 'values': joined_steps.STAND_IN_VALUES,
+        'addition': joined_steps.ADDITION})
+    assert added.status_code == 202
+    printer = json.loads(added.get_data())['printer']
+    body = printers_body(idle, printer)
+    body['connection_changes'] = [{'id': joined_steps.ADDITION, 'printer': printer,
+                                   'results': {'add': 'applied'}, 'existing': None}]
+    assert client.post('/printer/connector/sync', json=body, headers=headers).status_code == 200
     sent = page.post('/api/printer/deliveries', json={'slice': 'sample'})
     assert sent.status_code == 202
     lines = out.getvalue()
     assert 'relay connector_request route=pair status=404' in lines
     assert 'relay token_collected' in lines
     assert '7K3MQ9XW' not in lines and '7K3M-Q9XW' not in lines
+    assert joined_steps.STAND_IN_VALUES['access_code'] not in lines
 
 
 def test_the_relay_on_its_own_listens_until_stopped_and_removes_its_scratch_state(
@@ -65,28 +81,6 @@ def test_the_relay_on_its_own_listens_until_stopped_and_removes_its_scratch_stat
     assert 'relay listening at http://127.0.0.1:43210' in out.getvalue()
     assert out.getvalue().rstrip().endswith('stopped')
     assert made == ['closed'] and not (tmp_path / 'scratch').exists()
-
-
-@pytest.mark.parametrize('text,expected', [(None, (0, 0)), ('', (0, 0)),
-                                           ('18883,18990', (18883, 18990)),
-                                           (' 1 , 65535 ', (1, 65535))])
-def test_printer_ports_are_read(text, expected):
-    assert cli.parse_printer_ports(text) == expected
-
-
-@pytest.mark.parametrize('text', ['18883', '1,2,3', 'a,b', '0,990', '8883,70000', '-1,2'])
-def test_bad_printer_ports_are_refused(text):
-    with pytest.raises(ValueError, match='MQTT,FTPS'):
-        cli.parse_printer_ports(text)
-
-
-def test_pair_refuses_bad_printer_ports_before_asking_anything(tmp_path):
-    out = io.StringIO()
-    args = cli.build_parser().parse_args(['pair', '--home', str(tmp_path),
-                                          '--backend', 'https://example.test',
-                                          '--printer-ports', 'nonsense'])
-    assert cli.cmd_pair(args, ask=lambda: pytest.fail('asked'), out=out) == 2
-    assert '--printer-ports takes two port numbers' in out.getvalue()
 
 
 def test_printer_ports_are_kept_in_the_configuration_only_when_set(tmp_path):

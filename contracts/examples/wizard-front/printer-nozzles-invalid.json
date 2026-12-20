@@ -1,0 +1,7 @@
+{
+  "code": "delivery.nozzles_invalid",
+  "message": "A printer has at least one nozzle, each of a size and flow PenguinSlicer slices for.",
+  "remedy": "Look at the list of nozzles again.",
+  "retryable": false,
+  "detail": "the list of printer p0c6f2a8e4d19b735 would be empty after the removals of save k7p2x9m4q1w8n3b6v0zc"
+}

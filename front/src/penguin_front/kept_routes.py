@@ -11,9 +11,9 @@ the test identity's left out, since the walk after each deploy asks the kept sha
 
 A kept route is a method and a route's template, and the query parameter and value that ask
 for the new shape instead: a request without that value is one of a page of before.
-`GET /api/printer`, kept from stage 2 of that plan, joins `KEPT` then (its every request is
-one of a page of before, `parameter` None); until then every page asks it, every ten
-seconds, and a line for each would only fill the log.
+`GET /api/printer`, kept from stage 2 of that plan, is in `KEPT` with `parameter` None: a
+page of several printers reads `GET /api/printers`, so its every request is one of a page of
+before.
 """
 
 from dataclasses import dataclass
@@ -45,6 +45,8 @@ KEPT = (
          "GET /api/configuration without shape=new"),
     Kept("settings_table_format_1", "GET", "/api/settings-table", "format", "2",
          "GET /api/settings-table without format=2"),
+    # Stage 2: a page of several printers reads `GET /api/printers`.
+    Kept("printer_status", "GET", "/api/printer", None, None, "GET /api/printer"),
 )
 
 

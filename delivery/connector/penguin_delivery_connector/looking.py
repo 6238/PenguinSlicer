@@ -57,19 +57,62 @@ class LookingThread:
         thread.start()
 
 
+class Searcher:
+    """One search of the computer's network for every printer whose outage asks for one (the
+    several printers design: the search looks for each printer's serial in turn on one pass
+    of the network). Each printer's Looking registers here; the Looking whose search falls due
+    runs the pass, for itself and every other printer out of reach whose search is due, and
+    hands each its share of the result."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self.lookings = []
+
+    def register(self, looking):
+        with self._lock:
+            if looking not in self.lookings:
+                self.lookings.append(looking)
+
+    def unregister(self, looking):
+        with self._lock:
+            if looking in self.lookings:
+                self.lookings.remove(looking)
+
+    def search(self, asking, addresses):
+        """The pass for `asking` and every other printer out of reach in a case that calls
+        for a search, whether or not its own search has fallen due yet: (asking's result,
+        [(looking, its result)] for the others)."""
+        with self._lock:
+            others = [lk for lk in self.lookings
+                      if lk is not asking and lk.outage.active
+                      and lk.outage.case in outage_module.SEARCHED_IN]
+        serials = [asking.config.printer_serial] + [lk.config.printer_serial for lk in others]
+        found = observe.search_many(asking.tools, addresses, serials,
+                                    port=asking.ports.get('mqtt') or observe.STATUS_PORT,
+                                    limit_s=asking.settings.search_limit_s)
+        return found[0], list(zip(others, found[1:]))
+
+
 class Looking:
-    """`config` the connector's settings (its printer's address, serial and access code are
-    read afresh each time); `link` the PrinterLink (`ip`, `move_to`, `use_access_code`);
-    `telling` says everything (telling.py); `tools` observe.Tools; `outage` outage.Outage;
-    `save_settings(config)` writes the settings file; `last_path` the file of the last
-    connection; `connector_id` for the digests; `os_name` telemetry's `os`; `listener` the
-    announcement's listener (None: none)."""
+    """`config` the printer's settings (config.PrinterSettings: its address, serial and access
+    code are read afresh each time); `link` the PrinterLink (`ip`, `move_to`,
+    `use_access_code`); `telling` says everything (telling.py; for one printer of several,
+    telemetry.PrinterTelling, so each note names the printer); `tools` observe.Tools;
+    `outage` outage.Outage; `save_settings(config)` writes the settings file (the one
+    writer's `save_entry`); `last_path` the file of the last connection; `connector_id` for
+    the digests; `os_name` telemetry's `os`; `listener` the announcement's listener (None:
+    none); `printer_id()` the printer's id, which a connection change names (None: the serial,
+    as before ids); `searcher` the one search of every printer (None: this printer's own)."""
 
     def __init__(self, config, link, telling, *, tools, outage, clock, wall,
                  executor=None, save_settings=None, last_path=None, connector_id='',
                  os_name='', ports=None, listener=None, login=None, found_by=None,
-                 found_at=None, add_secret=None):
+                 found_at=None, add_secret=None, printer_id=None, searcher=None):
         self.config = config
+        self.printer_id = printer_id or (lambda: None)
+        self.searcher = searcher
+        if searcher is not None:
+            searcher.register(self)
         self.link = link
         self.telling = telling
         self.tools = tools
@@ -99,9 +142,11 @@ class Looking:
                 told(code)
             more(code)
 
+        # A change names the printer by its id (the several printers design); one of a
+        # printer that has none yet names it by its serial, as before ids.
         self.changes = change_module.Changes(
-            serial=lambda: self.config.printer_serial, add_secret=secret, note=self._tell,
-            clock=clock, kept_s=self.settings.change_kept_s)
+            serial=lambda: self.printer_id() or self.config.printer_serial, add_secret=secret,
+            note=self._tell, clock=clock, kept_s=self.settings.change_kept_s)
         self._lock = threading.Lock()
         self._busy = False
         self._heard = False
@@ -111,6 +156,8 @@ class Looking:
         self._announced = []
         self._watch = None
         self._printer_answered = False
+        #: Another printer's pass searched for this one before its own search fell due.
+        self._shared_search = False
         #: Bumped at each following and each change's result, beside the outage's.
         self.version = 0
 
@@ -145,11 +192,16 @@ class Looking:
         self.outage.other_serial(getattr(error, 'serial_end', None))
 
     def certificate(self, port, found):
-        """A working connection's certificate (certificate.CheckedContext)."""
+        """A working connection's certificate (certificate.CheckedContext). The issuer's name
+        is told with any whole serial number in it reduced to its last four characters
+        (`certificate.reduced_issuer`), before the line reaches the log file or telemetry."""
+        issuer, reduced = certificate_module.reduced_issuer(
+            found.issuer, [self.config.printer_serial, found.common_name])
+        said = f'{issuer} (reduced: it held the serial number)' if reduced else (issuer or 'none')
         self._tell('printer_certificate',
                    f'printer_certificate: port {port}, serial ending {found.serial_end}, '
-                   f'issuer {found.issuer or "none"}, key {found.key_digest}',
-                   port=port, serial_end=found.serial_end, issuer=found.issuer or None,
+                   f'issuer {said}, key {found.key_digest}',
+                   port=port, serial_end=found.serial_end, issuer=issuer or None,
                    key_digest=found.key_digest)
 
     def announced(self, seen):
@@ -200,6 +252,10 @@ class Looking:
         if self.outage.probe_due():
             return self._probe
         if self.outage.search_due():
+            if self._shared_search:
+                self._shared_search = False
+                self.outage.take_search(None)       # done already, by another printer's pass
+                return None
             return self._search
         return None
 
@@ -264,9 +320,27 @@ class Looking:
             # Nowhere to look: the search that fell due is passed by, and nothing reported.
             self.outage.take_search(None)
             return None
-        result = observe.search(self.tools, addresses, self.config.printer_serial,
-                                port=self.ports.get('mqtt') or observe.STATUS_PORT,
-                                limit_s=self.settings.search_limit_s)
+        if self.searcher is None:
+            result = observe.search(self.tools, addresses, self.config.printer_serial,
+                                    port=self.ports.get('mqtt') or observe.STATUS_PORT,
+                                    limit_s=self.settings.search_limit_s)
+        else:
+            result, others = self.searcher.search(self, addresses)
+            for looking, found in others:
+                looking.take_shared_search(found)
+        return self.take_search_result(result)
+
+    def take_shared_search(self, result):
+        """Another printer's pass looked for this one too: its result is this printer's
+        search, and the search of this printer's own schedule that falls due next, if it had
+        not yet, is passed by (`_next_work`)."""
+        with self._lock:
+            self._shared_search = not self.outage.search_due()
+        self.take_search_result(result)
+
+    def take_search_result(self, result):
+        """A search's result for this printer (its own pass, or another printer's that looked
+        for this one's serial too)."""
         self.outage.take_search(result)
         for address, serial_end in result.others:
             self._tell('printer_follow_refused',
@@ -416,20 +490,37 @@ class Looking:
         return (self.outage.version, self.changes.version, self.version)
 
     def snapshot_keys(self, snapshot):
-        """The sync body's new keys, beside the snapshot `snapshot`: the printer's address,
-        how it was found and when; `outage` while the printer is unreachable; `followed`;
-        `connection_change`."""
-        printer = dict(snapshot.get('printer') or {})
-        printer['address'] = observe.travelling(self.link.ip)
-        printer['found_by'] = self.found_by
-        printer['found_age_s'] = (max(0, int(self.clock() - self.found_at))
-                                  if self.found_by in (ENTERED, SEARCHED)
-                                  and self.found_at is not None else None)
+        """The keys of this printer's entry in the sync body beside the snapshot `snapshot`
+        (contracts/connector-relay.md, To be built): how its address was found and how long
+        ago (`found_by`, `found_age_s`); `outage` while it is unreachable; `followed`; and its
+        `connection_change`, which the run loop lists in the body's `connection_changes`. No
+        key holds its IP address or any character of its serial number: the outage's
+        addresses and another serial's end, and the following's addresses, stay on this
+        computer (they are in the log file and telemetry)."""
         unreachable = snapshot.get('state') == printer_module.UNREACHABLE
-        return {'printer': printer,
-                'outage': self.outage.report() if unreachable else None,
-                'followed': self.outage.followed(),
+        outage = self.outage.report() if unreachable else None
+        if outage is not None:
+            outage = {key: value for key, value in outage.items() if key != 'other_serial_end'}
+            computer = outage.get('computer')
+            if isinstance(computer, dict):
+                outage['computer'] = {key: value for key, value in computer.items()
+                                      if key not in ('address_now', 'address_then')}
+        followed = self.outage.followed()
+        return {'found_by': self.found_by,
+                'found_age_s': (max(0, int(self.clock() - self.found_at))
+                                if self.found_by in (ENTERED, SEARCHED)
+                                and self.found_at is not None else None),
+                'outage': outage,
+                'followed': {'age_s': followed['age_s']} if followed else None,
                 'connection_change': self.changes.report()}
+
+    def stop(self):
+        """The printer is no longer held (forgotten, or held as unknown): no more searching
+        for it, and its listener stops."""
+        if self.searcher is not None:
+            self.searcher.unregister(self)
+        if self.listener is not None:
+            self.listener.stop()
 
 
 class Listener:

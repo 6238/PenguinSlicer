@@ -16,8 +16,12 @@ compares a download with what the stand-in Orca made marks itself `@pytest.mark.
 
 No test passes or fails by how long it took. A test that took longer than the target for one
 test (`TEST_TARGET_S`), its setup included, is named in one line at the end of the run as a
-finding to confirm on a quiet machine, never as a failure.
+finding to confirm on a quiet machine, never as a failure. The shared servers' and Chromium's
+start falls in whichever test runs first: it is reported on a line of its own and left out of
+that test's time.
 """
+
+import time
 
 import pytest
 from playwright.sync_api import sync_playwright
@@ -55,15 +59,38 @@ def pytest_configure(config):
 
 #: Each test over TEST_TARGET_S, its time with its setup and its name, in the order they ended.
 _over_target = []
+#: The seconds the run's shared starts took (the shared servers, Chromium), whichever test's setup
+#: they fell in: counted apart, never in that test's time against the target.
+_shared_start = {"s": 0.0}
+
+
+class shared_start:
+    """`with shared_start():` around a start that the whole run shares, so its time is reported
+    on its own line and left out of the test whose setup it fell in."""
+
+    def __enter__(self):
+        self.began = time.monotonic()
+        return self
+
+    def __exit__(self, *_exc):
+        _shared_start["s"] += time.monotonic() - self.began
+        return False
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_setup(item):
+    item.joined_shared_before_s = _shared_start["s"]
+    yield
 
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
-    """Notes a test that took longer than TEST_TARGET_S, its setup included. Its outcome is
-    left as it was."""
+    """Notes a test that took longer than TEST_TARGET_S, its setup included but for a shared
+    start made during it. Its outcome is left as it was."""
     yield
     if call.when == "setup":
-        item.joined_setup_s = call.duration
+        shared = _shared_start["s"] - getattr(item, "joined_shared_before_s", _shared_start["s"])
+        item.joined_setup_s = max(0.0, call.duration - shared)
     elif call.when == "call":
         took = getattr(item, "joined_setup_s", 0.0) + call.duration
         if took > TEST_TARGET_S:
@@ -72,7 +99,12 @@ def pytest_runtest_makereport(item, call):
 
 @pytest.hookimpl(trylast=True)
 def pytest_terminal_summary(terminalreporter):
-    """One line for each test over the target, at the end of the run, after the slowest."""
+    """The shared starts' time on one line, then one line for each test over the target, at the
+    end of the run, after the slowest."""
+    if _shared_start["s"] > 0:
+        terminalreporter.write_line(
+            f"The shared servers and Chromium took {_shared_start['s']:.1f} s to start, left out "
+            "of the time of the test whose setup started them.")
     for took, nodeid in _over_target:
         terminalreporter.write_line(
             f"{nodeid} took {took:.1f} s and " + OVER_TARGET.format(target=TEST_TARGET_S))
@@ -86,9 +118,10 @@ def shared_servers(tmp_path_factory):
     service = SliceService(folder / "slice", keep_sliced=True)
     front = None
     try:
-        service.start()
-        front = FrontServer(folder / "front", service.url, wizard_dist=WIZARD_DIST)
-        front.start()
+        with shared_start():
+            service.start()
+            front = FrontServer(folder / "front", service.url, wizard_dist=WIZARD_DIST)
+            front.start()
         yield service, front
     finally:
         if front is not None:
@@ -208,7 +241,8 @@ def browser():
         pytest.fail(f"the wizard is not built at {WIZARD_DIST}: make -C wizard build "
                     "(make -C together test runs it first)")
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
+        with shared_start():
+            browser = playwright.chromium.launch(headless=True)
         try:
             yield browser
         finally:

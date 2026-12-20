@@ -7,7 +7,10 @@ half of phase 5 is built too: it runs printer delivery's relay in its own proces
 on one machine with the real connector, a simulated printer and the wizard in a browser, and
 never yet at a real printer. The first stage of the work before other Onshape groups use
 PenguinSlicer is built too: the configuration as an Onshape group's differences from the
-built-in default, its history, and the catalog passed to the page. Every other sentence of
+built-in default, its history, and the catalog passed to the page. So is the front server's
+part of the second stage: several printers and printer connectors for one Onshape group,
+added, changed and removed from the page, with a printer's serial number, IP address and
+access code kept out of the log and of Sentry. Every other sentence of
 this guide describes the design, and the section
 [What is built in which phase](#what-is-built-in-which-phase) says which phase of
 [the plan](../docs/plans/penguin-slicer-plan.md) builds each piece of it and what is built.
@@ -132,6 +135,11 @@ What it never holds:
 - **A password or an account.** Onshape is the only way in.
 - **A plate configuration that is waiting.** It passes each one to the slice service and
   keeps none back, even while the slice service is stopping.
+- **A printer's serial number, IP address or access code.** When a user adds a printer,
+  changes its access code or IP address, or opens its screen, the values pass through the
+  front server on their way between the page and the relay, and are kept by neither the
+  front server nor the relay's records; only the printer connector keeps them, in its own
+  settings file.
 - **Anything that is lost by restarting it,** with three small exceptions: the log
   lines of the last minute before a crash; from phase 5 the printers' latest status,
   which each connector sends again within seconds; and from phase 5 the pairing codes
@@ -144,7 +152,7 @@ explained in the section of this guide that deals with it.
 
 | With | What passes | The contract |
 |---|---|---|
-| The wizard | Pages; parts and plate configurations going up; progress and the sliced file coming down; the group's configuration; the list of settings for advanced settings; the wizard's reports about itself; from phase 5, sends and the printer's status | [The wizard and the front server](../contracts/wizard-front-server.md), which fixes the exact requests; failures as [error reports](../contracts/error-report.md), progress as [progress reports](../contracts/progress-report.md) |
+| The wizard | Pages; parts and plate configurations going up; progress and the sliced file coming down; the group's configuration; the list of settings for advanced settings; the wizard's reports about itself; from phase 5, sends and the printer's status, and with several printers the Onshape group's printers and printer connectors and the changes to them | [The wizard and the front server](../contracts/wizard-front-server.md), which fixes the exact requests; failures as [error reports](../contracts/error-report.md), progress as [progress reports](../contracts/progress-report.md) |
 | The slice service | Parts and [plate configurations](../contracts/plate-configuration.md) going in; progress, the [sliced file](../contracts/sliced-file.md), the list of settings, the profile catalog's names and log lines coming out | [The slice service's HTTP interface](../contracts/slice-http-interface.md), which fixes the exact requests; what the slice service does behind them is in [its guide](../slice/README.md) |
 | Onshape | Who a user is and which companies and classrooms they belong to; from phase 4, the parts a user selected | Onshape's public interface |
 | The state bucket | Each group's configuration, the sliced files and, from phase 5, what the relay must remember | [The configuration's contract](../contracts/configuration.md) for the configuration |
@@ -341,7 +349,7 @@ kept in the log, so the next refusal says why.
 
 ### Groups and the current group
 
-A **group** is the users who share one configuration and one printer. It is one Onshape
+A **group** is the users who share one configuration and its printers. It is one Onshape
 company or classroom. A user who belongs to none is a group of one. Every user of a
 group may do everything in it: there are no roles.
 
@@ -394,7 +402,7 @@ holds them easily. A browser keeps no cookie over about 4 kB, though, so the coo
 a user's groups in the order Onshape gives them for as long as it stays under 3,800 bytes,
 and drops the rest; the first group is always kept, so that a sign-in never ends with no
 group. When any group is dropped, the log says how many. Such a user signs in and uses
-PenguinSlicer fully with the groups kept: each one's configuration and paired printer. A
+PenguinSlicer fully with the groups kept: each one's configuration and printers. A
 dropped group is out of reach as any group the user is not in: it is not offered, and a
 request naming it is refused. Which groups are dropped follows Onshape's order, not the
 user's choice, and only the log says that any were; nothing on the screen says so. With
@@ -638,8 +646,10 @@ address a browser uses there need not be the one the front server is told it has
   page can add, and must come from the front server's own address.** A browser will not
   let another site's page add that mark or disguise where a request came from. This
   covers uploading a part, submitting a plate configuration, writing the configuration,
-  signing out, the wizard's reports about itself, and from phase 5 pairing, sending,
-  cancelling a print, stopping one, giving up on following one, and unpairing. A request that fails
+  signing out, the wizard's reports about itself, and from phase 5 sending, cancelling a
+  print, stopping one, giving up on following one, and changing a printer's access code or IP
+  address, and with several printers pairing, renaming and removing a printer connector and
+  adding, changing and removing a printer. A request that fails
   either test is refused and logged.
 - **No other site's page is allowed to read the front server's answers.** The front
   server never tells a browser that another site may.
@@ -1197,25 +1207,27 @@ does so that the relay can run.
 
 **It tells the relay who is asking.** The relay never looks at a cookie. For each
 request from a page, the front server gives it the signed-in user and the current
-group, already checked against the cookie. When a user types the code a connector is
-showing, the relay links that connector to the user's current group by writing the group's
-**paired-printer record**. A send is accepted when the current group has such a record,
-and goes to the connector it names. So the chain that protects a printer runs through the
-front server: Onshape says who the user is, the cookie carries their groups, the
-current group must be one of them, and only that group's record names the connector.
+group, already checked against the cookie. When a user types the code a printer connector
+is showing, the relay links that printer connector to the user's current group by writing a
+**printer connector record** for it; when a user adds a printer to that printer connector,
+the relay writes a **printer record** for it in the same Onshape group. A send names one of
+the Onshape group's printers and goes to the printer connector that holds it. So the chain
+that protects a printer runs through the front server: Onshape says who the user is, the
+cookie carries their groups, the current group must be one of them, and only that Onshape
+group's records name the printer connector and the printer.
 
 Two rules of the relay's rest on being told who is asking. A print belongs to its group:
 any user of the current group may follow it, cancel its send, stop it or stop following it,
 whoever sent it, and a print of another group is answered as one not known; the relay makes
 that check, and names in each answer whether the user who asked is the one who sent the
-print or stopped it ([printer delivery's guide](../delivery/README.md#who-may-send-and-the-accepted-risk)). And the printer's
-name that pages show is the one the printer itself reports, which the connector sends when
-it is paired ([printer delivery's guide](../delivery/README.md#how-a-group-and-a-connector-are-paired));
-nobody types it, and the front server passes it on unchanged.
+print or stopped it ([printer delivery's guide](../delivery/README.md#who-may-send-and-the-accepted-risk)). And the
+names of printers and printer connectors that pages show are the ones users of the Onshape
+group typed (for a printer paired with a front server of before, the relay names it and its printer
+connector itself at its first start after the update), which the front server passes on unchanged.
 
-**It gives the relay a place to keep its records.** The relay's records are the
-paired-printer record of each group and one record for each delivery job, kept until a
-day after the delivery job ends. They go in the state bucket (a folder on one machine)
+**It gives the relay a place to keep its records.** The relay's records are the printer
+connector records and printer records of each Onshape group and one record for each delivery job,
+kept until a day after the delivery job ends. They go in the state bucket (a folder on one machine)
 and not in memory, because a connector that is told the relay no longer knows its delivery
 job treats the job as finished and drops it. The record of a delivery job also holds
 whether the connector has been allowed to start the print, which is what keeps a print
@@ -1300,8 +1312,81 @@ relay tells connectors not to send them and keeps none. Any other value stops th
 server at its start, naming the setting. The relay's own mechanisms are in
 [printer delivery's guide](../delivery/README.md): the held wait, every limit on how fast
 one user or one connector may ask it anything, which the relay counts itself, and the note it
-makes in the paired-printer record when a connector goes offline (no sync from it for two
-minutes), which is the time of that connector's last sync, written once.
+makes in the printer connector's record when a printer connector goes offline (no sync from
+it for two minutes), which is the time of that printer connector's last sync, written once.
+
+### Several printers
+
+Built on Thu 2026-12-17, against a stand-in for the relay and with the real relay,
+and joined on one machine with the real page, the real printer connector and two simulated
+printers; not yet met at a real printer, and not yet shipped
+([the design of several printers](../docs/specs/2026-12-15-several-printers-design.md),
+[the design of other Bambu Lab models](../docs/specs/2026-12-15-other-bambu-models-design.md)).
+An Onshape group may pair several printer connectors and add several printers to each, from
+the Printers section of the page's configuration area. The relay keeps the records and
+decides every answer ([printer delivery's guide](../delivery/README.md)); the front server's
+part is to check each request, pass it on, and keep the printer's own values out of
+everything it writes.
+
+- **What the page may ask.** One request lists the Onshape group's printers, its printer
+  connectors, the additions under way and the printers just removed; asked with a sliced
+  plate, each printer also says whether it can print that plate. Six requests change
+  something: pair a printer connector with the code it shows and a name, rename it, remove
+  it, add a printer to a printer connector with its name, serial number, IP address and
+  access code, change a printer's name or its nozzles, and remove a printer. One more fetches
+  a printer's serial number, IP address and access code for its screen in the Printers
+  section: the relay asks the printer connector, and the answer is never kept, never kept by
+  the browser either, and never asked again by itself. A send names the printer it goes to.
+- **Each request checked before the relay sees it.** A request of any other shape is refused
+  with a message saying what was wrong, never repeating a value the user typed: a field
+  missing or not listed, an identifier not of its form, a value longer than 256 characters,
+  more than eight nozzles in one change, a removal that does not name the pairing it removes
+  or that carries a body. Every other rule (a name's length, a serial number's form, a
+  nozzle's size, how many printers a printer connector holds) is the relay's, with its own
+  messages.
+- **Pages loaded before the update.** A page loaded before this release asks for one
+  printer's status. The front server keeps answering it, the relay giving the Onshape group's
+  first printer by name of a model PenguinSlicer can send to, and counts each such request,
+  so that the old request is retired in the first release after a week with none. Such a page
+  that tries to pair the old way is refused as a request the front server does not offer,
+  after the same sign-in and Onshape group checks as every printer request, and the page
+  reloads for the new version. A printer connector started before the update keeps its
+  token but is given no work until it is restarted, and the page shows that case.
+- **A printer's serial number, IP address and access code are never written.** While a
+  request carries them (an addition, a change of access code or IP address, the fetch for a
+  printer's screen), every line that request writes to the log, and everything it sends to
+  Sentry, has each of them replaced wherever it appears, the trace of a failure included,
+  however the relay's own error words it. A value shorter than six characters is not looked
+  for in free text, since it would match ordinary words by chance: a serial number or an IP
+  address is never that short, but the relay takes an access code of four or five
+  characters, which is then kept out only where the line names it as an access code. In the
+  relay's own lines, a field named as a serial number or an access code is withheld wherever
+  it is, and so are the three values together. The tests make up values, plant them in
+  failures of the relay, and search every line and every report to Sentry for them.
+- **The printer connector's reports kept off the service's own output.** Railway keeps the
+  hosted service's own output where the owner cannot remove it, so of the printer connector's
+  reports only 21 kinds, each made of fixed words, figures and identifiers that cannot hold an
+  IP address or a serial number, are printed there; every other report, and every printer
+  message, goes only into the log bucket's files, which the owner controls. A new kind of
+  report stays off the output until it is named on that list.
+- **The history of printers.** Each change of an Onshape group's printers (a printer connector
+  paired, renamed or removed; a printer added, renamed or removed; its nozzles changed) is an
+  entry of the Onshape group's history, written by the front server when the relay asks it
+  to. While the state bucket does not answer, the relay asks again at its next round; an
+  entry the history cannot take is said once in the log as an error. An entry holds no serial
+  number, IP address or access code.
+- **A plate sliced for another printer type.** The sliced file says which printer type it was
+  sliced for; the front server passes that with each send, and the relay refuses to send the
+  plate to a printer of another model.
+- **The page's notes** about several printers are written to the log with its other reports
+  about itself: a user choosing another printer or printer type and what followed, the names
+  a configuration holds that the catalog has lost, shown to a user, and a printer for which
+  no printer type and nozzle can be sliced. None names a printer's serial number, IP address
+  or access code, and none goes to Sentry.
+- **Two guide pages** for other Bambu Lab models are served as every guide page is: getting a
+  Bambu Lab printer ready for PenguinSlicer, with which models PenguinSlicer sends to, and
+  first prints on a new model. A test holds the first page's list of models equal to printer
+  delivery's own table of models.
 
 ### A printer that cannot be connected to
 
@@ -1315,7 +1400,9 @@ that out and keeps what must outlast a restart
 the front server's part is small, and deliberately so.
 
 - **The printer's status** gains the facts the page's texts are made from: the printer's own
-  number for this pairing, the end of its serial number, its IP address and how it was found,
+  number, the end of its serial number, how its IP address was found (the address itself is
+  kept by the printer connector alone, and shown only on the printer's screen in the Printers
+  section),
   the system of the computer running the printer connector, who paired it and when, what the
   printer connector observed of the outage, a printer followed to a new IP address, and a
   change of the access code or IP address under way. The front server passes them on as the
@@ -1327,15 +1414,17 @@ the front server's part is small, and deliberately so.
   request of any other shape before the relay sees it, saying what was wrong and never
   repeating a value, and passes every other to the relay, which judges the values, holds the
   change in its memory only and answers. Every user of the group may make one, as every user
-  may pair and unpair; it counts with the other changes a user makes to the printer, and the
+  may pair a printer connector and add or remove a printer; it counts with the other changes a user makes to the printer, and the
   front server sets no limit of its own on access codes the printer rejects.
 - **The access code is never written** by the front server: not in a line of its log, not
-  in an error report and not in an answer to a page. Its only copies outside the printer
-  connector are in flight and in the relay's memory for at most ten minutes. The tests make
+  in an error report and not in an answer to a page but the one a user asks for on the
+  printer's screen ([Several printers](#several-printers)). Its only copies outside the
+  printer connector are in flight and in the relay's memory for at most ten minutes. The tests make
   an access code up and search every line and answer for it.
 - **The page's note that it showed a case**, once a page for each case it first shows, is
   written to the log with the page's other reports about itself, so that support can see
-  which texts users read.
+  which texts users read; a page of several printers names the printer it concerns, and the
+  case of a printer connector that must be restarted after the update is one of them.
 
 ### The last print's ending and the printer's state
 
@@ -1344,7 +1433,7 @@ printer ([the design](../docs/specs/2026-12-07-last-print-and-printer-state-desi
 printer-status icon no longer reads Failed for an idle printer that works: the printer's
 state says only what it can do now, and how its last print ended is told apart, with a small
 badge on the icon while the ending is news to a user. The relay reads how the last print ended
-and keeps it with the paired printer, and it notices a serious message standing on the
+and keeps it with the printer, and it notices a serious message standing on the
 printer's own screen
 ([printer delivery's guide](../delivery/README.md#what-the-printer-can-do-now-how-its-last-print-ended-and-a-message-on-its-screen)).
 The page decides what is news and what a user has seen, and keeps that in the browser. The
@@ -1679,7 +1768,7 @@ without them. Without the Onshape app's values nobody can sign in: a sign-in is 
 once with the failed sign-in page, saying something went wrong inside PenguinSlicer, and
 nothing is sent to Onshape, while a browser already signed in goes on working. Without the
 credential for the buckets, both are kept on the container's own disk, so nothing outlasts a
-deploy or a restart: sliced files, configurations, paired printers and the log beyond the
+deploy or a restart: sliced files, configurations, printer connectors and printers, and the log beyond the
 host's own log view. It is never silent: one warning line for each at every start, each named
 in the front server's report of its joints, and each printed first in the check after each
 deploy, which, once the owner's values exist, fails any release that would run reduced. The
@@ -1776,15 +1865,21 @@ private; what is kept of Onshape's answers is revisited when the Onshape app is 
 public. From phase 5 the
 relay's lines and the connectors' reports are written the same way. Keeping secrets out of
 those lines is the relay's duty. The front server adds a narrow guard behind it: it
-withholds a field that only a secret could fill and the relay's own secret key, but a
+withholds a field that only a secret or a printer's whole serial number could fill, a
+printer's three values sent together, and the relay's own secret key, but a
 secret in any other form, such as a connector's token in a field of another name or inside a
-sentence, is written as given, so a fault of the relay can still put one in the log.
+sentence, is written as given, so a fault of the relay can still put one in the log. A
+printer's serial number, IP address and access code that a page's request carries are
+replaced wherever they appear in that request's lines, whatever the field
+([Several printers](#several-printers)).
 
 The printer's own messages, which the connector passes on so that the printer's behaviour
 can be read later, are kept in the log folder but not printed, since there are too many
-and they are too large; once a minute a short line on standard output says how many were
-kept and their size. Inside such a message the guard withholds only the printer's access
-code and leaves everything else as the printer sent it, even a field the printer happens
+and they are too large; so are the printer connector's own reports of every kind that may
+name a printer's IP address or serial number, since Railway keeps the printed output beyond
+the owner's control ([Several printers](#several-printers)). Once a minute a short line on
+standard output says how many lines were kept unprinted and their size. Inside a printer's
+message the guard withholds only the printer's access code and leaves everything else as the printer sent it, even a field the printer happens
 to call a download address or a token: those names are the relay's, not the printer's, and
 a changed message would mislead whoever reads it. While the log folder cannot be written,
 the front server keeps at most 64 MB of lines besides the limit on their number, dropping
@@ -1834,10 +1929,11 @@ that cannot be connected to
 ([A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)); when it
 first draws an ending's badge and when the user has seen the ending
 ([The last print's ending and the printer's state](#the-last-prints-ending-and-the-printers-state));
-and when the user picks, on the Send step, a filament source other than the one preselected
-for the sliced plate, naming both places and the slice job. With the relay's own record of
-each send, which names the filament source preselected at that moment and the one sent, that
-last note tells a user's choice from a change at the printer between the step being shown and
+when the user picks, on the Send step, a filament source other than the one preselected
+for the sliced plate, naming both places and the slice job; and the notes of several printers
+([Several printers](#several-printers)). With the relay's own record of
+each send, which names the filament source preselected at that moment and the one sent, the
+note of a filament source tells a user's choice from a change at the printer between the step being shown and
 the send. The front server refuses that note when either place or the slice job's id is not
 of the contract's form. Like the notes about an ending, it sends nothing to Sentry: these
 notes record what a user saw or chose, not an error
@@ -1942,8 +2038,9 @@ documents (part and instance names as fields, geometry, file contents), secrets 
 (the keys, tokens, cookies, access and pairing codes, and the project's address), and whole serial numbers and network addresses. Each error and line is built and
 checked in one place in the front server's code before it leaves: fields that hold those by
 design are dropped by name; in every piece of text, the exact value of every secret the
-process holds, of the request's cookie and Onshape tokens, and of every serial number, address
-and access code the relay holds at that moment is replaced, and so is anything shaped like a
+process holds, of the request's cookie and Onshape tokens, of every serial number, address
+and access code the relay holds at that moment, and of those a printer request of the page
+carries is replaced, and so is anything shaped like a
 network address. **The known limit:** free text that happens to quote a part's name is sent
 (an exception's message, or an account of a failure that names the part), because cutting it
 would cut the cause. A test plants every kind of forbidden value on every path and fails if
@@ -2228,7 +2325,7 @@ which anyone may download.
 
 **It serves code that runs on users' computers.** From phase 5 the front server hands out
 the printer connector's file and the code that file fetches at every start, which then runs
-on the computer beside a group's printer. That code comes only from the front server's own
+on a computer on the same network as an Onshape group's printers. That code comes only from the front server's own
 copy of the repository, packed at its start; nothing a request carries changes it. Hosted,
 the address written into the file is the front server's own setting, never one taken from
 the request. On one machine it is the address the download was asked at, written only when
@@ -2281,8 +2378,8 @@ the one place where care is concentrated.
   service's places and spend the allowance
   ([Who may sign in](#who-may-sign-in),
   [Sign-ins and the allowance](#sign-ins-and-the-allowance)). The log shows it.
-- Inside a group there are no permissions: any user may edit the configuration, pair
-  the printer and send a print from anywhere, and a sent print starts with nobody at
+- Inside a group there are no permissions: any user may edit the configuration, pair a
+  printer connector, add or remove a printer and send a print from anywhere, and a sent print starts with nobody at
   the printer. This suits the small groups PenguinSlicer is meant for; permissions are
   known future work.
 - Users of one group see each other's names, and a one-line description of the plate
@@ -2298,7 +2395,8 @@ the one place where care is concentrated.
   ([Signing out](#signing-out)).
 - Users' names and parts' names stay in the log bucket ninety days. Removing one user's
   lines on request is not designed.
-- The configurations and the paired-printer records in the state bucket have no second
+- The configurations and the relay's records of printer connectors and printers in the
+  state bucket have no second
   copy. If the bucket is damaged, or a hand-written document is overwritten, nothing
   restores them; a second copy is not designed.
 
@@ -2683,9 +2781,11 @@ met the H2S. Joined:
   together are tested again with abilities
   ([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
   "Old and new together"): a connector that lists no abilities stands for an older
-  connector across the two halves of printer delivery, and is shown to pair, print and keep
-  working through a deploy while it is called out of date; the front server is shown to pass
-  each half's list of abilities to the other unchanged.
+  connector across the two halves of printer delivery, and is shown to pair and to be called
+  out of date, given no printer and no work by the relay of several printers; a copy of the
+  printer connector as released is shown, against that relay, to keep its token, harm no
+  print and wait for a restart; the front server is shown to pass each half's list of
+  abilities to the other unchanged.
 
 **Printer delivery after the first prints at the H2S**
 ([the design](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
@@ -2891,11 +2991,30 @@ put back and download come with the later stages; until then no page of now can 
 step back to the release before loses nothing. Believed until production shows it: the first
 real conversion, and whether the owner's own Onshape group has an old document at all.
 
+**Before other Onshape groups, stage 2.** Built on Thu 2026-12-17 from the same plan, and not
+yet shipped: the front server's part of several printers for one Onshape group
+([Several printers](#several-printers)). The page lists the Onshape group's printers and
+printer connectors in one request, pairs, renames and removes a printer connector, adds,
+changes and removes a printer, fetches a printer's serial number, IP address and access code
+for its screen, and names the printer each send goes to; each request is checked before the
+relay sees it. Pages loaded before the update keep their request for one printer's status,
+counted until it can be retired, and their old pairing is refused. A printer's serial number,
+IP address and access code are kept out of every log line and everything sent to Sentry, and
+the printer connector's reports that may name a printer's IP address or serial number are
+kept off the hosted service's own output. Each change of printers is written to the Onshape
+group's history; a plate sliced for another printer type is refused at the send; the page's
+notes of several printers are written; and two guide pages for other Bambu Lab models are
+served. All of it is tested against a stand-in for the relay and with the real relay, and
+joined on one machine: in a browser, a printer connector paired and a printer added from the
+Printers section, a second simulated printer added to the same printer connector and sent a
+plate while the first prints. Believed until real use shows it: every Bambu Lab model but
+the H2S, and a printer connector of before meeting the new relay across the deploy, shown
+only against a copy of its code.
+
 In no phase: permissions inside an Onshape group, the different kind of server for many
 connections, something outside the host that watches the service, and, until the Onshape
-app is public, reading a signed-in user's groups once a day. Several printers for one
-Onshape group and the screens that edit the configuration are stages 2 and 3 of the plan
-before other Onshape groups.
+app is public, reading a signed-in user's groups once a day. The screens that edit the rest
+of the configuration are stage 3 of the plan before other Onshape groups.
 
 ## What is undecided or unmeasured
 

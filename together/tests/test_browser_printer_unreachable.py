@@ -7,7 +7,8 @@ command.
 What this shows that no faster test can: the real printer connector, logging in with the real
 printer library, meets a printer whose access code was changed at its screen (the simulated
 printer started again with another) and sends its case through the real relay to the real page,
-which shows it; and an access code typed into that page's field reaches the real printer
+which shows it; and an access code typed into the printer's screen of the page's Printers
+section reaches the real printer
 connector through the front server and a held sync, is tried at the printer and taken, with the
 access code in no line of the front server's log folder, of the connector's screen or of its
 log file.
@@ -25,7 +26,13 @@ import json
 import secrets
 import string
 
-from joined.wizard_printer import open_details, pair_in_the_details, wait_icon, watch
+import pytest
+
+from joined.wizard_printer import (close_details, close_printers, open_details, open_printers,
+                                   pair_and_add, wait_icon, watch)
+
+#: The simulated printer reporting its nozzle as the H2S does, so that it reads Free.
+pytestmark = pytest.mark.scenario("nozzle_new_form")
 
 
 def made_up_code():
@@ -38,7 +45,7 @@ def test_a_printer_whose_access_code_changed_is_shown_and_the_code_typed_in_the_
         wizard, wizard_front, wizard_connector, simulated_printer):
     w = wizard()
     watch(w)
-    pair_in_the_details(w, wizard_front, wizard_connector)
+    pair_and_add(w, wizard_front, wizard_connector, simulated_printer)
     new_code = made_up_code()
     # The access code changed at the printer's screen: the printer refuses the old one.
     simulated_printer.stop()
@@ -47,22 +54,29 @@ def test_a_printer_whose_access_code_changed_is_shown_and_the_code_typed_in_the_
     w.until("const p = wizard.store.get().printerStatus.printer;"
             "return p.outage && p.outage.case === 'access_code_rejected';",
             what="the case access_code_rejected on the page")
+    # the printer details list the printers: the printer's row opens its case
     open_details(w)
-    pop = w.page.locator("#pstat-pop")
-    assert "rejected the access code" in pop.inner_text()
-    # The printer rejected the access code: its field is open from the start.
-    form = pop.locator(".pp-field-access_code .pp-change-form")
-    assert form.is_visible()
-    form.locator("input").fill(new_code)
-    form.locator("button[type=submit]").click()
-    w.until("const c = wizard.store.get().printerStatus.printer.connection_change;"
+    w.page.locator("#pstat-pop .pp-row-btn").first.click()
+    w.until("return document.querySelector('#pstat-pop').innerText.includes('rejected the access code');",
+            what="the case's sentence in the printer's details")
+    close_details(w)
+    # The change is made on the printer's screen of the Printers section: Change beside the
+    # access code (the first of its two values that can be changed), the new one typed, Save.
+    open_printers(w)
+    w.page.locator("#cfg-body .cfg-row", has_text="Shop H2S").first.click()
+    w.page.wait_for_selector("#cfg-body .cfg-sec")
+    w.page.locator("#cfg-body .cfg-sec .cfg-inlk", has_text="Change").first.click()
+    w.page.locator("#cfg-body input.cfg-sec-input").fill(new_code)
+    w.page.click("#cfg-save")
+    w.until("const p = (wizard.store.get().printers.printers || [])[0]; const c = p && p.connection_change;"
             "return c && c.results && c.results.access_code === 'applied';",
-            what="the change applied, in the printer object")
+            what="the change applied, in the printers list")
+    close_printers(w)
     wait_icon(w, "t === 'Free'", "the icon Free again")
     assert f'access_code = "{new_code}"' in wizard_connector.config_text()
     # Nothing of the change held the access code but the request that carried it and the
     # settings the printer connector writes it to.
-    assert new_code not in w.page.locator("#pstat-pop").inner_text()
+    assert new_code not in w.page.locator("#wizard").inner_text()
     mark = wizard_front.running.mark()
     assert wizard_connector.stop() == 0
     wizard_front.running.wait_for_event("connector_request", since=mark)

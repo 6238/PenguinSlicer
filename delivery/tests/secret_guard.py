@@ -284,6 +284,42 @@ def install(monkeypatch):
 
     monkeypatch.setattr(connector_config.ConnectorConfig, '__setattr__', connector_config_setattr)
 
+    # Each printer's access code in the settings file, a printer of the list
+    # (config.PrinterSettings), at its creation and each time it is set: the first printer's
+    # shorthand on ConnectorConfig sets it there.
+    settings_setattr = connector_config.PrinterSettings.__setattr__
+
+    def printer_settings_setattr(self, name, value):
+        settings_setattr(self, name, value)
+        if name == 'access_code':
+            GUARD.note_secret(value or None)
+
+    monkeypatch.setattr(connector_config.PrinterSettings, '__setattr__',
+                        printer_settings_setattr)
+
+    # Every access code of an addition: as the page's call hands it to the relay, and as a
+    # sync answer hands it to a connector (the several printers design, rule 1 and rule 3),
+    # before either side does anything with it.
+    from penguin_delivery_connector import additions as connector_additions
+
+    add_call = service.Relay.add_printer
+
+    def add_printer(self, asker, connector, name, values, *args, **kwargs):
+        if isinstance(values, dict):
+            GUARD.note_secret(values.get('access_code'))
+        return add_call(self, asker, connector, name, values, *args, **kwargs)
+
+    monkeypatch.setattr(service.Relay, 'add_printer', add_printer)
+    addition_given = connector_additions.Additions.given
+
+    def given_addition(self, change):
+        values = change.get('values') if isinstance(change, dict) else None
+        if isinstance(values, dict):
+            GUARD.note_secret(values.get('access_code'))
+        return addition_given(self, change)
+
+    monkeypatch.setattr(connector_additions.Additions, 'given', given_addition)
+
     # Every access code of a connection change: as the page's call hands it to the relay, and
     # as a sync answer hands it to a connector (contracts/relay-caller.md, "The call for a
     # connection change"; contracts/connector-relay.md, "A printer that cannot be connected

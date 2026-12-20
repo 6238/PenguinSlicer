@@ -8,7 +8,8 @@ the printer's own protocols over sockets; this one sits at the PrinterLink seam.
 
 import threading
 
-IDENTITY = {'model': 'Stand-in', 'name': 'Stand-in printer', 'serial': 'STANDIN0001'}
+#: The model as the connector reports an H2S that answered the model question "Bambu Lab H2S".
+IDENTITY = {'model': 'H2S', 'name': 'Stand-in printer', 'serial': 'STANDIN0001'}
 
 
 def _stem(remote_name):
@@ -16,6 +17,13 @@ def _stem(remote_name):
 
 
 class StandInPrinter:
+    @property
+    def model(self):
+        """The model as PrinterLink gives it once the printer answered the model question
+        (the connector reports it in each sync body's `model`, which the relay's send reads);
+        None for a printer that did not answer."""
+        return IDENTITY['model']
+
     def __init__(self, on_change=None):
         self._lock = threading.Lock()
         self._on_change = on_change

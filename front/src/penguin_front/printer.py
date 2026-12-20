@@ -30,6 +30,13 @@ it but never refusing the status, writing nothing and storing nothing afresh.
 
 The requests are offered only when the front server has a relay (`relay_package`); without
 one they are `404` `front.no_such_request`, as before phase 5.
+
+The front server offers `GET /api/printers` and the six writes and the fetch of a printer's
+three values of several printers, checks each body and id before the relay is called (`400`
+`front.bad_request`), passes a send's `printer` on, keeps `GET /api/printer` for pages of
+before, and answers `POST` and `DELETE /api/printer/pairing` `404` `front.no_such_request`.
+An addition's and a connection change's typed values, and the three values fetched, are held for the rest of their request (`_hold`), so that no line of the log
+and nothing sent to Sentry carries them, a failure's trace included.
 """
 
 import hashlib
@@ -37,7 +44,7 @@ import json
 import math
 import re
 
-from flask import Response, request
+from flask import Response, g, request
 
 from . import asking, sliced, streams
 from .answers import json_body
@@ -62,8 +69,11 @@ def register(app):
     if app.extensions["penguin_front"]["relay"] is None:
         return
     app.add_url_rule("/api/printer", "printer_status", status, methods=["GET"])
-    app.add_url_rule("/api/printer/pairing", "printer_pair", pair, methods=["POST"])
-    app.add_url_rule("/api/printer/pairing", "printer_unpair", unpair, methods=["DELETE"])
+    # The pairing of one printer, retired with several printers: refused like every printer
+    # request, then `404`.
+    app.add_url_rule("/api/printer/pairing", "printer_pair", retired, methods=["POST"])
+    app.add_url_rule("/api/printer/pairing", "printer_unpair", retired, methods=["DELETE"])
+    _register_several(app)
     app.add_url_rule("/api/printer/deliveries", "printer_send", send, methods=["POST"])
     app.add_url_rule("/api/printer/deliveries/<delivery>", "printer_delivery", delivery,
                      methods=["GET"])
@@ -78,6 +88,47 @@ def register(app):
                      methods=["POST"])
     app.add_url_rule("/api/printer/connection-change", "printer_connection_change",
                      connection_change, methods=["POST"])
+    app.teardown_request(_release_held)
+
+
+def _register_several(app):
+    """The routes of several printers (contracts/wizard-front-server.md, "To be built: several
+    printers and other Bambu Lab models")."""
+    app.add_url_rule("/api/printers", "printers_list", printers_list, methods=["GET"])
+    app.add_url_rule("/api/printer/connectors", "printer_connector_pair", connector_pair,
+                     methods=["POST"])
+    app.add_url_rule("/api/printer/connectors/<connector>", "printer_connector_rename",
+                     connector_rename, methods=["PATCH"])
+    app.add_url_rule("/api/printer/connectors/<connector>", "printer_connector_remove",
+                     connector_remove, methods=["DELETE"])
+    app.add_url_rule("/api/printer/printers", "printer_add", printer_add, methods=["POST"])
+    app.add_url_rule("/api/printer/printers/<printer>", "printer_update", printer_update,
+                     methods=["PATCH"])
+    app.add_url_rule("/api/printer/printers/<printer>", "printer_remove", printer_remove,
+                     methods=["DELETE"])
+    app.add_url_rule("/api/printer/printers/<printer>/values", "printer_values",
+                     printer_values, methods=["GET"])
+
+
+# Values the request holds: never in a line, never in Sentry.
+
+def _hold(values):
+    """Hold `values` (a callable giving texts) in this request's thread for the rest of the
+    request: no line the log writes (`log.withholding`) and nothing Sentry is sent
+    (`sentry.holding`) carries any of them, the error line and a failure's trace included.
+    Released when the request ends (`_release_held`)."""
+    from . import log as log_module
+    from . import sentry
+
+    held = g.setdefault("penguin_held", [])
+    for holder in (log_module.withholding(values), sentry.holding(values)):
+        holder.__enter__()
+        held.append(holder)
+
+
+def _release_held(_exc=None):
+    for holder in reversed(g.pop("penguin_held", [])):
+        holder.__exit__(None, None, None)
 
 
 # Asking the relay.
@@ -90,13 +141,13 @@ def asker():
                                             user_name=identity.user_name, group=group)
 
 
-def call(name, who, *arguments, delivery_id=None):
+def call(name, who, /, *arguments, delivery_id=None, **keywords):
     """The relay's call `name` for `who`, its two exceptions turned into the front
     server's reports."""
     ctx = context()
     package = ctx["relay_package"]
     try:
-        return getattr(ctx["relay"], name)(who, *arguments)
+        return getattr(ctx["relay"], name)(who, *arguments, **keywords)
     except package.UnknownDelivery:
         # A delivery job is its group's: one of another group and one not known are alike.
         raise FrontError("front.delivery_unknown",
@@ -161,13 +212,16 @@ def _print_from(body):
 # What the plate needs (contracts/relay-caller.md, `send`; contracts/sliced-file.md).
 
 #: The fields of a sliced file's summary that say what the plate needs: the three of the
-#: material and the nozzle, and the filament profile's id and short name (absent from a sliced
-#: file of before they were written, which the relay then compares by material alone).
+#: material and the nozzle, the filament profile's id and short name (absent from a sliced
+#: file of before they were written, which the relay then compares by material alone), and
+#: the printer type sliced for (`printer_model`, which the relay compares with the printer's
+#: model).
 NEEDS_FIELDS = ("material", "nozzle_diameter_mm", "nozzle_flow", "filament_id",
-                "filament_profile")
-#: The most characters of a material, of a filament profile's id and of its name the relay is
-#: given.
+                "filament_profile", "printer_model")
+#: The most characters of a material, of a filament profile's id and of its name, and of the
+#: printer type sliced for, the relay is given.
 MATERIAL_CHARS, FILAMENT_ID_CHARS, FILAMENT_PROFILE_CHARS = 16, 16, 64
+PRINTER_MODEL_CHARS = 64
 #: The flows a plate may need.
 FLOWS = ("standard", "high_flow")
 
@@ -179,6 +233,8 @@ def _readable(field, value):
         return isinstance(value, str) and len(value) <= FILAMENT_ID_CHARS
     if field == "filament_profile":
         return isinstance(value, str) and len(value) <= FILAMENT_PROFILE_CHARS
+    if field == "printer_model":
+        return isinstance(value, str) and len(value) <= PRINTER_MODEL_CHARS
     if field == "nozzle_diameter_mm":
         return isinstance(value, (int, float)) and not isinstance(value, bool) and \
             math.isfinite(value) and value > 0
@@ -242,21 +298,6 @@ def status():
     if plate is None:
         return answered(call("printer", who))
     return answered(call("printer", who, plate))
-
-
-@acts_for_group
-def pair():
-    """`POST /api/printer/pairing`: the code as the page typed it; the relay normalises it.
-    The code is never written in a line."""
-    who = asker()
-    code = _object_with("code")
-    return answered(call("pair", who, code))
-
-
-@acts_for_group
-def unpair():
-    """`DELETE /api/printer/pairing`."""
-    return answered(call("unpair", asker()))
 
 
 @acts_for_group
@@ -346,6 +387,7 @@ def connection_change():
     server writes holds any part of `values`."""
     who = asker()
     printer, values, change, age = _connection_change_body()
+    _hold(lambda: values.values())
     return answered(call("connection_change", who, printer, values, change, age))
 
 
@@ -363,8 +405,16 @@ def send():
     who = asker()
     body = _body_with("slice")
     print_from = _print_from(body)
+    named = {}
+    if "printer" in body:
+        # Several printers: the printer the send goes to. Left out (a page of before), the
+        # relay sends to the Onshape group's only printer or refuses.
+        if not (isinstance(body["printer"], str) and PRINTER_ID.fullmatch(body["printer"])):
+            raise FrontError("front.bad_request",
+                             "the body's 'printer' is not p and sixteen hexadecimal digits")
+        named["printer"] = body["printer"]
     return answered(call("send", who, _sliced_file_to_send(who, body["slice"]),
-                         print_from))
+                         print_from, **named))
 
 
 # The send's own checks.
@@ -461,3 +511,186 @@ def _sha256_once(ctx, who, record, use):
         log.write("sliced_sha256_unwritten", user_key=who.user_key, group=who.group,
                   slice=job, why=f"{type(exc).__name__}: {exc}")
     return sha256
+
+
+# Several printers (contracts/wizard-front-server.md, "To be built: several printers and other
+# Bambu Lab models", "The writes and the fetch"): any body of another shape, a field not
+# listed, or an id not of its form is `400` `front.bad_request`, answered without calling the
+# relay. No detail holds any part of a value the page sent: each names the fault only.
+
+CONNECTOR_ID = re.compile(r"d[0-9a-f]{16}")
+PRINTER_ID = re.compile(r"p[0-9a-f]{16}")
+ADDITION_ID = re.compile(r"c[0-9a-f]{16}")
+SAVE_ID = re.compile(r"[a-z0-9]{20}")
+#: An addition's three values, each a string of at most `CONNECTION_VALUE_CHARS` characters.
+ADDITION_VALUES = ("serial", "address", "access_code")
+#: The most nozzles each list of a printer's form holds.
+NOZZLES_MAX = 8
+#: The most characters of a removal's `pairing` (a time, `paired.at`) the front server reads.
+PAIRING_CHARS = 64
+
+
+@acts_for_group
+def retired():
+    """`POST` and `DELETE /api/printer/pairing`, retired with several printers: refused as
+    every printer request is (no cookie `401`, a group the cookie does not list `403`), then
+    `404` for the page of before that sent it."""
+    asker()
+    raise FrontError("front.no_such_request",
+                     f"{request.method} /api/printer/pairing was retired with several "
+                     "printers; a page of before reloads for the new version")
+
+
+def _id(value, form, what):
+    if not (isinstance(value, str) and form.fullmatch(value)):
+        raise FrontError("front.bad_request", f"the {what} is not of its form")
+    return value
+
+
+def _fields(body, required, optional=()):
+    """`body`, a JSON object holding every field of `required`, any of `optional`, and nothing
+    else, or `400`."""
+    if not isinstance(body, dict):
+        raise FrontError("front.bad_request", "the body is not a JSON object")
+    missing = [name for name in required if name not in body]
+    if missing:
+        raise FrontError("front.bad_request", f"the body lacks {', '.join(missing)}")
+    others = sorted(set(body) - set(required) - set(optional))
+    if others:
+        raise FrontError("front.bad_request",
+                         f"the body holds fields not listed: {', '.join(o[:40] for o in others)}")
+    return body
+
+
+def _text(body, name):
+    if not isinstance(body[name], str):
+        raise FrontError("front.bad_request", f"the body's {name!r} is not a string")
+    return body[name]
+
+
+def _no_body():
+    if request.get_data(cache=True):
+        raise FrontError("front.bad_request", f"{request.method} takes no body")
+
+
+def _nozzles(body, name):
+    """A list of at most `NOZZLES_MAX` nozzles, each exactly `{"diameter_mm", "flow"}`, or
+    None when the body names none."""
+    if name not in body:
+        return None
+    nozzles = body[name]
+    if not isinstance(nozzles, list) or len(nozzles) > NOZZLES_MAX:
+        raise FrontError("front.bad_request",
+                         f"the body's {name!r} is not a list of at most {NOZZLES_MAX} nozzles")
+    for nozzle in nozzles:
+        if not (isinstance(nozzle, dict) and nozzle.keys() == {"diameter_mm", "flow"}
+                and isinstance(nozzle["diameter_mm"], (int, float))
+                and not isinstance(nozzle["diameter_mm"], bool)
+                and math.isfinite(nozzle["diameter_mm"]) and nozzle["flow"] in FLOWS):
+            raise FrontError("front.bad_request",
+                             f"a nozzle of the body's {name!r} is not {{\"diameter_mm\": "
+                             "<number>, \"flow\": \"standard\" or \"high_flow\"}")
+    return nozzles
+
+
+@acts_for_group
+def printers_list():
+    """`GET /api/printers`, and with `slice` each printer's verdict on that sliced plate."""
+    who = asker()
+    job = request.args.get("slice")
+    plate = None if job is None else _plate_for_status(who, job)
+    return answered(call("printers", who, plate))
+
+
+@acts_for_group
+def connector_pair():
+    """`POST /api/printer/connectors`: `{"code", "name"}`, the code as the page typed it (the
+    relay normalises it); the code is never written in a line."""
+    who = asker()
+    body = _fields(json_body(), ("code", "name"))
+    return answered(call("pair_connector", who, _text(body, "code"), _text(body, "name")))
+
+
+@acts_for_group
+def connector_rename(connector):
+    """`PATCH /api/printer/connectors/<id>`: `{"name"}`."""
+    who = asker()
+    _id(connector, CONNECTOR_ID, "printer connector's id")
+    body = _fields(json_body(), ("name",))
+    return answered(call("rename_connector", who, connector, _text(body, "name")))
+
+
+@acts_for_group
+def connector_remove(connector):
+    """`DELETE /api/printer/connectors/<id>?pairing=<paired.at>`, no body."""
+    who = asker()
+    _id(connector, CONNECTOR_ID, "printer connector's id")
+    pairings = request.args.getlist("pairing")
+    if len(pairings) != 1 or not 0 < len(pairings[0]) <= PAIRING_CHARS \
+            or not pairings[0].isprintable():
+        raise FrontError("front.bad_request",
+                         "the query does not name one pairing of 1 to "
+                         f"{PAIRING_CHARS} printable characters")
+    _no_body()
+    return answered(call("remove_connector", who, connector, pairings[0]))
+
+
+@acts_for_group
+def printer_add():
+    """`POST /api/printer/printers`: `{"connector", "name", "values": {"serial", "address",
+    "access_code"}, "addition"}`. The three values are held for the rest of the request
+    (`_hold`), so that no line and nothing sent to Sentry carries them."""
+    who = asker()
+    body = _fields(json_body(), ("connector", "name", "values", "addition"))
+    values = body["values"]
+    if not (isinstance(values, dict) and values.keys() == set(ADDITION_VALUES)):
+        raise FrontError("front.bad_request",
+                         "the body's 'values' is not an object of exactly 'serial', "
+                         "'address' and 'access_code'")
+    _hold(lambda: [v for v in values.values() if isinstance(v, str)])
+    for name in ADDITION_VALUES:
+        if not (isinstance(values[name], str) and len(values[name]) <= CONNECTION_VALUE_CHARS):
+            raise FrontError("front.bad_request",
+                             f"the body's value {name!r} is not a string of at most "
+                             f"{CONNECTION_VALUE_CHARS} characters")
+    connector = _id(body["connector"], CONNECTOR_ID, "body's 'connector'")
+    addition = _id(body["addition"], ADDITION_ID, "body's 'addition'")
+    return answered(call("add_printer", who, connector, _text(body, "name"), dict(values),
+                         addition))
+
+
+@acts_for_group
+def printer_update(printer):
+    """`PATCH /api/printer/printers/<id>`: `{"save", "name"?, "nozzles_added"?,
+    "nozzles_removed"?}`."""
+    who = asker()
+    _id(printer, PRINTER_ID, "printer's id")
+    body = _fields(json_body(), ("save",), ("name", "nozzles_added", "nozzles_removed"))
+    save = _id(body["save"], SAVE_ID, "body's 'save'")
+    name = _text(body, "name") if "name" in body else None
+    return answered(call("update_printer", who, printer, save, name=name,
+                         nozzles_added=_nozzles(body, "nozzles_added"),
+                         nozzles_removed=_nozzles(body, "nozzles_removed")))
+
+
+@acts_for_group
+def printer_remove(printer):
+    """`DELETE /api/printer/printers/<id>`, no body."""
+    who = asker()
+    _id(printer, PRINTER_ID, "printer's id")
+    _no_body()
+    return answered(call("remove_printer", who, printer))
+
+
+@acts_for_group
+def printer_values(printer):
+    """`GET /api/printer/printers/<id>/values`: the printer's serial number, IP address and
+    access code for its screen, from the relay, never retried. Held from the relay's answer
+    to the request's end (`_hold`), so that no line and nothing sent to Sentry carries them;
+    the answer carries `Cache-Control: no-store`, as every answer of the front server does."""
+    who = asker()
+    _id(printer, PRINTER_ID, "printer's id")
+    answer = call("printer_values", who, printer)
+    if answer.status < 300 and isinstance(answer.body, dict):
+        _hold(lambda: [answer.body.get(name) for name in ADDITION_VALUES])
+    return answered(answer)
