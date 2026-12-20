@@ -187,7 +187,9 @@ export function createSlicing({
     if (worked && sliceFor && (worked.printer !== sliceFor.printer || worked.nozzle_flow !== sliceFor.nozzle_flow)) {
       return { configuration: null, problem: `the configuration is worked out for ${worked.printer} ${worked.nozzle_flow}, not ${sliceFor.printer} ${sliceFor.nozzle_flow}` };
     }
-    return plateConfiguration({ plate, configuration: store.get().configuration, plateId: plate.plate_id, submissionId, now: clock.now() });
+    // (the table of settings tells the plate's filament changes apart, and refuses a profile holding
+    // a setting PenguinSlicer no longer has: unit 3W2)
+    return plateConfiguration({ plate, configuration: store.get().configuration, plateId: plate.plate_id, submissionId, now: clock.now(), table: store.get().settingsTable });
   }
 
   function setSliced(value) {
@@ -206,15 +208,15 @@ export function createSlicing({
   function stands() {
     if (!current || !current.body) return false;
     const revision = storage.revision();
-    const { configuration } = store.get();
-    if (standing && standing.revision === revision && standing.configuration === configuration && standing.current === current) return standing.answer;
+    const { configuration, settingsTable: table } = store.get();
+    if (standing && standing.revision === revision && standing.configuration === configuration && standing.table === table && standing.current === current) return standing.answer;
     const plate = storage.plate();
     let answer = false;
     if (plate.plate_id === current.body.plate_id && laidOut(plate)) {
-      const built = plateConfiguration({ plate, configuration, plateId: plate.plate_id, submissionId: 'probe', now: clock.now() });
+      const built = plateConfiguration({ plate, configuration, plateId: plate.plate_id, submissionId: 'probe', now: clock.now(), table });
       answer = Boolean(built.configuration) && fingerprint(built.configuration) === current.fingerprint;
     }
-    standing = { revision, configuration, current, answer };
+    standing = { revision, configuration, table, current, answer };
     return answer;
   }
 
@@ -536,7 +538,7 @@ export function createSlicing({
     const built = make(submissionId);
     if (!built.configuration) {
       current = null;
-      fail(T.plateNotReady(built.problem));
+      fail(built.report ?? T.plateNotReady(built.problem));
       return;
     }
     const body = built.configuration;
@@ -744,7 +746,7 @@ export function createSlicing({
       stopFollowing();
       endWaits();
       current = null;
-      fail(T.plateNotReady(built.problem));
+      fail(built.report ?? T.plateNotReady(built.problem));
       return;
     }
     const fp = fingerprint(built.configuration);

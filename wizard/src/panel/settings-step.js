@@ -19,11 +19,25 @@
 //     setting groups, each setting's control drawn from its kind; Back to Settings, the only way
 //     out. What it covers is inert while it is open. Which sections and setting groups are closed
 //     is kept here, in the page's memory only, for as long as the page is loaded.
-import { formatValue } from '../settings.js';
+//   - From stage 3 before other Onshape groups (unit 3W2): the two tabs Print settings and Filament
+//     with their counts and first lines, the Filament tab's values (advanced-settings.js, asked on
+//     opening, its failure shown in the service's words with nothing to change), someone else's
+//     value where a filament setting allows it, the line under a changed setting kept for each flow,
+//     the temperature note, a figure past the greatest value refused as typed, "Also set by"; Save
+//     as profile beside Reset all with its dialog (save-as-profile.js) and the message after it;
+//     " (filament)" at the end of a filament setting's line in the changes box, and the Settings
+//     step's grey line for a profile that sets a filament setting for the other flow only. Which
+//     sections and setting groups are closed is kept for each tab.
+import { NIL, formatValue } from '../settings.js';
 import {
-  ADVANCED_SETTINGS, ADVANCED_SUB, ALSO_QUICK, CHANGED_COUNT, COLLAPSE_ALL, EXPAND_ALL, IN_SECTION, KEEP_CHANGES,
-  OPEN_AT, PROFILE_PURPOSE, PROFILE_WAS, RESET, RESET_ALL, RESET_ALL_QUESTION, RESET_TO,
+  ADVANCED_ALSO_SET_BY, ADVANCED_BASED_ON, ADVANCED_FILAMENT_MARK, ADVANCED_FILAMENT_READING, ADVANCED_FLOW_ONLY, ADVANCED_NIL_LABELS,
+  ADVANCED_OWN_VALUE, ADVANCED_SAVE_AS_PROFILE, ADVANCED_SETTINGS, ADVANCED_SUB, ADVANCED_TAB_COUNT, ADVANCED_TAB_FILAMENT,
+  ADVANCED_TAB_PRINT, ALSO_QUICK, CHANGED_COUNT, COLLAPSE_ALL, EXPAND_ALL, IN_SECTION, KEEP_CHANGES, OPEN_AT, PROFILE_PURPOSE,
+  PROFILE_WAS, RESET, RESET_ALL, RESET_ALL_QUESTION, RESET_TO, SERVICE_WORDS,
 } from '../sentences.js';
+import { alsoSetBy, settingsFlowLines, temperatureNote, typedRefusal } from './advanced-rules.js';
+import { createFilamentValues, createSaveDialog } from './advanced-settings.js';
+import { createProfileSaver } from './save-as-profile.js';
 import {
   chooseNozzle, chooseTarget, filamentField as filamentChoice, nozzleField as nozzleChoice, printerField as printerChoice, quietLine,
 } from '../settings-choice.js';
@@ -31,7 +45,7 @@ import { createSettingsWatch } from '../settings-watch.js';
 import { FILAMENT_FIELD, NOZZLE_FIELD, PRINTER_FIELD } from '../sentences/settings-sentences.js';
 import { createPickMenu } from './pick-menu.js';
 import { changeLine } from './summary.js';
-import { confirmation, el } from './telling.js';
+import { confirmation, el, message } from './telling.js';
 
 export const ADVANCED_WIDE_PX = 480;          // from this width of panel, the rail of sections
 const COVERED = ['#wiz-header', '#wiz-body', '#wiz-nav'];
@@ -71,12 +85,20 @@ function fillSelect(select, options, value) {
   select.value = value ?? '';
 }
 
-// createSettingsStep({root, settings, store, window, api, report}) draws the step and advanced
-// settings, and keeps them drawn. `root` is the panel, #wizard. `api` (the module that makes every
-// request) asks the check for the printer type and nozzle, and `report(what, fields)` writes the
-// page's lines catalog_lost_shown and printer_type_none (settings-watch.js); without them neither
-// is done.
-export function createSettingsStep({ root, settings, store, window: win = globalThis, api = null, report = null }) {
+// createSettingsStep({root, settings, store, window, api, report, clock, reloadConfiguration})
+// draws the step and advanced settings, and keeps them drawn. `root` is the panel, #wizard. `api`
+// (the module that makes every request) asks the check for the printer type and nozzle, the
+// Filament tab's values and Save as profile's read and save, and `report(what, fields)` writes the
+// page's lines catalog_lost_shown and printer_type_none (settings-watch.js); without them none of
+// these is done (no api, or no clock: no Save as profile; no api: the Filament tab says what it
+// waits for).
+// `clock` and `reloadConfiguration(options)` serve Save as profile: the time of another user's save,
+// and the configuration read again as the user's own save. (`storage` is passed by main.js and not
+// needed here.)
+export function createSettingsStep({
+  root, settings, store, window: win = globalThis, api = null, report = null,
+  clock = null, reloadConfiguration = () => Promise.resolve(),
+}) {
   const doc = root.ownerDocument;
   const $ = (selector) => root.querySelector(selector);
   const section = $('section.step[data-step="settings"]');
@@ -121,7 +143,10 @@ export function createSettingsStep({ root, settings, store, window: win = global
   orcaLine.id = 'p-orca-line';
   const heldLine = el('p', 'caution');
   heldLine.id = 'p-settings-held';
-  $('.setup-grid').after(orcaLine, heldLine);
+  // a profile that sets a filament setting for the other flow only: one grey line each (unit 3W2)
+  const flowLines = el('div', 'flow-lines');
+  flowLines.id = 'p-flow-lines';
+  $('.setup-grid').after(orcaLine, flowLines, heldLine);
   function choose(patch) { if (patch) store.set({ plate: patch }); }
   const watch = createSettingsWatch({ store, api, report, changes: () => Object.fromEntries(settings.changes().map((c) => [c.name, c.value])) });
 
@@ -145,6 +170,9 @@ export function createSettingsStep({ root, settings, store, window: win = global
     const quiet = quietLine(state);
     orcaLine.hidden = !quiet;
     orcaLine.textContent = quiet ?? '';
+    const flows = settingsFlowLines(state);
+    flowLines.hidden = flows.length === 0;
+    flowLines.replaceChildren(...flows.map((text) => el('p', 'grey-line', text)));
     const held = state.settingsHeld ?? null;
     heldLine.hidden = !held;
     heldLine.replaceChildren();
@@ -192,7 +220,7 @@ export function createSettingsStep({ root, settings, store, window: win = global
       const list = el('ul');
       for (const change of changes) {
         const item = el('li');
-        const link = el('button', 'linkish', changeLine(change));
+        const link = el('button', 'linkish', `${changeLine(change)}${change.filament ? ADVANCED_FILAMENT_MARK : ''}`);
         link.type = 'button';
         link.id = `chg-line-${change.name}`;
         const setting = settings.entry(change.name);
@@ -210,9 +238,76 @@ export function createSettingsStep({ root, settings, store, window: win = global
   }
 
   // ---- advanced settings
-  const closedSections = new Map();     // section: false when the user closed it
-  const closedGroups = new Map();       // "section|group": false when closed
-  let railSection = null;               // the rail's chosen section
+  // Each tab keeps its own closed sections and setting groups and its rail's section.
+  const views = {
+    print: { sections: new Map(), groups: new Map(), rail: null },
+    filament: { sections: new Map(), groups: new Map(), rail: null },
+  };
+  let tab = 'print';                    // the tab shown: 'print' (Print settings) or 'filament'
+  const view = () => views[tab];
+  // (the names stage 2 drew with, now the shown tab's)
+  const closedSections = { get: (s) => view().sections.get(s), set: (s, v) => view().sections.set(s, v) };   // section: false when closed
+  const closedGroups = { get: (k) => view().groups.get(k), set: (k, v) => view().groups.set(k, v) };       // [section, group]: false when closed
+  const tabButtons = new Map();         // kind: the tab's button, as last drawn
+
+  // The plate's filament and profile, in the configuration worked out for its printer type and nozzle.
+  function plateFilament() {
+    const { configuration, plate } = store.get();
+    const list = configuration && Array.isArray(configuration.filaments) ? configuration.filaments : [];
+    return list.find((f) => f.id === plate.filamentId) ?? list.find((f) => f.name === plate.filament) ?? null;
+  }
+  function plateProfile() {
+    const filament = plateFilament();
+    const { plate } = store.get();
+    return filament ? filament.profiles.find((p) => p.id === plate.profileId) ?? filament.profiles.find((p) => p.name === plate.profile) ?? null : null;
+  }
+  // Each tab's first line: the Orca print settings the profile's Layers took, or the catalog filament.
+  function basedOn() {
+    if (tab === 'filament') return ADVANCED_BASED_ON(plateFilament()?.catalog_filament ?? '');
+    return ADVANCED_BASED_ON(plateProfile()?.process ?? '');
+  }
+  function alsoSetNode(also) {
+    const box = el('div', 'also-set');
+    box.id = 'adv-also-set';
+    box.append(el('div', 'adv-sub', ADVANCED_ALSO_SET_BY(store.get().plate.profile ?? '')));
+    for (const { name, value } of also) {
+      const row = el('div', 'adv-row');
+      row.append(el('label', null, name), el('span', 'ctl', value));
+      box.append(row);
+    }
+    return box;
+  }
+
+  // The Filament tab's values, and Save as profile (both need the module that makes requests).
+  const filamentValues = api ? createFilamentValues({
+    api, settings,
+    onChange: () => { if (shown && tab === 'filament') render(); else if (shown) refreshCounts(); },
+  }) : null;
+  const filamentAnswer = () => (filamentValues ? filamentValues.peek() : null);
+  let savedNote = null;                 // the green message after a save, until the next change
+  const saver = api && clock ? createProfileSaver({ api, clock, store, settings, reloadConfiguration }) : null;
+  const dialog = saver ? createSaveDialog({
+    saver,
+    onSaved: (text) => { savedNote = text; if (shown) render(); },
+    onClosed: () => { if (shown) { render(); saveAs.focus({ preventScroll: true }); } },
+  }) : null;
+  const saveAs = el('button', 'btn small', ADVANCED_SAVE_AS_PROFILE);
+  saveAs.type = 'button';
+  saveAs.id = 'adv-save-as';
+  saveAs.hidden = !dialog;
+  {
+    const actions = el('div', 'adv-actions');
+    resetAll.replaceWith(actions);
+    actions.append(resetAll, saveAs);
+  }
+  saveAs.addEventListener('click', () => {
+    if (!dialog || settings.changes().length === 0) return;
+    savedNote = null;
+    dialog.open();
+    render();
+    const nameField = doc.getElementById('adv-save-name');
+    if (nameField) nameField.focus({ preventScroll: true });
+  });
   let opener = null;                    // the setting whose line opened advanced settings, or null
   let target = null;                    // the setting to bring into sight when it opens
   let shown = false;
@@ -234,19 +329,23 @@ export function createSettingsStep({ root, settings, store, window: win = global
   const groupOpen = (s, g) => closedGroups.get(groupKey(s, g)) ?? true;
   const wide = () => advanced.classList.contains('wide');
 
+  // Opened at a setting (a line of the changes box), on its tab; by the button, on Print settings.
   function open(name) {
     opener = name;
     target = name;
+    tab = name && settings.kindOf(name) === 'filament' ? 'filament' : 'print';
     if (name) {
       const setting = settings.entry(name);
       if (setting) {
-        railSection = setting.section;
+        view().rail = setting.section;
         closedSections.set(setting.section, true);
         closedGroups.set(groupKey(setting.section, setting.group), true);
       }
     }
     settings.openAdvanced();
   }
+  // The first control of the settings shown, where opening puts the focus.
+  const firstControl = () => body.querySelector('.adv-area button') ?? body.querySelector('button') ?? $('#adv-done');
 
   function fit() {
     const width = advanced.clientWidth || root.clientWidth;
@@ -261,6 +360,8 @@ export function createSettingsStep({ root, settings, store, window: win = global
     shown = true;
     for (const selector of COVERED) { const covered = $(selector); if (covered) covered.inert = true; }
     advanced.hidden = false;
+    savedNote = null;
+    if (filamentValues) filamentValues.opening();
     fit();
     render();
     if (target && rows.has(target)) {
@@ -271,13 +372,14 @@ export function createSettingsStep({ root, settings, store, window: win = global
       row.classList.add('flash');
       input.focus({ preventScroll: true });
     } else {
-      (body.querySelector('button') ?? $('#adv-done')).focus();
+      firstControl().focus();
     }
     target = null;
   }
 
   function hide() {
     shown = false;
+    if (dialog) dialog.close();
     advanced.hidden = true;
     for (const selector of COVERED) { const covered = $(selector); if (covered) covered.inert = false; }
     drawStep();
@@ -311,7 +413,9 @@ export function createSettingsStep({ root, settings, store, window: win = global
     let unit = '';
     if (setting.kind === 'choice') {
       input = el('select');
-      for (const choice of setting.choices) {
+      // someone else's value first, where the setting may be left to it (unit 3W2)
+      const choices = setting.nil_allowed === true ? [{ value: NIL, label: ADVANCED_NIL_LABELS[setting.nil_label] ?? NIL }, ...setting.choices] : setting.choices;
+      for (const choice of choices) {
         const option = el('option', null, choice.label);
         option.value = choice.value;
         input.append(option);
@@ -334,13 +438,27 @@ export function createSettingsStep({ root, settings, store, window: win = global
       unit = setting.unit ?? '';
     }
     input.id = id;
-    return { input, unit };
+    // a number that may be left to someone else's value: a menu of that value or its own before the
+    // field, which shows only for a value of its own (unit 3W2)
+    let nil = null;
+    if (setting.nil_allowed === true && setting.kind === 'number') {
+      nil = el('select', 'nil-pick');
+      nil.id = `adv-nil-${setting.name}`;
+      for (const [value, label] of [[NIL, ADVANCED_NIL_LABELS[setting.nil_label] ?? NIL], ['own', ADVANCED_OWN_VALUE]]) {
+        const option = el('option', null, label);
+        option.value = value;
+        nil.append(option);
+      }
+    }
+    return { input, unit, nil };
   }
 
   // The unit after a control, in a column of one width so that every control keeps one right edge
   // (phase 2 review, item 7): Orca's words, a unit that may also be a percentage on two lines,
   // the unit and then "or %" ("mm/s", "or %").
-  function unitNode(unit) {
+  function unitNode(orcaUnit) {
+    // Orca's ℃ written °C, as every other place the page writes a temperature
+    const unit = String(orcaUnit ?? '').replace(/\u2103/g, '°C');
     const node = el('span', 'unit');
     const either = /^(.*) (or %)$/.exec(unit);
     if (!either) { node.textContent = unit; return node; }
@@ -348,8 +466,14 @@ export function createSettingsStep({ root, settings, store, window: win = global
     return node;
   }
 
-  function showValue(setting, input) {
+  function showValue(setting, input, nil = null) {
     const value = settings.value(setting.name) ?? '';
+    if (nil) {
+      const isNil = value === NIL;
+      if (isNil || nil.value === NIL) nil.value = isNil ? NIL : 'own';
+      input.hidden = nil.value === NIL;
+      if (isNil) { input.value = ''; return; }
+    }
     if (setting.kind === 'choice' && ![...input.options].some((o) => o.value === value)) {
       const option = el('option', null, formatValue(setting, value));
       option.value = value;
@@ -367,10 +491,12 @@ export function createSettingsStep({ root, settings, store, window: win = global
     const tip = [setting.explanation, quick ? ALSO_QUICK(quick.label) : ''].filter(Boolean).join(' ');
     if (tip) label.title = tip;
     const ctl = el('div', 'ctl');
-    const { input, unit } = control(setting);
+    const { input, unit, nil } = control(setting);
+    if (nil) ctl.append(nil);
     ctl.append(input, unitNode(unit));
     row.append(label, ctl);
-    const drawn = { row, input, setting, kept: undefined };
+    const drawn = { row, input, nil, setting, kept: undefined };
+    const filament = settings.kindOf(setting.name) === 'filament';
     input.addEventListener('change', () => {
       const read = settings.set(setting.name, input.value);
       const bad = row.querySelector('.bad');
@@ -378,8 +504,17 @@ export function createSettingsStep({ root, settings, store, window: win = global
       input.classList.toggle('invalid', !read.ok);
       // the value the refusal's sentence names, so that the refusal goes when that value changes
       drawn.kept = read.ok ? undefined : settings.value(setting.name);
-      if (!read.ok) row.append(el('div', 'bad', `${read.report.message} ${read.report.remedy}`));
+      // a filament setting's figure past its greatest value is said as typed (unit 3W2)
+      const asTyped = !read.ok && filament ? typedRefusal(setting, input.value) : null;
+      if (!read.ok) row.append(el('div', 'bad', asTyped ?? `${read.report.message} ${read.report.remedy}`));
     });
+    if (nil) {
+      nil.addEventListener('change', () => {
+        if (nil.value === NIL) { settings.set(setting.name, NIL); return; }
+        input.hidden = false;
+        input.focus({ preventScroll: true });
+      });
+    }
     rows.set(setting.name, drawn);
     refreshRow(setting.name);
     return row;
@@ -396,10 +531,34 @@ export function createSettingsStep({ root, settings, store, window: win = global
     if (bad) bad.remove();
   }
   function refreshRow(name) {
+    refreshWas(name);
+    refreshNotes(name);
+  }
+  // The notes under a filament setting (unit 3W2): for a changed setting kept for each flow, that the
+  // change is for the nozzle chosen's flow; under a nozzle temperature the user or the profile
+  // changed, that it is outside the recommended range. Drawn after the profile's value and Reset.
+  function refreshNotes(name) {
+    const { row, setting } = rows.get(name);
+    for (const old of row.querySelectorAll('.adv-note')) old.remove();
+    if (settings.kindOf(name) !== 'filament') return;
+    const profile = plateProfile();
+    const notes = [];
+    if (setting.per_variant === true && settings.isChanged(name)) {
+      notes.push(['flow-note', ADVANCED_FLOW_ONLY(profile ? profile.nozzle_flow : null, store.get().plate.profile ?? '')]);
+    }
+    const temperature = temperatureNote({
+      entry: setting, value: settings.value(name), changed: settings.isChanged(name),
+      profileOverrides: profile ? profile.filament_overrides : null, answer: filamentAnswer(), alias: plateFilament()?.catalog_filament ?? '',
+    });
+    if (temperature) notes.push(['temp-note', temperature]);
+    const bad = row.querySelector('.bad');
+    for (const [kind, text] of notes) row.insertBefore(el('div', `adv-note ${kind}`, text), bad);
+  }
+  function refreshWas(name) {
     const drawn = rows.get(name);
-    const { row, input, setting } = drawn;
+    const { row, input, setting, nil } = drawn;
     if (input.classList.contains('invalid') && settings.value(name) !== drawn.kept) dropRefusal(drawn);
-    if (!input.classList.contains('invalid')) showValue(setting, input);
+    if (!input.classList.contains('invalid')) showValue(setting, input, nil);
     const changed = settings.isChanged(name);
     row.classList.toggle('changed', changed);
     const was = row.querySelector('.was');
@@ -431,6 +590,11 @@ export function createSettingsStep({ root, settings, store, window: win = global
     const n = settings.changes().length;
     $('#adv-sub').textContent = ADVANCED_SUB(store.get().plate.profile ?? '', n);
     resetAll.disabled = n === 0;
+    saveAs.disabled = n === 0 || (dialog !== null && dialog.busy());
+    for (const [kind, button] of tabButtons) {
+      const label = kind === 'print' ? ADVANCED_TAB_PRINT : ADVANCED_TAB_FILAMENT;
+      button.textContent = ADVANCED_TAB_COUNT(label, settings.changedIn((e, k) => k === kind));
+    }
     for (const count of counts) {
       const c = settings.changedIn(count.test);
       if (count.rail) {
@@ -444,10 +608,12 @@ export function createSettingsStep({ root, settings, store, window: win = global
     }
   }
 
+  // A count of the changes `test` accepts among the shown tab's settings.
   function countNode(head, test, className = 'ct') {
     const node = el('span', className);
     head.append(node);
-    counts.push({ node, test, head, rail: className === 'n' });
+    const shownTab = tab;
+    counts.push({ node, test: (entry, kind) => kind === shownTab && test(entry), head, rail: className === 'n' });
   }
 
   function groupsInto(into, sectionName, groups) {
@@ -482,12 +648,50 @@ export function createSettingsStep({ root, settings, store, window: win = global
     counts = [];
     usedIds = new Set();
     body.replaceChildren();
-    const sections = settings.sections();
+    // above the settings (unit 3W2): the message after a save, the dialog Save as profile, the two
+    // tabs and the shown tab's first line; below, the shown tab's settings
+    const top = el('div', 'adv-top');
+    if (savedNote) top.append(message({ kind: 'ok', what: savedNote }));
+    if (dialog && dialog.isOpen()) top.append(dialog.node);
+    const tabs = el('div', 'adv-tabs');
+    tabs.setAttribute('role', 'tablist');
+    tabButtons.clear();
+    for (const kind of ['print', 'filament']) {
+      const b = el('button', `adv-tab${kind === tab ? ' on' : ''}`);
+      b.type = 'button';
+      b.id = `adv-kind-${kind}`;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(kind === tab));
+      b.addEventListener('click', () => {
+        if (tab === kind) return;
+        tab = kind;
+        render();
+        const list = body.querySelector('.adv-list');
+        if (list) list.scrollTop = 0;
+      });
+      tabButtons.set(kind, b);
+      tabs.append(b);
+    }
+    top.append(tabs, el('p', 'adv-based', basedOn()));
+    body.append(top);
+    const area = el('div', 'adv-area');
+    body.append(area);
+    // the Filament tab waits for its values, and says the service's words when they cannot be read
+    const values = tab === 'filament' ? (filamentValues ? filamentValues.need() : { status: 'none' }) : null;
+    if (values && values.status !== 'ok') {
+      if (values.status === 'failed') top.append(message({ kind: 'error', what: SERVICE_WORDS.message, todo: SERVICE_WORDS.remedy }));
+      else top.append(el('p', 'adv-based adv-reading', ADVANCED_FILAMENT_READING));
+      refreshCounts();
+      return;
+    }
+    const sections = settings.sections(tab);
+    const also = tab === 'filament' ? alsoSetBy(plateProfile(), store.get().settingsTable) : [];
     if (wide()) {
       const rail = el('div', 'adv-rail');
       rail.setAttribute('role', 'tablist');
       rail.setAttribute('aria-orientation', 'vertical');
-      if (!sections.some((s) => s.section === railSection)) railSection = sections.length ? sections[0].section : null;
+      if (!sections.some((s) => s.section === view().rail)) view().rail = sections.length ? sections[0].section : null;
+      const railSection = view().rail;
       for (const s of sections) {
         const on = s.section === railSection;
         const b = el('button', on ? 'on' : '', s.section);
@@ -497,25 +701,27 @@ export function createSettingsStep({ root, settings, store, window: win = global
         b.setAttribute('aria-selected', String(on));
         countNode(b, (x) => x.section === s.section, 'n');
         b.addEventListener('click', () => {
-          railSection = s.section;
+          view().rail = s.section;
           render();
           const list = body.querySelector('.adv-list');
           if (list) list.scrollTop = 0;
         });
         rail.append(b);
       }
-      body.append(rail);
+      area.append(rail);
       const list = el('div', 'adv-list');
       const col = el('div', 'adv-col');
       const chosen = sections.find((s) => s.section === railSection);
       if (chosen) {
-        const top = el('div', 'adv-col-top');
-        top.append(el('span', 'adv-col-name', chosen.section), expandButton(chosen.section, chosen.groups));
-        col.append(top);
+        const head = el('div', 'adv-col-top');
+        head.append(el('span', 'adv-col-name', chosen.section), expandButton(chosen.section, chosen.groups));
+        col.append(head);
         groupsInto(col, chosen.section, chosen.groups);
       }
+      // "Also set by" after the last section's settings
+      if (also.length && chosen === sections[sections.length - 1]) col.append(alsoSetNode(also));
       list.append(col);
-      body.append(list);
+      area.append(list);
       list.scrollTop = scroll;
     } else {
       const accordion = el('div', 'adv-list adv-accordion');
@@ -532,7 +738,7 @@ export function createSettingsStep({ root, settings, store, window: win = global
         // only opening a section makes it the rail's section; a closing is not a choosing
         head.addEventListener('click', () => {
           closedSections.set(s.section, !isOpen);
-          if (!isOpen) railSection = s.section;
+          if (!isOpen) view().rail = s.section;
           render();
         });
         headRow.append(head);
@@ -545,7 +751,8 @@ export function createSettingsStep({ root, settings, store, window: win = global
         }
         accordion.append(card);
       }
-      body.append(accordion);
+      if (also.length) accordion.append(alsoSetNode(also));
+      area.append(accordion);
       accordion.scrollTop = scroll;
     }
     refreshCounts();
@@ -566,28 +773,41 @@ export function createSettingsStep({ root, settings, store, window: win = global
     if (go) settings.resetAll();
     // kept: back on Reset all; reset: Reset all is disabled now, so where opening puts the focus
     if (!resetAll.disabled) resetAll.focus();
-    else (body.querySelector('button') ?? $('#adv-done')).focus();
+    else firstControl().focus();
   });
   if (win.ResizeObserver) {
     new win.ResizeObserver(() => { if (fit() && shown) render(); }).observe(advanced);
   }
 
   // ---- kept drawn
+  let changeCount = settings.changes().length;
+  let shownKey = settings.filamentKey();
   settings.subscribe(() => {
     drawStep();
     if (!shown) return;
+    // the message after a save stays until the next change; the dialog goes with the last change
+    const n = settings.changes().length;
+    const hadNone = changeCount === 0;
+    changeCount = n;
+    if (n > 0 && hadNone && savedNote) { savedNote = null; render(); return; }
+    if (n === 0 && dialog && dialog.isOpen() && !dialog.busy()) { dialog.close(); return; }
     for (const name of rows.keys()) refreshRow(name);
     refreshCounts();
   });
   store.subscribe((state, before) => {
     if (state.advanced && !shown && state.step === 'settings') show();
     else if (!state.advanced && shown) hide();
+    // a new catalog filament, printer type or flow: the Filament tab reads its values again
+    const key = settings.filamentKey();
+    const keyMoved = key !== shownKey;
+    shownKey = key;
     if (state.configuration !== before.configuration || state.settingsTable !== before.settingsTable
         || state.plate.filament !== before.plate.filament || state.plate.profile !== before.plate.profile
         || state.plate.changes !== before.plate.changes) {
       // (the menus of rows and the lines under them are drawn below, at every change they read)
       drawStep();
-      if (shown && state.settingsTable !== before.settingsTable) render();
+      if (shown && (state.settingsTable !== before.settingsTable || (keyMoved && tab === 'filament'))) render();
+      else if (shown && state.configuration !== before.configuration) { for (const name of rows.keys()) refreshRow(name); refreshCounts(); }
     } else if (state.plate !== before.plate || state.printers !== before.printers || state.catalogEntries !== before.catalogEntries
         || state.settingsHeld !== before.settingsHeld) {
       drawChoices();
