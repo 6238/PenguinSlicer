@@ -8,8 +8,10 @@
 //                       the Filament tab's values from GET /api/filament-values, asked when advanced
 //                       settings opens (or on a change of the plate's catalog filament, printer type
 //                       or flow while it is open), kept for the page's life by the table's Orca
-//                       version, catalog filament, Orca's printer profile and flow. A failure is
-//                       shown until the next opening, which asks again.
+//                       version, catalog filament, Orca's printer profile and flow. One attempt,
+//                       not retried (the spec: a failure leaves the tab in the service's words and
+//                       affects nothing else); a failure is shown until the next opening, which
+//                       asks again.
 //                         need()  the state for the plate's key: {status: 'asking' | 'ok' |
 //                                 'failed' | 'none'}, asking when it must
 //                         opening()  a new opening: failures are asked again
@@ -32,7 +34,8 @@ export function createFilamentValues({ api, settings, onChange = () => {} }) {
 
   async function ask(key, entry) {
     const [, alias, printer, flow] = JSON.parse(key);
-    const answer = await api.get(filamentValuesPath({ alias, printer, nozzle_flow: flow }));
+    // one attempt: a failure is the tab's own state, never the panel line's retries
+    const answer = await api.get(filamentValuesPath({ alias, printer, nozzle_flow: flow }), { single: true });
     if (answer && answer.ok && answer.body && typeof answer.body === 'object' && answer.body.values && typeof answer.body.values === 'object') {
       entry.status = 'ok';
       entry.body = answer.body;
