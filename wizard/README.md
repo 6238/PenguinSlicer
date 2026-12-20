@@ -1043,7 +1043,7 @@ computer and the link to the guide page's section on getting the printer back af
 ### Filaments and their profiles
 
 Built in stage 3 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)
-on Sun 2026-12-20, from [a filament's section](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#a-filaments-section)
+on Sun 2026-12-20, from [a filament's section](../docs/specs/2026-12-15-editing-a-groups-configuration-design.md#a-filaments-section)
 and [a profile's screen](../docs/specs/2026-12-15-group-profiles-design.md#a-profiles-screen-and-its-advanced-settings);
 not yet shipped. The list of sections, after Printers, holds one section for each of the
 Onshape group's filaments, by name in alphabetical order under the heading "Filaments", then

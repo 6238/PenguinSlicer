@@ -2004,7 +2004,7 @@ entry downloaded. `make -C wizard look-configuration` draws every screen of the 
 ### A filament's section and Add a filament
 
 **As built, stage 3** (unit [3W1](../docs/orchestration/before-other-teams/build/3W1.md)), from
-[a filament's section](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#a-filaments-section)
+[a filament's section](../docs/specs/2026-12-15-editing-a-groups-configuration-design.md#a-filaments-section)
 and [the catalog's search](../docs/specs/2026-12-15-wider-profile-catalog-design.md#in-the-configuration-area).
 `src/config/filaments/` (`filament-sections.js`, `add-filament.js`, `filament-model.js`,
 `catalog-search.js`), sentences in `src/sentences/filaments-sentences.js`, style in
