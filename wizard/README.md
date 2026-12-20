@@ -14,12 +14,12 @@ following, the card of the last print and the last-print note, and coming back t
 page's following of a print's progress underneath them, and joined with the real front server,
 relay and connector against a simulated printer on one machine; none of it has met a real printer.
 Of stage 1 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
-the page reads the configuration in its new form, built on Thu 2026-12-17 and joined with the
-real servers: a
+the page reads the configuration in its new form, built on Thu 2026-12-17, joined with the
+real servers and shipped the same day: a
 filament list sorted by name with no colour, the header always naming the group, and
 the configuration read again whenever the user moves between steps or comes back to the page.
 Of stage 2 of that plan, built the same day and joined with the real servers against two
-simulated printers, not yet shipped: the configuration area behind the gear, with its Printers
+simulated printers, shipped Sat 2026-12-19: the configuration area behind the gear, with its Printers
 section, where printer connectors are paired and printers added, changed and removed; several
 printers of an Onshape group, each plate laid out and sliced for its own printer or printer type
 and nozzle; the Settings step's Printer and Nozzle; the Send step's printer choice; and the
@@ -912,7 +912,7 @@ the server's log at the first use, so that the log shows which way it went.
 Built in stage 2 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)
 on Thu 2026-12-17, from the approved design of
 [editing an Onshape group's configuration](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#the-configuration-button-and-the-area);
-not yet shipped. Its look is the later mockup's, drawn for that plan
+shipped Sat 2026-12-19. Its look is the later mockup's, drawn for that plan
 ([its differences](#the-configuration-area-and-the-printers-against-the-later-mockup)).
 
 The gear after the configuration's name in the header opens the **configuration area**, a view
@@ -4309,7 +4309,7 @@ Of stage 2 of [the plan before other Onshape groups](../docs/plans/2026-12-17-be
 which brings several printers, other Bambu Lab models and the configuration area, the page's
 part is built (Thu 2026-12-17), tested against stand-ins for the front server, and joined with
 the real front server, relay and printer connector against two simulated printers, the second
-added from the page and sent to while the first prints. Not yet shipped. What a user sees:
+added from the page and sent to while the first prints. Shipped Sat 2026-12-19. What a user sees:
 
 - **The gear in the header** opens the configuration area, with its Printers section (printer
   connectors paired, printers added, changed and removed) and For download
@@ -4354,9 +4354,9 @@ joined with the real front server. Not yet shipped. What a user sees:
 - **A sliced plate keeps its sliced file when the configuration changes,** with the line and
   Slice again on the Preview and Send steps ([The current group](#the-current-group)).
 
-What stays believed: the file chooser and Download inside real Onshape's panel, recorded at
-their first use by the page's line for Put back from a file and by the History's Download in the
-panel's story. The joined suite does not carry Put back by an entry, the filament values or the
+What stays believed: the file chooser and Download inside real Onshape's panel. The page's line
+for Put back from a file records the chooser's first use; nothing records a Download, so only the
+user sees whether it worked there. The joined suite does not carry Put back by an entry, the filament values or the
 profile check through the real front server: each is held by the front server's suite against
 the contract's examples, from which the page's stand-ins are made.
 

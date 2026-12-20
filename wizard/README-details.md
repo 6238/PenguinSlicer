@@ -7178,7 +7178,7 @@ for the page are [2A](../docs/orchestration/before-other-teams/build/2A.md) (the
     fake front servers and the fake host, its browser suite run on the merged branch, and joined
     with the real front server, relay and printer connector against two simulated printers (the
     joined `test_browser_printer.py`: pairing and adding through the Printers section, a second
-    printer added from the page and sent to while the first prints); not yet shipped:
+    printer added from the page and sent to while the first prints); shipped Sat 2026-12-19:
     - the gear in place of the reload glyph, the configuration area with its six rules of
       navigation, one form with one guard on every way off, saving with one save id a press, the
       three conflict messages with Save again and Revert, a `422` in the service's words, the
@@ -7262,8 +7262,9 @@ the configuration changes. It changes no front server route; its one new shape i
     - the navigation test over every screen of the three stages, the stage 3 walk and
       `look-configuration`'s 108 pictures.
 
-    Believed: the file chooser and Download inside real Onshape's panel, recorded at the first use
-    by `config_file_chosen` and the History's Download in the panel's story. Not carried through
+    Believed: the file chooser and Download inside real Onshape's panel; `config_file_chosen`
+    records the chooser's first use, and no line records a Download of an entry's file (neither the
+    page nor the front server writes one). Not carried through
     the real front server by the joined suite: Put back by an entry, the filament values and the
     profile check, each held by the front server's suite to the contract's examples, from which the
     fakes are made. A date alone in a file's `at` through the real servers is unshown, since a new
@@ -7476,7 +7477,8 @@ above. Build what each line says is safe; do not build past it.
   of its file.
 - **The file chooser and Download inside real Onshape's panel**, stage 3 (the plan's decision 8).
   Safe: the browser's file input and the sliced file's download seam, as built; `config_file_chosen`
-  and the History's Download line in the panel's story record the first use, and the wizard's guide
+  records the chooser's first use, no line records a Download of an entry's file (the plan's table
+  "What cannot be proven here" names one; none is built), and the wizard's guide
   sends a user whose chooser does not open to a browser tab ([The History](#the-history)).
 - **Small leftovers of stage 3**: Save again after a conflict on Add a filament applies the same
   filaments to the newer read with names worked out there, while the green lines told are those of

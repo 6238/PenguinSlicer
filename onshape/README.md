@@ -132,6 +132,8 @@ believed, each recorded at its use so that the log shows which way it went:
 | The user Onshape names is the user the sign-in reads | The loop guard stops naming the user, and the page works as the person signed in |
 | A small window can be opened from Onshape's panel, and Chrome gives the embedded page its cookie and storage | The blocked-window sentences; Connect each time, which the server's line for the load shows |
 | The workspace's state in a click changes whenever the part changes | A changed part keeps its old shape on a repeat click; removing it and clicking it again mends that |
+| The browser's file chooser opens from the page inside Onshape's panel, for the History's Put back from a file (stage 3 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)); no test reaches real Onshape to try it | The chooser does not open, and the user puts the file back from PenguinSlicer in a browser tab, as the wizard's guide says. Each press writes a line to the server's log saying how it ended (a file, none, or no answer before the user left), the file's size and whether it could be read, never its name or contents, so the first use shows which way it went |
+| The History's Download saves a file from inside the panel, by the same link as the sliced file's Download, which was seen working there | The file is not saved, and a browser tab downloads it. No line records the file's request, so only the user sees whether it worked ([the backlog's entry](../docs/plans/penguin-slicer-plan.md#small-leftovers-of-stage-3s-page)) |
 
 ## Limits
 
