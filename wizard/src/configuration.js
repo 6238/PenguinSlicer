@@ -130,7 +130,8 @@ function overridesForFlow(changes, flow) {
 // sorted by name, each with its id, name, catalog filament (and `no_longer_offered` when marked),
 // each profile with its id, name, purpose and Layers and the names it slices with: `printer`,
 // `nozzle_flow`, `filament` and `process` (null where the catalog gives none), `overrides`, and
-// `filament_overrides` written for the flow.
+// `filament_overrides` written for the flow, and `filament_overrides_flows`, those changes for both
+// flows as merged.
 export function resolveConfiguration(answer, entries, target) {
   const configuration = answer.configuration;
   const row = isObject(entries.layers) ? entries.layers[target.printer] : null;
@@ -157,6 +158,9 @@ export function resolveConfiguration(answer, entries, target) {
         process: isObject(row) && isText(row[p.layers]) ? row[p.layers] : null,
         overrides: isObject(p.overrides) ? { ...p.overrides } : {},
         filament_overrides: overridesForFlow(p.filament_overrides, target.nozzle_flow),
+        // the same changes for both flows, as merged, for the Settings step's line about a change
+        // that holds for one flow only (advanced-rules.js's settingsFlowLines)
+        filament_overrides_flows: isObject(p.filament_overrides) ? structuredClone(p.filament_overrides) : {},
       })),
     })),
   };

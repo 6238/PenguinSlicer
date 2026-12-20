@@ -212,6 +212,18 @@ test('a profile\'s filament changes are written for the nozzle\'s flow: a value 
   assert.deepEqual(orange, {}, 'only a high_flow value: the standard nozzle keeps the catalog filament\'s');
 });
 
+test('a profile\'s filament changes are also kept for both flows, as merged, for the line about a change for one flow only', () => {
+  const standard = resolveConfiguration(NEW, ENTRIES, { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'standard' });
+  const [answerOrange] = NEW.configuration.filaments.find((f) => f.id === 'k3v9q2ma').profiles;
+  const orange = standard.filaments.find((f) => f.id === 'k3v9q2ma').profiles[0];
+  assert.deepEqual(orange.filament_overrides_flows, answerOrange.filament_overrides);
+  assert.notEqual(orange.filament_overrides_flows, answerOrange.filament_overrides, 'a copy, never the answer itself');
+  const body = structuredClone(NEW);
+  delete body.configuration.filaments.find((f) => f.id === 'k3v9q2ma').profiles[0].filament_overrides;
+  const none = resolveConfiguration(body, ENTRIES, H2S_06).filaments.find((f) => f.id === 'k3v9q2ma').profiles[0];
+  assert.deepEqual(none.filament_overrides_flows, {});
+});
+
 test('filaments are listed by name after case folding, whatever order the answer gives', () => {
   const body = structuredClone(NEW);
   const [a, b, c] = body.configuration.filaments;
