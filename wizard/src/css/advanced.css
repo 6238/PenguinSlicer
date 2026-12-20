@@ -3,4 +3,34 @@
    (docs/mockups/before-other-groups/css/config.css, its fourth round). One file for each unit of
    stage 3 (made empty by unit 3A), so that units built at the same time never edit one style sheet;
    the area's own rules stay in config.css, which no unit of stage 3 edits. Unit 3W3 reuses these
-   rules for a profile's advanced settings. */
+   rules for a profile's advanced settings.
+   One departure from the mockup: there the whole body scrolls (.adv-wrap); here the settings keep
+   scrolling in their own list, as stage 2 built them (its pinned headings and kept scroll lean on
+   it), and what stands above them (.adv-top) scrolls by itself when it is tall. */
+#wizard .adv-actions { display: flex; gap: 6px; flex: none; margin-left: auto; }
+#wizard .advanced .adv-body { flex-direction: column; overflow: hidden; }
+#wizard .adv-top { flex: none; max-height: 60%; overflow-y: auto; }
+#wizard .adv-top > .msg, #wizard .adv-top > .save-dialog { margin: 10px 14px 0; }
+#wizard .adv-tabs { display: flex; gap: 4px; padding: 10px 14px 0; border-bottom: 1px solid var(--line); flex: none; }
+#wizard .adv-tab { font: inherit; font-size: 13px; padding: 5px 10px; background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0;
+                   color: var(--muted); cursor: pointer; margin-bottom: -1px; white-space: nowrap; }
+#wizard .adv-tab:hover { color: var(--ink); }
+#wizard .adv-tab.on { background: var(--bg); border-color: var(--line); color: var(--ink); font-weight: 600; }
+#wizard .adv-based { margin: 8px 14px 0; font-size: 12px; color: var(--muted); flex: none; }
+#wizard .adv-area { flex: 1; min-height: 0; display: flex; }
+#wizard .adv-row .adv-note { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+#wizard .adv-row .adv-note.temp-note { color: var(--warn); }
+#wizard .adv-row .ctl .nil-pick { margin-right: 4px; }
+#wizard .also-set { max-width: 480px; margin-top: 6px; }
+#wizard .also-set .ctl { font-size: 13px; color: var(--muted); }
+#wizard .save-dialog { flex: none; max-width: 452px; }
+#wizard .sd-title { font-weight: 600; margin-bottom: 8px; }
+#wizard .sd-choice { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 0; cursor: pointer; }
+#wizard .sd-fields { padding: 6px 0 2px 22px; }
+#wizard .sd-fields .field { margin-bottom: 8px; }
+#wizard .sd-lines p.hint { margin: 4px 0; }
+#wizard .sd-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#wizard .sd-acts:empty { display: none; }
+#wizard .save-dialog .field-bad { font-size: 12px; color: var(--danger); margin: -4px 0 8px; }
+#wizard .save-dialog .field-bad:empty { display: none; }
+#wizard .flow-lines .grey-line { margin: 0 0 6px; }

@@ -22,8 +22,20 @@
 // The fingerprint, by which the page knows whether the plate is already sliced as it stands, is a
 // hash of the plate configuration less its two ids, the configuration's two ids (which name the
 // profile, not what is sliced) and its local time (which moves every minute).
+//
+// From stage 3 before other Onshape groups (unit 3W2), given the table of settings: the plate's
+// changes of filament settings go into `filament_overrides` over the profile's, the others into
+// `overrides`; and a profile holding a saved setting the table lacks, or a value its entry refuses,
+// is not made into a plate configuration at all, with the page's own report (profileRefusal), the
+// slice service's codes being the backstop. A built-in default profile may set filament settings
+// the page does not offer (G-Flex PETG's filament id and vendor), which the slice service takes from
+// it; those are never refused.
+import { isBuiltInId } from './config/differences.js';
+import { entryOf, settingMarks } from './config/profile-changes.js';
 import { MAX_INSTANCES } from './geometry/constants.js';
 import { instanceTurn } from './geometry/turn.js';
+import { ADVANCED_SETTING_LOST, ADVANCED_SETTING_LOST_TODO, ADVANCED_VALUE_REFUSED } from './sentences.js';
+import { formatValue, splitChanges } from './settings.js';
 
 const NAME_CHARS = 200;
 const wholeAngle = (deg) => ((Math.round(deg) % 360) + 360) % 360;
@@ -47,9 +59,41 @@ function chosen(configuration, settings) {
   return profile ? { filament, profile } : null;
 }
 
-// plateConfiguration({plate, configuration, plateId, submissionId, now}) is {configuration,
-// problem}: the plate configuration, or null with what stops the page making one.
-export function plateConfiguration({ plate, configuration, plateId, submissionId, now }) {
+// The page's own report for a profile it will not submit, or null: the first of its saved changes
+// the table lacks ("Low fan holds pressure_advance, a setting PenguinSlicer no longer has.") or whose
+// value the setting's entry refuses, with every such name in the detail. No table, no refusal.
+export function profileRefusal(profile, table) {
+  if (!table || !profile) return null;
+  const filamentNames = new Set(Array.isArray(table.filament_settings) ? table.filament_settings.map((s) => s.name) : []);
+  const builtIn = isBuiltInId(profile.id);
+  const values = {
+    ...(isObject(profile.overrides) ? profile.overrides : {}),
+    ...Object.fromEntries(Object.entries(isObject(profile.filament_overrides) ? profile.filament_overrides : {})
+      .filter(([name]) => !builtIn || filamentNames.has(name) || entryOf(table, name))),
+  };
+  const marks = Object.entries(settingMarks(values, table));
+  if (!marks.length) return null;
+  const [name, mark] = marks[0];
+  const found = mark === 'lost' ? null : entryOf(table, name).entry;
+  const message = found === null
+    ? ADVANCED_SETTING_LOST(profile.name, name)
+    : ADVANCED_VALUE_REFUSED(profile.name, found.full_label || found.label, formatValue(found, values[name]));
+  return {
+    // the contract's code of a plate the page will not submit for its profile (contracts/
+    // error-report.md, "The wizard's own"), with Back to Settings, where another profile is chosen
+    code: 'wizard.plate_not_ready',
+    message,
+    remedy: ADVANCED_SETTING_LOST_TODO(profile.name),
+    retryable: false,
+    detail: `profile ${profile.id} holds settings the table of settings refuses: ${marks.map(([n, m]) => `${n} (${m})`).join(', ')}`,
+  };
+}
+
+// plateConfiguration({plate, configuration, plateId, submissionId, now, table}) is {configuration,
+// problem}: the plate configuration, or null with what stops the page making one (and `report`, the
+// error report to show, when the profile is refused). `table` is the table of settings, null when
+// not read.
+export function plateConfiguration({ plate, configuration, plateId, submissionId, now, table = null }) {
   if (!configuration) return { configuration: null, problem: 'the configuration is not read yet' };
   const settings = plate.settings ?? {};
   const found = chosen(configuration, settings);
@@ -58,6 +102,10 @@ export function plateConfiguration({ plate, configuration, plateId, submissionId
   if (!profile.filament || !profile.process) {
     return { configuration: null, problem: `the catalog gives profile ${profile.name} of ${filament.name} no ${profile.filament ? 'Orca print settings' : 'filament profile'} for ${profile.printer} ${profile.nozzle_flow ?? ''}`.trim() };
   }
+  const refusal = profileRefusal(profile, table);
+  if (refusal) return { configuration: null, problem: refusal.detail, report: refusal };
+  const own = splitChanges(settings.changes, table);
+  const filamentOverrides = { ...(isObject(profile.filament_overrides) ? profile.filament_overrides : {}), ...own.filament_overrides };
 
   const byKey = new Map(plate.parts.map((p) => [`${p.sha256}.${p.units}`, p]));
   const placed = (plate.instances ?? []).filter((i) => byKey.has(i.part));
@@ -82,9 +130,8 @@ export function plateConfiguration({ plate, configuration, plateId, submissionId
       ...(profile.nozzle_flow ? { nozzle_flow: profile.nozzle_flow } : {}),
       filament: profile.filament,
       process: profile.process,
-      overrides: { ...(profile.overrides ?? {}), ...(settings.changes ?? {}) },
-      ...(isObject(profile.filament_overrides) && Object.keys(profile.filament_overrides).length
-        ? { filament_overrides: { ...profile.filament_overrides } } : {}),
+      overrides: { ...(profile.overrides ?? {}), ...own.overrides },
+      ...(Object.keys(filamentOverrides).length ? { filament_overrides: filamentOverrides } : {}),
       local_time: localTime(now),
       ...(filament.id && profile.id ? { config_filament_id: filament.id, config_profile_id: profile.id } : {}),
     },
