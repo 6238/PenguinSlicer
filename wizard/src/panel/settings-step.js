@@ -28,16 +28,17 @@
 //     " (filament)" at the end of a filament setting's line in the changes box, and the Settings
 //     step's grey line for a profile that sets a filament setting for the other flow only. Which
 //     sections and setting groups are closed is kept for each tab.
-import { NIL, formatValue } from '../settings.js';
+import { formatValue } from '../settings.js';
 import {
-  ADVANCED_ALSO_SET_BY, ADVANCED_BASED_ON, ADVANCED_FILAMENT_MARK, ADVANCED_FILAMENT_READING, ADVANCED_FLOW_ONLY, ADVANCED_NIL_LABELS,
-  ADVANCED_OWN_VALUE, ADVANCED_SAVE_AS_PROFILE, ADVANCED_SETTINGS, ADVANCED_SUB, ADVANCED_TAB_COUNT, ADVANCED_TAB_FILAMENT,
+  ADVANCED_ALSO_SET_BY, ADVANCED_BASED_ON, ADVANCED_FILAMENT_MARK, ADVANCED_FILAMENT_READING, ADVANCED_FLOW_ONLY,
+  ADVANCED_SAVE_AS_PROFILE, ADVANCED_SETTINGS, ADVANCED_SUB, ADVANCED_TAB_COUNT, ADVANCED_TAB_FILAMENT,
   ADVANCED_TAB_PRINT, ALSO_QUICK, CHANGED_COUNT, COLLAPSE_ALL, EXPAND_ALL, IN_SECTION, KEEP_CHANGES, OPEN_AT, PROFILE_PURPOSE,
-  PROFILE_WAS, RESET, RESET_ALL, RESET_ALL_QUESTION, RESET_TO, SERVICE_WORDS,
+  PROFILE_WAS, RESET_ALL, RESET_ALL_QUESTION, RESET_TO, SERVICE_WORDS,
 } from '../sentences.js';
 import { alsoSetBy, settingsFlowLines, temperatureNote, typedRefusal } from './advanced-rules.js';
 import { createFilamentValues, createSaveDialog } from './advanced-settings.js';
 import { createProfileSaver } from './save-as-profile.js';
+import { createSettingRows } from './setting-rows.js';
 import {
   chooseNozzle, chooseTarget, filamentField as filamentChoice, nozzleField as nozzleChoice, printerField as printerChoice, quietLine,
 } from '../settings-choice.js';
@@ -311,7 +312,6 @@ export function createSettingsStep({
   let opener = null;                    // the setting whose line opened advanced settings, or null
   let target = null;                    // the setting to bring into sight when it opens
   let shown = false;
-  let rows = new Map();                 // name: {row, input, entry}
   let counts = [];                      // [{node, test, rail}] the changed counts drawn
 
   let usedIds = new Set();              // the ids drawn by this render
@@ -407,184 +407,50 @@ export function createSettingsStep({
     return b;
   }
 
-  function control(setting) {
-    const id = `adv-${setting.name}`;
-    let input;
-    let unit = '';
-    if (setting.kind === 'choice') {
-      input = el('select');
-      // someone else's value first, where the setting may be left to it (unit 3W2)
-      const choices = setting.nil_allowed === true ? [{ value: NIL, label: ADVANCED_NIL_LABELS[setting.nil_label] ?? NIL }, ...setting.choices] : setting.choices;
-      for (const choice of choices) {
-        const option = el('option', null, choice.label);
-        option.value = choice.value;
-        input.append(option);
+  // The rows and their controls (setting-rows.js, one copy with a profile's advanced settings in the
+  // configuration area), over the plate's settings: the line under a changed value names the
+  // profile's value; a filament setting's figure past its greatest value is said as typed (unit
+  // 3W2); the notes under a filament setting (unit 3W2): for a changed setting kept for each flow,
+  // that the change is for the nozzle chosen's flow; under a nozzle temperature the user or the
+  // profile changed, that it is outside the recommended range.
+  const rows = createSettingRows({
+    doc,
+    prefix: 'adv',
+    source: {
+      value: (name) => settings.value(name),
+      isChanged: (name) => settings.isChanged(name),
+      set: (name, text) => settings.set(name, text),
+      reset: (name) => settings.reset(name),
+    },
+    tip(setting) {
+      const quick = settings.QUICK.find((q) => q.name === setting.name);
+      return [setting.explanation, quick ? ALSO_QUICK(quick.label) : ''].filter(Boolean).join(' ');
+    },
+    refusal(setting, text, read) {
+      const asTyped = settings.kindOf(setting.name) === 'filament' ? typedRefusal(setting, text) : null;
+      return asTyped ?? `${read.report.message} ${read.report.remedy}`;
+    },
+    was(setting) {
+      const shownValue = formatValue(setting, settings.profileValue(setting.name));
+      return { text: PROFILE_WAS(shownValue), aria: RESET_TO(setting.label, shownValue) };
+    },
+    notes(name, setting) {
+      if (settings.kindOf(name) !== 'filament') return [];
+      const profile = plateProfile();
+      const notes = [];
+      if (setting.per_variant === true && settings.isChanged(name)) {
+        notes.push(['flow-note', ADVANCED_FLOW_ONLY(profile ? profile.nozzle_flow : null, store.get().plate.profile ?? '')]);
       }
-    } else if (setting.kind === 'number' && setting.number_form !== 'decimal_or_percent') {
-      input = el('input');
-      input.type = 'number';
-      input.step = setting.number_form === 'integer' ? '1' : 'any';
-      if ('min' in setting) input.min = String(setting.min);
-      if ('max' in setting) input.max = String(setting.max);
-      unit = setting.unit ?? '';
-    } else {
-      // a text, or a number that may be a percentage, which a number field cannot hold
-      input = el('input', setting.kind === 'number' ? 'num-text' : 'text-value');
-      input.type = 'text';
-      if (setting.kind === 'number') input.inputMode = 'decimal';
-      // the field counts UTF-16 units, the slice service code points: room for max_length
-      // characters of any plane, the exact count readInput's
-      else input.maxLength = setting.max_length * 2;
-      unit = setting.unit ?? '';
-    }
-    input.id = id;
-    // a number that may be left to someone else's value: a menu of that value or its own before the
-    // field, which shows only for a value of its own (unit 3W2)
-    let nil = null;
-    if (setting.nil_allowed === true && setting.kind === 'number') {
-      nil = el('select', 'nil-pick');
-      nil.id = `adv-nil-${setting.name}`;
-      for (const [value, label] of [[NIL, ADVANCED_NIL_LABELS[setting.nil_label] ?? NIL], ['own', ADVANCED_OWN_VALUE]]) {
-        const option = el('option', null, label);
-        option.value = value;
-        nil.append(option);
-      }
-    }
-    return { input, unit, nil };
-  }
-
-  // The unit after a control, in a column of one width so that every control keeps one right edge
-  // (phase 2 review, item 7): Orca's words, a unit that may also be a percentage on two lines,
-  // the unit and then "or %" ("mm/s", "or %").
-  function unitNode(orcaUnit) {
-    // Orca's ℃ written °C, as every other place the page writes a temperature
-    const unit = String(orcaUnit ?? '').replace(/\u2103/g, '°C');
-    const node = el('span', 'unit');
-    const either = /^(.*) (or %)$/.exec(unit);
-    if (!either) { node.textContent = unit; return node; }
-    node.append(doc.createTextNode(either[1]), el('span', 'or', ` ${either[2]}`));
-    return node;
-  }
-
-  function showValue(setting, input, nil = null) {
-    const value = settings.value(setting.name) ?? '';
-    if (nil) {
-      const isNil = value === NIL;
-      if (isNil || nil.value === NIL) nil.value = isNil ? NIL : 'own';
-      input.hidden = nil.value === NIL;
-      if (isNil) { input.value = ''; return; }
-    }
-    if (setting.kind === 'choice' && ![...input.options].some((o) => o.value === value)) {
-      const option = el('option', null, formatValue(setting, value));
-      option.value = value;
-      input.prepend(option);
-    }
-    input.value = setting.kind === 'number' && setting.number_form === 'percent' ? String(value).replace(/%$/, '') : value;
-  }
-
-  function settingRow(setting) {
-    const row = el('div', 'adv-row');
-    row.id = `adv-row-${setting.name}`;
-    const label = el('label', null, setting.label);
-    label.htmlFor = `adv-${setting.name}`;
-    const quick = settings.QUICK.find((q) => q.name === setting.name);
-    const tip = [setting.explanation, quick ? ALSO_QUICK(quick.label) : ''].filter(Boolean).join(' ');
-    if (tip) label.title = tip;
-    const ctl = el('div', 'ctl');
-    const { input, unit, nil } = control(setting);
-    if (nil) ctl.append(nil);
-    ctl.append(input, unitNode(unit));
-    row.append(label, ctl);
-    const drawn = { row, input, nil, setting, kept: undefined };
-    const filament = settings.kindOf(setting.name) === 'filament';
-    input.addEventListener('change', () => {
-      const read = settings.set(setting.name, input.value);
-      const bad = row.querySelector('.bad');
-      if (bad) bad.remove();
-      input.classList.toggle('invalid', !read.ok);
-      // the value the refusal's sentence names, so that the refusal goes when that value changes
-      drawn.kept = read.ok ? undefined : settings.value(setting.name);
-      // a filament setting's figure past its greatest value is said as typed (unit 3W2)
-      const asTyped = !read.ok && filament ? typedRefusal(setting, input.value) : null;
-      if (!read.ok) row.append(el('div', 'bad', asTyped ?? `${read.report.message} ${read.report.remedy}`));
-    });
-    if (nil) {
-      nil.addEventListener('change', () => {
-        if (nil.value === NIL) { settings.set(setting.name, NIL); return; }
-        input.hidden = false;
-        input.focus({ preventScroll: true });
+      const temperature = temperatureNote({
+        entry: setting, value: settings.value(name), changed: settings.isChanged(name),
+        profileOverrides: profile ? profile.filament_overrides : null, answer: filamentAnswer(), alias: plateFilament()?.catalog_filament ?? '',
       });
-    }
-    rows.set(setting.name, drawn);
-    refreshRow(setting.name);
-    return row;
-  }
-
-  // A row drawn again in place after its value changed: its value, its look as changed, and the
-  // line under it with the profile's value and Reset. A refusal stays, with the text refused, only
-  // while the value it names as kept is still the setting's value: Reset all, or anything else
-  // that changes that value, drops it and shows the new value.
-  function dropRefusal(drawn) {
-    drawn.input.classList.remove('invalid');
-    drawn.kept = undefined;
-    const bad = drawn.row.querySelector('.bad');
-    if (bad) bad.remove();
-  }
-  function refreshRow(name) {
-    refreshWas(name);
-    refreshNotes(name);
-  }
-  // The notes under a filament setting (unit 3W2): for a changed setting kept for each flow, that the
-  // change is for the nozzle chosen's flow; under a nozzle temperature the user or the profile
-  // changed, that it is outside the recommended range. Drawn after the profile's value and Reset.
-  function refreshNotes(name) {
-    const { row, setting } = rows.get(name);
-    for (const old of row.querySelectorAll('.adv-note')) old.remove();
-    if (settings.kindOf(name) !== 'filament') return;
-    const profile = plateProfile();
-    const notes = [];
-    if (setting.per_variant === true && settings.isChanged(name)) {
-      notes.push(['flow-note', ADVANCED_FLOW_ONLY(profile ? profile.nozzle_flow : null, store.get().plate.profile ?? '')]);
-    }
-    const temperature = temperatureNote({
-      entry: setting, value: settings.value(name), changed: settings.isChanged(name),
-      profileOverrides: profile ? profile.filament_overrides : null, answer: filamentAnswer(), alias: plateFilament()?.catalog_filament ?? '',
-    });
-    if (temperature) notes.push(['temp-note', temperature]);
-    const bad = row.querySelector('.bad');
-    for (const [kind, text] of notes) row.insertBefore(el('div', `adv-note ${kind}`, text), bad);
-  }
-  function refreshWas(name) {
-    const drawn = rows.get(name);
-    const { row, input, setting, nil } = drawn;
-    if (input.classList.contains('invalid') && settings.value(name) !== drawn.kept) dropRefusal(drawn);
-    if (!input.classList.contains('invalid')) showValue(setting, input, nil);
-    const changed = settings.isChanged(name);
-    row.classList.toggle('changed', changed);
-    const was = row.querySelector('.was');
-    if (!changed) { if (was) was.remove(); return; }
-    const shownValue = formatValue(setting, settings.profileValue(name));
-    if (was) {
-      // kept in place, so that a press on Reset that blurs a field and so changes it still lands
-      was.firstChild.textContent = PROFILE_WAS(shownValue);
-      was.querySelector('.reset').setAttribute('aria-label', RESET_TO(setting.label, shownValue));
-      return;
-    }
-    const line = el('div', 'was');
-    line.append(doc.createTextNode(PROFILE_WAS(shownValue)));
-    const reset = el('button', 'linkish reset', RESET);
-    reset.type = 'button';
-    reset.id = `adv-reset-${name}`;
-    reset.setAttribute('aria-label', RESET_TO(setting.label, shownValue));
-    reset.addEventListener('click', () => {
-      dropRefusal(drawn);
-      settings.reset(name);
-      input.focus({ preventScroll: true });       // the Reset link is gone; its setting keeps the focus
-    });
-    line.append(reset);
-    const bad = row.querySelector('.bad');
-    row.insertBefore(line, bad);
-  }
+      if (temperature) notes.push(['temp-note', temperature]);
+      return notes;
+    },
+  });
+  const settingRow = (setting) => rows.row(setting);
+  const refreshRows = () => rows.refreshAll();
 
   function refreshCounts() {
     const n = settings.changes().length;
@@ -644,7 +510,7 @@ export function createSettingsStep({
     const scroll = kept ? kept.scrollTop : 0;
     const active = doc.activeElement;
     const focusId = active && advanced.contains(active) && active.id ? active.id : null;
-    rows = new Map();
+    rows.clear();
     counts = [];
     usedIds = new Set();
     body.replaceChildren();
@@ -791,7 +657,7 @@ export function createSettingsStep({
     changeCount = n;
     if (n > 0 && hadNone && savedNote) { savedNote = null; render(); return; }
     if (n === 0 && dialog && dialog.isOpen() && !dialog.busy()) { dialog.close(); return; }
-    for (const name of rows.keys()) refreshRow(name);
+    refreshRows();
     refreshCounts();
   });
   store.subscribe((state, before) => {
@@ -807,7 +673,7 @@ export function createSettingsStep({
       // (the menus of rows and the lines under them are drawn below, at every change they read)
       drawStep();
       if (shown && (state.settingsTable !== before.settingsTable || (keyMoved && tab === 'filament'))) render();
-      else if (shown && state.configuration !== before.configuration) { for (const name of rows.keys()) refreshRow(name); refreshCounts(); }
+      else if (shown && state.configuration !== before.configuration) { refreshRows(); refreshCounts(); }
     } else if (state.plate !== before.plate || state.printers !== before.printers || state.catalogEntries !== before.catalogEntries
         || state.settingsHeld !== before.settingsHeld) {
       drawChoices();
