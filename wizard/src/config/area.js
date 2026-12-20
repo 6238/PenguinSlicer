@@ -7,8 +7,10 @@
 //      below 480 px (container queries in css/config.css), scrolling within their place;
 //   3. on an item or a task, a button naming where it goes back to, before the title;
 //   4. the line under an item's title;
-//   5. one form with one foot (form.js);
-//   6. a confirmation in place of the foot.
+//   5. one form with one foot (form.js), a confirmation asked in place of the foot;
+//   6. nothing opens below an item: a nozzle is added as a new row of the printer's list, and the
+//      access code or the IP address is changed in its own field, each inside the item's form and
+//      saved by its Save (navigation-concept-a.html's sixth rule).
 // Every way off a form (the back button, a section, Close, a change of Onshape group, a screen's own
 // host.open) goes through one guard, which asks at the top of the form when it has changes not saved.
 //

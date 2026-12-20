@@ -3,7 +3,8 @@ configuration area", with the six rules of the approved navigation, docs/mockups
 navigation-concept-a.html; the plan's "The navigation's six rules on every configuration screen"):
 the gear opening the area over the step on Printers, one band with Close, the sections as a list
 from 480 px and as the band's menu below, the back button naming where it goes, a title followed by
-its line, one form with one foot, a confirmation in place of the foot, the question on every way off
+its line, one form with one foot, a confirmation in place of the foot, nothing opening below an
+item (a nozzle's row and a changed field inside the printer's form), the question on every way off
 a form with changes not saved, the area closing when the current Onshape group changes, the list
 and the menu scrolling within their place, no sideways scroll, focus in and out by keyboard; and
 For download with its task, saving through the fake front server.
@@ -385,10 +386,23 @@ def test_every_stage_2_screen_holds_the_six_rules(page, printer_server, width, n
         assert removing.bounding_box()["x"] > w.page.locator("#cfg-save").bounding_box()["x"]
     if kind == "task":
         assert foot_buttons(w) == [w.page.locator("#cfg-task-button").inner_text()]
-    # rule 6: a confirmation in place of the foot
+    # rule 5 still: a confirmation in place of the foot
     if kind == "question":
         assert w.page.locator("#config [data-confirm=yes]").is_visible()
         assert not w.page.locator("#cfg-save").is_visible()
+    # rule 6 (the mockup's "Nothing opens below an item"): on the printer's screen, Add a nozzle
+    # adds a row of its list and Change opens its field, each inside the one form, above its one
+    # foot, and saved by its Save
+    if name == "printer":
+        w.page.locator("#cfg-body .cfg-inlk", has_text="Change").first.click()
+        w.page.locator("#cfg-body .cfg-add", has_text="Add a nozzle").click()
+        assert w.page.locator("#cfg-body .cfg-foot-place").count() == 1
+        foot_top = w.page.locator("#cfg-body .cfg-foot-place").bounding_box()["y"]
+        bottoms = w.run("return [...document.querySelectorAll('#cfg-body input, #cfg-body select, #cfg-body .cfg-inlk, #cfg-body .cfg-add')]"
+                        ".filter((e) => e.offsetParent !== null && !e.closest('.cfg-foot-place'))"
+                        ".map((e) => e.getBoundingClientRect().bottom);")
+        assert bottoms and max(bottoms) <= foot_top + 1, (bottoms, foot_top)
+        assert w.page.locator("#cfg-save").is_enabled()
     assert no_sideways_scroll(w.page) == []
     assert w.problems == []
 
