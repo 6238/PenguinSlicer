@@ -6,6 +6,8 @@
 //   task    the task's name ("Add a printer"): a task's foot is its one button, and leaving it once
 //           something was typed asks whether to drop it
 //   button  a task's one button ("Add", "Pair", "Add printer")
+//   buttonOff  () => the reason the task's button is off, its tooltip ("The configuration holds at
+//           most 20 filaments."), or null
 //   leave   a task's own question when leaving, in place of the usual one (Add a filament's)
 //   remove  {label, off?}: "Remove this …" at the right of the foot, off with `off` as its tooltip;
 //           pressing it opens the confirmation the screen gives with `confirm`
@@ -16,17 +18,22 @@ import {
 } from '../sentences/config-sentences.js';
 
 // The foot: null with no form; after another user saved first {kind: 'again', buttons}; a task's
-// {kind: 'task', button}; an item's {kind: 'form', save, revert, note, remove}.
+// {kind: 'task', button}; an item's {kind: 'form', save, revert, note, remove}. A conflict `held`
+// (the change no longer fits the newer read, area.js) keeps the form's own foot.
 export function footOf({ form, busy = false, outcome = null }) {
   if (!form) return null;
-  if (outcome && outcome.kind === 'conflict') {
+  if (outcome && outcome.kind === 'conflict' && !outcome.held) {
     return {
       kind: 'again',
       buttons: outcome.again ? [{ id: 'again', label: SAVE_AGAIN, primary: true }, { id: 'revert', label: FORM_REVERT, primary: false }] : [],
     };
   }
   const valid = form.valid();
-  if (form.task && form.button) return { kind: 'task', button: { label: busy ? FORM_SAVING : form.button, on: valid && !busy } };
+  if (form.task && form.button) {
+    const on = valid && !busy;
+    const title = !on && !busy && typeof form.buttonOff === 'function' ? form.buttonOff() : null;
+    return { kind: 'task', button: { label: busy ? FORM_SAVING : form.button, on, ...(title ? { title } : {}) } };
+  }
   const dirty = form.dirty();
   const remove = form.remove ? { label: form.remove.label, on: !form.remove.off, title: form.remove.off ?? null } : null;
   return {

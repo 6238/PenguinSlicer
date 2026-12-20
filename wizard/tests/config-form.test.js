@@ -38,9 +38,22 @@ test('a task has one button at its foot, on while what was chosen is valid', () 
   assert.deepEqual(footOf({ form: form({ task: 'Add a printer type for download', button: 'Add' }), busy: true }).button, { label: 'Saving…', on: false });
 });
 
+test('a task\'s button off carries the task\'s reason as its tooltip (Add a filament past 20 filaments)', () => {
+  const REASON = 'The configuration holds at most 20 filaments.';
+  const task = (valid) => form({ task: 'Add a filament', button: 'Add', valid: () => valid, buttonOff: () => REASON });
+  assert.deepEqual(footOf({ form: task(false) }).button, { label: 'Add', on: false, title: REASON });
+  assert.deepEqual(footOf({ form: task(true) }).button, { label: 'Add', on: true });
+  assert.deepEqual(footOf({ form: form({ task: 'Add a filament', button: 'Add', valid: () => false, buttonOff: () => null }) }).button, { label: 'Add', on: false });
+});
+
 test('after another user saved first, the foot holds Save again and Revert, or nothing once the item is gone', () => {
   assert.deepEqual(footOf({ form: form({ dirty: () => true }), outcome: { kind: 'conflict', again: true } }), { kind: 'again', buttons: [{ id: 'again', label: 'Save again', primary: true }, { id: 'revert', label: 'Revert', primary: false }] });
   assert.deepEqual(footOf({ form: form(), outcome: { kind: 'conflict', again: false } }), { kind: 'again', buttons: [] });
+});
+
+test('a conflict held (the change no longer fits the newer read) keeps the form\'s own foot', () => {
+  const task = form({ task: 'Add a filament', button: 'Add', valid: () => false });
+  assert.deepEqual(footOf({ form: task, outcome: { kind: 'conflict', again: false, held: true } }), { kind: 'task', button: { label: 'Add', on: false } });
 });
 
 test('leaving an item with changes not saved asks, naming it, with Save, Leave without saving and Keep editing', () => {

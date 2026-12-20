@@ -325,6 +325,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       const b = button(model.button.label, 'cfg-b pri', () => pressSave());
       b.id = 'cfg-task-button';
       b.disabled = !model.button.on;
+      if (model.button.title) b.title = model.button.title;
       row.append(b);
     } else {
       const save = button(model.save.label, 'cfg-b pri', () => pressSave());
@@ -426,7 +427,17 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       else redraw({ keepFlash: true });
       return true;
     }
-    if (result.kind === 'conflict') read = result.read;
+    if (result.kind === 'conflict') {
+      read = result.read;
+      // the change no longer fits the newer read (Add a filament past 20 filaments): no Save again;
+      // the form's own foot stays, off, and the screen says why
+      if (result.again && form && !form.valid()) {
+        outcome = { kind: 'conflict', conflict: result.conflict, what: result.what, todo: null, again: false, held: true };
+        drawSaid();
+        drawFoot();
+        return false;
+      }
+    }
     outcome = result;
     drawSaid();
     drawFoot();

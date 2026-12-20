@@ -172,6 +172,51 @@ test('configuration.reload() reads the configuration again, drawing nothing, and
   assert.deepEqual(puts, ['r2']);
 });
 
+test('a conflict whose newer read leaves the form refused offers no Save again: the task\'s own button, off', async () => {
+  const { doc } = installDocument();
+  const root = doc.createElement('div');
+  const store = createStore();
+  store.set({ group: 'g-1' });
+  let answer = { ...answerOf(), revision: 'r1' };
+  const api = {
+    get: async () => ({ ok: true, status: 200, body: answer }),
+    put: async () => {
+      answer = { ...answerOf(), revision: 'r2', differences: { format: 2, saved: { save: 'x'.repeat(20), by: { name: 'Sam Rivera' }, at: '2026-12-16T22:50:00Z' } } };
+      return { ok: false, status: 409, report: { code: 'front.configuration_changed', message: 'm', remedy: 'r' } };
+    },
+  };
+  let host = null;
+  const registry = createSectionRegistry();
+  registry.register({
+    id: 'printers', label: 'Printers', first: 'task', screens: {
+      task: (h) => {
+        host = h;
+        h.title(null, 'Filaments from the catalog');
+        h.form({
+          task: 'Add a filament', button: 'Add', dirty: () => true,
+          // as Add a filament: within 20 filaments on the read as it is now
+          valid: () => h.context.configuration.current().revision === 'r1',
+          buttonOff: () => 'The configuration holds at most 20 filaments.',
+          revert() {},
+          save: () => h.context.configuration.save({ apply: (d) => d, line: { what: 'section', how: 'changed', name: 'Filaments' } }),
+        });
+      },
+    },
+  });
+  const area = createConfigArea({ root, registry, store, api, clock: { now: () => Date.parse('2026-12-16T23:00:00Z') }, storage: null, panel: null, extend: {} });
+  await area.open();
+  const column = root.querySelector('#cfg-body').children[0];
+  const footRow = () => column.children[5].children[0];
+  footRow().children[0].click();
+  for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(host.context.configuration.current().revision, 'r2');
+  const buttons = footRow().children;
+  assert.deepEqual(buttons.map((b) => [b.id, b.textContent, b.disabled, b.title]), [['cfg-task-button', 'Add', true, 'The configuration holds at most 20 filaments.']],
+    'no Save again, no Revert: the task\'s button, off, its reason as its tooltip');
+  const said = column.children[4].children[0];
+  assert.ok(said, 'the conflict is still said');
+});
+
 test('a filament\'s section id holds its configuration id, and back', () => {
   assert.equal(filamentSectionId('k3v9q2ma'), 'filament_k3v9q2ma');
   assert.equal(filamentIdOf('filament_k3v9q2ma'), 'k3v9q2ma');
