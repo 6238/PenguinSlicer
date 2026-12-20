@@ -67,7 +67,7 @@ on its screen when it has been removed, and reconnects after any time off with i
 token ([Printer connectors, printers and sending](#printer-connectors-printers-and-sending)).
 Since stage 2 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)
 (units 2A, 2R, 2V, 2M, 2C, 2N and 2J1, built Thu 2026-12-17 and joined in printer delivery's
-suite, not yet shipped): several printers, an Onshape group pairing up to 20 printer
+suite, shipped Sat 2026-12-19): several printers, an Onshape group pairing up to 20 printer
 connectors and each serving up to 10 printers, added, renamed and removed from the page
 across restarts and a deploy's overlap, with two records in place of the paired-printer
 record and the upgrade from it
@@ -1908,7 +1908,7 @@ is never named again. A store failure while naming answers `503`.
 ## Other Bambu Lab models
 
 Built in stage 2 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)
-(unit 2M, Thu 2026-12-17, not yet shipped), from
+(unit 2M, Thu 2026-12-17, shipped Sat 2026-12-19), from
 [sending to other Bambu Lab models' details](../docs/specs/2026-12-15-other-bambu-models-design-details.md).
 Implements [Which printers are supported](README.md#which-printers-are-supported). The
 relay's seam is `relay/penguin_delivery_relay/model_families.py`, called by the relay's
@@ -2059,7 +2059,7 @@ any other model, or none, falls back to the serial's first three characters, upp
 
 ### One reading for every model
 
-The connector's half (unit 2N, Thu 2026-12-17, not yet shipped;
+The connector's half (unit 2N, Thu 2026-12-17, shipped Sat 2026-12-19;
 [the details](../docs/specs/2026-12-15-other-bambu-models-design-details.md#one-reading-for-every-model-the-connector)).
 *Tests:* `connector/tests/test_connector_merge_by_model.py`,
 `test_connector_merge_properties.py` (marked `properties`),
@@ -3454,7 +3454,7 @@ Connector telemetry (item 15) and the words (item 16) are built since, under
 Built in phase 5, items 4, 5 and 6 of [By phase](#by-phase), for one printer, and for
 several printers and printer connectors in stage 2 of
 [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)
-(units 2R, 2V, 2C and 2J1, built Thu 2026-12-17, not yet shipped), from
+(units 2R, 2V, 2C and 2J1, built Thu 2026-12-17, shipped Sat 2026-12-19), from
 [several printers' details](../docs/specs/2026-12-15-several-printers-design-details.md), on
 both halves. It is tested against fakes of the other half, and the two halves together on
 one fake clock with the store in memory shared by two relays (`delivery/tests/orderings.py`,

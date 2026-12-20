@@ -2535,7 +2535,7 @@ printer; and a standing check, run by every component's fast suite, that the con
 name of before its rename is in no file of the repository but the dated records and the
 tests that look for it.
 
-**Built: several printers and other Bambu Lab models, not yet shipped.** Stage 2 of
+**Built: several printers and other Bambu Lab models, shipped Sat 2026-12-19.** Stage 2 of
 [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
 built Thu 2026-12-17 and joined in printer delivery's own suite against fakes and the
 simulated printer: up to twenty printer connectors for an Onshape group and ten printers for

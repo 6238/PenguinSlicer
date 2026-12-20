@@ -7280,7 +7280,7 @@ the configuration changes. It changes no front server route; its one new shape i
     (549 tests), and joined with the real front server for the History
     (`together/tests/test_browser_history.py`: a save from a filament's section, its entry in the
     real history list, its file downloaded under the name the History shows, and the file put back
-    through the real preview and the save with `from_file`); not yet shipped:
+    through the real preview and the save with `from_file`); shipped Sun 2026-12-20:
     - stage 3's sections, the provider, `host.groups`, the keeping back, `configuration.reload()`,
       `buttonOff()` and a `held` conflict, the shared `differences.js` and `profile-changes.js`
       ([Stage 3's sections and the host](#stage-3s-sections-and-the-host),

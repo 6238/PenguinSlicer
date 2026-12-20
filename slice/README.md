@@ -2123,7 +2123,7 @@ to its own folder, slices with the real Orca, and stops cleanly at a deploy):
 - of the hosting design, built in the fast suite and run on Railway (its container
   deployed in the Railway project's production environment and its checks passed there,
   Sat 2026-12-05 18:55 PT): the answer to Railway's health check, with nothing else done
-  (from Thu 2026-12-17 "healthy" only once the start-up slice has sliced, not yet deployed); the
+  (from Thu 2026-12-17 "healthy" only once the start-up slice has sliced, shipped Thu 2026-12-17); the
   slice service's version, written when its image is built, on that answer and on its lines
   at start and once a minute; and the stop's own time bound of 20 seconds, under Railway's
   draining time of 30, at which a stop at a deploy ends the running slice and with which it
@@ -2150,7 +2150,7 @@ and the same day the work folder was seen to survive the slice service process k
 Railway, with the report of a restart without a stop sent.
 
 **Stage 1 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
-built Thu 2026-12-17 and tested in the fast suite, not yet deployed:**
+built Thu 2026-12-17 and tested in the fast suite, shipped that day:**
 
 - the profile catalog of every Bambu Lab printer with one nozzle, with its printer types
   and nozzles, catalog filaments, offered list and table of layers, read once at the start

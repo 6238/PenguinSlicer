@@ -27,7 +27,7 @@ printer-status icon for several printers. The Layout step's line of figures give
 sizes only, and the plate summary names the printer
 ([What is to be built, by phase](#what-is-to-be-built-by-phase)).
 Of stage 3 of that plan, built on Sun 2026-12-20 against stand-ins for the front server and
-joined with the real front server for the History, not yet shipped: the configuration area's
+joined with the real front server for the History, shipped Sun 2026-12-20: the configuration area's
 filaments, each its own section with its profiles, Add a filament from PenguinSlicer's catalog,
 a profile's screen with its own advanced settings, Add a profile, and the History with Download,
 Put back and Put back from a file; advanced settings' Filament tab and Save as profile on the
@@ -1045,7 +1045,7 @@ computer and the link to the guide page's section on getting the printer back af
 Built in stage 3 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)
 on Sun 2026-12-20, from [a filament's section](../docs/specs/2026-12-15-editing-a-groups-configuration-design.md#a-filaments-section)
 and [a profile's screen](../docs/specs/2026-12-15-group-profiles-design.md#a-profiles-screen-and-its-advanced-settings);
-not yet shipped. The list of sections, after Printers, holds one section for each of the
+shipped Sun 2026-12-20. The list of sections, after Printers, holds one section for each of the
 Onshape group's filaments, by name in alphabetical order under the heading "Filaments", then
 Add a filament, then the History apart at the foot.
 
@@ -1129,7 +1129,7 @@ opens it.
 ### The History
 
 Built in stage 3 on Sun 2026-12-20, from [the history](../docs/specs/2026-12-15-editing-a-groups-configuration-design.md#the-history);
-not yet shipped. The section lists every kept change, newest first, each "Alex Chen · 4:32 pm"
+shipped Sun 2026-12-20. The section lists every kept change, newest first, each "Alex Chen · 4:32 pm"
 (the day before the time on another day; PenguinSlicer's own changes by their date alone) with
 its lines as sentences: "Added the profile Strong of PETG.", "Added the printer Bench H2S to
 the printer connector Shop.", "And 3 more changes.", a change the page cannot name reading
@@ -4340,7 +4340,7 @@ which brings the screens that edit filaments and profiles and the History, the p
 built (Sun 2026-12-20), tested against stand-ins for the front server, every screen of the
 configuration area of the three stages held to the area's six rules at four widths, and a walk
 through the new screens in a browser; the History's save, Download and Put back from a file are
-joined with the real front server. Not yet shipped. What a user sees:
+joined with the real front server. Shipped Sun 2026-12-20. What a user sees:
 
 - **A section for each filament** in the configuration area, with its profiles, its name and
   Remove this filament, and **Add a filament** from PenguinSlicer's catalog

@@ -134,7 +134,7 @@ read is believed.
 
 **Stage 1 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)**
 (built Thu 2026-12-17 by its units 1A, 1B, 1C and 1J, tested in the fast suite and, where
-named, with the real Orca under the real-Orca lock; not yet deployed; the build records are
+named, with the real Orca under the real-Orca lock; shipped that day; the build records are
 [1A](../docs/orchestration/before-other-teams/build/1A.md),
 [1B](../docs/orchestration/before-other-teams/build/1B.md),
 [1C](../docs/orchestration/before-other-teams/build/1C.md) and

@@ -46,8 +46,8 @@ feedback built ([its guide](../phase-2-feedback-review-guide.md)):** the wizard,
   2026-12-19:** several printers on several printer connectors, set up from the
   configuration area's Printers section, the printer and nozzle chosen on the Settings step
   and changed at the Send step, and sending to other Bambu Lab models as believed models,
-  against fakes and the simulated printer. **Built for its stage 3 on Sun 2026-12-20, not yet
-  shipped:** the configuration area's filaments with their profiles, Add a filament from the
+  against fakes and the simulated printer. **Built for its stage 3 on Sun 2026-12-20 and shipped
+  that day:** the configuration area's filaments with their profiles, Add a filament from the
   catalog, a profile's screen with its own advanced settings, the History with Download and Put
   back, advanced settings' Filament tab and Save as profile, and a sliced plate kept when the
   configuration changes under it. The wizard's mockup,
@@ -379,7 +379,7 @@ Sun 2026-12-06 and the plan before other Onshape groups to Sun 2026-12-20:
 
 - **Stage 3 of [the plan before other Onshape groups](2026-12-17-before-other-groups-plan.md)
   is built (Sun 2026-12-20), against stand-ins for the front server, the History joined with
-  the real front server, not yet shipped:** in the configuration area, a section for each
+  the real front server, shipped Sun 2026-12-20:** in the configuration area, a section for each
   filament with its profiles and its name, Add a filament from PenguinSlicer's catalog (up to 20
   filaments), a profile's screen with its name, purpose, Layers, what it changes and its own
   advanced settings with a value for each flow, Add a profile and Remove this profile, and the
