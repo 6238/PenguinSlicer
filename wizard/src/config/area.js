@@ -175,7 +175,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     for (const item of groups.items) {
       if (item.heading) { into.append(el('div', `${prefix}-lab`, item.heading)); continue; }
       const on = item.id === groups.current;
-      const b = button(null, `${prefix}-it${on ? ' on' : ''}`, (event) => {
+      const b = button(null, `${prefix}-it grp${on ? ' on' : ''}`, (event) => {
         event.stopPropagation();
         menuOpen = false;
         drawMenu();
@@ -419,7 +419,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       if (opened !== generation) return false;
       if (again.ok) read = again.read;
       flash = { kind: 'ok', text: result.message };
-      if (panel && typeof panel.reloadConfiguration === 'function') panel.reloadConfiguration();
+      // the user's own save: the page takes it at once, even beside a sliced plate (opening.js)
+      if (panel && typeof panel.reloadConfiguration === 'function') panel.reloadConfiguration({ ownSave: true });
       form = null;
       if (spec.then) go(spec.then.section, spec.then.screen ?? null, spec.then.params ?? {}, { keepFlash: true });
       else redraw({ keepFlash: true });

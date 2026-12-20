@@ -48,6 +48,11 @@
 #wizard .cfg-rail-it.on { background: #2f7df6; color: #fff; font-weight: 600; }
 #wizard .cfg-mn-lab, #wizard .cfg-rail-lab { font-size: 11px; line-height: 16px; letter-spacing: .05em; text-transform: uppercase; color: #6b7480; padding: 8px 10px 2px; }
 #wizard .cfg-rail-sep, #wizard .cfg-mn-sep { height: 0; border-top: 1px solid #d5d9df; margin: 8px 4px; }
+/* a profile's advanced settings: its own groups in the list's place, each with the count of its
+   changes (host.groups, unit 3A; the mockup's rules) */
+#wizard .cfg-rail-it.grp, #wizard .cfg-mn-it.grp { display: flex; align-items: center; gap: 6px; }
+#wizard .cfg-it-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-n { flex: none; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--warn-line); color: #fff; font-size: 10px; line-height: 16px; font-weight: 700; text-align: center; }
 
 /* the list of sections from 480 px, scrolling within its column; the head of the right column */
 #wizard .cfg-main { flex: 1; min-height: 0; display: flex; }

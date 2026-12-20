@@ -59,6 +59,10 @@
 //                 the printer-status icon moves into its band while it is)
 //   configDirty   whether a form of the configuration area has changes not saved (config/area.js
 //                 sets it; reloading.js waits while it is true)
+//   configurationWaiting  a newer configuration read and not taken, {revision, default_version}, or
+//                 null (stage 3, the editing design's "A plate that is open"): opening.js holds it
+//                 back while configuration.js's waitsForSlice says so (unit 3W5 fills that rule),
+//                 and takes it with takeWaiting()
 export const EMPTY_PRINTERS = Object.freeze({ printers: [], connectors: [], additions: [], removed: [], answeredAt: null, slice: null, before: false });
 
 export function createStore() {
@@ -82,6 +86,7 @@ export function createStore() {
     expired: false,
     printerStatus: null,
     printers: null,
+    configurationWaiting: null,
   };
   const listeners = new Set();
   return {

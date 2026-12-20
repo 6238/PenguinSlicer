@@ -15,6 +15,14 @@ export * from './sentences/config-sentences.js';
 export * from './sentences/printers-sentences.js';
 export * from './sentences/settings-sentences.js';
 export * from './sentences/send-sentences.js';
+// stage 3 before other Onshape groups: the words shared by its screens (unit 3A), then one file for
+// each unit (3W1 to 3W5)
+export * from './sentences/profile-words-sentences.js';
+export * from './sentences/filaments-sentences.js';
+export * from './sentences/advanced-sentences.js';
+export * from './sentences/profiles-sentences.js';
+export * from './sentences/history-sentences.js';
+export * from './sentences/open-plate-sentences.js';
 
 // The panel line's lasting use (the guide, "When the server is slow or cannot be reached").
 // A no-break space joins the figure to its unit, so a narrow panel never wraps between them.
