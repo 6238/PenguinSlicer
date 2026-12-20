@@ -10,7 +10,7 @@
     "error": {
       "code": "delivery.connector_needs_restart",
       "message": "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update.",
-      "remedy": "Send it again once it has restarted.",
+      "remedy": "Restart the printer connector on its computer, then send again.",
       "retryable": false,
       "detail": "connector d3f8a61c09b27e450 synced without the ability several_printers; delivery job j7a2c0e95 was not started at the printer",
       "where": {"stage": "waiting_for_connector"}

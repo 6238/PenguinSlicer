@@ -138,8 +138,8 @@ fitted one; the relay still refuses a send whose nozzle differs, as built.
   standard nozzle instead**, which chooses the fitted nozzle and slices again on the Preview
   step (not offered for a nozzle PenguinSlicer cannot slice for, such as an A1 reporting High
   Flow). Send turns on by itself when the printer reports the nozzle chosen.
-- **No nozzle reported yet:** "Shop H2S has not reported its nozzle yet, so PenguinSlicer
-  cannot check it." / "Send turns on when it does. You can download the file now.", Send off.
+- **No nozzle reported yet:** "PenguinSlicer cannot check the nozzle until Shop H2S reports
+  it." / "Send turns on when it does. You can download the file now.", Send off.
 - **A printer that does not report its flow** is checked by size; one grey line under the
   plate-clear line says "Shop P1S does not report its nozzle flow. Check that it has a 0.4 mm
   standard nozzle."
@@ -261,10 +261,11 @@ source, believed); whether a real P1S or X1 Carbon takes a High Flow nozzle is n
 The relay puts the page's request in the printer connector's next answer, and the printer
 connector answers from its settings file at its next contact: about a second while idle, up to
 about ten seconds while one of its printers prints (a contact every 10 seconds then, as built).
-The screen shows "Asking Shop…", then the three values; not connected, "Alex's house is not
-connected, so these cannot be shown."; with no answer in 15 seconds (a front server restarted,
-a deploy's two relays each taking half the exchange, a printer connector older than this
-release), "Shop did not answer." with **Try again**. The request lives only in the relay's
+The screen shows "Asking Shop…", then the three values; not connected, "These cannot be shown
+while Alex's house is not connected."; a printer connector started before PenguinSlicer's update,
+at once, "Alex's house needs a restart to take PenguinSlicer's update. Restart it on its
+computer, then try again."; with no answer in 15 seconds (a front server restarted,
+a deploy's two relays each taking half the exchange), "Shop did not answer." with **Try again**. The request lives only in the relay's
 memory and the server never retries it. The rest of the form works in every case.
 
 #### A printer connector's screen and the tasks

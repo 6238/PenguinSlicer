@@ -68,8 +68,11 @@ export const NEW_IP_ADDRESS = 'New IP address';
 export const ONLY_KEEPS = (connector) => `Only ${connector} keeps it.`;
 export const PASSES_IT = (connector) => `PenguinSlicer passes it to ${connector} and does not keep it.`;
 export const ASKING = (connector) => `Asking ${connector}…`;
-export const VALUES_NOT_CONNECTED = (connector) => `${connector} is not connected, so these cannot be shown.`;
+export const VALUES_NOT_CONNECTED = (connector) => `These cannot be shown while ${connector} is not connected.`;
 export const VALUES_NO_ANSWER = (connector) => `${connector} did not answer.`;
+// The printer connector cannot be asked (started before PenguinSlicer's update): the relay's
+// delivery.connector_needs_restart, at once.
+export const VALUES_NEEDS_RESTART = (connector) => `${connector} needs a restart to take PenguinSlicer's update. Restart it on its computer, then try again.`;
 export const NOZZLES_HEADING = 'Nozzles for this printer';
 export const ADD_NOZZLE = 'Add a nozzle';
 export const PRINTERS_SIZE = 'Size';
@@ -104,7 +107,7 @@ export const PRINTER_COUNT = (count) => (Number(count) === 1 ? '1 printer' : `${
 // The spec's "delete its folder on that computer, which holds their access codes" says "folder",
 // a word the page's words test refuses (tests/user-words.test.js): the build's wording says the
 // same without it.
-export const REMOVE_CONNECTOR_QUESTION = (name, printers) => `Remove the printer connector ${name} and its ${printers}? If it will not run again, delete it from that computer, since its files hold their access codes.`;
+export const REMOVE_CONNECTOR_QUESTION = (name, printers) => `Remove the printer connector ${name} and its ${printers}? If it will not run again, delete it from that computer. Its files hold their access codes.`;
 // (the build's) a printer connector with no printer: the question without its printers
 export const REMOVE_CONNECTOR_ALONE = (name) => `Remove the printer connector ${name}? If it will not run again, delete it from that computer.`;
 export const CONNECTOR_PRINT_KEEPS_GOING = (sender, printer) => `${sender}'s print on ${printer} keeps printing, but PenguinSlicer stops following it.`;

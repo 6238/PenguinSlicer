@@ -182,7 +182,7 @@ bottom, **Remove this printer** asks first; once you remove it, nobody in the On
 can send to it until it is added again. A print going on it keeps printing.
 
 A printer connector's screen has **Remove this printer connector**, which removes its
-printers too. If it will not run again, delete it from its computer, since its files hold the
+printers too. If it will not run again, delete it from its computer: its files hold the
 printers' access codes.
 
 ## Pairing again

@@ -3857,7 +3857,8 @@ class Relay:
         if sum(1 for r in live if r.get('connector') == connector
                and r.get('state') == 'adding') >= prc.MAX_ADDITIONS:
             return self._limited('add_printer', asker, 60,
-                                 'Too many printers being added to this printer connector.',
+                                 'This printer connector is already adding '
+                                 f'{prc.MAX_ADDITIONS} printers.',
                                  f'{prc.MAX_ADDITIONS} additions held for printer connector '
                                  f'{connector}, the limit')
         now = self.clock.now()

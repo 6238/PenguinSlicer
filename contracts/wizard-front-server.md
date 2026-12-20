@@ -3046,7 +3046,10 @@ a repeated `save` answers as the first and writes nothing. `404 delivery.printer
 **`GET /api/printer/printers/<id>/values`**, no query. `200 {"serial", "address",
 "access_code"}` ([printer-values.json](examples/wizard-front/printer-values.json)),
 with `Cache-Control: no-store`; `404 delivery.printer_unknown`;
-`409 delivery.connector_offline`; `504 delivery.values_no_answer`
+`409 delivery.connector_offline`; `409 delivery.connector_needs_restart` at once, from a
+printer connector started before PenguinSlicer's update, which cannot be asked
+([printer-values-needs-restart.json](examples/wizard-front/printer-values-needs-restart.json));
+`504 delivery.values_no_answer`
 ([printer-values-no-answer.json](examples/wizard-front/printer-values-no-answer.json));
 `429`. Neither the front server nor the relay retries it; the page asks again only at Try
 again. **The front server's log withholds the whole body of this answer, of the addition and of
@@ -3099,6 +3102,7 @@ profile catalog's details called the last `printer_profile_none` in Sentry's row
 | `delivery.connector_offline` | `409` | Add; the three values | true | Shown (the three values: the page's own sentence) | `printer-connector-offline.json` |
 | `delivery.nozzles_invalid` | `422` | A printer's form | false | Shown (the page prevents each) | `printer-nozzles-invalid.json` |
 | `delivery.values_no_answer` | `504` | The three values, after the wait, or at once when the printer connector answers that it does not hold the printer | true | "<connector> did not answer." with Try again | `printer-values-no-answer.json` |
+| `delivery.connector_needs_restart` | `409` | The three values, at once, from a printer connector that cannot be asked (started before PenguinSlicer's update) | false | "<connector> needs a restart to take PenguinSlicer's update. Restart it on its computer, then try again." with Try again | `printer-values-needs-restart.json` |
 | `delivery.printer_removed` | (a delivery job's final report) | Its printer, or its printer's connector, removed; `detail` `not_started`, `starting` or `printing` | false | The print card | `printer-delivery-printer-removed.json` |
 | `delivery.stop_after_removal` | (a print stop's `error`) | A print stop not yet taken when its printer was removed: the delivery job's final report then carries `print_stop` in the state `lapsed` with this error | false | The print card | `printer-print-stop-after-removal.json` |
 | `delivery.printer_was_removed` | `404` | Send, rename, add, on a printer a user removed; `where.printer` names it | false | The printer dropped from every menu at once | `printer-was-removed.json` |

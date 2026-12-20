@@ -49,8 +49,8 @@ export const NO_FILAMENT_FITS = (printer) => `None of this Onshape group's filam
 
 // The quiet line under Profile, from the table of layers.
 export const ORCA_LINE = (process, profile) => `Print settings: Orca's ${process}, with ${profile}'s changes.`;
-export const THIN_AS_MEDIUM = (size) => `Orca has nothing thinner for a ${size} mm nozzle, so Thin prints as Medium here.`;
-export const THICK_AS_MEDIUM = (size) => `Orca has nothing thicker for a ${size} mm nozzle, so Thick prints as Medium here.`;
+export const THIN_AS_MEDIUM = (size) => `Orca has nothing thinner for a ${size} mm nozzle. Thin prints as Medium here.`;
+export const THICK_AS_MEDIUM = (size) => `Orca has nothing thicker for a ${size} mm nozzle. Thick prints as Medium here.`;
 
 // A change of the profile the slice service's check refuses for this printer type and nozzle.
 // `unit` may be empty.

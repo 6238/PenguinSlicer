@@ -329,6 +329,7 @@ STAGE_2_ANSWERS = {
     ("printer_values", "printer-values.json"): 200,
     ("printer_values", "printer-connector-offline.json"): 409,
     ("printer_values", "printer-values-no-answer.json"): 504,
+    ("printer_values", "printer-values-needs-restart.json"): 409,
     ("remove_printer", "printer-removed.json"): 200,
     ("remove_printer", "printer-remove-nothing.json"): 200,
     ("send", "printer-was-removed.json"): 404,

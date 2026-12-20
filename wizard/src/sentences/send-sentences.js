@@ -33,7 +33,7 @@ export const GO_BACK_TO = (name) => `Go back to ${name}`;
 export const LAID_OUT_FOR = (name) => `Laid out for ${name}, chosen on the Send step.`;
 
 // The nozzle's line, once the parts are sliced for the chosen printer type and nozzle.
-export const NOZZLE_NOT_REPORTED_CHECK = (name) => `${name} has not reported its nozzle yet, so PenguinSlicer cannot check it.`;
+export const NOZZLE_NOT_REPORTED_CHECK = (name) => `PenguinSlicer cannot check the nozzle until ${name} reports it.`;
 export const NOZZLE_NOT_REPORTED_TODO = 'Send turns on when it does. You can download the file now.';
 export const FIT_THE_NOZZLE = (name, fitted, chosen) => `${name} has a ${fitted} nozzle. Fit the ${chosen} nozzle.`;
 export const SLICE_INSTEAD = (words) => `Slice for the ${words} nozzle instead`;

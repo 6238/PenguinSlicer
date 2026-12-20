@@ -2539,7 +2539,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.too_many_printers` | `add_printer`: past the 10 printers `adding` or `added` of a printer connector (`409`) | no |
 | `delivery.too_many_connectors` | `pair_connector`: past the 20 printer connectors `paired` of an Onshape group (`409`) | no |
 | `delivery.printer_not_named` | `send` without `printer` while the Onshape group has several printers `added` (`409`) | no |
-| `delivery.connector_needs_restart` | The final report of a delivery job not yet past the start gate whose connector syncs without `several_printers`, and a send to such a connector's printer (`409`). "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update.", "Send it again once it has restarted." | no |
+| `delivery.connector_needs_restart` | The final report of a delivery job not yet past the start gate whose connector syncs without `several_printers`, and a send to such a connector's printer (`409`). "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update.", "Restart the printer connector on its computer, then send again."; and, variant `values`, `printer_values` at once for a connector without `printer_values` (`409`, its line's `outcome` `needs_restart`): "The printer connector Shop needs a restart to take PenguinSlicer's update.", "Restart it on its computer, then try again." | no |
 | `delivery.model_cannot_be_sent_to` | `send` and `for_plate`: a printer whose model's standing is not `seen` or `believed` (`409`); its sentence by why (`errors.VARIANTS`: `model_not_known`, `model_disagrees`, `two_nozzles`, `slicing_only`, `not_in_catalog`) ([Refusals at Send](#refusals-at-send)) | no |
 | `delivery.plate_for_another_model` | `send` and `for_plate`: the plate's `printer_model` and the printer's model both known and different, compared in the one form (`409`) | no |
 | `delivery.storage_card_missing` | `send` and `for_plate`: a model whose family needs a storage card reports the card state 0 (`409`) | no |
@@ -4158,7 +4158,9 @@ Onshape group (else `404 delivery.printer_unknown`) and calls `printer_values.fe
   "access_code"}`. A `missing`, or an answer not of the contract's form, ends the request at
   once as `504 delivery.values_no_answer` with `detail` saying which. With no answer within
   `RelaySettings.values_wait_s` (15 s) on the relay's clock, the request ends
-  `504 delivery.values_no_answer`; a connector without `printer_values` meets that.
+  `504 delivery.values_no_answer`. A connector without `printer_values` (started before the
+  update) is never asked: the request ends at once `409 delivery.connector_needs_restart`,
+  variant `values`, its line's `outcome` `needs_restart`.
 - Every ask belongs to the relay that made it (found as the line writer's owner, or `relay=`):
   an answer reaching another relay, a relay started since, or a request already gone is `404
   {"error": "unknown ask"}` with the line `printer_values_dropped` (`group`, `connector`, and

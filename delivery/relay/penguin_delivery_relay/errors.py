@@ -229,7 +229,7 @@ CODES = {
     'delivery.connector_needs_restart': Code(
         'The print did not start, because the printer connector needs a restart to take '
         'PenguinSlicer\'s update.',
-        'Send it again once it has restarted.', False),
+        'Restart the printer connector on its computer, then send again.', False),
     # -- other Bambu Lab models (docs/specs/2026-12-15-other-bambu-models-design.md, "The
     # words for the printer's models"), landed as data by unit 2A; 2M raises them.
     'delivery.model_cannot_be_sent_to': Code(
@@ -374,6 +374,14 @@ VARIANTS = {
         'printing': ('[{remover} removed {name}, and PenguinSlicer|This printer was removed, '
                      'and PenguinSlicer] no longer follows this print.',
                      'Check the printer\'s screen to see how it ends.'),
+    },
+    # A delivery job's final report (`send`, the code's own), and the fetch of a printer's
+    # three values from a printer connector that cannot be asked (`values`).
+    'delivery.connector_needs_restart': {
+        'send': (CODES['delivery.connector_needs_restart'].message,
+                 CODES['delivery.connector_needs_restart'].remedy),
+        'values': ('[The printer connector {name}|The printer connector] needs a restart to take '
+                   'PenguinSlicer\'s update.', 'Restart it on its computer, then try again.'),
     },
     'delivery.printer_was_removed': {
         'send': (CODES['delivery.printer_was_removed'].message,

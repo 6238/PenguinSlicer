@@ -173,7 +173,7 @@ test('the printer type and nozzle of an entry: the plate configuration\'s two fi
 
 test('the nozzle\'s line: not reported, another fitted (with Slice for … instead when the catalog holds it), and a flow not reported', () => {
   assert.deepEqual(nozzleLineOf(printer('Shop H2S', { nozzle: null }), HF6, CATALOG), {
-    kind: 'not_reported', what: 'Shop H2S has not reported its nozzle yet, so PenguinSlicer cannot check it.', todo: 'Send turns on when it does. You can download the file now.', sendOff: true, instead: null,
+    kind: 'not_reported', what: 'PenguinSlicer cannot check the nozzle until Shop H2S reports it.', todo: 'Send turns on when it does. You can download the file now.', sendOff: true, instead: null,
   });
   assert.deepEqual(nozzleLineOf(printer('Shop H2S', { nozzle: ST4 }), HF6, CATALOG), {
     kind: 'mismatch', what: 'Shop H2S has a 0.4 mm standard nozzle. Fit the 0.6 mm High Flow nozzle.', todo: null, sendOff: true,

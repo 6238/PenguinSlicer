@@ -73,6 +73,12 @@ test('not connected, and no answer with Try again, which sends a new request; th
   const offline = await setUp({ values: steps.answer(409, printersExample('printer-connector-offline.json')) });
   assert.equal(offline.form.model().values.state, 'not_connected');
 
+  // a printer connector of before the update, which the relay answers for at once
+  const old = await setUp({ values: steps.answer(409, printersExample('printer-values-needs-restart.json')) });
+  assert.equal(old.form.model().values.state, 'needs_restart');
+  await old.clock.advance(600_000);
+  assert.equal(old.server.made('GET', /\/values$/).length, 1, 'never retried');
+
   const silent = await setUp({ values: steps.answer(504, printersExample('printer-values-no-answer.json')) });
   assert.equal(silent.form.model().values.state, 'no_answer');
   await silent.clock.advance(600_000);

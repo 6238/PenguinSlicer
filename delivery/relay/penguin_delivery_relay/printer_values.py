@@ -50,7 +50,7 @@ MAX_VALUE_CHARS = 256
 WITHHELD = '<withheld>'
 
 #: The ways a request ends, as `printer_values_asked` names them.
-SHOWN, NOT_CONNECTED, NO_ANSWER = 'shown', 'not_connected', 'no_answer'
+SHOWN, NOT_CONNECTED, NO_ANSWER, NEEDS_RESTART = 'shown', 'not_connected', 'no_answer', 'needs_restart'
 
 
 class ValuesFault(Exception):
@@ -150,9 +150,10 @@ def fetch(relay, asker, printer, connector, connector_name) -> Answer:
     """The relay's call `printer_values(asker, printer)` once it has found the printer's record
     `added` in the asker's Onshape group, its connector and the connector's name: `200
     {"serial", "address", "access_code"}`, `409 delivery.connector_offline` when the connector
-    has not synced within `online_s`, or `504 delivery.values_no_answer` when no answer came
-    within `values_wait_s` (also for a connector without `printer_values`, which is never
-    asked, and for one that answered that it does not hold the printer). Writes
+    has not synced within `online_s`, `409 delivery.connector_needs_restart` (its variant
+    `values`) at once for a connector without `printer_values`, which cannot be asked, or
+    `504 delivery.values_no_answer` when no answer came within `values_wait_s` (also for one
+    that answered that it does not hold the printer). Writes
     `printer_values_asked` with its outcome, never a value. Never retried. A fault while the
     values pass leaves as ValuesFault."""
     group = asker.group
@@ -167,13 +168,19 @@ def fetch(relay, asker, printer, connector, connector_name) -> Answer:
         return Answer(409, errors.report_for_code(
             'delivery.connector_offline', name=connector_name,
             detail=f'connector {connector} {heard}'))
+    if not relay.connector_can(connector, 'printer_values'):
+        # A printer connector of before the update cannot be asked, and the relay knows it:
+        # answered at once, with who restarts it and where, never after a wait.
+        relay.log('printer_values_asked', **line, outcome=NEEDS_RESTART)
+        return Answer(409, errors.report_for_code(
+            'delivery.connector_needs_restart', variant='values', name=connector_name,
+            detail=f'printer {printer} on connector {connector} was not asked: the connector '
+                   'does not list printer_values'))
     item = _Ask('v' + secrets.token_hex(8), group, connector, printer, relay)
     wait_s = relay.settings.values_wait_s
-    asked = relay.connector_can(connector, 'printer_values')
-    if asked:
-        with _lock:
-            _asks[item.ask] = item
-        _wake(relay, group, connector)
+    with _lock:
+        _asks[item.ask] = item
+    _wake(relay, group, connector)
     try:
         relay.clock.sleep(wait_s, item.done)
         with _lock:
@@ -183,12 +190,7 @@ def fetch(relay, asker, printer, connector, connector_name) -> Answer:
             given, refused = item.given, item.refused
         if given is None:
             relay.log('printer_values_asked', **line, outcome=NO_ANSWER)
-            if refused is not None:
-                why = refused
-            elif asked:
-                why = f'had no answer within values_wait_s {wait_s:g}'
-            else:
-                why = 'was not asked: the connector does not list printer_values'
+            why = refused if refused is not None else f'had no answer within values_wait_s {wait_s:g}'
             return Answer(504, errors.report_for_code(
                 'delivery.values_no_answer', name=connector_name,
                 detail=f'ask {item.ask} for printer {printer} on connector {connector} {why}'))

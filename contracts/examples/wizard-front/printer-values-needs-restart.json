@@ -1,0 +1,7 @@
+{
+  "code": "delivery.connector_needs_restart",
+  "message": "The printer connector Shop needs a restart to take PenguinSlicer's update.",
+  "remedy": "Restart it on its computer, then try again.",
+  "retryable": false,
+  "detail": "printer p2179899153f1b1a3 on connector d3f8a61c09b27e450 was not asked: the connector does not list printer_values"
+}

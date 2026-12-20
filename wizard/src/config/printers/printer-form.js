@@ -117,6 +117,8 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
       values = { state: 'shown', serial: answer.body.serial, address: answer.body.address, access_code: answer.body.access_code };
     } else if (!answer.ok && answer.report && answer.report.code === 'delivery.connector_offline') {
       values = { state: 'not_connected', serial: null, address: null, access_code: null };
+    } else if (!answer.ok && answer.report && answer.report.code === 'delivery.connector_needs_restart') {
+      values = { state: 'needs_restart', serial: null, address: null, access_code: null };
     } else if (!answer.ok && answer.report && GONE_CODES.has(answer.report.code)) {
       gone = true;
       values = { state: 'no_answer', serial: null, address: null, access_code: null };

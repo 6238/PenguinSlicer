@@ -56,11 +56,11 @@ test('each word names the Orca print settings its row gives, with the profile\'s
 
 test('a word the row gives as Medium says so, for Thin and for Thick', () => {
   assert.equal(quietLine(state(H2S_02, 'Pulley')),
-    "Print settings: Orca's 0.10mm Standard @BBL H2S 0.2 nozzle, with Pulley's changes. Orca has nothing thinner for a 0.2 mm nozzle, so Thin prints as Medium here.");
+    "Print settings: Orca's 0.10mm Standard @BBL H2S 0.2 nozzle, with Pulley's changes. Orca has nothing thinner for a 0.2 mm nozzle. Thin prints as Medium here.");
   const thick = structuredClone(ENTRIES);
   thick.layers['Bambu Lab H2S 0.2 nozzle'] = { ...thick.layers['Bambu Lab H2S 0.2 nozzle'], thin_as_medium: false, thick: '0.10mm Standard @BBL H2S 0.2 nozzle', thick_as_medium: true };
   assert.equal(quietLine(state(H2S_02, 'Draft', thick)),
-    "Print settings: Orca's 0.10mm Standard @BBL H2S 0.2 nozzle, with Draft's changes. Orca has nothing thicker for a 0.2 mm nozzle, so Thick prints as Medium here.");
+    "Print settings: Orca's 0.10mm Standard @BBL H2S 0.2 nozzle, with Draft's changes. Orca has nothing thicker for a 0.2 mm nozzle. Thick prints as Medium here.");
   assert.equal(quietLine(state(H2S_02, 'Structural')), "Print settings: Orca's 0.10mm Standard @BBL H2S 0.2 nozzle, with Structural's changes.");
 });
 

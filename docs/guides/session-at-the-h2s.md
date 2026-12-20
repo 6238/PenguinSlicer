@@ -77,7 +77,7 @@ from the AMS's first slot (slot 1 on the printer's screen). It showed:
 
 - the printer drew from the slot PenguinSlicer named, loading it while it prepared and
   holding it through every layer;
-- a plate sliced for Generic PETG printed from a slot set to PolyLite PETG, with no question
+- parts sliced for Generic PETG printed from a slot set to PolyLite PETG, with no question
   from the printer;
 - the printer unloaded the slot during the last layer, so after the print nothing was
   loaded;
@@ -154,8 +154,8 @@ In the order of the design's "What it is for".
       the printed file is gone within about a minute, and nothing else was removed. Note
       anything the printer said.
 - [ ] **The nozzle**: on the Send step, the printer's nozzle is the one fitted. With the
-      0.6 mm High Flow nozzle fitted, a plate sliced for it (the default) is allowed; a plate
-      sliced for another nozzle shows the nozzle's line and Send stays off until the nozzle
+      0.6 mm High Flow nozzle fitted, parts sliced for it (the default) may be sent; parts
+      sliced for another nozzle show the nozzle's line and Send stays off until the nozzle
       chosen is fitted (see [Several printers and the new nozzles](#several-printers-and-the-new-nozzles)).
 - [ ] **The filament source**: the Send step lists the external spool and each AMS slot
       with the material, colour and name the printer shows, an empty slot marked empty.
@@ -273,7 +273,7 @@ the delivery job's lines, the connector's notes, and the printer's messages.
       nozzles on its screen, fit it at the printer, choose it on the Settings step, slice and
       send. The printer prints it, and an agent reads the `send` line of it.
 - [ ] **A nozzle swap waited for**: with the 0.6 mm High Flow nozzle fitted, open the Send step
-      of a plate sliced for the 0.4 mm standard nozzle. The nozzle's line asks for the swap and
+      of parts sliced for the 0.4 mm standard nozzle. The nozzle's line asks for the swap and
       Send is off; swap the nozzle at the printer: Send turns on within about ten seconds,
       without a reload.
 - [ ] **The start as the printer connector's own message**: every send above starts. An agent

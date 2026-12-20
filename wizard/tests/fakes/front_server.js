@@ -314,6 +314,7 @@ export const PRINTERS_REFUSALS = {
   'printer-name-invalid.json': 422, 'printer-serial-invalid.json': 422,
   'printer-connector-unknown.json': 404, 'printer-connector-offline.json': 409,
   'printer-nozzles-invalid.json': 422, 'printer-values-no-answer.json': 504,
+  'printer-values-needs-restart.json': 409,
   'printer-was-removed.json': 404, 'printer-too-many-printers.json': 409,
   'printer-too-many-connectors.json': 409, 'printer-send-printer-not-named.json': 409,
   'printer-pairing-retired.json': 404, 'printer-send-model-cannot-be-sent-to.json': 409,

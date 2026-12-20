@@ -252,8 +252,8 @@ Lab profile files at `slice/tools/orca/squashfs-root/resources/profiles/BBL/fila
   fitting the plate's printer profile, as built.
 - **The quiet line** (`ORCA_LINE` *proposed*): "Print settings: Orca's ${Orca print settings},
   with ${profile}'s changes."; where the word's flag holds, it adds " Orca has nothing
-  thinner for a ${size} mm nozzle, so Thin prints as Medium here." (for Thick: "nothing
-  thicker … so Thick prints as Medium here.").
+  thinner for a ${size} mm nozzle. Thin prints as Medium here." (for Thick: "nothing
+  thicker … Thick prints as Medium here.").
 - **The slice job's line** gains `layers` and `process`, so the log shows which Orca print
   settings each slice took. **`layers` is written by the front server** from the merged
   configuration's profile, found by the submit's `config_profile_id` (below), never from the

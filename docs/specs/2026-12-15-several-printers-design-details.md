@@ -176,8 +176,8 @@ components is fixed here and in the contracts.
 - **A failed slice** for the other printer type and nozzle: the Preview step's failure as built, with
   **Go back to <name>** restoring the previous target and its slice from `slices`.
 - **The nozzle's line** (`send-step.js`), only once `slices` holds a slice for the target's
-  printer type and the nozzle chosen: fitted `null`, "<name> has not reported its nozzle yet, so PenguinSlicer
-  cannot check it." / "Send turns on when it does. You can download the file now."; fitted
+  printer type and the nozzle chosen: fitted `null`, "PenguinSlicer cannot check the nozzle until <name>
+  reports it." / "Send turns on when it does. You can download the file now."; fitted
   differing, "<name> has a <fitted> nozzle. Fit the <chosen> nozzle." with **Slice for the
   <fitted> nozzle instead** when the catalog holds the fitted nozzle for the printer type (it
   sets `nozzle`, clears nothing else and opens the Preview step); fitted matching by diameter
@@ -405,14 +405,15 @@ configuration document and does not go through the configuration's save.
   deploy's overlap, a relay started since, a request already gone) is answered `404` and
   dropped, with the line `printer_values_dropped` (`group`, `connector`, `printer`, `ask`,
   `why` `no_ask`), never a value. The page answer is `200 {"serial", "address",
-  "access_code"}`; `409 delivery.connector_offline`; `504 delivery.values_no_answer` after the
-  wait. **Four cases on the page:** asking, "Asking <connector>…"; shown; not connected,
-  "<connector> is not connected, so these cannot be shown."; no answer, "<connector> did not
-  answer." with **Try again**, which sends a new request. No answer covers a front server that
-  stopped while the request waited (the page's request ends without an answer, read as no
-  answer), the two relays of a deploy each holding half the exchange, and a connector without
-  `printer_values` (an older connector: the relay puts no ask, and the request waits out its
-  15 s). The request lives only in the relay's memory; neither the relay nor the front server
+  "access_code"}`; `409 delivery.connector_offline`; `409 delivery.connector_needs_restart` at
+  once for a connector without `printer_values` (an older connector: the relay puts no ask);
+  `504 delivery.values_no_answer` after the wait. **Five cases on the page:** asking, "Asking
+  <connector>…"; shown; not connected, "These cannot be shown while <connector> is not
+  connected."; needs a restart, "<connector> needs a restart to take PenguinSlicer's update.
+  Restart it on its computer, then try again." with **Try again**; no answer, "<connector> did
+  not answer." with **Try again**, which sends a new request. No answer covers a front server
+  that stopped while the request waited (the page's request ends without an answer, read as no
+  answer) and the two relays of a deploy each holding half the exchange. The request lives only in the relay's memory; neither the relay nor the front server
   retries it, and the page does not either until Try again.
 
   **What holds "never kept, logged or sent to Sentry":** (1) the front server's log withholds
@@ -497,7 +498,7 @@ that produces it on purpose; each passes `check_user_words.py`
 | `delivery.too_many_printers` | `409` | add | false | "The printer connector Shop already serves 10 printers." "Remove one before adding another." |
 | `delivery.too_many_connectors` | `409` | pair | false | "This Onshape group already has 20 printer connectors." "Remove one before pairing another." |
 | `delivery.printer_not_named` | `409` | send without `printer`, several printers | false | "This Onshape group has several printers, and this page did not say which." "Reload the page to choose a printer." |
-| `delivery.connector_needs_restart` | final report of a delivery job | not started at the upgrade | false | "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update." "Send it again once it has restarted." |
+| `delivery.connector_needs_restart` | final report of a delivery job; `409` of a send to such a printer connector's printer; `409` of a printer's three values, at once, from a printer connector without `printer_values` (variant `values`) | not started at the upgrade; the printer connector cannot be asked | false | "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update." "Restart the printer connector on its computer, then send again."; for the three values "The printer connector Shop needs a restart to take PenguinSlicer's update." "Restart it on its computer, then try again." |
 
 `delivery.printer_unknown` (`404`) gains the routes that name a printer it has no record of
 (send, rename), and its built sentence, which uses the retired word "paired" and the printer
@@ -1035,7 +1036,7 @@ To be built, since a command reads them.
 | `remove_connector(asker, connector, pairing)` | `DELETE /api/printer/connectors/<id>?pairing=<paired.at>` | `200`, whatever the connector's printers are doing; `429`; `StoreUnavailable` as every call. Unknown, already removed, or a `pairing` that is not the current one is `200` with nothing changed |
 | `add_printer(asker, connector, name, values, addition)` | `POST /api/printer/printers` | `202` `{"addition", "printer", "result"?}` (a repeat of one addition answers with the same ids); `404` connector, `printer_was_removed`; `409` taken, too many, `connector_offline`; `422` name, serial, access code, address; `429`; `StoreUnavailable` as every call |
 | `update_printer(asker, printer, save, name=None, nozzles_added=None, nozzles_removed=None)` | `PATCH /api/printer/printers/<id>` | as `rename_connector`, plus `404` `delivery.printer_was_removed` and `422` `delivery.nozzles_invalid`; a repeated `save` answers as the first and writes nothing; one history entry with a line for each change |
-| `printer_values(asker, printer)` | `GET /api/printer/printers/<id>/values` | `200` `{"serial", "address", "access_code"}`; `404` unknown or removed; `409` `delivery.connector_offline`; `504` `delivery.values_no_answer` (also for a connector without `printer_values`); `429`. Writes `printer_values_asked` with its outcome, never a value. Never retried by the relay or the front server |
+| `printer_values(asker, printer)` | `GET /api/printer/printers/<id>/values` | `200` `{"serial", "address", "access_code"}`; `404` unknown or removed; `409` `delivery.connector_offline`; `409` `delivery.connector_needs_restart` at once for a connector without `printer_values`; `504` `delivery.values_no_answer`; `429`. Writes `printer_values_asked` with its outcome, never a value. Never retried by the relay or the front server |
 | `remove_printer(asker, printer)` | `DELETE /api/printer/printers/<id>` | `200`, whatever the printer is doing; unknown or already removed is `200`; `429`; `StoreUnavailable` as every call |
 | `send(asker, sliced_file, print_from=None, printer=None)` | `POST /api/printer/deliveries` | as built, plus `404` `delivery.printer_was_removed` and `delivery.printer_unknown` and `409` `delivery.printer_not_named` before `delivery.not_paired` |
 | `mine(asker)` | `GET /api/printer/mine` | gains `lives`, every live delivery job of the user; `live` stays, the latest sent |
@@ -1280,8 +1281,8 @@ choices. Where the code differs from these details:
   A change of printer type at the Send step moves the instances at once (`layout.js`'s centre
   move follows the store's plate size). A change to a printer type that lacks the nozzle
   chosen is held (`pending`, `heldTarget`) with Change settings and Go back (2J2).
-- `REMOVE_CONNECTOR_QUESTION` says "delete it from that computer, since its files hold their
-  access codes" (2W2).
+- `REMOVE_CONNECTOR_QUESTION` says "delete it from that computer. Its files hold their access
+  codes." (2W2).
 - **From the text before the mockup rounds** (none of it built): the Layout step's menu of the
   printer choice; `supported` depending on the fitted nozzle selecting a printer type; Nozzle
   not known greyed; "PenguinSlicer cannot send to <name> with the nozzle it now reports.";

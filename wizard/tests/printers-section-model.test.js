@@ -167,11 +167,11 @@ test('removing a printer: free, a print PenguinSlicer follows, a print seen at t
 test('removing a printer connector: its printers counted, each print going named, none', () => {
   const house = LIST.printers.filter((p) => p.printer_connector.id === HOUSE.id);
   assert.deepEqual(removeConnectorQuestion(HOUSE, house), {
-    question: 'Remove the printer connector Alex\'s house and its 1 printer? If it will not run again, delete it from that computer, since its files hold their access codes.',
+    question: 'Remove the printer connector Alex\'s house and its 1 printer? If it will not run again, delete it from that computer. Its files hold their access codes.',
     line: 'Sam Rivera\'s print on Shop P1S keeps printing, but PenguinSlicer stops following it.',
   });
   const shop = LIST.printers.filter((p) => p.printer_connector.id === SHOP.id);
-  assert.equal(removeConnectorQuestion(SHOP, shop).question, 'Remove the printer connector Shop and its 2 printers? If it will not run again, delete it from that computer, since its files hold their access codes.');
+  assert.equal(removeConnectorQuestion(SHOP, shop).question, 'Remove the printer connector Shop and its 2 printers? If it will not run again, delete it from that computer. Its files hold their access codes.');
   assert.equal(removeConnectorQuestion(SHOP, shop).line, null);
   assert.deepEqual(removeConnectorQuestion(SHOP, [{ ...SHOP_P1S, current: { ...SHOP_P1S.current, sender: null } }]).line, 'The print on Shop P1S keeps printing, but PenguinSlicer stops following it.');
   assert.equal(removeConnectorQuestion(SHOP, []).question, 'Remove the printer connector Shop? If it will not run again, delete it from that computer.');

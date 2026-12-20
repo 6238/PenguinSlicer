@@ -203,6 +203,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-connector-offline.json](printer-connector-offline.json) | `delivery.connector_offline` at an addition | stage 2 |
 | [printer-nozzles-invalid.json](printer-nozzles-invalid.json) | `delivery.nozzles_invalid` | stage 2 |
 | [printer-values-no-answer.json](printer-values-no-answer.json) | `delivery.values_no_answer` | stage 2 |
+| [printer-values-needs-restart.json](printer-values-needs-restart.json) | `delivery.connector_needs_restart` at once for the three values, from a printer connector that cannot be asked | stage 2 |
 | [printer-was-removed.json](printer-was-removed.json) | `delivery.printer_was_removed`, at a send | stage 2 |
 | [printer-too-many-printers.json](printer-too-many-printers.json) | `delivery.too_many_printers` | stage 2 |
 | [printer-too-many-connectors.json](printer-too-many-connectors.json) | `delivery.too_many_connectors` | stage 2 |

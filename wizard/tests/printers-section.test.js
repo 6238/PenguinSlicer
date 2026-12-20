@@ -145,6 +145,15 @@ test('a printer\'s screen: no answer with Try again, and Save telling the histor
   assert.deepEqual(host.told.at(-1), { kind: 'ok', text: 'Renamed the printer Shop H2S to Lab H2S.' });
 });
 
+test('a printer\'s screen whose printer connector needs a restart says who restarts it and where, with Try again', async () => {
+  const { section, host, server } = setUp();
+  server.script('GET', /\/values$/, steps.answer(409, printersExample('printer-values-needs-restart.json')));
+  host.draw(section, 'printer', { id: byName('Shop H2S').id });
+  await settle();
+  assert.ok(texts(host.element).includes("Shop needs a restart to take PenguinSlicer's update. Restart it on its computer, then try again."));
+  assert.ok(control(host.element, 'Try again'));
+});
+
 test('a printer removed by another user while its screen is open: back to the list, saying so', () => {
   const { section, host, store } = setUp();
   host.draw(section, 'printer', { id: byName('Shop H2S').id });
@@ -161,7 +170,7 @@ test('a printer connector\'s screen: its lines, its printers, the guide link, it
   for (const expected of ['Runs on a Windows computer · Paired by Alex Chen on Nov 28', 'Garage P2S, Shop H2S', 'Moving this printer connector to another computer']) assert.ok(all.includes(expected), expected);
   assert.equal(control(host.element, 'Moving this printer connector to another computer').href, LINKS.moving);
   pressRemove(host);
-  assert.equal(host.confirmation.question, 'Remove the printer connector Shop and its 2 printers? If it will not run again, delete it from that computer, since its files hold their access codes.');
+  assert.equal(host.confirmation.question, 'Remove the printer connector Shop and its 2 printers? If it will not run again, delete it from that computer. Its files hold their access codes.');
   assert.equal(host.formSpec.remove.label, 'Remove this printer connector');
 });
 

@@ -1786,9 +1786,12 @@ name in quotation marks.
   unique in the Onshape group); the serial number, IP address and access code; and the nozzles.
   The three values are fetched once as the screen opens with `GET /api/printer/printers/<id>/values`,
   one attempt (`single`, `VALUES_ATTEMPT_S`, 30 s, past the relay's own 15 s so its `504` arrives
-  rather than the page's time-out), never retried but by Try again, in four cases: asking ("Asking
-  Shop…"), shown, not connected (`delivery.connector_offline`: "Shop is not connected, so these
-  cannot be shown."), no answer (any other failure: "Shop did not answer."). A `404` printer
+  rather than the page's time-out), never retried but by Try again, in five cases: asking ("Asking
+  Shop…"), shown, not connected (`delivery.connector_offline`: "These cannot be shown while Shop
+  is not connected."), needs a restart (`delivery.connector_needs_restart`, at once from a
+  printer connector of before the update: "Shop needs a restart to take PenguinSlicer's update.
+  Restart it on its computer, then try again.", with Try again), no answer (any other failure:
+  "Shop did not answer."). A `404` printer
   unknown or removed closes the screen. The values live in the form's memory only and go when the
   screen closes (`drop()`) or the Onshape group changes. The access code and the IP address each
   have Change and Do not change. The nozzles (at most `NOZZLES_MAX`, 8; sizes from the catalog)
@@ -1814,7 +1817,7 @@ name in quotation marks.
   it keeps printing, but PenguinSlicer stops following it." (or "The print on it keeps printing, …"
   when no sender is known). A printer connector: "Remove the
   printer connector <name> and its <n> printers? If it will not run again, delete it from that
-  computer, since its files hold their access codes."; with no printer, "Remove the printer
+  computer. Its files hold their access codes."; with no printer, "Remove the printer
   connector <name>? If it will not run again, delete it from that computer.". The specs' "delete
   its folder" says "folder", which `tests/user-words.test.js` refuses in any sentence the page
   writes. The question is worked out when Remove is pressed, as a print may have started.
@@ -2241,7 +2244,7 @@ and the wider profile catalog's and the profiles design's details.
   sentence is reached by the rule's fallback or by Printer type, which greys nothing.
 - **The quiet line** under Profile (`quietLine`): "Print settings: Orca's <Orca print settings>, with
   <profile>'s changes.", from the table of layers' row for the printer type and nozzle, and, where
-  the row gives that word as Medium's, "Orca has nothing thinner for a 0.2 mm nozzle, so Thin prints
+  the row gives that word as Medium's, "Orca has nothing thinner for a 0.2 mm nozzle. Thin prints
   as Medium here." (or "thicker", "Thick").
 - **The check** (`src/settings-watch.js`): while the Settings step is shown, once for each distinct
   body (`checkBody`: the printer type and nozzle, the configuration's ids of the filament and
@@ -4351,8 +4354,7 @@ or the focus outlives each answer) or plain text, with the nozzle's lines under 
   type's own, which the Settings step shows chosen. The plate's target rule is unchanged
   everywhere else.
 - **The nozzle's line** (`nozzleLineOf`), once the parts are sliced for the chosen printer type and
-  nozzle, in three cases: "Shop H2S has not reported its nozzle yet, so PenguinSlicer cannot check
-  it." and "Send turns on when it does. You can download the file now." (Send off); "Shop H2S has a
+  nozzle, in three cases: "PenguinSlicer cannot check the nozzle until Shop H2S reports it." and "Send turns on when it does. You can download the file now." (Send off); "Shop H2S has a
   0.4 mm standard nozzle. Fit the 0.6 mm High Flow nozzle." (Send off until the poll that reports
   the nozzle chosen), with "Slice for the 0.4 mm standard nozzle instead" only where the catalog
   holds the fitted nozzle, which sets the nozzle and opens the Preview step; "Shop H2S does not

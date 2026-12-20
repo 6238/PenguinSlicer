@@ -997,7 +997,9 @@ computer and the link to the guide page's section on getting the printer back af
   eight, each a size and a flow, with Add a nozzle and Remove (off on the last, since a printer
   has at least one). The serial number, IP address and access code are asked of the printer
   connector once as the screen opens, since PenguinSlicer itself does not keep the access code:
-  "Asking Shop…", then the values, or "Shop is not connected, so these cannot be shown.", or
+  "Asking Shop…", then the values, or "These cannot be shown while Shop is not connected.", or
+  "Shop needs a restart to take PenguinSlicer's update. Restart it on its computer, then try
+  again." at once for a printer connector started before PenguinSlicer's update, or
   "Shop did not answer." with Try again, after at most 30 seconds. They stay in the page's
   memory only while the screen is open. The access code and the IP address each have Change.
   One Save writes the name and nozzles and passes a new access code or IP address on to the
@@ -1008,8 +1010,8 @@ computer and the link to the guide page's section on getting the printer back af
   and says that a print on it keeps printing but is no longer followed.
 - **A printer connector's screen** renames it, links to "Moving this printer connector to
   another computer", and removes it with its printers: "Remove the printer connector Shop and
-  its 2 printers? If it will not run again, delete it from that computer, since its files hold
-  their access codes."
+  its 2 printers? If it will not run again, delete it from that computer. Its files hold their
+  access codes."
 
 ## Which printer a plate is for
 
@@ -1260,7 +1262,7 @@ stays a plain dropdown menu.
 - **A quiet grey line under Profile** names the Orca print settings taken, "Print settings:
   Orca's 0.24mm Balanced Quality @BBL H2S 0.6 nozzle, with Structural's changes.", and says when Orca has
   nothing thinner or thicker for the nozzle's size ("Orca has nothing thinner for a 0.2 mm
-  nozzle, so Thin prints as Medium here.").
+  nozzle. Thin prints as Medium here.").
 - **A profile the printer type cannot take.** While the step shows, the page asks the slice
   service to check the profile's changes for the printer type and nozzle chosen; a value past
   the printer's limit is one amber line, "Structural sets Outer wall acceleration to 20000
@@ -2149,7 +2151,7 @@ sliced plate no longer stands and the page may slice again by itself; that depar
 design and is open ([Choosing a printer type of another plate size at the Send step](#choosing-a-printer-type-of-another-plate-size-at-the-send-step)).
 
 **The nozzle's line,** once the parts are sliced for the chosen printer type and nozzle, has
-three cases: "Shop H2S has not reported its nozzle yet, so PenguinSlicer cannot check it." and
+three cases: "PenguinSlicer cannot check the nozzle until Shop H2S reports it." and
 "Send turns on when it does. You can download the file now." (Send off); "Shop H2S has a 0.4 mm
 standard nozzle. Fit the 0.6 mm High Flow nozzle." (Send off, and on at the first status that
 reports the nozzle chosen), with **Slice for the 0.4 mm standard nozzle instead** where

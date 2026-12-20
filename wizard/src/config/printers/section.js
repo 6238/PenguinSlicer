@@ -172,6 +172,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
       const v = m.values;
       if (v.state === 'asking') asking.replaceChildren(note(P.ASKING(m.connectorName), 'cfg-asking'));
       else if (v.state === 'not_connected') asking.replaceChildren(note(P.VALUES_NOT_CONNECTED(m.connectorName), 'cfg-asking amber'));
+      else if (v.state === 'needs_restart') asking.replaceChildren(note(P.VALUES_NEEDS_RESTART(m.connectorName), 'cfg-asking amber'), quiet(TRY_AGAIN, 'cfg-inlk', () => form.tryAgain()));
       else if (v.state === 'no_answer') asking.replaceChildren(note(P.VALUES_NO_ANSWER(m.connectorName), 'cfg-asking amber'), quiet(TRY_AGAIN, 'cfg-inlk', () => form.tryAgain()));
       else asking.replaceChildren();
       serialBox.textContent = v.serial ?? '';

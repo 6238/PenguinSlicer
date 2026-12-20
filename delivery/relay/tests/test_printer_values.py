@@ -182,20 +182,24 @@ def test_an_answer_after_the_wait_is_dropped(bench):
          'why': 'no_ask'}]
 
 
-def test_a_connector_without_printer_values_is_never_asked_and_the_wait_ends_no_answer(bench):
+def test_a_connector_without_printer_values_is_never_asked_and_answered_at_once_to_restart(bench):
+    """A printer connector of before the update cannot be asked: the relay knows it, so it
+    answers at once, naming who restarts the printer connector and where, never after a wait
+    with "Try again in a moment.", which cannot help (the stage 2 review's F11)."""
     bench.agent = dict(AGENT, **{'X-PenguinSlicer-Abilities': ','.join(
         name for name in AGENT['X-PenguinSlicer-Abilities'].split(',')
         if name != 'printer_values')})
     assert bench.sync().status_code == 200          # heard without the ability
-    fetch = asking(bench)
+    result = Fetch(bench).ended()                   # no sleeper: the fake clock never moves
+    assert result.status == 409
+    assert result.body == {
+        'code': 'delivery.connector_needs_restart',
+        'message': "The printer connector Shop needs a restart to take PenguinSlicer's update.",
+        'remedy': 'Restart it on its computer, then try again.', 'retryable': False,
+        'detail': f'printer {PRINTER} on connector {CONNECTOR} was not asked: the connector '
+                  'does not list printer_values'}
     assert asked(bench) is None
-    bench.clock.advance(bench.relay.settings.values_wait_s)
-    result = fetch.ended()
-    assert result.status == 504
-    assert result.body['code'] == 'delivery.values_no_answer'
-    assert result.body['detail'].endswith('was not asked: the connector does not list '
-                                          'printer_values')
-    assert asked_lines(bench)[-1]['outcome'] == 'no_answer'
+    assert asked_lines(bench)[-1]['outcome'] == 'needs_restart'
 
 
 def test_a_connector_that_does_not_hold_the_printer_ends_the_request_at_once(bench):
