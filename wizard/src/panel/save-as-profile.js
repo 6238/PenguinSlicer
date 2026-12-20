@@ -45,17 +45,17 @@ import {
 } from '../sentences.js';
 import { SERVICE_WORDS } from '../service-words.js';
 import { splitChanges } from '../settings.js';
+import { cleanTyped, nameKey } from './typed-names.js';
 
 export class NameTaken extends Error {}
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const list = (v) => (Array.isArray(v) ? v : []);
-// A name after case folding, as the configuration compares names (configuration.js's).
-const folded = (name) => String(name).trim().toUpperCase().toLowerCase();
-
+// A name as the screens compare names (typed-names.js): its invisible characters dropped, then by
+// its compatibility form after case folding.
 export function nameTaken(filament, name) {
-  const wanted = folded(name);
-  return Boolean(filament) && list(filament.profiles).some((p) => folded(p.name) === wanted);
+  const wanted = nameKey(cleanTyped(name));
+  return Boolean(filament) && list(filament.profiles).some((p) => nameKey(p.name) === wanted);
 }
 
 export function dialogLines(changes, table, flow) {

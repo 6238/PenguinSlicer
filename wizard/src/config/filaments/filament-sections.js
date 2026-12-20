@@ -26,6 +26,7 @@
 //                                       after a save of the user's own, taken at once (opening.js)
 //   profileScreens                      (for this factory only) 3W3's screens of a profile
 import { el } from '../../panel/telling.js';
+import { cleanTyped } from '../../panel/typed-names.js';
 import {
   FILAMENTS_ADD_PROFILE, FILAMENTS_FROM_CATALOG, FILAMENTS_HEADING, FILAMENTS_NAME, FILAMENTS_ONLY, FILAMENTS_PROFILES,
   FILAMENTS_REMOVE, FILAMENTS_REMOVE_YES, FILAMENTS_THIS,
@@ -100,7 +101,13 @@ function drawFilament(host, filamentId, params, { store }) {
   name.maxLength = NAME_MAX + 20;   // room for spaces trimmed; the refusal says the limit
   const problem = () => nameProblem(typed, read.configuration, filamentId);
   const showProblem = () => { bad.textContent = problem() ?? ''; };
-  name.addEventListener('input', () => { typed = name.value; showProblem(); host.changed(); });
+  name.addEventListener('input', () => {
+    // invisible and control characters dropped as typed, the box set again when it held one
+    typed = cleanTyped(name.value);
+    if (typed !== name.value) name.value = typed;
+    showProblem();
+    host.changed();
+  });
   const nameLabel = el('label', null, FILAMENTS_NAME);
   nameLabel.htmlFor = 'cfg-filament-name';
   const nameField = el('div', 'cfg-fld');

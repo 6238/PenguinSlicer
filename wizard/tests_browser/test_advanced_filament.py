@@ -115,7 +115,11 @@ def test_save_as_profile_saves_a_new_profile_that_the_plate_then_uses(adv, front
     assert page.locator("#adv-save-go").is_disabled()
     page.fill("#adv-save-name", "Draft")
     assert page.locator("#adv-save-taken").inner_text() == "PETG already has a profile named Draft. Choose another name."
-    page.fill("#adv-save-name", "Warm")
+    # counted in characters as the front server counts them, invisible ones dropped (review N2, N3)
+    page.fill("#adv-save-name", "\U0001F9F5" * 41)
+    assert page.eval_on_selector("#adv-save-name", "e => [...e.value].length") == 40
+    page.fill("#adv-save-name", "Wa\u200brm")
+    assert page.input_value("#adv-save-name") == "Warm"
     page.fill("#adv-save-purpose", "a warmer nozzle")
     page.click("#adv-save-go")
     page.wait_for_selector("#advanced .msg.ok")

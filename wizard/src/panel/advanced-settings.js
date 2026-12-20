@@ -23,10 +23,10 @@ import {
 } from '../sentences.js';
 import { filamentValuesPath } from './advanced-rules.js';
 import { el, message } from './telling.js';
+import { cleanTyped } from './typed-names.js';
 
 export const NAME_CHARS = 40;          // a profile's name: 1 to 40 characters (the configuration's rule)
 export const PURPOSE_CHARS = 120;      // what it is for: 1 to 120
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
 
 export function createFilamentValues({ api, settings, onChange = () => {} }) {
   const kept = new Map();      // key: {status, body}
@@ -72,9 +72,12 @@ export function createFilamentValues({ api, settings, onChange = () => {} }) {
   };
 }
 
-// Text as typed into the dialog's fields: no control character.
+// Text as typed into the dialog's fields: no control or invisible character, and at most its limit in
+// characters, counted as the front server counts them (typed-names.js); the box's own maxLength,
+// which counts UTF-16 units, is set to twice the limit so that a character outside the BMP counts once.
 const typed = (input) => {
-  const clean = input.value.replace(CONTROL, '');
+  const max = Number(input.dataset.chars) || Infinity;
+  const clean = [...cleanTyped(input.value)].slice(0, max).join('');
   if (clean !== input.value) input.value = clean;
   return clean;
 };
@@ -111,7 +114,8 @@ export function createSaveDialog({ saver, onSaved, onClosed = () => {} }) {
     const input = el('input');
     input.type = 'text';
     input.id = id;
-    input.maxLength = max;
+    input.maxLength = max * 2;
+    input.dataset.chars = String(max);
     input.autocomplete = 'off';
     label.append(el('span', null, labelText), input);
     input.addEventListener('input', () => { typed(input); if (input === name?.input) takenSaid = null; draw(); });

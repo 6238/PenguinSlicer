@@ -12,6 +12,7 @@ import {
 } from '../src/config/filaments/filament-model.js';
 import { LINE_SENTENCE } from '../src/sentences/config-sentences.js';
 import { groupScope } from '../src/config/filaments/catalog-search.js';
+import { cleanTyped } from '../src/panel/typed-names.js';
 import { builtInDefaultAnswer, catalogEntriesFor } from './fakes/front_server.js';
 
 const example = (path) => JSON.parse(readFileSync(new URL(`../../contracts/examples/${path}`, import.meta.url), 'utf8'));
@@ -43,6 +44,18 @@ test('a filament\'s name: 1 to 40 characters, and no other filament of that name
   assert.equal(nameProblem('x'.repeat(40), NEW, 'dpetg'), null);
   assert.equal(nameProblem('orange petg', NEW, 'dpetg'), 'Another filament is already named orange petg.');
   assert.equal(nameProblem('G-Flex PETG', NEW, 'dpetg'), 'Another filament is already named G-Flex PETG.');
+});
+
+test('a filament\'s name is counted in characters as the front server counts them, and one reading alike through a compatibility form is taken', () => {
+  const emoji = '\u{1F9F5}'.repeat(25);
+  assert.equal(nameProblem(emoji, NEW, 'dpetg'), null, '25 characters, 50 UTF-16 units');
+  assert.equal(nameProblem('\u{1F9F5}'.repeat(41), NEW, 'dpetg'), 'A name has 1 to 40 characters.');
+  assert.equal(nameProblem('\uFF4F\uFF52\uFF41\uFF4E\uFF47\uFF45 PETG', NEW, 'dpetg'), 'Another filament is already named \uFF4F\uFF52\uFF41\uFF4E\uFF47\uFF45 PETG.');
+});
+
+test('a filament\'s typed name loses its invisible characters before it is compared and saved', () => {
+  assert.equal(cleanTyped('Orange\u200B PETG'), 'Orange PETG');
+  assert.equal(nameProblem(cleanTyped('Orange P\u200BETG'), NEW, 'dpetg'), 'Another filament is already named Orange PETG.');
 });
 
 const entries = (filament) => ({ filaments: filament ? [filament] : [], lost: { printers: [], filaments: [] } });

@@ -2028,7 +2028,14 @@ and [the catalog's search](../docs/specs/2026-12-15-wider-profile-catalog-design
   false`); the name's two refusals (`FILAMENTS_NAME_LENGTH`, 40 characters; `FILAMENTS_NAME_TAKEN`)
   under the field with Save off; the taken name compared after case folding, though the front
   server's rule compares exactly, so two names that read alike stay apart in the Filament menu
-  (choice 2). Remove this filament asks in place of the foot (`FILAMENTS_REMOVE_ASK`, naming every
+  (choice 2). Every typed name and purpose of stage 3 (a filament's Name, a profile's Name and What
+  it is for, Add a profile, the Save as profile dialog) goes through `src/panel/typed-names.js`:
+  control and invisible characters (`\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}`, a zero-width space among them)
+  dropped as typed, names compared by `nameKey` (trimmed, NFKC, case folded, so a full-width
+  "ＰＥＴＧ" is PETG), lengths counted in characters as the front server counts them (`nameLength`; the
+  dialog cuts at 40 characters with its box's `maxLength` at twice that). A look-alike letter of
+  another script (a Cyrillic "Р") is another name; the front server, which compares exactly, takes
+  any name a hand-written request sends (the stage 3 review's N2 and N3). Remove this filament asks in place of the foot (`FILAMENTS_REMOVE_ASK`, naming every
   profile), removes by one save and opens the next filament by name (choice 8); off for the only
   filament with `FILAMENTS_ONLY`.
 - **Add a filament** (`add_filament`, `add: true`, screen `search`, `leave: LEAVE_ADD_FILAMENT`):

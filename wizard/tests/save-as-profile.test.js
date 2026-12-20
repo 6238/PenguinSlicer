@@ -82,6 +82,8 @@ test('a taken name is refused by case-folded comparison, in the read the save ap
   const petg = read().configuration.filaments.find((f) => f.id === 'dpetg');
   assert.equal(nameTaken(petg, 'draft'), true);
   assert.equal(nameTaken(petg, ' Draft '), true);
+  assert.equal(nameTaken(petg, 'Dr\u200Baft'), true, 'an invisible character makes no other name');
+  assert.equal(nameTaken(petg, '\uFF24raft'), true, 'nor a compatibility form');
   assert.equal(nameTaken(petg, 'Low fan'), false);
   assert.throws(() => apply({ choice: 'new', filamentId: 'dpetg', profileId: 'dpetgstruct', name: 'DRAFT', purpose: 'x', changes: {} }), NameTaken);
 });

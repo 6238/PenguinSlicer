@@ -54,8 +54,14 @@ test('a draft is the profile\'s name, purpose, Layers and its changes as one map
   assert.equal(draftDirty(reordered, orangeStructural), false);
 });
 
-test('typed text loses its control characters', () => {
+test('typed text loses its control characters and the invisible ones (format, line and paragraph separators)', () => {
   assert.equal(cleanTyped('Low\u0007 fan\n'), 'Low fan');
+  assert.equal(cleanTyped('Lo\u200Bw\u200D fan\u2028\u202E\uFEFF'), 'Low fan');
+});
+
+test('a profile\'s name that reads alike another\'s through a compatibility form is taken; a look-alike letter of another script is not caught', () => {
+  assert.equal(nameProblem('\uFF4C\uFF4F\uFF57 fan', petg, 'dpetgstruct'), 'Black PETG already has a profile named \uFF4C\uFF4F\uFF57 fan. Choose another name.');
+  assert.equal(nameProblem('L\u043Ew fan', petg, 'dpetgstruct'), null, 'a Cyrillic o: left as it is');
 });
 
 test('the name\'s refusals: empty or past 40 characters, and a name another profile of the filament holds (case folded)', () => {

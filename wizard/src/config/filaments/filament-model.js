@@ -6,7 +6,9 @@
 //   sortedFilaments(configuration)       its filaments by name after case folding (every list of
 //                                        filaments is alphabetical, contracts/configuration.md)
 //   profileRowLine(profile)              a profile's row: what it is for · its Layers
-//   nameProblem(name, configuration, id) the refusal of a name typed for the filament `id`, or null
+//   nameProblem(name, configuration, id) the refusal of a name typed for the filament `id`, or null:
+//                                        1 to 40 characters, none other of the same nameKey
+//                                        (typed-names.js; the screen drops invisible characters first)
 //   catalogLine(filament, entries, highFlow)
 //                                        {kind: 'amber' | 'muted', text} of the catalog filament it is
 //                                        on, from the catalog entries' answer (opening.js), or null;
@@ -17,6 +19,7 @@
 //   onlyFilament(configuration)          whether Remove this filament is off
 //   renameLine(filament, name), removeLine(filament)
 //                                        the history's line of each save (config-sentences.js says it)
+import { nameKey, nameLength } from '../../panel/typed-names.js';
 import { filamentLost } from '../../plate-target.js';
 import { YOUR_GROUP } from '../../printer-sentences.js';
 import {
@@ -46,8 +49,8 @@ export const profileRowLine = (profile) => FILAMENTS_PROFILE_LINE(profile.purpos
 
 export function nameProblem(name, configuration, filamentId) {
   const typed = String(name ?? '').trim();
-  if (!typed || typed.length > NAME_MAX) return FILAMENTS_NAME_LENGTH;
-  const taken = list(configuration && configuration.filaments).some((f) => f.id !== filamentId && folded(f.name) === folded(typed));
+  if (!typed || nameLength(typed) > NAME_MAX) return FILAMENTS_NAME_LENGTH;
+  const taken = list(configuration && configuration.filaments).some((f) => f.id !== filamentId && nameKey(f.name) === nameKey(typed));
   return taken ? FILAMENTS_NAME_TAKEN(typed) : null;
 }
 

@@ -9,7 +9,7 @@
 //                                 value as {standard, high_flow}), `drop` the names marked by Drop
 //                                 this setting
 //   draftDirty(draft, profile)    whether the form has changes not saved
-//   cleanTyped(text)              typed text without control characters
+//   cleanTyped(text)              typed text without control or invisible characters (typed-names.js)
 //   nameProblem(name, filament, profileId), purposeProblem(purpose)
 //                                 the sentence refusing a name or a purpose, or null
 //   changeOf(draft, profile, table)
@@ -44,6 +44,7 @@ import {
 } from '../../sentences/profiles-sentences.js';
 import { DEFAULT_TARGET, sortedByName } from '../../configuration.js';
 import { settingName } from '../../panel/advanced-rules.js';
+import { cleanTyped, nameKey, nameLength } from '../../panel/typed-names.js';
 import { nozzleWords } from '../../plate-target.js';
 import { supported } from '../../printer-choice.js';
 import { printerTypeAndNozzle } from '../../printer-type.js';
@@ -55,12 +56,10 @@ export const NAME_MAX = 40;
 export const PURPOSE_MAX = 120;
 export const LAYERS = Object.freeze(['thin', 'medium', 'thick']);
 
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const list = (v) => (Array.isArray(v) ? v : []);
-const folded = (name) => String(name).toUpperCase().toLowerCase();
 
-export const cleanTyped = (text) => String(text ?? '').replace(CONTROL, '');
+export { cleanTyped };
 
 export function draftOf(profile) {
   return {
@@ -86,14 +85,14 @@ export function draftDirty(draft, profile) {
 
 export function nameProblem(name, filament, profileId) {
   const wanted = String(name ?? '').trim();
-  if (!wanted || [...wanted].length > NAME_MAX) return PROFILES_NAME_LENGTH;
-  const taken = list(filament && filament.profiles).some((p) => p.id !== profileId && folded(p.name) === folded(wanted));
+  if (!wanted || nameLength(wanted) > NAME_MAX) return PROFILES_NAME_LENGTH;
+  const taken = list(filament && filament.profiles).some((p) => p.id !== profileId && nameKey(p.name) === nameKey(wanted));
   return taken ? ADVANCED_NAME_TAKEN(filament.name, wanted) : null;
 }
 
 export function purposeProblem(purpose) {
   const wanted = String(purpose ?? '').trim();
-  return !wanted || [...wanted].length > PURPOSE_MAX ? PROFILES_PURPOSE_LENGTH : null;
+  return !wanted || nameLength(wanted) > PURPOSE_MAX ? PROFILES_PURPOSE_LENGTH : null;
 }
 
 // The draft's values less the names dropped.
