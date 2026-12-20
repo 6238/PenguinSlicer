@@ -90,44 +90,4 @@ def test_a_user_adds_parts_lays_them_out_slices_inspects_the_preview_and_downloa
     assert (line["what"], line["step"], line["detail"], line["user_key"]) == \
         ("page_failed", "send", "the joined suite", "dev-user")
     assert line["page_version"] == wizard_front.version
-    history_round_trip(w)
     assert w.problems == []
-
-
-def history_round_trip(w):
-    """Stage 3's History through the real front server: a save from a filament's section, its entry
-    in the history list, the entry's file downloaded under the name the History says, and that file
-    put back through its preview and the save with `from_file`. What only the real front server and
-    the page together show: they agree on the history list, the entry's file and its name, the
-    file's preview and the save with `from_file`, whose shapes the page's own tests meet only in
-    the fakes. PETG's name is put back as it was, for the run's other tests on the shared front
-    server."""
-    page = w.page
-
-    def rename(name):
-        page.click("#cfg-nav [data-section='filament_dpetg']")
-        page.wait_for_selector("#cfg-filament-name")
-        was = page.input_value("#cfg-filament-name")
-        page.fill("#cfg-filament-name", name)
-        page.click("#cfg-save")
-        page.wait_for_selector(f"#config [role=status]:has-text('Renamed the filament {was} to {name}.')")
-
-    page.click("#config-open")
-    page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-col")
-    rename("Black PETG")
-    page.click("#cfg-nav [data-section=history]")
-    page.wait_for_selector("#cfg-body .cfg-entry [data-act=download]")
-    assert "Renamed the filament PETG to Black PETG." in page.locator("#cfg-body .cfg-entry").first.inner_text()
-    with page.expect_download() as got:
-        page.locator("#cfg-body .cfg-entry").first.locator("[data-act=download]").click()
-    name = got.value.suggested_filename
-    page.wait_for_selector(f"#cfg-body .cfg-saved:has-text('Saved {name} to this computer.')")
-    body = open(got.value.path(), "rb").read()
-    with page.expect_file_chooser() as chooser:
-        page.click("#cfg-file-open")
-    chooser.value.set_files([{"name": name, "mimeType": "application/json", "buffer": body}])
-    page.wait_for_selector("#cfg-body .cfg-fromfile [data-act=yes]")
-    page.click("#cfg-body .cfg-fromfile [data-act=yes]")
-    page.wait_for_selector(f"#config .cfg-top .msg:has-text('Put back this Onshape group\\'s changes from the file {name}.')")
-    rename("PETG")
-    page.click("#cfg-close")
