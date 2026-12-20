@@ -80,8 +80,9 @@ that builds a shape moves its text out of "To be built" into the body of the con
 its example over the as-built one of the same path under `examples/`, and deletes it from
 `to-be-built/` with its row. Every shape of printer delivery after the first prints and of
 stages 1 and 2 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)
-is built, so no contract has a "To be built" section today and the folder holds only its README;
-the rule and the check stay for the next design that fixes shapes before it builds them.
+is built. Stage 3 fixes one shape before it builds it, the page's line `config_file_chosen`,
+under "To be built" in [the wizard and the front server](wizard-front-server.md#to-be-built-stage-3-of-the-plan-before-other-onshape-groups)
+with its example in the folder, until stage 3's documents unit moves it.
 
 `python3 contracts/scripts/check_to_be_built.py` (standard library only) holds the folder to
 these rules, and the fast suites that run `check_user_words.py` run it too: every file is in

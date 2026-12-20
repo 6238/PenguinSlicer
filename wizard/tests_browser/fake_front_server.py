@@ -42,6 +42,14 @@ server of before (`before=True`), or of stage 1 (`printers_before=True`), answer
 404 front.no_such_request. A front server of now has retired the pairing routes (404
 front.no_such_request), as one of stage 2 does now that the page pairs from the Printers
 section; `pairing_retired=False` keeps them, and one of stage 1 or before answers them as built.
+
+Stage 3 of that plan (unit 3A), as the Node fake answers it (tests/fakes/front_server.js, "stage 3"):
+the history, an entry, an entry's file, the file's preview, the filament values (`filament_values_fail`)
+and the check (`profile_problems`) from the examples; with `keeps_configuration=True` (or
+`keep_configuration(differences)` mid-test) the configuration kept, saved, repeated and answered
+409 on a stale revision, its history with each save's differences, and `save_first(differences)`
+writing another user's save first (tests_browser/fake_configuration.py); `refuse_configuration(method,
+path, file or code)` refuses the next such request.
 """
 import hashlib
 import html
@@ -55,6 +63,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from tests_browser.fake_configuration import KeptConfiguration, parsed
 from tests_browser.fake_printer import FINAL, PRINTER_CODES, FakePrinter  # noqa: F401 (PRINTER_CODES for the tests)
 
 PLACEHOLDER = "__PENGUINSLICER_VERSION__"
@@ -246,11 +255,14 @@ def new_answer(configuration, name="6238 (Popcorn Penguins)", revision="r1"):
 
 
 def settings_table_2():
-    """The table of settings in format 2 the fake answers: today's settings with the format 2
-    example's filament settings and catalog. The Node fake's settingsTable2."""
+    """The table of settings in format 2 the fake answers: today's settings, each the format 2
+    example also holds taken as that example gives it (its `follows_nozzle` among them), with the
+    format 2 example's filament settings and catalog. The Node fake's settingsTable2."""
     today = example("settings-table.json")
     two = example("settings-table-2.json")
-    return {"format": 2, "orca_version": today["orca_version"], "settings": today["settings"],
+    of_two = {s["name"]: s for s in two["settings"]}
+    return {"format": 2, "orca_version": today["orca_version"],
+            "settings": [of_two.get(s["name"], s) for s in today["settings"]],
             "filament_settings": two["filament_settings"], "catalog": two["catalog"]}
 
 
@@ -313,6 +325,80 @@ def stage1_answer(method, path, configuration_unusable=False, body=b"", group=No
         # no problem by default: a test that wants the check's refusal scripts the slice service's
         # example (slice-http/profiles-check.json)
         return 200, {"problems": []}
+    return None
+
+
+# Stage 3 (unit 3A): the Node fake's CONFIGURATION_REFUSALS and stage3Step (tests/fakes/front_server.js
+# says each answer), the configuration kept by tests_browser/fake_configuration.py.
+CONFIGURATION_REFUSALS = {
+    "configuration-invalid.json": 422, "configuration-save-unknown.json": 404,
+    "configuration-file-invalid-rule.json": 422, "configuration-file-invalid-value.json": 422,
+}
+# The status and `retryable` of the front server's codes a stage 3 refusal may name (the Node fake's
+# FRONT_CODES, the contract's table "The front server's error reports").
+FRONT_STATUS = {
+    "front.configuration_changed": (409, False), "front.configuration_invalid": (422, False),
+    "front.slice_unreachable": (503, True), "front.state_bucket_unreachable": (503, True),
+    "front.too_many_requests": (429, True), "front.bad_request": (400, False),
+    "front.no_such_request": (404, False), "front.unexpected": (500, True),
+}
+
+
+def front_refusal(code):
+    """(status, the front server's report of `code`), its status and `retryable` the contract's."""
+    status, retryable = FRONT_STATUS[code]
+    return status, error_report(code, retryable=retryable)
+
+
+_HISTORY_ENTRY = re.compile(r"/api/configuration/history/([^/]+)")
+_HISTORY_FILE = re.compile(r"/api/configuration/history/([^/]+)/file")
+_ENTRY_ID = re.compile(r"[a-z0-9]{20}")
+
+
+def _kept_refusal(status, body):
+    if body["code"] == "front.configuration_save_unknown":
+        return status, example("wizard-front/configuration-save-unknown.json")
+    return front_refusal(body["code"])
+
+
+def stage3_answer(server, method, path, body):
+    """The answer of a stage 3 request, or None for any other."""
+    route = path.split("?")[0]
+    query = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+    kept = server.kept
+    if kept and method == "GET" and route == "/api/configuration" and query.get("shape") == ["new"]:
+        return 200, kept.answer()
+    if kept and method == "PUT" and route == "/api/configuration":
+        status, answer = kept.save(parsed(body))
+        return (200, answer) if status == 200 else _kept_refusal(status, answer)
+    if method == "GET" and route == "/api/configuration/history":
+        return 200, kept.history() if kept else example("wizard-front/configuration-history.json")
+    found = _HISTORY_FILE.fullmatch(route)
+    if method == "GET" and found:
+        if kept:
+            status, answer, headers = kept.file(found.group(1))
+            return (200, answer, headers) if status == 200 else _kept_refusal(status, answer)
+        if not _ENTRY_ID.fullmatch(found.group(1)):
+            return front_refusal("front.bad_request")
+        group = query.get("group", [example("wizard-front/me.json")["groups"][0]["id"]])[0]
+        return 200, example("configuration-file.json"), {
+            "Content-Disposition": f'attachment; filename="penguinslicer-{group}-2026-12-15.json"'}
+    found = _HISTORY_ENTRY.fullmatch(route)
+    if method == "GET" and found:
+        if kept:
+            status, answer = kept.entry(found.group(1))
+            return (200, answer) if status == 200 else _kept_refusal(status, answer)
+        if not _ENTRY_ID.fullmatch(found.group(1)):
+            return front_refusal("front.bad_request")
+        return 200, {**example("wizard-front/configuration-history-entry.json"), "entry": found.group(1)}
+    if method == "POST" and route == "/api/configuration/file-preview":
+        return 200, example("wizard-front/configuration-file-preview.json")
+    if method == "GET" and route == "/api/filament-values":
+        if server.filament_values_fail:
+            return front_refusal("front.slice_unreachable")
+        return 200, example("slice-http/filament-values.json")
+    if method == "POST" and route == "/api/profiles/check":
+        return 200, {"problems": server.profile_problems or []}
     return None
 
 
@@ -392,7 +478,14 @@ def default_answer(method, path, body=b""):
 
 class FakeFrontServer:
     def __init__(self, dist, version=None, printer=False, extra_origin=None, panel_lines_s=None,
-                 before=False, configuration_unusable=False, printers_before=False, pairing_retired=None):
+                 before=False, configuration_unusable=False, printers_before=False, pairing_retired=None,
+                 keeps_configuration=False, profile_problems=None, filament_values_fail=False):
+        # Stage 3 (the module's docstring): the configuration kept, what the check answers, the
+        # filament values failing, and the refusals a test asked for with `refuse_configuration`.
+        self.kept = None
+        self.configuration_refusals = []
+        self.profile_problems = profile_problems
+        self.filament_values_fail = filament_values_fail
         # Stage 1 (the module's docstring): a front server of before, and the unusable form of
         # the merged configuration; both attributes a test may set later.
         self.before = before
@@ -420,6 +513,8 @@ class FakeFrontServer:
         self.page_ids = []
         self.lines = []                 # each batch of POST /api/onshape/lines: (its headers, its body)
         self.lock = threading.Lock()
+        if keeps_configuration:
+            self.keep_configuration()
         self.lines_arrived = threading.Condition(self.lock)   # told of each batch, for a test to wait on
         self.window_report = None
         # the printer's requests (phase 5), and each delivery job's open streams: a queue each,
@@ -639,6 +734,18 @@ class FakeFrontServer:
                     scripted.released.wait()
                     scripted = scripted.answer
                 if scripted is None and not server.before:
+                    # stage 3 (the module's docstring): a refusal asked for, then its routes
+                    with server.lock:
+                        refused = next((r for r in server.configuration_refusals if r[0] == method and r[1] == route), None)
+                        if refused is not None:
+                            server.configuration_refusals.remove(refused)
+                        if refused is not None:
+                            refusal = refused[2]
+                            scripted = (CONFIGURATION_REFUSALS[refusal], example(f"wizard-front/{refusal}")) \
+                                if refusal in CONFIGURATION_REFUSALS else front_refusal(refusal)
+                        else:
+                            scripted = stage3_answer(server, method, self.path, body)
+                if scripted is None and not server.before:
                     scripted = stage1_answer(method, self.path, server.configuration_unusable, body,
                                              self.headers.get("X-PenguinSlicer-Group"), server.configuration_new)
                 answer = scripted if scripted is not None else default_answer(method, self.path, body)
@@ -770,6 +877,32 @@ class FakeFrontServer:
             raise ValueError(f"{file} is not a refusal of stage 2's routes")
         with self.lock:
             self.printers_refusals.append((method, path, file))
+
+    # ---- stage 3 (unit 3A): the configuration kept, the Node fake's methods of the same names
+
+    def keep_configuration(self, differences=None):
+        """From now on the Onshape group's configuration is kept, starting from `differences` as
+        another user's save; gives the KeptConfiguration (its add_entry adds a test's entry)."""
+        me = example("wizard-front/me.json")
+        kept = KeptConfiguration(example("configuration-default-2.json"), me["groups"][0]["id"],
+                                 me["groups"][0]["name"], me["user"]["name"], differences)
+        with self.lock:
+            self.kept = kept
+        return kept
+
+    def save_first(self, differences, by="Sam Rivera", at=None, save=None, lines=None):
+        """Another user's save, written now, the configuration kept from now on if it was not."""
+        kept = self.kept or self.keep_configuration()
+        with self.lock:
+            return kept.save_first(differences, by=by, at=at, save=save, lines=lines)
+
+    def refuse_configuration(self, method, path, refusal):
+        """The next `method` request to `path` is refused with a refusal example of stage 3
+        (CONFIGURATION_REFUSALS) or the front server's report of a code (FRONT_STATUS)."""
+        if refusal not in CONFIGURATION_REFUSALS and refusal not in FRONT_STATUS:
+            raise ValueError(f"{refusal} is neither a refusal example of stage 3 nor a front server's code")
+        with self.lock:
+            self.configuration_refusals.append((method, path, refusal))
 
     def serve_as_before(self, on=True):
         """From now on a front server of before (on) or the newer one (off), its answers' version

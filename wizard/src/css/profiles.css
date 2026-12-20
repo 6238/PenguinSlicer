@@ -1,0 +1,7 @@
+/* Unit 3W3's style (a profile's screen, What it changes, its advanced settings in the area, Add a
+   profile), taken from the mockup "before other Onshape groups"
+   (docs/mockups/before-other-groups/css/config.css, its fourth round, "a profile's advanced
+   settings in the configuration area"). One file for each unit of stage 3 (made empty by unit 3A),
+   so that units built at the same time never edit one style sheet; the area's own rules stay in
+   config.css, which no unit of stage 3 edits (the list's own groups with their counts, .grp,
+   .cfg-it-name and .cfg-n, are already there, the area's). */

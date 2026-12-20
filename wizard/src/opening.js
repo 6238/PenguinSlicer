@@ -45,7 +45,7 @@
 // so, but never on the Send step (the wider profile catalog's "A stored plate").
 import {
   DEFAULT_TARGET, catalogPrinter, configurationNewProblem, entriesProblem, entriesRequest, firstChoice, isFormat1Answer,
-  meProblem, resolveConfiguration, settleChoice, settingsTableProblem, tableView,
+  meProblem, resolveConfiguration, settleChoice, settingsTableProblem, tableView, takesWaiting, waitsForSlice,
 } from './configuration.js';
 import { chooseByUser } from './home.js';
 import { createPlateTarget } from './plate-target.js';
@@ -109,9 +109,18 @@ export async function endOpening(opening, { report, mark }) {
 // notice of a group the user left is shown on opening. `clock` and `random` time the quiet retries
 // of an older answer; `version` is the page's own version (from its <meta> unless given); `doc` the
 // document whose visibility and menus start a read (none in a test that gives none).
+//
+// From stage 3 (the editing design's "A plate that is open"; unit 3A's seam, whose two rules unit
+// 3W5 fills in configuration.js, `waiting` here only so a test can give its own): a newer
+// configuration read while waitsForSlice(state) says so is held back, the store's
+// `configurationWaiting` saying it waits, until takesWaiting(state, before) says a change of the
+// store takes it or takeWaiting() is called (Slice again); a read asked after the user's own save,
+// reloadConfiguration({ownSave: true}), takes the newer configuration at once. The outcome carries
+// takeWaiting().
 export async function openWizard({
   api, store, panel, storage, choose = chooseByUser, groupChoice = null,
   clock = realClock, random = Math.random, version = pageVersion(), doc = globalThis.document ?? null, menuGapMs = MENU_READ_GAP_MS,
+  waiting = { waitsForSlice, takesWaiting },
 }) {
   const tell = (report, key) => panel.notify({ kind: 'error', what: report.message, todo: report.remedy, key });
   // The printer type and nozzle the plate is sliced for now, and the one the store's configuration
@@ -165,9 +174,16 @@ export async function openWizard({
     retries += 1;
   }
 
+  // A newer configuration held back (stage 3), and the user's own saves asked and served: a read
+  // started after an own save takes what it reads at once.
+  let waitingBody = null;
+  let ownSaves = 0;
+  let ownServed = 0;
+
   // One read of the configuration, then of the catalog entries when the configuration changed.
-  // Resolves true when the page holds a configuration read now or before.
-  async function readConfiguration() {
+  // Resolves true when the page holds a configuration read now or before. `own` is the count of the
+  // user's own saves this read was started after, or null when none waits to be served.
+  async function readConfiguration(own = null) {
     const raw = await api.get(CONFIGURATION_PATH);
     if (!raw.ok) { tell(raw.report, 'configuration'); return false; }
     hear(versionOf(raw));
@@ -183,19 +199,53 @@ export async function openWizard({
     if (!answer.ok) { tell(answer.report, 'configuration'); return false; }
     retries = 0;
     const body = answer.body;
-    const { group, plate } = store.get();
+    const { group } = store.get();
     if (held && held.group === group && held.revision === body.revision && held.defaultVersion === body.default_version) {
+      if (own !== null) ownServed = Math.max(ownServed, own);
+      // the configuration held again: one waiting is no longer newer
+      if (waitingBody) { waitingBody = null; store.set({ configurationWaiting: null }); }
       if (store.get().configName !== body.name) store.set({ configName: body.name });
       return true;
     }
+    if (held && held.group === group && own === null && waiting.waitsForSlice(store.get())) {
+      const mark = { revision: body.revision, default_version: body.default_version };
+      waitingBody = body;
+      const was = store.get().configurationWaiting;
+      if (!was || was.revision !== mark.revision || was.default_version !== mark.default_version) store.set({ configurationWaiting: mark });
+      return true;
+    }
+    if (!(await adopt(body))) return false;
+    if (own !== null) ownServed = Math.max(ownServed, own);
+    return true;
+  }
+
+  // A configuration read taken: the catalog entries read for it, then worked out and taken into the
+  // store; any configuration waiting is superseded.
+  async function adopt(body) {
+    const { group, plate } = store.get();
     const target = targetNow();
     const found = usable(await api.post(ENTRIES_PATH, { json: entriesRequest(body.configuration, target) }), ENTRIES_PATH, entriesProblem);
     if (!found.ok) { tell(found.report, 'catalog-entries'); return false; }
     entries = found.body;
     held = { group, revision: body.revision, defaultVersion: body.default_version };
     heldBody = body;
+    if (waitingBody === body || store.get().configurationWaiting) { waitingBody = null; store.set({ configurationWaiting: null }); }
     take(target, plate);
     return true;
+  }
+
+  // The configuration waiting taken now (Slice again, or a change of the store takesWaiting names);
+  // resolves true once taken, false when none waits or it could not be.
+  let taking = null;
+  function takeWaiting() {
+    if (!waitingBody) return Promise.resolve(false);
+    if (taking) return taking;
+    taking = (async () => {
+      await reading;
+      const body = waitingBody;
+      return body ? adopt(body) : false;
+    })().finally(() => { taking = null; });
+    return taking;
   }
 
   // The held configuration worked out for `target` and taken into the store, with the plate's
@@ -249,11 +299,15 @@ export async function openWizard({
 
   let reading = null;
   let lastReadAt = null;
-  function reloadConfiguration() {
-    if (reading) return reading;
+  // reloadConfiguration({ownSave}): one read, coalesced with one in flight; after the user's own save
+  // ({ownSave: true}) a read in flight is followed by one started after the save, which takes it.
+  function reloadConfiguration(options = {}) {
+    if (options && options.ownSave === true) ownSaves += 1;
+    if (reading) return options && options.ownSave === true ? reading.then(() => reloadConfiguration()) : reading;
     lastReadAt = clock.now();
+    const own = ownSaves > ownServed ? ownSaves : null;
     reading = (async () => {
-      if (!(await readConfiguration())) return;
+      if (!(await readConfiguration(own))) return;
       const target = resolvedFor ?? targetNow();
       if (table && !catalogPrinter(table, target.printer, target.nozzle_flow)) await readTable();
     })().finally(() => { reading = null; });
@@ -299,6 +353,8 @@ export async function openWizard({
     }
     if (Object.keys(patch).length) storage.update(patch);
     if (state.step !== before.step) reloadConfiguration();
+    // a configuration waiting, taken when the rule says this change takes it (stage 3)
+    if (waitingBody && waiting.takesWaiting(state, before)) takeWaiting();
     // a new printer type and nozzle for the plate, after any read in flight
     if (!sameTarget(state.plate.sliceFor, before.plate.sliceFor) && (state.plate.sliceFor || before.plate.sliceFor)) {
       retargeting = retargeting.catch(() => {}).then(() => reading).then(retarget);
@@ -335,5 +391,5 @@ export async function openWizard({
       await reading;
     } while (seen !== retargeting);
   }
-  return { opened: true, selfReload, workedOut };
+  return { opened: true, selfReload, workedOut, takeWaiting };
 }

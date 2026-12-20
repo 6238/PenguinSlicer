@@ -1,0 +1,65 @@
+{
+  "about": "What the page of stage 2 before other Onshape groups wrote into the browser's storage (records) and the tab's (tab) doing tests/fakes/stage-boundary-actions.js's playPage on the fake clock at its start, with src/storage.js and src/seen-endings.js as they stood at main 944872d9, the end of stage 2 (recorded by unit 3A with a script that printed the fake records after playPage). tests/stage-boundary-3.test.js reads it with the page of stage 3.",
+  "records": {
+    "currentGroup": "61a9c0d2e4b7f80012345678",
+    "lastPrinter/61a9c0d2e4b7f80012345678": "p2179899153f1b1a3",
+    "owner": "5f0c2a9e1b7d4c3a8e6f1234",
+    "plates/plate-1": {
+      "format": 1,
+      "plate_id": "plate-1",
+      "user": "5f0c2a9e1b7d4c3a8e6f1234",
+      "group": "61a9c0d2e4b7f80012345678",
+      "parts": [
+        {
+          "sha256": "abababababababababababababababababababababababababababababababab",
+          "units": "mm",
+          "name": "Bracket",
+          "saved": true
+        }
+      ],
+      "instances": [],
+      "settings": {
+        "filament": "PETG",
+        "profile": "Structural",
+        "config_filament_id": "dpetg",
+        "config_profile_id": "dpetgstruct",
+        "changes": {
+          "wall_loops": "4",
+          "nozzle_temperature": "250"
+        }
+      },
+      "slice": null,
+      "step": "send",
+      "advanced": false,
+      "last_used_ms": 1795896000000,
+      "nozzle": {
+        "diameter_mm": 0.6,
+        "flow": "high_flow"
+      },
+      "target": {
+        "printer": "p2179899153f1b1a3",
+        "name": "Shop H2S"
+      },
+      "slices": {
+        "Bambu Lab H2S 0.6 nozzle|high_flow": "s-0001"
+      }
+    },
+    "seen_endings": {
+      "format": 1,
+      "entries": [
+        {
+          "id": "e0123456789abcdef",
+          "group": "61a9c0d2e4b7f80012345678",
+          "printer": "p2179899153f1b1a3",
+          "badge_ms": 1795896000000,
+          "seen_ms": 1795896000000
+        }
+      ]
+    },
+    "uploadUnits": "in"
+  },
+  "tab": {
+    "penguinslicer.plate_id": "plate-1",
+    "penguinslicer.owner_stored": "1"
+  }
+}

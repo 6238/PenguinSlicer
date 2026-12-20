@@ -64,7 +64,9 @@ def test_the_unusable_form_is_answered_when_the_test_asks_for_it(dist):
 def test_the_table_of_settings_in_format_2_is_answered_to_format_2_only(dist):
     with FakeFrontServer(dist) as server:
         table = settings_table_2()
-        assert table["settings"] == example("settings-table.json")["settings"]
+        two = {s["name"]: s for s in example("settings-table-2.json")["settings"]}
+        assert table["settings"] == [two.get(s["name"], s) for s in example("settings-table.json")["settings"]]
+        assert next(s for s in table["settings"] if s["name"] == "layer_height")["follows_nozzle"] is True
         assert table["catalog"] == example("settings-table-2.json")["catalog"]
         assert ask(server, "GET", "/api/settings-table?format=2") == (200, VERSION, table)
         assert ask(server, "GET", "/api/settings-table")[2] == example("settings-table.json")

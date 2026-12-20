@@ -5,7 +5,11 @@
 //   1. one band, "Configuration · <Onshape group>", with Close at its right end;
 //   2. the sections of the registry (sections.js) as one list from 480 px and as the band's menu
 //      below 480 px (container queries in css/config.css), scrolling within their place;
-//   3. on an item or a task, a button naming where it goes back to, before the title;
+//      (a provider's sections, one for each filament, made from the configuration as last read;
+//      a section no longer listed opens the first section in its place);
+//   3. on an item or a task, a button naming where it goes back to, before the title; nothing
+//      deeper but a profile's advanced settings, whose own groups stand in the list's place and
+//      in the band's menu while it is shown (host.groups, sections.js);
 //   4. the line under an item's title;
 //   5. one form with one foot (form.js), a confirmation asked in place of the foot;
 //   6. nothing opens below an item: a nozzle is added as a new row of the printer's list, and the
@@ -31,7 +35,8 @@
 import { el, message } from '../panel/telling.js';
 import { YOUR_GROUP } from '../printer-sentences.js';
 import {
-  AREA_BACK_TO, AREA_CAPTION, AREA_SECTIONS, FORM_CANCEL, FORM_REVERT, GEAR_NAME, SAVE_AGAIN, UNUSABLE_TODO, UNUSABLE_WHAT,
+  AREA_BACK_TO, AREA_CAPTION, AREA_GROUPS, AREA_GROUPS_NAMED, AREA_SECTIONS, FORM_CANCEL, FORM_REVERT, GEAR_NAME, SAVE_AGAIN, UNUSABLE_TODO,
+  UNUSABLE_WHAT,
 } from '../sentences/config-sentences.js';
 import { withForDownload } from './for-download.js';
 import { footOf, questionOf } from './form.js';
@@ -74,6 +79,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   let lastSave = null;          // the save Save again makes again
   let busy = false;
   let generation = 0;           // which opening a read answers
+  let groups = null;            // a screen's own groups in the list's place (host.groups), or null
 
   // ---- the column the screen draws in: the question, the top messages, the line, the screen's
   // own content, the save's message and the foot
@@ -86,8 +92,11 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   const column = el('div', 'cfg-col');
   column.append(ask, top, kind, content, said, foot);
 
+  // the sections as the registry makes them for the configuration as last read (a provider's, one
+  // for each filament, follow it)
+  const listed = () => registry.sections(read);
   const sectionOf = (id) => {
-    const section = registry.section(id);
+    const section = registry.section(id, read);
     if (!section) return null;
     return extend[id] ? extend[id](section) : section;
   };
@@ -145,7 +154,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
 
   // ---- the band, the list and the menu of sections, the head
   function sectionButtons(into, prefix) {
-    for (const section of registry.sections()) {
+    if (groups) { groupButtons(into, prefix); return; }
+    for (const section of listed()) {
       if (section.apart) into.append(el('div', `${prefix}-sep`));
       if (section.heading) into.append(el('div', `${prefix}-lab`, section.heading));
       const on = at && at.section === section.id;
@@ -159,6 +169,27 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       into.append(b);
     }
   }
+
+  // a screen's own groups in the list's place (host.groups): a heading, or an item with its count
+  function groupButtons(into, prefix) {
+    for (const item of groups.items) {
+      if (item.heading) { into.append(el('div', `${prefix}-lab`, item.heading)); continue; }
+      const on = item.id === groups.current;
+      const b = button(null, `${prefix}-it grp${on ? ' on' : ''}`, (event) => {
+        event.stopPropagation();
+        menuOpen = false;
+        drawMenu();
+        groups.choose(item.id);
+        scroller.scrollTop = 0;
+      });
+      b.append(el('span', 'cfg-it-name', item.label));
+      if (item.count) b.append(el('span', 'cfg-n', String(item.count)));
+      b.dataset.group = item.id;
+      if (on) b.setAttribute('aria-current', 'true');
+      into.append(b);
+    }
+  }
+  const currentGroup = () => (groups ? groups.items.find((item) => !item.heading && item.id === groups.current) ?? null : null);
 
   function backButton() {
     const b = button(`‹ ${back.label}`, 'cfg-b cfg-back', () => back.open());
@@ -175,7 +206,20 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     const hadFocus = active && (line.contains(active) || head.contains(active))
       ? (active.id === 'cfg-menu-btn' ? 'menu' : 'back') : null;
     line.replaceChildren();
-    if (back) {
+    if (back && groups) {
+      // a profile's advanced settings below 480 px: the way back, then the menu of its groups,
+      // named by the group shown
+      line.append(backButton());
+      const name = currentGroup()?.label ?? '';
+      const m = button(name, 'cfg-b cfg-menu-btn', (event) => { event.stopPropagation(); menuOpen = !menuOpen; drawMenu(); });
+      m.id = 'cfg-menu-btn';
+      m.title = name;
+      m.setAttribute('aria-haspopup', 'menu');
+      m.setAttribute('aria-controls', 'cfg-menu');
+      m.setAttribute('aria-label', AREA_GROUPS_NAMED(name));
+      m.append(el('span', 'cfg-caret'));
+      line.append(m);
+    } else if (back) {
       line.append(backButton());
       const t = el('span', 'cfg-line-title', title ?? '');
       t.title = title ?? '';
@@ -191,6 +235,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       line.append(m);
     }
     nav.replaceChildren();
+    nav.setAttribute('aria-label', groups ? (groups.label || AREA_GROUPS) : AREA_SECTIONS);
+    nav.classList.toggle('adv-groups', Boolean(groups));
     sectionButtons(nav, 'cfg-rail');
     head.replaceChildren();
     head.hidden = !back;
@@ -209,7 +255,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
 
   function drawMenu() {
     menu.replaceChildren();
-    menu.hidden = !(menuOpen && !back);
+    menu.hidden = !(menuOpen && (!back || groups));
+    menu.setAttribute('aria-label', groups ? (groups.label || AREA_GROUPS) : AREA_SECTIONS);
     const opener = $('#cfg-menu-btn');
     if (opener) opener.setAttribute('aria-expanded', String(!menu.hidden));
     if (menu.hidden) return;
@@ -310,8 +357,17 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
 
   // ---- moving between screens
   function go(sectionId, screenId, params = {}, { keepFlash = false } = {}) {
-    const section = sectionOf(sectionId);
+    // a section no longer listed (a filament removed, by this save or another user's) opens the
+    // first section in its place
+    let section = sectionOf(sectionId);
+    if (!section) {
+      const first = listed()[0];
+      section = first ? sectionOf(first.id) : null;
+      screenId = null;
+      params = {};
+    }
     if (!section) return;
+    groups = null;
     const screen = screenId && section.screens[screenId] ? screenId : section.first;
     if (handle && typeof handle.close === 'function') handle.close();
     handle = null;
@@ -363,7 +419,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       if (opened !== generation) return false;
       if (again.ok) read = again.read;
       flash = { kind: 'ok', text: result.message };
-      if (panel && typeof panel.reloadConfiguration === 'function') panel.reloadConfiguration();
+      // the user's own save: the page takes it at once, even beside a sliced plate (opening.js)
+      if (panel && typeof panel.reloadConfiguration === 'function') panel.reloadConfiguration({ ownSave: true });
       form = null;
       if (spec.then) go(spec.then.section, spec.then.screen ?? null, spec.then.params ?? {}, { keepFlash: true });
       else redraw({ keepFlash: true });
@@ -405,6 +462,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     confirm(spec) { confirmation = spec; drawFoot(); },
     open(sectionId, screenId = null, params = {}) { guarded(() => go(sectionId, screenId, params)); },
     tell({ kind: k = 'ok', text }) { flash = { kind: k, text }; drawTop(); },
+    groups(spec) { groups = spec ?? null; menuOpen = false; drawChrome(); },
     context: { api, store, clock, storage, configuration },
   };
 
@@ -426,7 +484,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     for (const selector of COVERED) { const covered = $(selector); if (covered) covered.inert = true; }
     view.hidden = false;
     scroller.replaceChildren(column);
-    const first = sectionId ?? (registry.sections()[0] ? registry.sections()[0].id : null);
+    groups = null;
+    const first = sectionId ?? (listed()[0] ? listed()[0].id : null);
     at = first ? { section: first, screen: null, params } : null;
     drawChrome();
     setFlags();
@@ -456,6 +515,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     outcome = null;
     read = null;
     at = null;
+    groups = null;
     view.hidden = true;
     for (const selector of COVERED) { const covered = $(selector); if (covered) covered.inert = false; }
     setFlags();

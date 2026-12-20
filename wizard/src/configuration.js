@@ -162,6 +162,26 @@ export function resolveConfiguration(answer, entries, target) {
   };
 }
 
+// ---- an open plate when the configuration changes (the editing design's "A plate that is open";
+// unit 3W5 fills both rules, landed by unit 3A as the page of stage 2 behaves: a newer configuration
+// is taken at once). opening.js asks them; it holds a newer read back as `configurationWaiting`
+// while waitsForSlice says so, takes it at once after the user's own save, and takes it when
+// takesWaiting says so or when its takeWaiting() is called (Slice again).
+
+// Whether a newer configuration read now waits rather than being taken: the store's state as it is.
+export function waitsForSlice(state) {
+  void state;
+  return false;
+}
+
+// Whether a change of the store (`state` after, `before` before it) takes the waiting
+// configuration: a move to the Parts, Settings or Layout step, for one.
+export function takesWaiting(state, before) {
+  void state;
+  void before;
+  return false;
+}
+
 // The table of settings as the page uses it: the table as answered, its `process_values` (format 1's,
 // when a front server of before answered) with the catalog entries' over them, so that a profile's
 // value of a setting is read from one place (settings.js, layout.js). Null before the table.
