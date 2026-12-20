@@ -278,7 +278,7 @@ layout's worker, `wizard.preview_failed` for the layer preview's).
 | `wizard.part_over_size` | Can act on | The file's size and the limit by [the rule for sizes](README.md#sizes-a-user-reads): "bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added.", with no triangle count |
 | `wizard.too_many_parts`, `wizard.too_many_instances` | Can act on | |
 | `wizard.setting_refused` | Can act on | A setting's value that does not fit |
-| `wizard.plate_not_ready` | Can act on | A filament or profile the configuration no longer offers: choose another on the Settings step |
+| `wizard.plate_not_ready` | Can act on | A filament or profile the configuration no longer offers: choose another on the Settings step; or a profile an Onshape group added that holds a setting PenguinSlicer no longer has, or a value it no longer takes, refused before the plate is sent: choose another profile, or drop the setting on the profile's screen in the configuration (a built-in default profile is never refused this way) |
 | `wizard.plate_configuration_over_size` | The service's | As `slice.bad_plate_configuration`: the page's plates always fit, so a larger one is the page's fault |
 | `wizard.layout_failed` | The service's | `retryable` true: reloading the page keeps the plate |
 | `wizard.preview_failed` | The service's | `retryable` true: reloading the page keeps the plate |

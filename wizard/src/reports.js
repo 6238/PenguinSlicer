@@ -46,7 +46,7 @@ const PAGE_LINES = {
   printer_chosen: ['where', 'from', 'to', 'nozzle', 'fitted', 'outcome', 'slice'],
   catalog_lost_shown: ['lost'],
   printer_type_none: ['printer', 'model', 'diameter_mm', 'flow', 'reason'],
-  // stage 3 (contracts/wizard-front-server.md, "To be built: stage 3 …"): how a press of Put back
+  // stage 3 (contracts/wizard-front-server.md, "The page's line when a file is chosen …"): how a press of Put back
   // from a file ended, the file's size and whether the page could read it; never its name or text
   config_file_chosen: ['chooser', 'file_bytes', 'file_read'],
 };

@@ -744,6 +744,18 @@ Nothing defends against a user of the same Onshape group or the owner, as the ow
 
 ## Differences from the code as built
 
+Everything below is built across the three stages of
+[the plan](../plans/2026-12-17-before-other-groups-plan.md) (stage 3 on Sun 2026-12-20, its
+choices in [the wizard's details](../../wizard/README-details.md#the-history) and the build
+records 3W1, 3W4, 3W5 and 3J), but for the line kinds and texts "from the text before the mockup
+rounds", which are not built. Stage 3's departures from this text: the page line
+`config_file_chosen` records the file chooser's first use (the plan's decision 8); a date alone in
+`from_file.at` is taken; the History sends its own `PUT` with `put_back` or `from_file` and reads
+the built-in default's version from the entry's file; Put back is offered only where
+`has_document`; `takesWaiting` also takes the waiting configuration when the slice it waited for
+goes away; and nothing records a Download of an entry's file. What follows is the list as written
+before the build.
+
 - `configuration.py`: the differences at `config-2/<group>.json` and their rules, the merge,
   the conversion, `shape=new`, `saved`, the save id and its repeat, the slice service's check,
   the history heads, documents and retention, the unusable copy, the save limit, printer

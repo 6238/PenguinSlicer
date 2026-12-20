@@ -2,7 +2,7 @@
 
 The suite that runs the real front server and the real slice service together on one
 machine, beside printer delivery's connector and simulated printer, and drives the real wizard
-over them in a browser. It is a smoke run of sixteen tests: each shows what no fast suite can, that
+over them in a browser. It is a smoke run of seventeen tests: each shows what no fast suite can, that
 the real parts agree with each other, start, and survive a stop or a restart. Every other
 behaviour is tested once, in the fast suite of the component that owns it. What the suite is
 for is in the front server's details file,
@@ -18,11 +18,12 @@ make -C together test TESTS=tests/test_browser_printer.py   # part of the suite,
 make -C together connector-dependencies   # the wheels of the connector's pinned dependencies again, after a pin changed (install runs it)
 ```
 
-The sixteen tests took 40.82 s by pytest's own figure on an aarch64 Linux machine of 8
-processors (Thu 2026-12-17, after stage 2 of
-[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#2j2-joins-joined-browser-and-look);
+The seventeen tests took 37.85 s by pytest's own figure on an aarch64 Linux machine, no test
+over its target (Sun 2026-12-20, after stage 3 of
+[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#3j-joins-browser-and-look);
 whether the machine was quiet, and the slowest test, were not recorded); the guard's run,
-`10 passed`. Earlier figures, for comparison: the fifteen tests of stage 1, the same day, took
+`10 passed`. Earlier figures, for comparison: the sixteen tests of stage 2 took 40.82 s on Thu
+2026-12-17 on an aarch64 Linux machine of 8 processors; the fifteen tests of stage 1, the same day, took
 35.15 s on a quiet machine, no test over its target of 10 s and the slowest 4.81 s, and the
 walks with the real Orca, `make -C together test-orca`, 13.48 s for their four tests; the
 eleven tests of Fri 2026-12-04 took 21 to 23 s,
@@ -41,6 +42,7 @@ before them (a second's printer step, a fifth of a second's holds and polls) the
 | `test_restarts.py`, collected at start | a slice that ended while the front server was down is collected by the next one, its end time crossing the seam in a form the front server takes |
 | `test_log.py`, the last lines at a stop | a stopping slice service exits only once the front server has gathered its last lines, each once |
 | `test_browser_walk.py` | the wizard's build in Chromium over the real servers: parts, layout, slice, the layer preview of the stand-in's file, Download's bytes, and the page's report in the log. Since stage 1 it also holds what the page read through the real front server: the table of settings in format 2, with the Orca print settings' values from the catalog's entries passed through from the real slice service (format 2 holds none of its own), and the built-in default's three filaments by their ids. With no printer, the Send step shows its two lines of no printer |
+| `test_browser_history.py` (stage 3) | the page's History against the real front server, with servers of its own: a save from a filament's section in the configuration area, its entry in the real history list, the entry's file downloaded under the name the History shows, and that file put back through the real preview and the save with `from_file`; the page and the real front server agree on those four shapes. It has its own servers because it saves the Onshape group's configuration, which the shared walks read as the built-in default (`revision` null): placed at the end of the shared browser walk, it broke `test_walk.py`. Put back by an entry, the filament values and the profile check are pass-throughs or shapes the front server's suite holds to the contract's examples, from which the page's stand-ins are made, so they are not repeated here |
 | `test_browser_sign_in.py` | an open page following a slice signs in again by the trip when the front server restarts with a new cookie key, and comes back to the same slice job |
 | `test_browser_onshape_sign_in.py` (phase 3) | with the development identity off and the sign-in sent to a stand-in for Onshape on loopback (`joined/onshape.py`, standard library only): Chromium follows the real redirects across two origins, keeps the trip's own cookie by its real path and attributes, and the page opens signed in as the Onshape user; the page's Sign out lands on the signed-out page with nothing sent to Onshape; a refused trip ends on the front server's failed sign-in page, not the wizard's. It found the page's trip, started by a request answered not signed in while signing out, cutting the leaving short and signing the user straight back in (fixed in the wizard, Sat 2026-12-05) |
 | `test_browser_onshape_panel.py` (phase 4) | the page in Onshape's panel: the wizard's build in Chromium inside the fake Onshape's page (`onshape/fake/`, served on another port: another origin, the same site), over the real front server signing in and calling Onshape's interface through the stand-in (`joined/onshape.py`, which also answers a pick's calls from the files of `contracts/examples/onshape-interface/`). The front server's Connect page runs the real small script; a real second window makes the trip and its last page tells a real opener; the page loads again as the wizard; a real message crosses from the fake Onshape's page into the frame and back; a click becomes a part on the Parts step with its name and units; then the front server's log folder holds the panel's story, read by the story command, with no token, code, cookie or secret in any line. Its first run found the stand-in's units: the example spacer is in millimetres, and read as inches it was refused as too large |
@@ -136,8 +138,9 @@ one of the components' intervals, can be under the target and is found there.
 
 ## How it runs
 
-The tests that stop or restart no server (the walk over HTTP and the walk in the browser) share
-one slice service and one front server, started once for the run. Each other test starts its
+The tests that stop or restart no server and change no Onshape group's configuration (the walk
+over HTTP and the walk in the browser) share one slice service and one front server, started
+once for the run. Each other test starts its
 own from their start commands, each on a port the system chooses and with fresh folders under
 the test's own temporary folder, and stops them at its end. The suite reaches the components
 only through their start commands, their HTTP interfaces, the folders it gave them and the

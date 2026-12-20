@@ -10,7 +10,9 @@ PenguinSlicer is built too: the configuration as an Onshape group's differences 
 built-in default, its history, and the catalog passed to the page. So is the front server's
 part of the second stage: several printers and printer connectors for one Onshape group,
 added, changed and removed from the page, with a printer's serial number, IP address and
-access code kept out of the log and of Sentry. Every other sentence of
+access code kept out of the log and of Sentry. Of the third stage, the screens that edit
+filaments, profiles and the history, the front server's part is built: the page's note of how a
+file chooser ended, and a file's day taken as PenguinSlicer's own entry writes it. Every other sentence of
 this guide describes the design, and the section
 [What is built in which phase](#what-is-built-in-which-phase) says which phase of
 [the plan](../docs/plans/penguin-slicer-plan.md) builds each piece of it and what is built.
@@ -1119,7 +1121,13 @@ file holds: it checks the file by the same rules, limits and check as a save, wr
 nothing, and answers the names of its filaments and its count of profiles, from which the
 page asks the user to confirm. A file that breaks a rule, or holds a value PenguinSlicer
 does not accept, is refused with a sentence naming the file. The file's name and contents
-never reach the log.
+never reach the log. The file of one of PenguinSlicer's own entries carries only the day of the
+change, not a time; the save takes it as the file holds it, since all the save keeps of where a
+file came from is its Onshape group and its entry. Each time a user chooses a file, the page
+writes one line saying how the browser's file chooser ended (a file, none, or no answer), the
+file's size and whether it could be read, never its name or contents, so the first use inside
+real Onshape's panel shows whether the chooser opens there; it is a note, and nothing of it goes
+to Sentry.
 
 **The Settings step's check.** For a plate, the page asks the front server to check the
 chosen profile with the plate's own changes on the plate's printer type and nozzle. The front
@@ -1319,7 +1327,7 @@ it for two minutes), which is the time of that printer connector's last sync, wr
 
 Built on Thu 2026-12-17, against a stand-in for the relay and with the real relay,
 and joined on one machine with the real page, the real printer connector and two simulated
-printers; not yet met at a real printer, and not yet shipped
+printers; not yet met at a real printer, and shipped Sat 2026-12-19
 ([the design of several printers](../docs/specs/2026-12-15-several-printers-design.md),
 [the design of other Bambu Lab models](../docs/specs/2026-12-15-other-bambu-models-design.md)).
 An Onshape group may pair several printer connectors and add several printers to each, from
@@ -2976,7 +2984,7 @@ connectors still to be given a new token after the relay's secret key is replace
 
 **Before other Onshape groups, stage 1.** Built on Thu 2026-12-17 from
 [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
-and not yet shipped: the configuration as an Onshape group's differences from the built-in
+and shipped the same day: the configuration as an Onshape group's differences from the built-in
 default, read by pages of now while pages of before keep the old form; the move of an old
 document to the new form, once, with the old document kept untouched; saving, with its
 repeat, its limits and the slice service's check without a printer; the history with
@@ -2987,12 +2995,11 @@ sends report naming them; and the command that copies a profile into the built-i
 All of it is tested against a stand-in for the slice service, and the real front server and
 the real slice service were run together on the new list of settings, the new configuration
 and the catalog, slicing G-Flex PETG to the same filament id as before. The pages that save,
-put back and download come with the later stages; until then no page of now can save, so a
-step back to the release before loses nothing. Believed until production shows it: the first
+put back and download came with stages 2 and 3. Believed until production shows it: the first
 real conversion, and whether the owner's own Onshape group has an old document at all.
 
-**Before other Onshape groups, stage 2.** Built on Thu 2026-12-17 from the same plan, and not
-yet shipped: the front server's part of several printers for one Onshape group
+**Before other Onshape groups, stage 2.** Built on Thu 2026-12-17 from the same plan, and
+shipped Sat 2026-12-19: the front server's part of several printers for one Onshape group
 ([Several printers](#several-printers)). The page lists the Onshape group's printers and
 printer connectors in one request, pairs, renames and removes a printer connector, adds,
 changes and removes a printer, fetches a printer's serial number, IP address and access code
@@ -3011,10 +3018,19 @@ plate while the first prints. Believed until real use shows it: every Bambu Lab 
 the H2S, and a printer connector of before meeting the new relay across the deploy, shown
 only against a copy of its code.
 
+**Before other Onshape groups, stage 3.** Built on Sun 2026-12-20 from the same plan, and not
+yet shipped: the page's screens that edit filaments and profiles, and its History, which call
+only what stage 1 shipped. The front server gains one note from the page, how a file chooser
+ended when a user puts a configuration back from a file, and takes the day alone that the file of
+one of PenguinSlicer's own entries carries. The History's save, its list, a file downloaded
+from it and put back through the real front server are joined on one machine in a browser.
+Believed until real use shows it: the file chooser and Download inside real Onshape's panel.
+The note shows the chooser at its first use there; no line records a Download, so only the user
+sees whether it worked.
+
 In no phase: permissions inside an Onshape group, the different kind of server for many
 connections, something outside the host that watches the service, and, until the Onshape
-app is public, reading a signed-in user's groups once a day. The screens that edit the rest
-of the configuration are stage 3 of the plan before other Onshape groups.
+app is public, reading a signed-in user's groups once a day.
 
 ## What is undecided or unmeasured
 

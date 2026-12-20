@@ -50,7 +50,7 @@ WHAT = ("part_not_drawable", "storage_refused", "storage_cleared", "drawing_cont
         "last_ending_badge_shown", "last_ending_seen", "source_chosen", "printer_chosen",
         "catalog_lost_shown", "printer_type_none", "config_file_chosen")
 #: The page's line of stage 3 before other Onshape groups (contracts/wizard-front-server.md,
-#: "To be built: stage 3 of the plan before other Onshape groups"): how a press of Put back from a
+#: "The page's line when a file is chosen for Put back from a file"): how a press of Put back from a
 #: file ended, the file's size and whether the page could read it, never its name or contents, so
 #: that the first use inside Onshape's panel shows whether the chooser opened there.
 CONFIG_FILE_CHOSEN = "config_file_chosen"

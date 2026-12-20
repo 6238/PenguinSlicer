@@ -1,6 +1,6 @@
 """The page's line `config_file_chosen` of stage 3 before other Onshape groups
-(contracts/wizard-front-server.md, "To be built: stage 3 of the plan before other Onshape
-groups"): written with exactly its fields, read from the example to be built, each field of a bad
+(contracts/wizard-front-server.md, "The page's line when a file is chosen for Put back from a
+file"): written with exactly its fields, read from the contract's example, each field of a bad
 form refused, and routed to Sentry as a note, which sends nothing."""
 
 import json
@@ -13,7 +13,7 @@ from penguin_front import reports
 from sentry_helpers import routed
 
 EXAMPLE = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "examples" /
-                      "to-be-built" / "wizard-front" /
+                      "wizard-front" /
                       "report-failure-config-file-chosen.json").read_text(encoding="utf-8"))
 PAGE_VERSION = "20261127T221405Z-1a2b3c4"
 
