@@ -450,6 +450,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     }
     if (result.kind === 'conflict') {
       read = result.read;
+      // the list of sections follows the newer read at once (another user's filament added)
+      drawChrome();
       // the change no longer fits the newer read (Add a filament past 20 filaments): no Save again;
       // the form's own foot stays, off, and the screen says why
       if (result.again && form && !form.valid()) {

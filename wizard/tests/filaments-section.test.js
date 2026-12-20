@@ -129,7 +129,11 @@ test('Save renames by one save of the configuration, by id, the history\'s line 
   typeInto(nameInput(host), ' Navy PETG ');
   assert.equal(await host.pressSave(), true);
   const [spec] = saves;
-  assert.deepEqual(spec.line, { what: 'filament', how: 'renamed', name: 'Navy PETG', old_name: 'Black PETG' });
+  assert.deepEqual(spec.line(read), { what: 'filament', how: 'renamed', name: 'Navy PETG', old_name: 'Black PETG' });
+  // at Save again, the old name as the newer read has it (another user renamed it Orange PETG)
+  const newer = structuredClone(read);
+  newer.configuration.filaments.find((f) => f.id === 'dpetg').name = 'Orange PETG';
+  assert.deepEqual(spec.line(newer), { what: 'filament', how: 'renamed', name: 'Navy PETG', old_name: 'Orange PETG' });
   assert.equal(spec.itemName, 'Black PETG');
   assert.equal(spec.onItem, false);
   assert.equal(spec.item(read.configuration).id, 'dpetg');

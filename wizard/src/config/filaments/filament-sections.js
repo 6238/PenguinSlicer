@@ -135,7 +135,8 @@ function drawFilament(host, filamentId, params, { store }) {
       const wanted = typed.trim();
       return configuration.save({
         apply: (differences, at) => renameFilament(differences, at.configuration, filamentId, wanted),
-        line: renameLine(filament, wanted),
+        // the old name as the read the save applies to has it (another user's rename at Save again)
+        line: (at) => renameLine(filamentOf(at.configuration, filamentId) ?? filament, wanted),
         item: (c) => filamentOf(c, filamentId), itemName: shownName(filament), onItem: false,
       });
     },

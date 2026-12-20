@@ -180,7 +180,7 @@ test('Save writes the profile by one save of the configuration, by id, with its 
   typeInto(byId(host.element, 'cfg-profile-purpose'), 'Strong parts');
   assert.equal(await host.pressSave(), true);
   const [spec] = saves;
-  assert.deepEqual(spec.line, { what: 'profile_purpose', name: 'Structural', filament: 'Black PETG' });
+  assert.deepEqual(spec.line(read), { what: 'profile_purpose', name: 'Structural', filament: 'Black PETG' });
   assert.equal(spec.itemName, 'Structural of Black PETG');
   assert.equal(spec.onItem, true);
   assert.equal(spec.item(read.configuration).id, 'dpetgstruct');

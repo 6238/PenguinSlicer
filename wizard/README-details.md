@@ -1788,7 +1788,10 @@ for each filament, Add a filament and the History.
   filaments after another user's save) has the outcome `held` (`area.js`): no Save again, and
   the form keeps its own foot (`form.js`), its button off with the form's `buttonOff()` as the
   button's title, beside the conflict's sentence with no remedy, since "Save again to add your
-  change to theirs" would be untrue (unit 3J, choice 3).
+  change to theirs" would be untrue (unit 3J, choice 3). At every conflict the list of sections is
+  drawn again from the newer read at once, and a save's `line` may be a function of the read it
+  applies to, so the green line after Save again names the item as the newer read has it (a
+  filament's rename and a profile's save do; the stage 3 review's N10).
 - **A refusal.** A `422 front.configuration_invalid` shows the service's words (`SERVICE_WORDS`),
   with the front server's `detail` under Details: every refusal a screen can cause is prevented on
   the screen. Any other refusal shows in its own words.

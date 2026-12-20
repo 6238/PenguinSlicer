@@ -80,6 +80,20 @@ test('a save edits the differences it read by id, based on their revision, for t
   assert.deepEqual(read.differences, before, 'the read itself is never changed');
 });
 
+test('a line given as a function of the read is said from the read the save applied to (Save again\'s newer one)', async () => {
+  const p = page();
+  p.server.script('PUT', '/api/configuration', steps.answer(200, SAVED));
+  const newer = readWith('r2', { filaments: { changed: [{ id: 'dpetg', name: 'Orange PETG' }] } });
+  const nameIn = (at) => at.configuration.filaments.find((f) => f.id === 'dpetg')?.name ?? 'PETG';
+  // the merged configuration of the newer read names PETG Orange PETG
+  newer.configuration = { ...newer.configuration, filaments: newer.configuration.filaments.map((f) => (f.id === 'dpetg' ? { ...f, name: 'Orange PETG' } : f)) };
+  const outcome = await p.saving.save({
+    group: GROUP, read: newer, apply: (d) => d,
+    line: (at) => ({ what: 'filament', how: 'renamed', name: 'Black PETG', old_name: nameIn(at) }),
+  });
+  assert.equal(outcome.message, 'Renamed the filament Orange PETG to Black PETG.');
+});
+
 test('an Onshape group with no differences saves its one change over nothing, written only if still absent', async () => {
   const p = page();
   p.server.script('PUT', '/api/configuration', steps.answer(200, SAVED));

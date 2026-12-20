@@ -181,6 +181,34 @@ test('a screen\'s own move (a profile\'s row, Add a profile) with a change typed
   assert.deepEqual(opened, ['profile']);
 });
 
+test('after a save refused for another user\'s save, the list of sections shows the newer read at once', async () => {
+  const { doc } = installDocument();
+  const root = doc.createElement('div');
+  const store = createStore();
+  store.set({ group: 'g-1' });
+  const first = answerOf();
+  const pla = first.configuration.filaments.find((f) => f.id === 'dpla');
+  const newer = { ...answerOf([...first.configuration.filaments, { ...structuredClone(pla), id: 'zz9new01', name: 'Zinc PLA' }]), revision: 'r2' };
+  let answer = first;
+  const api = {
+    get: async () => ({ ok: true, status: 200, body: answer }),
+    put: async () => { answer = newer; return { ok: false, status: 409, report: { code: 'front.configuration_changed', message: 'm', remedy: 'r', retryable: false, detail: 'd' } }; },
+  };
+  const registry = createSectionRegistry();
+  let host = null;
+  registry.registerEach({
+    id: STAGE_3_SECTIONS.filaments,
+    sections: (read) => (read ? read.configuration.filaments.map((f) => ({ id: filamentSectionId(f.id), label: f.name, first: 'section', screens: { section: (h) => { host = h; } } })) : []),
+  });
+  const area = createConfigArea({ root, registry, store, api, clock: { now: () => 0 }, storage: null, panel: null, extend: {} });
+  const nav = () => root.querySelector('#cfg-nav').children.map((c) => c.dataset.section);
+  await area.open(filamentSectionId('dpetg'));
+  assert.equal(nav().includes('filament_zz9new01'), false);
+  const saved = await host.context.configuration.save({ apply: (d) => d, line: { what: 'filament', how: 'renamed', name: 'A', old_name: 'B' } });
+  assert.equal(saved, false);
+  assert.ok(nav().includes('filament_zz9new01'), JSON.stringify(nav()));
+});
+
 test('the line under a title sets the names it is given apart, as the mockup\'s kindLine does', async () => {
   assert.deepEqual(kindParts('Profile of PETG', ['PETG']), [{ text: 'Profile of ', name: false }, { text: 'PETG', name: true }]);
   assert.deepEqual(kindParts('Profile Structural of Structural PETG', ['Structural', 'Structural PETG']),

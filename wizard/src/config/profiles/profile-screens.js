@@ -161,7 +161,9 @@ export function createProfileScreens(deps = {}) {
         const change = changeOf(draft, profile, table());
         return configuration.save({
           apply: (differences, at) => changeProfile(differences, at.configuration, fid, pid, change),
-          line: saveLine(draft, profile, filament),
+          // the line as the read the save applies to has the profile (another user's change at Save again)
+          line: (at) => saveLine(draft, profileOf(at.configuration, fid, pid) ?? profile, filamentOf(at.configuration, fid) ?? filament)
+            ?? saveLine(draft, profile, filament),
           item: (c) => profileOf(c, fid, pid), itemName, onItem: true,
         });
       },
