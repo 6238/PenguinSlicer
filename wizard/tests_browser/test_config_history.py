@@ -25,12 +25,18 @@ def printer_server():
 def test_download_saves_the_entrys_file_under_the_name_the_history_shows(page, printer_server):
     w = Wizard(page, printer_server, 640, 720)
     history(w, 640)
-    with w.page.expect_download() as got:
+    with w.page.expect_response(lambda r: r.url.split("?")[0].endswith("/api/reports/failure")), \
+            w.page.expect_download() as got:
         w.page.click(f"#cfg-body [data-entry={FIRST}] [data-act=download]")
     name = got.value.suggested_filename
     assert name == f"penguinslicer-{GROUP}-2026-12-16.json"
     assert w.page.locator(f"#cfg-body [data-entry={FIRST}] .cfg-saved").inner_text() == f"Saved {name} to this computer."
     assert json.loads(open(got.value.path(), encoding="utf-8").read())["entry"] == FIRST
+    # the press's page line, sent through the page's reports (answered above), with the entry's id alone
+    lines = [json.loads(b) for m, p, b in printer_server.bodies if p == "/api/reports/failure"]
+    downloaded = [{k: v for k, v in line.items() if k in ("what", "entry")} for line in lines
+                  if line.get("what") == "config_history_downloaded"]
+    assert downloaded == [{"what": "config_history_downloaded", "entry": FIRST}]
     assert w.problems == []
 
 

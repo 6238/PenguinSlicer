@@ -2162,7 +2162,9 @@ the rows of the Settings step have no Node coverage, as before the lift.
   front server's `file_date` does (the stage 3 review's N1).
 - **Download**: `deps.saveFile(api.link(<entry>/file), name)`, a plain link naming the Onshape group
   as `?group=`, the name worked out on the page as the front server names it (choice 5; the browser
-  test holds the two equal), then `HISTORY_SAVED_FILE` under the entry.
+  test holds the two equal), then `HISTORY_SAVED_FILE` under the entry, and the page line
+  `config_history_downloaded` with the entry's id through `deps.pageLine`, once a press (the
+  front server writes no line for the file it serves).
 - **Put back** is offered on every save's entry but the newest whose document is kept
   (`has_document`, choice 3). At the press the entry's differences (`GET …/history/<entry>`) and its
   file's `default_version` (`GET …/history/<entry>/file`) are read at once (choice 2), then the
@@ -7299,8 +7301,8 @@ the configuration changes. It changes no front server route; its one new shape i
       `look-configuration`'s 108 pictures.
 
     Believed: the file chooser and Download inside real Onshape's panel; `config_file_chosen`
-    records the chooser's first use, and no line records a Download of an entry's file (neither the
-    page nor the front server writes one). Not carried through
+    records the chooser's first use, and `config_history_downloaded` a Download's press (whether the
+    file then reached the computer only the user sees). Not carried through
     the real front server by the joined suite: Put back by an entry, the filament values and the
     profile check, each held by the front server's suite to the contract's examples, from which the
     fakes are made. A date alone in a file's `at` through the real servers is unshown, since a new
@@ -7513,8 +7515,8 @@ above. Build what each line says is safe; do not build past it.
   of its file.
 - **The file chooser and Download inside real Onshape's panel**, stage 3 (the plan's decision 8).
   Safe: the browser's file input and the sliced file's download seam, as built; `config_file_chosen`
-  records the chooser's first use, no line records a Download of an entry's file (the plan's table
-  "What cannot be proven here" names one; none is built), and the wizard's guide
+  records the chooser's first use, `config_history_downloaded` the press of an entry's Download
+  (added by the stage 3 review's fixes), and the wizard's guide
   sends a user whose chooser does not open to a browser tab ([The History](#the-history)).
 - **Small leftovers of stage 3**: Save again after a conflict on Add a filament applies the same
   filaments to the newer read with names worked out there, while the green lines told are those of

@@ -4355,8 +4355,9 @@ joined with the real front server. Not yet shipped. What a user sees:
   Slice again on the Preview and Send steps ([The current group](#the-current-group)).
 
 What stays believed: the file chooser and Download inside real Onshape's panel. The page's line
-for Put back from a file records the chooser's first use; nothing records a Download, so only the
-user sees whether it worked there. The joined suite does not carry Put back by an entry, the filament values or the
+for Put back from a file records the chooser's first use, and another records each press of a
+History entry's Download, with the entry and nothing of the file; whether the file then reached
+the user's computer only the user sees. The joined suite does not carry Put back by an entry, the filament values or the
 profile check through the real front server: each is held by the front server's suite against
 the contract's examples, from which the page's stand-ins are made.
 

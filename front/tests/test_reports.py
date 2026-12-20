@@ -475,5 +475,7 @@ def test_each_what_has_its_kind_as_the_sentry_design_tabulates_it():
         "printer_chosen": reports.KIND_NOTE, "catalog_lost_shown": reports.KIND_NOTE,
         "printer_type_none": reports.KIND_NOTE,
         # stage 3 before other Onshape groups: a routine page line (the plan's decision 8)
-        "config_file_chosen": reports.KIND_NOTE}
+        "config_file_chosen": reports.KIND_NOTE,
+        # and the History's Download (the stage 3 review's fixes)
+        "config_history_downloaded": reports.KIND_NOTE}
     assert set(reports.WHAT_KINDS) == set(reports.WHAT)

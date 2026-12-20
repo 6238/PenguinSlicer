@@ -3020,13 +3020,14 @@ only against a copy of its code.
 
 **Before other Onshape groups, stage 3.** Built on Sun 2026-12-20 from the same plan, and not
 yet shipped: the page's screens that edit filaments and profiles, and its History, which call
-only what stage 1 shipped. The front server gains one note from the page, how a file chooser
-ended when a user puts a configuration back from a file, and takes the day alone that the file of
+only what stage 1 shipped. The front server gains two notes from the page, how a file chooser
+ended when a user puts a configuration back from a file and which History entry a user pressed
+Download for, and takes the day alone that the file of
 one of PenguinSlicer's own entries carries. The History's save, its list, a file downloaded
 from it and put back through the real front server are joined on one machine in a browser.
 Believed until real use shows it: the file chooser and Download inside real Onshape's panel.
-The note shows the chooser at its first use there; no line records a Download, so only the user
-sees whether it worked.
+The notes show the chooser and a Download's press at their first use there; whether the file then
+reached the user's computer only the user sees.
 
 In no phase: permissions inside an Onshape group, the different kind of server for many
 connections, something outside the host that watches the service, and, until the Onshape

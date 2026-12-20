@@ -207,6 +207,9 @@ export function createHistorySection(deps = {}) {
     // ---- Download
     function downloadEntry(entry) {
       saveFile(api.link(filePath(entry.entry)), entry.download.name);
+      // the page's line of the press (the front server writes none for the file it serves), so the
+      // first use inside Onshape's panel shows a Download was pressed
+      pageLine('config_history_downloaded', { entry: entry.entry });
       notice = { kind: 'downloaded', entry: entry.entry, name: entry.download.name };
       draw();
     }

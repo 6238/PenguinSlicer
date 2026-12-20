@@ -2858,7 +2858,7 @@ reads, and the server keeps no table of versions.
 
 Stage 3 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#stage-3-units),
 the screens of filaments, profiles and the history, calls only the routes above, which stage 1
-shipped, and adds this one page line. Whether the browser's file chooser opens inside
+shipped, and adds this page line and the next, `config_history_downloaded`. Whether the browser's file chooser opens inside
 Onshape's panel cannot be tried by any suite (the plan's decision 8), so the page writes
 `config_file_chosen` through `POST /api/reports/failure` once for each press of Put back from a
 file, when the press ends: a file came back from the chooser, the chooser closed with none, or
@@ -2875,6 +2875,23 @@ A body whose `chooser` is off its list, whose `file_bytes` is not a whole number
 `null`, or whose `file_read` is off its list or not `null`, is `400 front.bad_request`, as for
 every page line. A front server of before stage 3 refuses the line with that `400` during a
 deploy's overlap, and the page then drops that line alone for the page's load.
+
+### The page's line when a History entry's file is downloaded
+
+The History's Download is a plain link the browser follows, and the front server's answer to
+`GET /api/configuration/history/<entry>/file` writes no line, so nothing else shows whether a
+Download worked inside Onshape's panel. The page writes `config_history_downloaded` through
+`POST /api/reports/failure` once for each press of Download, as the press is made, with the
+entry's id and nothing of the file. A note: the front server writes it to the log and sends
+nothing to Sentry.
+
+| `what` | Fields | Example |
+|---|---|---|
+| `config_history_downloaded` | `entry` (the history entry's id, 20 characters of `a`–`z` and `0`–`9`, as `GET /api/configuration/history` names it) | [report-failure-config-history-downloaded.json](examples/wizard-front/report-failure-config-history-downloaded.json) |
+
+A body whose `entry` is not of that form is `400 front.bad_request`. A front server that does not
+know the line refuses it with that `400` during a deploy's overlap, and the page then drops that
+line alone for the page's load.
 
 ### The codes of format 2, the history and the catalog
 

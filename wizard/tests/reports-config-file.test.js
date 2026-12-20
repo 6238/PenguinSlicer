@@ -39,6 +39,22 @@ test('a press that ended with no file sends null for the file\'s size and readin
   assert.deepEqual(fieldsOf(sent(server)[0]), { chooser: 'cancelled', file_bytes: null, file_read: null });
 });
 
+test('config_history_downloaded carries exactly its example\'s fields: the entry\'s id', async () => {
+  const { server, reports } = setUp();
+  const line = JSON.parse(readFileSync(join(EXAMPLES, 'wizard-front', 'report-failure-config-history-downloaded.json'), 'utf8'));
+  assert.equal(await reports.pageLine('config_history_downloaded', { ...fieldsOf(line), name: 'penguinslicer-6238-2026-12-15.json' }), true);
+  assert.deepEqual(sent(server), [line]);
+});
+
+test('a front server that refuses config_history_downloaded ends that line alone', async () => {
+  const { server, reports } = setUp();
+  server.script('POST', '/api/reports/failure', steps.report(errorReport('front.bad_request')));
+  assert.equal(await reports.pageLine('config_history_downloaded', { entry: 'k0start0000000000000' }), false);
+  assert.equal(await reports.pageLine('config_history_downloaded', { entry: 'k0start0000000000000' }), false);
+  assert.equal(await reports.pageLine('config_file_chosen', fieldsOf(LINE)), true);
+  assert.deepEqual(sent(server).map((b) => b.what), ['config_history_downloaded', 'config_file_chosen']);
+});
+
 test('a front server that refuses config_file_chosen ends that line, and the lines of several printers still go', async () => {
   const { server, reports } = setUp();
   server.script('POST', '/api/reports/failure', steps.report(errorReport('front.bad_request')));

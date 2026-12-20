@@ -139,7 +139,8 @@ plate needs gaining the printer type sliced for (the same "As built"); the comma
 `previous-key-connectors` printing a printer connector record's name; and the two guide pages
 of other Bambu Lab models ([Guide pages](#guide-pages)).
 Of [stage 3 before other Onshape groups](#before-other-onshape-groups-stage-3), built
-Sun 2026-12-20 and not yet shipped: the page line `config_file_chosen`
+Sun 2026-12-20 and not yet shipped: the page lines `config_file_chosen` and
+`config_history_downloaded`
 ([The page's reports about itself](#the-pages-reports-about-itself)) and a date alone taken in
 `from_file.at` ([Saving](#saving)); the History's round trip joined in `together/`.
 What this file says of those is true of the code in `front/` and `together/`;
@@ -3794,7 +3795,7 @@ with no row, saying "give the event a row in `sentry.ROUTES`". The rows:
 | connector telemetry with a verified token, event `error` | Error `Printer connector failed: <class> in <function> (printer connector)`, fingerprint `[connector, error, <class>, <file>:<function>]`, within the connector's limit; `trace` and `kind` dropped, `frames` and `exception_class` rebuilt from what the connector's own code defines (below) |
 | connector telemetry with a verified token, `level` `warning` | Early warning `connector-warning`, by connector, printer and event |
 | any other connector telemetry, and any without a verified token | Nothing |
-| wizard `failure_report` | By `reports.WHAT_KINDS`: a `what` of the service's kind (`layout_failed`, `page_failed`) an error `Page failed: <what> on the <step> step (page)`, fingerprint `[page, <what>, <step>]`; one a user can act on (`part_not_drawable`, `storage_refused`, `storage_cleared`, `drawing_context_lost`) a line `user_failure`; `loop_guard_tripped` an error `Loop guard tripped: <step> (page)`; the notes (`printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`, and from stage 3 `config_file_chosen`) nothing |
+| wizard `failure_report` | By `reports.WHAT_KINDS`: a `what` of the service's kind (`layout_failed`, `page_failed`) an error `Page failed: <what> on the <step> step (page)`, fingerprint `[page, <what>, <step>]`; one a user can act on (`part_not_drawable`, `storage_refused`, `storage_cleared`, `drawing_context_lost`) a line `user_failure`; `loop_guard_tripped` an error `Loop guard tripped: <step> (page)`; the notes (`printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`, and from stage 3 `config_file_chosen` and `config_history_downloaded`) nothing |
 | wizard `drawing_report`; the panel's lines (`onshape` `panel_*`) | Nothing |
 
 **What each carries** (`Sender._common`; the contract's names). `component` is the line's,
@@ -5474,6 +5475,14 @@ the record of whether the browser's file chooser opens inside real Onshape's pan
 decision 8). A front server of before stage 3 refuses it `400` during a deploy's overlap, and the
 page drops that line alone. Test: `tests/test_reports_config_file.py`, against the contract's
 example, and the kinds table in `tests/test_reports.py`.
+
+**The History's Download** (`reports.CONFIG_HISTORY_DOWNLOADED`, the same rules):
+`config_history_downloaded`, written once a press of an entry's Download, with exactly `entry`
+(20 characters of `a`–`z` and `0`–`9`, `reports.HISTORY_ENTRY`); never anything of the file. A
+note, which sends nothing to Sentry. `GET /api/configuration/history/<entry>/file` itself writes
+no line, so this is the record of a Download's first use inside real Onshape's panel. A front
+server that does not know it refuses it `400` during a deploy's overlap, and the page drops that
+line alone. Test: `tests/test_reports_history_downloaded.py`, against the contract's example.
 
 Each is a note (`reports.WHAT_KINDS`), routed nowhere in Sentry, and counted toward the page's
 reports a minute. No page line carries a serial number, an IP address or an access code.
@@ -7379,11 +7388,13 @@ shipped. Built Sun 2026-12-20 as the front server's part of units 3A and 3J; not
    real history list, its file downloaded under the name the page shows, and the file put back
    through the real preview and the save with `from_file`. Put back by an entry, the filament
    values and the profile check are held by this suite against the contract's examples only.
+4. **Built: the page line `config_history_downloaded`** (the stage 3 review's fixes), its entry id
+   checked and its kind a note ([The page's reports about itself](#the-pages-reports-about-itself)).
 
 **Believed until production shows it:** the browser's file chooser and Download inside real
-Onshape's panel. The chooser is read from `config_file_chosen` in the log's report `panel`;
-`GET /api/configuration/history/<entry>/file` writes no line, so nothing in the log shows a
-Download's first use there.
+Onshape's panel. The chooser is read from `config_file_chosen` and a Download's press from
+`config_history_downloaded` in the log's report `panel`; whether the file then reached the
+user's computer only the user sees.
 
 ### In no phase
 

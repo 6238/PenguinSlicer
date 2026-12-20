@@ -49,6 +49,9 @@ const PAGE_LINES = {
   // stage 3 (contracts/wizard-front-server.md, "The page's line when a file is chosen …"): how a press of Put back
   // from a file ended, the file's size and whether the page could read it; never its name or text
   config_file_chosen: ['chooser', 'file_bytes', 'file_read'],
+  // the History's Download pressed ("The page's line when a History entry's file is downloaded"):
+  // the entry's id, nothing of the file
+  config_history_downloaded: ['entry'],
 };
 const BROWSER_CHARS = 40;
 const CARD_CHARS = 120;
@@ -112,9 +115,10 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
   // whether the front server refused a source_chosen (a front server of before it answers 400)
   let sourceChosenRefused = false;
   // whether the front server refused a page line of several printers (one of before them answers
-  // 400), and whether it refused config_file_chosen (one of stage 2 answers 400): each ends its own
+  // 400), and whether it refused config_file_chosen (one of stage 2 answers 400) or
+  // config_history_downloaded (one of before it): each ends its own
   const refusedLines = new Set();
-  const groupOf = (what) => (what === 'config_file_chosen' ? what : 'several printers');
+  const groupOf = (what) => (what === 'config_file_chosen' || what === 'config_history_downloaded' ? what : 'several printers');
 
   // Waits until the limit a minute lets one more report go, and counts it; false when `stop()`
   // says the report is no longer to be sent.
@@ -199,7 +203,7 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
     },
 
     // pageLine(what, fields): printer_chosen, catalog_lost_shown, printer_type_none or (stage 3)
-    // config_file_chosen, with the contract's fields of `what` taken from `fields` and nothing else
+    // config_file_chosen and config_history_downloaded, with the contract's fields of `what` taken from `fields` and nothing else
     // (its callers say when: once a change, a page load and Onshape group, a printer, nozzle and
     // reason, or a press of Put back from a file). As source_chosen: within the reports a minute, a
     // line over it waiting for the limit; once one is not taken none of its kind (the lines of

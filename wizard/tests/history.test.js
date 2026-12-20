@@ -149,18 +149,19 @@ async function setUp({ kept = START } = {}) {
   let read = (await saving.read(GROUP)).read;
   const saved = [];
   const reloads = [];
+  const lines = [];
   const ids = ['h6t3p9a2w8r5k1y4m7qd', 'j2k4m6n8p1q3r5s7t9vw'];
   const deps = {
     api, store, clock, doc: globalThis.document, offsetMin: PT,
     saveFile: (href, name) => saved.push({ href, name }),
-    pageLine: () => true,
+    pageLine: (what, fields) => { lines.push({ what, ...fields }); return true; },
     reloadConfiguration: (options) => reloads.push(options),
     newSaveId: () => ids.shift(),
   };
   const section = createHistorySection(deps);
   const host = new Host({ api, store, clock, configuration: { current: () => read, save: () => { throw new Error('History saves through its own request'); } } });
   const draw = async () => { host.draw(section, 'entries'); await settle(); };
-  return { clock, server, store, api, section, host, saved, reloads, draw, reread: async () => { read = (await saving.read(GROUP)).read; } };
+  return { clock, server, store, api, section, host, saved, reloads, lines, draw, reread: async () => { read = (await saving.read(GROUP)).read; } };
 }
 const bodyOf = (request) => JSON.parse(String(request.body));
 
@@ -211,6 +212,10 @@ test('Download saves the entry\'s file through a plain link naming the Onshape g
   assert.ok(texts(entryNode(p.host, FIRST)).includes(`Saved penguinslicer-${GROUP}-2026-12-16.json to this computer.`));
   // a link: the page itself requests nothing for it
   assert.equal(p.server.made('GET', /\/file/).length, 0);
+  // the page's line of the press, with the entry's id and nothing of the file
+  assert.deepEqual(p.lines, [{ what: 'config_history_downloaded', entry: FIRST }]);
+  press(control(entryNode(p.host, FIRST), 'Download'));
+  assert.equal(p.lines.length, 2, 'once for each press');
 });
 
 test('Put back asks in place under the entry, then sends a new save with put_back and the entry\'s differences', async () => {
