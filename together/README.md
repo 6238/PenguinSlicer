@@ -126,7 +126,9 @@ once found, is held by the front server's fast suite with the real signal and no
 took: on a busy machine every test is slower, and failing one for it would be a false failure.
 A test that takes longer than `TEST_TARGET_S` (10 s, over twice the slowest test's 4.81 s of
 stage 1's run, in `tests/conftest.py`), its own servers' start-ups included, still passes, and the run names it
-in one line at the end as a finding, not a failure. Confirm a finding on a quiet machine, with
+in one line at the end as a finding, not a failure. The start of the servers the run shares,
+and of Chromium, falls in whichever test runs first: the run says its time on a line of its own
+and leaves it out of that test's time (`shared_start`). Confirm a finding on a quiet machine, with
 `make -C together test` and nothing else running; if the test is over the target there too, it
 waits on something real: find the wait and give its component a setting, rather than raise the
 target. The run also prints its ten slowest tests; a test that has grown by a second or two,
