@@ -384,9 +384,8 @@ const sending = createSending({
 const sendStep = createSendStep(document.querySelector('section.step[data-step="send"]'), {
   slicing, result, store, root: document.getElementById('wizard'), sending,
   openPrinterDetails: () => printerIcon.open(), caseShown,
-  // stage 3, unit 3W5: the line "The configuration changed after these parts were sliced." with
-  // Slice again, which takes the configuration waiting
-  takeWaiting,
+  // (stage 3: the line "The configuration changed after these parts were sliced." with Slice again
+  // comes from result.changed(), which takes the configuration waiting)
 });
 const printCard = createPrintCard(document.getElementById('wizard'), { printing, store, confirm });
 // An ending is seen when the user acts while its sentence is on the screen: the open printer
