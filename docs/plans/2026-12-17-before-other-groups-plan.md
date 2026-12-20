@@ -40,8 +40,10 @@ build, Sun 2026-12-20.
   back within minutes; the fix, and a slice the slice service now makes at its start before it
   counts itself healthy, shipped the same morning). Stage 2, several printers, other Bambu Lab
   models and the configuration area with its Printers section, shipped Sat 2026-12-19 23:41 PT.
-  Stage 3, the screens for filaments, profiles and the History, is built (Sun 2026-12-20) and
-  under its review; it is not shipped yet.
+  Stage 3, the screens for filaments, profiles and the History, is built and reviewed (Sun
+  2026-12-20), with the review's findings fixed: a profile added to G-Flex PETG now slices, and
+  "Standard nozzle values on a High Flow nozzle." shows only where it is true. It is not shipped
+  yet.
 - **What you must do: restart your printer connector, once.** If you have not restarted it since
   the stage 2 deploy (Sat 2026-12-19 23:41 PT), stop it at its computer (Ctrl-C in its window)
   and start it again, as the section
@@ -62,11 +64,18 @@ build, Sun 2026-12-20.
     slice and send, a nozzle swap waited for, and the rest
     [the session at the H2S](../guides/session-at-the-h2s.md#several-printers-and-the-new-nozzles)
     lists.
-  - Put back from a file and Download inside real Onshape's panel: no agent reaches real Onshape.
-    Each press of Put back from a file writes a line saying how the file chooser ended, so its
-    first real use shows whether it opens there; nothing records a Download, so only you will see
-    whether it works (a gap, in [the backlog](penguin-slicer-plan.md#small-leftovers-of-stage-3s-page)).
-    If the chooser does not open in the panel, a browser tab does it.
+  - Put back from a file and Download inside real Onshape's panel: no agent reaches real Onshape,
+    and the review of stage 3 could not try the file chooser there. Each press of Put back from a
+    file writes a line saying how the file chooser ended, so its first real use shows whether it
+    opens there; each press of Download writes a line naming the entry, so the log shows the press,
+    though only you will see whether the file reached your computer. If the chooser does not open
+    in the panel, a browser tab does it.
+  - The new screens in Firefox and Safari: every browser test runs in Chromium only, so how the
+    configuration area, its file chooser and its downloads behave in the other two browsers is
+    unseen.
+  - A real printer with stage 3: the review sliced with the real Orca but sent nothing to a
+    printer; the first print of a profile your Onshape group made (G-Flex PETG's in particular)
+    will be the first.
   - Which of Orca's print settings each Layers takes on printers other than the H2S: worked out
     by rule, not yet seen in prints.
   - What a real printer's certificate gives as its issuer, to note at the session at the H2S.
@@ -95,6 +104,15 @@ build, Sun 2026-12-20.
     and asks again the next time it opens (3W2, choice 4).
   - A file the browser cannot read says "PenguinSlicer could not read <file>, so nothing was put
     back." and points to a browser tab (3W4, choice 9).
+  - From the review's fixes ([their record](../orchestration/before-other-teams/build/3X-review-fixes.md)):
+    a setting PenguinSlicer ships with G-Flex PETG and sets outside the list of settings (its
+    filament id among them) is never "a setting PenguinSlicer no longer has" in a profile copied
+    from it; a name typed for a filament or a profile loses characters nobody sees, and a name
+    that differs only by a full-width or other compatibility form of its letters counts as taken
+    (a letter of another script that looks the same, a Cyrillic "Р", is still another name);
+    "What it changes" tells apart settings whose labels read alike ("Fan speed (min fan speed
+    threshold) 50 %"), and a price reads "per kg"; the History keeps an entry whose time cannot
+    be read, with no time.
 - **Choices of stage 2 that change something a spec said**, each in the build record named:
   - The section "After the update: getting your printer back" has no step of pairing again
     or adding the H2S as the plan foresaw: the restart is the whole of it (2J1).
@@ -131,9 +149,9 @@ build, Sun 2026-12-20.
     choice 4).
 - **Open doubts of stage 3.** The joined tests carry the History's save, list, Download and Put
   back from a file through the real servers, not Put back of an earlier save, the filament's
-  values or the check of a profile, which the front server's own tests hold. The file of one of
-  PenguinSlicer's own entries was not put back through the real servers, since a new Onshape
-  group's History holds none. Two rare cases, harmless: a Save again on Add a filament after
+  values or the check of a profile, which the front server's own tests hold; the review drove all
+  three, and the file of one of PenguinSlicer's own entries, through the real page and servers
+  once, and they agreed. Two rare cases, harmless: a Save again on Add a filament after
   another user added one of the same name tells the names of before; a configuration read in
   the instant a slice starts slices that plate again. The rest are small leftovers in
   [the backlog](penguin-slicer-plan.md#small-leftovers-of-stage-3s-page).
@@ -1413,7 +1431,7 @@ These stay marked unproven (believed) after the build, each with the record that
 |---|---|---|
 | A real X1, P1, P2S or A1: every cell of their family rows, the start's `url`, the card's state, the signing bits, the least gap between whole reports | No such printer is reachable | The first printer of such a model: its messages whole in the log bucket, the connector's notes, the Sentry error "model not yet seen" that mails the owner; a calibration run then corrects rows and marks the model seen |
 | The H2S with the new nozzle flows: a 0.4 mm standard slice sent and printed, the nozzle swap seen by the poll, the start as the connector's own message, the merge of reports | No real printer is reached by an agent | The session at the H2S's new cases; the `send` line and the sends report; the printer's messages |
-| Real Onshape's panel: the file chooser of Put back from a file, Download of a configuration | No agent reaches real Onshape (the yearly allowance), and the owner is away | `config_file_chosen` in the panel's story (`make -C front log ARGS="--report panel"`); no line records the History's Download (unit 3D found none built; [the backlog](penguin-slicer-plan.md#small-leftovers-of-stage-3s-page)), so only the user sees it |
+| Real Onshape's panel: the file chooser of Put back from a file, Download of a configuration | No agent reaches real Onshape (the yearly allowance), and the owner is away | `config_file_chosen` and `config_history_downloaded` (each Download's press, added by the review's fixes) in the panel's story (`make -C front log ARGS="--report panel"`); whether a downloaded file reached the computer only the user sees |
 | The slice service's memory and start time at Railway with the whole catalog | Railway is reached only at the deploy | The deploy check's health and the slice service's load lines after the stage 1 deploy |
 | Orca's behaviour past a printer's limit, and on every printer type and nozzle but those the real-Orca suite slices | The one-off slice shows Orca accepts each pair, not that prints are good | Test prints; the Preview step's failures with Orca's sentence in the log |
 | Bambu Lab's fault sentences for the X1, P1 and A1 | Not built (decision 7) | Nothing until [the backlog entry](penguin-slicer-plan.md#fault-sentences-for-the-x1-p1-and-a1) is built; meanwhile such a fault shows the printer's code with the existing sentence |
