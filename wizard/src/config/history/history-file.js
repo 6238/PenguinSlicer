@@ -15,7 +15,10 @@
 //   previewOf(file)           the body of POST /api/configuration/file-preview
 //   fileQuestion({...})       {texts, button, replace}: what the file holds, then Put back's or
 //                             Replace's question
-//   fileRefusal(report, name) {what, todo, details}: a refusal of the preview or of the save
+//   fileRefusal(report, name, {preview})
+//                             {what, todo, details}: a refusal of the preview or of the save; the
+//                             preview's front.bad_request (a body nested past what the front server
+//                             parses) is a file that is not a PenguinSlicer configuration
 import { SERVICE_WORDS } from '../../service-words.js';
 import {
   FILE_PUT_BACK_QUESTION, FILE_REPLACE_QUESTION, FILE_VALUE_REFUSED, HISTORY_FILE_HOLDS, HISTORY_FILE_NOT_CONFIGURATION, HISTORY_PUT_BACK, HISTORY_REPLACE,
@@ -111,7 +114,10 @@ export function fileQuestion({ file, fileName, preview, groupId, groupName, offs
 // own words with the file's name (the rule under Details, or the check's sentence under the
 // sentence); front.configuration_invalid, which no file should meet, a failure of the service;
 // any other in its own words.
-export function fileRefusal(report, fileName) {
+export function fileRefusal(report, fileName, { preview = false } = {}) {
+  // the preview's body is the file's differences as the file holds them: a body the front server
+  // cannot read at all (nested past what it parses) is a file PenguinSlicer cannot read
+  if (preview && report.code === 'front.bad_request') return { what: HISTORY_FILE_NOT_CONFIGURATION(fileName), todo: null, details: report.detail || null };
   if (report.code === 'front.configuration_file_invalid') {
     const where = report.where ?? {};
     if (where.why === 'value') return { what: FILE_VALUE_REFUSED(fileName), todo: typeof where.problem === 'string' ? where.problem : null, details: null };

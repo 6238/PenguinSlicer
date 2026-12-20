@@ -268,7 +268,7 @@ export function createHistorySection(deps = {}) {
       const preview = await api.post(PREVIEW_PATH, { json: previewOf(got.file), group });
       if (left || notice !== open) return;
       if (!preview.ok) {
-        if (!preview.stopped) notice = { kind: 'file_refused', ...fileRefusal(preview.report, name) };
+        if (!preview.stopped) notice = { kind: 'file_refused', ...fileRefusal(preview.report, name, { preview: true }) };
       } else {
         open.question = fileQuestion({ file: got.file, fileName: name, preview: preview.body, groupId: group, groupName: read ? read.name : '', offsetMin });
       }

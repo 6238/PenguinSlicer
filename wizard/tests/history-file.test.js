@@ -18,7 +18,7 @@ import { createStore } from '../src/state.js';
 import { FakeClock, settle } from './fakes/clock.js';
 import { FakeConfigHost } from './fakes/config-host.js';
 import { installDocument } from './fakes/dom.js';
-import { FakeFrontServer, VERSION, example, steps } from './fakes/front_server.js';
+import { FakeFrontServer, VERSION, errorReport, example, steps } from './fakes/front_server.js';
 
 const PT = 480;
 const ME = example('wizard-front/me.json');
@@ -227,6 +227,16 @@ test('a file the preview refuses by a rule: the sentence with the rule under Det
   assert.ok(shown.includes('mine.json is not a PenguinSlicer configuration, so nothing was put back.'), shown.join('|'));
   assert.ok(shown.includes(refusal.detail));
   assert.equal(control(box(p.host), 'Put back'), undefined);
+  assert.equal(p.server.made('PUT', '/api/configuration').length, 0);
+});
+
+test('a file the preview cannot even read (nested past what the front server parses, 400 front.bad_request) is not a PenguinSlicer configuration', async () => {
+  const p = await setUp();
+  p.server.script('POST', '/api/configuration/file-preview', steps.answer(400, errorReport('front.bad_request', { detail: 'the body is not JSON the server can read' })));
+  await p.choose(jsonFile(OWN, 'deep.json'));
+  const shown = texts(box(p.host));
+  assert.ok(shown.includes('deep.json is not a PenguinSlicer configuration, so nothing was put back.'), shown.join('|'));
+  assert.equal(shown.some((t) => t.includes('Something went wrong inside PenguinSlicer')), false);
   assert.equal(p.server.made('PUT', '/api/configuration').length, 0);
 });
 

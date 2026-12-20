@@ -2176,7 +2176,9 @@ the rows of the Settings step have no Node coverage, as before the lift.
   question (`HISTORY_FILE_HOLDS` with `FILE_PUT_BACK_QUESTION`, or `FILE_REPLACE_QUESTION` for
   another Onshape group's file) with Put back or Replace, then `PUT` with `from_file`. A file the
   front server refuses is shown in the page's own sentence with the file's name
-  (`HISTORY_FILE_NOT_CONFIGURATION`, `FILE_VALUE_REFUSED`, choice 14); one the browser cannot read,
+  (`HISTORY_FILE_NOT_CONFIGURATION`, `FILE_VALUE_REFUSED`, choice 14), the preview's
+  `400 front.bad_request` included (a file nested past what the front server parses, about 10,000
+  deep, the stage 3 review's N4); one the browser cannot read,
   `HISTORY_FILE_UNREADABLE` with its remedy (choice 9). The question's Put back reads "Saving…"
   while it sends, Cancel off.
 - **`config_file_chosen`** through `deps.pageLine`, once a press, when it ends: `file` with its size
