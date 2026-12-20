@@ -449,9 +449,19 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   }
 
   // ---- the host the screens draw in (sections.js)
+  // reload(): the area reads its Onshape group's configuration again, for a screen that saved with
+  // its own request (History's Put back and Put back from a file), so the next save of any section
+  // is based on that save; it resolves to saving.read's answer and draws nothing
+  async function reload() {
+    const opened = generation;
+    const got = await saving.read(group);
+    if (got.ok && shown && opened === generation) read = got.read;
+    return got;
+  }
   const configuration = {
     current: () => read,
     save: (spec) => save(spec),
+    reload,
   };
   const host = {
     body: () => content,

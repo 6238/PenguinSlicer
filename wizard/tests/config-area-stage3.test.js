@@ -146,6 +146,32 @@ test('a back button that keeps the form opens its way back with {kept: true} and
   assert.deepEqual(backs, [null]);
 });
 
+test('configuration.reload() reads the configuration again, drawing nothing, and the next save is based on it', async () => {
+  const { doc } = installDocument();
+  const root = doc.createElement('div');
+  const store = createStore();
+  store.set({ group: 'g-1' });
+  let answer = { ...answerOf(), revision: 'r1' };
+  const puts = [];
+  const api = {
+    get: async () => ({ ok: true, status: 200, body: answer }),
+    put: async (path, { json }) => { puts.push(json.based_on); return { ok: true, status: 200, body: { revision: 'r3' } }; },
+  };
+  let host = null;
+  let draws = 0;
+  const registry = createSectionRegistry();
+  registry.register({ id: 'printers', label: 'Printers', first: 'list', screens: { list: (h) => { host = h; draws += 1; } } });
+  const area = createConfigArea({ root, registry, store, api, clock: { now: () => 0 }, storage: null, panel: null, extend: {} });
+  await area.open();
+  answer = { ...answerOf(), revision: 'r2' };
+  const got = await host.context.configuration.reload();
+  assert.equal(got.ok, true);
+  assert.equal(host.context.configuration.current().revision, 'r2');
+  assert.equal(draws, 1, 'the screen is not drawn again');
+  await host.context.configuration.save({ apply: (d) => d, line: { what: 'section', how: 'changed', name: 'Printers' } });
+  assert.deepEqual(puts, ['r2']);
+});
+
 test('a filament\'s section id holds its configuration id, and back', () => {
   assert.equal(filamentSectionId('k3v9q2ma'), 'filament_k3v9q2ma');
   assert.equal(filamentIdOf('filament_k3v9q2ma'), 'k3v9q2ma');

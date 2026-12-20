@@ -31,8 +31,8 @@
 //   asked, in its words.
 //
 // The History saves with its own request, since the area's one save (configuration.save) sends no
-// `put_back` or `from_file`; so the area's own read stays the one it had until the area reads again
-// (the build record of unit 3W4 says what that leaves).
+// `put_back` or `from_file`; after each save, and after a 409, it has the area read the
+// configuration again (configuration.reload), so the next save of any section is based on it.
 import { el, message } from '../../panel/telling.js';
 import { SERVICE_WORDS } from '../../service-words.js';
 import { FORM_CANCEL, FORM_SAVING, LINE_SENTENCE } from '../../sentences/config-sentences.js';
@@ -186,8 +186,11 @@ export function createHistorySection(deps = {}) {
       draw();
     }
 
+    // the area's own read taken again with it (configuration.reload), so a save in another section
+    // after a Put back is based on the Put back
     async function readConfiguration() {
-      const got = await saving.read(group);
+      const areaRead = host.context.configuration;
+      const got = typeof areaRead.reload === 'function' ? await areaRead.reload() : await saving.read(group);
       if (got.ok) read = got.read;
       return got.ok;
     }

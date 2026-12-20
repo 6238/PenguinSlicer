@@ -56,6 +56,10 @@
 //                                green message and draws the screen again, or goes to `then`
 //                                ({section, screen, params}); to false when refused, its message
 //                                shown above the foot (Save again and Revert after a conflict)
+//   configuration.reload()       the area reads the configuration again, drawing nothing, after a
+//                                screen saved with its own request (History's Put back), so the
+//                                next save of any section is based on it; resolves to the read's
+//                                answer ({ok, read} or {ok: false, report}, saving.js)
 
 //
 // Sections made from the configuration (unit 3A, for stage 3): one section for each filament of the
