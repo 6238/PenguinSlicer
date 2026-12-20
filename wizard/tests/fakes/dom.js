@@ -27,6 +27,7 @@ export class FakeElement {
     this.hidden = false;
     this.disabled = false;
     this.title = '';
+    this.dataset = {};
   }
 
   querySelector(selector) {
@@ -38,6 +39,10 @@ export class FakeElement {
   get firstChild() { return this.children[0] ?? null; }
   append(...nodes) { this.children.push(...nodes); }
   replaceChildren(...nodes) { this.children = [...nodes]; }
+  replaceChild(fresh, old) { this.children = this.children.map((c) => (c === old ? fresh : c)); return old; }
+  contains(node) { return node === this || this.children.some((c) => c === node || (c && typeof c.contains === 'function' && c.contains(node))); }
+  // a click as the browser sends one: each listener of the element, with a stopPropagation()
+  click() { for (const listener of this.listeners.get('click') ?? []) listener({ target: this, stopPropagation() {} }); }
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
   addEventListener(type, listener) {

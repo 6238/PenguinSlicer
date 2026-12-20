@@ -46,12 +46,14 @@ test('the unusable form is answered to shape=new when the test asks for it, and 
   assert.deepEqual((await ask(server, 'GET', '/api/configuration?shape=new')).body, example('wizard-front/configuration-unusable.json'));
 });
 
-test('the table of settings in format 2 holds today\'s settings and the example\'s filament settings and catalog; format 1 to every other read', async () => {
+test('the table of settings in format 2 holds today\'s settings (those of the format 2 example as it gives them) and the example\'s filament settings and catalog; format 1 to every other read', async () => {
   const server = new FakeFrontServer();
   const answer = await ask(server, 'GET', '/api/settings-table?format=2');
   assert.deepEqual([answer.status, answer.version, answer.body], [200, VERSION, settingsTable2()]);
   assert.equal(answer.body.format, 2);
-  assert.deepEqual(answer.body.settings, example('settings-table.json').settings);
+  const two = new Map(example('settings-table-2.json').settings.map((s) => [s.name, s]));
+  assert.deepEqual(answer.body.settings, example('settings-table.json').settings.map((s) => two.get(s.name) ?? s));
+  assert.equal(answer.body.settings.find((s) => s.name === 'layer_height').follows_nozzle, true);
   assert.deepEqual(answer.body.catalog, example('settings-table-2.json').catalog);
   assert.equal(settingsTableProblem(answer.body), null);
   assert.deepEqual((await ask(server, 'GET', '/api/settings-table')).body, example('settings-table.json'));

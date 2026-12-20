@@ -238,12 +238,14 @@ export function builtInDefaultAnswer(name = example('wizard-front/me.json').grou
   };
 }
 
-// The table of settings in format 2 the fake answers: today's settings with the format 2
-// example's filament settings and catalog.
+// The table of settings in format 2 the fake answers: today's settings, each the format 2 example
+// also holds taken as that example gives it (its `follows_nozzle` among them, unit 3A), with the
+// format 2 example's filament settings and catalog.
 export function settingsTable2() {
   const today = example('settings-table.json');
   const two = example('settings-table-2.json');
-  return { format: 2, orca_version: today.orca_version, settings: today.settings, filament_settings: two.filament_settings, catalog: two.catalog };
+  const ofTwo = new Map(two.settings.map((s) => [s.name, s]));
+  return { format: 2, orca_version: today.orca_version, settings: today.settings.map((s) => ofTwo.get(s.name) ?? s), filament_settings: two.filament_settings, catalog: two.catalog };
 }
 
 // The catalog entries' answer to a request ({printers, filaments}), worked out as the module's

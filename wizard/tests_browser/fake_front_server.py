@@ -246,11 +246,14 @@ def new_answer(configuration, name="6238 (Popcorn Penguins)", revision="r1"):
 
 
 def settings_table_2():
-    """The table of settings in format 2 the fake answers: today's settings with the format 2
-    example's filament settings and catalog. The Node fake's settingsTable2."""
+    """The table of settings in format 2 the fake answers: today's settings, each the format 2
+    example also holds taken as that example gives it (its `follows_nozzle` among them), with the
+    format 2 example's filament settings and catalog. The Node fake's settingsTable2."""
     today = example("settings-table.json")
     two = example("settings-table-2.json")
-    return {"format": 2, "orca_version": today["orca_version"], "settings": today["settings"],
+    of_two = {s["name"]: s for s in two["settings"]}
+    return {"format": 2, "orca_version": today["orca_version"],
+            "settings": [of_two.get(s["name"], s) for s in today["settings"]],
             "filament_settings": two["filament_settings"], "catalog": two["catalog"]}
 
 

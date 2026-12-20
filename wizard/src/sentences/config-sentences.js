@@ -13,6 +13,10 @@ export const AREA_CAPTION = (name) => `Configuration · ${name}`;
 export const AREA_CLOSE = 'Close';
 export const AREA_SECTIONS = 'Sections of the configuration';
 export const AREA_BACK_TO = (label) => `Back to ${label}`;
+// a profile's advanced settings: its own list in the sections' place, named for a screen reader
+// (unit 3A; the mockup's "Groups of settings" says "group" alone, which the words rule refuses)
+export const AREA_GROUPS = 'Advanced settings';
+export const AREA_GROUPS_NAMED = (name) => `Advanced settings: ${name}`;
 
 // ---- a form's foot and the question when leaving it
 export const FORM_SAVE = 'Save';
