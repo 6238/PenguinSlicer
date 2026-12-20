@@ -1,5 +1,6 @@
 """The printer's walk with the real Orca, in a browser (wizard/README-details.md, "By phase",
-phase 5 item 9): the wizard paired with the simulated printer through the printer details, a
+phase 5 item 9): a printer connector paired and the simulated printer added through the
+configuration area's Printers section, as the joined suite's browser walks do, a
 small real part sliced by the pinned Orca through the slice service, sent from the Send step,
 and followed on the print card through the real relay inside the front server, the real connector
 and the simulated printer to a finished print and the card of the last print; the printer receives the
@@ -9,17 +10,20 @@ import pytest
 
 from joined.plates import PULLEY
 from joined.printer import Connector, SimulatedPrinter
-from joined.wizard_printer import (last_print_note, pair_in_the_details, press_send, seen,
-                                   wait_card, wait_icon, watch)
+from joined.wizard_printer import (last_print_note, pair_and_add, press_send, seen, wait_card,
+                                   wait_icon, watch)
 
 SLICE_BACKSTOP_MS = 120_000
+#: The simulated printer's whole print, reporting its nozzle as the H2S does: a printer whose
+#: nozzle is not known keeps Send off (as in together/tests/test_browser_printer.py).
+NOZZLE_REPORTED = "nozzle_new_form"
 
 
 @pytest.fixture
 def printer(tmp_path):
     # The run's step (joined.printer.STEP_S), as in the browser's printer walk: several of the
     # connector's looks at the printer long, so no real time is waited on.
-    printer = SimulatedPrinter(tmp_path / "printer")
+    printer = SimulatedPrinter(tmp_path / "printer", NOZZLE_REPORTED)
     try:
         yield printer.start()
     finally:
@@ -35,7 +39,9 @@ def test_a_plate_sliced_by_the_real_orca_is_sent_and_followed_to_a_finished_prin
     try:
         watch(w)
         wait_icon(w, "t === 'No printer'", "the icon saying No printer")
-        name, _said = pair_in_the_details(w, front, connector)
+        # A printer connector paired and the simulated printer added in the Printers section,
+        # as the joined suite's browser walks do.
+        name, _printer_id = pair_and_add(w, front, connector, printer)
         w.add_parts([PULLEY])
         w.next("settings")
         w.next("layout")
