@@ -316,8 +316,8 @@ CODES = {
         'The printer connector could not send the file to the printer. The printer\'s storage '
         'may be full.',
         'Check that the printer is on and connected to the same network as the computer '
-        'running the printer connector, and that its storage has room, then send the print '
-        'again.', True, 'uploading'),
+        'running the printer connector, that its storage has room, and that LAN Only Mode '
+        'and Developer Mode are on, then send the print again.', True, 'uploading'),
     'delivery.start_refused': Code(
         'The printer refused to start the print.',
         'Check the printer screen for a message, then send the print again.', True,
@@ -326,7 +326,8 @@ CODES = {
         'The printer did not show the print as started[ within {seconds} seconds| in '
         'time].',
         'Look at the printer before sending again, because the part may be printing '
-        'already.', False, 'starting'),
+        'already. If it is not, check that LAN Only Mode and Developer Mode are on.', False,
+        'starting'),
     'delivery.start_other_file': Code(
         'The printer started a different file instead of this print.',
         'Look at the printer: stop the other print if nobody meant to start it, then send '

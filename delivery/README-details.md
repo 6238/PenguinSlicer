@@ -490,10 +490,11 @@ Everything in this section is not code yet.
 - **Left of stage 2 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)**,
   whose items are otherwise in the body: the fault tables of the X1, P1 and A1 families
   ([the backlog entry](../docs/plans/penguin-slicer-plan.md#fault-sentences-for-the-x1-p1-and-a1));
-  the added step "Check that LAN Only Mode and Developer Mode are on.", with the link "How to
-  check", of the failures of an upload and of a start the printer did not show (the design's
-  `upload_refused` and `start_not_shown`; `delivery.upload_failed` and
-  `delivery.start_timeout` in `errors.CODES` do not hold it); and every believed
+  the link "How to check" beside the step about LAN Only Mode and Developer Mode on the print
+  card of a failed upload or a start the printer did not show (the step itself is in the
+  remedies of `delivery.upload_failed` and `delivery.start_timeout`, the design's
+  `upload_refused` and `start_not_shown`; [the backlog entry](../docs/plans/penguin-slicer-plan.md#how-to-check-on-the-print-card));
+  and every believed
   reading of [Other Bambu Lab models](#other-bambu-lab-models) turned into seen by the first
   prints of each model.
 
@@ -1427,7 +1428,8 @@ real printer measures.
    free, and a resend sends a second start command while the first is pending.
 2. **A printer slower than 5 minutes (`START_SETTLE_SECONDS`) to show a print it accepted
    is taken not to have started it.** The job ends `delivery.start_timeout` (whose remedy
-   says to look at the printer first, because the part may be printing), the printer
+   says to look at the printer first, because the part may be printing, and if it is not,
+   to check that LAN Only Mode and Developer Mode are on), the printer
    counts as free, and a resend sends a second start command while the first is pending.
 
 The session at the H2S measures, through the hardware checklist's lines, the
@@ -2559,7 +2561,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.start_without_instance` | A start gate request that named no connector process (only a connector not of this version can send one): refused, nothing granted | no |
 | `delivery.download_failed` | Three downloads failed, or the relay could not be reached for ten minutes (`GATE_WAIT_SECONDS`) of fetching | yes |
 | `delivery.download_corrupt` | Three downloads arrived with the wrong length or checksum | yes |
-| `delivery.upload_failed` | Three uploads did not leave the whole file on the printer; the sentence says the printer's storage may be full, the remedy to check that it has room | yes |
+| `delivery.upload_failed` | Three uploads did not leave the whole file on the printer; the sentence says the printer's storage may be full, the remedy to check that it has room and that LAN Only Mode and Developer Mode are on | yes |
 | `delivery.start_refused` | The printer refused the start command | yes |
 | `delivery.start_timeout` | Five minutes (`START_SETTLE_SECONDS`) of whole, fresh pictures after the start command never showed our print (time it was unreachable or quiet is not counted; an end left over from the previous print does not count as ours) | no |
 | `delivery.start_other_file` | The same, and the printer was printing a different file (named) | no |

@@ -114,6 +114,15 @@ def test_no_variant_ever_shows_a_missing_figure(code, variant):
                 assert missing not in text, (code, variant, fields, text)
 
 
+@pytest.mark.parametrize('code', ['delivery.upload_failed', 'delivery.start_timeout'])
+def test_an_upload_refused_or_a_start_not_shown_says_to_check_lan_only_and_developer_mode(code):
+    """The other models' design: the failures of an upload and of a start the printer did not
+    show (its `upload_refused` and `start_not_shown`) gain the step about LAN Only Mode and
+    Developer Mode, which a printer of another model may need turned on."""
+    remedy = errors.report_for_code(code, detail='d')['remedy']
+    assert 'LAN Only Mode and Developer Mode are on' in remedy, remedy
+
+
 def test_a_variant_not_listed_gives_the_codes_own_sentence():
     assert errors.report_for_code('delivery.name_invalid', variant='other')['message'] == \
         'A name has 1 to 40 characters.'

@@ -369,8 +369,10 @@ as built. Where the code differs from these details:
   `start_refusal` returns the code.
 - `model_name` and the sentences name a model no table lists in the one form, "Bambu Lab "
   and the text as the printer reported it, cut to 40 characters.
-- The added step "Check that LAN Only Mode and Developer Mode are on." of
-  `delivery.upload_refused` and `delivery.start_not_shown` is not in `errors.py`.
+- The design's `upload_refused` and `start_not_shown` are `delivery.upload_failed` and
+  `delivery.start_timeout`, whose remedies hold the step about LAN Only Mode and Developer
+  Mode in their own sentences; the link "How to check" beside it on the print card is not
+  built ([the backlog entry](../plans/penguin-slicer-plan.md#how-to-check-on-the-print-card)).
 - `ams_slot_empty`'s emptied tray (`{"id": "1"}`, no `tray_type`) keeps its old `tray_type`
   under the merge by id; which is right stays for a calibration run (2N, 2J1).
 

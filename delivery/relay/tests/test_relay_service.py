@@ -1384,8 +1384,8 @@ def test_an_upload_that_failed_says_the_printers_storage_may_be_full(bench):
         'message': "The printer connector could not send the file to the printer. The "
                    "printer's storage may be full.",
         'remedy': 'Check that the printer is on and connected to the same network as the '
-                  'computer running the printer connector, and that its storage has room, '
-                  'then send the print again.',
+                  'computer running the printer connector, that its storage has room, and '
+                  'that LAN Only Mode and Developer Mode are on, then send the print again.',
         'retryable': True, 'where': {'stage': 'uploading'}}
     assert final['printer_fault'] is None
 
