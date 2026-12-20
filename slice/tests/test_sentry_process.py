@@ -12,8 +12,12 @@ from sentry_ingest import FakeIngest
 
 
 def environment(ingest, **extra):
+    """The child's environment: none of this process's `PENGUIN_` settings, and no start-up
+    slice (as conftest.py's `no_start_up_slice` gives the suite's own), so `serve` never runs
+    the real Orca here and needs none installed."""
     env = {key: value for key, value in os.environ.items() if not key.startswith("PENGUIN_")}
     env.update(PENGUIN_SENTRY_DSN=ingest.dsn, PENGUIN_SENTRY_LOG_FLUSH_S="0.05",
+               PENGUIN_SLICE_START_SLICE="0",
                PENGUIN_RELEASE_COMMIT="9" * 40, SENTRY_AGENT_HINTS="0", **extra)
     return env
 
