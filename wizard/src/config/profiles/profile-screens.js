@@ -28,7 +28,7 @@ import {
 import { LAYERS_WORDS } from '../../sentences/profile-words-sentences.js';
 import { contextOf } from '../../plate-target.js';
 import { addProfile, changeProfile, filamentOf, newItemId, profileOf, removeProfile } from '../differences.js';
-import { shownName } from '../filaments/filament-model.js';
+import { catalogLine, shownName } from '../filaments/filament-model.js';
 import { FILAMENT_SCREENS, filamentSectionId } from '../sections.js';
 import {
   LAYERS, NAME_MAX, PURPOSE_MAX, addLine, changeList, changeOf, cleanTyped, draftDirty, draftOf, exampleLine, exampleTarget,
@@ -199,6 +199,14 @@ export function createProfileScreens(deps = {}) {
     host.title(profile.name, PROFILES_OF(filament.name));
     host.back(shownName(filament), () => host.open(sectionId, FILAMENT_SCREENS.section));
 
+    // the profile's catalog filament lost or no longer offered, as the filament's section says it,
+    // following the catalog entries the page reads while the screen is shown
+    const catalog = el('div', 'cfg-catalog-line');
+    const drawCatalog = () => {
+      const line = catalogLine(filament, state().catalogEntries ?? null);
+      catalog.replaceChildren(...(line ? [el('p', `cfg-note${line.kind === 'amber' ? ' amber' : ''}`, line.text)] : []));
+    };
+    drawCatalog();
     const name = textField('cfg-profile-name', PROFILES_NAME, draft.name, NAME_MAX);
     const purpose = textField('cfg-profile-purpose', PROFILES_PURPOSE, draft.purpose, PURPOSE_MAX);
     const layers = selectField('cfg-profile-layers', PROFILES_LAYERS, LAYERS.map((w) => [w, LAYERS_WORDS[w]]), draft.layers);
@@ -265,10 +273,11 @@ export function createProfileScreens(deps = {}) {
     edit.id = 'cfg-profile-advanced';
     const entry = el('div', 'cfg-adv-entry');
     entry.append(edit);
-    body.append(name.box, purpose.box, layers.box, changes, entry, example, also);
+    body.append(catalog, name.box, purpose.box, layers.box, changes, entry, example, also);
     fill();
     host.form(formOf(host, at, draft, { remove: true, redraw: fill }));
-    return { close() { if (!crossing) drafts.delete(key); } };
+    const stop = store ? store.subscribe((now, before) => { if (now.catalogEntries !== before.catalogEntries) drawCatalog(); }) : () => {};
+    return { close() { stop(); if (!crossing) drafts.delete(key); } };
   }
 
   // ---- a profile's advanced settings

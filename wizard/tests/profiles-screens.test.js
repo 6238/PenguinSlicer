@@ -131,6 +131,18 @@ test('a setting PenguinSlicer no longer has: Drop this setting marks it for the 
   assert.equal(form.dirty(), false);
 });
 
+test('a profile of a lost or no longer offered catalog filament says so, following the catalog entries the page reads', () => {
+  const LOST = 'PenguinSlicer can no longer slice with this filament. Add another filament and remove this one.';
+  const { host, drawProfile, store } = setUp();
+  const screen = drawProfile('dpetg', 'dpetgstruct');
+  assert.ok(!texts(host.element).includes(LOST));
+  store.set({ catalogEntries: { ...ENTRIES, lost: { printers: [], filaments: ['Generic PETG'] } } });
+  assert.ok(texts(host.element).includes(LOST));
+  store.set({ catalogEntries: { ...ENTRIES, filaments: [{ alias: 'Generic PETG', offered: false, profiles: [] }] } });
+  assert.ok(texts(host.element).includes('No longer offered. It still slices.'));
+  screen.close();
+});
+
 test('a built-in default profile\'s settings beyond the table read under Also set by', () => {
   const { host, drawProfile } = setUp();
   drawProfile('dgflex', 'dgflexstd');
