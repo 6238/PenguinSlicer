@@ -146,6 +146,41 @@ test('a back button that keeps the form opens its way back with {kept: true} and
   assert.deepEqual(backs, [null]);
 });
 
+test('a screen\'s own move (a profile\'s row, Add a profile) with a change typed asks before leaving, and keeps the screen until the answer', async () => {
+  const { doc } = installDocument();
+  const root = doc.createElement('div');
+  const store = createStore();
+  store.set({ group: 'g-1' });
+  const api = { get: async () => ({ ok: true, status: 200, body: answerOf() }) };
+  const registry = createSectionRegistry();
+  const opened = [];
+  let row = null;
+  const form = { name: 'PETG', dirty: () => true, valid: () => true, save: async () => true, revert() {} };
+  registry.register({
+    id: 'printers', label: 'Printers', first: 'filament', screens: {
+      filament: (h) => {
+        h.title('PETG');
+        h.form(form);
+        row = doc.createElement('button');
+        row.addEventListener('click', () => h.open('printers', 'profile'));
+        h.body().append(row);
+      },
+      profile: (h) => { opened.push('profile'); h.title('Structural'); },
+    },
+  });
+  const area = createConfigArea({ root, registry, store, api, clock: { now: () => 0 }, storage: null, panel: null, extend: {} });
+  const askPlace = () => root.querySelector('#cfg-body').children[0].children[0];
+  await area.open('printers', 'filament');
+  const drawn = row;
+  drawn.click();
+  assert.deepEqual(opened, [], 'the move waits for the answer');
+  assert.equal(askPlace().children.length, 1, 'the leaving question');
+  assert.equal(askPlace().children[0].children[0].textContent, 'PETG has changes that are not saved.');
+  assert.equal(row, drawn, 'the screen is kept, not drawn again');
+  askPlace().children[0].children[1].children.find((b) => b.dataset.ask === 'leave').click();
+  assert.deepEqual(opened, ['profile']);
+});
+
 test('configuration.reload() reads the configuration again, drawing nothing, and the next save is based on it', async () => {
   const { doc } = installDocument();
   const root = doc.createElement('div');
