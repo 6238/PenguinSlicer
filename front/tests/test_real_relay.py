@@ -923,10 +923,17 @@ def test_the_stops_waits_share_one_deadline_of_its_own_bound(tmp_path, clock, mo
 #: requests still answered by the threads left over.
 HELD, SPARE = 50, 7
 #: A held sync waits, by design, through everything the test does before the stop (forty
-#: streams opened, the short requests), so its client's timeout is a hang guard on that whole
-#: stretch, not BACKSTOP_S, which bounds one event: with BACKSTOP_S a slow run (a 7.5-minute
-#: suite) cut 14 held syncs client-side before the stop answered them.
-HELD_SYNC_BACKSTOP_S = 300.0
+#: streams opened, the short requests), so its client's timeout spans that whole stretch, not
+#: BACKSTOP_S, which bounds one event. It is a hang guard only, and the same as the suite's
+#: limit on each test (`timeout` in pyproject.toml, 30 s), which is what ends a hang: the held
+#: clients never cut a sync the test is still waiting on. The stretch is short (about 1.5 s
+#: alone) since every client of the test is made with `verify=False`: a client for a plain
+#: `http://127.0.0.1` address that loads the system's certificate store spent nearly all of
+#: the test's working time doing so (14 s under load, the stage 2 review's F10).
+HELD_SYNC_BACKSTOP_S = 30.0
+#: httpx loads the system's certificate store for every client unless told not to verify;
+#: every address here is plain HTTP on loopback, where it is never used.
+PLAIN = {"verify": False}
 
 
 def test_fifty_held_syncs_beside_forty_progress_streams_leave_short_requests_answered(
@@ -965,7 +972,7 @@ def test_fifty_held_syncs_beside_forty_progress_streams_leave_short_requests_ans
 
             def sync(token=token):
                 with httpx.Client(base_url=f"http://127.0.0.1:{port}",
-                                  timeout=HELD_SYNC_BACKSTOP_S) as http:
+                                  timeout=HELD_SYNC_BACKSTOP_S, **PLAIN) as http:
                     answer = http.post("/printer/connector/sync",
                                        json=printers_body(dict(IDLE, hold=True), None),
                                        headers=dict(AGENT, Authorization=f"Bearer {token}"))
@@ -980,7 +987,7 @@ def test_fifty_held_syncs_beside_forty_progress_streams_leave_short_requests_ans
                 for _ in range(PER_USER):
                     opened.append(open_stream(port, clock, user, f"j{user[-1]}"))
             assert ctx["streams"].count() == STREAMS
-            with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S,
+            with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S, **PLAIN,
                               cookies={COOKIE_NAME: cookie(clock, users[0])}) as short:
                 for n in range(SHORT):
                     path = "/api/me" if n % 2 else "/api/printer"
