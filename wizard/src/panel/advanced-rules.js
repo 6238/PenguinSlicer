@@ -30,10 +30,12 @@
 //   tabCounts(changes, table)
 //                           {print, filament}: how many of the changes each tab holds
 //   settingName(entry)      a setting's whole name for a sentence: its full_label, else its label
+//   changeName(entry, table)
+//                           its name in a list of changes, which no other setting of the table shares
 import { catalogRowOf, contextOf, sizeWords } from '../plate-target.js';
 import { answerValue, variantFlow } from '../settings.js';
 import {
-  ADVANCED_AT_MOST, ADVANCED_PROFILE_FLOW_ONLY, ADVANCED_TEMPERATURE_OUTSIDE, FLOW_WORDS,
+  ADVANCED_AT_MOST, ADVANCED_PROFILE_FLOW_ONLY, ADVANCED_TEMPERATURE_OUTSIDE, FLOW_WORDS, SAME_LABEL_NAME, SAME_LABEL_WORDS,
 } from '../sentences.js';
 
 export { answerValue, variantFlow };
@@ -47,6 +49,39 @@ const RANGE = ['nozzle_temperature_range_low', 'nozzle_temperature_range_high'];
 const FIGURE = /^-?[0-9]+(?:\.[0-9]+)?$/;
 
 export const settingName = (entry) => (entry && (entry.full_label || entry.label)) || '';
+
+// A setting's name in a list of changes, told apart from every other setting of the table: its
+// settingName where no other entry reads the same; else that name with its words in brackets,
+// SAME_LABEL_WORDS's or else its group, and its section before them where two still read the same
+// ("Ironing flow (Quality, Ironing)" beside "Ironing flow (Setting Overrides, Ironing)").
+const changeNames = new WeakMap();
+function changeNamesOf(table) {
+  if (changeNames.has(table)) return changeNames.get(table);
+  const all = [...(Array.isArray(table.settings) ? table.settings : []), ...(Array.isArray(table.filament_settings) ? table.filament_settings : [])];
+  const byBase = new Map();
+  for (const e of all) {
+    const base = settingName(e);
+    if (!byBase.has(base)) byBase.set(base, []);
+    byBase.get(base).push(e);
+  }
+  const names = new Map();
+  for (const [base, alike] of byBase) {
+    if (alike.length === 1) { names.set(alike[0].name, base); continue; }
+    const words = (e) => SAME_LABEL_WORDS[e.name] ?? e.group ?? e.name;
+    for (const e of alike) {
+      const twin = alike.some((o) => o !== e && words(o) === words(e));
+      names.set(e.name, SAME_LABEL_NAME(base, twin ? [e.section, words(e)].filter(Boolean).join(', ') : words(e)));
+    }
+  }
+  changeNames.set(table, names);
+  return names;
+}
+
+export function changeName(entry, table) {
+  if (!entry) return '';
+  if (!table) return settingName(entry);
+  return changeNamesOf(table).get(entry.name) ?? settingName(entry);
+}
 
 export function filamentValuesPath({ alias, printer, nozzle_flow: flow }) {
   const q = (v) => encodeURIComponent(String(v));

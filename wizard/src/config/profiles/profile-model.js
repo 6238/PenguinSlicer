@@ -43,7 +43,7 @@ import {
   PROFILES_REMOVE_QUESTION, PROFILES_SETTING_LOST, PROFILES_VALUE_REFUSED,
 } from '../../sentences/profiles-sentences.js';
 import { DEFAULT_TARGET, sortedByName } from '../../configuration.js';
-import { settingName } from '../../panel/advanced-rules.js';
+import { changeName, settingName } from '../../panel/advanced-rules.js';
 import { cleanTyped, nameKey, nameLength } from '../../panel/typed-names.js';
 import { nozzleWords } from '../../plate-target.js';
 import { supported } from '../../printer-choice.js';
@@ -148,7 +148,8 @@ export function changeList(draft, profile, table) {
       }
       continue;
     }
-    const label = settingName(found.entry);
+    // (told apart from every other setting of the table: five read "Fan speed" alone)
+    const label = changeName(found.entry, table);
     if (marked[name]) {
       const dropped = draft.drop.includes(name);
       marks.push({ name, kind: 'refused', dropped, text: dropped ? PROFILES_DROPPED(label) : PROFILES_VALUE_REFUSED(label, valueWords(found.entry, value)) });

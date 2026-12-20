@@ -23,7 +23,7 @@
 // settings calls with what it read); "nil", someone else's value, is taken where the entry allows it.
 // The plate configuration takes the plate's filament changes apart from its others (splitChanges).
 import {
-  ADVANCED_NIL_LABELS, CHANGES_BOX_TITLE, IN_ADVANCED_SETTINGS, PROFILE_CLEARS, settingRefused,
+  ADVANCED_NIL_LABELS, CHANGES_BOX_TITLE, IN_ADVANCED_SETTINGS, PROFILE_CLEARS, SETTING_UNIT_WORDS, settingRefused,
 } from './sentences.js';
 
 // The quick changes, each written into the changes as Orca writes it. Infill's and Walls' values
@@ -65,7 +65,9 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 function plainUnit(entry) {
   const unit = (entry.unit ?? '').replace(/\u2103/g, '°C');
   const either = /^(.*) or %$/.exec(unit);
-  return either ? either[1] : unit;
+  const plain = either ? either[1] : unit;
+  // (Orca's "money/kg", the price's, read as "per kg")
+  return Object.hasOwn(SETTING_UNIT_WORDS, plain) ? SETTING_UNIT_WORDS[plain] : plain;
 }
 
 // A value as advanced settings, the changes box and the change details show it: a number with Orca's

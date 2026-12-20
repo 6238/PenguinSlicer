@@ -2079,7 +2079,12 @@ marked `differs`) and `source.readOnly(setting)` a value with no control.
 - **A profile's screen** (`profile`): title the profile's name, line `PROFILES_OF`, back button the
   filament's name. Name (`PROFILES_NAME_LENGTH`) and What it is for (`PROFILES_PURPOSE_LENGTH`, the
   build's; control characters taken out as typed), a name another profile of the filament holds
-  refused after case folding (choice 6); Layers; What it changes in the table's words, per-flow
+  refused after case folding (choice 6); Layers; What it changes in the table's words, each setting
+  named so that no other setting of the table reads the same (`changeName`: its full label, else its
+  label with `SAME_LABEL_WORDS`'s words or its group in brackets, "Fan speed (min fan speed
+  threshold) 50 %"; a fast test holds every name of the real table apart), Orca's unit "money/kg"
+  read "per kg" (`SETTING_UNIT_WORDS`; the advanced settings' rows keep Orca's unit beside the field,
+  as Orca shows it; the stage 3 review's N8), per-flow
   values flow by flow, or `PROFILES_NOTHING_YET`; a lost setting or refused value in an amber box
   with Drop this setting, then `PROFILES_DROPPED` with Keep it; Edit advanced settings; the
   example (`PROFILES_EXAMPLE`: the first supported printer by name with its fitted nozzle, else the

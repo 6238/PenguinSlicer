@@ -168,6 +168,24 @@ test('a profile added from G-Flex PETG\'s Standard holds the built-in default\'s
   assert.equal(rowLostLine(added, real), null);
 });
 
+test('What it changes names each setting so that a person tells it from every other, with no unit a person cannot read', async () => {
+  const { changeName } = await import('../src/panel/advanced-rules.js');
+  const real = JSON.parse(readFileSync(new URL('../../slice/src/penguin_slice/settings/table.json', import.meta.url), 'utf8'));
+  const all = [...real.settings, ...real.filament_settings];
+  const names = all.map((e) => changeName(e, real));
+  assert.equal(new Set(names).size, all.length, 'no two settings of the real table share a name');
+  const byName = (n) => all.find((e) => e.name === n);
+  assert.equal(changeName(byName('fan_min_speed'), real), 'Fan speed (min fan speed threshold)');
+  assert.equal(changeName(byName('fan_max_speed'), real), 'Fan speed (max fan speed threshold)');
+  assert.equal(changeName(byName('initial_layer_speed'), real), 'First layer (First layer speed)');
+  assert.equal(changeName(byName('nozzle_temperature'), real), 'Nozzle temperature', 'its full label, read alone');
+  assert.equal(changeName(byName('wall_loops'), real), byName('wall_loops').label);
+  const { listed } = changeList(draftOf(gflex.profiles[0]), gflex.profiles[0], real);
+  assert.equal(new Set(listed.map((l) => l.replace(/ [^ ]+( %| °C)?$/, ''))).size, listed.length, JSON.stringify(listed));
+  assert.ok(listed.includes('Fan speed (min fan speed threshold) 50 %') || listed.some((l) => l.startsWith('Fan speed (')), JSON.stringify(listed));
+  assert.ok(listed.includes('Price 24.99 per kg'), JSON.stringify(listed));
+});
+
 test('the profile row\'s line names the first setting the profile holds that PenguinSlicer no longer has or takes', () => {
   assert.equal(rowLostLine(orangeStructural, TABLE), 'Structural holds sparse_infill_pattern, a setting PenguinSlicer no longer has.');
   const refused = { ...lowFan, overrides: {}, filament_overrides: { fan_max_speed: '500' } };
