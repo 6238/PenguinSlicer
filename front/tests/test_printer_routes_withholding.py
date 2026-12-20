@@ -282,9 +282,26 @@ def test_every_printed_event_is_one_the_relay_takes_with_no_free_text_from_the_c
 
 def test_a_thread_withholds_its_values_only_while_it_holds_them(tmp_path, clock, stdout):
     log = Log(clock, stdout, FolderBucket(tmp_path / "log", clock))
-    with log_module.withholding(lambda: [SERIAL, "short"]):
-        log.write("held", note=f"{SERIAL} short", **{SERIAL: 1})
+    with log_module.withholding(lambda: [SERIAL, "abc"]):
+        log.write("held", note=f"{SERIAL} abc", **{SERIAL: 1})
     log.write("free", note=SERIAL)
     held, free = [json.loads(text) for text in stdout.getvalue().splitlines()]
-    assert held["note"] == f"{WITHHELD} short" and WITHHELD in held and SERIAL not in held
+    # a value shorter than the relay's shortest access code (4) is not looked for
+    assert held["note"] == f"{WITHHELD} abc" and WITHHELD in held and SERIAL not in held
     assert free["note"] == SERIAL
+
+
+def test_an_access_code_of_the_shortest_length_the_relay_takes_is_withheld_in_any_text(
+        tmp_path, clock, stdout):
+    """The relay takes an access code of 4 to 32 characters (the design's rule), so the log
+    looks for a held value from 4 characters: one of 4 or 5 is withheld in free text and a
+    trace, not only under the names the log withholds (the stage 2 review's F13)."""
+    from penguin_delivery_relay.connection_change import access_code_refusal
+
+    assert access_code_refusal("Ab3$") is None and access_code_refusal("Ab3") is not None
+    assert log_module.SHORTEST_WITHHELD == 4
+    log = Log(clock, stdout, FolderBucket(tmp_path / "log", clock))
+    with log_module.withholding(lambda: ["Ab3$", "Zq9!x"]):
+        log.write("held", trace="failed with Ab3$ and Zq9!x")
+    [held] = [json.loads(text) for text in stdout.getvalue().splitlines()]
+    assert held["trace"] == f"failed with {WITHHELD} and {WITHHELD}"

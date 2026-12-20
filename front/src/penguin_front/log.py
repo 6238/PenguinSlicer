@@ -34,8 +34,9 @@ access code, typed for an addition or a connection change, or fetched for a prin
 screen) holds them in its thread (`withholding`): while it does, every line that thread
 writes through `write_as` has each of them, wherever it stands in any text of the line (a
 field's name or value, a trace), written as `WITHHELD` before the line is printed, kept or
-handed to Sentry. A value shorter than `SHORTEST_WITHHELD` characters is not looked for: it
-would match by chance and garble the line, and the relay refuses each such value anyway.
+handed to Sentry. A value shorter than `SHORTEST_WITHHELD` characters (4, the relay's shortest
+access code) is not looked for: it would match by chance and garble the line, and the relay
+refuses each such value anyway.
 """
 
 import json
@@ -64,8 +65,10 @@ NAME_ATTEMPTS = 5
 #: (`relaying.relay_log`).
 WITHHELD = "<withheld by the front server>"
 #: The shortest value a thread's `withholding` looks for. The values it holds are a printer's
-#: serial number (8 to 32 characters), IP address (7 at least) and access code (8).
-SHORTEST_WITHHELD = 6
+#: serial number (8 to 32 characters), IP address (7 at least) and access code, which the
+#: relay takes from 4 characters (`connection_change.ACCESS_CODE_RE`, the design's 4 to 32;
+#: a real printer's is 8), so every value it may hold is looked for.
+SHORTEST_WITHHELD = 4
 
 #: The values each thread holds (`withholding`): a list of callables, each giving values.
 _HELD = threading.local()

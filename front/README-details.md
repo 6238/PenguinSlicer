@@ -3554,13 +3554,13 @@ state bucket or a page's line.
 groups). A request that holds a printer's serial number, IP address or access code holds them
 in its thread for the rest of the request (`printer._hold`). While a thread holds values,
 every line it writes through `write_as` is first made what the log writes (`jsonable`), then
-has each held text of at least `SHORTEST_WITHHELD` (6) characters, longest first, replaced by
+has each held text of at least `SHORTEST_WITHHELD` (4) characters, longest first, replaced by
 `WITHHELD` wherever it stands (a field's name or value, the `error` line, a trace) before the
-line is printed, kept or routed to Sentry. A shorter value is not looked for: it would match
-by chance and garble the line. The relay refuses a serial number (8 to 32 characters) or an
-IP address that short, but takes an access code of 4 or 5 printable characters
-(`connection_change.ACCESS_CODE_RE`, `[!-~]{4,32}`), which is then held out of the log only
-under the names the log function withholds, not in free text or a trace. A holder that raises
+line is printed, kept or routed to Sentry. 4 is the relay's shortest access code
+(`connection_change.ACCESS_CODE_RE`, `[!-~]{4,32}`, the design's 4 to 32), so every value the
+relay takes is looked for; a shorter one is not, since it would match by chance and garble the
+line, and the relay refuses it
+(`tests/test_printer_routes_withholding.py::test_an_access_code_of_the_shortest_length_the_relay_takes_is_withheld_in_any_text`). A holder that raises
 holds nothing back. The log never reads the relay's
 `values_in_hand()`, which takes the relay's lock, under which the relay may be writing a line.
 
@@ -3835,7 +3835,8 @@ parses `trace`.
   `connector_offline` and `delivery_quiet`, where it names a state of work
   (`STATE_KEPT_ON`). Every other field goes.
 - **In every string, the exact value of each value in hand is replaced** by `[removed]`, the
-  longest first, none shorter than `SHORTEST_IN_HAND` (6) looked for: each secret the process
+  longest first, none shorter than `SHORTEST_IN_HAND` (4, the relay's shortest access code)
+  looked for: each secret the process
   holds (both cookie keys, the Onshape app's secret, both relay keys in each written form, the
   R2 key id and secret, the DSN and its key); the request's `Cookie` header and each cookie's
   value, its `Authorization` and the credential in it, and the user's Onshape tokens on the
@@ -6505,7 +6506,7 @@ of time is checked by a test with a fake clock.
 | A printer's typed value (a serial number, an IP address, an access code) at the front server | 256 characters, else `400` before the relay | The relay's and the log's work on a value; the relay's own rules are narrower | The design of several printers | `printer.CONNECTION_VALUE_CHARS` |
 | A printer's nozzles added or removed in one save | 8 | A body the relay reads | The design of several printers | `printer.NOZZLES_MAX` |
 | A printer connector's removal's `pairing` | 1 to 64 printable characters | A query the relay reads | The builder's | `printer.PAIRING_CHARS` |
-| The shortest held value looked for in a line's text | 6 characters | A line garbled by a chance match | The builder's, as Sentry's `SHORTEST_IN_HAND` | `log.SHORTEST_WITHHELD` |
+| The shortest held value looked for in a line's text | 4 characters, the relay's shortest access code | A line garbled by a chance match; any longer and an access code the relay takes could stand in a line's text | The builder's, as Sentry's `SHORTEST_IN_HAND` | `log.SHORTEST_WITHHELD` |
 | A page's `POST /api/catalog/entries` | 65,536 bytes | The slice service's parser; the front server's own reading | The builder's, *proposed* | `catalog_routes.MAX_ENTRIES_REQUEST_BYTES` |
 | The names the conversion sends | 100 names of at most 120 characters | The bounds of `POST /catalog/entries` | The contract | `configuration_formats.MAX_PROCESS_NAMES`, `MAX_PROCESS_NAME_CHARS` |
 
@@ -7315,7 +7316,7 @@ printer connector against two simulated printers. None of it has met a real prin
    sign-in and the Onshape group's checks.
 3. **Built: the three values held out of the log and Sentry**: `serial`, a `values` object and
    the four new result words in the log function, a request's held values in every line of its
-   thread (`SHORTEST_WITHHELD`, 6) and in Sentry's gate (`sentry.holding`)
+   thread (`SHORTEST_WITHHELD`, 4) and in Sentry's gate (`sentry.holding`)
    ([Running the relay](#running-the-relay-from-phase-5), "As built";
    [The log](#the-log), "A request's held values").
 4. **Built: the connector's telemetry kept off standard output** but for the 21 events of

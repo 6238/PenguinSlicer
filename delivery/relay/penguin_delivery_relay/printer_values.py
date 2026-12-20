@@ -174,8 +174,8 @@ def fetch(relay, asker, printer, connector, connector_name) -> Answer:
         relay.log('printer_values_asked', **line, outcome=NEEDS_RESTART)
         return Answer(409, errors.report_for_code(
             'delivery.connector_needs_restart', variant='values', name=connector_name,
-            detail=f'printer {printer} on connector {connector} was not asked: the connector '
-                   'does not list printer_values'))
+            detail=f'printer {printer} on connector {connector} was not asked: it lists no '
+                   'printer_values'))
     item = _Ask('v' + secrets.token_hex(8), group, connector, printer, relay)
     wait_s = relay.settings.values_wait_s
     with _lock:

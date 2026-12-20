@@ -132,6 +132,17 @@ def test_a_thread_working_for_a_request_holds_the_users_tokens_in_hand(
     assert "PLANTEDACCESS7f3a" not in held and "PLANTEDACCESS7f3a" in unheld
 
 
+def test_an_access_code_of_four_characters_in_hand_is_replaced(tmp_path, clock, sentry_sent):
+    # The relay takes an access code of 4 to 32 characters, so the gate looks for a value in
+    # hand from 4 (the stage 2 review's F13).
+    assert sentry.SHORTEST_IN_HAND == 4
+    _sender, log, _said = routed(tmp_path, clock)
+    with sentry.holding(lambda: ["Ab3$"]):
+        log.write("following_failed", slice="j1", detail="failed with Ab3$")
+    [held] = (repr(event) for event in sentry_sent)
+    assert "Ab3$" not in held
+
+
 def test_a_picks_read_holds_the_users_tokens_in_hand_in_its_own_thread(
         tmp_path, clock, sentry_sent):
     import threading

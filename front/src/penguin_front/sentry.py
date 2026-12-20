@@ -224,8 +224,10 @@ def replace_addresses(text):
     if ":" in text:
         text = _IPV6.sub(six, text)
     return _IPV4.sub(four, text), count
-#: The shortest value in hand looked for: shorter could match by chance.
-SHORTEST_IN_HAND = 6
+#: The shortest value in hand looked for: shorter could match by chance. 4, the relay's shortest
+#: access code (`connection_change.ACCESS_CODE_RE`), so every value the relay holds in hand is
+#: looked for.
+SHORTEST_IN_HAND = 4
 #: The allowed envelope of an error (the library's keys, not PenguinSlicer's fields).
 ENVELOPE_KEYS = frozenset({"event_id", "timestamp", "platform", "level", "release",
                            "environment", "message", "exception", "tags", "fingerprint",

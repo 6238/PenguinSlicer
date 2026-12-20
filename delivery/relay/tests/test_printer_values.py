@@ -196,8 +196,8 @@ def test_a_connector_without_printer_values_is_never_asked_and_answered_at_once_
         'code': 'delivery.connector_needs_restart',
         'message': "The printer connector Shop needs a restart to take PenguinSlicer's update.",
         'remedy': 'Restart it on its computer, then try again.', 'retryable': False,
-        'detail': f'printer {PRINTER} on connector {CONNECTOR} was not asked: the connector '
-                  'does not list printer_values'}
+        'detail': f'printer {PRINTER} on connector {CONNECTOR} was not asked: it lists no '
+                  'printer_values'}
     assert asked(bench) is None
     assert asked_lines(bench)[-1]['outcome'] == 'needs_restart'
 

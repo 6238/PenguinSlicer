@@ -385,7 +385,8 @@ file, nothing else.
   lines before the front server's log writes them. A request that carries typed values (an
   addition, a connection change, the fetch of the three values) holds them for its thread
   (`log.withholding`, Sentry's `holding`), and every line that thread writes has each value
-  of 6 characters or more replaced in any text, a trace included. The connector's telemetry
+  of 4 characters or more (the relay's shortest access code) replaced in any text, a trace
+  included. The connector's telemetry
   is printed only for `relaying.PRINTED_CONNECTOR_EVENTS`; every other connector line,
   printer messages and `printer_certificate` among them, goes to the log files only, so a
   test that looks for a connector line reads the log folder, not the printed output.
