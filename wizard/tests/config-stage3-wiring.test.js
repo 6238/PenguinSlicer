@@ -53,6 +53,8 @@ test('the real factories: what each gives is registered after Printers in the li
   const given = [STAGE_3_FACTORIES.addFilament(DEPS), STAGE_3_FACTORIES.history(DEPS)].filter(Boolean).map((s) => s.id);
   const filaments = createFilamentSections({ ...DEPS, profileScreens: {} }).sections(read).map((s) => s.id);
   assert.deepEqual(registry.sections(read).map((s) => s.id), ['printers', ...filaments, ...given]);
+  // History is built (unit 3W4): listed last
+  assert.equal(given.at(-1), 'history');
   assert.equal(createFilamentSections(DEPS).id, 'filaments');
   assert.deepEqual(Object.keys(STAGE_3_FACTORIES), ['profileScreens', 'filamentSections', 'addFilament', 'history']);
 });
