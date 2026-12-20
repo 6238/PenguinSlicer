@@ -42,11 +42,11 @@ test('each factory is called with the page\'s modules, and what it gives is regi
   assert.ok('profile' in registry.section('filament_dpetg', {}).screens);
 });
 
-test('the stubs as landed give nothing: the area lists Printers alone until each unit builds its own', () => {
+test('the stubs as landed give nothing: the area lists Printers and each section a unit has built (History, unit 3W4)', () => {
   const registry = createSectionRegistry();
   registry.register(printers);
   registerStage3Sections({ registry, deps: DEPS });
-  assert.deepEqual(registry.sections({ configuration: { filaments: [{ id: 'dpetg', name: 'PETG' }] } }).map((s) => s.id), ['printers']);
+  assert.deepEqual(registry.sections({ configuration: { filaments: [{ id: 'dpetg', name: 'PETG' }] } }).map((s) => s.id), ['printers', 'history']);
   assert.equal(createFilamentSections(DEPS).id, 'filaments');
   assert.deepEqual(Object.keys(STAGE_3_FACTORIES), ['profileScreens', 'filamentSections', 'addFilament', 'history']);
 });
