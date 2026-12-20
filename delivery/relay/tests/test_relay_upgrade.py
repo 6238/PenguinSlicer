@@ -140,6 +140,12 @@ def test_a_connector_without_several_printers_needs_a_restart():
     assert listed['outage']['case'] == 'connector_needs_restart'
     [line] = bench.log.events('printer_case')
     assert line['case'] == 'connector_needs_restart'
+    # A send while the case stands is refused at once, never accepted to end at the next sync.
+    sliced = sliced_file('a1b2c3d4')
+    bench.files.add(sliced)
+    refused = bench.relay.send(ALEX, sliced)
+    assert (refused.status, refused.body['code']) == (409, 'delivery.connector_needs_restart')
+    assert refused.body['remedy'] == 'Restart the printer connector on its computer, then send again.'
     # Once restarted with the new code, it is as before.
     bench.agent = dict(AGENT)
     assert bench.sync().status_code == 200
