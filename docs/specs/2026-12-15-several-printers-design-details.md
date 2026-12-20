@@ -542,8 +542,20 @@ Every result is written into the printer record (`result`) by whichever relay he
 page learns a `rejected` reported to the relay that does not hold the addition.
 
 **The outage case `connector_needs_restart`**, the tenth: the printer's connector synced without
-the ability `several_printers`. "The printer connector <name> needs a restart to take
-PenguinSlicer's update."; its one step links "How to restart the printer connector".
+the ability `several_printers`. The relay sends it with the state `offline` while the printer
+connector is online. "The printer connector <name> needs a restart to take PenguinSlicer's
+update." "It keeps its pairing and its printers. Until it restarts, PenguinSlicer cannot send to
+<printer> or show its state."; its one step, "At the computer running the printer connector
+<name>, restart it.", links "How to restart the printer connector" to the guide page's section
+"After the update: getting your printer back"; the Send step says "Send is off until the printer
+connector is restarted on its computer."
+
+**The steps of a printer of the list** point to the printer's screen in the configuration's
+Printers section wherever the steps of a printer that cannot be connected to say "below" (the
+fields to change the access code or the IP address, and Unpair this printer, which the printer
+details of the list do not draw): for example "Enter it in the configuration's Printers section:
+open it with the gear and choose Shop H2S. Press Change beside the access code, type it and press
+Save.", and a printer whose serial number is gone is removed there and the printer at hand added.
 
 ## Two users at once
 
@@ -1263,11 +1275,6 @@ choices. Where the code differs from these details:
   `delivery.stop_after_removal` (2R, 2J1).
 - The limits (20 printer connectors, 10 printers, 5 additions waiting, 24 hours, 10 minutes)
   are constants of `printer_records.py`, not `RelaySettings` (2R).
-- The wizard has no sentence for the case `connector_needs_restart`: `outage-model.js` reads a
-  printer `offline` as `connector_offline`, whatever its case. The case steps of
-  `outage-sentences.js` still name "Change the access code", "Change the IP address" and
-  "Unpair this printer" below them, which the printer details for several printers do not
-  hold.
 - `sending.js` keeps `slices` in memory only, and slicing never uses a kept slice of another
   printer type ("Choosing an entry whose printer type and nozzle have a live slice uses it").
   A change of printer type at the Send step moves the instances at once (`layout.js`'s centre

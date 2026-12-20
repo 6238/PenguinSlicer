@@ -25,6 +25,8 @@ const ENDED = new Set(['done', 'failed', 'stopped']);
 const PRINTER_CASES = new Set([
   'connector_offline', 'access_code_rejected', 'connected_no_status', 'connector_computer_moved', 'other_device',
   'blocked_on_computer', 'printer_not_accepting', 'no_answer', 'not_known',
+  // the tenth, of several printers: a printer connector of before PenguinSlicer's update
+  'connector_needs_restart',
 ]);
 // The page's line when a user picks a filament source other than the preselected one
 // (contracts/wizard-front-server.md, "The page's line when a user picks another filament source"):

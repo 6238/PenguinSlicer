@@ -29,7 +29,10 @@ PenguinSlicer's update for several printers changes how the printer connector an
 PenguinSlicer talk to each other. A printer connector that was running before the update
 keeps its pairing and its printer, but it cannot send prints or report the printer's state
 until it restarts and fetches the new code. Until then, PenguinSlicer shows the printer as
-Not connected and cannot send to it, show its state or stop a print from the page.
+Not connected and cannot send to it, show its state or stop a print from the page; the
+printer details and the Send step say that the printer connector needs a restart to take
+PenguinSlicer's update. Whoever can use the computer running the printer connector restarts
+it there; nobody needs to pair it again.
 
 A print that was going at the printer when PenguinSlicer was updated goes on printing. The
 printer connector sends the printer nothing while it waits for the restart.

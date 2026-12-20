@@ -968,7 +968,12 @@ printer connectors are named together, with "If they are one printer, remove one
 sentence puts a printer connector's name in quotation marks, and the sentences of a printer that
 cannot be connected to name the printer and its printer connector by their names in place of
 "the printer" and "the printer connector", as in "Shop is not connected, so these cannot be
-shown."
+shown." Their steps send the user to the printer's screen in this section to change the access
+code or the IP address, or to remove the printer, since the printer details of a list hold no
+such field. A printer whose printer connector was started before PenguinSlicer's update for
+several printers reads "The printer connector Shop needs a restart to take PenguinSlicer's
+update.", on the printer details and the Send step, with the one step of restarting it at its
+computer and the link to the guide page's section on getting the printer back after the update.
 
 - **Add a printer connector** says where the printer connector runs, "On a computer on the same
   network as the printer, run the printer connector.", with How to run it, then asks for the

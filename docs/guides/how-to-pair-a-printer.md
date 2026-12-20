@@ -203,7 +203,8 @@ gives every step of a move.
 
 The printer connector brings itself up to date each time it starts: it fetches its latest
 code from PenguinSlicer, and what that code needs from the public Python package index.
-When PenguinSlicer says that the printer connector is out of date or needs a restart, stop it
+When PenguinSlicer says that the printer connector is out of date, or that it needs a restart
+to take PenguinSlicer's update, stop it
 (close its window, or press Ctrl-C in it) and start it again with its run command. It keeps
 its pairing and its printers, so no pairing again is needed.
 

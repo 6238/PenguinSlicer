@@ -5104,8 +5104,14 @@ Every sentence is the design's, word for word, in `wizard/src/outage-sentences.j
 file.
 
 **Where it is.** `wizard/src/outage-model.js` turns the printer object into plain data:
-`outageOf` (the case: `connector_offline` whenever `state` is `offline`, the outage's `case` with
-`unreachable`, `not_known` for a case it does not list or no `outage`); `caseView(printer, {now,
+`outageOf` (the case: `connector_needs_restart` whenever the outage's `case` says so, the tenth
+case of several printers, which the relay sends with `offline` while the printer connector is
+online; otherwise `connector_offline` whenever `state` is `offline`, the outage's `case` with
+`unreachable`, `not_known` for a case it does not list or no `outage`); for a printer of the list
+(one carrying `printer_connector`) every step and sentence that points to a field or to Unpair
+this printer below the details is read with the place in the configuration's Printers section in
+its stead (`O.listedText`, `O.LISTED_PLACES`), and no field opens
+(`tests/printer-case-several.test.js`); `caseView(printer, {now,
 answeredAt, offsetMin})` (`first`, `paragraphs`, `computer`, `steps` each `{text, link}`, `works`,
 `open`, `trouble`); `headingLine`; `followedNotice`; `heardOf`, the icon's sentence; `sendLines`, the
 Send step's four lines; `moment` and `dateText`, the forms of a time. `printer-model.js`'s `detailsOf`

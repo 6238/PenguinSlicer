@@ -79,7 +79,7 @@ test('every sentence of src/sentences/ follows the wording rules', async () => {
 test('every sentence the units list follows the wording rules', async () => {
   const faults = [];
   const lists = await keyLists();
-  assert.deepEqual(lists.map(([file]) => file), ['2A.js', '2W1.js', '2W2.js', '2W3.js', '2W4.js']);
+  assert.deepEqual(lists.map(([file]) => file), ['2A.js', '2W1.js', '2W2.js', '2W3.js', '2W4.js', '2X.js']);
   for (const [file, keys] of lists) {
     for (const { module, key, args, plate } of keys) {
       const source = await import(pathToFileURL(join(SRC, module)).href);

@@ -64,6 +64,15 @@ export const OFFLINE_STEPS = [
   'Check that the printer connector is running on this computer. If it is not, start it.',
 ];
 
+// ---- connector_needs_restart (several printers): the printer's connector synced without the
+// ability `several_printers`, a printer connector started before PenguinSlicer's update
+// (docs/specs/2026-12-15-several-printers-design-details.md, "The outage case
+// connector_needs_restart"). Its one step links the guide's "After the update".
+const connectorNamed = (names) => (names?.connector ? `the printer connector ${names.connector}` : 'the printer connector');
+export const NEEDS_RESTART_FIRST = (names) => `${names?.connector ? `The printer connector ${names.connector}` : 'The printer connector'} needs a restart to take PenguinSlicer's update.`;
+export const NEEDS_RESTART_UNTIL = (names) => `It keeps its pairing and its printers. Until it restarts, PenguinSlicer cannot send to ${printerWord(names)} or show its state.`;
+export const NEEDS_RESTART_STEP = (names) => `At the computer running ${connectorNamed(names)}, restart it.`;
+
 // ---- access_code_rejected
 export const REJECTED_FIRST = (names) => `${printerWord(names, true)} rejected the access code.`;
 export const REJECTED_STEPS = [
@@ -143,8 +152,28 @@ export const NO_ANSWER_STEPS = (address) => [
   'Check that the computer running the printer connector is on its usual network and is not using a VPN.',
 ];
 
+// ---- with a printers list (several printers): the fields to change the access code or the IP
+// address, and removing a printer, are on the printer's screen in the configuration's Printers
+// section, not below the printer details. Each step or sentence above that points below is read
+// with its phrase replaced by the place in the Printers section (`listedText`); `[phrase, words]`,
+// `words(names)` the replacement.
+const inPrinters = (names) => `in the configuration's Printers section: open it with the gear and choose ${printerWord(names)}`;
+export const LISTED_PLACES = [
+  ['Type it under "Change the access code" below and press Save.', (names) => `Enter it ${inPrinters(names)}. Press Change beside the access code, type it and press Save.`],
+  ['enter it under "Change the access code" below now.', (names) => `enter it now ${inPrinters(names)}.`],
+  ['Type it under "Change the IP address" below and press Save.', (names) => `Enter it ${inPrinters(names)}. Press Change beside the IP address, type it and press Save.`],
+  ['type it under "Change the IP address" below and press Save.', (names) => `enter it ${inPrinters(names)}. Press Change beside the IP address, type it and press Save.`],
+  ['Type that IP address under "Change the IP address" below and press Save.', (names) => `Enter that IP address ${inPrinters(names)}. Press Change beside the IP address, type it and press Save.`],
+  ['press "Unpair this printer" below and pair the printer you have.', (names) => `remove ${printerWord(names)} in the configuration's Printers section, which the gear opens, and add the printer you have.`],
+];
+export const LISTED_WORDS = (names) => LISTED_PLACES.map(([, words]) => words(names));
+export const listedText = (text, names) => LISTED_PLACES.reduce((t, [phrase, words]) => t.split(phrase).join(words(names)), text);
+export const REJECTED_WORKS_LISTED = (names) => `When it works, a line beside the access code on that screen says that ${printerWord(names)} accepted the new access code.`;
+export const OTHER_PRINTER_WORKS_LISTED = (names) => `When it works, a line beside the IP address on that screen says that ${printerWord(names)} is connected at the new IP address.`;
+
 // ---- the Send step
 export const SEND_OFF = 'Send is off until the printer is connected.';
+export const SEND_OFF_RESTART = 'Send is off until the printer connector is restarted on its computer.';
 export const SEND_OFF_CONNECTOR = 'Send is off until the printer connector is online again.';
 export const OPEN_DETAILS = 'Open the printer details to see what to do.';
 export const KEPT_UNTIL = (t) => `Your sliced plate is kept until ${t}.`;
