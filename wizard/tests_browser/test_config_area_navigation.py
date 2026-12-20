@@ -161,7 +161,10 @@ def test_below_480_px_the_menu_of_sections_opens_from_the_band_and_closes_on_a_c
     w.page.click("#cfg-menu-btn")
     assert w.page.locator("#cfg-menu").is_visible()
     assert w.page.get_attribute("#cfg-menu-btn", "aria-expanded") == "true"
-    assert w.page.locator("#cfg-menu button").all_inner_texts() == ["Printers", "Made-up section"]
+    # Printers first and the test's made-up section last; stage 3's real sections (a filament's,
+    # Add a filament, History), registered after Printers by the page, stand between as they are built
+    listed = w.page.locator("#cfg-menu button").all_inner_texts()
+    assert (listed[0], listed[-1]) == ("Printers", "Made-up section")
     w.page.keyboard.press("Escape")
     assert w.page.locator("#cfg-menu").is_hidden()
     assert w.page.locator("#config").is_visible(), "Escape closes the menu of sections only"
@@ -282,7 +285,8 @@ def test_the_list_and_the_menu_scroll_within_their_place(wizard, front_server, w
     open_area(w)
     last = f"filament_{chr(96 + filaments)}"
     if wide(width):
-        assert w.page.locator("#cfg-nav .cfg-rail-lab").inner_text().lower() == "filaments"
+        # (the page's own filaments' heading, unit 3W1's, stands beside the test's made-up one)
+        assert {t.lower() for t in w.page.locator("#cfg-nav .cfg-rail-lab").all_inner_texts()} == {"filaments"}
         w.page.locator(f"#cfg-nav [data-section={last}]").scroll_into_view_if_needed()
         w.page.click(f"#cfg-nav [data-section={last}]")
     else:

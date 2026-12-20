@@ -3,13 +3,12 @@
 // in configuration.js: a newer configuration held back while the rule says it waits, the store's
 // `configurationWaiting` naming it; taken by takeWaiting() (Slice again) or by a change of the store
 // the rule names; a read after the user's own save taking it at once, even when that read follows
-// one already in flight; and the rules as landed (configuration.js) keeping stage 2's behaviour:
-// every newer configuration taken at once. On the fake front server and the fake clock.
+// one already in flight. The rules as built (configuration.js, unit 3W5) are held in
+// open-plate.test.js. On the fake front server and the fake clock.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createApi } from '../src/api.js';
-import { takesWaiting, waitsForSlice } from '../src/configuration.js';
 import { openWizard } from '../src/opening.js';
 import { createStore } from '../src/state.js';
 import { createStorage } from '../src/storage.js';
@@ -39,17 +38,6 @@ async function openPage({ waiting } = {}) {
 
 // The rules 3W5 is to write, played by the test: wait while `sliced`, take on a move to the Parts step.
 const rules = { waitsForSlice: (state) => state.sliced === true, takesWaiting: (state, before) => state.step !== before.step && state.step === 'parts' };
-
-test('as landed, the rules wait for nothing: a newer configuration is taken at once, as on the page of stage 2', async () => {
-  assert.equal(waitsForSlice({ sliced: true }), false);
-  assert.equal(takesWaiting({ step: 'parts' }, { step: 'send' }), false);
-  const page = await openPage();
-  page.store.set({ sliced: true });
-  page.server.script('GET', '/api/configuration', steps.answer(200, newer('r2')));
-  await page.panel.reload();
-  assert.ok(names(page.store).includes('Teal PLA'));
-  assert.equal(page.store.get().configurationWaiting, null);
-});
 
 test('a newer configuration waits while the rule says so, and Slice again (takeWaiting) takes it', async () => {
   const page = await openPage({ waiting: rules });
