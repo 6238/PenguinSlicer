@@ -736,6 +736,19 @@ No mechanism defends against a user of the same Onshape group.
 
 ## Differences from the code as built
 
+Everything below is built across the three stages of
+[the plan](../plans/2026-12-17-before-other-groups-plan.md) (the page's part in stage 3 on Sun
+2026-12-20, its choices in [the wizard's details](../../wizard/README-details.md#advanced-settings)
+and the build records 3W2 and 3W3), but for the items "from the text before the mockup rounds",
+which are not built, and `contracts/scripts/make_settings_bounds.py`, which now also covers the
+filament settings (`filament_tries`). Stage 3's departures from this text: a lost
+setting is named by Orca's name; a built-in default profile is never refused before submitting
+nor marked, its settings beyond the table listed under "Also set by"; the refusal before
+submitting is `wizard.plate_not_ready`, with a second sentence for a value no longer taken; the
+filament values are one attempt; and the advanced settings' rows live in `setting-rows.js`, shared
+by the Settings step and a profile's advanced settings. What follows is the list as written
+before the build.
+
 - `wizard/src/panel/settings-step.js`, `settings.js`, `sentences.js`: no tabs, no Save as
   profile, no filament settings, no temperature note, no ` (filament)`; the page never
   `PUT`s the configuration; no profile's screen.

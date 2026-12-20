@@ -387,9 +387,16 @@ Nothing beyond approving this design: no choice is left here.
 - Built in stage 1 of [the plan](../plans/2026-12-17-before-other-groups-plan.md) (Thu
   2026-12-17), under the screens: profiles with Layers and the table of layers, the filament
   settings and their classification, the configuration's filament changes, the one check at a
-  save and at the slice, and G-Flex PETG as the built-in default's profile over Generic PETG.
-  What remains: advanced settings has no tabs and no Save as profile, and the page writes no
-  profile. The plan's backlog entry keeps its second half once this is built.
+  save and at the slice, and G-Flex PETG as the built-in default's profile over Generic PETG;
+  shipped Thu 2026-12-17. Built in stage 3 (Sun 2026-12-20), not yet shipped: advanced
+  settings' tabs with the Filament tab, Save as profile, a profile's screen with its advanced
+  settings, Add a profile and Remove this profile; the plan's backlog entry keeps its second
+  half. The choices of stage 3 that differ from this text: a setting PenguinSlicer no longer has
+  is named by Orca's name, since the table no longer holds its label; a built-in default profile
+  is never refused before the slice nor marked for its settings beyond the table, which are
+  listed under "Also set by"; a profile holding such a setting, or a value no longer taken, is
+  refused at the Preview step as a plate not ready, and a value no longer taken has its own
+  sentence; the Filament tab's values are asked once and asked again only at its next opening.
 - **G-Flex PETG's own filament profile** stays in the profile catalog for pages of before,
   fitting the H2S's 0.4 and 0.6 mm nozzles only; the own filament profiles leave in the
   release after the one that stops serving pages of before.

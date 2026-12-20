@@ -384,14 +384,22 @@ Nothing beyond approving this design: no choice is left here.
   2026-12-17), under the screens: the differences, the conversion, profiles with Layers, the
   built-in default's identifiers and changes, the save with its identifier, limit and
   history, the history and file routes, the page's read by id and "The parts now use …", and
-  the reworded sentences. Built in stage 2 (Thu 2026-12-17), not yet shipped: the gear, the
+  the reworded sentences. Built in stage 2 (Thu 2026-12-17): the gear, the
   area with its band, list, menu and named back button, one form at a time with its guard,
   the save with its identifier, retries and three conflict messages, and For download with
-  its task; the area lists Printers only. A save while the slice service cannot be reached
-  shows "Saving…" through the quiet retries and then the panel line, not a refusal on the
-  form. What remains: no filament's section, Add a filament or History, so Download and Put
-  back from a file have no page; a newer configuration read on the Preview or Send step still
-  always slices again; the upload switch stays.
+  its task. Shipped: stage 1 Thu 2026-12-17, stage 2 Sat 2026-12-19. Built in stage 3 (Sun
+  2026-12-20), not yet shipped: a section for each filament, Add a filament, the History with
+  Download, Put back and Put back from a file, and a plate open when the configuration changes.
+  A save while the slice service cannot be reached shows "Saving…" through the quiet retries and
+  then the panel line, not a refusal on the form. The upload switch stays. The choices of stage
+  3 that differ from this text: a second filament made from one catalog filament is named with
+  the next free number ("Generic PETG 2"); a filament's or profile's name taken is compared with
+  capitals and small letters counted alike; Add a filament's reason past 20 filaments is its
+  tooltip, and a Save again that would pass 20 is not offered; Put back is offered only on a
+  save whose document is kept; Slice again after a configuration change slices only when the
+  change touches what the parts are sliced with; and the waiting configuration is also taken
+  when the slice it waited for fails or expires. No line records a Download of an entry's file,
+  so its first use inside Onshape's panel is not recorded.
 - **From the text before the mockup rounds:** the header, card rows, "Close configuration" and
   "Back to configuration" became the band, the list and the named back button; one section per
   filament replaced Filaments and Profiles; Uploaded files, a filament's colour and place, a
