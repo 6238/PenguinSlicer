@@ -358,47 +358,19 @@ def printer_server():
         yield server
 
 
-@pytest.mark.parametrize("width", WIDTHS)
 @pytest.mark.parametrize("name, reach, kind", stage_2_screens(), ids=[s[0] for s in stage_2_screens()])
-def test_every_stage_2_screen_holds_the_six_rules(page, printer_server, width, name, reach, kind):
-    w = Wizard(page, printer_server, width, 720)
-    reach(w, width)
-    # rule 1: one band, under the line "PenguinSlicer", with Close
-    assert w.page.locator("#cfg-band").count() == 1
-    assert w.page.locator("#cfg-close").is_visible()
-    brand = w.run("const b = [...document.querySelectorAll('#config *')].find((e) => e.children.length === 0 && e.textContent.trim() === 'PenguinSlicer'); "
-                  "return b ? b.getBoundingClientRect().bottom : null;")
-    assert brand is not None and brand <= w.page.locator("#cfg-band").bounding_box()["y"] + 1
-    # rule 2: the sections as a list from 480 px, as the band's menu below (on a section's own
-    # screen: an item's or a task's second band row is its way back)
-    assert w.page.locator("#cfg-nav").is_visible() == wide(width)
-    assert w.page.locator("#cfg-menu-btn").is_visible() == (not wide(width) and kind == "first")
-    # rule 3: the back button names where it goes, on every item and task
-    place = "#cfg-head" if wide(width) else "#cfg-line"
-    if kind in ("item", "task"):
-        assert w.page.locator(f"{place} .cfg-back").inner_text() == "‹ Printers"
-        assert w.page.get_attribute(f"{place} .cfg-back", "aria-label") == "Back to Printers"
-        # rule 4: a title followed by its line
-        assert w.page.locator(f"{place} .cfg-ttl, {place} .cfg-line-title").inner_text().strip()
-        assert w.page.locator("#cfg-body .cfg-kind").inner_text().strip()
-    # rule 5: one form with one foot, Save grey until something changed, Remove at the right
-    foot = w.page.locator("#cfg-body .cfg-foot-place")
-    assert foot.count() <= 1
-    if kind == "item" and w.page.locator("#cfg-save").count():
-        assert w.page.locator("#cfg-save").is_disabled()
-        assert not w.page.locator("#cfg-body .cfg-dirty").is_visible()
-        removing = w.page.locator("#cfg-body .cfg-rm")
-        assert removing.count() == 1
-        assert removing.bounding_box()["x"] > w.page.locator("#cfg-save").bounding_box()["x"]
-    if kind == "task":
-        assert foot_buttons(w) == [w.page.locator("#cfg-task-button").inner_text()]
-    # rule 5 still: a confirmation in place of the foot
-    if kind == "question":
-        assert w.page.locator("#config [data-confirm=yes]").is_visible()
-        assert not w.page.locator("#cfg-save").is_visible()
+def test_every_stage_2_screen_holds_the_six_rules(page, printer_server, name, reach, kind):
+    """Each screen is reached once, at 640 px, and the panel is then drawn at each width, as the
+    stage 3 screens are (the area lays itself out by its own width, so one reach shows every width;
+    one page load where there were four)."""
+    w = Wizard(page, printer_server, 640, 720)
+    reach(w, 640)
+    for width in WIDTHS:
+        w.page.set_viewport_size({"width": width, "height": 720})
+        stage_2_holds_rules_1_to_5(w, width, name, kind)
     # rule 6 (the mockup's "Nothing opens below an item"): on the printer's screen, Add a nozzle
     # adds a row of its list and Change opens its field, each inside the one form, above its one
-    # foot, and saved by its Save
+    # foot, and saved by its Save (once, since it changes the form)
     if name == "printer":
         w.page.locator("#cfg-body .cfg-inlk", has_text="Change").first.click()
         w.page.locator("#cfg-body .cfg-add", has_text="Add a nozzle").click()
@@ -409,9 +381,46 @@ def test_every_stage_2_screen_holds_the_six_rules(page, printer_server, width, n
                         ".map((e) => e.getBoundingClientRect().bottom);")
         assert bottoms and max(bottoms) <= foot_top + 1, (bottoms, foot_top)
         assert w.page.locator("#cfg-save").is_enabled()
-    assert grey_text_boxes(w) == []
-    assert no_sideways_scroll(w.page) == []
     assert w.problems == []
+
+
+def stage_2_holds_rules_1_to_5(w, width, name, kind):
+    at = f"{name} at {width} px"
+    # rule 1: one band, under the line "PenguinSlicer", with Close
+    assert w.page.locator("#cfg-band").count() == 1, at
+    assert w.page.locator("#cfg-close").is_visible(), at
+    brand = w.run("const b = [...document.querySelectorAll('#config *')].find((e) => e.children.length === 0 && e.textContent.trim() === 'PenguinSlicer'); "
+                  "return b ? b.getBoundingClientRect().bottom : null;")
+    assert brand is not None and brand <= w.page.locator("#cfg-band").bounding_box()["y"] + 1, at
+    # rule 2: the sections as a list from 480 px, as the band's menu below (on a section's own
+    # screen: an item's or a task's second band row is its way back)
+    assert w.page.locator("#cfg-nav").is_visible() == wide(width), at
+    assert w.page.locator("#cfg-menu-btn").is_visible() == (not wide(width) and kind == "first"), at
+    # rule 3: the back button names where it goes, on every item and task
+    place = "#cfg-head" if wide(width) else "#cfg-line"
+    if kind in ("item", "task"):
+        assert w.page.locator(f"{place} .cfg-back").inner_text() == "‹ Printers", at
+        assert w.page.get_attribute(f"{place} .cfg-back", "aria-label") == "Back to Printers", at
+        # rule 4: a title followed by its line
+        assert w.page.locator(f"{place} .cfg-ttl, {place} .cfg-line-title").inner_text().strip(), at
+        assert w.page.locator("#cfg-body .cfg-kind").inner_text().strip(), at
+    # rule 5: one form with one foot, Save grey until something changed, Remove at the right
+    foot = w.page.locator("#cfg-body .cfg-foot-place")
+    assert foot.count() <= 1, at
+    if kind == "item" and w.page.locator("#cfg-save").count():
+        assert w.page.locator("#cfg-save").is_disabled(), at
+        assert not w.page.locator("#cfg-body .cfg-dirty").is_visible(), at
+        removing = w.page.locator("#cfg-body .cfg-rm")
+        assert removing.count() == 1, at
+        assert removing.bounding_box()["x"] > w.page.locator("#cfg-save").bounding_box()["x"], at
+    if kind == "task":
+        assert foot_buttons(w) == [w.page.locator("#cfg-task-button").inner_text()], at
+    # rule 5 still: a confirmation in place of the foot
+    if kind == "question":
+        assert w.page.locator("#config [data-confirm=yes]").is_visible(), at
+        assert not w.page.locator("#cfg-save").is_visible(), at
+    assert grey_text_boxes(w) == [], at
+    assert no_sideways_scroll(w.page) == [], at
 
 
 # ---- every configuration screen of stage 3 (unit 3J): each row of config_screens_stage3.py that
