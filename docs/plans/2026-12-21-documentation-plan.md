@@ -55,6 +55,12 @@ picture, pictures command, renderer, documentation check. In addition:
   needs another's result, and none edits a file another edits ([Shared files and their
   owners](#shared-files-and-their-owners)).
 - `help` and `pictures` each need the browser slot near their end; they take it in turn.
+- **Merge order on the integration branch** (found by `skeleton`): `serving` before `howto` and
+  `ref-more`, since `front/tests/test_guides.py` and `test_guide_models.py`, which `serving`
+  removes, read the guides those two units remove; and `pictures` last of the eight, then a
+  render at once (or `join`'s render first), since new pictures change the recorded inputs of
+  every page that shows one, which `serving`'s test of recorded inputs then finds stale.
+  `pictures` never renders the pages itself: their outputs belong to the writing units.
 - `join` starts once all eight are merged, and `documents` starts after `join`.
 
 **Risk among the parallel units, riskiest first,** so the orchestrator starts them in this order
@@ -74,8 +80,8 @@ when slots are short:
 
 **Builds**, test-first:
 
-- **The `docs/user/` project** (`pyproject.toml` with markdown-it-py and mdit-py-plugins pinned,
-  `uv.lock`, `Makefile` with `install`, `test`, `render`, `render-check` and `export`). The
+- **The `docs/user/` project** (`pyproject.toml`, with markdown-it-py and mdit-py-plugins pinned
+  by `render.py` itself, as `docs/user/README.md` says under "The environment", `uv.lock`, `Makefile` with `install`, `test`, `render`, `render-check` and `export`). The
   `export` target calls `export.py`, which `serving` writes; until then it says so and exits 1.
 - **`render.py`, whole**, as the details' "The renderer" says:
   - the page dialect and the help text dialect, with every refusal;
@@ -142,7 +148,7 @@ branch after, and writes both figures in its build record.
 
 **Files:** `front/src/penguin_front/docs.py`, `guides.py`, `app.py`, `reports.py`,
 `requests_timing.py`, `sentry.py`, `deploy_check.py`; `front/tests/test_docs.py`,
-`test_reports.py`, `test_rules.py`, `test_identity.py`, and the removal of `test_guides.py` and
+`test_reports.py`, `test_rules.py`, `test_identity.py`, `test_deploy_check.py`, and the removal of `test_guides.py` and
 `test_guide_models.py`; the removals above; `docs/user/export.py` and
 `docs/user/tests/test_export.py`.
 
@@ -287,7 +293,7 @@ stops and says so in its final message.
 | `front/src/penguin_front/*.py` and `front/tests/*` the serving unit lists | `serving` |
 | `front/tests/test_docs_check.py` | `check`, then `join` |
 | `contracts/scripts/check_docs.py`, `fixtures/docs/**` | `check` |
-| `contracts/wizard-front-server.md`, `error-report.md`, their examples | `skeleton`, then `documents` |
+| `contracts/wizard-front-server.md`, `error-report.md`, their examples, `contracts/README.md`, `contracts/examples/to-be-built/README.md` | `skeleton`, then `documents` |
 | `wizard/src/main.js`, `state.js`, `index.html`, `reports.js`, `reloading.js`, `config/area.js`, `config/printers/section.js` and the link files | `help` |
 | `wizard/Makefile`, `wizard/tests_browser/docs_*.py` | `pictures` |
 | `docs/guides/how-to-pair-a-printer.md`, `wizard/tests/user-words.test.js` | `help` |

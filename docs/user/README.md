@@ -1,0 +1,183 @@
+# The user documentation's sources
+
+This folder is a small project of its own: the documentation sources of the documentation site
+(`/docs`) and of the help texts, the renderer that turns them into what the front server serves
+and the wizard shows, and the export for the content reviews. The design is
+[User documentation: design](../specs/2026-12-21-documentation-design.md), with
+[its details](../specs/2026-12-21-documentation-design-details.md). Every page and help text is
+written to [the writers' brief](../specs/2026-12-21-documentation-design-details.md#the-writers-brief).
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `make -C docs/user install` | Makes `.venv` (seeing the system Python's packages) with the test tools of `uv.lock`, then checks the pinned Markdown library |
+| `make -C docs/user test` | The renderer's tests (`tests/test_render.py`) and the export's (`tests/test_export.py`), in random order |
+| `make -C docs/user render` | Renders every source; writes only the outputs whose bytes changed, and removes the page of a removed source |
+| `make -C docs/user render-check` | Renders into memory and exits 1 naming each output that differs (`<file> differs from its sources`, `<file> has no source`); run it before committing |
+| `make -C docs/user stub-pictures` | A grey picture for each name of `pictures.json` that has no file yet |
+| `make -C docs/user export OUT=<folder>` | Every rendered page as plain files in `OUT`, an empty folder (`export.py`) |
+
+A run of the renderer with any fault writes nothing. It prints each fault as
+`<file>:<line>: <what>`, then `render: <n> faults; nothing written`, and exits 1.
+
+**A unit whose render changes `published.json`, `order.json` or `redirects.json` stops and
+reports it, and does not commit the change.** The renderer only ever adds to `published.json`
+(an address linked for the first time); `order.json` and `redirects.json` it never writes.
+
+## The environment
+
+The renderer uses markdown-it-py with mdit-py-plugins' anchors plugin, which is the only
+definition of how a heading becomes an anchor. Both are pinned by `render.py` itself
+(`PINNED`: markdown-it-py 3.0.0, mdit-py-plugins 0.4.0): it refuses to parse with any other
+version, so every machine renders the same bytes. `make install` makes `.venv` with the system
+Python (`SYSTEM_PYTHON`, `/usr/bin/python3`) and its packages visible, since the agent
+container's Python carries both versions and neither is in the shared uv cache; `uv.lock`
+holds only the test tools. On a machine without them, install those two versions into `.venv`.
+
+`render.py` imports the Markdown library only where it parses, so `recorded_inputs()` and its
+path helpers need nothing but the standard library.
+
+## What the renderer writes
+
+| Output | From |
+|---|---|
+| `front/src/penguin_front/docs_pages/<page>.html` | `pages/<page>.md` |
+| `front/src/penguin_front/docs_pages/assets/docs.css` | the custom properties and the font stack of the `#wizard` rule of `wizard/src/css/panel.css` |
+| `wizard/src/help/screen-help-texts.js` | `help/*.md` |
+| new addresses in `published.json` | the help texts' links, and every `'/docs…'` string literal of `wizard/src/docs-links.js` |
+
+**A page** is a whole HTML document: a meta `penguin-docs-inputs` (below), the title (a how-to
+page's with its number; `<title>` adds " · PenguinSlicer documentation", but for the contents
+page), one stylesheet `<link>`, no script, no inline style. Its body is
+`<main class="docs">`: the first line `<p class="docs-nav">PenguinSlicer documentation ›
+<a href="/docs">Contents</a></p>`, the rendered source, and for a how-to page the last line
+`<p class="docs-next">Next: <a href="/docs/<next>"><number>. <title></a></p>`, or
+`<p class="docs-next"><a href="/docs">Back to the contents</a></p>` for the last one. A source
+never writes the number, the first line or the last line.
+
+**Assets** are addressed `/docs/assets/<name>.<first 12 hexadecimal characters of the file's
+SHA-256>.<ext>`, flat: the stylesheet is `docs.css` in `assets/`, a picture `<name>.png` in
+`assets/pictures/`, and both are addressed under `/docs/assets/`. The files keep their plain
+names. A picture's name is never `docs`.
+
+**The recorded inputs.** Each page's meta `penguin-docs-inputs` holds the SHA-256 over the lines
+`<label>\t<SHA-256 of the part>\n`, in this order: `page` (its Markdown), `order.json`,
+`docs.css`, `picture:<name>` for each picture it shows (sorted by name), `settings-table`
+(`slice/src/penguin_slice/settings/table.json`, for the page with the generated part), and
+`next` (the `# ` line's text of the next how-to page, for a how-to page but the last). The one
+definition is `render.recorded_inputs(root, page)`, standard library only; the front server's
+suite loads `render.py` by its path and compares.
+
+**The help texts' module** exports `SCREEN_HELP_TEXTS`, frozen, keyed by help id in sorted
+order. Each is `{title, screens, blocks, link, source}`: `screens` the front matter's keys;
+`blocks` each `{p: [runs]}` or `{ul: [[runs], …]}`, a run being `{text}` or `{bold}`, always
+text, never markup (an entity such as `&lt;` is already the character); `link` `{text, href}`,
+`href` being `/docs/<page>` or `/docs/<page>#<anchor>`; `source` the SHA-256 of the help text's
+Markdown file. The object between `Object.freeze(` and the last `);` is JSON.
+
+## A page source
+
+CommonMark with tables, and only these additions. Anything else is refused.
+
+- **The title** is the first line, the only `# ` heading. A how-to page's number is not written.
+- **Headings** go no deeper than `###`. Each `#`, `##` and `###` heading gets an `id` from the
+  anchors plugin: lower case, spaces as hyphens, every character but letters, digits, `_` and
+  `-` dropped, and `-1`, `-2` added to a repeat ("A printer's screen" is `a-printers-screen`).
+- **A picture** is `![<what it shows, for a screen reader>](picture:<name>)`, the name from
+  `pictures.json` and its file taken. It becomes `<img>` with its width from `pictures.json` and
+  its height from the file, so nothing moves as it loads.
+- **A link to another page** is `[label](<page>.md)` or `[label](<page>.md#<anchor>)`, rendered
+  as `/docs/<page>#<anchor>` (`index.md` is `/docs`). The page must exist, and the anchor must be
+  an `id` on it. Any other link is `https://`. `http://`, a link to a file, a bare `#anchor`,
+  `not-found.md` and any other scheme are refused.
+- **The generated part** is the line `<!-- generated: settings-table -->`, once a page. It becomes
+  a `###` heading `<section>: <group>` and a table for each section and group of the table of
+  settings (settings, then filament settings), with the columns Setting, Unit, Values, Nozzle
+  and "Orca Slicer's explanation", whose every cell begins "Orca Slicer:".
+- **A coverage mark** is a line `<!-- covers: <kind> <name> <name> … -->`. Its kind is one of
+  `codes`, `service-codes` (no names: every code of the service's kind), `cases`, `states`,
+  `standings` and `screens`. The renderer keeps it in the page as a comment.
+- **A figure** is written in the limits page's table as the figure followed by
+  `<!-- figure: <key> -->` in the same cell. The renderer keeps it as a comment.
+- **Others' words** are quoted after "Orca Slicer:" or "The printer says:" on the same line.
+- Nothing else: no HTML but those comments, no `mermaid` block, no heading deeper than `###`.
+
+**The marks' names.** `codes`: error report codes (`slice.too_many_parts`). `cases`: the names
+of `outage.case`. `states`: the printer's states of `PRINTER_STATES` in
+`wizard/src/printer-model.js`. `standings`: the standings of `model_families.STANDINGS`.
+`screens`: the screen keys of the help texts (below).
+
+**The figure keys** of the limits page, one per row; the documentation check's `FIGURES` gives
+each its file and expression. The keys are `max_instances`, `max_parts`, `part_bytes`,
+`sliced_file_bytes`, `sliced_file_kept_h`, `filaments_max`, `profiles_max`, `name_chars`,
+`nozzles_max`, `printers_per_connector`, `connectors_max`, `history_kept`, `news_window_h` and
+`part_wait_h`, for the rows the details propose in that order.
+
+## A help text source
+
+```
+---
+screens: config:printers/printer
+---
+# A printer
+
+One to four blocks: paragraphs and at most one bullet list, with **bold** for a control's name.
+
+[Read more: Printers, printer connectors and nozzles in the configuration area](printers-section.md#a-printers-screen)
+```
+
+- **Front matter** holds only `screens`: one or more screen keys, separated by spaces.
+  `step:<step>` (`parts`, `settings`, `layout`, `preview`, `send`), `advanced`, or
+  `config:<section>/<screen>`, where every filament's section is `filament`.
+- **The title**, `# `, is the screen's own name, at most 40 characters.
+- **The body** is at most 140 words in at most four blocks: paragraphs and at most one bullet
+  list, of text and `**bold**` only. No other link, no picture, heading, table, HTML, emphasis
+  or code.
+- **The last line** is the one link: `[Read more: <page title>](<page>.md#<anchor>)`, the page's
+  title as its source writes it (a how-to page's without its number).
+
+## The shared data files
+
+**`order.json`.** `contents` (`index`) and `not_found` (`not-found`), apart; `how_to`, the seven
+how-to pages in reading order; `reference`, the reference pages as the contents' groups, each
+`{group, pages}`; `glossary` (`glossary`); `glossary_terms`, every term the glossary has a
+section for (its heading is the term); `enforced_terms`, the terms the documentation check's
+first-use rule reads.
+
+**`redirects.json`.** `guides`: each `{from, to, anchors}`, `from` the `/guides/<guide>` address,
+`to` its `Location`, `anchors` the ids the new page must keep. `docs`: the redirects inside
+`/docs` from then on, each `{from, to}` as `<page>` or `<page>#<anchor>`; a page row is a
+redirect the front server answers, an anchor row resolves a published address only. The
+renderer refuses a page lacking an anchor of a `guides` row.
+
+**`published.json`.** `{about, addresses}`: every address ever linked from
+`wizard/src/docs-links.js` or a help text, as `<page>` or `<page>#<anchor>`, sorted. It was
+seeded with every address of the details' tables, so no later unit's render changes it. The
+renderer reads `docs-links.js` for each string literal that is `/docs`, `/docs/<page>` or
+`/docs/<page>#<anchor>`; `docs-links.js` writes its addresses in that form.
+
+**`pictures.json`.** `{about, pictures}`, each picture `{name, shows, width, pages, reach}`:
+`width` in CSS pixels (taken at twice the density), `pages` the pages the details give it,
+`reach` filled by the pictures command's unit. The renderer reads `name` and `width` only.
+
+## The page ids, the help ids and the stubs' anchors
+
+The 26 page ids are the sources' names: `index`, `not-found`, the seven how-to pages of
+`order.json` and the seventeen reference pages. The 18 help ids are the names of `help/*.md`.
+
+Each stub page carries a heading for each section its description in the details names. **Those
+headings' anchors are the agreed ones:** a writing unit keeps the anchor of every heading of its
+stub (it may add more), and a page links into a page another unit writes only at a stub's
+anchor or at its top. `printer-models` carries the list "Which models PenguinSlicer sends to" as
+the old guide page has it, which the front server's models test reads.
+
+## The documentation check
+
+```
+python3 contracts/scripts/check_docs.py [--only <page or help id> …] [--self-test]
+```
+
+Standard library only. It prints each fault as `<file>:<line>: <rule>: <what>` and exits 1, or
+prints `ok`. `--only` keeps the faults of the named sources but still reads the whole tree.
+`--self-test` runs every rule over `contracts/scripts/fixtures/docs/`.
