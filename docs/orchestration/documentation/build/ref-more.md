@@ -71,3 +71,54 @@ None beyond `pictures.json`. A picture of the printer connector's window (termin
 
 No tests added (a writing unit). `make -C docs/user test`: 61 passed. `render-check`: current.
 `check_docs.py --only` on each of the nine pages: `ok`.
+
+## The content reviews applied (Mon 2026-12-21, on `build/doc-fix-ref-more`)
+
+Under [the rulings](../reviews/content-review-rulings.md), every blocking, must-fix and should-fix
+finding of [the cold reader's review](../reviews/cold-reader-review.md) and
+[the voice and audience review](../reviews/voice-and-audience-review.md) that falls on the nine
+pages. built-in-profiles and errors were each rewritten by a sub-agent with the rulings and that
+page's findings, and reviewed here.
+
+### Blocking and must-fix findings
+
+| Finding | What was done |
+|---|---|
+| B1 "Tell PenguinSlicer developers" with no way to do it | Every page of this unit that quotes the service's words, or said "whoever looks after PenguinSlicer", links the how-to page "When something goes wrong". Its section `#reporting-a-problem` does not exist yet on this branch (the renderer refuses an anchor the target lacks), so the links go to the page's top; once the how-to writer's section merges, point them at `when-something-goes-wrong.md#reporting-a-problem`. |
+| B2 "Loses nothing" without its condition | limits now states both conditions from the code: work no open tab has used for 12 hours is removed (`PLATE_UNUSED_H`), and a different person signing in clears it (`storage.js`). |
+| B3 "The printer's screen" in two senses | Glossary entry "printer's touchscreen"; every page of this unit says the printer's touchscreen for the device and "the printer's screen in the configuration area" for PenguinSlicer's page; quoted product messages that say "the printer's screen" are followed by a clause naming the touchscreen. |
+| B4 "Printer type" two meanings, no how-to route | Glossary entry rewritten from the code (below); printer-models gives the P2S owner the four steps of Add a printer type for download. The how-to pages (other writers) must conform. |
+| B5 The login line of the connection check | Read from the code: `pair` asks nothing (`cmd_pair` has no prompt); the access code is changed only in PenguinSlicer, on the printer's screen in the configuration area with Change. printer-connector and errors quote the line and then say so. The connection check runs in `status` only; the glossary and printer-connector no longer say `pair` runs it. The product's own sentence (`connection_check.py`, the login step) still tells the reader to type the code when running `pair`: a product fault, reported to the orchestrator. |
+| M1 Robots | built-in-profiles: every robotics word, part name and forum citation removed; parts named by shape. |
+| M2 Definition blocks | Removed from limits, configuration-area, printers-section, filaments-section, printer-connector, printer-models and errors; each term's first use links the glossary; the glossary entries were made to stand alone. |
+| M3 Project dialect for "not tried" | "believed", "standing", "span", "bound", "simulated printer" gone from the nine pages; each caveat kept in plain words ("Nobody has tried this yet"). |
+| M4 Sentences with several subordinate ideas | The cited sentences of printers-section, filaments-section, configuration-area and printer-connector rewritten. |
+
+The should-fix findings on these pages (S1 length of built-in-profiles, S2 "When it worked", S3 "stands" and noun-of forms, S4 passives, S5 builders' words: wizard, deploy, token, tab's memory, pixel widths, S6 the six rules as a design list, S7 unmarked labels, S8 Layers, S10 errors' paraphrased rows and empty cells, S12 code, S13 the printer connector's screen, S22/S23 the glossary, S25/S26/S29 errors) and the plain minor ones were applied.
+
+Figures: built-in-profiles 7,356 words before, 5,094 after; errors 7,959 before, about 12,950
+after. errors grew because every row now quotes the whole message and remedy, and every error,
+refusal and warning quoted on another page is on it. The slice service's own sentences and the
+upload remedies are outside the check's sentence sources, so errors shows them exactly in code
+spans; adding `slice/src/penguin_slice/*.py` to the check's `SENTENCE_FILES` would let them be
+quoted. parts-step still quotes "send a new slice" where the server's upload remedies say "add it
+again" (`service.UPLOAD_REMEDIES`).
+
+### Declined
+
+- **N2, renaming the headings "The rows" and "Removing" of printers-section, and the run-the-printer-connector headings:** those headings' anchors are the agreed ones a help text or a published address may use, and a rename needs a redirect row in `redirects.json`, which no writing unit may edit. Kept; the text under them now says what they hold.
+- **N4, "classroom":** kept, since Onshape's own accounts are companies and classrooms and the reader sees that word in Onshape.
+
+### The glossary's final wording, which the other writers conform to
+
+- **printer type:** "A printer type is a Bambu Lab printer model as PenguinSlicer slices for it, such as the Bambu Lab X1 Carbon: its build volume and the Orca Slicer profiles for its nozzles. PenguinSlicer offers 9. Every printer you add is of one printer type, and parts are sliced for a printer type and one of its nozzles. Under For download you can list a printer type with no printer behind it, to slice for a printer PenguinSlicer does not send to." (From the code: `PRINTER_TYPE_AND_NOZZLE`, "every printer type PenguinSlicer offers" counting one per model, the summary's "Bambu Lab H2S · …" for a printer type, and the catalog's 9 printer types.)
+- **printer's touchscreen:** the screen on the printer itself; never "the printer's screen" alone. PenguinSlicer's page is "the printer's screen in the configuration area", then "its screen in PenguinSlicer".
+- **panel:** PenguinSlicer itself, the column with the steps and the header, the same in Onshape's right panel and in a Chrome tab; Onshape's own is always "Onshape's right panel".
+- **plate:** the printer's build plate only; some product messages say plate for the parts printed together, and the pages say "the parts".
+- **The cards:** slicing card (Preview step, a slice running), print card (Send step, a print going, seen by everyone in the Onshape group), last-print card (Send step, how your last print ended).
+- **Codes:** always qualified: access code, pairing code, error code; the printer connector's program is "its code" only as "code id".
+- **instance:** a copy of a part PenguinSlicer places; an Onshape assembly's instance is "an instance in an Onshape assembly".
+- **line under the step tabs:** the one line below the step tabs, for why a step will not let you on and for the retry message; the three lines from Settings on are **the summary**.
+- **Message colours:** the code draws informing messages in blue (`.msg.info`, the panel's accent),
+  not grey; errors says blue, and the how-to page "When something goes wrong" must agree.
+- New entries: badge, connection check, error code, For download, last-print card, line under the step tabs, Not connected, notification, pairing code, panel, plate, print card, printer's touchscreen, Put back, slicer, slicing card, summary.

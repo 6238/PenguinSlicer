@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="02553c488f9eb7ef57ec4b0b4380b84aff67f714c426a8f654b93df8197d376f">
+<meta name="penguin-docs-inputs" content="2e4a835c64073fbb1ef2339a139dd08c1e500f59ab11007cb4010f909b0d8816">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -11,47 +11,42 @@
 <main class="docs">
 <p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
 <h1 id="errors-and-warnings">Errors and warnings</h1>
-<p>This page lists every message PenguinSlicer can show you about a problem, grouped by where you see
-it. Find the place on the screen, then the message. Each entry says what the message means, what
-PenguinSlicer already does about it by itself, and what you can do.</p>
-<p>Two things help when you read a message:</p>
+<p>Look up a message here when PenguinSlicer shows one and you want to know what it means and what to
+do. The page is ordered by where on the screen the message appears. Each entry starts with the
+words you see, the message first and then its remedy, and says what PenguinSlicer already does by
+itself. The page gives the error, refusal and warning messages of each place, and every one that
+another page of this documentation quotes. A sentence that only informs, such as a progress line, is left
+out.</p>
 <ul>
-<li>A message has two parts: what happened, then what to do. The second part is the one to act on.
-Names in a message, such as a printer's or a part's, are your own, so they differ from the
-examples here.</li>
-<li>The colour tells you how serious it is. Red holds you on the step until it is fixed. Amber is a
-caution: you can go on, but read it. Grey informs. Green says something was done. For how
-PenguinSlicer handles problems in general, read
-<a href="/docs/when-something-goes-wrong">When something goes wrong</a>.</li>
+<li><a href="/docs/errors#adding-parts">Adding parts</a></li>
+<li><a href="/docs/errors#the-settings-step-and-advanced-settings">The Settings step and advanced settings</a></li>
+<li><a href="/docs/errors#the-layout-step">The Layout step</a></li>
+<li><a href="/docs/errors#a-slice-that-fails">A slice that fails</a></li>
+<li><a href="/docs/errors#the-send-step-and-a-print">The Send step and a print</a></li>
+<li><a href="/docs/errors#not-connected">Not connected</a></li>
+<li><a href="/docs/errors#the-configuration-area">The configuration area</a></li>
+<li><a href="/docs/errors#signing-in-and-onshape">Signing in and Onshape</a></li>
+<li><a href="/docs/errors#the-printer-connectors-screen">The printer connector's screen</a></li>
+<li><a href="/docs/errors#warnings-in-amber">Warnings in amber</a></li>
+<li><a href="/docs/errors#something-went-wrong-inside-penguinslicer">Something went wrong inside PenguinSlicer</a></li>
 </ul>
-<p>Words used on this page:</p>
-<ul>
-<li>An <a href="/docs/glossary#onshape-group">Onshape group</a> is the Onshape company or classroom whose users
-share one PenguinSlicer configuration and its printers.</li>
-<li>The <a href="/docs/glossary#printer-connector">printer connector</a> is the small program, on a computer on
-the same network as your printers, that passes prints from PenguinSlicer to them. Its own window
-shows messages too; they are listed below.</li>
-<li>The <a href="/docs/glossary#configuration-area">configuration area</a> is the view behind the gear at the top
-of the panel, where printers, filaments and profiles are edited.</li>
-<li>The <a href="/docs/glossary#printer-status-icon">printer-status icon</a> is the word at the top right of the
-panel, such as Free; it opens the <a href="/docs/glossary#printer-details">printer details</a>.</li>
-<li>A printer's <a href="/docs/glossary#access-code">access code</a> and <a href="/docs/glossary#serial-number">serial number</a>
-are shown on its own screen. <a href="/docs/glossary#lan-only-mode">LAN Only Mode</a> and
-<a href="/docs/glossary#developer-mode">Developer Mode</a> are two switches there that PenguinSlicer needs on.</li>
-<li>A <a href="/docs/glossary#printer-type">printer type</a> is a printer model with one nozzle size and
-<a href="/docs/glossary#nozzle-flow">nozzle flow</a>: standard or <a href="/docs/glossary#high-flow">High Flow</a>.</li>
-<li>A <a href="/docs/glossary#sliced-file">sliced file</a> is the result of a slice, the file the printer prints.</li>
-<li>A <a href="/docs/glossary#filament-source">filament source</a> is the external spool or an AMS slot a print
-feeds from.</li>
-<li><a href="/docs/glossary#advanced-settings">Advanced settings</a> is the view listing every setting you can
-change, and the <a href="/docs/glossary#built-in-default">built-in default</a> is the configuration
-PenguinSlicer ships.</li>
-</ul>
+<p>A message's colour says how serious it is. Red holds you on the step until it is fixed. Amber is a
+caution: you can go on, but read it. Blue informs, and green says something was done.
+<a href="/docs/when-something-goes-wrong">When something goes wrong</a> says more about how PenguinSlicer
+handles problems.</p>
+<p>Names inside a message are your own. Here they are examples: Bracket for a part, Shop H2S for a
+printer, Shop for a <a href="/docs/glossary#printer-connector">printer connector</a>, Alex Chen for another user
+and Quillmont Makers for an <a href="/docs/glossary#onshape-group">Onshape group</a>. When a message sends you to
+the printer's screen, it means the printer's touchscreen, on the printer itself. PenguinSlicer's page
+for a printer is called the printer's screen in the
+<a href="/docs/glossary#configuration-area">configuration area</a> wherever it is meant.</p>
+<p>A few messages are words of the slicer or of the printer connector's window that PenguinSlicer
+passes on as they are. They are shown in this style: <code>The slicer could not slice this plate.</code></p>
 <h2 id="adding-parts">Adding parts</h2>
 <!-- covers: codes wizard.file_unreadable wizard.part_not_drawable wizard.part_over_size wizard.too_many_parts wizard.too_many_instances slice.part_unreadable slice.part_not_binary slice.part_too_small slice.part_no_volume slice.part_too_detailed slice.part_missing front.too_many_requests onshape.export_failed onshape.not_a_solid onshape.standard_content onshape.part_too_detailed onshape.document_not_readable onshape.pick_unreadable onshape.path_not_followed onshape.unreachable onshape.asked_too_often onshape.took_too_long -->
-<p>These show on the Parts step, as a notification that names the part, while the other parts stay
-as they were. While the list holds other parts, PenguinSlicer adds &quot;Your other parts are fine.&quot; A
-part that is refused is not added; nothing else changes.</p>
+<p>These show on the Parts step, as a notification. A part that is refused is not added, and the
+other parts stay as they were. While the list holds other parts, the remedy starts with &quot;Your other
+parts are fine.&quot;</p>
 <h3 id="a-file-you-chose-or-dropped">A file you chose or dropped</h3>
 <table>
 <thead>
@@ -67,64 +62,33 @@ part that is refused is not added; nothing else changes.</p>
 </tr>
 <tr>
 <td>&quot;bracket.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added.&quot; with &quot;Export it again from your CAD program at a coarser resolution.&quot;</td>
-<td>The file is over the size limit. Nothing was sent. A coarser export is almost always enough for printing.</td>
+<td>The file is over the size limit, so nothing was sent. A coarser export is almost always fine for printing.</td>
 </tr>
 <tr>
-<td>PenguinSlicer could not read the part's shape and did not add it, and asks you to export it again as a binary STL.</td>
-<td>The file is not a binary STL that PenguinSlicer can read, it has no volume (flat, a line), or it is over the part's limits. Export it again from your CAD program as a binary STL.</td>
+<td>&quot;PenguinSlicer could not read this part's shape and did not add it.&quot; with &quot;Export the part again as a binary STL and add it again.&quot;</td>
+<td>Your browser could not read the file as a binary STL: it is a text STL, it has no volume (it is flat or a line), or it is over a part's limits. Export it again from your CAD program as a binary STL.</td>
 </tr>
 <tr>
-<td>&quot;Up to 25 different parts can be printed together, so bracket was not added.&quot; with &quot;Remove a part to make room, or print it later.&quot;</td>
+<td>&quot;Up to 25 different parts can be printed together, so Bracket was not added.&quot; with &quot;Remove a part to make room, or print it later.&quot;</td>
 <td>You reached the limit of different parts. See <a href="/docs/limits">Limits and figures</a>.</td>
 </tr>
 <tr>
 <td>&quot;160 instances are too many to print together.&quot; with &quot;Up to 150 can be printed together. Lower some quantities and print the rest later.&quot;</td>
-<td>You raised quantities past the limit. Next is held on the Parts step until you lower them.</td>
+<td>You raised the quantities past the limit. Next is held on the Parts step until you lower them.</td>
+</tr>
+<tr>
+<td>&quot;This part is not watertight: its mesh has 14 open edges in 2 places. It may still slice and print. If the slice fails, look in your CAD program for faces that do not meet, then add the repaired part again.&quot; (amber)</td>
+<td>A caution only: the part is added, but its surface has holes. Slice it, and mend it in CAD only if the slice fails.</td>
+</tr>
+<tr>
+<td>&quot;This part could not be saved in this browser, so a refresh will lose it.&quot;</td>
+<td>The part is on the list, but your browser had no room to keep a copy. It prints as usual; a reload of the page loses it. Free some space in the browser, or add the part again after a reload.</td>
 </tr>
 </tbody>
 </table>
-<p>When PenguinSlicer's server checks a part, it can refuse it too. The notification then gives the
-server's words and one of these remedies:</p>
-<table>
-<thead>
-<tr>
-<th>The remedy you see</th>
-<th>What it means</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>&quot;Export the part again and send a new slice.&quot;</td>
-<td>The file could not be read as a part.</td>
-</tr>
-<tr>
-<td>&quot;Export the part again as a binary STL and send a new slice.&quot;</td>
-<td>The file is a text STL, not a binary one.</td>
-</tr>
-<tr>
-<td>&quot;Check the part's units and size, then slice again.&quot;</td>
-<td>The part is too small to print, often because millimetres were read as inches or the other way round. Check the units switch above the upload area.</td>
-</tr>
-<tr>
-<td>&quot;Make the part a closed solid in CAD, export it again and send a new slice.&quot;</td>
-<td>The part has no inside: it is a surface, not a solid.</td>
-</tr>
-<tr>
-<td>&quot;Export the part again at a coarser resolution, or simplify it, and slice again.&quot;</td>
-<td>&quot;This part is too detailed to print here: it is larger than 7.5 MB.&quot;</td>
-</tr>
-</tbody>
-</table>
-<p>A file read in inches and refused as too large adds a reminder such as &quot;STL files are being read in
-inches.&quot;</p>
-<p>When the server is busy and asks the page to slow down, you may see &quot;This browser sent parts or
-plates faster than the server takes them.&quot; with &quot;Your work is kept; it is sent again by itself in a
-moment.&quot; Nothing to do: the page sends the parts again by itself.</p>
-<p>Your parts are kept for you: if the server says it no longer has some of them when you slice,
-PenguinSlicer sends them again by itself and shows nothing.</p>
-<h3 id="a-click-in-onshape">A click in Onshape</h3>
-<p>In Onshape's right panel you add a part by clicking it. Onshape's answers come through PenguinSlicer's
-server, and these are the refusals. A sentence names the part when PenguinSlicer found its name.</p>
+<p>PenguinSlicer's server checks each part too. A part it refuses shows the part's name, then the
+slicer's sentence, which calls the file this part, then the remedy. The slicer's sentences are passed on as they
+are:</p>
 <table>
 <thead>
 <tr>
@@ -134,19 +98,67 @@ server, and these are the refusals. A sentence names the part when PenguinSlicer
 </thead>
 <tbody>
 <tr>
-<td>&quot;bracket is not a solid part, so it was not added.&quot; with &quot;Only a solid part can be printed. Click a solid part in Onshape.&quot;</td>
+<td><code>Bracket: The file for this part could not be read as a part.</code> (or <code>is empty.</code>, <code>is not an STL file.</code>, <code>has no triangles in it.</code>) with <code>Export the part again as an STL and add it again.</code></td>
+<td>The file is damaged or is not an STL. Export it again.</td>
+</tr>
+<tr>
+<td><code>Bracket: The file for this part is a text STL; the slicer needs a binary STL.</code> with &quot;Export the part again as a binary STL and add it again.&quot;</td>
+<td>Export it again as a binary STL.</td>
+</tr>
+<tr>
+<td><code>Bracket: this part is too small to print (0.1 x 0.2 x 0.3 mm).</code> or <code>Bracket: this part is flat: it is 0 mm thick, too thin to print.</code> with <code>Check the part's units and size, and add it again.</code></td>
+<td>Often millimetres were read as inches or the other way round. Check the units switch above the upload area.</td>
+</tr>
+<tr>
+<td><code>Bracket: this part has no surface: every triangle in its file is a line or a point.</code> or <code>Bracket: this part is loose triangles that enclose nothing, so there is nothing to print.</code> with <code>Make the part a closed solid in CAD, export it again and add it again.</code></td>
+<td>The part has no inside: it is a surface, not a solid.</td>
+</tr>
+<tr>
+<td><code>Bracket: this part is 900 x 40 x 20 mm, larger than any printer here can print in any orientation (the largest prints 340 x 320 x 340 mm).</code> with <code>Check the part's units, or split the part in CAD so each piece fits, and add the pieces.</code></td>
+<td>The part fits no printer, however it is turned. If the file was read in inches, the remedy adds &quot;STL files are being read in inches.&quot;</td>
+</tr>
+<tr>
+<td>&quot;This part is too detailed to print here: it is larger than 7.5 MB.&quot; with <code>Export the part again at a coarser resolution, or simplify it, and add it again.</code></td>
+<td>The file is over the size limit.</td>
+</tr>
+</tbody>
+</table>
+<p>&quot;This browser sent parts or plates faster than the server takes them.&quot; with &quot;Your work is kept; it
+is sent again by itself in a moment.&quot; means the server asked the page to slow down. Nothing is
+needed from you: the page sends the parts again by itself.</p>
+<p>When you slice, the server may say it no longer has some of your parts. PenguinSlicer then sends
+them again by itself and shows nothing.</p>
+<h3 id="a-click-in-onshape">A click in Onshape</h3>
+<p>In Onshape's right panel you add a part by clicking it. While Onshape prepares the part, its row
+says &quot;Still waiting for Onshape…&quot; or &quot;Taking longer than usual; still trying…&quot;, and PenguinSlicer
+asks again by itself. These are the refusals. A sentence names the part when PenguinSlicer found
+its name.</p>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What it means and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&quot;PenguinSlicer was opened without a document.&quot; with &quot;Close this panel and open it from a Part Studio or an Assembly in Onshape.&quot;</td>
+<td>The panel was opened outside a document, so no click can reach it. Open it again from a Part Studio or an Assembly.</td>
+</tr>
+<tr>
+<td>&quot;Hood Surface is not a solid part, so it was not added.&quot; with &quot;Only a solid part can be printed. Click a solid part in Onshape.&quot;</td>
 <td>You clicked a surface, a sketch or something else that is not a solid.</td>
 </tr>
 <tr>
-<td>&quot;bolt is from Onshape's standard content, so it was not added.&quot; with &quot;Parts from Onshape's standard content cannot be added. Click a part of your own.&quot;</td>
-<td>Standard hardware such as screws cannot be exported. Print your own parts; buy the hardware.</td>
+<td>&quot;Socket Head Cap Screw is from Onshape's standard content, so it was not added.&quot; with &quot;Parts from Onshape's standard content cannot be added. Click a part of your own.&quot;</td>
+<td>Standard hardware such as screws cannot be exported. Print your own parts, and buy the hardware.</td>
 </tr>
 <tr>
-<td>&quot;Onshape could not export bracket, so it was not added.&quot; with &quot;Check in Onshape that it is one closed solid, not a surface and not several bodies, and that its Part Studio rebuilds with no red features.&quot;</td>
+<td>&quot;Onshape could not export Bracket, so it was not added.&quot; with &quot;Check in Onshape that it is one closed solid, not a surface and not several bodies, and that its Part Studio rebuilds with no red features.&quot;</td>
 <td>Onshape itself failed to make the STL. Mend the part in Onshape, then click it again.</td>
 </tr>
 <tr>
-<td>&quot;bracket is too detailed to print here: it is larger than 7.5 MB, so it was not added.&quot; with &quot;Simplify the part in Onshape, then click it again.&quot;</td>
+<td>&quot;Bracket is too detailed to print here: it is larger than 7.5 MB, so it was not added.&quot; with &quot;Simplify the part in Onshape, then click it again.&quot;</td>
 <td>The export is over the size limit.</td>
 </tr>
 <tr>
@@ -155,33 +167,33 @@ server, and these are the refusals. A sentence names the part when PenguinSlicer
 </tr>
 <tr>
 <td>&quot;PenguinSlicer could not tell which part was clicked in Onshape.&quot; with &quot;Click the part again.&quot;</td>
-<td>The click did not name a part PenguinSlicer could read. If it keeps happening, the log shows PenguinSlicer developers what came in.</td>
+<td>The click did not name a part PenguinSlicer could read. If it keeps happening, PenguinSlicer's log shows its developers what came in.</td>
 </tr>
 <tr>
 <td>&quot;PenguinSlicer cannot yet read this kind of part in an assembly.&quot; with &quot;Open the part's own Part Studio in Onshape and click the part there.&quot;</td>
-<td>Clicking in the assembly again will not help; click the part in its Part Studio.</td>
+<td>Clicking in the assembly again does not help. Click the part in its Part Studio.</td>
 </tr>
 <tr>
-<td>&quot;Onshape did not answer while exporting bracket.&quot; with &quot;Wait a moment, then click the part again.&quot;</td>
-<td>Onshape was slow or unreachable. PenguinSlicer already tried again quietly before showing this.</td>
+<td>&quot;Onshape did not answer while exporting Bracket.&quot; with &quot;Wait a moment, then click the part again.&quot;</td>
+<td>Onshape was slow or could not be reached. PenguinSlicer had already asked again before it showed this.</td>
+</tr>
+<tr>
+<td>&quot;Onshape did not answer about the part you clicked, so it was not added.&quot; with &quot;Click the part again later.&quot;</td>
+<td>PenguinSlicer asked Onshape three times without an answer, and the row went. Click the part again later.</td>
 </tr>
 <tr>
 <td>&quot;Onshape asked PenguinSlicer to wait before it exports more parts.&quot; with &quot;The part is asked for again by itself in a moment.&quot;</td>
-<td>Onshape limits how fast parts are exported. Nothing to do.</td>
+<td>Onshape limits how fast parts are exported. Nothing is needed from you.</td>
 </tr>
 <tr>
-<td>&quot;Onshape took too long to export bracket, so it was not added.&quot; with &quot;Click the part again.&quot;</td>
-<td>A large or slow part. Click it again; PenguinSlicer does not repeat this by itself.</td>
+<td>&quot;Onshape took too long to export Bracket, so it was not added.&quot; with &quot;Click the part again.&quot;</td>
+<td>A large or slow part. PenguinSlicer does not ask again by itself here, so click it again.</td>
 </tr>
 </tbody>
 </table>
-<p>While Onshape is still preparing a part, PenguinSlicer asks again by itself and shows nothing.</p>
-<h2 id="the-layout-step">The Layout step</h2>
-<p>The Layout step checks every instance as you move it. Its messages are PenguinSlicer's own, worked
-out in your browser, so they come at once and need no server. The status line at the top says
-whether everything fits, as in &quot;✓ All 4 instances fit the plate.&quot; or &quot;2 instances do not fit on the
-plate.&quot; Under the view, red messages list what to fix before Next, headed for example &quot;Fix these 2
-before Next:&quot;.</p>
+<h2 id="the-settings-step-and-advanced-settings">The Settings step and advanced settings</h2>
+<p>These show on the Settings step, and in <a href="/docs/glossary#advanced-settings">advanced settings</a> as you
+type.</p>
 <table>
 <thead>
 <tr>
@@ -191,101 +203,192 @@ before Next:&quot;.</p>
 </thead>
 <tbody>
 <tr>
-<td>&quot;bracket #1 and bracket #2 are 3.1 mm apart; instances need 12 mm between them with supports on.&quot; with &quot;Drag one away, or press Arrange.&quot;</td>
-<td>Instances too close. The gap is 12 mm with supports on, which every built-in profile has, and 5 mm with them off.</td>
+<td>&quot;Can no longer be sliced&quot; beside a filament</td>
+<td>PenguinSlicer can no longer slice with that filament. Choose another one.</td>
+</tr>
+<tr>
+<td>&quot;Not for this printer&quot; beside a filament, and &quot;PETG-CF cannot be printed on a Bambu Lab A1.&quot;</td>
+<td>The filament has no profile for the printer chosen. Choose another filament or printer.</td>
+</tr>
+<tr>
+<td>&quot;None of this Onshape group's filaments fits Shop H2S. Add one with Add a filament in the configuration.&quot;</td>
+<td>Add a filament that fits the printer, in the configuration area's filaments. See <a href="/docs/filaments-section">Filaments and profiles</a>.</td>
+</tr>
+<tr>
+<td>&quot;Nozzle not known&quot;, or &quot;Shop H2S has not reported its nozzle yet.&quot;</td>
+<td>The printer has not told PenguinSlicer which nozzle is fitted. Choose the nozzle yourself, or wait for the printer to report it.</td>
+</tr>
+<tr>
+<td>&quot;Structural sets Outer wall to 20000 mm/s². A Bambu Lab A1 takes at most 12000 mm/s². Choose another nozzle or profile.&quot;</td>
+<td>A change the profile makes is past what that printer takes. Choose another nozzle or profile.</td>
+</tr>
+<tr>
+<td>&quot;Changing the filament or the profile clears your 2 changes.&quot;</td>
+<td>A caution before you change: the settings you changed by hand go back to the new profile's.</td>
+</tr>
+<tr>
+<td>&quot;Warm sets the nozzle temperature for a High Flow nozzle only. On a 0.6 mm standard nozzle it prints Generic PETG's.&quot;</td>
+<td>The profile sets the value for one kind of nozzle only, so on the other kind the filament's value is printed.</td>
+</tr>
+<tr>
+<td>&quot;Orca has nothing thinner for a 0.2 mm nozzle. Thin prints as Medium here.&quot;</td>
+<td>Orca Slicer has no thinner layers for that nozzle, so the profile prints Medium layers.</td>
+</tr>
+<tr>
+<td>&quot;Generic PETG is no longer in the configuration.&quot; with &quot;The parts now use PLA · Standard.&quot;</td>
+<td>Another user removed the filament you had chosen, and PenguinSlicer chose the first one left. Check the choice before you slice.</td>
+</tr>
+<tr>
+<td>&quot;Nozzle temperature must be at most 350, not 2400.&quot; with &quot;Type a value that fits.&quot;</td>
+<td>A value you typed in advanced settings does not fit. It is refused where you type it, before anything is sent. When the row had a value before, the remedy says which one it keeps. See <a href="/docs/advanced-settings#a-value-the-printer-cannot-take">Advanced settings</a>.</td>
+</tr>
+<tr>
+<td>&quot;280 °C is outside the 230 to 260 °C that Generic PETG recommends.&quot;</td>
+<td>A caution only: the value is allowed, but it is outside the filament maker's range.</td>
+</tr>
+<tr>
+<td>&quot;PETG already has a profile named Strong. Choose another name.&quot;</td>
+<td>Save as profile needs a name no other profile of that filament has.</td>
+</tr>
+<tr>
+<td>&quot;PETG is no longer in the configuration, so the profile cannot be saved.&quot; with &quot;Your changes stay in advanced settings.&quot;</td>
+<td>Another user removed the filament while you worked. Your changes are kept, so choose another filament and save again.</td>
+</tr>
+<tr>
+<td>&quot;Save again to add your change to theirs, or leave without saving.&quot; or &quot;Save again to replace their change with yours, or leave without saving.&quot;</td>
+<td>Another user saved the profile while you were changing it. The first line of the message says who and when.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-layout-step">The Layout step</h2>
+<p>The Layout step checks every instance as you move it. Its messages are worked out in your browser,
+so they come at once. The status line at the top says whether everything fits, as in &quot;✓ All 4
+instances fit the plate.&quot; or &quot;2 instances do not fit on the plate.&quot; Under the view, red messages
+list what to fix before Next, headed for example &quot;Fix these 2 before Next:&quot;.</p>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What it means and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&quot;Bracket #1 and Bracket #2 are 3.1 mm apart; instances need 12 mm between them with supports on.&quot; with &quot;Drag one away, or press Arrange.&quot;</td>
+<td>Two instances are too close. The gap is 12 mm with supports on, which every built-in profile has, and 5 mm with them off.</td>
 </tr>
 <tr>
 <td>&quot;5 instances are closer than 12 mm with supports on.&quot; with &quot;Press Arrange, or drag them apart.&quot;</td>
 <td>The same, for several instances.</td>
 </tr>
 <tr>
-<td>&quot;bracket #1 is not fully on the plate: it crosses the left and back edges.&quot; with &quot;Drag it inward, or press Arrange.&quot;</td>
+<td>&quot;Bracket #1 is not fully on the plate: it crosses the left and back edges.&quot; with &quot;Drag it inward, or press Arrange.&quot;</td>
 <td>An instance hangs over the edge.</td>
 </tr>
 <tr>
-<td>An instance longer or wider than the printer's plate as it is turned, with Turn it to fit when a turn helps, else &quot;Lay it down another way.&quot;</td>
-<td>The part does not fit at this angle.</td>
+<td>&quot;Bracket #1 is 352.7 mm from left to right as it is turned; the plate takes 334 mm.&quot; with &quot;Press Turn it to fit to turn it and arrange the plate again.&quot; or &quot;Lay it down another way.&quot;</td>
+<td>The part does not fit at this angle. <strong>Turn it to fit</strong> is offered when a turn helps. When the instance also crosses an edge, the message starts &quot;Bracket #1 is not fully on the plate:&quot;.</td>
 </tr>
 <tr>
-<td>&quot;bracket #1 stands 270.0 mm tall; the printer prints up to 256 mm.&quot; with &quot;Lay it down another way, or press Auto-orient.&quot;</td>
-<td>Too tall for the printer.</td>
+<td>&quot;Bracket #1 stands 270.0 mm tall; the printer prints up to 256 mm.&quot; with &quot;Lay it down another way, or press Auto-orient.&quot;</td>
+<td>The instance is too tall for the printer.</td>
 </tr>
 <tr>
-<td>&quot;bracket #3 waits beside the plate: no spot on the plate is free for it.&quot; with &quot;Press Arrange to make room, or lower some quantities and print the rest later.&quot;</td>
+<td>&quot;Bracket #3 waits beside the plate: no spot on the plate is free for it.&quot; with &quot;Press Arrange to make room, or lower some quantities and print the rest later.&quot;</td>
 <td>There is no room for it.</td>
 </tr>
 <tr>
-<td>&quot;Arrange placed 10 of 12 instances; 2 instances do not fit and wait beside the plate.&quot;</td>
-<td>Arrange could not fit everything. Lower quantities, or lay parts another way.</td>
+<td>&quot;Arrange placed 10 of 12 instances; 2 instances do not fit and wait beside the plate.&quot; with &quot;Lower some quantities and print the rest later, or turn or lay instances another way to make room.&quot;</td>
+<td>Arrange could not fit everything. When laying some instances another way would help, the message instead says so, as in &quot;Arrange keeps how each instance lies. With 5 instances laid the best way, everything would fit. Or lower some quantities and print the rest later.&quot;</td>
+</tr>
+<tr>
+<td>&quot;Bracket #1 no longer fits on the plate and waits beside it.&quot; with &quot;No spot on the plate is free for it lying this way. The other instances stay where you put them; press Arrange to make room.&quot;</td>
+<td>You laid an instance on a face, and it no longer fits anywhere.</td>
+</tr>
+<tr>
+<td>&quot;Alex Chen removed Shop H2S. The parts are now laid out for Lab P1S.&quot;</td>
+<td>Another user removed the printer the parts were laid out for. Check the layout on the new printer's plate.</td>
 </tr>
 </tbody>
 </table>
-<p>After you lay an instance on a face, others it now overlaps are moved: &quot;bracket #2 no longer fitted
-where it stood, so it was moved to the nearest free spot.&quot; See
+<p>After you lay an instance on a face, the instances it now overlaps are moved, as in &quot;Bracket #2 no
+longer fitted where it stood, so it was moved to the nearest free spot.&quot; See
 <a href="/docs/layout-step#placement-rules">The Layout step</a> for every rule.</p>
 <h2 id="a-slice-that-fails">A slice that fails</h2>
 <p><img src="/docs/assets/preview-failure.b96c507c1164.png" alt="A slice that failed, with the button that fixes it and Details" width="480" height="640"></p>
 <!-- covers: codes slice.too_many_instances slice.too_many_parts slice.unknown_printer slice.profiles_not_offered slice.bad_overrides slice.bad_filament_overrides slice.unknown_filament slice.setting_past_printer_limit slice.part_too_large slice.placement_off_plate slice.placement_too_tall slice.placement_too_close slice.busy slice.stopping slice.timeout slice.out_of_memory slice.orca_too_close slice.crosses_edge slice.empty_layers slice.empty_layers_with_supports slice.no_layers slice.print_empty slice.nothing_on_plate slice.rests_on_an_edge slice.left_off_plate slice.orca_failed slice.output_too_large front.slice_unknown front.sliced_file_expired front.sliced_file_too_large front.too_many_streams wizard.plate_not_ready wizard.setting_refused wizard.preview_not_drawable -->
-<p>These show on the Preview step, where the slice runs. A failed slice shows what went wrong and what
+<p>These show on the Preview step, where the slice runs. A failed slice says what went wrong and what
 to change, with a button that takes you to the step that fixes it: <strong>Back to Layout</strong>,
-<strong>Back to Settings</strong> or <strong>Back to Parts</strong>. Where slicing again could help it also offers
+<strong>Back to Settings</strong> or <strong>Back to Parts</strong>. Where slicing again could help, it also offers
 <strong>Slice again</strong>, and for a gap with nothing under it <strong>Turn on Supports and slice again</strong>. Your
 parts, layout and settings stay as they were.</p>
-<p>The first part of each message is Orca Slicer's verdict in PenguinSlicer's words, naming the part or
-instance. The remedy, quoted below, says what to change.</p>
+<p>Before it sends anything, the Preview step refuses a layout that the Layout step would hold:
+&quot;Not sliced: the layout needs a change first.&quot; or &quot;Not sliced: with Supports on, instances need
+12 mm between them.&quot; Go back to the Layout step and fix what it lists.</p>
+<p>A slice that succeeds can still list warnings under its result: the first three, then the rest
+folded behind a line that counts them. They come from Orca Slicer, as in:</p>
+<p>Orca Slicer: &quot;The precise wall option will be ignored for outer-inner or inner-outer-inner wall sequences.&quot;</p>
+<p>The <a href="/docs/glossary#sliced-file">sliced file</a> prints, so read the warnings and decide before you
+send.</p>
+<p>Most failures below are the slicer's own sentences, which name the part or instance.</p>
 <h3 id="the-layout">The layout</h3>
 <table>
 <thead>
 <tr>
-<th>The remedy you see</th>
+<th>What you see</th>
 <th>What it means</th>
 <th>Button</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>&quot;Move the instance fully onto the plate, or press Arrange, and slice again.&quot;</td>
+<td><code>A part crosses the edge of the plate.</code> with &quot;Move the instance fully onto the plate, or press Arrange, and slice again.&quot;</td>
 <td>An instance crosses the edge of the printer's plate.</td>
 <td>Back to Layout</td>
 </tr>
 <tr>
-<td>&quot;Move every instance fully onto the plate, or press Arrange, and slice again.&quot;</td>
+<td><code>A part was left off the plate.</code> with &quot;Move every instance fully onto the plate, or press Arrange, and slice again.&quot;</td>
 <td>Orca Slicer left an instance off the plate.</td>
 <td>Back to Layout</td>
 </tr>
 <tr>
-<td>&quot;Move the instances onto the plate, or press Arrange, and slice again.&quot;</td>
+<td><code>No part is fully on the plate.</code> with &quot;Move the instances onto the plate, or press Arrange, and slice again.&quot;</td>
 <td>Nothing was on the plate to print.</td>
 <td>Back to Layout</td>
 </tr>
 <tr>
-<td>&quot;Lay the part on another face so it is lower, and slice again.&quot;</td>
+<td><code>Bracket #1 is not fully on the plate.</code> with &quot;Move the instance fully onto the plate, or press Arrange, and slice again.&quot;</td>
+<td>The slicer's check found an instance over the edge.</td>
+<td>Back to Layout</td>
+</tr>
+<tr>
+<td><code>Bracket #1 is taller than the printer can print (256 mm).</code> with &quot;Lay the part on another face so it is lower, and slice again.&quot;</td>
 <td>An instance is taller than the printer takes.</td>
 <td>Back to Layout</td>
 </tr>
 <tr>
-<td>Instances too close, with the distance they need</td>
-<td>Two instances are closer than Orca Slicer allows.</td>
+<td><code>Bracket #1 and Bracket #2 are closer than 12 mm, the room supports need between instances.</code> or <code>Bracket #1 and Bracket #2 are too close together: the slicer found that their paths would meet.</code> with <code>Spread the instances out (or press Arrange), or remove some and print them later; then slice again.</code></td>
+<td>Two instances are closer than Orca Slicer allows. With supports on, the remedy also offers to turn supports off.</td>
 <td>Back to Layout</td>
 </tr>
 <tr>
-<td>&quot;Lay the part on one of its own flat faces, or turn on supports with a raft, and slice again.&quot;</td>
-<td>The part rests on an edge or a point, not a face, so its first layer would not hold. Slicing it again unchanged fails the same way, so there is no Slice again.</td>
+<td>&quot;Bracket #1 touches the plate only along an edge or at a point, so the slicer can give it no first layer.&quot; with &quot;Lay the part on one of its own flat faces, or turn on supports with a raft, and slice again.&quot;</td>
+<td>The part rests on an edge or a point, not a face, so its first layer would not hold. The same layout fails the same way, so there is no Slice again.</td>
 <td>Back to Layout</td>
 </tr>
 <tr>
-<td>&quot;Check the part's units, or split the part in CAD so each piece fits, and slice again.&quot;</td>
+<td><code>Bracket is 400 x 300 x 20 mm, larger than the printer can print in any orientation (340 x 320 x 340 mm).</code> with &quot;Check the part's units, or split the part in CAD so each piece fits, and slice again.&quot;</td>
 <td>A part is larger than the printer in every direction.</td>
 <td>Back to Layout</td>
 </tr>
 <tr>
-<td>&quot;Lower some quantities and print the rest later.&quot;</td>
-<td>Too many instances for one slice (more than 150).</td>
+<td><code>This plate has 160 instances; up to 150 can be printed together.</code> with &quot;Lower some quantities and print the rest later.&quot;</td>
+<td>Too many instances for one slice.</td>
 <td>Back to Layout</td>
 </tr>
 <tr>
-<td>&quot;Use fewer different parts and print the rest later.&quot;</td>
-<td>Too many different parts (more than 25).</td>
+<td><code>This plate uses 26 different parts; up to 25 can be printed together.</code> with &quot;Use fewer different parts and print the rest later.&quot;</td>
+<td>Too many different parts.</td>
 <td>Back to Layout</td>
 </tr>
 </tbody>
@@ -294,36 +397,41 @@ instance. The remedy, quoted below, says what to change.</p>
 <table>
 <thead>
 <tr>
-<th>The remedy you see</th>
+<th>What you see</th>
 <th>What it means</th>
 <th>Button</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>&quot;Turn Supports on, or repair the part in CAD so it has no gap, and slice again.&quot;</td>
-<td>Part of the model hangs in the air with nothing under it at some height. Under <strong>Details</strong>, Orca Slicer's own sentence, marked as Orca Slicer's, gives the heights between which the layers are empty.</td>
+<td>&quot;Tower #1 has nothing to print between 9.9 and 11.34 mm high, so the layers above would start in mid-air.&quot; with &quot;Turn Supports on, or repair the part in CAD so it has no gap, and slice again.&quot;</td>
+<td>Part of the model hangs in the air with nothing under it at some height. Under <strong>Details</strong>, Orca Slicer's sentence gives the same heights, as in Orca Slicer: &quot;Object can't be printed for empty layer between 9.9 and 11.34.&quot;</td>
 <td>Turn on Supports and slice again, Back to Layout</td>
 </tr>
 <tr>
-<td>&quot;Repair the part in CAD so it has no gap or loose surfaces, export it again and slice again.&quot;</td>
-<td>The same gap, with supports already on: the model itself has a gap or loose surfaces.</td>
+<td>The same first sentence with &quot;Repair the part in CAD so it has no gap or loose surfaces, export it again and slice again.&quot;</td>
+<td>The same gap with supports already on: the model itself has a gap or loose surfaces.</td>
 <td>Back to Parts</td>
 </tr>
 <tr>
-<td>&quot;Repair the part in CAD so it is a closed solid, check its size and thickness, export it again and slice again.&quot;</td>
+<td><code>The slicer found no layers to print: a part's surface may have holes, or a part may be too thin to slice.</code> with &quot;Repair the part in CAD so it is a closed solid, check its size and thickness, export it again and slice again.&quot;</td>
 <td>Orca Slicer found no layers to print.</td>
 <td>Back to Parts</td>
 </tr>
 <tr>
-<td>&quot;Check the part's size and units, make thin features thicker than the nozzle, and slice again.&quot;</td>
-<td>The slice came out empty: features are thinner than the nozzle can print.</td>
+<td><code>The slicer found nothing it can print with these settings: a part may be thinner than the nozzle can print.</code> with &quot;Check the part's size and units, make thin features thicker than the nozzle, and slice again.&quot;</td>
+<td>The slice came out empty, because the part's features are thinner than the nozzle can print.</td>
 <td>Back to Parts</td>
 </tr>
 <tr>
-<td>&quot;Try another orientation or other print settings, and slice again.&quot;</td>
+<td><code>The slicer could not slice this plate.</code> with &quot;Try another orientation or other print settings, and slice again.&quot;</td>
 <td>Orca Slicer refused the slice for another reason.</td>
 <td>Slice again, Back to Layout</td>
+</tr>
+<tr>
+<td><code>One of this plate's parts must be sent again.</code></td>
+<td>You never see this: PenguinSlicer sends the part again by itself and slices.</td>
+<td>None needed</td>
 </tr>
 </tbody>
 </table>
@@ -338,18 +446,23 @@ instance. The remedy, quoted below, says what to change.</p>
 </thead>
 <tbody>
 <tr>
-<td>&quot;Choose a printer from the list, and slice again.&quot;</td>
-<td>The printer type is not one PenguinSlicer slices for.</td>
+<td><code>The printer 'Bambu Lab X1 Carbon' is not one the slicer knows.</code> with &quot;Choose a printer from the list, and slice again.&quot;</td>
+<td>The <a href="/docs/glossary#printer-type">printer type</a> is not one PenguinSlicer slices for.</td>
 <td>Back to Settings</td>
 </tr>
 <tr>
-<td>&quot;Choose a filament and print settings from the lists and slice again.&quot;</td>
+<td><code>This plate's filament or print settings cannot be used with this printer.</code> with &quot;Choose a filament and print settings from the lists and slice again.&quot;</td>
 <td>The filament or profile is not offered any more.</td>
 <td>Back to Settings</td>
 </tr>
 <tr>
-<td>&quot;The setting Brim width cannot be changed here.&quot; with &quot;Change that setting to a value it takes, or back to the profile's, and slice again.&quot;</td>
+<td>&quot;The setting Brim width cannot be changed here.&quot; or &quot;The filament setting filament_start_gcode cannot be changed here.&quot; with &quot;Change that setting to a value it takes, or back to the profile's, and slice again.&quot;</td>
 <td>A setting you changed is not one PenguinSlicer passes to Orca Slicer, or its value does not fit.</td>
+<td>Back to Settings</td>
+</tr>
+<tr>
+<td><code>The slicer cannot use these print settings together on this printer. This plate changes Brim width from the profile.</code> with <code>Put that setting back to the profile's value, and slice again.</code></td>
+<td>Orca Slicer refused a mix of settings on this printer. The second sentence names the settings you changed; with none changed, the remedy is <code>Choose other print settings, and slice again.</code></td>
 <td>Back to Settings</td>
 </tr>
 <tr>
@@ -364,24 +477,21 @@ instance. The remedy, quoted below, says what to change.</p>
 </tr>
 <tr>
 <td>&quot;This plate cannot be sliced: its filament or profile is not one the configuration offers.&quot; with &quot;Choose the filament and the profile on the Settings step, and slice again.&quot;</td>
-<td>Someone removed the filament or profile from the configuration. Nothing was sent.</td>
-<td></td>
+<td>Someone removed the filament or profile from the configuration. Nothing was sent. Choose again on the Settings step.</td>
+<td>None: go back to the Settings step with its tab</td>
 </tr>
 <tr>
-<td>&quot;Strong holds pressure_advance, a setting PenguinSlicer no longer has.&quot; with &quot;Choose another profile, or drop the setting on Strong's screen in the configuration.&quot;</td>
-<td>A profile your Onshape group made holds a change PenguinSlicer can no longer pass on. See <a href="/docs/filaments-section#a-setting-penguinslicer-no-longer-has">Filaments and profiles</a>. Nothing was sent.</td>
-<td></td>
+<td>&quot;Strong holds pressure_advance, a setting PenguinSlicer no longer has.&quot; or &quot;Strong sets Nozzle temperature to 400, a value PenguinSlicer no longer takes.&quot; with &quot;Choose another profile, or drop the setting on Strong's screen in the configuration.&quot;</td>
+<td>A profile your Onshape group made holds a change PenguinSlicer can no longer pass on. Strong's screen here is the profile's page in the configuration area. Nothing was sent. See <a href="/docs/filaments-section#a-setting-penguinslicer-no-longer-has">Filaments and profiles</a>.</td>
+<td>None: go back to the Settings step with its tab</td>
 </tr>
 </tbody>
 </table>
-<p>A value typed in advanced settings that does not fit is refused where you type it, before anything
-is sent: the row says what is wrong, such as &quot;Nozzle temperature must be at most 350, not 2400.&quot;,
-and keeps the value it had. See <a href="/docs/advanced-settings#a-value-the-printer-cannot-take">Advanced settings</a>.</p>
 <h3 id="the-h2ss-08-mm-nozzle">The H2S's 0.8 mm nozzle</h3>
-<p>Every built-in profile fails at the Preview step on the Bambu Lab H2S
-with a 0.8 mm nozzle, because Orca Slicer refuses their supports on that nozzle. The failure reads
-as a slice that Orca Slicer refused. Choose another nozzle on the Settings step, or a profile with
-supports off. See <a href="/docs/printer-models#the-h2ss-08-mm-nozzle">Printer models and nozzles</a>.</p>
+<p>Every built-in profile fails at the Preview step on the Bambu Lab H2S with a 0.8 mm nozzle, because
+Orca Slicer refuses their supports on that nozzle. The failure reads as a mix of settings that Orca
+Slicer refused. Choose another nozzle on the Settings step, or a profile with supports off. See
+<a href="/docs/printer-models#the-h2ss-08-mm-nozzle">Printer models and nozzles</a>.</p>
 <h3 id="size-and-time">Size and time</h3>
 <table>
 <thead>
@@ -394,7 +504,7 @@ supports off. See <a href="/docs/printer-models#the-h2ss-08-mm-nozzle">Printer m
 <tbody>
 <tr>
 <td>&quot;This plate is too large to slice.&quot; with &quot;Remove some instances or the largest part and print them later.&quot;</td>
-<td>The slice needed more than the slicer can give one job. The same parts fail the same way, so there is no Slice again.</td>
+<td>The slice needed more memory than the slicer can give one slice. The same parts fail the same way, so there is no Slice again. For a single instance the remedy is <code>Split the part in CAD into smaller pieces, or simplify it, and slice again.</code></td>
 <td>Back to Parts</td>
 </tr>
 <tr>
@@ -403,8 +513,8 @@ supports off. See <a href="/docs/printer-models#the-h2ss-08-mm-nozzle">Printer m
 <td>Back to Parts</td>
 </tr>
 <tr>
-<td>&quot;Try again, or slice fewer instances at once.&quot;</td>
-<td>The slice ran past its time limit.</td>
+<td><code>The slicer took too long on this plate.</code> with &quot;Try again, or slice fewer instances at once.&quot;</td>
+<td>The slice ran past its time limit. For a single instance the remedy is <code>Try again; if it is too slow again, simplify the part or split it in CAD.</code></td>
 <td>Slice again, Back to Parts</td>
 </tr>
 </tbody>
@@ -420,19 +530,23 @@ supports off. See <a href="/docs/printer-models#the-h2ss-08-mm-nozzle">Printer m
 <tbody>
 <tr>
 <td>&quot;The slicer is busy with other plates.&quot; with &quot;Wait a minute and slice again.&quot; (amber)</td>
-<td>The slicer's queue is full. PenguinSlicer does not slice again by itself; press <strong>Slice again</strong> in a minute.</td>
+<td>The slicer's queue is full. PenguinSlicer does not slice again by itself, so press <strong>Slice again</strong> in a minute.</td>
 </tr>
 <tr>
 <td>&quot;The slicer is restarting; your plate will start when it is back.&quot;</td>
-<td>A new version of PenguinSlicer is being deployed. Your slice is sent again by itself, for up to 5 minutes. Nothing to do.</td>
+<td>PenguinSlicer is being updated. Your slice is sent again by itself for up to 5 minutes, and nothing is needed from you. If the slicer is still not back after 5 minutes, the line under the step tabs takes over, with <strong>Try again</strong>.</td>
+</tr>
+<tr>
+<td>&quot;no news since 0:41&quot; in amber beside the time taken</td>
+<td>The page cannot reach PenguinSlicer's server for now. The slice keeps running there, and the page catches up when it reaches the server again.</td>
 </tr>
 <tr>
 <td>&quot;This slice began again from the start.&quot;</td>
-<td>The slicer lost the slice and PenguinSlicer started it again by itself.</td>
+<td>The slicer lost the slice, and PenguinSlicer started it again by itself.</td>
 </tr>
 <tr>
 <td>&quot;This plate's slice has expired.&quot; with &quot;A sliced plate is kept for two hours after it is sliced or after its last print ends. Slice it again to print it; your parts, layout and settings are unchanged.&quot;</td>
-<td>Two hours passed. Press <strong>Slice again</strong>.</td>
+<td>Two hours passed since the slice or its last print ended. Press <strong>Slice again</strong>.</td>
 </tr>
 <tr>
 <td>&quot;PenguinSlicer has no record of this slice.&quot; with &quot;Slice the plate again.&quot;</td>
@@ -440,20 +554,22 @@ supports off. See <a href="/docs/printer-models#the-h2ss-08-mm-nozzle">Printer m
 </tr>
 <tr>
 <td>&quot;You are following more slices and prints at once than the server allows: four.&quot; with &quot;Close another tab that is slicing or printing, or wait for one of them to finish.&quot;</td>
-<td>Too many tabs at once.</td>
+<td>Too many tabs are slicing or following a print at once.</td>
 </tr>
 <tr>
-<td>This browser cannot draw the layer preview, because its 3D drawing is turned off or missing.</td>
-<td>Turn on hardware acceleration in the browser's settings, or use a current Chrome. The sliced file is fine and can still be downloaded on the Send step.</td>
+<td>&quot;This browser cannot draw the layer preview: its 3D drawing is turned off or missing.&quot; with &quot;Turn on hardware acceleration in the browser's settings, or use a current Chrome; the sliced file can still be downloaded on the Send step.&quot;</td>
+<td>The sliced file is fine. Only the preview cannot be drawn.</td>
 </tr>
 </tbody>
 </table>
 <h2 id="the-send-step-and-a-print">The Send step and a print</h2>
 <!-- covers: codes front.delivery_unknown delivery.not_paired delivery.connector_never_reported delivery.no_printer_status delivery.connector_silent delivery.printer_busy delivery.printer_paused delivery.printer_unreachable delivery.printer_state_unrecognised delivery.job_in_flight delivery.nozzle_mismatch delivery.filament_source_gone delivery.filament_source_empty delivery.filament_source_unnamable delivery.rate_limited delivery.printer_not_named delivery.model_cannot_be_sent_to delivery.plate_for_another_model delivery.storage_card_missing delivery.storage_card_problem delivery.printer_was_removed delivery.connector_needs_restart delivery.cancel_too_late delivery.start_being_sent delivery.start_not_shown_yet delivery.already_finished delivery.not_started delivery.still_reporting delivery.nothing_printing delivery.print_stop_unavailable delivery.print_stop_lapsed delivery.printer_did_not_stop delivery.printer_refused_stop delivery.stop_after_removal delivery.start_without_instance delivery.job_not_picked_up delivery.job_not_confirmed delivery.cancelled delivery.printer_unreachable_at_start delivery.printer_busy_at_start delivery.printer_state_unrecognised_at_start delivery.earlier_start_unsettled delivery.start_not_recorded delivery.printer_error_at_start delivery.filament_source_empty_at_start delivery.download_failed delivery.download_corrupt delivery.upload_failed delivery.start_refused delivery.start_timeout delivery.start_other_file delivery.start_refused_unverified delivery.job_failed delivery.printer_removed delivery.print_failed delivery.print_ended_while_waiting delivery.print_vanished delivery.outcome_unknown -->
-<p>These show on the Send step when you press Send, and on the print card while a print goes. A print
-that ended shows how it ended where the last-print note stands, with the same sentences.</p>
-<h3 id="send-refused-at-once">Send refused at once</h3>
-<p>Nothing was sent; your sliced file stays ready, and Download still works.</p>
+<p>These show on the Send step: in its lines before you press Send, when you press Send, and on the
+print card while a print goes. A print that ended shows how it ended on the last-print card, with
+the same sentences.</p>
+<h3 id="choosing-a-printer-and-its-nozzle">Choosing a printer and its nozzle</h3>
+<p>These lines show before you press Send. Each one keeps Send off until it is resolved, or says what
+Send will do.</p>
 <table>
 <thead>
 <tr>
@@ -463,27 +579,91 @@ that ended shows how it ended where the last-print note stands, with the same se
 </thead>
 <tbody>
 <tr>
-<td>&quot;No printer is paired with this Onshape group yet.&quot;</td>
+<td>&quot;Sliced file cannot be sent directly to printer.&quot; with &quot;Follow these instructions to pair a printer with PenguinSlicer.&quot;</td>
+<td>Your Onshape group has no printer yet. Download the file, or set up a printer: see <a href="/docs/set-up-a-printer">Set up a printer</a>. The <a href="/docs/glossary#printer-details">printer details</a> say the same with &quot;PenguinSlicer needs to be paired with a printer.&quot;</td>
+</tr>
+<tr>
+<td>&quot;This Onshape group has no printer yet.&quot; with &quot;To add one, press No printer at the top of the panel.&quot;</td>
+<td>The same, where a printer is chosen.</td>
+</tr>
+<tr>
+<td>&quot;PenguinSlicer cannot send to this Onshape group's printers yet.&quot; with &quot;Each printer's line in the configuration says why.&quot;</td>
+<td>Every printer of your Onshape group is a model PenguinSlicer does not send to. See <a href="/docs/errors#warnings-in-amber">Warnings in amber</a>.</td>
+</tr>
+<tr>
+<td>&quot;Waiting to hear from Shop H2S.&quot;</td>
+<td>PenguinSlicer has no report of the printer's status yet. Wait a moment. If the icon then says Not connected, see <a href="/docs/errors#not-connected">Not connected</a>.</td>
+</tr>
+<tr>
+<td>&quot;PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet.&quot; with &quot;Look at the printer's screen; your sliced plate stays ready. Or download the file.&quot;</td>
+<td>PenguinSlicer will not send to a printer it cannot read as free. Look at the printer's touchscreen.</td>
+</tr>
+<tr>
+<td>&quot;Has a 0.4 mm standard nozzle, not the 0.6 mm High Flow chosen.&quot; in a printer's row</td>
+<td>That printer has another nozzle fitted than the one the parts are sliced for.</td>
+</tr>
+<tr>
+<td>&quot;Shop H2S has a 0.4 mm standard nozzle. Fit the 0.6 mm High Flow nozzle.&quot; with <strong>Slice for the 0.4 mm standard nozzle instead</strong></td>
+<td>Fit the nozzle the parts were sliced for, or slice for the one fitted.</td>
+</tr>
+<tr>
+<td>&quot;PenguinSlicer cannot check the nozzle until Shop H2S reports it.&quot; with &quot;Send turns on when it does. You can download the file now.&quot;</td>
+<td>The printer has not reported its nozzle yet.</td>
+</tr>
+<tr>
+<td>&quot;Shop H2S does not report its nozzle flow. Check that it has a 0.6 mm High Flow nozzle.&quot;</td>
+<td>The printer reports the nozzle size but not its <a href="/docs/glossary#nozzle-flow">nozzle flow</a>, standard or <a href="/docs/glossary#high-flow">High Flow</a>. Look at the nozzle yourself before you send.</td>
+</tr>
+<tr>
+<td>&quot;A Bambu Lab A1 has no High Flow nozzle. Choose a nozzle for Bench A1 on the Settings step.&quot;</td>
+<td>The printer chosen cannot take the nozzle the parts are sliced for. Choose a nozzle for it on the Settings step.</td>
+</tr>
+<tr>
+<td>&quot;Lab P1S is a Bambu Lab P1S. The parts are sliced again for it.&quot;</td>
+<td>You chose a printer of another printer type, so PenguinSlicer slices again for it.</td>
+</tr>
+<tr>
+<td>&quot;1 of 1 instances do not fit on Bambu Lab X1 Carbon (256 × 256 mm) as they are laid out.&quot;</td>
+<td>The layout does not fit the printer chosen. Lay the parts out again for it.</td>
+</tr>
+<tr>
+<td>&quot;Alex Chen removed Shop H2S. Lab P1S is chosen in its place.&quot;</td>
+<td>Another user removed the printer you had chosen. Check the new choice before you send.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="send-refused-at-once">Send refused at once</h3>
+<p>Nothing was sent. Your sliced file stays ready, and Download still works.</p>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What it means and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&quot;No printer is paired with this Onshape group yet.&quot; with &quot;Pair a printer in the printer details, then send the print again.&quot;</td>
 <td>Add a printer first: see <a href="/docs/set-up-a-printer">Set up a printer</a>.</td>
 </tr>
 <tr>
 <td>&quot;The printer connector has not connected to PenguinSlicer yet.&quot; with &quot;Check that the printer connector is running and that its computer is on and online.&quot;</td>
-<td>It was paired but has not run since. Start it.</td>
+<td>The printer connector was paired but has not run since. Start it.</td>
 </tr>
 <tr>
 <td>&quot;The printer has not reported its status yet.&quot; with &quot;Wait a moment, then send the print again.&quot;</td>
 <td>The printer connector is running but has no report from the printer yet.</td>
 </tr>
 <tr>
-<td>The printer connector has been offline for some minutes, with &quot;Check that the computer running the printer connector is on and online, then send the print again.&quot;</td>
+<td>&quot;The printer connector has been offline for 7 minutes.&quot; with &quot;Check that the computer running the printer connector is on and online, then send the print again.&quot;</td>
 <td>See <a href="/docs/errors#not-connected">Not connected</a>.</td>
 </tr>
 <tr>
-<td>The printer is busy printing another file, with &quot;Wait for that print to finish, then send this one.&quot;</td>
+<td>&quot;The printer is busy printing L_Bracket-20261128-1625, 38 percent done.&quot; with &quot;Wait for that print to finish, then send this one.&quot;</td>
 <td>PenguinSlicer does not queue prints. Send comes back when the printer is free.</td>
 </tr>
 <tr>
-<td>The printer has a paused print waiting for someone, with &quot;Ask someone at the printer to resume or cancel the paused print, then send this one.&quot;</td>
+<td>&quot;The printer has a paused print, Gusset_Plate-20261128-1758, waiting for someone.&quot; with &quot;Ask someone at the printer to resume or cancel the paused print, then send this one.&quot;</td>
 <td>Clear the printer first.</td>
 </tr>
 <tr>
@@ -499,16 +679,16 @@ that ended shows how it ended where the last-print note stands, with the same se
 <td>Someone sent a print a moment ago.</td>
 </tr>
 <tr>
-<td>The parts were sliced for one nozzle and the printer reports another, with a step to fit the right nozzle.</td>
-<td>The Send step's nozzle line also says so before you press Send. Fit the nozzle, or slice for the one fitted.</td>
+<td>&quot;This plate was sliced for a 0.6 mm High Flow nozzle; the printer reports a 0.4 mm standard nozzle.&quot; with &quot;Fit a 0.6 mm High Flow nozzle to the printer, then send the print again.&quot;</td>
+<td>The Send step's nozzle line says so before you press Send. Fit the nozzle, or slice for the one fitted.</td>
 </tr>
 <tr>
 <td>&quot;The printer no longer reports the filament source chosen to print from.&quot; with &quot;Choose a filament source again, then send the print.&quot;</td>
-<td>The AMS slot you chose under Print from is gone.</td>
+<td>The AMS slot you chose under <strong>Print from</strong> is gone.</td>
 </tr>
 <tr>
 <td>&quot;The slot chosen to print from holds no spool.&quot; with &quot;Load a spool into that slot or choose another filament source, then send the print again.&quot;</td>
-<td></td>
+<td>The <a href="/docs/glossary#filament-source">filament source</a> you chose is empty.</td>
 </tr>
 <tr>
 <td>&quot;The printer connector cannot start a print from the filament source chosen.&quot; with &quot;Choose another filament source, then send the print again.&quot;</td>
@@ -520,11 +700,11 @@ that ended shows how it ended where the last-print note stands, with the same se
 </tr>
 <tr>
 <td>&quot;This Onshape group has several printers, and this page did not say which.&quot; with &quot;Reload the page to choose a printer.&quot;</td>
-<td>The page is from before several printers. Reload it.</td>
+<td>The page was open since before PenguinSlicer was updated for several printers. Reload it.</td>
 </tr>
 <tr>
 <td>&quot;Shop H2S has not told PenguinSlicer which Bambu Lab model it is.&quot; with &quot;Choose another printer.&quot;</td>
-<td>PenguinSlicer sends only to a printer whose model it knows. See the standings under <a href="/docs/errors#warnings-in-amber">Warnings in amber</a>.</td>
+<td>PenguinSlicer sends only to a printer whose model it knows. See the table under <a href="/docs/errors#warnings-in-amber">Warnings in amber</a>.</td>
 </tr>
 <tr>
 <td>&quot;These parts were sliced for a Bambu Lab H2S, and Lab P1S is a Bambu Lab P1S.&quot; with &quot;Slice them again for Lab P1S, then send.&quot;</td>
@@ -536,10 +716,10 @@ that ended shows how it ended where the last-print note stands, with the same se
 </tr>
 <tr>
 <td>&quot;Lab P1S reports a problem with its storage card.&quot; with &quot;Check the card in the printer, then send again.&quot;</td>
-<td></td>
+<td>Check the card in the printer, or put in another one.</td>
 </tr>
 <tr>
-<td>A user removed the printer, named with who removed it, with &quot;Choose another printer, then send.&quot;</td>
+<td>&quot;Sam Rivera removed Garage H2S.&quot; with &quot;Choose another printer, then send.&quot;</td>
 <td>Another user removed the printer from the Onshape group.</td>
 </tr>
 <tr>
@@ -560,85 +740,89 @@ where it cannot tell whether a print started, it says so and leaves the decision
 <thead>
 <tr>
 <th>What you see</th>
-<th>What to do</th>
+<th>What it means and what to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>&quot;The printer connector did not pick up the print in time.&quot;</td>
-<td>&quot;Check that the printer connector is running and that its computer is on and online, then send the print again.&quot;</td>
+<td>&quot;The printer connector did not pick up the print in time.&quot; with &quot;Check that the printer connector is running and that its computer is on and online, then send the print again.&quot;</td>
+<td>The printer connector is offline or stopped.</td>
 </tr>
 <tr>
-<td>The printer connector picked up the print and then went offline; the print was cancelled before it started.</td>
-<td>Check that it is running, then send again.</td>
+<td>&quot;The printer connector picked up the print and then went offline for 12 minutes. The print was cancelled before it started.&quot; with the same remedy</td>
+<td>Check that the printer connector is running, then send again.</td>
 </tr>
 <tr>
-<td>&quot;The print was cancelled before it started.&quot;</td>
-<td>&quot;Send the print again when you are ready.&quot; You or another user pressed <strong>Cancel sending</strong>.</td>
+<td>&quot;The print was cancelled before it started.&quot; with &quot;Send the print again when you are ready.&quot;</td>
+<td>You or another user pressed <strong>Cancel sending</strong>.</td>
 </tr>
 <tr>
-<td>The printer did not respond to the printer connector, which did not start the print.</td>
-<td>&quot;Check that the printer is on and connected to the same network as the computer running the printer connector, then send the print again.&quot;</td>
+<td>&quot;The printer did not respond to the printer connector for 5 minutes. The printer connector did not start the print.&quot; with &quot;Check that the printer is on and connected to the same network as the computer running the printer connector, then send the print again.&quot;</td>
+<td>The printer is off or off the network.</td>
 </tr>
 <tr>
-<td>The printer was busy with another print when this one arrived.</td>
-<td>&quot;Wait for that print to finish, then send this one.&quot; Someone started another print at the printer.</td>
+<td>&quot;The printer was busy with another print, 40 percent done, when this one arrived.&quot; with &quot;Wait for that print to finish, then send this one.&quot;</td>
+<td>Someone started another print at the printer.</td>
 </tr>
 <tr>
-<td>&quot;When the print arrived, PenguinSlicer did not recognise the status the printer was reporting. The printer connector did not start the print.&quot;</td>
-<td>&quot;Look at the printer's screen, then send the print again.&quot;</td>
+<td>&quot;When the print arrived, PenguinSlicer did not recognise the status the printer was reporting. The printer connector did not start the print.&quot; with &quot;Look at the printer's screen, then send the print again.&quot;</td>
+<td>Look at the printer's touchscreen first.</td>
 </tr>
 <tr>
-<td>An earlier print may have started and the printer has not shown whether it did; PenguinSlicer did not start this print.</td>
-<td>&quot;Look at the printer, then send this print again.&quot;</td>
+<td>&quot;An earlier print sent to this printer may have started, and the printer has not shown within 10 minutes whether it did. PenguinSlicer did not start this print.&quot; with &quot;Look at the printer, then send this print again.&quot;</td>
+<td>PenguinSlicer would rather not start two prints. Look at the printer.</td>
 </tr>
 <tr>
-<td>&quot;The printer connector could not save a file on its computer. It did not start the print.&quot;</td>
-<td>&quot;Check that the computer running the printer connector has free space and lets the printer connector save its files, then send the print again.&quot;</td>
+<td>&quot;The printer connector could not save a file on its computer. It did not start the print.&quot; with &quot;Check that the computer running the printer connector has free space and lets the printer connector save its files, then send the print again.&quot;</td>
+<td>The computer's disk is full, or the printer connector's folder cannot be written.</td>
 </tr>
 <tr>
-<td>&quot;The printer showed an error when the print was sent.&quot;</td>
-<td>&quot;Ask someone at the printer to clear the error on its screen, then send the print again.&quot;</td>
+<td>&quot;The printer showed an error when the print was sent.&quot; with &quot;Ask someone at the printer to clear the error on its screen, then send the print again.&quot;</td>
+<td>Clear the error on the printer's touchscreen.</td>
 </tr>
 <tr>
-<td>&quot;The slot chosen to print from held no spool when the print was about to start, so the print was not started.&quot;</td>
-<td>Load a spool or choose another source, then send again.</td>
+<td>&quot;The slot chosen to print from held no spool when the print was about to start, so the print was not started.&quot; with &quot;Load a spool into that slot or choose another filament source, then send the print again.&quot;</td>
+<td>The spool ran out or was taken out after you pressed Send.</td>
 </tr>
 <tr>
-<td>&quot;The printer connector could not download the sliced file.&quot; or &quot;The sliced file was damaged when the printer connector downloaded it.&quot;</td>
-<td>&quot;Send the print again. If it fails twice, check that the computer running the printer connector is online.&quot;</td>
+<td>&quot;The printer connector could not download the sliced file.&quot; or &quot;The sliced file was damaged when the printer connector downloaded it.&quot; with &quot;Send the print again. If it fails twice, check that the computer running the printer connector is online.&quot;</td>
+<td>The download from PenguinSlicer to the printer connector's computer failed.</td>
 </tr>
 <tr>
-<td>&quot;The printer connector could not send the file to the printer. The printer's storage may be full.&quot;</td>
-<td>Check the printer is on the network, that its storage has room, and that LAN Only Mode and Developer Mode are on, then send again.</td>
+<td>&quot;The printer connector could not send the file to the printer. The printer's storage may be full.&quot; with &quot;Check that the printer is on and connected to the same network as the computer running the printer connector, that its storage has room, and that LAN Only Mode and Developer Mode are on, then send the print again.&quot;</td>
+<td>The upload to the printer failed. <a href="/docs/glossary#lan-only-mode">LAN Only Mode</a> and <a href="/docs/glossary#developer-mode">Developer Mode</a> must both be on.</td>
 </tr>
 <tr>
-<td>&quot;The printer refused to start the print.&quot;</td>
-<td>&quot;Check the printer screen for a message, then send the print again.&quot;</td>
+<td>&quot;The printer refused to start the print.&quot; with &quot;Check the printer screen for a message, then send the print again.&quot;</td>
+<td>The printer's touchscreen usually says why.</td>
 </tr>
 <tr>
-<td>&quot;Shop H2S refused to start the print. It answered that it could not verify where the command came from.&quot;</td>
-<td>&quot;Check that LAN Only Mode and Developer Mode are on, then send again.&quot; See <a href="/docs/printer-models#if-a-print-does-not-start">If a print does not start</a>.</td>
+<td>&quot;Shop H2S refused to start the print. It answered that it could not verify where the command came from.&quot; with &quot;Check that LAN Only Mode and Developer Mode are on, then send again.&quot;</td>
+<td>See <a href="/docs/printer-models#if-a-print-does-not-start">If a print does not start</a>.</td>
 </tr>
 <tr>
-<td>The printer did not show the print as started in time.</td>
-<td>&quot;Look at the printer before sending again, because the part may be printing already. If it is not, check that LAN Only Mode and Developer Mode are on.&quot;</td>
+<td>&quot;The printer did not show the print as started within 60 seconds.&quot; with &quot;Look at the printer before sending again, because the part may be printing already. If it is not, check that LAN Only Mode and Developer Mode are on.&quot;</td>
+<td>The part may be printing already, so look before you send again.</td>
 </tr>
 <tr>
-<td>&quot;The printer started a different file instead of this print.&quot;</td>
-<td>&quot;Look at the printer: stop the other print if nobody meant to start it, then send this one again.&quot;</td>
+<td>&quot;The printer started a different file instead of this print.&quot; with &quot;Look at the printer: stop the other print if nobody meant to start it, then send this one again.&quot;</td>
+<td>Another file started on the printer instead of this one.</td>
 </tr>
 <tr>
-<td>&quot;The printer connector could not send the print to the printer.&quot;</td>
-<td>&quot;Send the print again. If it fails twice, check the computer running the printer connector.&quot;</td>
+<td>&quot;The printer connector could not send the print to the printer.&quot; with &quot;Send the print again. If it fails twice, check the computer running the printer connector.&quot;</td>
+<td>The printer connector failed for a reason it did not name.</td>
 </tr>
 <tr>
-<td>&quot;This printer connector is out of date. PenguinSlicer did not let it start the print.&quot;</td>
-<td>&quot;Restart the printer connector to update it, then send the print again.&quot;</td>
+<td>&quot;This printer connector is out of date. PenguinSlicer did not let it start the print.&quot; with &quot;Restart the printer connector to update it, then send the print again.&quot;</td>
+<td>The printer connector takes PenguinSlicer's update when it restarts.</td>
 </tr>
 <tr>
-<td>A user removed the printer before the print started, or as it was starting.</td>
-<td>Choose another printer and send again, or check the printer's screen to see whether it started.</td>
+<td>&quot;Alex Chen removed Shop H2S before the print started.&quot; with &quot;Choose another printer, then send again.&quot;</td>
+<td>Another user removed the printer.</td>
+</tr>
+<tr>
+<td>&quot;Alex Chen removed Shop H2S as the print was starting.&quot; with &quot;Check the printer's screen to see whether it started.&quot;</td>
+<td>The print may have started. Look at the printer's touchscreen.</td>
 </tr>
 </tbody>
 </table>
@@ -652,57 +836,65 @@ where it cannot tell whether a print started, it says so and leaves the decision
 </thead>
 <tbody>
 <tr>
-<td>&quot;The start command for this print has already been sent to the printer, so it can no longer be cancelled from here.&quot;</td>
-<td>&quot;Press Stop print, or stop the print on the printer's screen, if it should not go on.&quot;</td>
+<td>&quot;Sending cancelled. Nothing reached Shop H2S and nothing will print.&quot; with &quot;Your sliced plate is still here.&quot;</td>
+<td>Your cancel worked. Send again when you are ready.</td>
 </tr>
 <tr>
-<td>&quot;The printer connector may already have told the printer to start this print. You can no longer cancel it here.&quot;</td>
-<td>Look at the printer. If it starts, press <strong>Stop print</strong> or stop it on the printer's screen.</td>
+<td>&quot;The start command for this print has already been sent to the printer, so it can no longer be cancelled from here.&quot; with &quot;Press Stop print, or stop the print on the printer's screen, if it should not go on.&quot;</td>
+<td>It is too late to cancel the send.</td>
 </tr>
 <tr>
-<td>&quot;The printer has not shown yet whether this print started. PenguinSlicer is still waiting to see.&quot;</td>
-<td>&quot;Wait for the printer to show the print, or look at the printer's screen.&quot;</td>
+<td>&quot;The printer connector may already have told the printer to start this print. You can no longer cancel it here.&quot; with &quot;Look at the printer. If this print starts, press Stop print or stop it on the printer's screen. If it does not, send it again once PenguinSlicer shows how this print ended.&quot;</td>
+<td>Look at the printer.</td>
 </tr>
 <tr>
-<td>&quot;This print has already ended, so there is nothing to cancel, stop or stop following.&quot;</td>
-<td>&quot;Look at the print's last report to see how it ended.&quot;</td>
+<td>&quot;The printer has not shown yet whether this print started. PenguinSlicer is still waiting to see.&quot; with &quot;Wait for the printer to show the print, or look at the printer's screen.&quot;</td>
+<td>Wait a moment.</td>
 </tr>
 <tr>
-<td>&quot;This print has not been started on the printer yet, so it can still be cancelled.&quot;</td>
+<td>&quot;This print has already ended, so there is nothing to cancel, stop or stop following.&quot; with &quot;Look at the print's last report to see how it ended.&quot;</td>
+<td>The print is over.</td>
+</tr>
+<tr>
+<td>&quot;This print has not been started on the printer yet, so it can still be cancelled.&quot; with &quot;Cancel the print instead if it should not go ahead.&quot;</td>
 <td>Use <strong>Cancel sending</strong> instead.</td>
 </tr>
 <tr>
-<td>&quot;The printer is still reporting this print, so it is running and can only be stopped at the printer.&quot;</td>
-<td>Stop following is refused while the printer reports the print. Stop it at the printer if it should not go on.</td>
+<td>&quot;The printer is still reporting this print, so it is running and can only be stopped at the printer.&quot; with &quot;Stop the print on the printer's own screen if it should not go on.&quot;</td>
+<td>Stop following is refused while the printer reports the print.</td>
 </tr>
 <tr>
-<td>&quot;Nothing is printing now, so there is nothing to stop.&quot;</td>
-<td>&quot;Look at the printer's status at the top of the panel.&quot;</td>
+<td>&quot;Stopped following your print on Shop H2S.&quot; with &quot;How it ended is not known.&quot;</td>
+<td>You pressed Stop following. The print itself goes on.</td>
 </tr>
 <tr>
-<td>&quot;This printer connector is out of date and cannot stop a print from PenguinSlicer.&quot;</td>
-<td>&quot;Stop the print on the printer's screen. Restart the printer connector to update it, so that later prints can be stopped from PenguinSlicer.&quot;</td>
+<td>&quot;Nothing is printing now, so there is nothing to stop.&quot; with &quot;Look at the printer's status at the top of the panel.&quot;</td>
+<td>PenguinSlicer sees no print running on the printer.</td>
 </tr>
 <tr>
-<td>&quot;The print could not be stopped from here.&quot;</td>
-<td>&quot;Stop it on the printer's screen.&quot; The printer connector did not pass the stop on within a minute.</td>
+<td>&quot;This printer connector is out of date and cannot stop a print from PenguinSlicer.&quot; with &quot;Stop the print on the printer's screen. Restart the printer connector to update it, so that later prints can be stopped from PenguinSlicer.&quot;</td>
+<td>Stop it on the printer's touchscreen this time.</td>
 </tr>
 <tr>
-<td>&quot;The printer did not stop.&quot;</td>
-<td>&quot;Stop the print on the printer's screen.&quot;</td>
+<td>&quot;The print could not be stopped from here.&quot; with &quot;Stop it on the printer's screen.&quot;</td>
+<td>The printer connector did not pass the stop on within a minute.</td>
 </tr>
 <tr>
-<td>&quot;The printer refused to stop the print.&quot;</td>
-<td>&quot;The print can be stopped on the printer's screen.&quot;</td>
+<td>&quot;The printer did not stop.&quot; with &quot;Stop the print on the printer's screen.&quot;</td>
+<td>Stop it on the printer's touchscreen.</td>
 </tr>
 <tr>
-<td>A user removed the printer before the stop reached it.</td>
-<td>&quot;Stop the print on the printer's screen.&quot;</td>
+<td>&quot;The printer refused to stop the print.&quot; with &quot;The print can be stopped on the printer's screen.&quot;</td>
+<td>Stop it on the printer's touchscreen.</td>
+</tr>
+<tr>
+<td>&quot;Alex Chen removed Shop H2S before the stop reached it.&quot; with &quot;Stop the print on the printer's screen.&quot;</td>
+<td>Another user removed the printer.</td>
 </tr>
 </tbody>
 </table>
-<p>A stop while the printer prepares, or waits for a person, has not yet been seen at a real printer.
-Check the printer's screen after you press <strong>Stop print</strong>.</p>
+<p>Nobody has yet seen a stop while the printer prepares, or while it waits for a person, at a real
+printer. Look at the printer's touchscreen after you press <strong>Stop print</strong>.</p>
 <h3 id="how-a-print-ended">How a print ended</h3>
 <table>
 <thead>
@@ -713,40 +905,74 @@ Check the printer's screen after you press <strong>Stop print</strong>.</p>
 </thead>
 <tbody>
 <tr>
-<td>&quot;The print failed.&quot;</td>
-<td>&quot;Look at the printer and clear its screen, then send the print again.&quot; The printer's own words follow, such as The printer says: &quot;No print plate detected. Please make sure it is placed correctly.&quot; (0500-8061). On an X1, P1 or A1 printer only the code shows, as in &quot;The printer reports 0500-8061 and gives no description of it.&quot;</td>
+<td>&quot;The print failed.&quot; with &quot;Look at the printer and clear its screen, then send the print again.&quot;</td>
+<td>The printer's own words follow, such as The printer says: &quot;No print plate detected. Please make sure it is placed correctly.&quot; (0500-8061). On an X1, P1 or A1 printer only the error code shows, as in &quot;The printer reports 0500-8061 and gives no description of it.&quot;, and with no reason at all, &quot;The printer gave no reason.&quot;</td>
 </tr>
 <tr>
-<td>&quot;The print ended while the printer was waiting for someone.&quot;</td>
-<td>The same remedy. The printer had paused for a fault and the print was then ended.</td>
+<td>&quot;The print ended while the printer was waiting for someone.&quot; with &quot;Look at the printer and clear its screen, then send the print again.&quot;</td>
+<td>The printer had paused for a fault, and the print was then ended.</td>
 </tr>
 <tr>
-<td>&quot;The printer stopped reporting this print without saying it finished.&quot;</td>
-<td>&quot;Look at the printer to see whether the part is complete.&quot;</td>
+<td>&quot;Fix the error showing on the printer's screen, then resume the print from the printer's screen.&quot;</td>
+<td>Shown while a print waits for a person. When <strong>Stop print</strong> is offered, it adds &quot;To stop the print instead, press Stop print.&quot;</td>
 </tr>
 <tr>
-<td>&quot;Contact with the printer was lost after this print was handed over to be started, so PenguinSlicer cannot tell whether it is printing, has finished or never started.&quot;</td>
-<td>&quot;Check the printer to see whether the part printed, and send it again only if it did not.&quot;</td>
+<td>&quot;No news from Shop H2S since 11:02 am. The print may still be running; these figures are from then.&quot;</td>
+<td>The printer connector or the printer has gone quiet. The card keeps its last figures.</td>
 </tr>
 <tr>
-<td>A user removed the printer, and PenguinSlicer no longer follows the print.</td>
-<td>&quot;Check the printer's screen to see how it ends.&quot; The print itself goes on.</td>
+<td>&quot;The printer stopped reporting this print without saying it finished.&quot; with &quot;Look at the printer to see whether the part is complete.&quot;</td>
+<td>Look at the part on the printer.</td>
+</tr>
+<tr>
+<td>&quot;Contact with the printer was lost after this print was handed over to be started, so PenguinSlicer cannot tell whether it is printing, has finished or never started.&quot; with &quot;Check the printer to see whether the part printed, and send it again only if it did not.&quot;</td>
+<td>Look at the printer before you send again.</td>
+</tr>
+<tr>
+<td>&quot;Alex Chen removed Shop H2S, and PenguinSlicer no longer follows this print.&quot; with &quot;Check the printer's screen to see how it ends.&quot;</td>
+<td>The print itself goes on.</td>
+</tr>
+<tr>
+<td>&quot;PenguinSlicer stopped following Alex Chen's print after 24 hours without news. PenguinSlicer does not know how it ended.&quot;</td>
+<td>Look at the printer.</td>
+</tr>
+<tr>
+<td>&quot;The print failed at 3:12 pm.&quot; on the last-print card, &quot;Last print failed Sat 3:12 pm (Alex Chen).&quot; in the printer details, or &quot;A print someone started on the printer's screen failed at 3:12 pm.&quot;</td>
+<td>The ending of the last print, which the printer details keep for 12 hours.</td>
+</tr>
+<tr>
+<td>&quot;The printer reports that its last print did not finish. PenguinSlicer does not know when it ended.&quot;</td>
+<td>The printer said so itself, with no time.</td>
 </tr>
 </tbody>
 </table>
-<p>A print that fails by itself has not yet been seen at a real printer, and neither have the forms of
-a last print's ending; PenguinSlicer reads them from what Bambu Lab printers are believed to report.</p>
+<p>Nobody has yet seen a print fail by itself at a real printer through PenguinSlicer, and the forms
+of a last print's ending have not all been seen either. PenguinSlicer reads them from what Bambu
+Lab printers are expected to report, so the first real one may look different from this table.</p>
 <h2 id="not-connected">Not connected</h2>
 <p><img src="/docs/assets/printer-not-connected.f4a8a7feaea5.png" alt="The printer details: Not connected, the access code rejected" width="480" height="640"></p>
 <!-- covers: cases connector_offline connector_needs_restart access_code_rejected connected_no_status connector_computer_moved other_device blocked_on_computer printer_not_accepting no_answer not_known -->
-<p>When PenguinSlicer cannot reach a printer, the printer-status icon says Not connected and the Send
-step says Send is off until the printer is connected. Open the printer details to see which case it
-is: each starts with one sentence and gives numbered steps, ending with how you know it worked,
-usually &quot;When it works, the printer's status appears here within 2 minutes.&quot; The printer connector
-keeps trying by itself the whole time; when the cause goes away, the printer comes back without you
-pressing anything.</p>
-<p>These cases have not yet been seen at a real printer; PenguinSlicer tells them apart from what the
-printer connector can test on its network.</p>
+<p>When PenguinSlicer cannot reach a printer, the <a href="/docs/glossary#printer-status-icon">printer-status icon</a>
+says Not connected, its hover text says &quot;PenguinSlicer is not connected to Shop H2S.&quot;, and the Send
+step says one of these:</p>
+<ul>
+<li>&quot;Send is off until the printer is connected.&quot;</li>
+<li>&quot;Send is off until the printer connector is online again.&quot;</li>
+<li>&quot;Send is off until the printer connector is restarted on its computer.&quot;</li>
+</ul>
+<p>They come with &quot;Open the printer details to see what to do.&quot;, &quot;Your sliced plate is kept until
+4:15 pm.&quot; and &quot;You can download the file now.&quot; Open the printer details to see which case it is.
+Each case starts with one sentence and gives numbered steps, which end with how you know it
+worked. The printer connector keeps trying by itself the whole time, and when the cause goes away
+the printer comes back without you pressing anything.</p>
+<p>The last step's line depends on where the cause is. When it is on the printer connector's computer
+(the printer connector offline, needing a restart, or blocked by macOS), the line is &quot;When it works,
+the printer's status appears here within 1 minute.&quot; For the cases at the printer it is &quot;When it
+works, the printer's status appears here within 2 minutes.&quot; A rejected
+<a href="/docs/glossary#access-code">access code</a> and a different printer at the address say instead what the
+field under the steps will show.</p>
+<p>Nobody has yet seen these cases at a real printer. PenguinSlicer tells them apart from what the
+printer connector can test on its network, so the first real case may not match this table.</p>
 <table>
 <thead>
 <tr>
@@ -757,19 +983,19 @@ printer connector can test on its network.</p>
 <tbody>
 <tr>
 <td>&quot;The printer connector is offline.&quot;</td>
-<td>PenguinSlicer has not heard from the printer connector for 2 minutes. Check that its computer is on, awake and online, and that it is running; start it if not. See <a href="/docs/run-the-printer-connector#check-that-it-is-running">Check that it is running</a>.</td>
+<td>PenguinSlicer has not heard from the printer connector for 2 minutes. Check that its computer is on, awake and online, and that the printer connector is running. Start it if it is not. See <a href="/docs/run-the-printer-connector#check-that-it-is-running">Check that it is running</a>.</td>
 </tr>
 <tr>
 <td>&quot;The printer connector needs a restart to take PenguinSlicer's update.&quot;</td>
-<td>It keeps its pairing and printers, but until it restarts PenguinSlicer cannot send to the printer or show its state. Restart it at its computer.</td>
+<td>The printer connector keeps its pairing and printers, but until it restarts PenguinSlicer cannot send to the printer or show its state. Restart it on its computer.</td>
 </tr>
 <tr>
 <td>&quot;The printer rejected the access code.&quot;</td>
-<td>The printer's access code changed. Read it on the printer's screen (Settings, then LAN Only) and enter it on the printer's screen in the Printers section with Change.</td>
+<td>The printer's access code changed. Read it on the printer's touchscreen (Settings, then LAN Only). Type it under <strong>Change the access code</strong> in the printer details and press <strong>Save</strong>. The field then says &quot;The printer accepted the new access code.&quot;</td>
 </tr>
 <tr>
 <td>&quot;PenguinSlicer connected to the printer, but the printer is not reporting what it is doing.&quot;</td>
-<td>Check that LAN Only Mode and Developer Mode are on; wait out a firmware update; otherwise turn the printer off and on.</td>
+<td>Check that LAN Only Mode and Developer Mode are on. Wait for a firmware update to finish. Otherwise turn the printer off and on.</td>
 </tr>
 <tr>
 <td>&quot;The computer running the printer connector changed networks.&quot;</td>
@@ -777,14 +1003,14 @@ printer connector can test on its network.</p>
 </tr>
 <tr>
 <td>&quot;A different printer is at IP address 192.0.2.41.&quot; or &quot;A different device is now at IP address 192.0.2.41.&quot;</td>
-<td>The printer has a new IP address. The printer connector searches its network for the printer by its serial number and follows it when found (&quot;The printer's IP address changed from 192.0.2.40 to 192.0.2.41 at 2:15 pm. PenguinSlicer found the printer by its serial number and reconnected.&quot;). If it does not, read the IP address on the printer's screen and enter it in the Printers section.</td>
+<td>The printer has a new IP address. The printer connector searches its network for the printer by its <a href="/docs/glossary#serial-number">serial number</a> and follows it when found, saying &quot;The printer's IP address changed from 192.0.2.40 to 192.0.2.41 at 2:15 pm. PenguinSlicer found the printer by its serial number and reconnected.&quot; If it does not find it, read the IP address on the printer's touchscreen and type it under <strong>Change the IP address</strong>.</td>
 </tr>
 <tr>
 <td>&quot;macOS is blocking the printer connector from the local network.&quot;</td>
-<td>On the Mac, open System Settings, then Privacy &amp; Security, then Local Network, and turn on the app that runs the printer connector. Then restart it.</td>
+<td>On the Mac, open System Settings, then Privacy &amp; Security, then Local Network, and turn on the app that runs the printer connector. Then restart the printer connector.</td>
 </tr>
 <tr>
-<td>&quot;The printer is on the network at IP address 192.0.2.41, but PenguinSlicer cannot connect to it.&quot; (or a device responds there)</td>
+<td>&quot;The printer is on the network at IP address 192.0.2.41, but PenguinSlicer cannot connect to it.&quot; or &quot;A device responds at IP address 192.0.2.41, but PenguinSlicer cannot connect to it. It may be the printer or another device.&quot;</td>
 <td>The printer may be updating, on a guest network kept apart, or have LAN Only Mode or Developer Mode off. Follow the steps.</td>
 </tr>
 <tr>
@@ -798,12 +1024,18 @@ printer connector can test on its network.</p>
 </tbody>
 </table>
 <p>With several printers, a sentence names the printer and its printer connector, as in &quot;Shop H2S
-rejected the access code.&quot;, and the steps send you to the printer's screen in the configuration
-area's Printers section to change a value. Under <strong>Troubleshooting details</strong>, the printer details
-list what the printer connector tried, such as each port it tested. A full walk through is in
+rejected the access code.&quot; The steps then send you to the printer's screen in the configuration
+area, the page for Shop H2S in its Printers section, to change a value there. Under
+<strong>Troubleshooting details</strong>, the printer details list what the printer connector tried, such as
+each port it tested. A full walk through is in
 <a href="/docs/when-something-goes-wrong#troubleshooting-the-printer-connector">When something goes wrong</a>.</p>
+<p>Two more lines of the printer details concern the printer connector itself. &quot;The printer connector
+for Shop H2S is out of date.&quot; asks you to restart it so that it fetches its new code. &quot;Pairing is
+not finished. The printer connector has not connected yet. Check that it is still running.&quot; shows
+until a newly paired printer connector reports for the first time.</p>
 <h2 id="the-configuration-area">The configuration area</h2>
 <!-- covers: codes front.configuration_changed front.configuration_save_unknown front.configuration_file_invalid delivery.connector_name_taken delivery.printer_name_taken delivery.name_invalid delivery.serial_invalid delivery.connector_unknown delivery.connector_offline delivery.nozzles_invalid delivery.values_no_answer delivery.too_many_printers delivery.too_many_connectors delivery.pairing_code_unknown delivery.printer_unknown delivery.connection_change_unavailable delivery.access_code_invalid delivery.address_invalid -->
+<h3 id="saving-and-the-history">Saving and the History</h3>
 <table>
 <thead>
 <tr>
@@ -813,12 +1045,36 @@ list what the printer connector tried, such as each port it tested. A full walk 
 </thead>
 <tbody>
 <tr>
-<td>&quot;Alex Chen saved a change at 4:32 pm, after you opened this screen.&quot; and the other two messages of a conflict (amber)</td>
-<td>Another user saved first. Press <strong>Save again</strong> or <strong>Revert</strong>. See <a href="/docs/configuration-area#when-another-user-saved-first">When another user saved first</a>.</td>
+<td>&quot;Alex Chen saved a change at 4:32 pm, after you opened this screen.&quot; with &quot;Save again to add your change to theirs, or Revert to see theirs.&quot; (amber)</td>
+<td>Another user saved a change elsewhere first. Press <strong>Save again</strong> or <strong>Revert</strong>. See <a href="/docs/configuration-area#when-another-user-saved-first">When another user saved first</a>.</td>
+</tr>
+<tr>
+<td>&quot;Alex Chen changed PETG at 4:32 pm, after you opened this screen.&quot; with &quot;Save again to replace their change with yours, or Revert to see theirs.&quot; (amber)</td>
+<td>Another user changed the same thing first.</td>
+</tr>
+<tr>
+<td>&quot;Alex Chen removed Bambu Lab X1 Carbon at 4:32 pm, after you opened this screen.&quot; with &quot;Your change is not saved. The button at the top goes back.&quot; or &quot;Your change is not saved. Choose another section.&quot;</td>
+<td>Another user removed what you were changing.</td>
+</tr>
+<tr>
+<td>&quot;Another user of Quillmont Makers saved a change after you opened this screen.&quot;</td>
+<td>The same, when PenguinSlicer cannot say who.</td>
 </tr>
 <tr>
 <td>&quot;Someone else changed the configuration before this change was saved, so it was not saved.&quot; with &quot;Reload the configuration and make the change again.&quot;</td>
 <td>The same, on a page that cannot show who.</td>
+</tr>
+<tr>
+<td>&quot;Shop H2S has changes that are not saved.&quot;, &quot;Leave Add a printer? What you typed is not kept.&quot; or &quot;Leave Add a filament? What you ticked is not kept.&quot;</td>
+<td>You are leaving a screen with changes you have not saved. Save them first, or leave and lose them.</td>
+</tr>
+<tr>
+<td>&quot;The saved configuration of Quillmont Makers cannot be used.&quot; with &quot;PenguinSlicer uses its default until a change is saved here.&quot; (amber)</td>
+<td>PenguinSlicer uses its <a href="/docs/glossary#built-in-default">built-in default</a> until someone saves a change. See <a href="/docs/configuration-area#a-configuration-that-cannot-be-used">A configuration that cannot be used</a>.</td>
+</tr>
+<tr>
+<td>&quot;Alex Chen saved a change at 4:32 pm, after you opened the History.&quot;</td>
+<td>The History you see is out of date. Look at it again before you put a save back.</td>
 </tr>
 <tr>
 <td>&quot;That earlier configuration is no longer kept.&quot; with &quot;Choose a newer save from the History.&quot;</td>
@@ -826,12 +1082,23 @@ list what the printer connector tried, such as each port it tested. A full walk 
 </tr>
 <tr>
 <td>&quot;penguinslicer-backup.json is not a PenguinSlicer configuration, so nothing was put back.&quot; or &quot;penguinslicer-backup.json holds a value PenguinSlicer does not accept, so nothing was put back.&quot; with &quot;Choose another file, or put back a save from the History.&quot;</td>
-<td>The file chosen for Put back from a file was refused.</td>
+<td>The file chosen for <strong>Put back from a file</strong> was refused.</td>
 </tr>
 <tr>
-<td>&quot;The saved configuration of Quillmont Makers cannot be used.&quot; with &quot;PenguinSlicer uses its default until a change is saved here.&quot; (amber)</td>
-<td>See <a href="/docs/configuration-area#a-configuration-that-cannot-be-used">A configuration that cannot be used</a>.</td>
+<td>&quot;PenguinSlicer could not read penguinslicer-backup.json, so nothing was put back.&quot; with &quot;Choose the file again. If it still cannot be read, open PenguinSlicer in a browser tab and put the file back from there.&quot;</td>
+<td>The browser could not open the file.</td>
 </tr>
+</tbody>
+</table>
+<h3 id="printers-and-printer-connectors">Printers and printer connectors</h3>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What it means and what to do</th>
+</tr>
+</thead>
+<tbody>
 <tr>
 <td>&quot;Another printer connector of this Onshape group is named Shop.&quot; or &quot;Another printer of this Onshape group is named Shop H2S.&quot; with &quot;Choose another name.&quot;</td>
 <td>Names are unique in the Onshape group.</td>
@@ -842,49 +1109,242 @@ list what the printer connector tried, such as each port it tested. A full walk 
 </tr>
 <tr>
 <td>&quot;A serial number has 8 to 32 letters and digits.&quot; with &quot;Copy it again from the printer's screen.&quot;</td>
-<td></td>
-</tr>
-<tr>
-<td>&quot;This printer connector is no longer in this Onshape group.&quot; or &quot;This printer is no longer in this Onshape group.&quot;</td>
-<td>Another user removed it. Look at the list of printers again.</td>
-</tr>
-<tr>
-<td>&quot;The printer connector Shop is offline.&quot; with &quot;Start it, then press Add printer again.&quot;</td>
-<td>A printer can be added only while its printer connector runs.</td>
-</tr>
-<tr>
-<td>&quot;A printer has at least one nozzle, each of a size and flow PenguinSlicer slices for.&quot; with &quot;Look at the list of nozzles again.&quot;</td>
-<td></td>
-</tr>
-<tr>
-<td>&quot;Shop did not answer.&quot; with &quot;Try again in a moment.&quot;</td>
-<td>Asking the printer connector for a printer's values took too long. Press <strong>Try again</strong>.</td>
-</tr>
-<tr>
-<td>&quot;The printer connector Shop already serves 10 printers.&quot; or &quot;This Onshape group already has 20 printer connectors.&quot;</td>
-<td>Remove one first.</td>
+<td>Read the serial number again on the printer's touchscreen.</td>
 </tr>
 <tr>
 <td>&quot;No printer connector is showing that code right now.&quot; with &quot;Check the code and try again in a moment.&quot;</td>
 <td>The pairing code was mistyped or has run out.</td>
 </tr>
 <tr>
-<td>&quot;This printer connector is too old to take changes from this page.&quot; with &quot;Restart it on its computer, then enter the change again.&quot;</td>
-<td></td>
+<td>&quot;This Onshape group already has 20 printer connectors.&quot; with &quot;Remove one before pairing another.&quot;</td>
+<td>Remove a printer connector first.</td>
 </tr>
 <tr>
-<td>&quot;That is not an access code.&quot; or &quot;That is not an IP address.&quot;</td>
-<td>Read the value on the printer's screen under Settings, then LAN Only, and enter it again.</td>
+<td>&quot;The printer connector Shop already serves 10 printers.&quot; with &quot;Remove one before adding another.&quot;</td>
+<td>Remove one of its printers first.</td>
+</tr>
+<tr>
+<td>&quot;The printer connector Shop is offline.&quot; with &quot;Start it, then press Add printer again.&quot;</td>
+<td>A printer can be added only while its printer connector runs.</td>
+</tr>
+<tr>
+<td>&quot;This printer connector is no longer in this Onshape group.&quot; or &quot;This printer is no longer in this Onshape group.&quot;</td>
+<td>Another user removed it. Look at the list of printers again.</td>
+</tr>
+<tr>
+<td>&quot;PenguinSlicer is being updated. Open this screen again in a minute.&quot;</td>
+<td>Open the Printers section again in a minute.</td>
+</tr>
+<tr>
+<td>&quot;Shop H2S and Lab H2S are both Bambu Lab H2S printers with serial numbers ending 4F2A. If they are one printer, remove one of them.&quot;</td>
+<td>One printer was added twice, under two printer connectors.</td>
+</tr>
+<tr>
+<td>&quot;Shop did not answer.&quot; with &quot;Try again in a moment.&quot;</td>
+<td>Asking the printer connector for a printer's values took too long. Press <strong>Try again</strong>.</td>
+</tr>
+<tr>
+<td>&quot;These cannot be shown while Shop is not connected.&quot;</td>
+<td>The printer's IP address, access code and serial number are kept only by the printer connector, which is offline.</td>
+</tr>
+<tr>
+<td>&quot;Shop needs a restart to take PenguinSlicer's update. Restart it on its computer, then try again.&quot;</td>
+<td>Restart the printer connector before you look at the values.</td>
+</tr>
+<tr>
+<td>&quot;A printer has at least one nozzle.&quot; or &quot;A printer has at least one nozzle, each of a size and flow PenguinSlicer slices for.&quot; with &quot;Look at the list of nozzles again.&quot;</td>
+<td>Keep at least one nozzle in the list.</td>
+</tr>
+<tr>
+<td>&quot;Shop H2S already has a 0.4 mm standard nozzle.&quot;</td>
+<td>That nozzle is in the list already.</td>
+</tr>
+<tr>
+<td>&quot;Shop H2S reports a 0.8 mm standard nozzle fitted now. It is not in this list.&quot; or &quot;Shop H2S last reported a 0.8 mm standard nozzle. It is not in this list.&quot;</td>
+<td>Add the nozzle the printer reports, so that you can slice for it.</td>
+</tr>
+<tr>
+<td>&quot;Shop H2S has not reported the nozzle fitted now. PenguinSlicer reads it when Shop reaches the printer.&quot;</td>
+<td>The printer connector has not reached the printer yet.</td>
+</tr>
+<tr>
+<td>&quot;Sam Rivera's print on it keeps printing, but PenguinSlicer stops following it.&quot;</td>
+<td>Shown when you remove a printer that is printing. The print goes on, but PenguinSlicer no longer shows it.</td>
 </tr>
 </tbody>
 </table>
-<p>Each result of Add a printer, such as &quot;The printer rejected the access code.&quot;, is listed under
-<a href="/docs/printers-section#add-a-printer">Add a printer</a>.</p>
+<p>When you change the access code or the IP address on the printer's screen in the configuration area,
+the field reports the result:</p>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What it means and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&quot;That is not an access code.&quot; or &quot;That is not an IP address.&quot; with &quot;Read the access code on the printer's screen under Settings, then LAN Only, and enter it again.&quot;</td>
+<td>Read the value again on the printer's touchscreen.</td>
+</tr>
+<tr>
+<td>&quot;Shop H2S rejected that access code. Read the access code on the printer's screen again and enter it.&quot;</td>
+<td>The printer refused the access code you typed.</td>
+</tr>
+<tr>
+<td>&quot;PenguinSlicer cannot connect to Shop H2S right now. It will try the new access code as soon as the printer responds.&quot;</td>
+<td>Nothing is needed from you.</td>
+</tr>
+<tr>
+<td>&quot;Shop is offline. PenguinSlicer will keep trying to send the new access code for 10 minutes. Start Shop on its computer to send it sooner.&quot;</td>
+<td>Start the printer connector.</td>
+</tr>
+<tr>
+<td>&quot;Shop stayed offline, and the new access code was not sent. Start Shop on its computer. Then enter the access code again.&quot;</td>
+<td>Start the printer connector, then type the access code again.</td>
+</tr>
+<tr>
+<td>&quot;Shop restarted before it could try the new access code. Enter the access code again.&quot;</td>
+<td>Type the access code again.</td>
+</tr>
+<tr>
+<td>&quot;PenguinSlicer could not find a printer at 192.0.2.99.&quot; with &quot;It is still using 192.0.2.41.&quot; and &quot;Read the IP address on the printer's screen again and enter it.&quot;</td>
+<td>Nothing answered at the address you typed.</td>
+</tr>
+<tr>
+<td>&quot;The printer at 192.0.2.99 has a different serial number, ending in 7C1D.&quot;</td>
+<td>Another printer is at that address. Read the IP address on the touchscreen of the right printer.</td>
+</tr>
+<tr>
+<td>&quot;This printer connector is too old to take changes from this page. Restart it on its computer, then enter the change again.&quot;</td>
+<td>Restart the printer connector so that it takes PenguinSlicer's update.</td>
+</tr>
+<tr>
+<td>&quot;Alex Chen entered a new access code at 4:32 pm, after yours. Yours was not sent.&quot;</td>
+<td>Another user's change replaced yours.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="add-a-printer">Add a printer</h3>
+<p><strong>Add printer</strong> checks the printer before it is added. These are its results:</p>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What it means and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&quot;The printer rejected the access code.&quot; with &quot;Check the access code on the printer's screen, then press Add printer again.&quot;</td>
+<td>Read the access code again on the printer's touchscreen (Settings, then LAN Only).</td>
+</tr>
+<tr>
+<td>&quot;Nothing answered at that IP address within 15 seconds.&quot; with &quot;Check the IP address on the printer's screen, and that the printer is on.&quot;</td>
+<td>The printer is off, or the address is wrong.</td>
+</tr>
+<tr>
+<td>&quot;The printer at that IP address has another serial number.&quot; with &quot;Check the serial number and the IP address on the printer's screen.&quot;</td>
+<td>Another printer is at that address.</td>
+</tr>
+<tr>
+<td>&quot;The printer answered, but the printer connector could not connect to it.&quot; with &quot;Check that LAN Only Mode and Developer Mode are on.&quot;</td>
+<td>Turn both modes on, on the printer's touchscreen.</td>
+</tr>
+<tr>
+<td>&quot;The printer connector Shop already has this printer, as Shop H2S.&quot;</td>
+<td>The printer is in the list already.</td>
+</tr>
+<tr>
+<td>&quot;The printer connector Shop did not finish adding Bench H2S within 10 minutes.&quot; with &quot;Press Add printer again.&quot;</td>
+<td>The printer connector did not report a result in time. Check that it is running, then try again.</td>
+</tr>
+<tr>
+<td>&quot;Alex Chen removed Bench H2S before it was added.&quot; with &quot;Add it again to send to it.&quot;</td>
+<td>Another user removed the printer while it was being added.</td>
+</tr>
+</tbody>
+</table>
+<p>See <a href="/docs/printers-section#add-a-printer">Add a printer</a> for the whole task.</p>
+<h3 id="filaments-and-profiles">Filaments and profiles</h3>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What it means and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&quot;PenguinSlicer can no longer slice with this filament. Add another filament and remove this one.&quot; (amber)</td>
+<td>The filament has left PenguinSlicer's catalog.</td>
+</tr>
+<tr>
+<td>&quot;No longer offered. It still slices.&quot;</td>
+<td>The catalog no longer offers the filament to add, but it still slices.</td>
+</tr>
+<tr>
+<td>&quot;Standard nozzle values on a High Flow nozzle.&quot;</td>
+<td>The catalog has no High Flow form of that filament, so its standard values are used.</td>
+</tr>
+<tr>
+<td>&quot;Another filament is already named orange petg.&quot;</td>
+<td>Choose another name.</td>
+</tr>
+<tr>
+<td>&quot;The configuration needs at least one filament.&quot; or &quot;PETG needs at least one profile.&quot;</td>
+<td>You cannot remove the last filament, or a filament's last profile.</td>
+</tr>
+<tr>
+<td>&quot;The configuration holds at most 20 filaments.&quot;</td>
+<td>Remove a filament before you add another.</td>
+</tr>
+<tr>
+<td>&quot;What it is for has 1 to 120 characters.&quot;</td>
+<td>Type a shorter description, or one at all.</td>
+</tr>
+<tr>
+<td>&quot;pressure_advance 0.02 (filament): a setting PenguinSlicer no longer has.&quot; with &quot;pressure_advance is dropped when you save.&quot;</td>
+<td>The setting is dropped when you save the profile.</td>
+</tr>
+<tr>
+<td>&quot;Nozzle temperature 400 °C: a value PenguinSlicer no longer takes.&quot;</td>
+<td>Change the value before you save the profile.</td>
+</tr>
+<tr>
+<td>&quot;270 °C is outside the 230 to 260 °C that Generic PETG recommends.&quot;</td>
+<td>A caution only.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="for-download">For download</h3>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What it means and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&quot;PenguinSlicer can no longer slice for this printer type. Remove it and add another.&quot; (amber)</td>
+<td>The printer type has left PenguinSlicer's catalog.</td>
+</tr>
+<tr>
+<td>&quot;Bambu Lab X1 Carbon is already under For download.&quot;</td>
+<td>That printer type is in the list already.</td>
+</tr>
+<tr>
+<td>&quot;For download already holds every printer type PenguinSlicer offers.&quot;</td>
+<td>There is nothing left to add.</td>
+</tr>
+</tbody>
+</table>
 <h2 id="signing-in-and-onshape">Signing in and Onshape</h2>
 <!-- covers: codes front.not_signed_in front.sign_in_refused front.sign_in_failed front.sign_in_limited front.onshape_unreachable front.sign_in_renewing front.group_not_allowed -->
 <p>A failed sign-in shows &quot;PenguinSlicer could not sign you in with Onshape.&quot; with the reason, then
-&quot;Your parts, layout and settings are kept in this browser.&quot; and Sign in with Onshape. In these
-sentences your CAD program means Onshape.</p>
+&quot;Your parts, layout and settings are kept in this browser.&quot; and <strong>Sign in with Onshape</strong>. In these
+sentences, your CAD program means Onshape.</p>
 <table>
 <thead>
 <tr>
@@ -895,7 +1355,7 @@ sentences your CAD program means Onshape.</p>
 <tbody>
 <tr>
 <td>&quot;You are not signed in to PenguinSlicer in this browser.&quot; with &quot;Sign in again; your parts, layout and settings are kept in this browser.&quot;</td>
-<td>Your sign-in ran out or you signed out in another tab.</td>
+<td>Your sign-in ran out, or you signed out in another tab.</td>
 </tr>
 <tr>
 <td>&quot;You did not allow PenguinSlicer to read your account in your CAD program. It reads your name, the companies and classrooms you belong to, and your documents, and it never changes anything there.&quot; with &quot;Sign in again, and allow PenguinSlicer when you are asked.&quot;</td>
@@ -903,11 +1363,11 @@ sentences your CAD program means Onshape.</p>
 </tr>
 <tr>
 <td>&quot;Your sign-in could not be finished.&quot; with &quot;Sign in again.&quot;</td>
-<td>The trip to Onshape and back did not complete.</td>
+<td>The way to Onshape and back did not complete.</td>
 </tr>
 <tr>
 <td>&quot;Too many sign-ins failed in the last minute.&quot; with &quot;Wait a minute, then sign in again.&quot;</td>
-<td></td>
+<td>Wait a minute.</td>
 </tr>
 <tr>
 <td>&quot;Your CAD program did not answer when PenguinSlicer asked who you are.&quot; with &quot;Wait a moment, then sign in again.&quot;</td>
@@ -915,58 +1375,68 @@ sentences your CAD program means Onshape.</p>
 </tr>
 <tr>
 <td>&quot;Your sign-in is being renewed.&quot; with &quot;It is tried again by itself in a moment.&quot;</td>
-<td>Nothing to do.</td>
+<td>Nothing is needed from you.</td>
 </tr>
 <tr>
 <td>&quot;You are not in that Onshape group.&quot; with &quot;Choose one of your own Onshape groups and try again.&quot;</td>
-<td></td>
+<td>Choose an Onshape group you belong to.</td>
 </tr>
 <tr>
-<td>&quot;PenguinSlicer needs Chrome.&quot;</td>
-<td>You opened PenguinSlicer in Safari, which it does not support. Use Chrome; Edge works too. See <a href="/docs/signing-in#browsers">Browsers</a>.</td>
+<td>&quot;Your browser blocked the sign-in window.&quot; with &quot;Allow pop-ups for Onshape (the icon at the right of the address bar) and press Connect again.&quot;</td>
+<td>Inside Onshape, <strong>Connect</strong> opens a small window, which the browser stopped.</td>
+</tr>
+<tr>
+<td>&quot;PenguinSlicer did not answer.&quot; with &quot;Wait a moment, then press Connect again.&quot;</td>
+<td>After the small window closed, PenguinSlicer could not say who signed in.</td>
+</tr>
+<tr>
+<td>&quot;PenguinSlicer needs Chrome.&quot; with &quot;It does not work in Safari. Open this address in Chrome; Edge works too.&quot;</td>
+<td>You opened PenguinSlicer in Safari. Use Chrome or Edge. See <a href="/docs/signing-in#browsers">Browsers</a>.</td>
 </tr>
 </tbody>
 </table>
 <h2 id="the-printer-connectors-screen">The printer connector's screen</h2>
 <!-- covers: codes delivery.check_unreachable delivery.check_system_in_the_way delivery.check_secure_connection delivery.check_access_code delivery.check_no_message delivery.check_file_port -->
-<p>The printer connector's own window shows its connection check when you run <code>pair</code> or <code>status</code>.
-Each failing step says one thing in one sentence; PenguinSlicer's screens never show these.</p>
+<p>This heading means the printer connector's own window, on its computer, not a screen of
+PenguinSlicer. Its window shows its connection check when you run <code>pair</code> or <code>status</code>. The check
+stops at the first step that fails and says what it found in one line; PenguinSlicer's screens never
+show these lines. The words in brackets in each line are the detail of what failed.</p>
 <table>
 <thead>
 <tr>
 <th>The step that failed</th>
-<th>What to do</th>
+<th>Its line, and what to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>reach the printer's two ports</td>
-<td>The printer is off, its IP address is wrong or changed, or this computer is on another network. Check each, and fix the address in the Printers section if it changed.</td>
+<td><code>This computer cannot reach the printer at that address: the printer is off, the address is wrong or has changed, or this computer is on a network other than the printer's (…).</code> Check each. If the IP address changed, change it on the printer's screen in the configuration area.</td>
 </tr>
 <tr>
 <td>nothing on this computer in the way</td>
-<td>On a Mac, allow the terminal app under Local Network in System Settings, and start the printer connector from a new window.</td>
+<td>On a Mac: <code>macOS is keeping the printer connector from reaching the printer.</code> Allow the terminal app under Local Network in System Settings, and start the printer connector from a new window.</td>
 </tr>
 <tr>
 <td>the secure connection</td>
-<td>Turn the printer off and on, then run the check again.</td>
+<td><code>The device at that address is not the printer with that serial number: ….</code> Check the serial number on the printer's touchscreen, under Settings, then Device and Serial Number. Any other failure reads <code>The secure connection to the printer failed: ….</code>: turn the printer off and on, then run the check again.</td>
 </tr>
 <tr>
 <td>the login</td>
-<td>The printer refused the access code: check it against the printer's screen and type it again.</td>
+<td><code>The printer refused the access code. Check it against the one on the printer's screen, and type it again when you run uv run connector.py pair.</code> Running <code>pair</code> asks nothing, so do not look for a prompt there. Change the access code in PenguinSlicer instead: on the printer's screen in the configuration area, press <strong>Change</strong> beside <strong>Access code</strong>, type the access code the printer's touchscreen shows under Settings, then LAN Only, and press <strong>Save</strong>. Another failure here reads <code>The printer did not complete the login (…).</code>: run the check again, and if it goes on, turn the printer off and on.</td>
 </tr>
 <tr>
 <td>the first printer message</td>
-<td>Check the serial number, then that LAN Only Mode and Developer Mode are on.</td>
+<td><code>The printer accepted the access code and sent nothing under this serial number: …</code>. Check the serial number, then that LAN Only Mode and Developer Mode are on.</td>
 </tr>
 <tr>
 <td>the file port</td>
-<td>A send would fail at the upload. Check Developer Mode, and turn the printer off and on.</td>
+<td><code>The printer's file port refused the same login: a send would fail at the upload (…).</code> Check Developer Mode, and turn the printer off and on.</td>
 </tr>
 </tbody>
 </table>
-<p><a href="/docs/printer-connector#the-connection-check">The printer connector</a> gives each step's exact words,
-and every other line its window shows.</p>
+<p><a href="/docs/printer-connector#the-connection-check">The printer connector</a> gives every other line its
+window shows.</p>
 <h2 id="warnings-in-amber">Warnings in amber</h2>
 <!-- covers: codes delivery.signed_commands_possible -->
 <!-- covers: standings seen believed slicing_only two_nozzles not_in_catalog model_not_known -->
@@ -983,10 +1453,10 @@ and every other line its window shows.</p>
 <tr>
 <td>&quot;The printer's screen shows a message for a person.&quot; with &quot;Do what the printer's screen asks before you send a print.&quot;</td>
 <td>Printer details, Send step</td>
-<td>The printer is idle but waiting for someone, such as after a failed print. Send stays on; clear the printer first.</td>
+<td>The printer is free but waiting for someone, such as after a failed print. Send stays on, but clear the printer's touchscreen first.</td>
 </tr>
 <tr>
-<td>&quot;Shop H2S may not take commands from PenguinSlicer.&quot; with &quot;If the print does not start, check that LAN Only Mode and Developer Mode are on.&quot;</td>
+<td>&quot;Shop P1S may not take commands from PenguinSlicer.&quot; with &quot;If the print does not start, check that LAN Only Mode and Developer Mode are on.&quot;</td>
 <td>Send step</td>
 <td>The printer's report suggests it may want signed commands, which PenguinSlicer cannot send. See <a href="/docs/printer-models#what-penguinslicer-needs">What PenguinSlicer needs</a>.</td>
 </tr>
@@ -996,83 +1466,73 @@ and every other line its window shows.</p>
 <td>Someone changed the filament or profile you used. The sliced file still prints the old settings.</td>
 </tr>
 <tr>
-<td>&quot;Standard nozzle values on a High Flow nozzle.&quot;</td>
-<td>Configuration area</td>
-<td>The catalog has no High Flow form of that filament.</td>
-</tr>
-<tr>
-<td>&quot;No longer offered. It still slices.&quot;</td>
-<td>Configuration area</td>
-<td>The catalog no longer offers it to add.</td>
-</tr>
-<tr>
-<td>&quot;PenguinSlicer can no longer slice with this filament. Add another filament and remove this one.&quot;</td>
-<td>Configuration area</td>
-<td>The catalog lost it.</td>
-</tr>
-<tr>
 <td>&quot;Generic PETG is no longer in the configuration.&quot; with &quot;The parts now use PLA · Standard.&quot;</td>
 <td>A notification</td>
 <td>Another user removed the filament you had chosen.</td>
 </tr>
 </tbody>
 </table>
-<h3 id="a-models-standing">A model's standing</h3>
-<p>PenguinSlicer gives every printer model a standing, which decides whether
-it sends to the printer and what it says:</p>
+<h3 id="which-models-penguinslicer-sends-to">Which models PenguinSlicer sends to</h3>
+<p>PenguinSlicer decides by a printer's model whether it sends to the printer, and what it says about
+it:</p>
 <table>
 <thead>
 <tr>
-<th>Standing</th>
 <th>What you see</th>
+<th>Models</th>
 <th>Can PenguinSlicer send to it?</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Printed on (the H2S)</td>
 <td>Nothing extra</td>
+<td>The H2S, on which PenguinSlicer has printed</td>
 <td>Yes</td>
 </tr>
 <tr>
-<td>Believed (the X1, P1 and A1 families)</td>
 <td>&quot;PenguinSlicer has not printed on a Bambu Lab X1 Carbon yet. Watch the printer's own screen during its first prints.&quot;</td>
-<td>Yes, on what is believed of the model. See <a href="/docs/printer-models#first-prints-on-a-new-model">First prints on a new model</a>.</td>
+<td>The X1, P1 and A1 families</td>
+<td>Yes, though nobody has printed on one through PenguinSlicer yet, so the first prints may show a problem these pages do not describe. See <a href="/docs/printer-models#first-prints-on-a-new-model">First prints on a new model</a>.</td>
 </tr>
 <tr>
-<td>Slicing only (the P2S)</td>
 <td>&quot;PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download.&quot;</td>
+<td>The P2S</td>
 <td>No. Slice for it under For download and download the file.</td>
 </tr>
 <tr>
-<td>Two nozzles (the H2D, H2D Pro and X2D)</td>
 <td>&quot;PenguinSlicer cannot slice for or send to a printer with two nozzles yet.&quot;</td>
+<td>The H2D, H2D Pro and X2D</td>
 <td>No</td>
 </tr>
 <tr>
-<td>Not in the catalog (the H2C, the A2L, newer models)</td>
-<td>&quot;PenguinSlicer cannot slice for a Bambu Lab H2C.&quot;</td>
+<td>&quot;PenguinSlicer cannot slice for a Bambu Lab H2C.&quot; or &quot;PenguinSlicer does not slice for a Bambu Lab H2C yet.&quot;</td>
+<td>The H2C, the A2L and newer models</td>
 <td>No</td>
 </tr>
 <tr>
-<td>Model not known</td>
 <td>&quot;Shop H2S has not told PenguinSlicer which Bambu Lab model it is.&quot; or &quot;PenguinSlicer cannot tell which Bambu Lab model Shop H2S is.&quot;</td>
+<td>A printer that has not answered</td>
 <td>No, until the printer answers</td>
 </tr>
 </tbody>
 </table>
-<p>See <a href="/docs/printer-models#which-models-penguinslicer-sends-to">Which models PenguinSlicer sends to</a>.</p>
+<p>A nozzle PenguinSlicer does not slice for says so the same way, as in &quot;PenguinSlicer does not slice
+for a Bambu Lab A1 mini with a 0.2 mm High Flow nozzle yet.&quot; See
+<a href="/docs/printer-models#which-models-penguinslicer-sends-to">Which models PenguinSlicer sends to</a>.</p>
 <h2 id="something-went-wrong-inside-penguinslicer">Something went wrong inside PenguinSlicer</h2>
 <!-- covers: service-codes -->
-<p>Some failures are PenguinSlicer's own: something broke on its server, its slicer, or in the page,
+<p>Some failures are PenguinSlicer's own: something broke on its server, in its slicer or in the page,
 and nothing you change can fix it. All of them show the same two sentences:</p>
 <p>&quot;Something went wrong inside PenguinSlicer.&quot; and &quot;Tell PenguinSlicer developers what you were doing
 when it happened.&quot;</p>
-<p>There is no code to copy: PenguinSlicer's log keeps everything needed to tell one failure from
-another, so tell PenguinSlicer developers what you were doing and roughly when. Where trying again
-can help, the screen offers it: <strong>Slice again</strong> on the Preview step, or a quiet retry by the page.
-Where it cannot, there is no button. A failure of this kind never has Details. Your parts, layout
-and settings are kept, and reloading the page keeps them too.</p>
+<p>There is no error code to copy, because PenguinSlicer's log keeps what is needed to tell one failure
+from another. <a href="/docs/when-something-goes-wrong">When something goes wrong</a> says what to send and to
+whom. Where trying again can help, the screen offers it: <strong>Slice again</strong> on the Preview step, or a
+quiet retry by the page. Where it cannot, there is no button. A failure of this kind never has
+Details. Your parts, layout and settings are kept, and reloading the page keeps them too.</p>
+<p>&quot;PenguinSlicer stopped something that was repeating.&quot; with &quot;Reload the page to go on. Your plate is
+kept.&quot; means the page stopped a request it was sending again and again, so that it does no harm.
+Reload the page.</p>
 <p>When the server is slow or cannot be reached, the line under the step tabs says so, as in &quot;The
 server is being slow. Your browser is retrying in 8 s.&quot; or &quot;The server could not be reached.&quot; with
 <strong>Try again</strong>. That is not a failure of this kind: the page retries by itself, waiting from 1 second
