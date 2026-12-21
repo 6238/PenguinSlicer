@@ -66,8 +66,8 @@ Everyone in an Onshape group shares two things:
 
 - The configuration: the filaments, profiles and printers everyone chooses from. When someone
   adds a filament or a printer, everyone in the Onshape group sees it.
-- The printers themselves: a printer set up once can be sent to by everyone in the Onshape
-  group, and everyone sees whether it is free or printing.
+- The printers themselves: a printer set up once can be sent to by everyone in the
+  Onshape group, and everyone sees whether it is free or printing.
 
 This sharing is why PenguinSlicer can be ready to print for a new person in minutes: someone
 set up the printer once, and everyone after them just prints. No user has rights another lacks.

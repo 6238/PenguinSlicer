@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="9b969281083968d5aa1dfbbca037719a65a5bc7abca50df176a0c8dd5a961a31">
+<meta name="penguin-docs-inputs" content="05775dc892178a541ad1d22049a07c6e1de31d4f2b5bc5b1c638331cb0cfc31f">
 <title>3. Print parts from Onshape · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -40,7 +40,8 @@ click the part again.</li>
 <p>PenguinSlicer checks each part as it arrives, so a part that cannot be printed is refused here,
 with a notification that names it and says why, rather than after you have laid everything out.
 A part with small faults, such as holes in its surface, is added with a warning in amber on its
-row. Up to 150 instances can be printed together, from up to 25 different parts.
+row. Each copy of a part is called an instance, so Sam's two brackets are two instances of one
+part. Up to 150 instances can be printed together, from up to 25 different parts.
 <a href="/docs/parts-step">The Parts step</a> has every control, limit and refusal.</p>
 <p>Sam presses Next.</p>
 <h2 id="settings">Settings</h2>
@@ -50,8 +51,8 @@ the top down:</p>
 <li><strong>Filament</strong> is the material. The list holds the filaments your Onshape group has in its
 configuration.</li>
 <li><strong>Printer</strong> is where the print goes. Each printer shows its state and the nozzle fitted now. A
-printer the filament cannot be printed on is greyed. Under <strong>For download</strong> come the Onshape
-group's <a href="/docs/glossary#printer-type">printer types</a>: a printer type is a model and a nozzle,
+printer the filament cannot be printed on is greyed. Under <strong>For download</strong> come the
+Onshape group's <a href="/docs/glossary#printer-type">printer types</a>: a printer type is a model and a nozzle,
 sliced for but not sent to, for a printer PenguinSlicer does not send to.</li>
 <li><strong>Nozzle</strong> is the nozzle to slice for. The one fitted on the printer now is marked. The size
 matters for line widths and layer heights, and the flow, standard or
@@ -76,8 +77,7 @@ layer height for one print. Page 6 shows how to save such changes as a profile o
 because Orca Slicer refuses their supports at that size. Choose another nozzle, or turn supports
 off. <a href="/docs/settings-step">The Settings step</a> covers every field and line of the step.</p>
 <h2 id="layout">Layout</h2>
-<p>The Layout step shows the printer's plate in 3D with every instance on it. An instance is one
-copy of a part: Sam's two brackets are two instances of one part.</p>
+<p>The Layout step shows the printer's plate in 3D with every instance on it.</p>
 <p>Parts arrive already lying the way PenguinSlicer judges best for printing, and spread over the
 plate. Most parts are modelled the way they sit in an assembly, which is rarely the way they
 print, so this saves turning each one by hand. The status line at the top of the step says
@@ -136,7 +136,8 @@ takes you to the step that fixes it. Page 7 explains how PenguinSlicer reports p
 a printer of another type slices the parts again for it, and the step says so before it does.</li>
 <li>The instances by part, the print time and the filament.</li>
 <li><strong>Print from</strong>: the <a href="/docs/glossary#filament-source">filament source</a>, meaning the spool the
-printer feeds from: the external spool or a slot of an AMS. PenguinSlicer chooses one already,
+printer feeds from: the external spool or a slot of an AMS, Bambu Lab's automatic
+material system. PenguinSlicer chooses one already,
 a spool of the right material when the printer reports one. Choosing a spool of another
 material shows a warning but does not stop you, since you may know the label is wrong.</li>
 </ul>

@@ -34,7 +34,8 @@ the units of the Part Studio. Sam clicks the bracket a second time, which raises
 PenguinSlicer checks each part as it arrives, so a part that cannot be printed is refused here,
 with a notification that names it and says why, rather than after you have laid everything out.
 A part with small faults, such as holes in its surface, is added with a warning in amber on its
-row. Up to 150 instances can be printed together, from up to 25 different parts.
+row. Each copy of a part is called an instance, so Sam's two brackets are two instances of one
+part. Up to 150 instances can be printed together, from up to 25 different parts.
 [The Parts step](parts-step.md) has every control, limit and refusal.
 
 Sam presses Next.
@@ -47,8 +48,8 @@ the top down:
 - **Filament** is the material. The list holds the filaments your Onshape group has in its
   configuration.
 - **Printer** is where the print goes. Each printer shows its state and the nozzle fitted now. A
-  printer the filament cannot be printed on is greyed. Under **For download** come the Onshape
-  group's [printer types](glossary.md#printer-type): a printer type is a model and a nozzle,
+  printer the filament cannot be printed on is greyed. Under **For download** come the
+  Onshape group's [printer types](glossary.md#printer-type): a printer type is a model and a nozzle,
   sliced for but not sent to, for a printer PenguinSlicer does not send to.
 - **Nozzle** is the nozzle to slice for. The one fitted on the printer now is marked. The size
   matters for line widths and layer heights, and the flow, standard or
@@ -79,8 +80,7 @@ off. [The Settings step](settings-step.md) covers every field and line of the st
 
 ## Layout
 
-The Layout step shows the printer's plate in 3D with every instance on it. An instance is one
-copy of a part: Sam's two brackets are two instances of one part.
+The Layout step shows the printer's plate in 3D with every instance on it.
 
 Parts arrive already lying the way PenguinSlicer judges best for printing, and spread over the
 plate. Most parts are modelled the way they sit in an assembly, which is rarely the way they
@@ -155,7 +155,8 @@ From the top, the card on the step shows:
   a printer of another type slices the parts again for it, and the step says so before it does.
 - The instances by part, the print time and the filament.
 - **Print from**: the [filament source](glossary.md#filament-source), meaning the spool the
-  printer feeds from: the external spool or a slot of an AMS. PenguinSlicer chooses one already,
+  printer feeds from: the external spool or a slot of an AMS, Bambu Lab's automatic
+  material system. PenguinSlicer chooses one already,
   a spool of the right material when the printer reports one. Choosing a spool of another
   material shows a warning but does not stop you, since you may know the label is wrong.
 

@@ -34,8 +34,8 @@ the printer connector, and telling PenguinSlicer about both.
   next section. The access code is a password the printer shows for programs on its network.
 - Someone at that computer and someone signed in to PenguinSlicer. They can be the same person,
   or two people on the phone.
-- About a quarter of an hour. The pairing code the printer connector shows is good for 15
-  minutes.
+- About a quarter of an hour. The printer connector shows a pairing code, which you type into
+  PenguinSlicer to link the two, and the code is good for 15 minutes.
 
 ## Get the printer ready
 
