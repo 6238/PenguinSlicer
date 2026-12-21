@@ -13,8 +13,7 @@ undo or redo here, and no scale, cut or mirror; the number of each part is set o
 
 Everything on this step happens in your browser, so it works even while PenguinSlicer's server is
 slow, and every sentence on it is PenguinSlicer's own. PenguinSlicer checks the layout against the
-same placement rules the slicer (its server that runs Orca Slicer) uses, so a layout the step
-accepts is one the slicer accepts.
+same placement rules its slicer uses, so a layout the step accepts is one the slicer accepts.
 
 From top to bottom the step has: a toolbar, the status line, the view, the selection line, the
 messages and the figures line.
@@ -23,7 +22,8 @@ messages and the figures line.
 
 ![The Layout step after Arrange, with the instances placed in the middle of the plate](picture:layout-step)
 
-The view fills the panel's width, square in a narrow panel and 4:3 from 520 px. The mouse works as it
+The view fills the panel's width: square in a narrow panel, a little wider than tall in a wide one.
+The mouse works as it
 does in Onshape, not as in Orca, since Onshape is where your hand has just been.
 
 | To do this | Do this |
@@ -52,8 +52,7 @@ At the view's bottom left, the pointer line says what is under the pointer: an i
 laying it on the face under the pointer would give and how tall it would stand, or "Drag to turn ·
 Shift: 45° steps" over the handle.
 
-No keyboard support goes beyond the four keys above: an instance is moved, turned and laid down with
-a pointer.
+Only those four keys work. To move, turn or lay an instance you need a mouse or a trackpad.
 
 ## View tips
 
@@ -90,7 +89,9 @@ selected, they turn together about their common centre, like one rigid piece.
 
 The selection line, under the view, says what is selected:
 
-- With nothing selected: how many instances are on the plate, and how many wait beside it.
+- With nothing selected: how many instances are on the plate, and how many wait beside it. An
+  instance waits beside the plate when PenguinSlicer found no free spot for it
+  ([Placement rules](layout-step.md#placement-rules)).
 - With one instance: its name, the size of its outline on the plate and its height, in its part's
   units.
 - With several: how many move and turn together.
@@ -182,8 +183,7 @@ have to find that out yourself.
 
 ### The status line
 
-The status line sits under the toolbar, above the view. Its height never changes, so the view never
-moves.
+The status line sits under the toolbar, above the view.
 
 - Green when everything fits, for example "✓ All 16 instances fit the plate."
 - "No instances yet: add parts on the Parts step." when there are none.
@@ -209,8 +209,9 @@ names it.
   the parts are now laid out for, for example "Alex Chen removed Shop H2S. The parts are now laid out
   for Lab P1S." When the plate size changes, every instance moves by the difference between the two
   plates' centres, so the layout keeps its place around the centre.
-- After you pressed Lay out for on the Send step, a line says, for example, "Laid out for Lab P1S,
-  chosen on the Send step.", with a button to go back to the printer before. It stays until the parts
+- After you choose another printer on the Send step and press its Lay out for button (Lay out for
+  Lab P1S, say), a line says, for example, "Laid out for Lab P1S, chosen on the Send step.", with a
+  button to go back to the printer before. It stays until the parts
   are sliced ([The printer choice](send-step.md#the-printer-choice)).
 
 ## Placement rules
@@ -257,8 +258,6 @@ is in inches, a comparison gives its inches in brackets, as in the table.
 A message about a move PenguinSlicer made, and Arrange's own report, go at your next move or turn of
 an instance, or when you leave the step. A problem stays until it is fixed.
 
-Some things to know:
-
 - An instance that Arrange left beside the plate has no message of its own: Arrange's message already
   counts it.
 - An instance you drag off the plate is across the plate's edge, even if it ends up wholly beside the
@@ -284,4 +283,4 @@ slice. It comes back here with "Not sliced: the layout needs a change first." Wh
 with "Not sliced: with Supports on, instances need 12 mm between them." In both cases the usual
 messages say what to fix.
 
-[Errors and warnings](errors.md#the-layout-step) lists every message of this step.
+[Errors and warnings](errors.md#the-layout-step) lists the messages of this step.

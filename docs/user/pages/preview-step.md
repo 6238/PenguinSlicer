@@ -7,9 +7,8 @@ Entering the step sends your parts, layout and settings to PenguinSlicer's serve
 with Orca Slicer. When the slice is done, the step shows the print time, the filament it takes, and a
 3D view of the toolpaths you can go through layer by layer before you send anything to a printer.
 
-Slicing turns the parts and settings into the [sliced file](glossary.md#sliced-file): the file of
-printer instructions that the printer runs, a .gcode.3mf file as Orca Slicer exports it. The
-sliced file is made and kept on PenguinSlicer's server, not in your browser.
+The result is a [sliced file](glossary.md#sliced-file), a .gcode.3mf file as Orca Slicer exports
+it. PenguinSlicer's server makes it and keeps it; your browser does not hold it.
 
 ## Submitting and the slicing card
 
@@ -35,7 +34,7 @@ or let it finish.
 A slice goes on without its page. Leaving the step, refreshing, losing the network or closing a
 laptop lid leaves the slice running on the server. Come back with the same parts and settings and you
 find it still going, or finished. The commonest reason to leave is to check something and come back,
-and a slice thrown away would only be a wait repeated.
+and if the slice stopped, you would only wait for it again.
 
 A change to the parts, layout or settings starts a new slice, which replaces the earlier unfinished
 slice of the same work. Coming back to work that is already sliced shows the result without slicing
@@ -43,13 +42,11 @@ again.
 
 ### What counts as a change
 
-A sliced file is only offered with the exact parts, layout and settings it was made from. If you
-change anything on the Parts, Settings or Layout step (a part added, removed or read in other units,
-a quantity, the filament, the profile, any setting, an [instance](glossary.md#instance) (one copy of
-a part on the plate) moved, turned or laid on another
-face, Arrange, Auto-orient), the old sliced file is no longer shown, previewed, downloaded or sent.
-The Send step is held until the parts are sliced again. If you put the change back, the old sliced
-file is yours again, since it once more matches what you have.
+A sliced file is offered only with the exact parts, layout and settings it was made from. Change
+anything on the Parts, Settings or Layout step and the old sliced file is no longer shown,
+downloaded or sent, and the Send step waits until you slice again. Moving one
+[instance](glossary.md#instance) counts, and so does pressing Arrange. Put the change back and the
+old sliced file is yours again.
 
 ### Before the slice starts
 
@@ -61,14 +58,17 @@ If a part is still arriving, nothing is sent until it has arrived.
 
 ## Waiting for the slicer
 
-Everyone who uses PenguinSlicer shares its slicer, the server that runs Orca Slicer. It slices one set of parts at a time and lets four
-more wait. There is no limit per user: each of your tabs can have its own slice running or waiting.
+Everyone who uses PenguinSlicer shares its slicer. It slices one set of parts at a time and lets
+four more wait. Each of your tabs can have its own slice running or waiting, but you can follow at
+most four slices and prints at once across your tabs. Past that, PenguinSlicer says "You are
+following more slices and prints at once than the server allows: four." with "Close another tab that
+is slicing or printing, or wait for one of them to finish."
 
 | What the card shows | What it means |
 |---|---|
 | "Waiting for the slicer: 2 slices ahead of yours." (or 1 slice), with the time waited counting up | Other slices are ahead of yours. The count falls as they finish. |
 | "Waiting for your parts to arrive", with the time waited | A part you added is still uploading or arriving from Onshape. Nothing is sent until every part has arrived. |
-| "The slicer is restarting; your plate will start when it is back." | A new version of PenguinSlicer is being started. The page sends your parts again by itself, for up to 300 seconds. |
+| "The slicer is restarting; your plate will start when it is back." | A new version of PenguinSlicer is being started. The page sends your parts again by itself, for up to 5 minutes. |
 | "no news since 0:41" in amber beside the time taken, with the figures stopped | The page cannot reach PenguinSlicer's server. The slice keeps running there. |
 | "Reconnected at 1:05. The slice kept running; the progress below is up to date." | The page reached the server again. |
 | "This slice began again from the start.", the ring and stages back at the start | The slicer was restarted during your slice. The page sent your parts and settings again by itself; you did nothing. |
@@ -106,7 +106,7 @@ The layer preview is a 3D view of the sliced file itself, so what you look at is
 will run.
 
 - Drag to turn the view, right-drag to slide it, and scroll to zoom. A turn pivots about the point
-  under the pointer when the drag begins. Note that this differs from the Layout step, where a
+  under the pointer when the drag begins. This differs from the Layout step, where a
   left-drag moves an instance and a right-drag turns the view.
 - The layer bar at the view's right chooses the top layer shown. Drag it, or use the arrow keys. The
   readout under the view gives the layer and its height above the plate, such as 134 / 134 · 40.2 mm.
@@ -197,11 +197,11 @@ There are two kinds of failure. A failure you can act on says what is wrong and 
 failure inside PenguinSlicer always reads "Something went wrong inside PenguinSlicer." and "Tell
 PenguinSlicer developers what you were doing when it happened.", with **Slice again** when trying
 again may help and no button otherwise. It has no Details: what went wrong goes to PenguinSlicer's log,
-where its developers read it.
+where its developers read it. [When something goes wrong](when-something-goes-wrong.md) says what to send and to whom.
 
 | What failed | What to do | Buttons |
 |---|---|---|
-| A part has a gap with nothing under it (empty layers), with supports off | "Turn Supports on, or repair the part in CAD so it has no gap, and slice again." | **Turn on Supports and slice again**, **Back to Layout** |
+| Part of the model hangs in the air with nothing under it at some height, so some layers would be empty; supports are off | "Turn Supports on, or repair the part in CAD so it has no gap, and slice again." | **Turn on Supports and slice again**, **Back to Layout** |
 | The same, with supports already on: the part's mesh is faulty | "Repair the part in CAD so it has no gap or loose surfaces, export it again and slice again." | **Back to Parts** |
 | Two instances' paths would meet, often because of supports | Spread them out, turn supports off, or print some later. | **Back to Layout** |
 | An instance touches the plate only along an edge or at a point, so it has no first layer | "Lay the part on one of its own flat faces, or turn on supports with a raft, and slice again." | **Back to Layout** |
@@ -231,14 +231,13 @@ between them." with the usual messages. Nothing moves by itself.
 
 ### Details
 
-Only the two failures about a gap with nothing under it have folded **Details**. Open them to read
+Only the two failures about part of the model with nothing under it have folded **Details**. Open them to read
 where to look on the part, and Orca Slicer's own sentence about the failure, with the heights between
 which nothing would be printed. Orca's sentence is in English, in millimetres and in Orca's terms,
 marked as Orca's. It is there for anyone who knows Orca or searches for the message. Nothing else
 of Orca's output is shown, on any failure.
 
-[Errors and warnings](errors.md#a-slice-that-fails) gives every slice failure with its exact
-sentences.
+[Errors and warnings](errors.md#a-slice-that-fails) lists the slice failures with their messages.
 
 ## Coming back
 

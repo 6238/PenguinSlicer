@@ -2,22 +2,13 @@
 
 <!-- covers: screens step:settings -->
 
-The Settings step decides how your parts are printed: which filament, on which printer and nozzle,
-with which profile, and the few settings people most often change for one print. It is built for the
-common case and stays short. Every other setting is one button away, in
-[advanced settings](glossary.md#advanced-settings).
-
-A few words first. A [filament](glossary.md#filament) is one material your
-[Onshape group](glossary.md#onshape-group) prints with, such as PETG. A
-[profile](glossary.md#profile) is a named set of slicing settings for one filament, such as
-Structural or Draft. Both come from your Onshape group's configuration, which a user edits in the
+On the Settings step you choose how your parts are printed: which
+[filament](glossary.md#filament), on which printer and nozzle, with which
+[profile](glossary.md#profile), and the few settings people most often change for one print. Every
+other setting is one button away, in [advanced settings](glossary.md#advanced-settings). The
+filaments, printers and profiles on offer come from your
+[Onshape group](glossary.md#onshape-group)'s configuration, which anyone in it can change in the
 [configuration area](glossary.md#configuration-area) behind the gear in the header.
-
-A nozzle has a size, such as 0.4 mm or 0.6 mm, and a [nozzle flow](glossary.md#nozzle-flow):
-standard, or [High Flow](glossary.md#high-flow) for a nozzle built to melt plastic faster. The two
-flows need different settings, so PenguinSlicer slices for the flow as well as the size. A
-[printer type](glossary.md#printer-type) is a model of printer with one nozzle size and flow, such as
-a Bambu Lab H2S with a 0.6 mm High Flow nozzle.
 
 ## Filament, Printer, Nozzle and Profile
 
@@ -39,22 +30,24 @@ configuration." and Next is off.
 
 Choosing another filament also chooses that filament's first profile.
 
-New work starts on PETG with the Structural profile, while the configuration offers them and they
-can be printed on the printer. Otherwise it starts on PETG's first profile that can be printed, or
-else on the first filament by name that can.
+New parts start on PETG with the Structural profile. If the configuration no longer offers that
+pair, or the printer cannot print it, they start on PETG's first profile that the printer can print.
+Failing that, they start on the first filament by name that it can.
 
 ### Printer
 
 The **Printer** menu lists your Onshape group's printers that PenguinSlicer can send to, by name.
 Each row has a line under the name with the printer's state and the nozzle fitted on it. The state
 is the one the [printer-status icon](glossary.md#printer-status-icon) at the top right of the panel
-shows, such as Free, Printing with its percentage and who sent the print, or Not connected. A printer
-whose nozzle is not known reads "Nozzle not known". The nozzle line reads, for example, "Has a 0.6 mm
-High Flow nozzle."
+shows, such as Free, Printing with its percentage and who sent the print, or Not connected. A nozzle
+is named by its size and its [nozzle flow](glossary.md#nozzle-flow), standard or
+[High Flow](glossary.md#high-flow), since the two flows need different settings. A printer whose
+nozzle is not known reads "Nozzle not known". The nozzle line reads, for example, "Has a 0.6 mm High
+Flow nozzle."
 
-Under **For download**, the menu then lists each printer type your Onshape group added for download.
-PenguinSlicer slices for these models but does not send to them: you download the
-[sliced file](glossary.md#sliced-file), the file the printer runs, and print it yourself.
+Under **For download**, the menu then lists each [printer type](glossary.md#printer-type) your
+Onshape group added for download. PenguinSlicer slices for these but does not send to them: you
+download the [sliced file](glossary.md#sliced-file) and print it yourself.
 
 A printer the chosen filament cannot be printed on is greyed, with a line saying which filament it
 is not for.
@@ -70,13 +63,14 @@ printer type PenguinSlicer slices for, under one of these lines:
 
 Choosing a printer or printer type sets what the parts are laid out and sliced for: its plate size,
 its height limit and its profiles. It also sets the nozzle to that printer's usual one. When the
-plate size changes, the Layout step moves every [instance](glossary.md#instance) (one copy of a part
-on the printer's plate) to keep the layout's place around the plate's centre.
+plate size changes, the Layout step moves every [instance](glossary.md#instance) so that the layout
+keeps its place around the plate's centre.
 
 ### Nozzle
 
-The **Nozzle** menu lists the chosen printer's nozzles, each by its size and flow. The nozzle fitted on the printer now is marked in green with the printer's name, or in grey as last
-reported by the printer when the printer is not connected. If the printer has not reported its nozzle,
+The **Nozzle** menu lists the chosen printer's nozzles, each by its size and flow. The nozzle fitted
+on the printer now is marked in green with the printer's name. When the printer is not connected,
+the nozzle it last reported is marked in grey. If the printer has not reported its nozzle,
 the menu says so, for example "Shop H2S has not reported its nozzle yet."
 
 For a printer type, the menu lists the sizes and flows PenguinSlicer slices for on that model.
@@ -84,17 +78,30 @@ For a printer type, the menu lists the sizes and flows PenguinSlicer slices for 
 
 ### Profile
 
-The Profile menu lists the chosen filament's profiles by the names your Onshape group gave them. The
-built-in PETG, for example, offers Structural, Pulley, Mount and Draft. Point at a profile in the
-open menu to see what it is for.
+The Profile menu lists the chosen filament's profiles by the names your Onshape group gave them.
+Point at a profile in the open menu to see what it is for.
+
+The built-in PETG offers four:
+
+- Structural, for brackets, bearing blocks and other parts that carry load;
+- Pulley, for pulleys, gears and sprockets, where the teeth must be true;
+- Mount, for stiff mounts with room for inserts;
+- Draft, for a quick check of shape and fit, with the least filament.
+
+On a large part, the choice can double the print time. Use Draft while the design is still changing,
+and Structural for parts that really carry load. Nothing recorded says the built-in PETG profiles
+have been test printed since their settings were chosen, so look closely at your first print with
+each. [The built-in profiles](built-in-profiles.md#the-four-profiles) gives the reasons behind each.
 
 A quiet grey line under Profile names the Orca print settings the profile starts from, for example
 "Print settings: Orca's 0.24mm Balanced Quality @BBL H2S 0.6 nozzle, with Structural's changes."
-Every profile chooses its layer thickness by its
-[Layers](glossary.md#layers) (Thin, Medium or Thick), and PenguinSlicer picks the Orca print settings
-of that thickness for the printer and nozzle. When Orca has no thinner or thicker settings for the
-nozzle size, the line says so, for example "Orca has nothing thinner for a 0.2 mm nozzle. Thin prints
-as Medium here."
+Each profile sets its layer height through its [Layers](glossary.md#layers): Thin, Medium or Thick.
+PenguinSlicer then picks Orca's print settings of that layer height for the printer and nozzle. Thin
+gives the truest outlines and takes longest; Thick is for a quick check; Medium suits most parts. In
+PETG, thick layers print only a little faster, because the printer can melt the plastic only so fast
+([The flow limit](built-in-profiles.md#the-flow-limit)). When Orca has no thinner or thicker settings
+for the nozzle size, the line says so, for example "Orca has nothing thinner for a 0.2 mm nozzle.
+Thin prints as Medium here."
 
 Another grey line may say that a profile sets a filament setting for one flow only, for
 example "Warm sets the nozzle temperature for a High Flow nozzle only. On a 0.6 mm standard nozzle it
@@ -121,14 +128,14 @@ setting it is in advanced settings, for example "Sparse infill density in advanc
 Every built-in profile has supports on, so with them the Supports menu starts at On, and Off is a
 change.
 
-Turning supports on or off changes how far apart instances must stand on the Layout step: 12 mm with
+Turning supports on or off changes how far apart instances must be on the Layout step: 12 mm with
 supports on and 5 mm with them off. Turning supports on after you arranged the parts moves nothing.
 If instances are then too close, the Layout step says so and offers to arrange them again.
 
 ### Changing the filament or profile clears your changes
 
-A change is a difference from one profile, and it means nothing against another. So choosing another
-filament or profile clears every change. From your first change until they are cleared, one line
+A change is measured from one profile, so it cannot carry over to another. Choosing another filament
+or profile therefore clears every change. From your first change until they are cleared, one line
 under the Profile menu warns you, for example "Changing the filament or the profile clears your 2
 changes."
 
@@ -154,27 +161,28 @@ Escape or press the pill again to close it.
 
 ## The check of a profile
 
-While the step is showing, PenguinSlicer asks the slicer (its server that runs Orca Slicer) to check the profile's changes against the
+While the step is showing, PenguinSlicer asks its slicer to check the profile's changes against the
 printer type and nozzle you chose. Some printers have lower limits than others, for example on how
 fast the print head may accelerate. A value past the printer's limit gives one amber line, such as
 "Structural sets Outer wall to 20000 mm/s². A Bambu Lab A1 takes at most 12000 mm/s². Choose
 another nozzle or profile." (Outer wall is Orca's name for the outer wall's acceleration.)
 
-Next is off until you choose another printer, nozzle or profile. A click on a later step's tab is
-held, and the line under the tabs says that the Settings step comes first and why. If the check
+Next is off until you choose another printer, nozzle or profile. The later steps' tabs do not open
+either, and the line under the tabs says that the Settings step comes first and why. If the check
 cannot be made, for example because the server does not answer, Next stays on, since the slicer
 checks the settings again when it slices.
 
 ## Advanced settings
 
-While nothing is changed, the **Advanced settings** button stands alone under the quick changes. It
-opens advanced settings, the view of every setting you can change, which covers the whole panel.
+While nothing is changed, the **Advanced settings** button is alone under the quick changes. It opens
+advanced settings, which covers the whole panel and holds every setting you can change.
 [Advanced settings](advanced-settings.md) describes it.
 
 Once a setting is changed, a yellow changes box takes the button's place. Its heading says how many
 settings changed and from which profile, for example 2 settings changed from Structural. Under it
-come one line for each change, then the **Advanced settings** button. Each line is a link that opens advanced settings at that setting, with its section open and
-the setting scrolled into sight and flashed. Its tooltip says so, for example "Open advanced settings
+come one line for each change, then the **Advanced settings** button. Each line is a link that opens
+advanced settings at that setting, with its section open and the setting scrolled into sight and
+flashed. Its tooltip says so, for example "Open advanced settings
 at Brim type". A filament setting's line ends with (filament) and opens the Filament tab. The box has
 no way to clear every change; **Reset all** is in advanced settings.
 

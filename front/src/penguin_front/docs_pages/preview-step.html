@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="fe55613722cccd0ad8439906fc7ccc254a89951f902d3b73bc99afeace5a0ca9">
+<meta name="penguin-docs-inputs" content="0210da726e531092946cb4395ee00c9fe7f9268468f61f27bb153830e9b5ab01">
 <title>The Preview step · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -16,9 +16,8 @@
 Entering the step sends your parts, layout and settings to PenguinSlicer's server, which slices them
 with Orca Slicer. When the slice is done, the step shows the print time, the filament it takes, and a
 3D view of the toolpaths you can go through layer by layer before you send anything to a printer.</p>
-<p>Slicing turns the parts and settings into the <a href="/docs/glossary#sliced-file">sliced file</a>: the file of
-printer instructions that the printer runs, a .gcode.3mf file as Orca Slicer exports it. The
-sliced file is made and kept on PenguinSlicer's server, not in your browser.</p>
+<p>The result is a <a href="/docs/glossary#sliced-file">sliced file</a>, a .gcode.3mf file as Orca Slicer exports
+it. PenguinSlicer's server makes it and keeps it; your browser does not hold it.</p>
 <h2 id="submitting-and-the-slicing-card">Submitting and the slicing card</h2>
 <p><img src="/docs/assets/slicing-card.0daee00d68d5.png" alt="The slicing card during a slice, with its ring gauge, stage and list of stages" width="480" height="640"></p>
 <p>While the parts are sliced, the step shows the slicing card:</p>
@@ -38,26 +37,27 @@ or let it finish.</p>
 <p>A slice goes on without its page. Leaving the step, refreshing, losing the network or closing a
 laptop lid leaves the slice running on the server. Come back with the same parts and settings and you
 find it still going, or finished. The commonest reason to leave is to check something and come back,
-and a slice thrown away would only be a wait repeated.</p>
+and if the slice stopped, you would only wait for it again.</p>
 <p>A change to the parts, layout or settings starts a new slice, which replaces the earlier unfinished
 slice of the same work. Coming back to work that is already sliced shows the result without slicing
 again.</p>
 <h3 id="what-counts-as-a-change">What counts as a change</h3>
-<p>A sliced file is only offered with the exact parts, layout and settings it was made from. If you
-change anything on the Parts, Settings or Layout step (a part added, removed or read in other units,
-a quantity, the filament, the profile, any setting, an <a href="/docs/glossary#instance">instance</a> (one copy of
-a part on the plate) moved, turned or laid on another
-face, Arrange, Auto-orient), the old sliced file is no longer shown, previewed, downloaded or sent.
-The Send step is held until the parts are sliced again. If you put the change back, the old sliced
-file is yours again, since it once more matches what you have.</p>
+<p>A sliced file is offered only with the exact parts, layout and settings it was made from. Change
+anything on the Parts, Settings or Layout step and the old sliced file is no longer shown,
+downloaded or sent, and the Send step waits until you slice again. Moving one
+<a href="/docs/glossary#instance">instance</a> counts, and so does pressing Arrange. Put the change back and the
+old sliced file is yours again.</p>
 <h3 id="before-the-slice-starts">Before the slice starts</h3>
 <p>The Preview step waits for the Layout step's check of the layout. If the layout breaks a placement
 rule, for example because you just turned supports on, the step does not slice. It goes to the Layout
 step, which says &quot;Not sliced: the layout needs a change first.&quot; with the usual messages.</p>
 <p>If a part is still arriving, nothing is sent until it has arrived.</p>
 <h2 id="waiting-for-the-slicer">Waiting for the slicer</h2>
-<p>Everyone who uses PenguinSlicer shares its slicer, the server that runs Orca Slicer. It slices one set of parts at a time and lets four
-more wait. There is no limit per user: each of your tabs can have its own slice running or waiting.</p>
+<p>Everyone who uses PenguinSlicer shares its slicer. It slices one set of parts at a time and lets
+four more wait. Each of your tabs can have its own slice running or waiting, but you can follow at
+most four slices and prints at once across your tabs. Past that, PenguinSlicer says &quot;You are
+following more slices and prints at once than the server allows: four.&quot; with &quot;Close another tab that
+is slicing or printing, or wait for one of them to finish.&quot;</p>
 <table>
 <thead>
 <tr>
@@ -76,7 +76,7 @@ more wait. There is no limit per user: each of your tabs can have its own slice 
 </tr>
 <tr>
 <td>&quot;The slicer is restarting; your plate will start when it is back.&quot;</td>
-<td>A new version of PenguinSlicer is being started. The page sends your parts again by itself, for up to 300 seconds.</td>
+<td>A new version of PenguinSlicer is being started. The page sends your parts again by itself, for up to 5 minutes.</td>
 </tr>
 <tr>
 <td>&quot;no news since 0:41&quot; in amber beside the time taken, with the figures stopped</td>
@@ -118,7 +118,7 @@ first three show and the rest are folded under a line that counts them.</li>
 will run.</p>
 <ul>
 <li>Drag to turn the view, right-drag to slide it, and scroll to zoom. A turn pivots about the point
-under the pointer when the drag begins. Note that this differs from the Layout step, where a
+under the pointer when the drag begins. This differs from the Layout step, where a
 left-drag moves an instance and a right-drag turns the view.</li>
 <li>The layer bar at the view's right chooses the top layer shown. Drag it, or use the arrow keys. The
 readout under the view gives the layer and its height above the plate, such as 134 / 134 · 40.2 mm.</li>
@@ -211,7 +211,7 @@ again</strong>;</li>
 failure inside PenguinSlicer always reads &quot;Something went wrong inside PenguinSlicer.&quot; and &quot;Tell
 PenguinSlicer developers what you were doing when it happened.&quot;, with <strong>Slice again</strong> when trying
 again may help and no button otherwise. It has no Details: what went wrong goes to PenguinSlicer's log,
-where its developers read it.</p>
+where its developers read it. <a href="/docs/when-something-goes-wrong">When something goes wrong</a> says what to send and to whom.</p>
 <table>
 <thead>
 <tr>
@@ -222,7 +222,7 @@ where its developers read it.</p>
 </thead>
 <tbody>
 <tr>
-<td>A part has a gap with nothing under it (empty layers), with supports off</td>
+<td>Part of the model hangs in the air with nothing under it at some height, so some layers would be empty; supports are off</td>
 <td>&quot;Turn Supports on, or repair the part in CAD so it has no gap, and slice again.&quot;</td>
 <td><strong>Turn on Supports and slice again</strong>, <strong>Back to Layout</strong></td>
 </tr>
@@ -299,13 +299,12 @@ checks the layout first. If it passes, the parts are sliced with supports on. If
 the step goes to the Layout step, which says &quot;Not sliced: with Supports on, instances need 12 mm
 between them.&quot; with the usual messages. Nothing moves by itself.</p>
 <h3 id="details">Details</h3>
-<p>Only the two failures about a gap with nothing under it have folded <strong>Details</strong>. Open them to read
+<p>Only the two failures about part of the model with nothing under it have folded <strong>Details</strong>. Open them to read
 where to look on the part, and Orca Slicer's own sentence about the failure, with the heights between
 which nothing would be printed. Orca's sentence is in English, in millimetres and in Orca's terms,
 marked as Orca's. It is there for anyone who knows Orca or searches for the message. Nothing else
 of Orca's output is shown, on any failure.</p>
-<p><a href="/docs/errors#a-slice-that-fails">Errors and warnings</a> gives every slice failure with its exact
-sentences.</p>
+<p><a href="/docs/errors#a-slice-that-fails">Errors and warnings</a> lists the slice failures with their messages.</p>
 <h2 id="coming-back">Coming back</h2>
 <p>A page that comes back to running work (after a refresh, or with the panel opened again) asks the
 server what became of the slice and opens where you will want to be:</p>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="34c4576727b2e2e72baa8789eba253163a54b0a722ea648eb095ebcbe45353b9">
+<meta name="penguin-docs-inputs" content="a834e5def47b70fa808c35b5669f786417f4d51c82f1f1a8bffb95e5d9074574">
 <title>The Layout step · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -21,13 +21,13 @@ up: you drag, turn and click. It does not change the list of parts. There is no 
 undo or redo here, and no scale, cut or mirror; the number of each part is set on the Parts step.</p>
 <p>Everything on this step happens in your browser, so it works even while PenguinSlicer's server is
 slow, and every sentence on it is PenguinSlicer's own. PenguinSlicer checks the layout against the
-same placement rules the slicer (its server that runs Orca Slicer) uses, so a layout the step
-accepts is one the slicer accepts.</p>
+same placement rules its slicer uses, so a layout the step accepts is one the slicer accepts.</p>
 <p>From top to bottom the step has: a toolbar, the status line, the view, the selection line, the
 messages and the figures line.</p>
 <h2 id="the-view-and-its-controls">The view and its controls</h2>
 <p><img src="/docs/assets/layout-step.4b8ad3227e78.png" alt="The Layout step after Arrange, with the instances placed in the middle of the plate" width="480" height="640"></p>
-<p>The view fills the panel's width, square in a narrow panel and 4:3 from 520 px. The mouse works as it
+<p>The view fills the panel's width: square in a narrow panel, a little wider than tall in a wide one.
+The mouse works as it
 does in Onshape, not as in Orca, since Onshape is where your hand has just been.</p>
 <table>
 <thead>
@@ -95,8 +95,7 @@ down (Ctrl+1)&quot;.</p>
 <p>At the view's bottom left, the pointer line says what is under the pointer: an instance's name, what
 laying it on the face under the pointer would give and how tall it would stand, or &quot;Drag to turn ·
 Shift: 45° steps&quot; over the handle.</p>
-<p>No keyboard support goes beyond the four keys above: an instance is moved, turned and laid down with
-a pointer.</p>
+<p>Only those four keys work. To move, turn or lay an instance you need a mouse or a trackpad.</p>
 <h2 id="view-tips">View tips</h2>
 <p>The ? button at the right of the toolbar opens the <a href="/docs/glossary#view-tips">view tips</a>: a small box
 that says how to move instances and the view. Its label is &quot;How to move instances and the view&quot;. It
@@ -127,7 +126,9 @@ readout beside it shows the instance's turn on the plate, such as ↺ 37°. With
 selected, they turn together about their common centre, like one rigid piece.</p>
 <p>The selection line, under the view, says what is selected:</p>
 <ul>
-<li>With nothing selected: how many instances are on the plate, and how many wait beside it.</li>
+<li>With nothing selected: how many instances are on the plate, and how many wait beside it. An
+instance waits beside the plate when PenguinSlicer found no free spot for it
+(<a href="/docs/layout-step#placement-rules">Placement rules</a>).</li>
 <li>With one instance: its name, the size of its outline on the plate and its height, in its part's
 units.</li>
 <li>With several: how many move and turn together.</li>
@@ -202,8 +203,7 @@ first that fits. A 353 mm part on a 340 × 320 mm plate fits only on the diagona
 have to find that out yourself.</p>
 <h2 id="the-figures-line-and-the-status-line">The figures line and the status line</h2>
 <h3 id="the-status-line">The status line</h3>
-<p>The status line sits under the toolbar, above the view. Its height never changes, so the view never
-moves.</p>
+<p>The status line sits under the toolbar, above the view.</p>
 <ul>
 <li>Green when everything fits, for example &quot;✓ All 16 instances fit the plate.&quot;</li>
 <li>&quot;No instances yet: add parts on the Parts step.&quot; when there are none.</li>
@@ -227,8 +227,9 @@ names it.</p>
 the parts are now laid out for, for example &quot;Alex Chen removed Shop H2S. The parts are now laid out
 for Lab P1S.&quot; When the plate size changes, every instance moves by the difference between the two
 plates' centres, so the layout keeps its place around the centre.</li>
-<li>After you pressed Lay out for on the Send step, a line says, for example, &quot;Laid out for Lab P1S,
-chosen on the Send step.&quot;, with a button to go back to the printer before. It stays until the parts
+<li>After you choose another printer on the Send step and press its Lay out for button (Lay out for
+Lab P1S, say), a line says, for example, &quot;Laid out for Lab P1S, chosen on the Send step.&quot;, with a
+button to go back to the printer before. It stays until the parts
 are sliced (<a href="/docs/send-step#the-printer-choice">The printer choice</a>).</li>
 </ul>
 <h2 id="placement-rules">Placement rules</h2>
@@ -307,7 +308,6 @@ it names.</p>
 is in inches, a comparison gives its inches in brackets, as in the table.</p>
 <p>A message about a move PenguinSlicer made, and Arrange's own report, go at your next move or turn of
 an instance, or when you leave the step. A problem stays until it is fixed.</p>
-<p>Some things to know:</p>
 <ul>
 <li>An instance that Arrange left beside the plate has no message of its own: Arrange's message already
 counts it.</li>
@@ -331,7 +331,7 @@ slice. It comes back here with &quot;Not sliced: the layout needs a change first
 <strong>Turn on Supports and slice again</strong> finds instances closer than supports need, it comes back here
 with &quot;Not sliced: with Supports on, instances need 12 mm between them.&quot; In both cases the usual
 messages say what to fix.</p>
-<p><a href="/docs/errors#the-layout-step">Errors and warnings</a> lists every message of this step.</p>
+<p><a href="/docs/errors#the-layout-step">Errors and warnings</a> lists the messages of this step.</p>
 </main>
 </body>
 </html>
