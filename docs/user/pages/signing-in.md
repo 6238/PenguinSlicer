@@ -44,7 +44,7 @@ them, and the server cannot tell whether you are in Onshape's panel or a tab.
 
 A fault inside PenguinSlicer shows "Something went wrong inside PenguinSlicer." with "Tell
 PenguinSlicer developers what you were doing when it happened."
-[When something goes wrong](when-something-goes-wrong.md) says what to send and to whom. [Errors and warnings](errors.md#signing-in-and-onshape) lists the other messages about
+[Reporting a problem](when-something-goes-wrong.md#reporting-a-problem) says what to send and to whom. [Errors and warnings](errors.md#signing-in-and-onshape) lists the other messages about
 signing in.
 
 ## In Onshape's panel: Connect

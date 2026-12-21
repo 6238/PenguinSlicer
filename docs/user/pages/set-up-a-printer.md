@@ -264,8 +264,7 @@ Three things to remember from here:
 - To add another printer on the same network, choose Add a printer to Shop again. A printer on
   another network needs its own printer connector there, added the same way.
 - For a printer PenguinSlicer slices for but does not send to, such as a P2S, add a
-  [printer type](glossary.md#printer-type) instead: a model with a nozzle size and flow, which
-  PenguinSlicer slices for. In the **Printers** section, under **For download**, choose
+  [printer type](glossary.md#printer-type) instead, with the nozzle to slice for. In the **Printers** section, under **For download**, choose
   **Add a printer type for download**. Choose the **Model**, such as Bambu Lab P2S, its
   **Nozzle** and, where the size has both, its **Flow**, then press **Add**. The printer type
   then appears on the Settings step under **For download**, and you print its files by

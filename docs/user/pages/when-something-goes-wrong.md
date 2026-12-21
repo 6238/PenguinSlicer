@@ -13,18 +13,15 @@ need to act or to know.
 
 ### Message colours
 
-A message is a box on the step, with one sentence of what happened, one of what to do, and its
-buttons. Its colour says what kind it is:
+A message is a white box on the step, with one sentence of what happened, one of what to do, and its
+buttons. The colour of the bar down its left side says what kind it is:
 
 - Red holds you on the step until it is fixed: too many instances, two parts too close, a slice
   that failed.
 - Amber is a caution. It does not hold you: a part with holes in its surface, a spool of another
   material, a message on the printer's touchscreen.
-- Grey informs, such as a [sliced file](glossary.md#sliced-file) that expired.
+- Blue informs, such as a [sliced file](glossary.md#sliced-file) that expired.
 - Green says something was done, such as a save.
-
-On the Send step, a message is a white box with a coloured bar down its left side, in the same
-colours, and a fact there has a blue bar.
 
 Some messages fold more under **Details**, for whoever wants to dig. A failed slice can show Orca
 Slicer's own sentence there, and a failed print the stages the printer was seen in and its error
@@ -39,7 +36,7 @@ leave the step.
 
 ### The line under the step tabs
 
-The panel line is the one line just under the step tabs. Besides saying which step holds you, it
+The line under the step tabs is the one line just under them. Besides saying which step holds you, it
 is where PenguinSlicer says that it cannot reach its server.
 
 PenguinSlicer is updated many times a day, and its server restarts each time, while people are
@@ -48,13 +45,13 @@ request again by itself, waiting a little longer each time, and says nothing at 
 
 - For the first 20 seconds, nothing is said, except on the thing that waits. A part being added
   says "Taking longer than usual; still trying…" after 4 seconds.
-- From 20 seconds, the panel line says so in amber, counting down to the next try: "The server is
+- From 20 seconds, the line says so in amber, counting down to the next try: "The server is
   being slow. Your browser is retrying in 28 s." When the wait is longer than 15 seconds, it
   offers **Try now**, to try at once, and **Stop**, to stop waiting.
 - After 5 minutes, or after **Stop**, the line turns red: "The server could not be reached." with
   **Try again**.
 
-![The panel line while a request is tried again](picture:panel-line-retrying)
+![The line under the step tabs while a request is tried again](picture:panel-line-retrying)
 
 The reason for the quiet first 20 seconds is that almost every pause is over by then, and a
 message for each would teach people to ignore messages. Your work is safe while the line shows:

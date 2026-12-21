@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="6b29431b7a92e1de0346222df2a735f894edd3715587234c5202e2877f6317c8">
+<meta name="penguin-docs-inputs" content="6df29b54f53fdbbc2dc85ef4de02fba10cfa0caee1891717d8101039b88baf62">
 <title>7. When something goes wrong · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -20,18 +20,16 @@ writes the message, so it can be specific: which part, which printer, what about
 PenguinSlicer tries again by itself wherever trying again can help, and tells you only when you
 need to act or to know.</p>
 <h3 id="message-colours">Message colours</h3>
-<p>A message is a box on the step, with one sentence of what happened, one of what to do, and its
-buttons. Its colour says what kind it is:</p>
+<p>A message is a white box on the step, with one sentence of what happened, one of what to do, and its
+buttons. The colour of the bar down its left side says what kind it is:</p>
 <ul>
 <li>Red holds you on the step until it is fixed: too many instances, two parts too close, a slice
 that failed.</li>
 <li>Amber is a caution. It does not hold you: a part with holes in its surface, a spool of another
 material, a message on the printer's touchscreen.</li>
-<li>Grey informs, such as a <a href="/docs/glossary#sliced-file">sliced file</a> that expired.</li>
+<li>Blue informs, such as a <a href="/docs/glossary#sliced-file">sliced file</a> that expired.</li>
 <li>Green says something was done, such as a save.</li>
 </ul>
-<p>On the Send step, a message is a white box with a coloured bar down its left side, in the same
-colours, and a fact there has a blue bar.</p>
 <p>Some messages fold more under <strong>Details</strong>, for whoever wants to dig. A failed slice can show Orca
 Slicer's own sentence there, and a failed print the stages the printer was seen in and its error
 code.</p>
@@ -41,7 +39,7 @@ happened and has no row of its own, such as a part that was not added, sending t
 cancelled, or work taken up again after you came back. It belongs to its step and goes when you
 leave the step.</p>
 <h3 id="the-line-under-the-step-tabs">The line under the step tabs</h3>
-<p>The panel line is the one line just under the step tabs. Besides saying which step holds you, it
+<p>The line under the step tabs is the one line just under them. Besides saying which step holds you, it
 is where PenguinSlicer says that it cannot reach its server.</p>
 <p>PenguinSlicer is updated many times a day, and its server restarts each time, while people are
 working. A request that falls in that gap fails, and is sent again. So PenguinSlicer tries every
@@ -49,13 +47,13 @@ request again by itself, waiting a little longer each time, and says nothing at 
 <ul>
 <li>For the first 20 seconds, nothing is said, except on the thing that waits. A part being added
 says &quot;Taking longer than usual; still trying…&quot; after 4 seconds.</li>
-<li>From 20 seconds, the panel line says so in amber, counting down to the next try: &quot;The server is
+<li>From 20 seconds, the line says so in amber, counting down to the next try: &quot;The server is
 being slow. Your browser is retrying in 28 s.&quot; When the wait is longer than 15 seconds, it
 offers <strong>Try now</strong>, to try at once, and <strong>Stop</strong>, to stop waiting.</li>
 <li>After 5 minutes, or after <strong>Stop</strong>, the line turns red: &quot;The server could not be reached.&quot; with
 <strong>Try again</strong>.</li>
 </ul>
-<p><img src="/docs/assets/panel-line-retrying.f0646c483824.png" alt="The panel line while a request is tried again" width="480" height="640"></p>
+<p><img src="/docs/assets/panel-line-retrying.f0646c483824.png" alt="The line under the step tabs while a request is tried again" width="480" height="640"></p>
 <p>The reason for the quiet first 20 seconds is that almost every pause is over by then, and a
 message for each would teach people to ignore messages. Your work is safe while the line shows:
 your parts, layout and settings are in the browser, and everything that needs no server, such as

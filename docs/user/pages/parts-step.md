@@ -155,7 +155,7 @@ Finder calls 7.8 MB is still within the limit.
 
 The message about different parts closes with ×, and goes by itself when you remove a part or leave
 the step. The message about instances has no ×: it goes when the quantities come back within the
-limit. While it shows, the later steps' tabs do not open, and the line under the tabs says that the
+limit. While it shows, the later steps' tabs do not open, and the line under the step tabs says that the
 Parts step comes first and why.
 
 Uploads also have a time limit: a part must finish uploading within 60 seconds. For the largest part,
@@ -172,18 +172,16 @@ top of the step names the part, says what is wrong, and says what to do. While t
 parts, PenguinSlicer adds "Your other parts are fine." A second failure of the same part replaces its
 notification. Close a notification with ×; it also goes when you leave the step.
 
-The commonest refusals are below. The slicer uses the same messages for a part it checks while you
-add it and for a part it meets while slicing, so some of them tell you to slice again although you
-have not sliced yet: add the part again once it is fixed.
+The commonest refusals are below.
 
 | What happened | What to do |
 |---|---|
-| The file could not be read as a part: it is empty, cut off, or not an STL at all (a picture, a zip, or a 3MF saved under that name). | "Export the part again and send a new slice." |
-| The file is a text STL. | "Export the part again as a binary STL and send a new slice." |
-| The part is too detailed for the slicer. | "Export the part again at a coarser resolution, or simplify it, and slice again." |
-| The part is too small or too flat to print. | "Check the part's units and size, then slice again." |
-| The part encloses nothing: it is a surface, not a solid. | "Make the part a closed solid in CAD, export it again and send a new slice." |
-| The part is larger than the printer can print in any direction. | "Check the part's units, or split the part in CAD so each piece fits, and slice again." |
+| The file could not be read as a part: it is empty, cut off, or not an STL at all (a picture, a zip, or a 3MF saved under that name). | `Export the part again as an STL and add it again.` |
+| The file is a text STL. | "Export the part again as a binary STL and add it again." |
+| The part is too detailed for the slicer. | `Export the part again at a coarser resolution, or simplify it, and add it again.` |
+| The part is too small or too flat to print. | `Check the part's units and size, and add it again.` |
+| The part encloses nothing: it is a surface, not a solid. | `Make the part a closed solid in CAD, export it again and add it again.` |
+| The part is larger than the printer can print in any direction. | `Check the part's units, or split the part in CAD so each piece fits, and add the pieces.` |
 | Your browser could not read the file you chose: it was moved, deleted or locked after you chose it. | "Check that the file is still there, then add it again." The other files you chose with it are added as usual. |
 | PenguinSlicer accepted the part but could not draw it. | "PenguinSlicer could not read this part's shape and did not add it." with "Export the part again as a binary STL and add it again." This is a fault in PenguinSlicer, and it is reported to PenguinSlicer's log. |
 

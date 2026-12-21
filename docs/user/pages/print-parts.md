@@ -53,8 +53,8 @@ from the top down:
 - **Printer** is where the print goes. Each printer shows its state and the nozzle fitted now. A
   printer the filament cannot be printed on is greyed. Under **For download** come any
   [printer types](glossary.md#printer-type) the Onshape group added for printers PenguinSlicer
-  does not send to. A printer type is a model with a nozzle size and flow. You slice for it and
-  download the file.
+  does not send to. A printer type is a Bambu Lab model as PenguinSlicer slices for it. You slice
+  for it and download the file.
 - **Nozzle** is the nozzle to slice for. The one fitted on the printer now is marked. Its size
   sets the line widths and layer heights. Its flow, standard or
   [High Flow](glossary.md#high-flow), sets how fast the printer can push filament.

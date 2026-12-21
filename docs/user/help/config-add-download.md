@@ -3,7 +3,7 @@ screens: config:printers/add_download
 ---
 # Add a printer type for download
 
-Here you add a printer type that PenguinSlicer slices for without sending to it. A printer type is a printer model with a nozzle size and flow. Use this for a printer PenguinSlicer cannot send to yet, such as a P2S, or one with no printer connector.
+Here you add a printer type that PenguinSlicer slices for without sending to it. A printer type is a Bambu Lab model as PenguinSlicer slices for it, listed with one of its nozzles. Use this for a printer PenguinSlicer cannot send to yet, such as a P2S, or one with no printer connector.
 
 - Choose the **Model**.
 - Choose the **Nozzle** size, and the **Flow** where that size comes in both Standard and High Flow.

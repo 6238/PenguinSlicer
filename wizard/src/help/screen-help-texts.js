@@ -99,7 +99,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Here you add a printer type that PenguinSlicer slices for without sending to it. A printer type is a printer model with a nozzle size and flow. Use this for a printer PenguinSlicer cannot send to yet, such as a P2S, or one with no printer connector."
+            "text": "Here you add a printer type that PenguinSlicer slices for without sending to it. A printer type is a Bambu Lab model as PenguinSlicer slices for it, listed with one of its nozzles. Use this for a printer PenguinSlicer cannot send to yet, such as a P2S, or one with no printer connector."
           }
         ]
       },
@@ -158,7 +158,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Printers, printer connectors and nozzles in the configuration area",
       "href": "/docs/printers-section#for-download"
     },
-    "source": "615e9213586c5e41c71844a2da3ae5e8dbd7800f8d73bbe1756d845a50e5e440"
+    "source": "743732daf980200c7d87f479a0b9c9a498462b078ab0c834f84cb1fd861ddfb6"
   },
   "config-add-filament": {
     "title": "Add a filament",

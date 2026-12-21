@@ -205,7 +205,7 @@ names it.
 
 ### Lines under the view
 
-- If another user removed the printer your parts were laid out for, a grey line names who and what
+- If another user removed the printer your parts were laid out for, a blue message names who and what
   the parts are now laid out for, for example "Alex Chen removed Shop H2S. The parts are now laid out
   for Lab P1S." When the plate size changes, every instance moves by the difference between the two
   plates' centres, so the layout keeps its place around the centre.

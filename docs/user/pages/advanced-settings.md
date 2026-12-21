@@ -37,7 +37,7 @@ The first time the Filament tab opens, it asks PenguinSlicer's server for the fi
 your printer and nozzle, and says "Reading the filament settings…" until they arrive. If they cannot
 be read, the tab shows no settings and says "Something went wrong inside PenguinSlicer." with "Tell
 PenguinSlicer developers what you were doing when it happened."
-([When something goes wrong](when-something-goes-wrong.md) says how to report it). Nothing else is affected,
+([Reporting a problem](when-something-goes-wrong.md#reporting-a-problem) says how to report it). Nothing else is affected,
 and the tab asks again the next time you open advanced settings.
 
 Some filament settings can be left to the printer or to the print settings. Such a setting has a

@@ -168,7 +168,7 @@ fast the print head may accelerate. A value past the printer's limit gives one a
 another nozzle or profile." (Outer wall is Orca's name for the outer wall's acceleration.)
 
 Next is off until you choose another printer, nozzle or profile. The later steps' tabs do not open
-either, and the line under the tabs says that the Settings step comes first and why. If the check
+either, and the line under the step tabs says that the Settings step comes first and why. If the check
 cannot be made, for example because the server does not answer, Next stays on, since the slicer
 checks the settings again when it slices.
 

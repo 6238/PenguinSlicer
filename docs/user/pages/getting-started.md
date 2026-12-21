@@ -105,9 +105,10 @@ The top of the panel is the same on every step.
   filaments and profiles are edited. The next page uses it.
 - The step tabs follow, one for each step, with a check mark after a step you have finished.
   Click a tab to go to that step. If an earlier step still needs something, you stay where you
-  are, and the panel line, one line just under the tabs, says which step holds you and why.
+  are, and the [line under the step tabs](glossary.md#line-under-the-step-tabs) says which step
+holds you and why.
 
-From the Settings step on, three lines under the panel line, the summary, show what you are
+From the Settings step on, three lines under it, the summary, show what you are
 printing: the parts and how many of each, the filament and profile, and the printer and nozzle.
 At the bottom of every step are the **Back** and **Next** buttons. **Next** stays off until the
 step has what it needs, and the step says what is missing.

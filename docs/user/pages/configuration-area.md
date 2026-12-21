@@ -131,7 +131,7 @@ screen, it follows other users' changes as they happen.
 The screens stop you from making a change the configuration's rules forbid. If the server still
 refuses a save as not valid, the fault is PenguinSlicer's. The screen shows "Something went wrong
 inside PenguinSlicer." and nothing is saved; see
-[Reporting a problem](when-something-goes-wrong.md) for what to send.
+[Reporting a problem](when-something-goes-wrong.md#reporting-a-problem) for what to send.
 
 ## A configuration that cannot be used
 

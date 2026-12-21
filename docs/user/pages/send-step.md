@@ -23,8 +23,8 @@ The step is one column, read from the top, at every width:
 5. the Send button at the bottom.
 
 Every message on this step has the same shape: a white box with a coloured bar down its left side.
-The bar's colour says what kind it is: amber for a caution, red for a failure, blue for a fact. (On
-the other steps a message that only informs is grey.)
+The bar's colour says what kind it is: amber for a caution, red for a failure, blue for a fact, as
+on every step.
 
 ## The printer choice
 

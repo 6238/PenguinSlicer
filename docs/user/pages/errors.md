@@ -600,7 +600,7 @@ and nothing you change can fix it. All of them show the same two sentences:
 when it happened."
 
 There is no error code to copy, because PenguinSlicer's log keeps what is needed to tell one failure
-from another. [When something goes wrong](when-something-goes-wrong.md) says what to send and to
+from another. [Reporting a problem](when-something-goes-wrong.md#reporting-a-problem) says what to send and to
 whom. Where trying again can help, the screen offers it: **Slice again** on the Preview step, or a
 quiet retry by the page. Where it cannot, there is no button. A failure of this kind never has
 Details. Your parts, layout and settings are kept, and reloading the page keeps them too.

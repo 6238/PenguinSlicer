@@ -143,7 +143,7 @@ The server keeps a sliced file for two hours after its slice ends, or two hours 
 ends, whichever is later. Then it deletes it.
 
 The two hours run whether or not your page is open, so you can be looking at a result when it expires.
-At that moment the result is replaced by a grey message: "This plate's slice has expired." and "A
+At that moment the result is replaced by a blue message: "This plate's slice has expired." and "A
 sliced plate is kept for two hours after it is sliced or after its last print ends. Slice it again to
 print it; your parts, layout and settings are unchanged.", with **Slice again**. The same message
 takes the place of Send on the Send step.
@@ -197,7 +197,7 @@ There are two kinds of failure. A failure you can act on says what is wrong and 
 failure inside PenguinSlicer always reads "Something went wrong inside PenguinSlicer." and "Tell
 PenguinSlicer developers what you were doing when it happened.", with **Slice again** when trying
 again may help and no button otherwise. It has no Details: what went wrong goes to PenguinSlicer's log,
-where its developers read it. [When something goes wrong](when-something-goes-wrong.md) says what to send and to whom.
+where its developers read it. [Reporting a problem](when-something-goes-wrong.md#reporting-a-problem) says what to send and to whom.
 
 | What failed | What to do | Buttons |
 |---|---|---|

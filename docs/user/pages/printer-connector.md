@@ -302,4 +302,4 @@ You do not usually need the log. The printer connector also sends what it report
 along with the printer's own messages with the access code removed, so PenguinSlicer developers can
 usually see what went wrong without asking you for the file. Those records are also how they learn
 how printer models nobody has printed on yet really behave. To report a problem, see
-[When something goes wrong](when-something-goes-wrong.md).
+[Reporting a problem](when-something-goes-wrong.md#reporting-a-problem).
