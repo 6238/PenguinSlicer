@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="fe546bbda05f80fe30eb43c809889bc32eed9060de34a5f4cb705ae59021e1f9">
+<meta name="penguin-docs-inputs" content="3976965afdb25404fca0cb8fd3de57e41c58cd5701a5c95ed0b3da037713fa22">
 <title>1. Getting started · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -11,14 +11,113 @@
 <main class="docs">
 <p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
 <h1 id="getting-started">1. Getting started</h1>
-<p>This page is being written.</p>
-<p><img src="/docs/assets/parts-empty.a417de37be6f.png" alt="The Parts step with no part" width="480" height="300"></p>
+<p>This page says what PenguinSlicer does, where you open it, how you sign in, and how to find
+your way around its panel. You need an Onshape account and Chrome. You do not need a printer
+yet: everything here works before anyone has set one up.</p>
 <h2 id="what-penguinslicer-does">What PenguinSlicer does</h2>
+<p>PenguinSlicer takes parts from Onshape to a 3D printer without a desktop slicer. It slices on
+its own server with Orca Slicer, the open-source slicer, using profiles that are already set
+up, so you do not install anything or tune settings to get a good first print.</p>
+<p>The work is split into five steps, which you go through in order:</p>
+<ol>
+<li>Parts: you choose what to print. You click parts in Onshape, or add STL files, and say how
+many of each.</li>
+<li>Settings: you choose the filament, the printer, the nozzle and a profile, which is a saved
+set of slicing settings for one kind of print.</li>
+<li>Layout: PenguinSlicer lays the parts out on the printer's plate. You can move them, turn
+them, or lay one on another face.</li>
+<li>Preview: PenguinSlicer slices the parts and shows the result layer by layer, with the print
+time and the filament it will use.</li>
+<li>Send: you send the print to a Bambu Lab printer, or download the file and print it another
+way.</li>
+</ol>
+<p>Each step is one screen of the panel. The tabs at the top let you go back to any step you have
+already passed.</p>
+<p><img src="/docs/assets/parts-empty.a417de37be6f.png" alt="The Parts step with no part" width="480" height="300"></p>
 <h2 id="where-it-runs">Where it runs</h2>
+<p>PenguinSlicer runs in two places, and both show the same panel:</p>
+<ul>
+<li>In Onshape's right panel. Open a Part Studio or an Assembly in Onshape and click
+PenguinSlicer's icon among the panels at the right edge of the window. You then add parts by
+clicking them in Onshape.</li>
+<li>In a Chrome tab, at https://penguinslicer.popcornpenguins.com. You then add parts as STL
+files.</li>
+</ul>
+<p>Whether the icon is in Onshape depends on PenguinSlicer having been added to your Onshape
+account. If you cannot find it, use the Chrome tab: it does everything the panel does except
+take clicks from Onshape.</p>
+<p>Chrome is the browser PenguinSlicer is built for, and Edge works too. Safari is refused: it gets
+a page that says &quot;PenguinSlicer needs Chrome.&quot; and nothing else. Firefox has not been tested.</p>
+<p>Your work stays in this browser. The parts you add, how you lay them out and the settings you
+choose are kept in the browser as you go, so closing the tab or reloading the page loses
+nothing. They do not follow you to another computer or another browser. Onshape's panel and a
+Chrome tab on the same computer keep separate work, too.</p>
 <h2 id="signing-in-and-your-onshape-group">Signing in and your Onshape group</h2>
+<p>PenguinSlicer has no accounts or passwords of its own. You sign in with Onshape:</p>
+<ul>
+<li>In a Chrome tab, the page sends you to Onshape, where you sign in if you are not already
+signed in, and approve PenguinSlicer the first time. Onshape then sends you back to the panel.</li>
+<li>In Onshape's panel, the first time, the panel shows a Connect button. Press it. A small window
+opens, goes to Onshape, then says &quot;You are signed in to PenguinSlicer. This window closes by
+itself.&quot; The panel then shows the Parts step.</li>
+</ul>
+<p>When you sign in, PenguinSlicer puts you in your
+<a href="/docs/glossary#onshape-group">Onshape group</a>: the Onshape company or classroom you belong to.
+Everyone in an Onshape group shares two things:</p>
+<ul>
+<li>The configuration: the filaments, profiles and printers everyone chooses from. When someone
+adds a filament or a printer, everyone in the Onshape group sees it.</li>
+<li>The printers themselves: a printer set up once can be sent to by everyone in the Onshape
+group, and everyone sees whether it is free or printing.</li>
+</ul>
+<p>This sharing is why PenguinSlicer can be ready to print for a new person in minutes: someone
+set up the printer once, and everyone after them just prints. No user has rights another lacks.
+Anyone in the Onshape group can change the configuration or add a printer.</p>
+<p>If you belong to several Onshape groups, a Chrome tab lets you choose which one to use, and
+Onshape's panel uses the one the open document belongs to.
+<a href="/docs/signing-in">Signing in, signing out and your Onshape group</a> covers all of this, including
+signing out and a sign-in that fails.</p>
 <h2 id="the-panels-header">The panel's header</h2>
-<p><img src="/docs/assets/header.a417de37be6f.png" alt="The header: the configuration name, the icons and the step tabs" width="480" height="300"></p>
+<p>The top of the panel is the same on every step.</p>
+<p><img src="/docs/assets/header.a417de37be6f.png" alt="The header: the configuration's name, the icons and the step tabs" width="480" height="300"></p>
+<ul>
+<li>The first line reads PenguinSlicer. At its right end are two icons. The question mark in a
+circle is the help icon, described under Getting help below. The pill with a printer, a
+coloured dot and a word is the <a href="/docs/glossary#printer-status-icon">printer-status icon</a>. It says
+whether the printer is free, busy or out of reach. With no printer set up yet it reads
+<strong>No printer</strong>. Rest the pointer on it, or click it, to open the
+<a href="/docs/glossary#printer-details">printer details</a>, a small box with more about the printer.</li>
+<li>The second line names the configuration in use, after the word Config, with a gear at its
+end. The gear, whose tooltip says <strong>Configuration</strong>, opens the
+<a href="/docs/glossary#configuration-area">configuration area</a>, where the Onshape group's printers,
+filaments and profiles are edited. The next page uses it.</li>
+<li>The step tabs follow: a number and a name for each step, with a check mark after a step you
+have finished. In a panel narrower than 480 pixels they shrink to five numbered circles. A
+click on a tab goes to that step when every step before it allows it. When one does not, a
+line under the tabs says which step holds you and why.</li>
+</ul>
+<p>From the Settings step on, three lines under the tabs sum up what you are printing: the parts
+and how many of each, the filament and profile, and the printer and nozzle. At the bottom of
+every step are the Back and Next buttons. Next stays off until the step has what it needs, and
+the step says what is missing.</p>
 <h2 id="getting-help">Getting help</h2>
+<p>There are three places to look:</p>
+<ul>
+<li>The help icon, on any screen, opens about one screenful of help for that screen: what it is
+for, what you do there, and what most often goes wrong. Its last line, Read more, opens the
+documentation page for that screen in a new browser tab, so your work in the panel stays
+where it was. Close the help with ×, the Escape key, or a click beside it.</li>
+<li>The <a href="/docs/glossary#view-tips">view tips</a> are a separate, smaller thing: the question-mark
+buttons inside the 3D views of the Layout and Preview steps. Each says how to move that view
+with the mouse.</li>
+<li>These pages. The how-to pages, read in order, take you from here to a finished print and
+through what to do when something fails.</li>
+</ul>
+<h2 id="what-comes-next">What comes next</h2>
+<p>If someone in your Onshape group has already set up the printer, the printer-status icon shows
+a word such as <strong>Free</strong> in place of No printer, and you can skip ahead to page 3, Print parts
+from Onshape. Otherwise, the next page sets up the printer. It is done once, by anyone in the
+Onshape group, and takes about a quarter of an hour.</p>
 <p class="docs-next">Next: <a href="/docs/set-up-a-printer">2. Set up a printer</a></p>
 </main>
 </body>
