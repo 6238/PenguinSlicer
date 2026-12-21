@@ -78,8 +78,8 @@ whoever notices a print going wrong can stop it.
    this cannot be undone. **Keep printing** closes it and changes nothing.
 
 The button reads Stopping… while PenguinSlicer hands the stop to the printer connector, which
-tells the printer. Then the print card goes, and the last-print card takes its place, saying
-Stopped by you, with the layer reached. The printer ends the print as it does when stopped on its
+tells the printer. Then the print card goes, and in its place comes the last-print card, which
+says how your last print ended: here Stopped by you, with the layer reached. The printer ends the print as it does when stopped on its
 touchscreen, and the icon reads Free.
 
 If the stop does not reach the printer within a minute, or the printer refuses it, the card says
