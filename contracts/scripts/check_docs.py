@@ -7,9 +7,11 @@ check". Its ten rules, each a word that starts every fault it prints:
 
  1. words     no "student", "mentor", "team", "FRC" or "6238"; no contraction; no retired
               phrase; the printer connector's computer never placed by its distance from the
-              printer; "group" only after "Onshape ". Code spans, link targets and the words
-              quoted after "Orca Slicer:" or "The printer says:" are not read. Every IPv4
-              address of a source is in a documentation range.
+              printer (a bare "beside it" only in a sentence naming a computer or the printer
+              connector); "group" only after "Onshape", a line break allowed between. Code
+              spans, link targets and the words quoted after "Orca Slicer:" or "The printer
+              says:" are not read. Every IPv4 address of a source is in a documentation range;
+              a dotted number with a leading zero (firmware 01.08.03.00) is no address.
  2. quotes    every text in straight double quotes is a sentence PenguinSlicer shows, found in
               the places the product writes them (SENTENCE_FILES and SENTENCE_GLOBS), unless it
               follows "Orca Slicer:" or "The printer says:".
@@ -246,6 +248,20 @@ CURLY_RE = re.compile(r"[“”]")
 BOLD_RE = re.compile(r"\*\*(.+?)\*\*", re.DOTALL)
 SENTENCE_END_RE = re.compile(r"[.!?](?:\s|$)")
 IPV4_RE = re.compile(r"(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.])")
+# The bare "beside it" of check_user_words.py's placing words is short enough to hold in an
+# error report's one sentence, but a page says "the round handle beside it" or "a click beside
+# it" of a screen's parts. The rule is only that the printer connector's computer is never placed
+# by its distance, so on a page "beside it" is a fault only in a sentence that names a computer or
+# the printer connector. Every other placing word ("computer beside", "near the printer", ...) is
+# a fault wherever it stands.
+BESIDE_IT_RE = re.compile(r"beside\s+it", re.IGNORECASE)
+ABOUT_THE_COMPUTER_RE = re.compile(r"\b(?:computers?|printer\s+connectors?)\b", re.IGNORECASE)
+# Where a sentence of prose begins or ends: a stop, a colon or a semicolon before a space, a blank
+# line, or a list item's start.
+# GROUP_RE's look-behind takes one space after "Onshape"; a page wraps its lines and indents a list
+# item's next line, so "Onshape" may end one line and "group" begin the next after spaces.
+ONSHAPE_BEFORE_RE = re.compile(r"\bOnshape\s+$", re.IGNORECASE)
+SENTENCE_BREAK_RE = re.compile(r"[.!?:;](?=\s|$)|\n\s*\n|\n\s*(?:[-*+]|\d+\.)\s")
 
 
 class Block(NamedTuple):
@@ -655,6 +671,12 @@ def rule_words(docs, faults):
                     prose = prose[:start] + re.sub(r"[^\n]", " ", prose[start:end]) + prose[end:]
             for regex, what in checks:
                 for hit in regex.finditer(prose):
+                    if (regex is NOT_THE_CONNECTORS_WORDS_RE
+                            and BESIDE_IT_RE.fullmatch(hit.group(0))
+                            and not ABOUT_THE_COMPUTER_RE.search(_sentence_at(prose, hit))):
+                        continue
+                    if regex is GROUP_RE and ONSHAPE_BEFORE_RE.search(prose, 0, hit.start()):
+                        continue      # "Onshape" at a line's end, "group" on the next
                     faults.append(Fault(source.rel, block.line + prose.count("\n", 0, hit.start()),
                                         "words", f'"{" ".join(hit.group(0).split())}" {what}'))
             for hit in CURLY_RE.finditer(prose):
@@ -664,10 +686,21 @@ def rule_words(docs, faults):
         _addresses(source.rel, source.text, faults, "words")
 
 
+def _sentence_at(prose, hit):
+    """The sentence of `prose` that holds `hit`, from the break before it to the break after."""
+    start = 0
+    for brk in SENTENCE_BREAK_RE.finditer(prose, 0, hit.start()):
+        start = brk.end()
+    after = SENTENCE_BREAK_RE.search(prose, hit.end())
+    return prose[start:after.start() if after else len(prose)]
+
+
 def _addresses(rel, text, faults, rule):
     for hit in IPV4_RE.finditer(text):
         if any(int(part) > 255 for part in hit.groups()):
             continue
+        if any(len(part) > 1 and part.startswith("0") for part in hit.groups()):
+            continue      # a version such as firmware 01.08.03.00, never an address
         address = ipaddress.ip_address(hit.group(0))
         if not any(address in network for network in DOCUMENTATION_RANGES):
             faults.append(Fault(rel, _line(text, hit.start()), rule,
@@ -1213,7 +1246,22 @@ PLANTINGS = [
     ("the computer placed beside the printer", [(FS, "runs on a computer on the same network as",
                                                  "runs on a computer beside the printer, on")],
      ("words", FS)),
+    ("the printer connector placed beside it", [(AS, A1, "Keep the printer connector beside it. "
+                                                 + A1)], ("words", AS)),
+    ("the computer placed beside it, in a list item", [(AS, A1, "Plug it in.\n\n- The computer "
+                                                        "that runs it stays beside it.\n\n" + A1)],
+     ("words", AS)),
+    ("a screen's part beside it", [(AS, A1, "Press the ? button beside it. A click beside it "
+                                            "closes the help. " + A1)], None),
+    ("beside it, the computer named in another sentence", [(AS, A1, "Use the computer. The "
+                                                            "handle beside it turns the part. "
+                                                            + A1)], None),
+    ("a firmware version with leading zeros", [(AS, A1, "Firmware 01.08.03.00 or later works. "
+                                                + A1)], None),
     ("group alone", [(AS, A1, "Your group sees it. " + A1)], ("words", AS)),
+    ("Onshape group across a wrapped list item", [(AS, A1, "Read this.\n\n- Your [Onshape\n  group]"
+                                                   "(glossary.md#onshape-group) sees it.\n\n"
+                                                   + A1)], None),
     ("a typographic quotation mark", [(AS, A1, "“Free” shows. " + A1)], ("words", AS)),
     ("an address outside the documentation ranges", [(AS, A1, "Type `10.1.2.3` there. " + A1)],
      ("words", AS)),
@@ -1389,6 +1437,8 @@ PLANTINGS = [
      ("scene", SCENE)),
     ("an address outside the documentation ranges in the scene", [(SCENE, "192.0.2.10", "10.0.0.7")],
      ("scene", SCENE)),
+    ("a JSON key group in the scene", [(SCENE, '"ip": "192.0.2.10"',
+                                        '"ip": "192.0.2.10", "group": "quillmont"')], None),
 ]
 
 

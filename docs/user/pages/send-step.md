@@ -119,7 +119,7 @@ worked out for the nozzle. Whatever the printer does not report about its nozzle
 
 ## Print from
 
-When the printer reports its filament sources, **Print from** is the card's last row. A
+When the printer reports where it can feed filament from, **Print from** is the card's last row. A
 [filament source](glossary.md#filament-source) is where the printer feeds filament from: the external
 spool, or a slot of an AMS (Bambu Lab's automatic material system). There is one line for each, with
 the spool's colour, its material and its name, and the word empty for a slot with no spool. An AMS slot reads

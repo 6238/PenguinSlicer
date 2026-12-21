@@ -240,7 +240,7 @@ On the old computer:
 
 1. Stop the printer connector: click in its terminal window and press Ctrl-C. The window shows
    `The printer connector is stopping.`
-2. Copy `connector.py` and the `printer-connector` folder beside it to a USB stick, or to a shared
+2. Copy `connector.py` and its `printer-connector` folder to a USB stick, or to a shared
    folder the new computer can open. Copy both, side by side.
 
 On the new computer:

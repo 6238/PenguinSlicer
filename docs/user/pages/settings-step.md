@@ -171,9 +171,9 @@ While nothing is changed, the **Advanced settings** button stands alone under th
 opens advanced settings, the view of every setting you can change, which covers the whole panel.
 [Advanced settings](advanced-settings.md) describes it.
 
-Once a setting is changed, a yellow changes box takes the button's place. It is headed, for example,
-"2 settings changed from Structural", then one line for each change, then the **Advanced settings**
-button. Each line is a link that opens advanced settings at that setting, with its section open and
+Once a setting is changed, a yellow changes box takes the button's place. Its heading says how many
+settings changed and from which profile, for example 2 settings changed from Structural. Under it
+come one line for each change, then the **Advanced settings** button. Each line is a link that opens advanced settings at that setting, with its section open and
 the setting scrolled into sight and flashed. Its tooltip says so, for example "Open advanced settings
 at Brim type". A filament setting's line ends with (filament) and opens the Filament tab. The box has
 no way to clear every change; **Reset all** is in advanced settings.

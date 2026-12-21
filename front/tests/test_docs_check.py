@@ -1,8 +1,7 @@
 """The documentation check (contracts/scripts/check_docs.py) finds every fault it plants in its own
-fixture tree, `contracts/scripts/fixtures/docs/`, and passes that tree clean. Its time is printed,
-so drift is seen without failing a test for it (the design's details, "The documentation check").
-
-The run over the whole documentation is added once every page is written."""
+fixture tree, `contracts/scripts/fixtures/docs/`, and passes that tree clean; and the whole
+documentation of this checkout passes it. Each run's time is printed, so drift is seen without
+failing a test for it (the design's details, "The documentation check")."""
 
 import importlib.util
 import time
@@ -29,3 +28,12 @@ def test_the_documentation_check_finds_every_fault_it_plants(capsys):
     with capsys.disabled():
         print(f"\ncheck_docs.py --self-test: {took:.2f} s")
     assert wrong == []
+
+
+def test_the_whole_documentation_passes_the_check(capsys):
+    start = time.perf_counter()
+    faults = CHECK_DOCS.check(ROOT)
+    took = time.perf_counter() - start
+    with capsys.disabled():
+        print(f"\ncheck_docs.py: {took:.2f} s")
+    assert [str(f) for f in faults] == []

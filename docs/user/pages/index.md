@@ -9,16 +9,14 @@ learn how PenguinSlicer works and how it handles problems. The how-to pages tell
 from the first time you open PenguinSlicer to recovering when something goes wrong. The
 reference pages cover each screen and topic completely, for when you want every detail.
 
-A few of PenguinSlicer's own words appear in the titles below. An
-[Onshape group](glossary.md#onshape-group) is the Onshape company or classroom whose users
-share one set of printers and settings. The [printer connector](glossary.md#printer-connector)
-is a small program that runs on a computer on the same network as the printer and passes
-prints to it. The [configuration area](glossary.md#configuration-area) is where an
-Onshape group's printers, filaments and profiles are edited. [Advanced settings](glossary.md#advanced-settings)
-is the view of every slicing setting. The [printer-status icon](glossary.md#printer-status-icon)
-at the top of the panel shows what the printer is doing, and the
-[printer details](glossary.md#printer-details) open from it. The
-[glossary](glossary.md) explains every other term.
+A few of PenguinSlicer's own words appear in the titles below. An Onshape group is the
+Onshape company or classroom whose users share one set of printers and settings. The printer
+connector is a small program that runs on a computer on the same network as the printer and
+passes prints to it. The configuration area is where an Onshape group's printers, filaments
+and profiles are edited. Advanced settings is the view of every slicing setting. The
+printer-status icon at the top of the panel shows what the printer is doing, and the printer
+details open from it. The last page below, Words PenguinSlicer uses, explains every other
+term.
 
 ## How-to pages: read these in order
 
