@@ -396,19 +396,17 @@ test('no printer paired: the note and the link to how to pair a printer', () => 
   assert.equal(d.title, 'No printer');
   assert.deepEqual(text(d), ['PenguinSlicer needs to be paired with a printer.']);
   assert.equal(d.rows[0].link.text, 'How to pair a printer');
-  assert.equal(d.rows[0].link.href, `${PAGE_ON_GITHUB}`);
+  assert.equal(d.rows[0].link.href, PAIRING_PAGE);
 });
 
-// The page "How to pair a printer" (docs/guides/how-to-pair-a-printer.md), read on GitHub since
-// nothing serves it, with its section on bringing the printer connector up to date.
-const PAGE_ON_GITHUB = 'https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md';
+// "How to pair a printer" leads to the documentation page "Set up a printer"; "How to update it" to
+// the section on bringing the printer connector up to date (src/docs-links.js, whose every address
+// tests/docs-links.test.js holds to its page).
+const PAIRING_PAGE = '/docs/set-up-a-printer';
 
-test('the two links lead to the page on how to pair a printer, which exists with the section the second names', () => {
-  const page = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'guides', 'how-to-pair-a-printer.md'), 'utf8');
-  assert.match(page, /^# How to pair a printer$/m);
-  assert.match(page, /^## Bringing the printer connector up to date$/m);
+test('the second link leads to the section on bringing the printer connector up to date', () => {
   const old = details({ ...printerOf('printer-free.json'), connector: { version: '1.0.3', outdated: true } });
-  assert.equal(old.rows.at(-1).link.href, `${PAGE_ON_GITHUB}#bringing-the-printer-connector-up-to-date`);
+  assert.equal(old.rows.at(-1).link.href, '/docs/run-the-printer-connector#bringing-the-printer-connector-up-to-date');
 });
 
 test('free, from a front server of before the last ending: nothing printing, and no line of the last print', () => {

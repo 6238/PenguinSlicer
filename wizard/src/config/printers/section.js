@@ -15,7 +15,7 @@
 // of config/form.js: an item's `remove` ({label, confirm}, the confirmation worked out when Remove
 // is pressed), and a task's `task` and `button` (its one button, the foot's), its dirty() saying
 // something was typed.
-import { CONNECTOR_GUIDE } from '../../outage-model.js';
+import { DOCS_LINKS } from '../../docs-links.js';
 import { groupName } from '../../pairing.js';
 import { CANCEL, TRY_AGAIN } from '../../sentences.js';
 import * as P from '../../sentences/printers-sentences.js';
@@ -31,12 +31,12 @@ const SECTION = 'printers';
 // The section's screens by name, which its `screens` object is built from and which the help
 // overlay's choice of help text imports (help/screen-help-choice.js).
 export const PRINTERS_SCREENS = Object.freeze({ list: 'list', printer: 'printer', connector: 'connector', pair: 'pair', add: 'add' });
-const GUIDES = CONNECTOR_GUIDE.replace(/printer-connector$/, '');
+// the screens' links to documentation pages (../../docs-links.js)
 export const LINKS = {
-  run: `${CONNECTOR_GUIDE}#start-it`,
-  moving: `${CONNECTOR_GUIDE}#moving-the-printer-connector-to-another-computer`,
-  whatChanges: `${GUIDES}bambu-lab-printer-ready#what-this-changes-on-the-printer`,
-  whereToFind: `${GUIDES}bambu-lab-printer-ready#turning-the-two-modes-on`,
+  run: DOCS_LINKS.connectorStart,
+  moving: DOCS_LINKS.connectorMoving,
+  whatChanges: DOCS_LINKS.modesChange,
+  whereToFind: DOCS_LINKS.modesWhere,
 };
 const LABELS = { access_code: P.ACCESS_CODE_LABEL, address: P.IP_ADDRESS_LABEL };
 const NEW_LABELS = { access_code: P.NEW_ACCESS_CODE, address: P.NEW_IP_ADDRESS };

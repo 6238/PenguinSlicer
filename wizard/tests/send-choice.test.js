@@ -233,13 +233,13 @@ test('the signed-commands warning: the printer\'s warning with How to check, to 
   const w = signedWarningOf(p1s);
   assert.equal(w.what, p1s.printer_warnings[0].message);
   assert.equal(w.todo, p1s.printer_warnings[0].remedy);
-  assert.deepEqual(w.link, { text: 'How to check', href: '/guides/bambu-lab-printer-ready#the-p1-family-the-bambu-lab-p1p-and-p1s' });
+  assert.deepEqual(w.link, { text: 'How to check', href: '/docs/printer-models#the-p1-family-the-bambu-lab-p1p-and-p1s' });
   assert.equal(signedWarningOf(printer('Shop H2S')), null);
-  assert.equal(guideOf('Bambu Lab H2S'), '/guides/bambu-lab-printer-ready#the-h2-family-the-bambu-lab-h2s');
-  assert.equal(guideOf('Bambu Lab X1E'), '/guides/bambu-lab-printer-ready#the-x1-family-the-bambu-lab-x1-carbon-x1-and-x1e');
-  assert.equal(guideOf('Bambu Lab A1 mini'), '/guides/bambu-lab-printer-ready#the-a1-family-the-bambu-lab-a1-and-a1-mini');
-  assert.equal(guideOf('Bambu Lab P2S'), '/guides/bambu-lab-printer-ready#the-bambu-lab-p2s');
-  assert.equal(guideOf(null), '/guides/bambu-lab-printer-ready#which-models-penguinslicer-sends-to');
+  assert.equal(guideOf('Bambu Lab H2S'), '/docs/printer-models#the-h2-family-the-bambu-lab-h2s');
+  assert.equal(guideOf('Bambu Lab X1E'), '/docs/printer-models#the-x1-family-the-bambu-lab-x1-carbon-x1-and-x1e');
+  assert.equal(guideOf('Bambu Lab A1 mini'), '/docs/printer-models#the-a1-family-the-bambu-lab-a1-and-a1-mini');
+  assert.equal(guideOf('Bambu Lab P2S'), '/docs/printer-models#the-bambu-lab-p2s');
+  assert.equal(guideOf(null), '/docs/printer-models#which-models-penguinslicer-sends-to');
 });
 
 test('no supported printer: the two lines when the Onshape group has none, and when none it has is supported', () => {
