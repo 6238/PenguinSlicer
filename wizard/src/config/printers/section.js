@@ -28,6 +28,9 @@ import { catalogPrintersOf, connectorAboutLine, connectorRows, connectorTitleLin
 
 export const PRINTERS_LABEL = 'Printers';
 const SECTION = 'printers';
+// The section's screens by name, which its `screens` object is built from and which the help
+// overlay's choice of help text imports (help/screen-help-choice.js).
+export const PRINTERS_SCREENS = Object.freeze({ list: 'list', printer: 'printer', connector: 'connector', pair: 'pair', add: 'add' });
 const GUIDES = CONNECTOR_GUIDE.replace(/printer-connector$/, '');
 export const LINKS = {
   run: `${CONNECTOR_GUIDE}#start-it`,
@@ -382,7 +385,13 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
   return {
     id: SECTION,
     label: PRINTERS_LABEL,
-    first: 'list',
-    screens: { list, printer, connector, pair, add },
+    first: PRINTERS_SCREENS.list,
+    screens: {
+      [PRINTERS_SCREENS.list]: list,
+      [PRINTERS_SCREENS.printer]: printer,
+      [PRINTERS_SCREENS.connector]: connector,
+      [PRINTERS_SCREENS.pair]: pair,
+      [PRINTERS_SCREENS.add]: add,
+    },
   };
 }

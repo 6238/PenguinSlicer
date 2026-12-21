@@ -20,9 +20,10 @@
 //
 // The area belongs to the Onshape group it was opened for: it reads that group's configuration
 // (saving.js) when it opens, every save carries that group, and a change of the current Onshape
-// group closes it, asking first. Its state lives in the page's memory only. It keeps two fields in
-// the store: `configOpen` while it is open, and `configDirty` while its form has changes not saved,
-// which reloading for a new version waits on (reloading.js). Closing it reads the page's
+// group closes it, asking first. Its state lives in the page's memory only. It keeps three fields in
+// the store: `configOpen` while it is open, `configDirty` while its form has changes not saved,
+// which reloading for a new version waits on (reloading.js), and `configScreen`, the screen it
+// draws, which the help overlay's choice of help text reads (help/screen-help-choice.js). Closing it reads the page's
 // configuration again (panel.reloadConfiguration), as a save does, so the page takes the new
 // configuration at once.
 //
@@ -129,7 +130,21 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   function setFlags() {
     const dirty = Boolean(shown && form && !busy && form.dirty());
     const state = store.get();
-    if (Boolean(state.configOpen) !== shown || Boolean(state.configDirty) !== dirty) store.set({ configOpen: shown, configDirty: dirty });
+    const screen = screenShown();
+    const before = state.configScreen ?? null;
+    const sameScreen = screen === before || (screen && before && screen.section === before.section && screen.screen === before.screen);
+    if (Boolean(state.configOpen) !== shown || Boolean(state.configDirty) !== dirty || !sameScreen) {
+      store.set({ configOpen: shown, configDirty: dirty, configScreen: screen });
+    }
+  }
+
+  // The screen drawn, {section, screen}, which the store keeps as `configScreen` for the help
+  // overlay's choice of help text (help/screen-help-choice.js); before the configuration is read,
+  // the screen the area opens on. null while the area is closed.
+  function screenShown() {
+    if (!shown || !at) return null;
+    const screen = at.screen ?? sectionOf(at.section)?.first ?? null;
+    return screen ? { section: at.section, screen } : null;
   }
 
   // ---- the guard on every way off a form
