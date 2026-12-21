@@ -23,14 +23,15 @@ You work in five steps, in order:
 5. Send: you send the print to a Bambu Lab printer, or download the file and print it another
    way.
 
-Each step is one screen of the panel, PenguinSlicer's narrow window. The tabs at its top take
-you back to any step you have already passed.
+Each step is one screen of the [panel](glossary.md#panel), the narrow column that is
+PenguinSlicer on your screen. The tabs at its top take you back to any step you have already
+passed.
 
 ![The Parts step with no part](picture:parts-empty)
 
 ## Where it runs
 
-You can open the panel in two places:
+You can open PenguinSlicer in two places:
 
 - In Onshape's right panel. Open a Part Studio or an Assembly in Onshape and click
   PenguinSlicer's icon among the panels at the right edge of the window. You then add parts by
@@ -38,9 +39,10 @@ You can open the panel in two places:
 - In a Chrome tab, at https://penguinslicer.popcornpenguins.com. You then add parts as STL
   files.
 
-Whether PenguinSlicer's icon is in Onshape depends on PenguinSlicer having been added to your
-Onshape account. If you cannot find it, use the Chrome tab: it does everything Onshape's right
-panel does except take clicks from Onshape.
+The icon is in Onshape only once whoever runs PenguinSlicer's app in Onshape has made it available
+to your Onshape account, or to the company or classroom you work in; you cannot add it yourself. If
+it is not among the panels, ask whoever gave you access to PenguinSlicer, and use the Chrome tab
+meanwhile: it does everything Onshape's right panel does except take clicks from Onshape.
 
 Chrome is the browser PenguinSlicer is built for, and Edge works too. Safari is refused: it
 gets a page that says "PenguinSlicer needs Chrome." and nothing else. Nobody has tested
@@ -108,7 +110,7 @@ The top of the panel is the same on every step.
   are, and the [line under the step tabs](glossary.md#line-under-the-step-tabs) says which step
 holds you and why.
 
-From the Settings step on, three lines under it, the summary, show what you are
+From the Settings step on, three lines under the step tabs, the summary, show what you are
 printing: the parts and how many of each, the filament and profile, and the printer and nozzle.
 At the bottom of every step are the **Back** and **Next** buttons. **Next** stays off until the
 step has what it needs, and the step says what is missing.

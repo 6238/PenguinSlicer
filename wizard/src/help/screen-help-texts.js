@@ -699,7 +699,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Here you change one printer's name, its connection values and its nozzles. PenguinSlicer asks the printer connector for the serial number, IP address and access code when you open this screen, since only the printer connector keeps the access code."
+            "text": "Here you change one printer's name, its serial number, IP address and access code, and its nozzles. PenguinSlicer asks the printer connector for those three values when you open this screen, since only the printer connector keeps the access code."
           }
         ]
       },
@@ -754,7 +754,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "While the printer connector is not connected, the three values cannot be shown. The Nozzle menu of the Settings step offers only the nozzles listed here, so add each nozzle you own. "
+            "text": "While the printer connector is not connected, the three values cannot be shown. The Nozzle menu of the Settings step offers the nozzles listed here and the one fitted now, so add each nozzle you own. "
           },
           {
             "bold": "Remove this printer"
@@ -769,7 +769,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Printers, printer connectors and nozzles in the configuration area",
       "href": "/docs/printers-section#a-printers-screen"
     },
-    "source": "1b50a3675a4f19fdd4d5f819fd406cc819d664db2688061187f8d594c019ebec"
+    "source": "93520c29eb8621a157e687334bfc61db00c837d33273cff7c63d0e5cf05e873b"
   },
   "config-printers": {
     "title": "Printers",
@@ -1010,7 +1010,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "The values shown are Orca Slicer's for the printer and nozzle chosen, so they may differ on another printer type. Layer height and line widths follow the nozzle and the layers, so you cannot change them here."
+            "text": "The values shown are Orca Slicer's for the printer and nozzle chosen on the Settings step, so they may differ on another printer type. Layer height and line widths follow the nozzle and the layers, so you cannot change them here."
           }
         ]
       }
@@ -1019,7 +1019,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Filaments and profiles in the configuration area",
       "href": "/docs/filaments-section#a-profiles-advanced-settings"
     },
-    "source": "8cebb2293dd8cde71a32ef5877ad18d342f54f526c932deb97555b07c51747e1"
+    "source": "ffaaa6e135b577c794eccf825290e6317ea17cded6904a319317431569b3d785"
   },
   "step-layout": {
     "title": "The Layout step",
@@ -1043,7 +1043,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
           ],
           [
             {
-              "text": "Select an instance, then click one of its white patches to lay it on that face. Every instance of that part turns with it. Hold Alt to change only the selected ones."
+              "text": "Select an instance, then click one of its white patches to lay it on that face. Every instance of that part follows. Hold Alt to change only the selected ones."
             }
           ],
           [
@@ -1077,7 +1077,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Layout step",
       "href": "/docs/layout-step"
     },
-    "source": "aa1b709457b62a6aa7c73bec5838a94fb94b4ca71a9ff14245c7230580d5c441"
+    "source": "f03821f80fbfbc82c92b3c4127af65db542e43a04175f0509352fdbea90e3db6"
   },
   "step-parts": {
     "title": "The Parts step",
@@ -1206,7 +1206,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Printer"
             },
             {
-              "text": " row. If it is of another printer type or needs another nozzle, the step says whether the parts must be sliced or laid out again."
+              "text": " row. If it is of another printer type or lacks the nozzle chosen, the step says what must happen first."
             }
           ],
           [
@@ -1222,13 +1222,13 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
           ],
           [
             {
-              "text": "Check that the printer's build plate is clear and the filament is loaded, then press "
+              "text": "Check that the build plate is clear and the filament is loaded, then press "
             },
             {
               "bold": "Send"
             },
             {
-              "text": ". The print starts at once, with no question."
+              "text": ". The print starts at once."
             }
           ]
         ]
@@ -1236,13 +1236,25 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "To save the file instead, choose "
+            "text": "After Send, the print card here follows the print, with "
+          },
+          {
+            "bold": "Cancel sending"
+          },
+          {
+            "text": " until it starts and "
+          },
+          {
+            "bold": "Stop print"
+          },
+          {
+            "text": " while it prints; the last-print card then says how it ended. Send stays off while the printer is printing, since PenguinSlicer queues no prints, and while it reports another nozzle than one you picked. For a P2S, choose "
           },
           {
             "bold": "Download the sliced file"
           },
           {
-            "text": " from the menu on the Send button. Send stays off while the printer is printing, since PenguinSlicer does not queue prints, and while it reports a different nozzle from the one the parts were sliced for. For a P2S, which PenguinSlicer cannot send to yet, download the file."
+            "text": " from the menu on the Send button."
           }
         ]
       }
@@ -1251,7 +1263,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Send step and the print card",
       "href": "/docs/send-step"
     },
-    "source": "7b6cee7c9fc5e77bc62757b1112848aa477c27e2def3b141e86f61c923cbe69f"
+    "source": "41d38f869fb4cba5224685fcb79b5981508e304422318c8fc237c5b4d82c91f9"
   },
   "step-settings": {
     "title": "The Settings step",
@@ -1312,7 +1324,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "A greyed printer cannot print the filament you chose. Pick another filament first, or another printer. Changing the filament or the profile clears every change you made here and in advanced settings, so choose those two first. When a profile asks for a value the printer cannot take, an amber line names it and Next stays off until you choose another nozzle or profile. On the H2S's 0.8 mm nozzle, every profile PenguinSlicer ships fails at the Preview step."
+            "text": "A greyed printer cannot print the filament you chose. Pick another filament first, or another printer. Changing the filament or the profile clears every change you made here and in advanced settings, so choose those two first. When a profile asks for a value the printer cannot take, an amber line names it and Next stays off until you choose another nozzle or profile. On the H2S's 0.8 mm nozzle, set Supports to Off, or every profile PenguinSlicer ships fails at the Preview step."
           }
         ]
       }
@@ -1321,6 +1333,6 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Settings step",
       "href": "/docs/settings-step"
     },
-    "source": "13796b7826a0350e92219a8b8e3824ff5cbd75b8d230c332a74abba987bf78aa"
+    "source": "29869dfc9d2ab4fdbc2453f275276e0a301ad2fd26cbd79f51e42abda712c54a"
   }
 });
