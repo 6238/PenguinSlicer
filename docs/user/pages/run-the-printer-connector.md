@@ -107,11 +107,10 @@ network, not about whether the printer connector runs. The printer details in Pe
 the same and give the steps. [The connection check](printer-connector.md#the-connection-check)
 explains each step.
 
-One of those sentences is wrong in one detail. When the printer refused the access code, the
-line says to type the access code again when you run `pair`. `pair` asks for no access code.
-Read the access code on the printer's touchscreen, under Settings, then LAN Only, and enter it in
-PenguinSlicer instead: in the configuration area, choose **Printers**, then the printer, press
-**Change** beside the access code, type it, and press **Save**.
+When the printer refused the access code, the line says "The printer refused the access code.
+Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's
+screen in the configuration area, press Change beside Access code and type it there." On an H2S
+the access code is under Settings, then LAN Only. Press **Save** once it is typed.
 
 ## Start it
 

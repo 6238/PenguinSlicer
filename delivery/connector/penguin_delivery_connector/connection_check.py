@@ -259,8 +259,10 @@ def sentence(step, finding, commands):
     elif step.name == 'tls':
         text = f"The secure connection to the printer failed: {detail}."
     elif step.name == 'login' and step.reason == 'access_code':
-        text = ("The printer refused the access code. Check it against the one on the "
-                f"printer's screen, and type it again when you run {commands.say('pair')}.")
+        # `pair` asks for no access code: it is changed only in PenguinSlicer.
+        text = ("The printer refused the access code. Read the access code on the printer's "
+                "touchscreen. Then, in PenguinSlicer, open the printer's screen in the "
+                "configuration area, press Change beside Access code and type it there.")
     elif step.name == 'login':
         # No answer, a dropped connection, or a refusal for a cause other than the access
         # code: nothing says the code is wrong.

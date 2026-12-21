@@ -203,16 +203,13 @@ begins `printer:`. When every step passed, that line reads
 | reach the printer's two ports | Opens the printer's two network ports, each within 5 seconds | `This computer cannot reach the printer at that address: the printer is off, the address is wrong or has changed, or this computer is on a network other than the printer's (…).` |
 | nothing on this computer in the way | Asked only when the ports failed: whether the computer's own system is blocking the printer connector | On a Mac, when macOS blocks it: `macOS is keeping the printer connector from reaching the printer. In System Settings, Privacy & Security, Local Network, allow the app this window belongs to (Terminal or the one you use). If this window belongs to a session (tmux, screen) that was started before you allowed it, run the printer connector from a new window.` |
 | the secure connection | The printer's encrypted connection, and that the printer there has the serial number expected | `The secure connection to the printer failed: ….`, or `The device at that address is not the printer with that serial number: …. Check the serial number on the printer's screen, under Settings, then Device and Serial Number.` |
-| the login | The login with the access code, within 10 seconds | `The printer refused the access code. Check it against the one on the printer's screen, and type it again when you run uv run connector.py pair.` or, for any other failure, `The printer did not complete the login (…). Run uv run connector.py pair again; if it goes on, turn the printer off and on.` |
-
-In these lines the printer's screen is its touchscreen. The login line's advice to type the access
-code again when you run `pair` is out of date: `pair` asks nothing. To give the printer connector a
-new access code, read it on the printer's touchscreen (Settings, then LAN Only on an H2S), then in
-PenguinSlicer open the printer's screen in the configuration area, press **Change** beside the
-access code, type it and press **Save**. See
-[Changing the access code or the IP address](printers-section.md#changing-the-access-code-or-the-ip-address).
+| the login | The login with the access code, within 10 seconds | `The printer refused the access code. Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's screen in the configuration area, press Change beside Access code and type it there.` or, for any other failure, `The printer did not complete the login (…). Run uv run connector.py pair again; if it goes on, turn the printer off and on.` |
 | the first printer message | Asks the printer for a report under its serial number; one must come within 10 seconds | `The printer accepted the access code and sent nothing under this serial number: check the serial number, then that the printer is in LAN-only mode with Developer Mode on.` |
 | the file port | The same login on the printer's file port, which a send uses to upload | `The printer's file port refused the same login: a send would fail at the upload (…).` |
+
+In the secure connection's line, the printer's screen is its touchscreen. After the access code is
+typed, press **Save**: see
+[Changing the access code or the IP address](printers-section.md#changing-the-access-code-or-the-ip-address).
 
 The check blames the computer's own system only when it has evidence. On a Mac, it tries the same
 connection with a tool macOS always lets reach the local network. If that tool gets through, macOS

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="877834faa9c215b481b1ed3176046de7d56d4ea17f3654c4a5dcaa583f530d23">
+<meta name="penguin-docs-inputs" content="7a82e28fb56cdce37f97fe85c764f23a8a3b7576ca2bd31571a7a76a8ba1ea06">
 <title>The printer connector · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -221,18 +221,23 @@ begins <code>printer:</code>. When every step passed, that line reads
 <tr>
 <td>the login</td>
 <td>The login with the access code, within 10 seconds</td>
-<td><code>The printer refused the access code. Check it against the one on the printer's screen, and type it again when you run uv run connector.py pair.</code> or, for any other failure, <code>The printer did not complete the login (…). Run uv run connector.py pair again; if it goes on, turn the printer off and on.</code></td>
+<td><code>The printer refused the access code. Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's screen in the configuration area, press Change beside Access code and type it there.</code> or, for any other failure, <code>The printer did not complete the login (…). Run uv run connector.py pair again; if it goes on, turn the printer off and on.</code></td>
+</tr>
+<tr>
+<td>the first printer message</td>
+<td>Asks the printer for a report under its serial number; one must come within 10 seconds</td>
+<td><code>The printer accepted the access code and sent nothing under this serial number: check the serial number, then that the printer is in LAN-only mode with Developer Mode on.</code></td>
+</tr>
+<tr>
+<td>the file port</td>
+<td>The same login on the printer's file port, which a send uses to upload</td>
+<td><code>The printer's file port refused the same login: a send would fail at the upload (…).</code></td>
 </tr>
 </tbody>
 </table>
-<p>In these lines the printer's screen is its touchscreen. The login line's advice to type the access
-code again when you run <code>pair</code> is out of date: <code>pair</code> asks nothing. To give the printer connector a
-new access code, read it on the printer's touchscreen (Settings, then LAN Only on an H2S), then in
-PenguinSlicer open the printer's screen in the configuration area, press <strong>Change</strong> beside the
-access code, type it and press <strong>Save</strong>. See
-<a href="/docs/printers-section#changing-the-access-code-or-the-ip-address">Changing the access code or the IP address</a>.
-| the first printer message | Asks the printer for a report under its serial number; one must come within 10 seconds | <code>The printer accepted the access code and sent nothing under this serial number: check the serial number, then that the printer is in LAN-only mode with Developer Mode on.</code> |
-| the file port | The same login on the printer's file port, which a send uses to upload | <code>The printer's file port refused the same login: a send would fail at the upload (…).</code> |</p>
+<p>In the secure connection's line, the printer's screen is its touchscreen. After the access code is
+typed, press <strong>Save</strong>: see
+<a href="/docs/printers-section#changing-the-access-code-or-the-ip-address">Changing the access code or the IP address</a>.</p>
 <p>The check blames the computer's own system only when it has evidence. On a Mac, it tries the same
 connection with a tool macOS always lets reach the local network. If that tool gets through, macOS
 is blocking the printer connector. On Windows and Linux there is no such test yet, so a failure
