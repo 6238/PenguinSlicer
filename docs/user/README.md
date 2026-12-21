@@ -208,7 +208,7 @@ Onshape group Quillmont Makers, the users Sam Rivera and Alex Chen, the printer 
 with Shop H2S and Lab P1S, addresses of the documentation ranges, a fixed clock and time zone).
 The scene answers every request the pictured screens make, from the slice service's own catalog
 code for the table of settings and the catalog; a request it does not answer refuses the picture.
-It writes only the pictures whose bytes changed, into
+It writes only the pictures that show something else, into
 `front/src/penguin_front/docs_pages/assets/pictures/`, with `manifest.json` beside them.
 
 - **Each picture's text is checked as it is taken**: the visible text and every `title`,
@@ -218,10 +218,14 @@ It writes only the pictures whose bytes changed, into
   picture, naming the text. Orca's explanations of settings are set aside first.
 - **Budgets:** 300,000 bytes a picture and 8,000,000 in all; the command refuses a picture over
   either, and the front server's suite holds both from the files.
+- **What counts as a change.** Two takes of an unchanged screen are not always the same bytes: on a
+  loaded machine Chromium draws a blurred shadow a level apart from one take to the next. A picture
+  changed only when its size differs or a colour channel of a pixel moves more than
+  `PIXEL_TOLERANCE` (8 of 255); text drawn or gone moves channels by tens to hundreds.
 - **`CHECK=1`** takes every picture into a scratch folder, which it names, and lists the ones that
-  differ from the committed ones, writing nothing in the checkout. Another machine or browser
-  draws every picture slightly differently, so it runs in the agent container with the pinned
-  Chromium. `ONLY="<name> …"` takes only those pictures.
+  show something else than the committed ones, writing nothing in the checkout. Another machine or
+  browser draws every picture slightly differently, so it runs in the agent container with the
+  pinned Chromium. `ONLY="<name> …"` takes only those pictures.
 - A full run of the 41 pictures takes about a minute with the build on an aarch64 Linux machine.
 - After a change to the header, every picture changes; after a change to one screen, the pictures
   of that screen. Retake them, then render the pages again, since a picture is a recorded input

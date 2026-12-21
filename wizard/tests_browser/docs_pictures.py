@@ -16,7 +16,9 @@ them.
   (`text_faults`). A request the scene does not answer, or an error
   of the page, refuses the picture too.
 - A picture over MAX_PICTURE_BYTES, or all of them over MAX_ALL_BYTES, is refused (`budget_faults`).
-- Only a picture whose bytes changed is written (`write_pictures`); the manifest gives each picture's
+- Only a picture that shows something else is written (`write_pictures`): bytes that differ but
+  pixels no more than PIXEL_TOLERANCE apart in any channel are the same picture (`same_picture`),
+  since Chromium draws a blurred shadow a level apart from take to take on a loaded machine; the manifest gives each picture's
   size, pixel size, SHA-256 and the hash of wizard/src it was taken from.
 - CHECK=1 takes every picture into a scratch folder, prints the names that differ from the committed
   ones and writes nothing in the checkout. Another machine or browser draws every picture slightly
@@ -40,6 +42,8 @@ import re
 import struct
 import sys
 import tempfile
+import time
+import zlib
 from pathlib import Path
 
 WIZARD = Path(__file__).resolve().parent.parent
@@ -242,16 +246,78 @@ def source_hash(folder=WIZARD / "src"):
     return digest.hexdigest()
 
 
+#: Two takes of one unchanged screen differ by at most this much in any colour channel. Chromium
+#: rasterises a blurred shadow a level apart from one take to the next on a loaded machine (seen:
+#: change-details.png, 1,830 pixels of the change details' shadow one level apart, under a load of
+#: 14; the review of the whole build met the same on six pictures under a load of 5 to 8), so bytes
+#: alone named a different set of pictures each run. A changed screen moves channels by tens to
+#: hundreds where text is drawn or gone.
+PIXEL_TOLERANCE = 8
+_CHANNELS = {0: 1, 2: 3, 4: 2, 6: 4}
+
+
+def png_pixels(data):
+    """(width, height, channels, rows) of an 8-bit, non-interlaced PNG, each row its unfiltered
+    bytes; ValueError for any other PNG."""
+    width, height = png_size(data)
+    depth, kind, interlace = data[24], data[25], data[28]
+    if depth != 8 or kind not in _CHANNELS or interlace:
+        raise ValueError("not an 8-bit, non-interlaced grey or RGB(A) PNG")
+    at, idat = 8, bytearray()
+    while at < len(data):
+        length, chunk = struct.unpack(">I4s", data[at:at + 8])
+        if chunk == b"IDAT":
+            idat += data[at + 8:at + 8 + length]
+        at += 12 + length
+    raw, bpp = zlib.decompress(bytes(idat)), _CHANNELS[kind]
+    stride, rows, prev, i = width * bpp, [], bytearray(width * bpp), 0
+    for _ in range(height):
+        kind_of_filter, line = raw[i], bytearray(raw[i + 1:i + 1 + stride])
+        i += 1 + stride
+        if kind_of_filter == 2:
+            line = bytearray((x + y) & 255 for x, y in zip(line, prev))
+        elif kind_of_filter:
+            for x in range(stride):
+                a = line[x - bpp] if x >= bpp else 0
+                b, c = prev[x], (prev[x - bpp] if x >= bpp else 0)
+                if kind_of_filter == 1:
+                    line[x] = (line[x] + a) & 255
+                elif kind_of_filter == 3:
+                    line[x] = (line[x] + (a + b) // 2) & 255
+                else:
+                    p = a + b - c
+                    pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                    line[x] = (line[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        rows.append(bytes(line))
+        prev = line
+    return width, height, bpp, rows
+
+
+def same_picture(old, new):
+    """Whether two takes show the same screen: the same bytes, or the same size and kind with no
+    colour channel more than PIXEL_TOLERANCE apart."""
+    if old == new:
+        return True
+    try:
+        a, b = png_pixels(old), png_pixels(new)
+    except ValueError:
+        return False
+    if a[:3] != b[:3]:
+        return False
+    return all(ra == rb or max(abs(x - y) for x, y in zip(ra, rb)) <= PIXEL_TOLERANCE
+               for ra, rb in zip(a[3], b[3]))
+
+
 Outcome = collections.namedtuple("Outcome", "written differ folder")
 
 
 def write_pictures(taken, folder, check, source_hash):
-    """Writes `taken` (a file name: its bytes) into `folder`, only the files whose bytes changed,
-    then the manifest; or with `check`, into a new scratch folder, naming the files that differ
-    from `folder`'s and writing nothing in it."""
+    """Writes `taken` (a file name: its bytes) into `folder`, only the pictures that show something
+    else than the file there (`same_picture`), then the manifest; or with `check`, into a new
+    scratch folder, naming those pictures and writing nothing in `folder`."""
     folder = Path(folder)
     differ = sorted(name for name, data in taken.items()
-                    if not (folder / name).is_file() or (folder / name).read_bytes() != data)
+                    if not (folder / name).is_file() or not same_picture((folder / name).read_bytes(), data))
     if check:
         scratch = Path(tempfile.mkdtemp(prefix="docs-pictures-check-"))
         for name, data in taken.items():
@@ -601,8 +667,11 @@ def reach_preview_result(scene, open_page):
 
 def at_rest(panel):
     """The layer preview reads the sliced file in its worker and draws on the page's frames: the
-    clock moved 50 ms at a time until it is at rest."""
-    for _ in range(1200):
+    clock moved 50 ms at a time until it is at rest. The worker reads on the machine's own time, so
+    the bound is HANG_GUARD_S of that time, a hang guard: a count of steps ran out first on a machine
+    under a load of 14, refusing two pictures that were not hung."""
+    deadline = time.monotonic() + HANG_GUARD_S
+    while time.monotonic() < deadline:
         if panel.run("const v = wizard.previewStep.view(); return Boolean(v && !document.getElementById('btn-layer-up').disabled && v.atRest());"):
             return
         panel.page.clock.run_for(50)
