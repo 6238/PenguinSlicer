@@ -33,7 +33,11 @@ is back is in [For the owner when he is back](#for-the-owner-when-he-is-back).
 ## For the owner when he is back
 
 Kept current by the orchestrator at each stage's end; this is the state at the end of the
-build, Sun 2026-12-20.
+build, Sun 2026-12-20. The one-page picture of the whole is
+[what was built and where it stands](../before-other-groups-overview.md), which also holds
+the backing for the open choices. Since this section was written: the owner's printer
+connector was restarted (the log shows it syncing with its printer at Sun 2026-12-20
+18:36 PT), so the restart below is done.
 
 - **What shipped.** Stage 1, the configuration's new form and Orca's wider catalog under the
   screens, shipped Thu 2026-12-17 (the first deploy that morning could not slice and was put
@@ -157,8 +161,8 @@ build, Sun 2026-12-20.
   the instant a slice starts slices that plate again. The rest are small leftovers in
   [the backlog](penguin-slicer-plan.md#small-leftovers-of-stage-3s-page).
 - **Points still open with you**, none blocking:
-  - The choice of a profile's layers is named **Layers** (Thin, Medium, Thick), the
-    orchestrator's rename of "Quality"; yours to overrule.
+  - The choice of a profile's layers is named **Layers** (Thin, Medium, Thick), as the specs
+    and the mockup's fourth round already had it in place of "Quality"; nothing is open here.
   - Orca refuses every built-in profile on the H2S's 0.8 mm nozzle (their supports), which a user
     can now choose: the slice is refused at the Preview step
     ([the backlog entry](penguin-slicer-plan.md#profiles-for-the-real-printer)).
@@ -170,7 +174,8 @@ build, Sun 2026-12-20.
     ([the backlog entry](penguin-slicer-plan.md#fault-sentences-for-the-x1-p1-and-a1)).
   - Recommended and not built: the deploy command puts the slice service back by itself when
     the walk after a deploy fails, as it does not today.
-  - PENGUINSLICER-4 in Sentry is open and not investigated.
+  - PENGUINSLICER-4 in Sentry is open: one failed read of the front server's own record in
+    storage, once, on Wed 2026-12-16 05:17 PT.
   - The statbotics mirror's mail rule also fires for PenguinSlicer's issues.
   - The log keeps the printer's own messages whole, a whole serial number or IP address inside
     them, for calibration runs, as you decided on Sat 2026-12-19
