@@ -34,7 +34,7 @@ Put back and Put back from a file; advanced settings' Filament tab and Save as p
 Settings step; and a plate that is sliced keeping its sliced file when the configuration changes
 under it, with a line and Slice again.
 Of the user documentation, built on Mon 2026-12-21 and not yet shipped: the help icon on every
-screen and the help overlay with its eighteen help texts and their notes, every link to a
+screen and the help overlay with its eighteen help texts and its help lines, every link to a
 documentation page in one place, and the command that takes the documentation's pictures
 ([The help icon and the help overlay](#the-help-icon-and-the-help-overlay)).
 What waits for the real printer, and for later phases, is listed in
@@ -464,15 +464,15 @@ The **view tips** are a different, older feature and stay as they are: the "?" b
 the Layout and Preview steps' 3D views, whose small boxes say how to move the view. The help
 texts of those two steps point to them.
 
-**What it reports.** The overlay writes a note when a help text is opened (which one, and
-whether the page is in Onshape's panel) and when its link is followed (which documentation
-page), each at most once for each help text in a page load. They have their own budget of four
-a minute and their own family, apart from the failure reports: a front server of the release
-before refuses them during a deploy's overlap, which stops only the help notes and never
-silences a failure report or a printer line. Together with the front server's line for each
-page served, they show which screens people need help with and whether the link reaches the
-page. The overlay and its new tab inside real Onshape's panel are believed until their first use
-there, which these notes show.
+**What it reports.** The overlay writes a help line, a note to the log, when a help text is
+opened (which one, and whether the page is in Onshape's panel) and when its link is followed
+(which documentation page), each at most once for each help text in a page load. The help lines
+have their own budget of four a minute and their own family, apart from the failure reports: a
+front server of the release before refuses them during a deploy's overlap, which stops only the
+help lines and never silences a failure report or a printer line. Together with the front
+server's line for each page served, they show which screens people need help with and whether
+the link reaches the page. The overlay and its new tab inside real Onshape's panel are believed
+until their first use there, which the help lines show.
 
 **The pictures.** The documentation pages show pictures of the built wizard's screens, taken by
 one command that serves the wizard from its fake front server with a scene of made-up names and
@@ -4429,11 +4429,11 @@ Of [the user documentation](../docs/plans/2026-12-21-documentation-plan.md), the
 built (Mon 2026-12-21) and not yet shipped, tested on Node against the rendered help texts, in
 Chromium at the three widths, and joined with the real front server for the help link: the help
 icon on the header, advanced settings and the configuration area; the help overlay with the
-help text of the screen the user is on and its link in a new tab; the two help notes on their
+help text of the screen the user is on and its link in a new tab; the two help lines on their
 own budget; the reload waiting while help is open; every link to a documentation page in one
 place; and the command that takes the documentation's pictures
 ([The help icon and the help overlay](#the-help-icon-and-the-help-overlay)). What stays
-believed: the overlay and its new tab inside real Onshape's panel, which the notes show at
+believed: the overlay and its new tab inside real Onshape's panel, which the help lines show at
 their first use there.
 
 | Phase | What of the wizard is built |
@@ -4445,7 +4445,7 @@ their first use there.
 | Before other Onshape groups, stage 1 | The configuration read in its new form and worked out from Orca's catalog for the H2S with its 0.6 mm High Flow nozzle, read again at every step move, on coming back to the page and when a menu opens; filaments by name with no colour; a new plate on PETG · Structural; the header always naming the group; the choice kept through a rename |
 | Before other Onshape groups, stage 2 | The gear and the configuration area with the Printers section and For download; the printers list; each plate's own target and nozzle chosen; the Settings step's Printer and Nozzle with the check of the profile; the Layout step's sizes and the move around the centre; the Send step's printer choice; the icon and its details for several printers. Not built: sliced files for other printer types kept beyond the page's memory |
 | Before other Onshape groups, stage 3 | A section for each filament with its profiles and its name, Remove this filament, Add a filament from the catalog; a profile's screen with its advanced settings, Add a profile and Remove this profile; the History with Download, Put back and Put back from a file, and the page's line for the file chooser; advanced settings' Filament tab and Save as profile; a profile holding a lost setting refused before the slice; a sliced plate keeping its sliced file when the configuration changes, with Slice again |
-| The user documentation | The help icon on every screen and the help overlay with eighteen help texts, their notes, every link to a documentation page in one place, and the command that takes the documentation's pictures |
+| The user documentation | The help icon on every screen and the help overlay with eighteen help texts, its help lines, every link to a documentation page in one place, and the command that takes the documentation's pictures |
 
 ## What is undecided or unmeasured
 

@@ -14,7 +14,7 @@ access code kept out of the log and of Sentry. Of the third stage, the screens t
 filaments, profiles and the history, the front server's part is built: the page's note of how a
 file chooser ended, and a file's day taken as PenguinSlicer's own entry writes it. So is the
 front server's part of the user documentation: the documentation site, the redirects of the old
-guide pages' addresses, and the help overlay's two notes
+guide pages' addresses, and the help overlay's two help lines
 ([The documentation site](#the-documentation-site)). Every other sentence of
 this guide describes the design, and the section
 [What is built in which phase](#what-is-built-in-which-phase) says which phase of
@@ -1503,12 +1503,12 @@ the PETG profiles) answer a permanent redirect to the page that holds their cont
 no end date, and every anchor an old link used is on the new page. A page or anchor the wizard
 or a help text has linked to is never just renamed.
 
-**The help overlay's notes.** The wizard's help overlay writes a note when a help text is
-opened (which one, and whether the page is in Onshape's panel) and when its link is followed
-(which documentation page). They are counted on a limit of their own, 40 an hour from one page
-and 200 from one user, never on the limit of the page's failure reports, so help never costs a
-failure report its place. A front server of the release before refuses them during a deploy's
-overlap, which stops only the help notes.
+**The help lines.** The wizard's help overlay writes a help line, a note to the log, when a
+help text is opened (which one, and whether the page is in Onshape's panel) and when its link is
+followed (which documentation page). They are counted on a limit of their own, 40 an hour from
+one page and 200 from one user, never on the limit of the page's failure reports, so help never
+costs a failure report its place. A front server of the release before refuses them during a
+deploy's overlap, which stops only the help lines.
 
 **The deploy check** reads the contents page after each deploy, its policy and its version,
 and one asset the page names, with its year-long cache.
@@ -3095,7 +3095,7 @@ reached the user's computer only the user sees.
 [its build plan](../docs/plans/2026-12-21-documentation-plan.md), and not yet shipped: the
 documentation site with its contents page, its 24 other pages, its stylesheet and its 41
 pictures; the page for a missing address; the four old guide pages' addresses as permanent
-redirects; the help overlay's two notes on a limit of their own; the lines of the pages served
+redirects; the help overlay's two help lines on a limit of their own; the lines of the pages served
 and their hourly limit; and the deploy check's reading of the site. The front server's suite
 holds every page to its sources and runs the whole documentation check; the joined suite opens
 a page from the wizard's help link in a real browser and sees the page's policy let its
