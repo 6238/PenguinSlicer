@@ -126,6 +126,8 @@ def test_a_signed_in_browser_makes_the_trip_as_well_and_gets_a_fresh_cookie(clie
 NO_SIGN_IN = {"/", "/signin", "/signin/callback", "/api/signout", "/signed-out",
               "/connector.py", "/connector/<wheel>", "/health", "/health/joints",
               "/guides/<guide>",
+              # The documentation site, open to anyone given its address.
+              "/docs", "/docs/", "/docs/<page>", "/docs/assets/<file>",
               # Phase 4: the small scripts, and the page's lines (a reduced set, never 401).
               "/open/<file>", "/api/onshape/lines",
               # The wizard's mark and the file for crawlers, asked by browsers and crawlers.
@@ -144,7 +146,8 @@ def test_every_request_but_the_exceptions_refuses_one_without_a_cookie(tmp_path,
     assert {path for _method, path in found} & NO_SIGN_IN == {
         "/", "/signin", "/signin/callback", "/api/signout", "/signed-out", "/health",
         "/health/joints", "/guides/<guide>", "/open/<file>", "/api/onshape/lines",
-        "/favicon.ico", "/robots.txt"} | (
+        "/favicon.ico", "/robots.txt", "/docs", "/docs/", "/docs/<page>",
+        "/docs/assets/<file>"} | (
         {"/connector.py", "/connector/<wheel>"} if relay else set())
     for method, rule in sorted(found):
         if rule in NO_SIGN_IN:
