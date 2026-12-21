@@ -2,15 +2,15 @@
 
 <!-- covers: screens advanced -->
 
-[Advanced settings](glossary.md#advanced-settings) is the view that keeps every slicing setting you
-may change within reach. You open it from the Settings step with the **Advanced settings** button,
-or from a line of the changes box there. It covers the whole panel until you press **Back to
+[Advanced settings](glossary.md#advanced-settings) holds every slicing setting you can change. You
+open it from the Settings step with the **Advanced settings** button, or from a line of the yellow
+changes box that lists your changes there. It covers the whole panel until you press **Back to
 Settings**.
 
 It shows Orca Slicer's own names, sections and explanations for its settings. PenguinSlicer slices
 with Orca Slicer (version 2.4.2), so if you know Orca, you find each setting where Orca has it, and
-anything written about Orca's settings applies here. The list of settings is taken from Orca's
-source code, never written by hand, so it changes when PenguinSlicer moves to a new version of Orca.
+anything written about Orca's settings applies here. PenguinSlicer takes the list of settings from
+Orca's source code, so the list changes when PenguinSlicer moves to a new version of Orca.
 
 A change you make here applies to the parts you are printing now, on top of the
 [profile](glossary.md#profile) chosen on the Settings step. To keep a set of changes for next time,
@@ -35,11 +35,14 @@ A tab with changes shows its count, such as Filament · 1 changed.
 
 The first time the Filament tab opens, it asks PenguinSlicer's server for the filament's values on
 your printer and nozzle, and says "Reading the filament settings…" until they arrive. If they cannot
-be read, the tab alone says so, in the words PenguinSlicer uses for its own faults, and shows no
-settings. Nothing else is affected, and the tab asks again the next time advanced settings opens.
+be read, the tab shows no settings and says "Something went wrong inside PenguinSlicer." with "Tell
+PenguinSlicer developers what you were doing when it happened."
+([When something goes wrong](when-something-goes-wrong.md) says how to report it). Nothing else is affected,
+and the tab asks again the next time you open advanced settings.
 
-A filament setting that a profile or the printer may set for itself offers that as a choice before
-its field: the printer's value or the print settings' value, or its own value, which you type.
+Some filament settings can be left to the printer or to the print settings. Such a setting has a
+menu before its field. Choose the printer's value or the print settings' value there, or choose to
+type your own.
 
 After the last section, the Filament tab may list what the profile sets beyond the settings offered
 here, under "Also set by Structural" (or the profile's name). Those are shown but cannot be changed.
@@ -51,10 +54,10 @@ sections (Quality, Strength, Speed, Support, Multimaterial and Others) and Filam
 Cooling, Setting Overrides and Multimaterial). Each section is split into smaller titled lists, such
 as Precision, that open and close.
 
-- Below 480 px of panel width, each section is a card with its name and a chevron. Each card opens
-  and closes by itself.
-- From 480 px, the section names stand in a column on the left, and the chosen section's settings
-  stand beside it.
+- In a narrow panel, each section is a card with its name and a chevron. Each card opens and closes
+  by itself.
+- In a wider panel, the section names are in a column on the left, with the chosen section's
+  settings beside them.
 
 Each section's name shows its count of changed settings, and so does each of its smaller lists. One
 button, a double chevron, opens or closes every list of a section; its tooltip says Expand all or
@@ -63,8 +66,10 @@ Collapse all. While you scroll through a long section, its name stays pinned at 
 Everything starts open the first time advanced settings is shown. Advanced settings remembers what
 you close until the page is reloaded.
 
-There is no search box and no filter. To find what you changed, use the changes box on the Settings
-step, the change details under the summary's pill, or the counts beside each section.
+There is no search box and no filter. To find what you changed, use the counts beside each section,
+or go back to the Settings step: its changes box lists every change, and so does the pill that counts
+your changes in the summary under the header
+([The summary](settings-step.md#the-summary)).
 
 Four settings, Infill, Walls, Supports and Brim, also have a quick change on the Settings step. Point
 at a setting's name to read Orca's explanation of it. For those four, the tooltip ends, for example,
@@ -77,8 +82,7 @@ A setting is a row: its name, its control and its unit.
 - A setting with fixed choices is a menu of Orca's choices. A setting that is on or off is a menu of
   Off and On.
 - A number is a number field, with Orca's unit after it.
-- A setting that takes a length or a percentage of one, such as 0.62 or 110%, is a text field, since a
-  number field cannot hold the % sign.
+- A setting that takes a length or a percentage of one, such as 0.62 or 110%, is a text field.
 
 ## A changed setting
 
@@ -99,7 +103,7 @@ only means something against the profile it was made on.
 
 ## A value the printer cannot take
 
-PenguinSlicer checks what you type where you type it, against the same rules the slicer (PenguinSlicer's server that runs Orca Slicer) uses, so
+PenguinSlicer checks what you type as you type it, against the same rules its slicer uses, so
 nothing is sent that the slicer would refuse. A value that does not fit its setting is refused in red
 under the field. That covers a value outside the setting's range, a value of the wrong form (a
 fraction where a whole number is needed, letters where a number is needed) and a text too long. The
@@ -113,8 +117,9 @@ Under a nozzle temperature, a note says when the value is outside what the filam
 recommends, for example "280 °C is outside the 230 to 260 °C that Generic PETG recommends." This is a
 note, not a refusal: you may have a reason.
 
-A change stored in your browser earlier that the current list of settings no longer holds, or whose
-value no longer fits, is dropped when the page opens, since the slicer would refuse it.
+After PenguinSlicer moves to a new version of Orca, a change kept in your browser may name a setting
+that no longer exists, or a value the setting no longer takes. The slicer would refuse it, so
+PenguinSlicer drops that change when the page opens.
 
 Some printers take lower values than others, for example for acceleration. The Settings step checks
 the profile's changes against the printer and nozzle you chose
@@ -124,8 +129,8 @@ the profile's changes against the printer and nozzle you chose
 
 Some filament settings, such as the nozzle temperature, can be set separately for a standard nozzle
 and a [High Flow](glossary.md#high-flow) nozzle, because the two melt plastic at different rates.
-Standard and High Flow are the two kinds of [nozzle flow](glossary.md#nozzle-flow). The
-generated list below marks these as set per flow. A change to one of them here is for the flow of the
+Standard and High Flow are the two kinds of [nozzle flow](glossary.md#nozzle-flow). The tables at
+the end of this page mark these as Set per flow. A change to one of them here is for the flow of the
 nozzle you chose, and a line under it says so, for example "For a High Flow nozzle. Set the standard
 nozzle's in Structural's advanced settings in the configuration." The other flow's value is set in
 the profile's own advanced settings, in the
@@ -183,8 +188,8 @@ If the filament itself was removed meanwhile, the dialog says "PETG is no longer
 so the profile cannot be saved." and "Your changes stay in advanced settings."
 
 A profile your Onshape group made has not yet been printed at a real printer: the slicer accepts it
-and makes a [sliced file](glossary.md#sliced-file), but nobody has yet checked such a print. Look at the first print from a new
-profile closely. [The built-in profiles](built-in-profiles.md#the-four-profiles) explains what each
+and makes a [sliced file](glossary.md#sliced-file), but nobody has yet checked such a print. Look
+closely at the first print from a new profile. [The built-in profiles](built-in-profiles.md#the-four-profiles) explains what each
 built-in profile is for, which helps when you choose one to start from.
 
 ### A profile that holds a setting PenguinSlicer no longer has
@@ -200,8 +205,8 @@ slicer checks it.
 
 ## Every setting you can change
 
-The tables below are made from PenguinSlicer's list of settings each time this page is built, so they
-always match what advanced settings offers. Print settings come first, then filament settings, one
+The tables below come straight from PenguinSlicer's list of settings, so they match what advanced
+settings offers. Print settings come first, then filament settings, one
 table for each section and each of its smaller lists. Each row gives:
 
 - Setting: the name advanced settings shows;

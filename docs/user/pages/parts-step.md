@@ -2,24 +2,22 @@
 
 <!-- covers: screens step:parts -->
 
-The Parts step is where the wizard, PenguinSlicer's page of five steps, opens. It is the list of
-parts you want to print, each with a quantity. You add parts here, by clicking them in Onshape or by
-adding STL files, and PenguinSlicer checks each one the moment it arrives. A part that cannot be
-printed is found here, not after you have laid everything out around it. The check is made by the
-slicer, PenguinSlicer's server that runs Orca Slicer, which every user of PenguinSlicer shares.
+The Parts step is the first of PenguinSlicer's five steps: the list of parts you want to print, each
+with a quantity. You add parts here, by clicking them in Onshape or by adding STL files.
+PenguinSlicer's slicer checks each part the moment it arrives, so you find out here that a part
+cannot be printed, not after you have laid everything out around it.
 
-The wizard has five steps, shown as tabs under the header: Parts, Settings, Layout, Preview and
-Send. The Next button at the bottom of the step goes on to the Settings step. The Back button is off
-on this step, since it is the first.
+The Next button at the bottom of the step goes on to the Settings step. The Back button is off on
+this step, since it is the first.
 
 ## The upload area
 
 Outside Onshape, in a browser tab, the step has an upload area that says "Drop STL files here, or
 click to choose". Drop files on it, or click it and choose files.
 
-PenguinSlicer takes binary STL files only. An STL file can be written as text or as binary;
-PenguinSlicer reads only the binary kind, whose length it can check exactly. No other kind of file
-is taken: not a text STL, and not a 3MF.
+PenguinSlicer takes binary STL files only: not a text STL, and not a 3MF. Most CAD programs, Onshape
+among them, let you choose binary or text when you export an STL; choose binary. A text STL is
+refused with a message saying so.
 
 ### The units switch
 
@@ -50,11 +48,11 @@ Onshape." This works in a Part Studio and in an Assembly.
 - In an Assembly, a click on any placed copy of a part adds that part. There is no button that adds
   every part of an assembly.
 
-A second click on the same unchanged part costs nothing: PenguinSlicer remembers what the first click
-said and raises the quantity at once, with no call to Onshape. Any difference, including a change
-you made to the part in Onshape, counts as a new click, and the part is fetched again. That Onshape
-reports every change of a part this way is believed, not seen. If a changed part keeps its old shape
-after a click, remove it from the list and click it again.
+A second click on the same unchanged part is instant: PenguinSlicer remembers what the first click
+said and raises the quantity without asking Onshape again. Any difference, including a change you
+made to the part in Onshape, counts as a new click, and PenguinSlicer fetches the part again. Nobody
+has yet checked that Onshape reports every kind of change this way. If a changed part keeps its old
+shape after a click, remove it from the list and click it again.
 
 If the panel was opened without a document, the step says "PenguinSlicer was opened without a
 document." and "Close this panel and open it from a Part Studio or an Assembly in Onshape."
@@ -72,7 +70,8 @@ Each part has one row with:
 - its quantity, a number field. One part's quantity cannot go past 150;
 - a remove button (×), which removes the part at once.
 
-There is no refresh button on a row. A part you changed in Onshape is removed and clicked again.
+A row has no refresh button. If you change a part in Onshape, remove its row and click the part
+again.
 
 Each copy of a part is one [instance](glossary.md#instance): a part with quantity 2 is two
 instances. Under the list, one line counts the parts and the instances, and how many parts are still
@@ -112,7 +111,7 @@ or arriving from Onshape. The bar shows that something is happening; it does not
 When the server is slow, an upload that gets no answer keeps its row, because the part is already in
 your browser, and PenguinSlicer keeps trying. After 4 seconds the row says "Taking longer than usual;
 still trying…". After 20 seconds the line under the step tabs says the server is being slow and
-counts down to the next try. After 300 seconds that line turns red, "The server could not be
+counts down to the next try. After 5 minutes that line turns red, "The server could not be
 reached.", with **Try again**. Nothing you added is lost meanwhile.
 [When something goes wrong](when-something-goes-wrong.md#the-line-under-the-step-tabs) explains that
 line.
@@ -120,11 +119,10 @@ line.
 In Onshape, a click shows an arriving row at once, with no name and no picture yet, while the part is
 fetched from Onshape. Clicks are fetched one at a time, in the order you made them. The arriving row
 is not stored in the browser, since nothing yet identifies the part, so a reload while it arrives
-loses only that row. If Onshape does not answer, PenguinSlicer asks again by itself, and the row says
-"Taking longer than usual; still trying…". Each try costs calls to Onshape, which counts them against
-a yearly allowance, so PenguinSlicer tries a click at most three times. Then the row goes and a
-notification says "Onshape did not answer about the part you clicked, so it was not added." (or names
-the part) with "Click the part again later."
+loses only that row. If Onshape does not answer, PenguinSlicer asks again by itself, up to three
+times, and the row says "Taking longer than usual; still trying…". After the third try the row goes
+and a notification says "Onshape did not answer about the part you clicked, so it was not added." (or
+names the part) with "Click the part again later."
 
 ## Remove all parts
 
@@ -132,8 +130,8 @@ While the list holds parts, a **Remove all parts** button sits under it. It empt
 parts, the layout and any slice go. The filament, the profile and your setting changes stay, since
 the next print is usually made the same way.
 
-It asks first: "Remove all parts?", with **Cancel** (first, and focused) and **Remove all**. Pressing
-Escape or clicking elsewhere also cancels.
+It asks first: "Remove all parts?", with **Cancel** and **Remove all**. Press Escape or click
+elsewhere to cancel.
 
 Parts already sent to a printer keep printing. You then follow them as a print, through the
 [printer-status icon](glossary.md#printer-status-icon) at the top right of the panel, not on this
@@ -157,8 +155,8 @@ Finder calls 7.8 MB is still within the limit.
 
 The message about different parts closes with ×, and goes by itself when you remove a part or leave
 the step. The message about instances has no ×: it goes when the quantities come back within the
-limit. While it shows, a click on a later step's tab is held, and the line under the tabs says that
-the Parts step comes first and why.
+limit. While it shows, the later steps' tabs do not open, and the line under the tabs says that the
+Parts step comes first and why.
 
 Uploads also have a time limit: a part must finish uploading within 60 seconds. For the largest part,
 7.5 MB, that needs an upload speed of about 1 Mbit/s.
@@ -174,7 +172,9 @@ top of the step names the part, says what is wrong, and says what to do. While t
 parts, PenguinSlicer adds "Your other parts are fine." A second failure of the same part replaces its
 notification. Close a notification with ×; it also goes when you leave the step.
 
-The commonest refusals:
+The commonest refusals are below. The slicer uses the same messages for a part it checks while you
+add it and for a part it meets while slicing, so some of them tell you to slice again although you
+have not sliced yet: add the part again once it is fixed.
 
 | What happened | What to do |
 |---|---|
@@ -188,9 +188,9 @@ The commonest refusals:
 | PenguinSlicer accepted the part but could not draw it. | "PenguinSlicer could not read this part's shape and did not add it." with "Export the part again as a binary STL and add it again." This is a fault in PenguinSlicer, and it is reported to PenguinSlicer's log. |
 
 In Onshape's panel, a click that cannot become a part removes its arriving row, and a notification
-says why in Onshape's terms. A click on a surface or a sketch gives "Only a solid part can be printed.
-Click a solid part in Onshape." A click on a part from Onshape's standard content says that it cannot
-be added. A part Onshape cannot export says to check in Onshape that it is one closed solid. There is
-no Try again on these: the part has to be changed in Onshape first.
+says why in Onshape's terms. If you click a surface or a sketch, it says "Only a solid part can be
+printed. Click a solid part in Onshape." If you click a part from Onshape's standard content, it says
+that the part cannot be added. If Onshape cannot export the part, it says to check in Onshape that
+the part is one closed solid. There is no Try again on these: change the part in Onshape first.
 
-Every refusal and its exact sentences are on [Errors and warnings](errors.md#adding-parts).
+[Errors and warnings](errors.md#adding-parts) lists the messages you can meet while adding parts.
