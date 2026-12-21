@@ -343,7 +343,7 @@ Every removal asks first, in place of the foot or in the row, and names what goe
 |---|---|---|
 | A printer | "Remove Shop H2S? Nobody in Quillmont Makers can send to it until it is added again." | A print going on it keeps printing; PenguinSlicer stops following it. The printer connector forgets its access code. |
 | A printer connector | "Remove the printer connector Shop and its 2 printers? If it will not run again, delete it from that computer. Its files hold their access codes." | Its printers go with it. Prints on them keep printing. |
-| A printer type for download | "Remove Bambu Lab X1 Carbon from For download?" | Parts already sliced for it can still be downloaded until their sliced files expire. |
+| A printer type for download | "Remove Bambu Lab X1 Carbon from For download?" | The Settings step no longer offers it. |
 | A nozzle | None: the row goes, and Save writes it | Off on the last nozzle. |
 
 Removals are saved changes, so the History records each one with who made it. A printer or

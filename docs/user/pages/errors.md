@@ -108,7 +108,7 @@ before Next:".
 |---|---|
 | "bracket #1 and bracket #2 are 3.1 mm apart; instances need 12 mm between them with supports on." with "Drag one away, or press Arrange." | Instances too close. The gap is 12 mm with supports on, which every built-in profile has, and 5 mm with them off. |
 | "5 instances are closer than 12 mm with supports on." with "Press Arrange, or drag them apart." | The same, for several instances. |
-| "bracket #1 is not fully on the plate: it crosses the left edge." with "Drag it inward, or press Arrange." | An instance hangs over the edge. |
+| "bracket #1 is not fully on the plate: it crosses the left and back edges." with "Drag it inward, or press Arrange." | An instance hangs over the edge. |
 | An instance longer or wider than the printer's plate as it is turned, with Turn it to fit when a turn helps, else "Lay it down another way." | The part does not fit at this angle. |
 | "bracket #1 stands 270.0 mm tall; the printer prints up to 256 mm." with "Lay it down another way, or press Auto-orient." | Too tall for the printer. |
 | "bracket #3 waits beside the plate: no spot on the plate is free for it." with "Press Arrange to make room, or lower some quantities and print the rest later." | There is no room for it. |

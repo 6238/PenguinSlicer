@@ -90,8 +90,8 @@ When it worked, the page LAN Only shows both switches on.
 
 ### The X1 family: the Bambu Lab X1 Carbon, X1 and X1E
 
-Not yet seen by PenguinSlicer developers. Developer Mode is believed to come with firmware
-01.08.03.00 and later. Bambu Lab's post names the X1, but not the X1E: no source read says that the
+Not yet seen by PenguinSlicer developers. This family is believed to have had Developer Mode
+since firmware 01.08.03.00. Bambu Lab's post names the X1, but not the X1E: no source read says that the
 X1E has Developer Mode.
 
 1. On the printer's screen, open Settings, then LAN Mode.
@@ -103,8 +103,8 @@ When it worked, both switches show as on.
 
 ### The P1 family: the Bambu Lab P1P and P1S
 
-Not yet seen by PenguinSlicer developers. Developer Mode is believed to come with firmware
-01.08.02.00 and later.
+Not yet seen by PenguinSlicer developers. This family is believed to have had Developer Mode
+since firmware 01.08.02.00.
 
 A printer of this family prints only from a microSD card, which must be in the printer.
 PenguinSlicer sends the print to the card. Without a card, PenguinSlicer says that the printer has
@@ -120,8 +120,8 @@ When it worked, both switches show as on.
 
 ### The A1 family: the Bambu Lab A1 and A1 mini
 
-Not yet seen by PenguinSlicer developers. Developer Mode is believed to come with firmware
-01.05.00.00 and later.
+Not yet seen by PenguinSlicer developers. This family is believed to have had Developer Mode
+since firmware 01.05.00.00.
 
 A printer of this family prints only from a microSD card, which must be in the printer.
 PenguinSlicer sends the print to the card. Without a card, PenguinSlicer says that the printer has

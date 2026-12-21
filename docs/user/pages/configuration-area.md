@@ -2,7 +2,7 @@
 
 The [configuration area](glossary.md#configuration-area) is where your
 [Onshape group](glossary.md#onshape-group) keeps what everyone in it shares: the printers, the
-printer types it slices for without sending to them, the filaments with their profiles, and the
+[printer types](glossary.md#printer-type) it slices for without sending to them, the filaments with their profiles, and the
 History of every change. An Onshape group is the Onshape company or classroom whose users share
 one PenguinSlicer configuration. This page covers the area as a whole: how you open it, how you
 move around in it, how saving works, what happens when two people change the configuration at the
@@ -186,7 +186,7 @@ example:
 - "Removed the filament PLA."
 - "Renamed the printer Shop H2S to Garage H2S."
 
-A save that made many changes lists the first few, then a line such as "And 3 more changes." With
+A save that made many changes lists the first few, then a line that counts the rest, such as And 3 more changes. With
 no changes at all, the History says "No changes yet."
 
 ### Download
