@@ -33,10 +33,12 @@ The renderer only ever adds to `published.json` (an address linked for the first
    [the writers' brief](../specs/2026-12-21-documentation-design-details.md#the-writers-brief).
 2. `make -C docs/user render`, then `python3 contracts/scripts/check_docs.py --only <id>`, and fix
    what either prints. The check reads anchors and links from the rendered pages, so render first.
-3. Commit the source and every output the render changed together. The front server's suite fails
-   while a page's recorded inputs differ from its sources (`make -C docs/user render-check` says
-   which), and runs the whole documentation check; the wizard's suite fails while the help texts'
-   module differs from its sources.
+3. Commit the source and every output the render changed together. The front server's suite runs
+   the render check (`render.py --check` in this folder's environment, so `make -C docs/user
+   install` must have run once) and fails while any page or the help texts' module differs from
+   what its sources render, a hand edit of a rendered output included, and runs the whole
+   documentation check; the wizard's suite fails while the help texts' module's recorded source
+   hash differs from its sources, and while a screen shows another screen's help text.
 4. The pages ship with the front server and the help texts with the wizard's build: a deploy of
    the front server (`make -C deploy deploy COMMIT=<commit of main>`) puts them live, and its
    deploy check reads `/docs` and one of its assets.

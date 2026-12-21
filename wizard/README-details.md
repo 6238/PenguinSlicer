@@ -659,7 +659,16 @@ window is 640 CSS pixels tall at twice the density, cropped to the panel (or `#w
 `DOCS_PICTURES_FAILED=<folder>` saves a screenshot where a reach stopped, for writing a reach. The
 text check reads `innerText` and every `title`, `data-tip`, `aria-label`, `placeholder` and value,
 with rule 1 imported from `check_docs.py` (`NEVER_USED_RE`) and `check_user_words.py`, never
-copied, and each setting's Orca `explanation` set aside first. Tests in
+copied, and each setting's Orca `explanation` set aside first; since the review fixes of Mon
+2026-12-21 it also refuses a name in any case, a serial number in lower case or of figures only,
+an email address, a host name but `OWN_HOSTS`, a home folder's path and an IPv6 address, and a
+fast test runs `take()` with its browser, page and panel stood in for. A picture is written, or
+named by `CHECK=1`, only when it shows something else (`same_picture`: a different size, or a
+colour channel more than `PIXEL_TOLERANCE`, 8, apart; the PNG decoded by the standard library),
+since Chromium rasterises a blurred shadow a level apart from take to take under load; the layer
+preview's rest (`at_rest`) is bounded by `HANG_GUARD_S` of the machine's time; and `Panel` moves
+the page's clock to the scene's time only once no fetch of the opening is on its way, as the
+browser suite's `Wizard` does (`conftest.FETCHES_IN_FLIGHT`, `stop_clock_where_it_is`). Tests in
 `tests/python/test_docs_pictures.py` (59, in the tools' suite): the scene's answer to each of 24
 routes, five other requests refused and recorded, a refusal over loopback, the text check
 refusing each of 15 planted texts and passing every name, address and serial of the scene, the
@@ -6815,7 +6824,7 @@ refused. Nothing else of `onshape/` is read: not `onshape/fake/`, not its tests
 | `test` | The tests without a browser window: the fast suite (Node's check, then `test-page`, the page's tests on Node, then `test-tools`, the tools' tests on pytest) |
 | `test-browser` | The tests in Chromium, after `build` |
 | `build` | `wizard/dist/` from `wizard/src/`, `wizard/vendor/` and, from phase 4, `onshape/src/` (its `open/` folder also to `wizard/dist/open/`) |
-| `docs-pictures [CHECK=1] [ONLY="<name> …"]` | After `build`: the documentation's pictures of `docs/user/pictures.json`, each taken against the fake front server with the scene in front of it, its text checked, into `front/src/penguin_front/docs_pages/assets/pictures/` with `manifest.json`, writing only changed files; `CHECK=1` into a scratch folder it names, listing the pictures that differ and writing nothing in the checkout; with `DISPLAY=:99` in the agent container, 41 pictures in about a minute with the build (`tests_browser/docs_pictures.py`, [The help icon and the help overlay](#the-help-icon-and-the-help-overlay)) |
+| `docs-pictures [CHECK=1] [ONLY="<name> …"]` | After `build`: the documentation's pictures of `docs/user/pictures.json`, each taken against the fake front server with the scene in front of it, its text checked, into `front/src/penguin_front/docs_pages/assets/pictures/` with `manifest.json`, writing only the pictures that show something else (`same_picture`); `CHECK=1` into a scratch folder it names, listing those pictures and writing nothing in the checkout; with `DISPLAY=:99` in the agent container, 41 pictures in about a minute with the build (`tests_browser/docs_pictures.py`, [The help icon and the help overlay](#the-help-icon-and-the-help-overlay)) |
 | `look` | After `build`: pictures of the panel as a whole beside the mockup's, at 320, 480, 520 and 680 px, into `docs/orchestration/phase-2/look/wizard-2/` with an `index.html` showing the pairs |
 | `look-parts` | After `build`: the picture of each kept part as its row will show it, at 88 pixels, drawn by the page's own worker in Chromium, into `docs/orchestration/phase-2/look/wizard-3/` (`wizard/tests_browser/look_parts.py`), printing the main thread's longest hold for each part |
 | `look-parts-step` | After `build`: the mockup's Parts step beside the built one, the whole panel, at 320, 480, 520 and 680 px, in each state the mockup shows and in the screens it never drew, into `docs/orchestration/phase-2/look/wizard-4/` with an `index.html` of the pairs (`wizard/tests_browser/look_parts_step.py`) |

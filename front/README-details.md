@@ -5638,7 +5638,11 @@ front server only reads them, and its image holds them because it holds `front/s
   literal in the wizard's, front server's and printer delivery's code and the contracts)
   landing on an id of its page; any other guide name `404`.
   `tests/test_docs_check.py` runs the documentation check whole over the checkout and its
-  `--self-test`, printing each one's time (about 0.6 s and 0.7 s). `tests/test_rules.py` holds
+  `--self-test`, printing each one's time (about 0.6 s and 0.7 s), and, since the review fixes of
+  Mon 2026-12-21, `docs/user/render.py --check` with `docs/user/.venv/bin/python` (this project's
+  environment lacks the pinned Markdown library), so a rendered page or the wizard's help texts'
+  module that differs from its sources byte for byte fails the suite (under a second; a missing
+  `docs/user/.venv` fails it naming `make -C docs/user install`). `tests/test_rules.py` holds
   the four routes to the contract's rows of phase "documentation" and the page files' marking;
   `tests/test_identity.py` the four paths without a sign-in; `tests/test_seams.py` the loop
   `docs_lines` and its stop among an application's loops and drain-end calls.
@@ -7490,7 +7494,7 @@ server's part of its units `serving`, `check` and `join`; not yet shipped.
    Sentry's table.
 4. **Built: the deploy check's step `docs`** ([Running hosted](#running-hosted)).
 5. **Built: the documentation check in the fast suite**, `tests/test_docs_check.py`, whole and
-   its self-test.
+   its self-test, with the render check beside them.
 6. **Joined: a help link to its page**, `together/tests/test_browser_docs.py`, on the shared
    servers: the built wizard's help link from the Parts step's help text
    (`/docs/parts-step?from=help`) opens a new tab; the page carries the page policy; the browser
