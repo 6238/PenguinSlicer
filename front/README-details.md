@@ -77,8 +77,7 @@ procedure for replacing the cookie key and the Onshape app's secret; every
 [requests from other sites](#requests-from-other-sites); the plain page for Safari
 ([Serving the wizard's pages](#serving-the-wizards-pages)); and
 [the development identity](#the-development-identity)'s refusal to start on Railway or on an
-`https` address. Also built: [guide pages](#guide-pages), documents served to anyone with
-their address. And of phase 3's review fixes: the limit on failed sign-ins
+`https` address. And of phase 3's review fixes: the limit on failed sign-ins
 ([Signing in](#signing-in)), the cookie keys held to the relay's keys' form and the Onshape
 app's settings under `PENGUIN_ONSHAPE_` names ([Secrets and settings](#secrets-and-settings)),
 the report of the joints, the deploy check that reads it and no bucket, and the check of the
@@ -136,13 +135,20 @@ page's lines of stage 2, Sentry's rows and the stand-in relay's calls); the log'
 of `serial` and of a `values` object, and the four new result words
 ([Running the relay](#running-the-relay-from-phase-5), "As built", the log function); what the
 plate needs gaining the printer type sliced for (the same "As built"); the command
-`previous-key-connectors` printing a printer connector record's name; and the two guide pages
-of other Bambu Lab models ([Guide pages](#guide-pages)).
+`previous-key-connectors` printing a printer connector record's name; and the test of the
+models list, now held over the documentation site's page `printer-models`
+([The documentation site](#the-documentation-site)).
 Of [stage 3 before other Onshape groups](#before-other-onshape-groups-stage-3), built
 Sun 2026-12-20 and shipped that day: the page lines `config_file_chosen` and
 `config_history_downloaded`
 ([The page's reports about itself](#the-pages-reports-about-itself)) and a date alone taken in
 `from_file.at` ([Saving](#saving)); the History's round trip joined in `together/`.
+Of [the user documentation](#the-user-documentation), built Mon 2026-12-21 and not yet shipped:
+[the documentation site](#the-documentation-site) (the `/docs` routes, the hash rule for
+assets, the missing page, the lines and their hourly limit, the per-process read, the
+redirects of the old guide pages' addresses and the tests), the help lines with their own limit
+([The page's reports about itself](#the-pages-reports-about-itself)), the deploy check's step
+`docs` ([Running hosted](#running-hosted)), and the joined test of a help link.
 What this file says of those is true of the code in `front/` and `together/`;
 every other sentence is design: it restates each requirement of the guide in the builder's
 terms, with the code-level names (requests, settings, constants, error codes, records) and
@@ -627,7 +633,8 @@ window's last page.
 ### Which requests need a signed-in user
 
 Every request needs one except `/`, `/signin`, `/signin/callback`, `/api/signout`,
-`/signed-out` and `/guides/<guide>` ([Guide pages](#guide-pages)), which each say what they
+`/signed-out`, `/guides/<guide>`, `/docs`, `/docs/`, `/docs/<page>` and
+`/docs/assets/<file>` ([The documentation site](#the-documentation-site)), which each say what they
 do without one; from phase 4, `/open/<file>`, the small scripts, and `POST
 /api/onshape/lines`, which keeps a reduced set of the page's lines without one and never
 answers `401` ([Inside Onshape's panel](#inside-onshapes-panel-phase-4)); and, from
@@ -4285,6 +4292,21 @@ limit: one the user's limit refuses gives back the use its page's limit had just
 cookie does not list is left out of the line and writes no `refused` line, since the report
 is not refused.
 
+**The help lines** (built with the user documentation; contract:
+[the page's help lines](../contracts/wizard-front-server.md#the-pages-help-lines)).
+`screen_help_opened` (`help`, `in_onshape`) and `screen_help_link_followed` (`help`,
+`docs_page`) are in `reports.WHAT`, notes in `WHAT_KINDS` (nothing to Sentry), with their fields
+checked: `help` `[a-z0-9-]{1,40}` (`HELP_ID`), `docs_page` a page name of at most 64
+(`DOCS_PAGE`), `in_onshape` a boolean; a body of another form is `400` `front.bad_request`.
+They form the family `"screen help"`, counted on their own limits instead of the reports':
+`SCREEN_HELP_LINES_PER_PAGE_PER_HOUR` (40) and `SCREEN_HELP_LINES_PER_USER_PER_HOUR` (200),
+each a `RateLimit` over a sliding hour, a refused line not counted and the page's use given
+back when the user's limit refuses. A line over either is `429` `front.too_many_reports`,
+detail "more than 40 help lines from page … in an hour", the reports' own code, which the page
+already drops. Tests in `tests/test_reports.py` (31): exactly their fields in seven bodies, 19
+refusals of a bad form, their fields dropped beside another `what`, counted apart from the
+reports both ways, the user's 200, a refused line not counted, the page's use given back.
+
 ### Tests
 
 Built: `tests/test_reports.py`.
@@ -4896,8 +4918,8 @@ The front server:
   runs, so a body the relay refuses "unread" has still been received and held (spooled) by
   the web server, up to 7,864,320 bytes a request; a bound of the relay's paths' own at the
   web server is not built. These are the only requests besides `/`,
-  `/signin`, `/signin/callback`, `/api/signout`, `/signed-out` and `/guides/<guide>` that
-  need no sign-in.
+  `/signin`, `/signin/callback`, `/api/signout`, `/signed-out`, `/guides/<guide>` and the
+  documentation site's that need no sign-in.
 - **Says whether printer messages are taken** (PR-3, built): the setting
   `PENGUIN_PRINTER_MESSAGES`, `on` or `off`, unset or empty meaning `on`
   (`Settings.printer_messages`), is passed to the relay as `RelaySettings.printer_messages`
@@ -5536,52 +5558,91 @@ a fetch and of an addition leaving in no event of their request. Through the rea
 `tests/test_two_front_servers.py` run on the records of several printers. Joined,
 `together/tests/test_browser_printer.py` ([The printer on one machine](#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
 
-### Guide pages
+### The documentation site
 
-Built (`penguin_front.guides`; contract:
-[`GET /guides/<guide>`](../contracts/wizard-front-server.md#get-guidesguide--a-guide-page)).
-A guide page is a document for people who use PenguinSlicer, served at `GET /guides/<guide>`
-to anyone with the address, with no sign-in, so that a link to it can be passed around. The
-pages are `petg-profiles`, made from
-[the PETG profiles guide](../docs/guides/petg-profiles.md); `printer-connector`, made
-from [the printer connector's guide](../docs/guides/printer-connector.md), which the printer
-details link to at its headings `#check-that-it-is-running` and `#restart-it`
-([the wizard and the front server](../contracts/wizard-front-server.md#the-guide-page-the-steps-link-to));
-and, from stage 2 before other Onshape groups (unit 2M), `bambu-lab-printer-ready`, made from
-[getting a Bambu Lab printer ready](../docs/guides/bambu-lab-printer-ready.md), whose list
-"Which models PenguinSlicer sends to" and whose section for each family of models the page
-links to, and `first-prints-on-a-new-model`, made from
-[first prints on a new model](../docs/guides/first-prints-on-a-new-model.md).
+Guide: [The documentation site](README.md#the-documentation-site).
 
-- **Where the pages are.** One file each in `src/penguin_front/guide_pages/`, named
-  `<guide>.html`, a name of lower-case letters, digits and single hyphens (`guides.NAME`);
-  `guides.load` reads them once at start, and a file of any other name is not served. The
-  front server's image holds them because it holds `front/src`.
-- **How a page is made.** `python3 front/scripts/render_guide.py docs/guides/<guide>.md`
-  writes the page and it is committed; the image's build never runs the script. The look is
-  the owner's house style for documents, not the wizard's: the script uses the renderer and
-  the stylesheet of the owner's document viewer, read from the machine it is run on
-  (`--viewer`, `--share`), so it is run where those exist. The page is whole in its one file:
-  the stylesheet in its head, the four fonts in the stylesheet as `data:` addresses, no
-  script. The script refuses a guide that links to a file beside it or holds a diagram,
-  since neither works from the served page.
-- **Kept true to the guide.** The page records the SHA-256 of the Markdown it was made from
-  (`<meta name="penguin-guide-source-sha256">`, `guides.source_of`), and a test fails while
-  that differs from the guide as it stands: change the guide, render it again.
-- **The answer.** `200`, `text/html; charset=utf-8`, with the policy `guides.CSP`
-  (`default-src 'none'`, inline styles, fonts and images from `data:` only,
-  `frame-ancestors 'none'`: it is the one page answer no other page may show in a frame),
-  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and, like every answer
-  that is not a page file, `Cache-Control: no-store`. A name that is no guide page answers
-  `404` `front.no_such_request`. No cookie is read or set beyond what every answer does.
-- **Tests** (`tests/test_guides.py`): each page served without a sign-in, byte for byte,
-  with those headers; each page whole in its file (no script, nothing fetched, every link to
-  `https://` or to a place in the page that exists); each page made from the guide as it
-  stands; names that are no guide page; which files are loaded. And
-  `tests/test_guide_models.py`: the first page's list "Which models PenguinSlicer sends to"
-  equals printer delivery's family table (`model_families.MODEL_FAMILIES`), each model's
-  standing in words; every family has its section naming each of its models; both pages of
-  stage 2 are served.
+Built with the user documentation (`penguin_front.docs` and `penguin_front.guides`; contract:
+[the user documentation](../contracts/wizard-front-server.md#the-user-documentation); design:
+[the documentation's details](../docs/specs/2026-12-21-documentation-design-details.md),
+"Serving"). The pages and assets are rendered by `docs/user/`
+([its README](../docs/user/README.md)) into `src/penguin_front/docs_pages/` and committed; the
+front server only reads them, and its image holds them because it holds `front/src`.
+
+- **Routes.** `GET /docs` (the contents page, `index.html`), `GET /docs/` (`308` to `/docs`),
+  `GET /docs/<page>` and `GET /docs/assets/<name>.<hash>.<ext>`, registered by `docs.register`
+  before `guides.register`. No sign-in is read and no cookie set: the cookie is never opened, so
+  a cookie due to be extended is not extended here.
+- **The per-process read.** `docs.load(folder)` reads `docs_pages/` once per process into a
+  `Docs` (pages and assets in memory: 26 pages, and 43 assets, the stylesheet, 41 pictures and
+  the pictures' `manifest.json`), cached by the folder's resolved
+  path, so every application a test builds shares it (`docs.load()` of the whole folder, imports
+  included, 0.09 s). A missing folder, a folder without `index.html` or `not-found.html`, or two
+  assets of one plain name stop the start with `DocsUnusable`, a `SettingError` of `docs_pages`
+  naming the folder, which the start's `start_refused` line says.
+- **A page.** `text/html; charset=utf-8`, the page policy `docs.CSP`
+  (`default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none';
+  frame-ancestors 'none'`), `Cache-Control: no-cache` (`docs.PAGE_CACHE`), a strong `ETag` of the
+  first 32 hexadecimal characters of the page's SHA-256 (`docs.etag_of`), `nosniff` and
+  `Referrer-Policy: no-referrer`, through `page_file`. `If-None-Match` is compared weakly (a
+  list, or `*`): `304`, no body.
+- **The hash rule for assets.** An asset answers `200` only under the first 12 hexadecimal
+  characters of its file's SHA-256 in this release (`docs.ASSET`), its kind from
+  `pages._KINDS`, `Cache-Control: public, max-age=31536000, immutable` (`docs.ASSET_CACHE`).
+  Every other hash, case, kind, bare name, `..`, `%2e` or deeper path answers `404`
+  `front.no_such_request` with `no-store`. The stylesheet and the pictures are both addressed
+  flat under `/docs/assets/`. The pictures command's `manifest.json` beside the pictures is read
+  as an asset too (`.json` is among `pages._KINDS`) and answers under its hash, though no page
+  names it; it holds only each picture's size, pixel size and hashes.
+- **The missing page.** Any other name of one segment, `/docs/index` and `/docs/not-found`
+  among them, answers `404` with `not-found.html` (policy, `no-cache`, no `ETag`) and writes
+  `docs_not_found` with `asked`, the name with each character outside `[a-z0-9-]` as `?`, cut at
+  `docs.ASKED_CHARS` (64). It is no `error` line. A deeper path or a trailing slash
+  (`/docs/a/b`, `/docs/print-parts/`) answers the ordinary `404` `front.no_such_request` JSON.
+- **The lines.** `docs_page` (`page`, and `from`: `help` only for the exact query value
+  `from=help`, else null) for each page answered `200` or `304`; assets and redirects write
+  none. `docs.DocsLines` holds `docs_page` and `docs_not_found` together to
+  `DOCS_LINES_PER_HOUR` (600, *proposed*) in each hour of the clock (`floor(now / 3600)`, not a
+  sliding hour), counts the rest, and writes one `docs_lines_dropped` (`count`) once the hour
+  has ended: from its round (`Every`, `DOCS_LINES_ROUND_S` 60 s, in `ctx["loops"]` as
+  `docs_lines`), from the next line, or at the stop (`ctx["at_drain_end"]`). The three lines
+  are routed `NONE` in `sentry.py`, and `docs` is among `requests_timing.FIXED_PREFIXES`.
+- **The redirects.** `guides.REDIRECTS`, the four rows of `docs/user/redirects.json`'s `guides`:
+  `301`, `Location` exactly the row's, `Cache-Control: public, max-age=86400`
+  (`docs.REDIRECT_CACHE`), `nosniff`, `no-referrer`; any other name `404`
+  `front.no_such_request`. `docs.MOVED`, the page rows of its `docs` (none yet), answers the
+  same way inside `/docs`. The rows are written in the code as well as in `redirects.json`,
+  since the front server's image copies only `front/` (with the relay, the connector and the
+  wizard's build) and could not read `docs/user/` hosted; `test_docs.py` holds the two equal.
+- **The help lines** are the page's reports
+  ([The page's reports about itself](#the-pages-reports-about-itself)).
+- **The deploy check's step `docs`** reads `/docs` and one of its assets
+  ([Running hosted](#running-hosted)).
+- **Tests.** `tests/test_docs.py` (208 with parameters, about 0.4 s): every page served without
+  a sign-in byte for byte with its headers and ETag; no cookie for a signed-in browser whose
+  cookie is due; `304` for four forms of `If-None-Match`; `/docs/` `308`; `HEAD`; no script,
+  form, handler or style in any page; hosted, pages and assets with no wizard's mark; each asset
+  with its kind and year's cache, every asset a page names served, 15 other hashes and names
+  `404` with `no-store`, a changed stylesheet's old address `404`; the missing page and its
+  line for ten names; deeper paths `404`; `docs_page` with `from` for six queries and a `304`;
+  the hour's limit with the real 600 on a fake clock, the count before a new hour's line, at the
+  stop, and once only; the loop and its stop wired; the three lines routed nowhere; the folder
+  read once for two applications, and refused without its pages or with two assets of one
+  name; **each page's recorded inputs equal to its sources** (`render.recorded_inputs`, loaded
+  from `docs/user/render.py` by path), so a source, picture or table of settings changed
+  without a render fails here; the pictures shown equal the pictures taken, and the budgets
+  (300,000 bytes each, 8,000,000 in all, read from the `*.png` files); the models list under
+  "Which models PenguinSlicer sends to" of `printer-models` equal to
+  `model_families.MODEL_FAMILIES`, each model's standing in words, and each family's section
+  naming its models; `guides.REDIRECTS` and `docs.MOVED` equal to `redirects.json`; each row's
+  `301`, cache, `Location` and anchors; every old address (17 listed, and every `/guides/`
+  literal in the wizard's, front server's and printer delivery's code and the contracts)
+  landing on an id of its page; any other guide name `404`.
+  `tests/test_docs_check.py` runs the documentation check whole over the checkout and its
+  `--self-test`, printing each one's time (about 0.6 s and 0.7 s). `tests/test_rules.py` holds
+  the four routes to the contract's rows of phase "documentation" and the page files' marking;
+  `tests/test_identity.py` the four paths without a sign-in; `tests/test_seams.py` the loop
+  `docs_lines` and its stop among an application's loops and drain-end calls.
 
 ### The printer connector's file and its code
 
@@ -6079,7 +6140,14 @@ and `GET /connector.py` `200` naming the address checked), `onshape` (from phase
 a hosted front server whose built folder `open/` lacks either does not start,
 `pages.OPEN_NEEDED`), `mark` (`POST /api/parts`
 without the mark, with another site's `Origin`, `403` `front.not_from_wizard`),
-`signed-out` (`GET /api/me` `401` `front.not_signed_in`) and `joints`: the report of the
+`signed-out` (`GET /api/me` `401` `front.not_signed_in`), `docs` (from the user
+documentation: `GET /docs` with no sign-in `200` under the page policy `docs.CSP` with the
+version expected, then the first `href` or `src` under `/docs/assets/` the contents page names,
+its stylesheet as rendered, `200` with the year-long `docs.ASSET_CACHE`; it fails on another
+status, another policy, a page of another version, no asset named, or an asset without that
+cache, and prints when well `ok    docs: GET /docs answered 200 under the page policy;
+GET /docs/assets/docs.<hash>.css answered 200 with a year's cache`; the check makes 12 requests
+where it made 10, besides the joints' askings) and `joints`: the report of the
 joints asked every `--round-s` 10 s for at most `--wait-s` 150 s until
 `deploy_check.joints_broken` finds nothing broken, every moment compared being the report's
 own, so no two clocks are compared:
@@ -7364,8 +7432,9 @@ printer connector against two simulated printers. None of it has met a real prin
 8. **Built: the page's lines of stage 2** (`printer_chosen`, `catalog_lost_shown`,
    `printer_type_none`, `printer_case_shown`'s `printer` and tenth case) and **Sentry's rows**
    for every new event of the relay's and the page's.
-9. **Built: the two guide pages of other Bambu Lab models**, `bambu-lab-printer-ready` and
-   `first-prints-on-a-new-model`, with `tests/test_guide_models.py` ([Guide pages](#guide-pages)).
+9. **Built: the documentation of other Bambu Lab models**, served since the user documentation
+   as the documentation site's page `printer-models`, its models list held to printer
+   delivery's family table by `tests/test_docs.py` ([The documentation site](#the-documentation-site)).
 10. **Built: the stand-in relay's calls of several printers**, and the fast suite's printer
     tests moved to the new shapes (`tests/test_real_relay.py`,
     `tests/test_printer_connection_change.py`, `tests/test_previous_key_command.py`,
@@ -7402,6 +7471,46 @@ shipped. Built Sun 2026-12-20 as the front server's part of units 3A and 3J; shi
 Onshape's panel. The chooser is read from `config_file_chosen` and a Download's press from
 `config_history_downloaded` in the log's report `panel`; whether the file then reached the
 user's computer only the user sees.
+
+### The user documentation
+
+[The user documentation's build plan](../docs/plans/2026-12-21-documentation-plan.md) (its design
+[User documentation: design](../docs/specs/2026-12-21-documentation-design.md)) brings the
+documentation site, the help icon and the help overlay. Built Mon 2026-12-21 as the front
+server's part of its units `serving`, `check` and `join`; not yet shipped.
+
+1. **Built: the documentation site** ([The documentation site](#the-documentation-site)):
+   `docs.py` with the routes, the headers, the ETag, the hash rule for assets, the missing page,
+   the lines and their hourly limit and the per-process read; `guides.py` as the four
+   redirects; `app.py`'s per-application read of the old guide pages removed, with
+   `scripts/render_guide.py`, `src/penguin_front/guide_pages/`, `tests/test_guides.py` and
+   `tests/test_guide_models.py` (their tests folded into `tests/test_docs.py`).
+2. **Built: the help lines** with their own limit
+   ([The page's reports about itself](#the-pages-reports-about-itself)).
+3. **Built: `docs` among the slow-request prefixes and the three lines routed nowhere** in
+   Sentry's table.
+4. **Built: the deploy check's step `docs`** ([Running hosted](#running-hosted)).
+5. **Built: the documentation check in the fast suite**, `tests/test_docs_check.py`, whole and
+   its self-test.
+6. **Joined: a help link to its page**, `together/tests/test_browser_docs.py`, on the shared
+   servers: the built wizard's help link from the Parts step's help text
+   (`/docs/parts-step?from=help`) opens a new tab; the page carries the page policy; the browser
+   fetches and applies the stylesheet and draws both pictures under their hashed names, with no
+   console error; and the front server prints `docs_page` with `page` `parts-step` and `from`
+   `help` (the printed line, since the shared front server writes its log folder only at its
+   flush or its stop). Only a real browser against the real front server shows the policy at
+   work.
+
+The front suite's time: 55.3 s before the unit `serving` and 52.0 s to 53.9 s after on a quieter
+machine (5,020 and 5,248 tests), within the run-to-run noise of about 15 s; 58.4 s for 5,252
+tests on the merged branch, 84 lines printed.
+
+**Believed until production shows it:** the help overlay's link opening its new tab from inside
+real Onshape's panel. Its first use shows in the log: `screen_help_opened` with `in_onshape`
+true, then `screen_help_link_followed` for that help id, then `docs_page` for its page with
+`from` `help` (`make -C front log ARGS="--report panel --since 2h"`, and
+`--event docs_page`). Cloudflare's keeping of the assets is believed to follow their headers;
+the hash rule keeps a wrong file from being kept either way.
 
 ### In no phase
 

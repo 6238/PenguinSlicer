@@ -12,7 +12,10 @@ part of the second stage: several printers and printer connectors for one Onshap
 added, changed and removed from the page, with a printer's serial number, IP address and
 access code kept out of the log and of Sentry. Of the third stage, the screens that edit
 filaments, profiles and the history, the front server's part is built: the page's note of how a
-file chooser ended, and a file's day taken as PenguinSlicer's own entry writes it. Every other sentence of
+file chooser ended, and a file's day taken as PenguinSlicer's own entry writes it. So is the
+front server's part of the user documentation: the documentation site, the redirects of the old
+guide pages' addresses, and the help overlay's two notes
+([The documentation site](#the-documentation-site)). Every other sentence of
 this guide describes the design, and the section
 [What is built in which phase](#what-is-built-in-which-phase) says which phase of
 [the plan](../docs/plans/penguin-slicer-plan.md) builds each piece of it and what is built.
@@ -1391,10 +1394,10 @@ everything it writes.
   a configuration holds that the catalog has lost, shown to a user, and a printer for which
   no printer type and nozzle can be sliced. None names a printer's serial number, IP address
   or access code, and none goes to Sentry.
-- **Two guide pages** for other Bambu Lab models are served as every guide page is: getting a
-  Bambu Lab printer ready for PenguinSlicer, with which models PenguinSlicer sends to, and
-  first prints on a new model. A test holds the first page's list of models equal to printer
-  delivery's own table of models.
+- **Other Bambu Lab models in the documentation**: the documentation site's page on printer
+  models says how to get each model ready, which models PenguinSlicer sends to, and what first
+  prints on a new model show. A test holds its list of models equal to printer delivery's own
+  table of models ([The documentation site](#the-documentation-site)).
 
 ### A printer that cannot be connected to
 
@@ -1458,6 +1461,62 @@ front server's part is small:
   to a print, and whether one user meets the same ending in two browsers. The front server
   refuses either note without them. These notes are no errors, and nothing of them goes to
   Sentry ([What reaches Sentry](#what-reaches-sentry)).
+
+## The documentation site
+
+The front server serves the documentation for the people who use PenguinSlicer: a contents
+page and 24 pages at `https://penguinslicer.popcornpenguins.com/docs`, seven how-to pages
+read in order and seventeen reference pages, with one stylesheet and about forty pictures of
+the wizard's screens. Anyone may read them without signing in, so a link can be passed around and the help overlay's link
+opens a page in a new tab from inside Onshape's panel. What the pages say, and how they are
+written, rendered and checked, is in [the documentation's README](../docs/user/README.md).
+
+**Made before, never at a request.** The pages are rendered from their Markdown sources by the
+documentation project and committed into the front server's folder, so the front server only
+reads files. It reads the whole folder into memory once per process, at start; a folder without
+its contents page or its missing-address page stops the start with a line that names it. Each
+page records a hash of everything it was made from (its source, its pictures, and for the page
+of every setting the table of settings), and the front server's suite fails while any of those
+changed without a new render.
+
+**Locked down.** A page runs no script, holds no form and may not be shown in a frame: its
+content security policy allows only its own stylesheet and pictures. It reads no cookie and sets
+none, and sends no address of where the reader came from. Pages and pictures name no real
+person, document, machine or network.
+
+**Cheap, and current at once after a deploy.** A browser asks again on every visit and gets a
+short "unchanged" answer when the page has not changed, so a deploy shows new documentation at
+once. The stylesheet and each picture are named by a hash of their content and kept by browsers
+and Cloudflare for a year; a name whose hash is not this release's answers "not found", so
+during a deploy's overlap no cache can keep one release's bytes under another release's name.
+A picture is at most 300 kB and all of them together at most 8 MB, held by a test from the files.
+
+**A missing page** answers "not found" with a short page that links to the contents, and the
+log gets a line naming what was asked (cleaned and cut short), so a broken link can be found.
+Each page served writes a line naming it and whether it was opened from the help overlay's
+link. These lines are at most 600 an hour together; past that the rest are counted, and one
+line gives the count when the hour ends. None of them is an error, and none reaches Sentry.
+
+**Old addresses keep working.** The four guide pages served before the documentation site
+(the printer connector's, getting a Bambu Lab printer ready, first prints on a new model, and
+the PETG profiles) answer a permanent redirect to the page that holds their content now, with
+no end date, and every anchor an old link used is on the new page. A page or anchor the wizard
+or a help text has linked to is never just renamed.
+
+**The help overlay's notes.** The wizard's help overlay writes a note when a help text is
+opened (which one, and whether the page is in Onshape's panel) and when its link is followed
+(which documentation page). They are counted on a limit of their own, 40 an hour from one page
+and 200 from one user, never on the limit of the page's failure reports, so help never costs a
+failure report its place. A front server of the release before refuses them during a deploy's
+overlap, which stops only the help notes.
+
+**The deploy check** reads the contents page after each deploy, its policy and its version,
+and one asset the page names, with its year-long cache.
+
+**Two choices of the owner's**, built as the design recommended: the pages look like the
+wizard, light, with its colours and type, since they show pictures of it; and search engines
+are still asked to stay out of the whole site, the documentation included
+([the plan's entry](../docs/plans/penguin-slicer-plan.md#known-future-work)).
 
 ## Restarts and deploys
 
@@ -1683,9 +1742,12 @@ browser that is not signed in, and the printer connector's file is served naming
 address; the page in Onshape's panel, with no sign-in, is the Connect page, which Onshape may
 show in its panel, and both of its small scripts are served (a hosted front server whose
 build lacks them does not start, since its Connect button would do nothing); a request that
-would change something, sent without the wizard's mark from another site, is refused; a request with no sign-in is answered "not signed in", not with a failure
-of the service. Then the front server's report of its own joints, which it gives to anyone
-beside its health check and which holds only versions, moments and yes or no, nothing of a
+would change something, sent without the wizard's mark from another site, is refused; a
+request with no sign-in is answered "not signed in", not with a failure of the service; and
+the documentation site's contents page is served to anyone, of this release and under its
+locked-down policy, with the stylesheet it names kept for a year
+([The documentation site](#the-documentation-site)). Then the front server's report of its
+own joints, which it gives to anyone beside its health check and which holds only versions, moments and yes or no, nothing of a
 user's: that it is the front server doing the background work; that the state bucket
 answered one of its writes since it started, and neither bucket refused its last one; that
 it has written a file of the log since it started, or that its first is not yet due; and
@@ -2881,11 +2943,10 @@ of PenguinSlicer's own to try it with:
   documentation) or is only believed, and the calibration run is how the believed ones are
   checked.
 
-Guide pages are served too: documents for people who use PenguinSlicer, such as why the PETG
-profiles are set as they are, each at an address of its own that anyone can open without
-signing in, so that a link can be passed around. A guide page is a single file that fetches
-nothing and runs no script, and no other page may show it in a frame. It is set in the
-owner's house style for documents, which is dark, not in the wizard's look.
+The pages for people who use PenguinSlicer, which anyone may open without signing in, are the
+documentation site, built with the user documentation
+([The documentation site](#the-documentation-site)); the addresses phase 3 gave the first of
+them are redirects to it.
 
 The plain pages (the failed sign-in page, the signed-out page and the Safari page) are not
 yet in the wizard's look: they carry the name PenguinSlicer as a heading, their sentences
@@ -3010,7 +3071,7 @@ IP address and access code are kept out of every log line and everything sent to
 the printer connector's reports that may name a printer's IP address or serial number are
 kept off the hosted service's own output. Each change of printers is written to the Onshape
 group's history; a plate sliced for another printer type is refused at the send; the page's
-notes of several printers are written; and two guide pages for other Bambu Lab models are
+notes of several printers are written; and the documentation of other Bambu Lab models is
 served. All of it is tested against a stand-in for the relay and with the real relay, and
 joined on one machine: in a browser, a printer connector paired and a printer added from the
 Printers section, a second simulated printer added to the same printer connector and sent a
@@ -3028,6 +3089,17 @@ from it and put back through the real front server are joined on one machine in 
 Believed until real use shows it: the file chooser and Download inside real Onshape's panel.
 The notes show the chooser and a Download's press at their first use there; whether the file then
 reached the user's computer only the user sees.
+
+**The user documentation.** Built on Mon 2026-12-21 from
+[its build plan](../docs/plans/2026-12-21-documentation-plan.md), and not yet shipped: the
+documentation site with its contents page, its 24 other pages, its stylesheet and its 41
+pictures; the page for a missing address; the four old guide pages' addresses as permanent
+redirects; the help overlay's two notes on a limit of their own; the lines of the pages served
+and their hourly limit; and the deploy check's reading of the site. The front server's suite
+holds every page to its sources and runs the whole documentation check; the joined suite opens
+a page from the wizard's help link in a real browser and sees the page's policy let its
+stylesheet and pictures load. Believed until real use shows it: the help overlay's link opening
+its new tab from inside real Onshape's panel, which the log will show at its first use.
 
 In no phase: permissions inside an Onshape group, the different kind of server for many
 connections, something outside the host that watches the service, and, until the Onshape
