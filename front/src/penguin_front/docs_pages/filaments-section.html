@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="b5c126851e439fa645c69c55f7583a8ed57ee1ea8c1fd07c1992a3360647001c">
+<meta name="penguin-docs-inputs" content="65bcb5af740f3aed2f2cd487e1bb281f7e05f3b6a4e14f75b191eaee9258f763">
 <title>Filaments and profiles in the configuration area · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -11,17 +11,219 @@
 <main class="docs">
 <p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
 <h1 id="filaments-and-profiles-in-the-configuration-area">Filaments and profiles in the configuration area</h1>
-<p>This page is being written.</p>
+<p>Your <a href="/docs/glossary#onshape-group">Onshape group</a>'s filaments and their profiles are what the
+Settings step offers everyone in it. This page covers every screen where they are edited, in the
+<a href="/docs/glossary#configuration-area">configuration area</a>: a filament's section, Add a filament, a
+profile's screen, Add a profile, a profile's
+<a href="/docs/glossary#advanced-settings">advanced settings</a>, and what happens when PenguinSlicer
+no longer has a setting a profile changes. To make your first profile step by step, read
+<a href="/docs/filaments-and-profiles">Add a filament and make your own profile</a>; this page is the reference
+behind it.</p>
+<p>The words this page uses:</p>
+<ul>
+<li>An Onshape group is the Onshape company or classroom whose users share one PenguinSlicer
+configuration. The configuration area is the view behind the gear on the panel's Config line
+where anyone in the Onshape group edits it.</li>
+<li>A <a href="/docs/glossary#filament">filament</a> is one entry of the configuration's list: a name you choose,
+made from one filament of PenguinSlicer's <a href="/docs/glossary#catalog">catalog</a>. The catalog holds the
+filament profiles Orca Slicer ships for Bambu Lab printers, such as Generic PETG or Bambu PLA
+Basic.</li>
+<li>A <a href="/docs/glossary#profile">profile</a> belongs to one filament. It has a name, what it is for, its
+<a href="/docs/glossary#layers">Layers</a> (Thin, Medium or Thick), and the settings it changes from Orca
+Slicer's own. Layers picks which of Orca Slicer's print settings the profile starts from on each
+printer and nozzle, so one profile works on every printer of the Onshape group.</li>
+<li>A nozzle is standard or <a href="/docs/glossary#high-flow">High Flow</a>, and some settings, such as the nozzle
+temperature, can take a different value for each <a href="/docs/glossary#nozzle-flow">nozzle flow</a>.</li>
+<li>Advanced settings is the view that lists every setting you can change. The parts you print have
+one on the Settings step; each profile has its own here.</li>
+<li>A <a href="/docs/glossary#printer-type">printer type</a> is a printer model with one nozzle size and flow,
+such as a Bambu Lab H2S with a 0.6 mm High Flow nozzle.</li>
+<li>The <a href="/docs/glossary#built-in-default">built-in default</a> is the configuration PenguinSlicer ships,
+with its own filaments and profiles; <a href="/docs/built-in-profiles">The built-in profiles</a> explains them.</li>
+</ul>
+<!-- covers: screens config:filament/filament config:add_filament/search config:filament/add_profile config:filament/profile config:filament/profile_advanced -->
 <h2 id="a-filaments-section">A filament's section</h2>
 <p><img src="/docs/assets/filament-section.a417de37be6f.png" alt="A filament's section" width="480" height="300"></p>
+<p>The configuration area lists one section for each filament, by name in alphabetical order, under
+the heading <strong>Filaments</strong>, after <strong>Printers</strong>. Choose one to open its section.</p>
+<p><strong>Profiles</strong> lists the filament's profiles in the order the Settings step shows them. Each row gives
+the profile's name, then what it is for and its Layers, such as Strong parts: 6 walls, 40% infill ·
+Medium. A profile that holds a setting PenguinSlicer no longer has, or a value it no longer takes,
+says so on its row in amber (see
+<a href="/docs/filaments-section#a-setting-penguinslicer-no-longer-has">A setting PenguinSlicer no longer has</a>).
+Choose a row to open the profile's screen. <strong>Add a profile</strong> follows the list.</p>
+<p>Under <strong>This filament</strong> stand:</p>
+<ul>
+<li><strong>Name</strong>, the section's one field, with <strong>Save</strong> and <strong>Revert</strong>. A name has 1 to 40 characters,
+and may not be one another filament already has, with capitals and small letters counted alike:
+&quot;Another filament is already named orange petg.&quot;</li>
+<li><strong>From PenguinSlicer's catalog</strong>, read-only: the catalog filament this filament is made from, such
+as Generic PETG. To make the same entry from another catalog filament, add a new filament.</li>
+</ul>
+<p>The catalog can add a line to a filament:</p>
+<ul>
+<li>&quot;No longer offered. It still slices.&quot; The catalog no longer offers this filament to add, but your
+filament keeps working.</li>
+<li>&quot;PenguinSlicer can no longer slice with this filament. Add another filament and remove this one.&quot;
+(in amber) The catalog lost the filament, usually after an update of Orca Slicer's profiles.
+Parts set to it cannot be sliced until they use another filament.</li>
+<li>&quot;Standard nozzle values on a High Flow nozzle.&quot; The catalog has no High Flow form of this filament
+for one of your High Flow nozzles, so on that nozzle it slices with the values for a standard
+nozzle. That usually works, but check the result.</li>
+</ul>
+<p><strong>Remove this filament</strong> asks in place of the foot, naming every profile it takes with it, and that
+everyone in the Onshape group loses them. Once removed, the area opens the next filament by name.
+It is off for the only filament: &quot;The configuration needs at least one filament.&quot; Parts that were
+set to a removed filament move to another on the Settings step, which says what they now use.</p>
+<h2 id="add-a-filament">Add a filament</h2>
 <p><img src="/docs/assets/add-filament-search.a417de37be6f.png" alt="Add a filament with a search typed and two filaments ticked" width="480" height="300"></p>
+<p><strong>Add a filament</strong> stands after the filaments in the list of sections. Its line reads, for example,
+&quot;Filaments from PenguinSlicer's catalog, for Quillmont Makers&quot;. While the catalog is read the screen
+says &quot;Reading PenguinSlicer's catalog…&quot;; it reads the catalog again each time it opens.</p>
+<p>A count line says how many filaments match, for your printers or for the model chosen. Then:</p>
+<ul>
+<li>A search box, <strong>Search by name, brand or material</strong>, narrows the list as you type.</li>
+<li><strong>Brand</strong>, starting on <strong>All brands</strong>, and <strong>Material</strong>, starting on <strong>All materials</strong>.</li>
+<li><strong>Printer</strong>, starting on <strong>Your printers</strong>: the printer types of the Onshape group's printers that
+PenguinSlicer sends to and of For download, or the built-in default's Bambu Lab H2S when there are
+none. Choose one model to see what fits it, or <strong>All printers</strong>.</li>
+</ul>
+<p>Each row is a box to tick, with lines under its name where they apply:</p>
+<ul>
+<li>In use as and your filament's name, such as &quot;In use as Generic PETG&quot;, for a catalog filament the
+Onshape group already has. You can still add it again.</li>
+<li>Not for and a model, such as &quot;Not for a Bambu Lab A1.&quot;, where the filament does not fit that
+model. Or &quot;Not for your printers.&quot; when it fits none of them.</li>
+<li>The High Flow line above, where it applies.</li>
+</ul>
+<p>A box stays ticked while a search hides its row, so you can tick filaments from several searches.
+With nothing matching: &quot;No filament matches. Change the search or the menus.&quot;</p>
+<p><strong>Add</strong> adds every ticked filament in one save. Each new filament gets one profile, named Standard,
+with what it is for set to the catalog filament's name and as Orca ships it, and Medium layers, so
+it prints exactly as Orca Slicer's profile does until you change it. A second filament made from the
+same catalog filament takes the next free number, such as Generic PETG 2. Add then opens the first
+new filament's section, which says in green every filament added.</p>
+<p>Add is off once the configuration would hold more than 20 filaments, counting those ticked, and its
+tooltip says &quot;The configuration holds at most 20 filaments.&quot; Leaving with boxes ticked asks &quot;Leave
+Add a filament? What you ticked is not kept.&quot;</p>
 <h2 id="a-profiles-screen">A profile's screen</h2>
 <p><img src="/docs/assets/profile-screen.a417de37be6f.png" alt="A profile's screen" width="480" height="300"></p>
+<p>Choose a profile in its filament's section. The screen's title is the profile's name, its line
+names its filament, such as Profile of PETG, and its back button names the filament. It is one form
+with one <strong>Save</strong>:</p>
+<ul>
+<li><strong>Name</strong>: 1 to 40 characters, not another profile's name of the same filament. A name already
+used is refused under the field, as in &quot;PETG already has a profile named Strong. Choose another
+name.&quot;</li>
+<li><strong>What it is for</strong>: 1 to 120 characters. The Settings step shows it with the profile, so write
+what someone choosing a profile needs to know, such as the parts it suits.
+&quot;What it is for has 1 to 120 characters.&quot;</li>
+<li><strong>Layers</strong>: Thin, Medium or Thick. On each printer and nozzle, PenguinSlicer looks up which of Orca
+Slicer's print settings that Layers means. On a nozzle where Orca Slicer ships nothing thinner or
+thicker, the Settings step says that Thin or Thick prints as Medium there.</li>
+<li><strong>What it changes</strong>: every setting the profile changes from Orca Slicer's values, in the words of
+advanced settings. A setting that differs by flow is shown flow by flow, such as Nozzle temperature
+230 °C on a standard nozzle, 245 °C on a High Flow nozzle. With no changes: &quot;Nothing yet: Orca's
+print settings and Generic PETG's values as they are.&quot;</li>
+<li><strong>Edit advanced settings</strong> opens the profile's advanced settings, below.</li>
+<li>A quiet example says what the profile prints with on a real printer, such as &quot;For example, on Shop
+H2S with a 0.6 mm High Flow nozzle, Strong prints with Orca's 0.24mm Balanced Quality @BBL H2S 0.6
+nozzle and these changes.&quot; It names the Onshape group's first printer that PenguinSlicer sends to,
+or the built-in default's Bambu Lab H2S.</li>
+<li>The catalog filament's line, as on the filament's section.</li>
+</ul>
+<p>A built-in default profile also sets some filament settings that advanced settings does not offer.
+Those are listed under Also set by and the profile's name, read-only. PenguinSlicer ships and checks
+them, so they are never marked as a problem on a built-in default profile.</p>
+<h3 id="saving-a-profile">Saving a profile</h3>
+<p>A profile's changes are checked before they are saved, and a green line then says what
+changed, such as &quot;Changed the settings of Strong of PETG.&quot; Everyone in the Onshape group sees the
+profile the next time their page reads the configuration.</p>
+<p>A profile an Onshape group made has not been printed yet: PenguinSlicer checks that every value is
+one Orca Slicer takes, but nothing has been learned from a real print of such a profile. Check the
+first parts you print with a new profile.</p>
 <h2 id="a-setting-penguinslicer-no-longer-has">A setting PenguinSlicer no longer has</h2>
 <p><img src="/docs/assets/profile-lost-setting.a417de37be6f.png" alt="A profile with a setting PenguinSlicer no longer has" width="480" height="300"></p>
+<p>PenguinSlicer's list of settings comes from Orca Slicer, and it is taken again whenever PenguinSlicer
+moves to a new version of Orca Slicer. A new version can drop a setting, rename it, or stop taking
+a value it took before. A profile your Onshape group saved earlier may then hold a change
+PenguinSlicer can no longer pass on.</p>
+<p>On the profile's screen, such a change stands in an amber box under What it changes, named by Orca
+Slicer's own name for it, since PenguinSlicer no longer has its label:</p>
+<ul>
+<li>&quot;pressure_advance 0.02 (filament): a setting PenguinSlicer no longer has.&quot;</li>
+<li>Or, for a value: &quot;Nozzle temperature 400 °C: a value PenguinSlicer no longer takes.&quot;</li>
+</ul>
+<p>Press <strong>Drop this setting</strong> to remove the change. The box then says, for example,
+&quot;pressure_advance is dropped when you save.&quot; with <strong>Keep it</strong> to undo. Press <strong>Save</strong> to make it
+stick.</p>
+<p>Until someone drops it, parts set to that profile cannot be sliced. When you reach the Preview step
+with them, PenguinSlicer stops before sending anything and says, for example, &quot;Strong holds
+pressure_advance, a setting PenguinSlicer no longer has.&quot; with &quot;Choose another profile, or drop the
+setting on Strong's screen in the configuration.&quot; It refuses rather than slicing without the change,
+because the result would not be what the profile promises. A built-in default profile is never
+refused this way.</p>
 <h2 id="add-a-profile-and-remove-this-profile">Add a profile and Remove this profile</h2>
+<p><strong>Add a profile</strong>, at the foot of a filament's profiles, is a task. Its line reads, for example, &quot;A
+new profile of PETG&quot;. Fill in <strong>Name</strong> and <strong>What it is for</strong>, and choose <strong>Start from</strong>: one of
+the filament's profiles, the first chosen at the start. The screen says, for example, &quot;The new
+profile starts with the layers and changes of Structural. Change them on its screen.&quot; Press
+<strong>Add profile</strong>: it saves the new profile in one save and opens its screen.</p>
+<p>Starting from an existing profile is the quickest way to make a variant, such as Structural with
+more infill.</p>
+<p>You can also make a profile from the parts you are printing: change settings in advanced settings
+on the Settings step, then press <strong>Save as profile</strong> there. See
+<a href="/docs/advanced-settings#save-as-profile">Advanced settings</a>.</p>
+<p><strong>Remove this profile</strong> asks in place of the foot, for example: &quot;Remove Light from PETG? Parts set
+to print with it change to Structural, the first profile of PETG.&quot; It is off for a filament's only
+profile, with &quot;PETG needs at least one profile.&quot;</p>
 <h2 id="a-profiles-advanced-settings">A profile's advanced settings</h2>
 <p><img src="/docs/assets/profile-advanced.a417de37be6f.png" alt="A profile's advanced settings with a value for each flow" width="480" height="300"></p>
+<p><strong>Edit advanced settings</strong> on a profile's screen opens its advanced settings inside the configuration
+area. The title is <strong>Advanced settings</strong>, the line names the profile and its filament, such as
+Profile Strong of PETG, and the back button names the profile.</p>
+<p>The two tabs, <strong>Print settings</strong> and <strong>Filament</strong>, each count the profile's changes in them, such as
+Filament · 1 changed. Each tab's sections stand in the area's list from 480 pixels wide, and in the
+band's menu below that, each with its own count.</p>
+<h3 id="what-the-values-shown-are">What the values shown are</h3>
+<p>A line at the top of each tab says it:</p>
+<ul>
+<li>Print settings: &quot;Based on Orca's print settings for this profile's layers on the printer and
+nozzle chosen.&quot;</li>
+<li>Filament: based on the catalog filament, such as Based on Generic PETG.</li>
+</ul>
+<p>The printer and nozzle chosen are those of the parts you have open on the Settings step, or, with
+none, the built-in default's Bambu Lab H2S with its 0.6 mm High Flow nozzle. Orca Slicer's values
+differ from one printer type to another, so the same profile can show different starting values on
+different printers. Your changes are the same on every printer.</p>
+<h3 id="a-value-for-each-flow">A value for each flow</h3>
+<p>A setting that can differ by nozzle flow, such as Nozzle temperature, has
+two fields: <strong>Standard</strong> and <strong>High Flow</strong>. Each holds the profile's value for that kind of nozzle.
+Empty one to take that flow's change away and use Orca Slicer's value for it. When you print on the
+Settings step, PenguinSlicer uses the value for the flow of the nozzle chosen.</p>
+<h3 id="what-you-cannot-change-here">What you cannot change here</h3>
+<p>Layer height and the line widths show Orca Slicer's value and have
+no field: they follow the nozzle and the Layers, so a fixed value would be wrong on another nozzle.</p>
+<h3 id="changing-a-value">Changing a value</h3>
+<ul>
+<li>A value you type is kept even when it equals Orca Slicer's value on this printer, because Orca
+Slicer's value differs from one printer type to another. Reset takes your change away; its tooltip
+names Orca Slicer's value.</li>
+<li>A figure past the setting's greatest value is refused in its row, as in &quot;Nozzle temperature must
+be at most 350, not 2400.&quot; Where PenguinSlicer sets a ceiling of its own on a setting, that
+ceiling is the greatest value.</li>
+<li>Text that is not a figure, in a row that takes a figure, is refused with what it must be.</li>
+<li>A nozzle temperature outside the range the catalog filament recommends gets a note, such as
+&quot;270 °C is outside the 230 to 260 °C that Generic PETG recommends.&quot; The figures come from the
+catalog filament. It is a caution, not a refusal.</li>
+</ul>
+<p>When the parts are sliced, the Settings step also checks a profile's changes against the printer
+type chosen, since some printers take less than others: see
+<a href="/docs/settings-step#the-check-of-a-profile">The check of a profile</a>.</p>
+<h3 id="going-back">Going back</h3>
+<p>The back button keeps what you changed. The profile's screen then reads <strong>Changes
+not saved</strong>, and its one <strong>Save</strong> writes everything, the screen's fields and the advanced settings
+together.</p>
 </main>
 </body>
 </html>
