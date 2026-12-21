@@ -23,6 +23,8 @@ export * from './sentences/advanced-sentences.js';
 export * from './sentences/profiles-sentences.js';
 export * from './sentences/history-sentences.js';
 export * from './sentences/open-plate-sentences.js';
+// the help icon and the help overlay (the user documentation's design)
+export * from './sentences/screen-help-sentences.js';
 
 // The panel line's lasting use (the guide, "When the server is slow or cannot be reached").
 // A no-break space joins the figure to its unit, so a narrow panel never wraps between them.
