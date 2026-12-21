@@ -26,7 +26,7 @@ from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
 from . import (asking, catalog_routes, configuration, connector_files, connector_routes,
-               failure_check, from_wizard, groups_again, guides, history_routes, hosting,
+               docs, failure_check, from_wizard, groups_again, guides, history_routes, hosting,
                identity, joints, pages, panel, panel_lines, parts, picks, printer, reports,
                requests_timing, sentry, settings_table, signing_in, slices, streams)
 from .log import Log
@@ -117,8 +117,8 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     }
     ctx = app.extensions[EXTENSION]
     # The printer connector's file and code, packed once, here, before the relay is made: a
-    # folder that cannot be packed stops the start (a `SettingError`).
-    ctx["guide_pages"] = guides.load()
+    # folder that cannot be packed stops the start (a `SettingError`). The documentation site's
+    # folder is read once per process, by `docs.register` (`docs.load`).
     ctx["connector_files"] = None if relay_package is None else \
         connector_files.pack(relay_package, settings)
     # The relay, made here and started by the running server before it serves.
@@ -186,7 +186,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     # inside its module, never here (`catalog_routes` and `history_routes` are filled so).
     for part in (pages, identity, signing_in, configuration, history_routes, settings_table,
                  catalog_routes, parts, slices, asking, streams, reports, printer, hosting,
-                 joints, guides, panel, picks, panel_lines, groups_again, requests_timing,
+                 joints, docs, guides, panel, picks, panel_lines, groups_again, requests_timing,
                  failure_check):
         part.register(app)
     if relay_package is not None:

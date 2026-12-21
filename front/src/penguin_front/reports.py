@@ -17,6 +17,10 @@ component `wizard` (`failure_report`, `drawing_report`), and answer `204` with n
   signed-in user and the report's `page`, and each user to `REPORTS_PER_USER_PER_MINUTE`
   whatever pages they name (the page's id is the browser's to choose); past either, `429`
   `front.too_many_reports`, which the page drops. A refused report is not counted.
+- The help overlay's two lines (`screen_help_opened`, `screen_help_link_followed`) are a
+  family of their own: counted on `SCREEN_HELP_LINES_PER_PAGE_PER_HOUR` and
+  `SCREEN_HELP_LINES_PER_USER_PER_HOUR` over an hour instead, so they never cost a failure
+  report its place, and a report never costs them theirs.
 """
 
 import math
@@ -49,7 +53,20 @@ WHAT = ("part_not_drawable", "storage_refused", "storage_cleared", "drawing_cont
         "layout_failed", "page_failed", "loop_guard_tripped", "printer_case_shown",
         "last_ending_badge_shown", "last_ending_seen", "source_chosen", "printer_chosen",
         "catalog_lost_shown", "printer_type_none", "config_file_chosen",
-        "config_history_downloaded")
+        "config_history_downloaded", "screen_help_opened", "screen_help_link_followed")
+#: The help overlay's two lines (contracts/wizard-front-server.md, "To be built: the user
+#: documentation", "The page's help lines"): a help text opened, with whether the page is in
+#: Onshape's panel, and its link followed, with the documentation page it opens. Notes, counted
+#: on a limit of their own (`SCREEN_HELP_LINES_PER_PAGE_PER_HOUR` for a page,
+#: `SCREEN_HELP_LINES_PER_USER_PER_HOUR` for a user), never on the reports'.
+SCREEN_HELP_OPENED, SCREEN_HELP_LINK_FOLLOWED = "screen_help_opened", "screen_help_link_followed"
+SCREEN_HELP_LINES = (SCREEN_HELP_OPENED, SCREEN_HELP_LINK_FOLLOWED)
+#: A page load sends each line at most once per help id: 36 for its 18 help texts (*proposed*).
+SCREEN_HELP_LINES_PER_PAGE_PER_HOUR = 40
+#: Five pages' worth, whatever pages one user names (*proposed*).
+SCREEN_HELP_LINES_PER_USER_PER_HOUR = 200
+HELP_ID = re.compile(r"[a-z0-9-]{1,40}")
+DOCS_PAGE = re.compile(r"(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*")
 #: The page's line of stage 3 before other Onshape groups (contracts/wizard-front-server.md,
 #: "The page's line when a file is chosen for Put back from a file"): how a press of Put back from a
 #: file ended, the file's size and whether the page could read it, never its name or contents, so
@@ -115,6 +132,8 @@ WHAT_KINDS = {
     "printer_type_none": KIND_NOTE,
     # stage 3's routine page lines
     "config_file_chosen": KIND_NOTE, "config_history_downloaded": KIND_NOTE,
+    # the help overlay's lines
+    "screen_help_opened": KIND_NOTE, "screen_help_link_followed": KIND_NOTE,
 }
 STEP = ("parts", "settings", "advanced", "layout", "preview", "send", "none")
 VIEW = ("layout", "preview")
@@ -272,6 +291,14 @@ def _history_entry(value):
     return value if isinstance(value, str) and HISTORY_ENTRY.fullmatch(value) else _Bad
 
 
+def _help_id(value):
+    return value if isinstance(value, str) and HELP_ID.fullmatch(value) else _Bad
+
+
+def _docs_page(value):
+    return value if isinstance(value, str) and DOCS_PAGE.fullmatch(value) else _Bad
+
+
 def _one_of_or_null(allowed):
     check = _one_of(allowed)
     return lambda value: None if value is None else check(value)
@@ -315,6 +342,10 @@ FIELDS = {
         ("file_bytes", _bytes_or_null, ("with", CONFIG_FILE_CHOSEN)),
         ("file_read", _one_of_or_null(FILE_READS), ("with", CONFIG_FILE_CHOSEN)),
         ("entry", _history_entry, ("with", CONFIG_HISTORY_DOWNLOADED)),
+        ("help", _help_id, ("with", SCREEN_HELP_OPENED)),
+        ("in_onshape", _flag, ("with", SCREEN_HELP_OPENED)),
+        ("help", _help_id, ("with", SCREEN_HELP_LINK_FOLLOWED)),
+        ("docs_page", _docs_page, ("with", SCREEN_HELP_LINK_FOLLOWED)),
     ),
     "drawing": (
         ("page", _page, REQUIRED), ("view", _one_of(VIEW), REQUIRED),
@@ -341,6 +372,23 @@ def register(app):
         app.extensions["penguin_front"]["clock"], REPORTS_PER_PAGE_PER_MINUTE)
     app.extensions["penguin_front"]["reports_of_user"] = RateLimit(
         app.extensions["penguin_front"]["clock"], REPORTS_PER_USER_PER_MINUTE)
+    app.extensions["penguin_front"]["screen_help_lines"] = RateLimit(
+        app.extensions["penguin_front"]["clock"], SCREEN_HELP_LINES_PER_PAGE_PER_HOUR,
+        window_s=3600)
+    app.extensions["penguin_front"]["screen_help_lines_of_user"] = RateLimit(
+        app.extensions["penguin_front"]["clock"], SCREEN_HELP_LINES_PER_USER_PER_HOUR,
+        window_s=3600)
+
+
+#: Each family's limits: (for a page, for a user, the page's count, the user's count, the
+#: words of a refusal). The help lines have their own, so they never cost a report its place.
+_LIMITS = {
+    "reports": ("reports", "reports_of_user", REPORTS_PER_PAGE_PER_MINUTE,
+                REPORTS_PER_USER_PER_MINUTE, "reports", "a minute"),
+    "screen help": ("screen_help_lines", "screen_help_lines_of_user",
+                    SCREEN_HELP_LINES_PER_PAGE_PER_HOUR, SCREEN_HELP_LINES_PER_USER_PER_HOUR,
+                    "help lines", "an hour"),
+}
 
 
 def _report(kind):
@@ -359,16 +407,16 @@ def _report(kind):
     if not isinstance(body, dict):
         raise FrontError("front.bad_request", f"a {kind} report that is not a JSON object")
     fields = _fields(kind, body)
-    if ctx["reports"].take((identity.user_id, fields["page"])) is not None:
+    family = "screen help" if fields.get("what") in SCREEN_HELP_LINES else "reports"
+    of_page, of_user, page_count, user_count, words, span = _LIMITS[family]
+    if ctx[of_page].take((identity.user_id, fields["page"])) is not None:
         raise FrontError("front.too_many_reports",
-                         f"more than {REPORTS_PER_PAGE_PER_MINUTE} reports from page "
-                         f"{fields['page']} in a minute")
-    if ctx["reports_of_user"].take(identity.user_id) is not None:
+                         f"more than {page_count} {words} from page {fields['page']} in {span}")
+    if ctx[of_user].take(identity.user_id) is not None:
         # Refused for the user's limit: the page's use just counted is given back.
-        ctx["reports"].give_back((identity.user_id, fields["page"]))
+        ctx[of_page].give_back((identity.user_id, fields["page"]))
         raise FrontError("front.too_many_reports",
-                         f"more than {REPORTS_PER_USER_PER_MINUTE} reports from one user in a "
-                         "minute")
+                         f"more than {user_count} {words} from one user in {span}")
     line = {"user_key": identity.user_id}
     group = request.headers.get(GROUP_HEADER)
     if group and identity.group_name(group) is not None:

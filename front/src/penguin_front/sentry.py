@@ -752,7 +752,9 @@ ROUTES = {
             "slice_progress", "slice_log_cursor_moved", "slice_log_resumed",
             "slice_stream_reopening", "slices_collected", "sliced_record_deleted",
             "abandoned_writes_removed", "log_files_removed", "previous_key_connectors_listed",
-            "slices_list_retry", "start_refused")},
+            "slices_list_retry", "start_refused",
+            # the documentation site's lines (docs.py), read in the log only
+            "docs_page", "docs_not_found", "docs_lines_dropped")},
     },
     "relay": {
         **{event: _error_row("Relay work") for event in (
@@ -855,7 +857,7 @@ def _pacific(moment, today):
 
 
 #: The fixed first segments of the front server's paths, for a request no route matched.
-FIXED_PREFIXES = ("api", "printer", "signin", "signout", "assets", "open", "guides",
+FIXED_PREFIXES = ("api", "printer", "signin", "signout", "assets", "open", "guides", "docs",
                   "connector", "health", "connector.py")
 
 

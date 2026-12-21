@@ -10,6 +10,7 @@ import pytest
 from flask import abort
 
 from front_helpers import Lines, environ
+from penguin_front import docs
 from penguin_front.app import create_app, json_body, page_file
 from penguin_front.errors import FRONT_REPORTS, FrontError, error_report
 from penguin_front.settings import Settings
@@ -31,8 +32,11 @@ BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/
          # Phase 3: signing in with Onshape and signing out; the health route.
          ("GET", "/signin/callback"), ("POST", "/api/signout"), ("GET", "/signed-out"),
          ("GET", "/health"), ("GET", "/health/joints"),
-         # A guide page, for anyone with its address.
+         # An old guide page's address, now a redirect to the documentation site.
          ("GET", "/guides/<guide>"),
+         # The documentation site, for anyone with its address.
+         ("GET", "/docs"), ("GET", "/docs/"), ("GET", "/docs/<page>"),
+         ("GET", "/docs/assets/<file>"),
          # The wizard's mark and the file for crawlers, which browsers and crawlers ask.
          ("GET", "/favicon.ico"), ("GET", "/robots.txt"),
          # Phase 4: a pick into a part, the page's lines and the small scripts.
@@ -64,8 +68,19 @@ BUILT_PHASE_4 = {("POST", "/api/onshape/parts"), ("POST", "/api/onshape/lines"),
 BUILT_PHASE_3 = {("GET", "/signin"), ("GET", "/signin/callback"), ("POST", "/api/signout"),
                  ("GET", "/signed-out"), ("GET", "/health"), ("GET", "/health/joints"),
                  ("GET", "/guides/<guide>"), ("GET", "/favicon.ico"), ("GET", "/robots.txt")}
-#: The requests whose answers are page files, marked to be kept, not `no-store`.
-PAGE_FILES = {("GET", "/"), ("GET", "/assets/<file>")}
+#: The routes of the documentation site, under "To be built: the user documentation" in the
+#: contract until the build's unit `documents` moves them into its body, and its table.
+BUILT_DOCS = {("GET", "/docs"), ("GET", "/docs/"), ("GET", "/docs/<page>"),
+              ("GET", "/docs/assets/<file>")}
+#: The requests whose answers are page files, marked to be kept, not `no-store`: the wizard's
+#: page and files, the documentation site's pages and assets, and the redirects of the old
+#: guide pages, each with its own cache.
+PAGE_FILES = {("GET", "/"), ("GET", "/assets/<file>"), ("GET", "/docs"),
+              ("GET", "/docs/<page>"), ("GET", "/docs/assets/<file>"),
+              ("GET", "/guides/<guide>")}
+#: The address of the documentation's stylesheet in this release.
+DOCS_ASSET = "/docs/assets/" + next(name for name in docs.load().assets
+                                    if name.startswith("docs."))
 
 
 def as_built(text):
@@ -201,7 +216,15 @@ def test_the_requests_offered_are_every_phase_2_request_and_the_built_phase_3_on
     # Every request of stage 1 is a row of the stage's own table, and nothing else is offered.
     assert BUILT_STAGE_1 | NEW_SHAPES == set(stage_1_requests())
     assert offered(application) == BUILT == \
-        phase_2 | BUILT_PHASE_3 | BUILT_PHASE_4 | BUILT_STAGE_1
+        phase_2 | BUILT_PHASE_3 | BUILT_PHASE_4 | BUILT_STAGE_1 | BUILT_DOCS
+
+
+def test_the_documentation_sites_routes_are_the_contracts():
+    # Under "To be built: the user documentation", as headings and the answers' list.
+    text = CONTRACT.read_text().split("## To be built: the user documentation", 1)[1]
+    assert "### `GET /docs`, `GET /docs/<page>`" in text
+    assert "### `GET /docs/assets/<name>.<hash>.<ext>`" in text
+    assert "- `GET /docs/`: `308` to `/docs`." in text
 
 
 def stage_1_requests():
@@ -386,8 +409,9 @@ def test_every_request_the_application_offers_carries_the_version_and_its_markin
         # The page files are answered as such only to a signed-in user, signed in again
         # before each request: `POST /api/signout`, met in any order, removes the cookie.
         client.get("/signin")
-        path = re.sub(r"<[^>]+>", "x", rule).replace("/assets/x",
-                                                    "/assets/panel.3f9a1c2b7e04.js")
+        path = re.sub(r"<[^>]+>", "x", rule).replace("/docs/assets/x", DOCS_ASSET).replace(
+            "/assets/x", "/assets/panel.3f9a1c2b7e04.js").replace("/guides/x",
+                                                                  "/guides/petg-profiles")
         answer = client.open(path, method=method, data=b"{}")
         assert answer.headers["X-PenguinSlicer-Version"] == VERSION, (method, rule)
         if (method, rule) in PAGE_FILES or rule == "/test/page":

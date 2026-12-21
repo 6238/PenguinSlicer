@@ -51,7 +51,7 @@ BUCKETS = ((0.1, "b_0_1"), (0.25, "b_0_25"), (0.5, "b_0_5"), (1, "b_1"), (2, "b_
 SLOW_P90_ALERT_S = 5.0
 SLOW_P90_MIN_COUNT = 10
 #: The first segments of a path a request no route matched may be named by.
-FIXED_PREFIXES = ("api", "assets", "printer", "signin", "guides", "open", "connector",
+FIXED_PREFIXES = ("api", "assets", "printer", "signin", "guides", "docs", "open", "connector",
                   "health")
 #: The requests not timed at all.
 UNTIMED = {("GET", "/health"), ("GET", "/health/joints")}
