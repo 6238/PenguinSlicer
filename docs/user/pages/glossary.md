@@ -59,7 +59,7 @@ at the end of the Config line, the second line at the top of the panel. See
 ## connection check
 
 The connection check is a test the [printer connector](glossary.md#printer-connector) runs in its
-window when you type its `status` or `pair` command. It tries six steps in turn, from reaching the
+window when you type its `status` command. It tries six steps in turn, from reaching the
 printer on the network to logging in with the access code, and says the first one that fails. See
 [The printer connector](printer-connector.md#the-connection-check).
 
