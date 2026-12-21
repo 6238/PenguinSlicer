@@ -53,6 +53,7 @@ This file refers to the data contracts by file and does not restate them:
 - [The last print's ending and the printer's state](#the-last-prints-ending-and-the-printers-state)
 - [The configuration format 2, its history and the catalog](#the-configuration-format-2-its-history-and-the-catalog)
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
+- [To be built: the user documentation](#to-be-built-the-user-documentation)
 
 ## The requests at a glance
 
@@ -3161,3 +3162,97 @@ profile catalog's details called the last `printer_profile_none` in Sentry's row
 
 `delivery.already_paired` and `delivery.unpair_while_printing` belong to the pairing routes of
 a front server of before ([the error report](error-report.md#printer-deliverys)).
+
+## To be built: the user documentation
+
+[The design of the user documentation](../docs/specs/2026-12-21-documentation-design.md) and
+[its build plan](../docs/plans/2026-12-21-documentation-plan.md) fix these shapes before any
+component builds them: the documentation site's routes, the redirects that replace the guide
+pages, and the page's two help lines. Their examples are under
+[to-be-built/wizard-front/](examples/to-be-built/README.md) until the plan's unit `documents`
+moves them into this contract's body.
+
+### `GET /docs`, `GET /docs/<page>` — a documentation page
+
+**For:** the documentation site, the pages for the people who use PenguinSlicer, readable by
+anyone given the address. The page's code makes no request of it; the help overlay and the
+page's other links open these addresses in a new tab.
+
+**Answers.**
+- `GET /docs`: `200` with the contents page.
+- `GET /docs/`: `308` to `/docs`.
+- `GET /docs/<page>`: `200` with the documentation page `<page>`, for a name of lower-case
+  letters, digits and single hyphens that is a page of this release other than `index` and
+  `not-found` (`/docs/index` is `404`).
+- Any other name: `404`, with the page for a missing address (HTML, a link to the contents).
+- With `If-None-Match` equal to the page's `ETag`: `304`, no body.
+
+Every page answer carries `text/html; charset=utf-8`,
+`Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+`Cache-Control: no-cache`, an `ETag` of the page's bytes, `X-Content-Type-Options: nosniff`
+and `Referrer-Policy: no-referrer`. A page holds no script and no form. The query is ignored
+but for `from=help`, which the front server's log line of the page records; a page is the same
+bytes with or without it.
+
+**Signed in:** not needed; no cookie is read or set. **Group:** none. **Repeat:** safe.
+
+### `GET /docs/assets/<name>.<hash>.<ext>` — the stylesheet and the pictures
+
+**Answers.** `200` with the file `<name>.<ext>` of the documentation's stylesheet or pictures
+when `<hash>` is the first 12 hexadecimal characters of that file's SHA-256 in this release,
+with `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`
+and `Referrer-Policy: no-referrer`. Any other hash, and any other name, is `404`
+`front.no_such_request`, so no cache can keep one release's bytes under another release's
+address.
+
+**Signed in:** not needed. **Group:** none. **Repeat:** safe.
+
+### `GET /guides/<guide>` — a redirect to the documentation page
+
+The four guide pages become permanent redirects, with no end date, since their addresses are
+public:
+
+| Address | `Location` |
+|---|---|
+| `/guides/printer-connector` | `/docs/run-the-printer-connector` |
+| `/guides/bambu-lab-printer-ready` | `/docs/printer-models` |
+| `/guides/first-prints-on-a-new-model` | `/docs/printer-models#first-prints-on-a-new-model` |
+| `/guides/petg-profiles` | `/docs/built-in-profiles` |
+
+**Answers.** `301` with that `Location` and `Cache-Control: public, max-age=86400`. A
+`Location` carries no fragment but the one its row names, so a browser keeps the old address's
+fragment (`/guides/printer-connector#restart-it` lands on
+`/docs/run-the-printer-connector#restart-it`). Any other `<guide>` is `404`
+`front.no_such_request`. The rows, with the anchors each new page keeps, are
+`docs/user/redirects.json`, which the front server reads at its start.
+
+**Signed in:** not needed. **Group:** none. **Repeat:** safe.
+
+### The page the steps link to
+
+The page's links to the documentation site are relative addresses of one module,
+`wizard/src/docs-links.js`, so they reach the front server that served the page, in a tab, in
+Onshape's panel and on one machine. The table of [the guide page the steps link
+to](#the-guide-page-the-steps-link-to) becomes:
+
+| The link's words | Address |
+|---|---|
+| "How to check and start the printer connector" | `/docs/run-the-printer-connector#check-that-it-is-running` |
+| "How to restart the printer connector" | `/docs/run-the-printer-connector#restart-it` |
+
+### The page's help lines
+
+The help overlay writes two page lines through `POST /api/reports/failure`, with the fields
+every report carries and the ones below. Both are notes: the front server writes them to the
+log and sends nothing to Sentry. They are counted on a limit of their own, never on the reports'
+limit, and a refused one is not counted. A body whose `help` or `docs_page` is not of its form,
+or whose `in_onshape` is not a boolean, is `400 front.bad_request`, as for every page line. A
+front server of before refuses both with `400 front.bad_request`; that refusal ends only the
+page's help lines, never its failure reports or printer lines.
+
+| `what` | Fields | Example |
+|---|---|---|
+| `screen_help_opened` | `help` (the help id of the help text shown: lower-case letters, digits and hyphens, at most 40 characters), `in_onshape` (whether the page is in Onshape's panel) | [report-failure-screen-help-opened.json](examples/to-be-built/wizard-front/report-failure-screen-help-opened.json) |
+| `screen_help_link_followed` | `help` (as above), `docs_page` (the page id of the documentation page the link opens, without its anchor: lower-case letters, digits and single hyphens, at most 64 characters) | [report-failure-screen-help-link-followed.json](examples/to-be-built/wizard-front/report-failure-screen-help-link-followed.json) |
+
+The page sends each at most once for each help id in a page load.

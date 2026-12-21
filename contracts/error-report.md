@@ -261,6 +261,8 @@ keeps reading them from a front server of before.
 | `delivery.storage_card_problem` | Can act on | "<name> reports a problem with its storage card." / "Check the card in the printer, then send again." |
 | `delivery.start_refused_unverified` | Can act on | A delivery job's final report: "<name> refused to start the print. It answered that it could not verify where the command came from." / "Check that LAN Only Mode and Developer Mode are on, then send again." |
 | `delivery.signed_commands_possible` | Can act on | A printer's warning (`printer_warnings`), never a refusal: "<name> may not take commands from PenguinSlicer.", and on the page "If the print does not start, check that LAN Only Mode and Developer Mode are on." |
+| `delivery.already_paired` | Can act on | Never shown: no relay of now sends it (the pairing routes of a front server of before) |
+| `delivery.unpair_while_printing` | Can act on | Never shown: no relay of now sends it (the pairing routes of a front server of before) |
 
 ### The wizard's own
 
