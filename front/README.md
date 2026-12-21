@@ -1516,7 +1516,8 @@ and one asset the page names, with its year-long cache.
 **Two choices of the owner's**, built as the design recommended: the pages look like the
 wizard, light, with its colours and type, since they show pictures of it; and search engines
 are still asked to stay out of the whole site, the documentation included
-([the plan's entry](../docs/plans/penguin-slicer-plan.md#known-future-work)).
+([the plan's entries](../docs/plans/penguin-slicer-plan.md#the-documentation-pages-look) on
+[each](../docs/plans/penguin-slicer-plan.md#the-documentation-open-to-search-engines)).
 
 ## Restarts and deploys
 
