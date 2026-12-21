@@ -1,6 +1,6 @@
 .PHONY: install check-node sync install-browser test test-page test-tools test-browser build look look-parts look-parts-step look-configuration \
 	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-send-step look-final-fixes look-panel-feedback look-panel-2 look-invalidation look-final-slice look-wizard-r1 look-wizard-r2 look-wizard-r3 look-layout-selection measure-preview \
-	offered-faces trials trials-preview trials-geometry trials-parts trials-serve measure-progress-hosted
+	offered-faces trials trials-preview trials-geometry trials-parts trials-serve measure-progress-hosted docs-pictures
 
 UV ?= uv
 NODE ?= node
@@ -220,6 +220,17 @@ look-layout-selection: build
 # docs/orchestration/phase-2-feedback/look/invalidation-review/.
 look-invalidation: build
 	$(PY) $(CURDIR)/tests_browser/look_invalidation.py
+
+# The documentation's pictures (docs/user/pictures.json) of the built page against the scene of
+# made-up data (tests_browser/docs_scene.py), each refused when its text shows a word the
+# documentation never uses, an address outside the documentation ranges or a name the scene does
+# not hold, written to front/src/penguin_front/docs_pages/assets/pictures/ only where their bytes
+# changed. CHECK=1 takes them into a scratch folder and names those that differ, writing nothing
+# here; ONLY="<name> ..." takes only those. Needs a display (DISPLAY=:99 with Xvfb).
+CHECK ?=
+ONLY ?=
+docs-pictures: build
+	CHECK="$(CHECK)" ONLY="$(ONLY)" $(PY) $(CURDIR)/tests_browser/docs_pictures.py
 
 # The two opening trials of phase 2, each its own entry point: both run, even when the
 # first fails, and the target fails when either does.
