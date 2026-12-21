@@ -131,15 +131,30 @@ def _whole(text, word):
     return re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", text) is not None
 
 
-def text_faults(texts, scene):
+def orca_words():
+    """Orca's own words the panel shows: each setting's explanation in the table of settings, the
+    tooltip of its label in advanced settings. They are Orca's, as written, and are taken out of a
+    text before it is checked, as the documentation check leaves Orca's words after "Orca Slicer:"
+    unread; longest first, so that no shorter one cuts a longer one."""
+    table = docs_scene.settings_table()
+    found = {s.get("explanation") or "" for s in table["settings"] + table.get("filament_settings", [])}
+    return sorted((w for w in found if w.strip()), key=len, reverse=True)
+
+
+def text_faults(texts, scene, orca=()):
     """Each fault of the texts read on a picture's page, as '<text>: <rule>: <what>', one per text
     and rule: a word never used, an IPv4 address outside the documentation ranges, a name or a
-    serial number the scene does not hold."""
+    serial number the scene does not hold. Each of Orca's own words in `orca` is taken out of a
+    text first (`orca_words`)."""
     names, serials = _foreign_cached()
     names = names - scene.names()
     faults = []
-    for text in dict.fromkeys(t for t in texts if t and t.strip()):
-        shown = text if len(text) <= 120 else None
+    for original in dict.fromkeys(t for t in texts if t and t.strip()):
+        text = original
+        for words in orca:
+            if words in text:
+                text = text.replace(words, " ")
+        shown = original if len(original) <= 120 else None
         found = []
         for rule, pattern in (("a word never used", NEVER_USED_RE), ("a word never used", CONTRACTION_RE),
                               ("a word never used", RETIRED_PHRASES_RE),
@@ -164,7 +179,10 @@ def text_faults(texts, scene):
         if serial:
             found.append(("a serial number the scene does not hold", serial[0]))
         for rule, what in found:
-            faults.append(f"{shown if shown is not None else what!r}: {rule}: {what}")
+            if shown is None:
+                at = text.find(what)
+                shown = "…" + text[max(0, at - 40):at + len(what) + 40].strip() + "…"
+            faults.append(f"{shown!r}: {rule}: {what}")
     return faults
 
 
@@ -245,10 +263,13 @@ def _browser_modules():
     return DIST, Wizard, main_module, FakeFrontServer
 
 
+#: The attributes whose text a person can see: a tooltip (the panel turns each `title` into its own
+#: tooltip's `data-tip`, panel/tooltips.js), a label read aloud, a field's placeholder.
+TEXT_ATTRIBUTES = ("title", "data-tip", "aria-label", "placeholder")
 PAGE_TEXTS = """() => {
   const out = [document.body.innerText];
   for (const el of document.body.querySelectorAll('*')) {
-    for (const name of ['title', 'aria-label', 'placeholder']) {
+    for (const name of %s) {""" % json.dumps(list(TEXT_ATTRIBUTES)) + """
       const v = el.getAttribute(name);
       if (v) out.push(v);
     }
@@ -334,7 +355,9 @@ def take(browser, picture):
                 return None, [f"its reach {picture['reach']} failed: {type(e).__name__}: {first}"]
             panel = opened[-1]
             page.evaluate("document.fonts.ready.then(() => true)")
-            faults += text_faults(page.evaluate(PAGE_TEXTS), scene)
+            if "orca" not in _FOREIGN_CACHE:
+                _FOREIGN_CACHE["orca"] = orca_words()
+            faults += text_faults(page.evaluate(PAGE_TEXTS), scene, _FOREIGN_CACHE["orca"])
             faults += [f"the scene does not answer {r}" for r in scene.unanswered]
             faults += [f"the page's error: {p}" for p in panel.problems]
             data = page.screenshot(clip=crop(page, panel.clip), animations="disabled", caret="hide")

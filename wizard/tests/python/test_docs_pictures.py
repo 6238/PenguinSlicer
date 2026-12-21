@@ -148,6 +148,21 @@ def test_the_picture_check_refuses_a_forbidden_text_in_a_label_as_in_the_visible
     assert len(faults_of("Printers", "Popcorn Penguins")) == 1
 
 
+def test_orcas_own_explanation_of_a_setting_is_taken_out_before_the_check_and_nothing_else_is():
+    orca = docs_pictures.orca_words()
+    [explanation] = [w for w in orca if "can't" in w.lower() or "don't" in w.lower()][:1]
+    scene = docs_scene.Scene()
+    assert docs_pictures.text_faults([explanation, explanation + " Also on the Settings step."], scene, orca) == []
+    [fault] = docs_pictures.text_faults([explanation + " You can't."], scene, orca)
+    assert "a word never used: can't" in fault
+
+
+def test_the_page_texts_read_include_the_panels_own_tooltips_labels_placeholders_and_values():
+    for name in ("title", "data-tip", "aria-label", "placeholder"):
+        assert f'"{name}"' in docs_pictures.PAGE_TEXTS
+    assert "innerText" in docs_pictures.PAGE_TEXTS and "el.value" in docs_pictures.PAGE_TEXTS
+
+
 def test_the_picture_check_passes_every_name_address_and_serial_of_the_scene():
     scene = docs_scene.Scene()
     texts = sorted(scene.names()) + sorted(docs_scene.SERIALS) + sorted(docs_scene.ADDRESSES) + [
