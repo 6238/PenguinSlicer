@@ -327,7 +327,7 @@ itself, by these codes, so each is never renamed once released
 | `slice.rests_on_an_edge` | Back to Layout, as its action `choose_orientation` asks, and no Slice again, since the same plate would fail the same way. The wizard does not offer a hull face on which a part rests on no face of its own by the default first layer, but the code still comes for a plate it laid out: on a bounding-box patch, which that rule does not test; with a first layer set wider or lower than the default's; on a face within a few hundredths of a millimetre of the rule's threshold, where the wizard's measure and the slice service's differ; and from a plate laid out by another page version |
 | `slice.out_of_memory`, `slice.output_too_large` | Back to Parts, and no Slice again, since the same plate would fail the same way |
 | `slice.placement_off_plate`, `slice.placement_too_tall`, `slice.placement_too_close`, `slice.orca_too_close`, `slice.crosses_edge`, `slice.nothing_on_plate`, `slice.left_off_plate`, `slice.too_many_instances`, `slice.too_many_parts`, `slice.part_too_large` | Back to Layout |
-| `slice.unknown_printer`, `slice.profiles_not_offered`, `slice.bad_overrides` | Back to Settings |
+| `slice.unknown_printer`, `slice.profiles_not_offered`, `slice.bad_overrides`, `slice.bad_filament_overrides`, `slice.unknown_filament`, `slice.setting_past_printer_limit` | Back to Settings |
 | `slice.no_layers`, `slice.print_empty` | Back to Parts |
 | `front.sliced_file_too_large` | As `slice.output_too_large` |
 | Every failure of the service ([Every code and its kind](#every-code-and-its-kind)) on a slice | The service's words; **Slice again** when `retryable` is true, and no button when it is false; no Details |
