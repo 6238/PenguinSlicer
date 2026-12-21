@@ -166,8 +166,9 @@ see [The Send step](send-step.md#the-nozzle).
 A fitted nozzle that PenguinSlicer has no profile for on that model shows, for example,
 "PenguinSlicer does not slice for a Bambu Lab A1 mini with a 0.2 mm High Flow nozzle yet." The H2S's
 0.8 mm nozzle is offered, but every profile of the
-[built-in default](glossary.md#built-in-default) fails at the Preview step on it: see
-[Printer models and nozzles](printer-models.md#nozzle-sizes-and-flows).
+[built-in default](glossary.md#built-in-default) fails at the Preview step on it until you set the
+**Supports** menu on the Settings step to Off: see
+[Printer models and nozzles](printer-models.md#the-h2ss-08-mm-nozzle).
 
 ### Saving and removing a printer
 

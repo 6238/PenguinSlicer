@@ -62,7 +62,8 @@ printer type PenguinSlicer slices for, under one of these lines:
   group has printers, but none PenguinSlicer can send to.
 
 Choosing a printer or printer type sets what the parts are laid out and sliced for: its plate size,
-its height limit and its profiles. It also sets the nozzle to that printer's usual one. When the
+its height limit and its profiles. It also chooses the nozzle for you, as [Nozzle](settings-step.md#nozzle)
+below says. When the
 plate size changes, the Layout step moves every [instance](glossary.md#instance) so that the layout
 keeps its place around the plate's centre.
 
@@ -72,6 +73,24 @@ The **Nozzle** menu lists the chosen printer's nozzles, each by its size and flo
 on the printer now is marked in green with the printer's name. When the printer is not connected,
 the nozzle it last reported is marked in grey. If the printer has not reported its nozzle,
 the menu says so, for example "Shop H2S has not reported its nozzle yet."
+
+When you choose a printer, and when new parts start on one, PenguinSlicer chooses the nozzle for you:
+the one the printer reports fitted. A nozzle chosen this way follows what the printer reports:
+
+- If the printer has not reported its nozzle yet, PenguinSlicer takes the first nozzle listed for it
+  in the configuration area for now (with none listed, the first PenguinSlicer slices for on that
+  model), and changes to the fitted nozzle when the printer reports it.
+- If someone swaps the nozzle later, the nozzle chosen changes with the printer's next report.
+- If PenguinSlicer does not slice for the fitted nozzle on that model, it keeps one it does slice
+  for, and the Send step says which nozzle to fit.
+
+Parts already sliced for the earlier nozzle are then sliced again for the new one. On the Send step,
+PenguinSlicer takes you back to the Preview step to do it.
+
+A nozzle you pick on the **Nozzle** menu yourself stays, whatever the printer reports, until you
+choose another printer. If the printer then reports another nozzle, Send stays off and the Send step
+says which nozzle to fit ([The nozzle](send-step.md#the-nozzle)). Choosing another printer on the Send
+step keeps the nozzle chosen in the same way.
 
 For a printer type, the menu lists the sizes and flows PenguinSlicer slices for on that model.
 [Printer models and nozzles](printer-models.md#nozzle-sizes-and-flows) explains sizes and flows.
@@ -192,8 +211,11 @@ Every built-in profile fails at the Preview step on the Bambu Lab H2S's 0.8 mm n
 their supports on that nozzle, and every built-in profile has supports on. The Settings step does not
 warn you about this: the failure shows only when you slice.
 
-If you print on an H2S with a 0.8 mm nozzle, choose another nozzle, or use a profile with supports
-off. [The built-in profiles](built-in-profiles.md#the-four-profiles) describes each built-in profile.
+To print on an H2S with a 0.8 mm nozzle, set the **Supports** menu on this step to Off. That is
+enough: the same profiles slice on that nozzle with supports off. Parts that need supports cannot
+have them on this nozzle, so slice those for another nozzle. A profile your Onshape group saves with
+supports off slices on the 0.8 mm nozzle too.
+[The built-in profiles](built-in-profiles.md#the-four-profiles) describes each built-in profile.
 
 ## Notifications on this step
 

@@ -110,7 +110,10 @@ printer reports. A line says one of three things:
   You can download the file now." Send is off.
 - "Shop H2S has a 0.4 mm standard nozzle. Fit the 0.6 mm High Flow nozzle." Send is off until the
   printer reports the nozzle chosen. Where PenguinSlicer slices for the fitted nozzle, a button offers
-  to slice for that nozzle instead.
+  to slice for that nozzle instead. You see this line only for a nozzle you picked yourself, or one
+  PenguinSlicer does not slice for. A nozzle PenguinSlicer chose for you follows the printer's
+  report instead, and the parts are sliced again for it
+  ([Nozzle](settings-step.md#nozzle) on the Settings step).
 - "Shop H2S does not report its nozzle flow. Check that it has a 0.6 mm High Flow nozzle." in grey.
   Send stays on: PenguinSlicer cannot tell, so you check.
 

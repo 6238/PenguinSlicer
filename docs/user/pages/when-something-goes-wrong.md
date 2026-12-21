@@ -16,8 +16,10 @@ need to act or to know.
 A message is a white box on the step, with one sentence of what happened, one of what to do, and its
 buttons. The colour of the bar down its left side says what kind it is:
 
-- Red holds you on the step until it is fixed: too many instances, two parts too close, a slice
-  that failed.
+- Red says something failed or was refused. A red message in the step itself holds you on the
+  step until it is fixed: too many instances, two parts too close, a slice that failed. A red
+  notification at the top of the step, such as a part that was not added, only tells you: there
+  is nothing left on the step to fix.
 - Amber is a caution. It does not hold you: a part with holes in its surface, a spool of another
   material, a message on the printer's touchscreen.
 - Blue informs, such as a [sliced file](glossary.md#sliced-file) that expired.
@@ -29,10 +31,10 @@ code.
 
 ### Notifications
 
-A notification is a card at the top of a step, closed with ×. It tells you of something that
-happened and has no row of its own, such as a part that was not added, sending that was
-cancelled, or work taken up again after you came back. It belongs to its step and goes when you
-leave the step.
+A notification is a message at the top of a step, in the same colours, closed with ×. It tells
+you of something that happened and belongs to no part's row or control, such as a part that was
+not added, sending that was cancelled, or work taken up again after you came back. It belongs to
+its step and goes when you leave the step.
 
 ### The line under the step tabs
 

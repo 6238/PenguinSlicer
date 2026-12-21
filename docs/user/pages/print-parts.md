@@ -86,7 +86,7 @@ never need it. Open it when the quick changes do not cover what you want, such a
 layer height for one print. Page 6 shows how to save such changes as a profile of your own.
 
 On an H2S with a 0.8 mm nozzle, every built-in profile fails at the Preview step, as page 2 said:
-turn supports off there. [The Settings step](settings-step.md) covers every field and line of the
+set the **Supports** menu on this step to Off. [The Settings step](settings-step.md) covers every field and line of the
 step.
 
 ## Layout
@@ -171,12 +171,15 @@ A card at the top lists what will be printed:
 - The instances by part, the print time and the filament.
 - **Print from**: the [filament source](glossary.md#filament-source), meaning the spool the
   printer feeds from: the external spool or a slot of an AMS, Bambu Lab's automatic material
-  system. PenguinSlicer chooses one already, a spool of the right material when the printer
-  reports one. Choosing a spool of another material shows a warning but does not stop you,
+  system. PenguinSlicer chooses a spool of the right material when the printer reports one;
+  when none matches, Send waits for you to choose. Choosing a spool of another material shows a warning but does not stop you,
   since you may know the label is wrong.
 
-Before it lets you send, PenguinSlicer checks the nozzle. If the printer reports a nozzle other
-than the one you sliced for, **Send** stays off and the step says which nozzle to fit.
+Before it lets you send, PenguinSlicer checks the nozzle the printer reports. Sam left the nozzle
+as PenguinSlicer chose it, so it follows the printer: had someone swapped the nozzle since the
+slice, PenguinSlicer would have sliced the parts again for the new one. A nozzle you pick yourself
+on the **Nozzle** menu stays, and then **Send** stays off until the printer reports that nozzle.
+[The Send step](send-step.md#the-nozzle) has the details.
 
 Under the card, the last line asks you to check that the printer's build plate is clear and the
 filament is loaded, and says that Send starts the print at once. That line is the only

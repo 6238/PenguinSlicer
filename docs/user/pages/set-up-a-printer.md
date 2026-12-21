@@ -240,8 +240,8 @@ H2S."
 
 A printer holds up to eight nozzles. One limit to know before you add a 0.8 mm nozzle to an
 H2S: every built-in profile, meaning the profiles PenguinSlicer ships, fails at the Preview step
-on that nozzle, because Orca Slicer refuses their supports at that size. To print with it, turn
-supports off. [Nozzle sizes and flows](printer-models.md#nozzle-sizes-and-flows) says which
+on that nozzle, because Orca Slicer refuses their supports at that size. To print with it, set the
+**Supports** menu on the Settings step to Off. [Nozzle sizes and flows](printer-models.md#nozzle-sizes-and-flows) says which
 sizes PenguinSlicer slices for on each model.
 
 ## When the setup is done

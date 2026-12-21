@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="9adf77454494c62ddbe5751121f6cdd1e564c6c628a0919e4be69bcfd3a468d2">
+<meta name="penguin-docs-inputs" content="d704be04b96d8deccc333fea5d1577358e816f876a56cb547b6bb1f2fcc4d7ce">
 <title>The built-in profiles, and why each setting is what it is · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -466,7 +466,7 @@
 <h3 id="changes-to-the-filament-profile">Changes to the filament profile</h3>
 <p>The PETG profiles change print settings only. Temperature, flow limit and the part-cooling fan stay as Generic PETG has them; <a href="/docs/built-in-profiles#what-tests-would-settle">What tests would settle</a> says why the fan is still an open point.</p>
 <h3 id="where-the-profiles-do-not-slice">Where the profiles do not slice</h3>
-<p>Every built-in profile is refused at the Preview step on the H2S's 0.8 mm nozzle. Orca Slicer refuses their supports there, and since every built-in profile has supports on, none of them slices on that nozzle. If you need to print on it, choose another nozzle on the Settings step, or use a profile with supports off: turn Enable support off in advanced settings, or save such a profile for your Onshape group. See <a href="/docs/settings-step#the-h2ss-08-mm-nozzle">The H2S's 0.8 mm nozzle</a> and <a href="/docs/errors#a-slice-that-fails">Errors and warnings</a>.</p>
+<p>Every built-in profile is refused at the Preview step on the H2S's 0.8 mm nozzle. Orca Slicer refuses their supports there, and since every built-in profile has supports on, none of them slices on that nozzle. To print on it, set the <strong>Supports</strong> menu on the Settings step to Off: the same profiles then slice. See <a href="/docs/settings-step#the-h2ss-08-mm-nozzle">The H2S's 0.8 mm nozzle</a> and <a href="/docs/errors#a-slice-that-fails">Errors and warnings</a>.</p>
 <h3 id="limits-no-profile-removes">Limits no profile removes</h3>
 <p>These are limits of the material, the nozzle and the part's design, not of settings:</p>
 <ul>

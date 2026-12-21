@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="93deb1785e4a6b16880e17689e06c6e0bce5f911fe18fbe2955a00d7050b2b04">
+<meta name="penguin-docs-inputs" content="a948bf603d33c2a2d440a0c7be0713c6b0c996970d7a0fb384784c81d6e6bf2b">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -490,7 +490,7 @@ send.</p>
 <h3 id="the-h2ss-08-mm-nozzle">The H2S's 0.8 mm nozzle</h3>
 <p>Every built-in profile fails at the Preview step on the Bambu Lab H2S with a 0.8 mm nozzle, because
 Orca Slicer refuses their supports on that nozzle. The failure reads as a mix of settings that Orca
-Slicer refused. Choose another nozzle on the Settings step, or a profile with supports off. See
+Slicer refused. Set the <strong>Supports</strong> menu on the Settings step to Off, and slice again. See
 <a href="/docs/printer-models#the-h2ss-08-mm-nozzle">Printer models and nozzles</a>.</p>
 <h3 id="size-and-time">Size and time</h3>
 <table>
@@ -1423,7 +1423,7 @@ show these lines. The words in brackets in each line are the detail of what fail
 </tr>
 <tr>
 <td>the login</td>
-<td>&quot;The printer refused the access code. Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's screen in the configuration area, press Change beside Access code and type it there.&quot; On an H2S the access code is under Settings, then LAN Only. Press <strong>Save</strong> once it is typed. Another failure here reads <code>The printer did not complete the login (…).</code>: run the check again, and if it goes on, turn the printer off and on.</td>
+<td>&quot;The printer refused the access code. Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's screen in the configuration area, press Change beside Access code and type it there.&quot; On an H2S the access code is under Settings, then LAN Only. Press <strong>Save</strong> once it is typed. Another failure here reads <code>The printer did not complete the login (…).</code> with <code>Run uv run connector.py status again; if it goes on, turn the printer off and on.</code></td>
 </tr>
 <tr>
 <td>the first printer message</td>

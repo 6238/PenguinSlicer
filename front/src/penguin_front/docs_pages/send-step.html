@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="9498175808d3a5a292cf73c392baf01e67129b71458d4a367a028bf17d73ad13">
+<meta name="penguin-docs-inputs" content="6988a0fd844e4c81ccafa3a6c81e19f1b4418569b5667df80d01ab3ab2501851">
 <title>The Send step and the print card · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -127,7 +127,10 @@ printer reports. A line says one of three things:</p>
 You can download the file now.&quot; Send is off.</li>
 <li>&quot;Shop H2S has a 0.4 mm standard nozzle. Fit the 0.6 mm High Flow nozzle.&quot; Send is off until the
 printer reports the nozzle chosen. Where PenguinSlicer slices for the fitted nozzle, a button offers
-to slice for that nozzle instead.</li>
+to slice for that nozzle instead. You see this line only for a nozzle you picked yourself, or one
+PenguinSlicer does not slice for. A nozzle PenguinSlicer chose for you follows the printer's
+report instead, and the parts are sliced again for it
+(<a href="/docs/settings-step#nozzle">Nozzle</a> on the Settings step).</li>
 <li>&quot;Shop H2S does not report its nozzle flow. Check that it has a 0.6 mm High Flow nozzle.&quot; in grey.
 Send stays on: PenguinSlicer cannot tell, so you check.</li>
 </ul>

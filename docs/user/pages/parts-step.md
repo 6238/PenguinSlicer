@@ -146,14 +146,14 @@ so you find out at once.
 | Limit | Figure | What you see |
 |---|---|---|
 | A part's file size | 7.5 MB | The part is not added. A notification such as "bracket.stl is 9.1 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added." with "Export it again from your CAD program at a coarser resolution." The file is not even read. |
-| Different parts | 25 | The 26th part is not added, and a red message at the top of the step says, for example, "Up to 25 different parts can be printed together, so Pulley was not added." with "Remove a part to make room, or print it later." Raising the quantity of a part already listed still works. |
+| Different parts | 25 | The 26th part is not added, and a red [notification](glossary.md#notification) at the top of the step says, for example, "Up to 25 different parts can be printed together, so Pulley was not added." with "Remove a part to make room, or print it later." Raising the quantity of a part already listed still works. |
 | Instances | 150 | When the quantities add up past 150 (parts still arriving count), a red message at the top of the step says, for example, "163 instances are too many to print together." with "Up to 150 can be printed together. Lower some quantities and print the rest later." Next is off until you are back within 150. |
 
 A megabyte here is 1,048,576 bytes, as Windows counts it, and sizes are rounded up, so a file one
 byte over the limit reads 7.6 MB. A Mac's Finder counts a megabyte as a million bytes, so a file the
 Finder calls 7.8 MB is still within the limit.
 
-The message about different parts closes with ×, and goes by itself when you remove a part or leave
+The notification about different parts closes with ×, and goes by itself when you remove a part or leave
 the step. The message about instances has no ×: it goes when the quantities come back within the
 limit. While it shows, the later steps' tabs do not open, and the line under the step tabs says that the
 Parts step comes first and why.
@@ -165,7 +165,7 @@ Uploads also have a time limit: a part must finish uploading within 60 seconds. 
 
 ## Refusals and notifications
 
-![A part refused for its size, with the red message at the top of the step](picture:parts-refused)
+![A part refused for its size, with the red notification at the top of the step](picture:parts-refused)
 
 A part that cannot be used is not added: the list never holds a broken row. A notification at the
 top of the step names the part, says what is wrong, and says what to do. While the list holds other

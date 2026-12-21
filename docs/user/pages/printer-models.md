@@ -211,7 +211,9 @@ nozzle temperature, take a different value on a High Flow nozzle.
 - On the Settings step, you choose the printer and one of its listed nozzles. See
   [The Settings step](settings-step.md).
 - Before a send, PenguinSlicer checks that the printer reports the nozzle the parts were sliced for.
-  If it reports another one, the Send step holds the send and says which nozzle to fit. When a
+  A nozzle PenguinSlicer chose for you follows the printer's report, and the parts are sliced again
+  for it. A nozzle you picked yourself stays: if the printer reports another one, the Send step
+  holds the send and says which nozzle to fit. When a
   printer reports only the size, PenguinSlicer checks the size and the Send step asks you to check
   the flow yourself. See [The Send step](send-step.md#the-nozzle).
 
@@ -225,9 +227,8 @@ yet."
 Every profile of the [built-in default](glossary.md#built-in-default), the configuration
 PenguinSlicer ships, fails at the Preview step on a Bambu Lab H2S with a 0.8 mm nozzle. Orca Slicer
 refuses their supports on that nozzle, and every built-in profile has supports on. On that nozzle,
-choose another nozzle on the Settings step, or a profile with supports off: turn supports off in
-[advanced settings](glossary.md#advanced-settings) for the parts, or save such a profile for your
-[Onshape group](glossary.md#onshape-group). See
+set the **Supports** menu on the Settings step to Off: the same profiles then slice. See
+[The H2S's 0.8 mm nozzle](settings-step.md#the-h2ss-08-mm-nozzle) and
 [The built-in profiles](built-in-profiles.md#where-the-profiles-do-not-slice).
 
 ## First prints on a new model

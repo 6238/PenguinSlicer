@@ -213,7 +213,7 @@ The PETG profiles change print settings only. Temperature, flow limit and the pa
 
 ### Where the profiles do not slice
 
-Every built-in profile is refused at the Preview step on the H2S's 0.8 mm nozzle. Orca Slicer refuses their supports there, and since every built-in profile has supports on, none of them slices on that nozzle. If you need to print on it, choose another nozzle on the Settings step, or use a profile with supports off: turn Enable support off in advanced settings, or save such a profile for your Onshape group. See [The H2S's 0.8 mm nozzle](settings-step.md#the-h2ss-08-mm-nozzle) and [Errors and warnings](errors.md#a-slice-that-fails).
+Every built-in profile is refused at the Preview step on the H2S's 0.8 mm nozzle. Orca Slicer refuses their supports there, and since every built-in profile has supports on, none of them slices on that nozzle. To print on it, set the **Supports** menu on the Settings step to Off: the same profiles then slice. See [The H2S's 0.8 mm nozzle](settings-step.md#the-h2ss-08-mm-nozzle) and [Errors and warnings](errors.md#a-slice-that-fails).
 
 ### Limits no profile removes
 

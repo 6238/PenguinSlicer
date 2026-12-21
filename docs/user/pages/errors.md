@@ -210,7 +210,7 @@ Most failures below are the slicer's own sentences, which name the part or insta
 
 Every built-in profile fails at the Preview step on the Bambu Lab H2S with a 0.8 mm nozzle, because
 Orca Slicer refuses their supports on that nozzle. The failure reads as a mix of settings that Orca
-Slicer refused. Choose another nozzle on the Settings step, or a profile with supports off. See
+Slicer refused. Set the **Supports** menu on the Settings step to Off, and slice again. See
 [Printer models and nozzles](printer-models.md#the-h2ss-08-mm-nozzle).
 
 ### Size and time
@@ -550,7 +550,7 @@ show these lines. The words in brackets in each line are the detail of what fail
 | reach the printer's two ports | `This computer cannot reach the printer at that address: the printer is off, the address is wrong or has changed, or this computer is on a network other than the printer's (…).` Check each. If the IP address changed, change it on the printer's screen in the configuration area. |
 | nothing on this computer in the way | On a Mac: `macOS is keeping the printer connector from reaching the printer.` Allow the terminal app under Local Network in System Settings, and start the printer connector from a new window. |
 | the secure connection | `The device at that address is not the printer with that serial number: ….` Check the serial number on the printer's touchscreen, under Settings, then Device and Serial Number. Any other failure reads `The secure connection to the printer failed: ….`: turn the printer off and on, then run the check again. |
-| the login | "The printer refused the access code. Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's screen in the configuration area, press Change beside Access code and type it there." On an H2S the access code is under Settings, then LAN Only. Press **Save** once it is typed. Another failure here reads `The printer did not complete the login (…).`: run the check again, and if it goes on, turn the printer off and on. |
+| the login | "The printer refused the access code. Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's screen in the configuration area, press Change beside Access code and type it there." On an H2S the access code is under Settings, then LAN Only. Press **Save** once it is typed. Another failure here reads `The printer did not complete the login (…).` with `Run uv run connector.py status again; if it goes on, turn the printer off and on.` |
 | the first printer message | `The printer accepted the access code and sent nothing under this serial number: …`. Check the serial number, then that LAN Only Mode and Developer Mode are on. |
 | the file port | `The printer's file port refused the same login: a send would fail at the upload (…).` Check Developer Mode, and turn the printer off and on. |
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="ac5070a0cc0548cd957d4b9e37dc2aa18b5a2af9ff95e0ee9e88196bae1da7d6">
+<meta name="penguin-docs-inputs" content="2f065f29cfd345392411f039780b4c3f62eb3fb255e59d35e87d4339c0b9afd4">
 <title>3. Print parts from Onshape · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -83,7 +83,7 @@ offers here, and the <strong>Advanced settings</strong> button under the quick c
 never need it. Open it when the quick changes do not cover what you want, such as a different
 layer height for one print. Page 6 shows how to save such changes as a profile of your own.</p>
 <p>On an H2S with a 0.8 mm nozzle, every built-in profile fails at the Preview step, as page 2 said:
-turn supports off there. <a href="/docs/settings-step">The Settings step</a> covers every field and line of the
+set the <strong>Supports</strong> menu on this step to Off. <a href="/docs/settings-step">The Settings step</a> covers every field and line of the
 step.</p>
 <h2 id="layout">Layout</h2>
 <p>The Layout step shows the printer's build plate in 3D with every instance on it.</p>
@@ -150,12 +150,15 @@ slicing again for that printer.</li>
 <li>The instances by part, the print time and the filament.</li>
 <li><strong>Print from</strong>: the <a href="/docs/glossary#filament-source">filament source</a>, meaning the spool the
 printer feeds from: the external spool or a slot of an AMS, Bambu Lab's automatic material
-system. PenguinSlicer chooses one already, a spool of the right material when the printer
-reports one. Choosing a spool of another material shows a warning but does not stop you,
+system. PenguinSlicer chooses a spool of the right material when the printer reports one;
+when none matches, Send waits for you to choose. Choosing a spool of another material shows a warning but does not stop you,
 since you may know the label is wrong.</li>
 </ul>
-<p>Before it lets you send, PenguinSlicer checks the nozzle. If the printer reports a nozzle other
-than the one you sliced for, <strong>Send</strong> stays off and the step says which nozzle to fit.</p>
+<p>Before it lets you send, PenguinSlicer checks the nozzle the printer reports. Sam left the nozzle
+as PenguinSlicer chose it, so it follows the printer: had someone swapped the nozzle since the
+slice, PenguinSlicer would have sliced the parts again for the new one. A nozzle you pick yourself
+on the <strong>Nozzle</strong> menu stays, and then <strong>Send</strong> stays off until the printer reports that nozzle.
+<a href="/docs/send-step#the-nozzle">The Send step</a> has the details.</p>
 <p>Under the card, the last line asks you to check that the printer's build plate is clear and the
 filament is loaded, and says that Send starts the print at once. That line is the only
 confirmation. The printer cannot tell whether someone took the last print off its build plate,

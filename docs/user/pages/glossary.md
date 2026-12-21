@@ -161,7 +161,8 @@ not answer it. The [printer details](glossary.md#printer-details) then say which
 ## notification
 
 A notification is a short message at the top of a step about something that just happened, such as
-a part that could not be added, with a button to close it. It goes when you leave the step. See
+a part that could not be added, with a button to close it. It takes the colours every message
+takes, but even a red one does not hold you on the step. It goes when you leave the step. See
 [When something goes wrong](when-something-goes-wrong.md#notifications).
 
 ## nozzle flow

@@ -220,8 +220,8 @@ Slice again is not offered where the same parts would fail the same way, such as
 50 MB.
 
 On the Bambu Lab H2S with its 0.8 mm nozzle, every built-in profile fails here, because Orca refuses
-their supports on that nozzle. Choose another nozzle on the Settings step, or a profile with supports
-off ([The H2S's 0.8 mm nozzle](settings-step.md#the-h2ss-08-mm-nozzle)).
+their supports on that nozzle. Set the **Supports** menu on the Settings step to Off, and slice again
+([The H2S's 0.8 mm nozzle](settings-step.md#the-h2ss-08-mm-nozzle)).
 
 ### Turn on Supports and slice again
 

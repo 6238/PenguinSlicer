@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="b796f2aa3582c5847de2c529306c86fa9a2b0a83a08913dd5f0d00bc8fd03c88">
+<meta name="penguin-docs-inputs" content="f9828bc6124f7523e48e8716e89c62501a3c5803cd4218603df327e800e507ee">
 <title>The Settings step · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -58,7 +58,8 @@ printer type PenguinSlicer slices for, under one of these lines:</p>
 group has printers, but none PenguinSlicer can send to.</li>
 </ul>
 <p>Choosing a printer or printer type sets what the parts are laid out and sliced for: its plate size,
-its height limit and its profiles. It also sets the nozzle to that printer's usual one. When the
+its height limit and its profiles. It also chooses the nozzle for you, as <a href="/docs/settings-step#nozzle">Nozzle</a>
+below says. When the
 plate size changes, the Layout step moves every <a href="/docs/glossary#instance">instance</a> so that the layout
 keeps its place around the plate's centre.</p>
 <h3 id="nozzle">Nozzle</h3>
@@ -66,6 +67,22 @@ keeps its place around the plate's centre.</p>
 on the printer now is marked in green with the printer's name. When the printer is not connected,
 the nozzle it last reported is marked in grey. If the printer has not reported its nozzle,
 the menu says so, for example &quot;Shop H2S has not reported its nozzle yet.&quot;</p>
+<p>When you choose a printer, and when new parts start on one, PenguinSlicer chooses the nozzle for you:
+the one the printer reports fitted. A nozzle chosen this way follows what the printer reports:</p>
+<ul>
+<li>If the printer has not reported its nozzle yet, PenguinSlicer takes the first nozzle listed for it
+in the configuration area for now (with none listed, the first PenguinSlicer slices for on that
+model), and changes to the fitted nozzle when the printer reports it.</li>
+<li>If someone swaps the nozzle later, the nozzle chosen changes with the printer's next report.</li>
+<li>If PenguinSlicer does not slice for the fitted nozzle on that model, it keeps one it does slice
+for, and the Send step says which nozzle to fit.</li>
+</ul>
+<p>Parts already sliced for the earlier nozzle are then sliced again for the new one. On the Send step,
+PenguinSlicer takes you back to the Preview step to do it.</p>
+<p>A nozzle you pick on the <strong>Nozzle</strong> menu yourself stays, whatever the printer reports, until you
+choose another printer. If the printer then reports another nozzle, Send stays off and the Send step
+says which nozzle to fit (<a href="/docs/send-step#the-nozzle">The nozzle</a>). Choosing another printer on the Send
+step keeps the nozzle chosen in the same way.</p>
 <p>For a printer type, the menu lists the sizes and flows PenguinSlicer slices for on that model.
 <a href="/docs/printer-models#nozzle-sizes-and-flows">Printer models and nozzles</a> explains sizes and flows.</p>
 <h3 id="profile">Profile</h3>
@@ -184,8 +201,11 @@ no way to clear every change; <strong>Reset all</strong> is in advanced settings
 <p>Every built-in profile fails at the Preview step on the Bambu Lab H2S's 0.8 mm nozzle. Orca refuses
 their supports on that nozzle, and every built-in profile has supports on. The Settings step does not
 warn you about this: the failure shows only when you slice.</p>
-<p>If you print on an H2S with a 0.8 mm nozzle, choose another nozzle, or use a profile with supports
-off. <a href="/docs/built-in-profiles#the-four-profiles">The built-in profiles</a> describes each built-in profile.</p>
+<p>To print on an H2S with a 0.8 mm nozzle, set the <strong>Supports</strong> menu on this step to Off. That is
+enough: the same profiles slice on that nozzle with supports off. Parts that need supports cannot
+have them on this nozzle, so slice those for another nozzle. A profile your Onshape group saves with
+supports off slices on the 0.8 mm nozzle too.
+<a href="/docs/built-in-profiles#the-four-profiles">The built-in profiles</a> describes each built-in profile.</p>
 <h2 id="notifications-on-this-step">Notifications on this step</h2>
 <ul>
 <li>If the configuration changed and the filament or profile you chose is gone from it, another takes
