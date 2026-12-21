@@ -16,14 +16,38 @@ written to [the writers' brief](../specs/2026-12-21-documentation-design-details
 | `make -C docs/user render` | Renders every source; writes only the outputs whose bytes changed, and removes the page of a removed source |
 | `make -C docs/user render-check` | Renders into memory and exits 1 naming each output that differs (`<file> differs from its sources`, `<file> has no source`); run it before committing |
 | `make -C docs/user stub-pictures` | A grey picture for each name of `pictures.json` that has no file yet |
-| `make -C docs/user export OUT=<folder>` | Every rendered page as plain files in `OUT`, an empty folder (`export.py`) |
+| `make -C docs/user export OUT=<folder>` | Every rendered page but the missing-page page as plain files in `OUT`, an empty folder or a new one, with links between the files, `assets/`, `READING-ORDER.txt` and `help-texts.txt`, for a reader outside the checkout (`export.py`) |
+| `python3 contracts/scripts/check_docs.py [--only <id> …]` | The documentation check ([below](#the-documentation-check)) |
+| `DISPLAY=:99 make -C wizard docs-pictures [CHECK=1] [ONLY="<name> …"]` | The pictures command ([below](#the-pictures)) |
 
 A run of the renderer with any fault writes nothing. It prints each fault as
 `<file>:<line>: <what>`, then `render: <n> faults; nothing written`, and exits 1.
 
-**A unit whose render changes `published.json`, `order.json` or `redirects.json` stops and
-reports it, and does not commit the change.** The renderer only ever adds to `published.json`
-(an address linked for the first time); `order.json` and `redirects.json` it never writes.
+The renderer only ever adds to `published.json` (an address linked for the first time);
+`order.json` and `redirects.json` it never writes. A change whose render adds to
+`published.json` publishes an address for good: commit it only when the link is meant.
+
+## Changing a documentation page or a help text
+
+1. Edit its source, `pages/<page>.md` or `help/<id>.md`, to
+   [the writers' brief](../specs/2026-12-21-documentation-design-details.md#the-writers-brief).
+2. `make -C docs/user render`, then `python3 contracts/scripts/check_docs.py --only <id>`, and fix
+   what either prints. The check reads anchors and links from the rendered pages, so render first.
+3. Commit the source and every output the render changed together. The front server's suite fails
+   while a page's recorded inputs differ from its sources (`make -C docs/user render-check` says
+   which), and runs the whole documentation check; the wizard's suite fails while the help texts'
+   module differs from its sources.
+4. The pages ship with the front server and the help texts with the wizard's build: a deploy of
+   the front server (`make -C deploy deploy COMMIT=<commit of main>`) puts them live, and its
+   deploy check reads `/docs` and one of its assets.
+
+A page id, or an anchor that the wizard or a help text has linked to, is never renamed or removed
+without a row in `redirects.json` (`docs`); the documentation check holds every address of
+`published.json` to a page and an anchor.
+
+When a change touches a screen of the wizard that a picture shows, or the header (every picture
+holds it), it retakes those pictures in the same change
+([The pictures](#the-pictures)).
 
 ## The environment
 
@@ -158,19 +182,48 @@ renderer reads `docs-links.js` for each string literal that is `/docs`, `/docs/<
 `/docs/<page>#<anchor>`; `docs-links.js` writes its addresses in that form.
 
 **`pictures.json`.** `{about, pictures}`, each picture `{name, shows, width, pages, reach}`:
-`width` in CSS pixels (taken at twice the density), `pages` the pages the details give it,
-`reach` filled by the pictures command's unit. The renderer reads `name` and `width` only.
+`width` in CSS pixels (taken at twice the density), `pages` the pages that show it, `reach` the
+name of the pictures command's function in `REACHES` that brings the page to that screen. The
+renderer reads `name` and `width` only.
 
-## The page ids, the help ids and the stubs' anchors
+## The page ids, the help ids and the anchors
 
 The 26 page ids are the sources' names: `index`, `not-found`, the seven how-to pages of
 `order.json` and the seventeen reference pages. The 18 help ids are the names of `help/*.md`.
 
-Each stub page carries a heading for each section its description in the details names. **Those
-headings' anchors are the agreed ones:** a writing unit keeps the anchor of every heading of its
-stub (it may add more), and a page links into a page another unit writes only at a stub's
-anchor or at its top. `printer-models` carries the list "Which models PenguinSlicer sends to" as
-the old guide page has it, which the front server's models test reads.
+Each page carries a heading for each section its description in the details names, and those
+headings' anchors are the ones other pages, the help texts and the wizard link to: a change keeps
+them (it may add more). `printer-models` carries the list under "Which models PenguinSlicer sends
+to" in the form the front server's models test reads, which holds it equal to printer delivery's
+table of model families.
+
+## The pictures
+
+`DISPLAY=:99 make -C wizard docs-pictures` builds the wizard and takes each picture of
+`pictures.json` in Chromium, at its width and twice the pixel density, against the fake front
+server with one scene of made-up data in front of it (`wizard/tests_browser/docs_scene.py`: the
+Onshape group Quillmont Makers, the users Sam Rivera and Alex Chen, the printer connector Shop
+with Shop H2S and Lab P1S, addresses of the documentation ranges, a fixed clock and time zone).
+The scene answers every request the pictured screens make, from the slice service's own catalog
+code for the table of settings and the catalog; a request it does not answer refuses the picture.
+It writes only the pictures whose bytes changed, into
+`front/src/penguin_front/docs_pages/assets/pictures/`, with `manifest.json` beside them.
+
+- **Each picture's text is checked as it is taken**: the visible text and every `title`,
+  `data-tip` (the panel turns each `title` into its own tooltip's `data-tip`), `aria-label`,
+  `placeholder` and field value. A word the documentation never uses, an IPv4 address outside
+  the documentation ranges, or a name or serial number the scene does not hold refuses the
+  picture, naming the text. Orca's explanations of settings are set aside first.
+- **Budgets:** 300,000 bytes a picture and 8,000,000 in all; the command refuses a picture over
+  either, and the front server's suite holds both from the files.
+- **`CHECK=1`** takes every picture into a scratch folder, which it names, and lists the ones that
+  differ from the committed ones, writing nothing in the checkout. Another machine or browser
+  draws every picture slightly differently, so it runs in the agent container with the pinned
+  Chromium. `ONLY="<name> …"` takes only those pictures.
+- A full run of the 41 pictures takes about a minute with the build on an aarch64 Linux machine.
+- After a change to the header, every picture changes; after a change to one screen, the pictures
+  of that screen. Retake them, then render the pages again, since a picture is a recorded input
+  of each page that shows it.
 
 ## The documentation check
 
@@ -179,5 +232,30 @@ python3 contracts/scripts/check_docs.py [--only <page or help id> …] [--self-t
 ```
 
 Standard library only. It prints each fault as `<file>:<line>: <rule>: <what>` and exits 1, or
-prints `ok`. `--only` keeps the faults of the named sources but still reads the whole tree.
-`--self-test` runs every rule over `contracts/scripts/fixtures/docs/`.
+prints `ok`. `--only` keeps the faults of the named sources (page ids, help ids and `scene`) but
+still reads the whole tree. `--self-test` lays each planted fault over
+`contracts/scripts/fixtures/docs/` in memory and fails unless each is found. The front server's
+suite runs both (`front/tests/test_docs_check.py`); a full run takes under a second.
+
+Its ten rules: words, quotes, bold names, links and anchors, coverage, figures, the glossary's
+first use, the reading order, the help texts, and the pictures' scene; and a fault `sources` for a
+product file it reads that is gone. It imports its word lists and its readers of string literals
+from `check_user_words.py` and copies none.
+
+- **Where a quoted sentence or a bold name is looked for** is found by rule wherever a rule
+  exists, so a new file needs no entry: every `*-sentences.js`, `errors.js` and `*-errors.js`
+  under `wizard/src`, and every `.js` under `onshape/src`. Only files without a naming rule are
+  listed one by one (`SENTENCE_FILES`: `sentences.js`, `service-words.js`, `panel/steps.js`,
+  `index.html`'s visible text and labels, the front server's `plain_pages.py` and `errors.py`, the
+  slice service's and the relay's `errors.py`, five modules of the printer connector, the error
+  report's contract and this one's), and the `message`, `remedy` and `hint` of every example
+  under `contracts/examples/`. A quote may be the whole of a sentence the product shows, or one or more
+  consecutive sentences of it; a name or figure inside it matches anything.
+- **"Beside it"** is a fault only in a sentence that names a computer or the printer connector;
+  every other placing word of the error report's list is a fault wherever it stands.
+- **Coverage:** the errors page names every code a user can act on (the contract's table of
+  kinds and every key of the relay's `CODES`, less the rows whose note begins "Never shown" or
+  "Nothing:"), every case and every standing; the printer-status page every state; and every
+  screen a help text covers has a reference page's `screens` mark.
+- **IP addresses** in a source must be in the documentation ranges; a dotted number with a
+  leading zero in a group (a firmware version) is no address.
