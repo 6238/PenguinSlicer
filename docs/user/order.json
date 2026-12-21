@@ -1,0 +1,34 @@
+{
+  "contents": "index",
+  "not_found": "not-found",
+  "how_to": [
+    "getting-started",
+    "set-up-a-printer",
+    "print-parts",
+    "watch-a-print",
+    "run-the-printer-connector",
+    "filaments-and-profiles",
+    "when-something-goes-wrong"
+  ],
+  "reference": [
+    {"group": "Using PenguinSlicer", "pages": ["signing-in"]},
+    {"group": "The wizard's steps", "pages": ["parts-step", "settings-step", "advanced-settings", "layout-step", "preview-step", "send-step", "printer-status"]},
+    {"group": "The configuration area", "pages": ["configuration-area", "printers-section", "filaments-section"]},
+    {"group": "Printers", "pages": ["printer-connector", "printer-models", "built-in-profiles"]},
+    {"group": "Looking something up", "pages": ["errors", "limits", "glossary"]}
+  ],
+  "glossary": "glossary",
+  "glossary_terms": [
+    "access code", "advanced settings", "built-in default", "catalog", "configuration",
+    "configuration area", "Developer Mode", "filament", "filament source", "High Flow", "History",
+    "instance", "LAN Only Mode", "Layers", "model", "nozzle flow", "Onshape group",
+    "printer connector", "printer details", "printer type", "printer-status icon", "profile",
+    "serial number", "slice", "sliced file", "step", "view tips"
+  ],
+  "enforced_terms": [
+    "Onshape group", "printer connector", "configuration area", "printer-status icon",
+    "printer details", "printer type", "nozzle flow", "High Flow", "LAN Only Mode",
+    "Developer Mode", "access code", "serial number", "sliced file", "built-in default",
+    "filament source", "advanced settings", "view tips"
+  ]
+}

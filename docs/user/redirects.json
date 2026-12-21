@@ -1,0 +1,47 @@
+{
+  "guides": [
+    {
+      "from": "/guides/printer-connector",
+      "to": "/docs/run-the-printer-connector",
+      "anchors": [
+        "after-the-update-getting-your-printer-back",
+        "before-you-start-where-the-printer-connector-is",
+        "check-that-it-is-running",
+        "start-it",
+        "restart-it",
+        "after-the-computer-restarts",
+        "a-computer-that-starts-it-by-itself",
+        "moving-the-printer-connector-to-another-computer",
+        "if-a-command-does-not-work",
+        "where-its-log-is"
+      ]
+    },
+    {
+      "from": "/guides/bambu-lab-printer-ready",
+      "to": "/docs/printer-models",
+      "anchors": [
+        "what-penguinslicer-needs",
+        "what-this-changes-on-the-printer",
+        "turning-the-two-modes-on",
+        "the-h2-family-the-bambu-lab-h2s",
+        "the-x1-family-the-bambu-lab-x1-carbon-x1-and-x1e",
+        "the-p1-family-the-bambu-lab-p1p-and-p1s",
+        "the-a1-family-the-bambu-lab-a1-and-a1-mini",
+        "the-bambu-lab-p2s",
+        "if-a-print-does-not-start",
+        "which-models-penguinslicer-sends-to"
+      ]
+    },
+    {
+      "from": "/guides/first-prints-on-a-new-model",
+      "to": "/docs/printer-models#first-prints-on-a-new-model",
+      "anchors": ["first-prints-on-a-new-model"]
+    },
+    {
+      "from": "/guides/petg-profiles",
+      "to": "/docs/built-in-profiles",
+      "anchors": []
+    }
+  ],
+  "docs": []
+}

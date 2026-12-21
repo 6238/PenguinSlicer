@@ -1,0 +1,38 @@
+/* Made by docs/user/render.py from wizard/src/css/panel.css (the #wizard rule's
+   colours and font stack): do not edit; run `make -C docs/user render`. */
+:root {
+  --bg: #f6f8fa;
+  --panel: #ffffff;
+  --panel-2: #eef1f4;
+  --ink: #1f2328;
+  --muted: #5a6570;
+  --accent: #2f81f7;
+  --accent-ink: #ffffff;
+  --danger: #d1242f;
+  --ok: #1a7f37;
+  --warn: #9a6700;
+  --warn-line: #d29922;
+  --line: #d0d7de;
+  --canvas-bg: #f2f4f7;
+  --hover: #e3e8ed;
+}
+html { background: var(--panel); color: var(--ink); }
+body { margin: 0; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.docs { max-width: 46rem; margin: 0; padding: 24px 24px 48px 48px; }
+.docs-nav { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+h1 { font-size: 28px; line-height: 36px; margin: 0 0 24px; }
+h2 { font-size: 21px; line-height: 30px; margin: 36px 0 12px; }
+h3 { font-size: 17px; line-height: 24px; margin: 24px 0 12px; }
+p, ul, ol, pre, table, blockquote { margin: 0 0 12px; }
+li + li { margin-top: 6px; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.875em; line-height: 1; background: var(--panel-2, #eef1f4); padding: 1px 4px; border-radius: 4px; }
+pre { overflow-x: auto; background: var(--panel-2, #eef1f4); padding: 12px; border-radius: 6px; }
+pre code { padding: 0; background: none; line-height: 1.45; }
+table { display: block; overflow-x: auto; border-collapse: collapse; }
+th, td { text-align: left; vertical-align: top; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
+th { font-size: 13px; color: var(--muted); border-bottom-width: 2px; }
+img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); margin: 12px 0; }
+blockquote { border-left: 3px solid var(--line); padding-left: 12px; color: var(--muted); }
+.docs-next { margin-top: 36px; padding-top: 12px; border-top: 1px solid var(--line); }
