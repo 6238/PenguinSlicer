@@ -102,9 +102,9 @@ test('a printer row says its state: not connected (no nozzle line), nozzle not k
 
 test('choosing a printer sets its fitted nozzle; a printer type for download its entry\'s nozzle; a printer type with no printer keeps an offered nozzle', () => {
   const s = state({ printers: [SHOP, printer('p5', 'Spare H2S', { nozzle: STD6, nozzles: [STD4, STD6] })], downloads: [{ printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' }] });
-  assert.deepEqual(chooseTarget(s, 'p:p5'), { target: { printer: 'p5', name: 'Spare H2S', model: 'Bambu Lab H2S' }, nozzle: STD6, targetGone: null });
+  assert.deepEqual(chooseTarget(s, 'p:p5'), { target: { printer: 'p5', name: 'Spare H2S', model: 'Bambu Lab H2S' }, nozzle: STD6, nozzlePreselected: true, targetGone: null });
   assert.deepEqual(chooseTarget(s, 'd:Bambu Lab X1 Carbon 0.4 nozzle|standard'),
-    { target: { printer_type: { printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' } }, nozzle: STD4, targetGone: null });
+    { target: { printer_type: { printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' } }, nozzle: STD4, nozzlePreselected: true, targetGone: null });
   const none = state({ printers: [], target: BUILT_IN_TARGET, nozzle: STD4 });
   assert.deepEqual(chooseTarget(none, 'Bambu Lab X1 Carbon'),
     { target: { printer_type: { printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' } }, nozzle: STD4, targetGone: null });
@@ -150,8 +150,8 @@ test('a printer type, or a printer with no nozzles listed, offers the catalog\'s
   assert.equal(empty.rows.length, 4);
 });
 
-test('choosing a nozzle sets the nozzle chosen alone', () => {
-  assert.deepEqual(chooseNozzle(state(), '0.4|standard'), { nozzle: STD4 });
+test('choosing a nozzle sets the nozzle chosen alone, as the user\'s pick', () => {
+  assert.deepEqual(chooseNozzle(state(), '0.4|standard'), { nozzle: STD4, nozzlePreselected: false });
   assert.equal(chooseNozzle(state(), '0.8|standard'), null);
 });
 

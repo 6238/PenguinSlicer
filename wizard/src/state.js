@@ -20,8 +20,10 @@
 //                 changes}: parts and instances count the parts that have arrived, arriving and
 //                 arrivingInstances those still arriving (parts.js)
 //                 changes, the change details' lines (settings.js); from several printers also
-//                 target, nozzle, sliceFor and targetGone, the plate's target, the nozzle chosen,
-//                 the printer type and nozzle sliced for, and a target that went ({name, by}),
+//                 target, nozzle, nozzlePreselected, sliceFor and targetGone, the plate's target,
+//                 the nozzle chosen, whether that nozzle is preselected (the nozzle chosen by
+//                 default, following the target printer's report until the user picks one), the
+//                 printer type and nozzle sliced for, and a target that went ({name, by}),
 //                 which plate-target.js keeps in step with the stored plate (a step that changes
 //                 the target writes {target, nozzle, targetGone: null} here); and the Send
 //                 step's (sending.js), in memory only: laidOutFor ({name, fromName, from: {target,
