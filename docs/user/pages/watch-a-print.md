@@ -102,7 +102,7 @@ the next print. A badge on the printer glyph of the icon says how the print ende
 - a red ! for a print that failed;
 - a grey square for a print that was stopped.
 
-![The badge and the last ending's lines](picture:last-ending-note)
+![The printer details, with how the last print on Shop H2S ended](picture:last-ending-note)
 
 The badge goes once you have looked at the ending, or 12 hours after the print ended if you never
 do. The printer details go on naming the ending for those 12 hours, because it tells the next

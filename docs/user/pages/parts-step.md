@@ -103,7 +103,7 @@ or arriving from Onshape. The bar shows that something is happening; it does not
 
 - A part still arriving never holds Next. You can go on to the Settings step while it arrives.
 - If it arrives after you have left the Parts step, it joins the layout on the Layout step, and a
-  notification on the Settings or Send step says so: "Bracket arrived after you left the Parts
+  [notification](glossary.md#notification) on the Settings or Send step says so: "Bracket arrived after you left the Parts
   step." and "It joins the plate when you go back to the Layout step."
 - The Preview step never slices while a part is still arriving. It waits, saying "Waiting for your
   parts to arrive", so the result always holds every part you added.
@@ -146,7 +146,7 @@ so you find out at once.
 | Limit | Figure | What you see |
 |---|---|---|
 | A part's file size | 7.5 MB | The part is not added. A notification such as "bracket.stl is 9.1 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added." with "Export it again from your CAD program at a coarser resolution." The file is not even read. |
-| Different parts | 25 | The 26th part is not added, and a red [notification](glossary.md#notification) at the top of the step says, for example, "Up to 25 different parts can be printed together, so Pulley was not added." with "Remove a part to make room, or print it later." Raising the quantity of a part already listed still works. |
+| Different parts | 25 | The 26th part is not added, and a red notification at the top of the step says, for example, "Up to 25 different parts can be printed together, so Pulley was not added." with "Remove a part to make room, or print it later." Raising the quantity of a part already listed still works. |
 | Instances | 150 | When the quantities add up past 150 (parts still arriving count), a red message at the top of the step says, for example, "163 instances are too many to print together." with "Up to 150 can be printed together. Lower some quantities and print the rest later." Next is off until you are back within 150. |
 
 A megabyte here is 1,048,576 bytes, as Windows counts it, and sizes are rounded up, so a file one

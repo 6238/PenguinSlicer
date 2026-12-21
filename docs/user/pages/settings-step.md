@@ -23,7 +23,7 @@ filament has no colour in PenguinSlicer, so two filaments of one material are to
 names.
 
 A filament that cannot be printed on the chosen printer and nozzle is greyed with "Not for this
-printer". One that PenguinSlicer can no longer slice, because Orca's catalog no longer has it, is
+printer". One that PenguinSlicer can no longer slice, because PenguinSlicer's [catalog](glossary.md#catalog) no longer has it, is
 greyed with "Can no longer be sliced". If no filament fits the printer, the step says, for example,
 "None of this Onshape group's filaments fits Shop H2S. Add one with Add a filament in the
 configuration." and Next is off.
@@ -114,9 +114,9 @@ The built-in PETG offers four:
 - Draft, for a quick check of shape and fit, with the least filament.
 
 On a large part, the choice can double the print time. Use Draft while the design is still changing,
-and Structural for parts that really carry load. Nothing recorded says the built-in PETG profiles
-have been test printed since their settings were chosen, so look closely at your first print with
-each. [The built-in profiles](built-in-profiles.md#the-four-profiles) gives the reasons behind each.
+and Structural for parts that really carry load. PenguinSlicer's developers have no record of a test
+print with the built-in PETG profiles since their settings were chosen, so look closely at your
+first print with each. [The built-in profiles](built-in-profiles.md#the-four-profiles) gives the reasons behind each.
 
 A quiet grey line under Profile names the Orca print settings the profile starts from, for example
 "Print settings: Orca's 0.24mm Balanced Quality @BBL H2S 0.6 nozzle, with Structural's changes."

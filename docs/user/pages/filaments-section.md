@@ -186,7 +186,7 @@ needs at least one profile."
 
 ## A profile's advanced settings
 
-![A profile's advanced settings with a value for each flow](picture:profile-advanced)
+![A profile's advanced settings on the Filament tab](picture:profile-advanced)
 
 **Edit advanced settings** on a profile's screen opens that profile's advanced settings inside the configuration area. The title is
 **Advanced settings**, the line under it names the profile and its filament, such as Profile Strong

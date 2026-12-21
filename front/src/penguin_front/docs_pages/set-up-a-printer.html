@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="6fa2d87d7c35b117780e40357322bf8986015db62381e5c0b48257f9664c8729">
+<meta name="penguin-docs-inputs" content="1ffbecb45d0454c9bdac6a538a1ac334b60ee2436c2d82c8c71ab44956000339">
 <title>2. Set up a printer · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -35,8 +35,8 @@ the H2D, are not offered.
 <a href="/docs/printer-models#which-models-penguinslicer-sends-to">Which models PenguinSlicer sends to</a>
 lists every model.</li>
 <li>A computer on the same network as the printer, which stays on. Windows, macOS or Linux all
-work. The printer connector runs only while that computer is on and awake and its window is
-open. One printer connector serves up to 10 printers on its network, so you usually need only
+work. The printer connector runs in a terminal window on that computer, and only while the
+computer is on and awake and that window stays open. One printer connector serves up to 10 printers on its network, so you usually need only
 one.</li>
 <li>The printer's <a href="/docs/glossary#serial-number">serial number</a>, IP address and
 <a href="/docs/glossary#access-code">access code</a>. The access code is a password the printer shows for
@@ -173,6 +173,9 @@ every six seconds, and a pairing code typed in between waits for the next offer.
 <p>PenguinSlicer keeps the pairing. Switching that computer off and on again needs no new pairing,
 only starting the printer connector again.</p>
 <h2 id="add-the-printer">Add the printer</h2>
+<p>PenguinSlicer first printed on an H2S that was set up an earlier way. Nobody has yet added a real
+printer the way this section describes, so if what you see differs from this page, follow the
+message on the screen.</p>
 <ol>
 <li>In the <strong>Printers</strong> section, under the printer connector Shop, choose the line Add a printer
 to Shop. The screen <strong>Add a printer</strong> opens.</li>
@@ -207,10 +210,7 @@ Local Network permission described above.</li>
 <li>&quot;The printer answered, but the printer connector could not connect to it.&quot; Check that LAN
 Only Mode and Developer Mode are both on.</li>
 </ul>
-<p><a href="/docs/printers-section#add-a-printer">Add a printer</a> lists every answer. PenguinSlicer first
-printed on an H2S that was set up an earlier way. Nobody has yet added a real printer the way
-this section describes, so if what you see differs from this page, follow the message on the
-screen.</p>
+<p><a href="/docs/printers-section#add-a-printer">Add a printer</a> lists every answer.</p>
 <h2 id="the-nozzles">The nozzles</h2>
 <p>PenguinSlicer slices for one nozzle at a time: the nozzle you choose on the Settings step. A
 print sliced for a 0.6 mm nozzle comes out wrong from a 0.4 mm one, so before it sends,

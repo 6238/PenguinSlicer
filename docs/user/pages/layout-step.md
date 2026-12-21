@@ -199,9 +199,9 @@ The status line sits under the toolbar, above the view.
 
 Under the messages, one line gives the plate's figures: its size, how tall a part may stand, and how
 far apart instances must be, for example "340 × 320 mm, up to 340 mm tall, 12 mm apart". The size and
-height are those of the [printer type](glossary.md#printer-type) and nozzle chosen on the Settings step, as Orca's catalog gives
-them, the same the slicer uses. The line names no printer; the summary's third line under the header
-names it.
+height are those of the [printer type](glossary.md#printer-type) and nozzle chosen on the Settings step, as PenguinSlicer's
+[catalog](glossary.md#catalog) gives them, the same the slicer uses. The line names no printer; the
+third line of the [summary](glossary.md#summary) under the header names it.
 
 ### Lines under the view
 

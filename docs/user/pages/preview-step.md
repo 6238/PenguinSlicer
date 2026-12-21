@@ -14,7 +14,7 @@ it. PenguinSlicer's server makes it and keeps it; your browser does not hold it.
 
 ![The slicing card during a slice, with its ring gauge, stage and list of stages](picture:slicing-card)
 
-While the parts are sliced, the step shows the slicing card:
+While the parts are sliced, the step shows the [slicing card](glossary.md#slicing-card):
 
 - a ring gauge with the percentage done;
 - the stage in words, and how long the slice has taken so far;
@@ -184,7 +184,7 @@ the sliced file goes away for another reason.
 
 ## Slice failures
 
-![A slice that failed because a part has a gap with nothing under it, with Turn on Supports and slice again and Details](picture:preview-failure)
+![A slice that failed because a part has a gap with nothing under it, with Turn on Supports and slice again and Back to Layout](picture:preview-failure)
 
 A failed slice is a red message in place of the slicing card: one sentence of what happened and one of
 what to do, with buttons. The slicer writes the sentences; the step adds the buttons:

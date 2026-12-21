@@ -12,7 +12,7 @@
   ],
   "reference": [
     {"group": "Using PenguinSlicer", "pages": ["signing-in"]},
-    {"group": "The wizard's steps", "pages": ["parts-step", "settings-step", "advanced-settings", "layout-step", "preview-step", "send-step", "printer-status"]},
+    {"group": "The five steps", "pages": ["parts-step", "settings-step", "advanced-settings", "layout-step", "preview-step", "send-step", "printer-status"]},
     {"group": "The configuration area", "pages": ["configuration-area", "printers-section", "filaments-section"]},
     {"group": "Printers", "pages": ["printer-connector", "printer-models", "built-in-profiles"]},
     {"group": "Looking something up", "pages": ["errors", "limits", "glossary"]}

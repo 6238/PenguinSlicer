@@ -27,8 +27,8 @@ Shop, after the room, so on these pages Shop is the printer connector and Shop H
   [Which models PenguinSlicer sends to](printer-models.md#which-models-penguinslicer-sends-to)
   lists every model.
 - A computer on the same network as the printer, which stays on. Windows, macOS or Linux all
-  work. The printer connector runs only while that computer is on and awake and its window is
-  open. One printer connector serves up to 10 printers on its network, so you usually need only
+  work. The printer connector runs in a terminal window on that computer, and only while the
+  computer is on and awake and that window stays open. One printer connector serves up to 10 printers on its network, so you usually need only
   one.
 - The printer's [serial number](glossary.md#serial-number), IP address and
   [access code](glossary.md#access-code). The access code is a password the printer shows for
@@ -185,6 +185,10 @@ only starting the printer connector again.
 
 ## Add the printer
 
+PenguinSlicer first printed on an H2S that was set up an earlier way. Nobody has yet added a real
+printer the way this section describes, so if what you see differs from this page, follow the
+message on the screen.
+
 1. In the **Printers** section, under the printer connector Shop, choose the line Add a printer
    to Shop. The screen **Add a printer** opens.
 2. Under **Name**, type how people will know the printer. Sam types Shop H2S.
@@ -221,10 +225,7 @@ answers you are most likely to meet:
 - "The printer answered, but the printer connector could not connect to it." Check that LAN
   Only Mode and Developer Mode are both on.
 
-[Add a printer](printers-section.md#add-a-printer) lists every answer. PenguinSlicer first
-printed on an H2S that was set up an earlier way. Nobody has yet added a real printer the way
-this section describes, so if what you see differs from this page, follow the message on the
-screen.
+[Add a printer](printers-section.md#add-a-printer) lists every answer.
 
 ## The nozzles
 

@@ -3,8 +3,9 @@
 <!-- covers: screens advanced -->
 
 [Advanced settings](glossary.md#advanced-settings) holds every slicing setting you can change. You
-open it from the Settings step with the **Advanced settings** button, or from a line of the yellow
-changes box that lists your changes there. It covers the whole panel until you press **Back to
+open it from the Settings step with the **Advanced settings** button, or, once you have changed a
+setting, from a line of the yellow box that takes that button's place there and lists your changes
+([Advanced settings](settings-step.md#advanced-settings) on the Settings step). It covers the whole panel until you press **Back to
 Settings**.
 
 It shows Orca Slicer's own names, sections and explanations for its settings. PenguinSlicer slices
@@ -68,7 +69,7 @@ you close until the page is reloaded.
 
 There is no search box and no filter. To find what you changed, use the counts beside each section,
 or go back to the Settings step: its changes box lists every change, and so does the pill that counts
-your changes in the summary under the header
+your changes in the [summary](glossary.md#summary) under the header
 ([The summary](settings-step.md#the-summary)).
 
 Four settings, Infill, Walls, Supports and Brim, also have a quick change on the Settings step. Point

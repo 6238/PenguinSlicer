@@ -4,7 +4,8 @@
 
 The Send step is for one decision: send the sliced parts to a printer now, or download the
 [sliced file](glossary.md#sliced-file) and print it yourself. After you send, the same step follows
-the print on the print card until it ends.
+the print on the [print card](glossary.md#print-card) until it ends, and the
+[last-print card](glossary.md#last-print-card) then says how it ended.
 
 PenguinSlicer sends to Bambu Lab printers through a [printer connector](glossary.md#printer-connector),
 which your [Onshape group](glossary.md#onshape-group) runs on a computer on the same network as its
@@ -28,7 +29,7 @@ on every step.
 
 ## The printer choice
 
-![The Send step with Shop H2S chosen, Print from, and the Send button](picture:send-printer-choice)
+![The Send step with Shop H2S chosen, its nozzle lines, the line asking you to check the plate, and the Send button](picture:send-printer-choice)
 
 The card that shows what will be printed names the printer, the
 [instances](glossary.md#instance) of each part, such as 2 × Bracket and 1 × Pulley, the print time and

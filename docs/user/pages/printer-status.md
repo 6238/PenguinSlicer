@@ -70,7 +70,7 @@ describe.
 
 ## The badge
 
-![The badge on the printer glyph, and the last ending's lines in the printer details](picture:last-ending-note)
+![The printer details, with how the last print on Shop H2S ended on its row](picture:last-ending-note)
 
 A badge, a small sign on the printer glyph, shows how the printer's last print ended:
 

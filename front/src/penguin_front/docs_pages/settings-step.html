@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="972eaadf8d9f8b29cb5e992ebfd578d00a423012f2fe3b97c5ff76cd36ede6c3">
+<meta name="penguin-docs-inputs" content="606e40eae23abfa51b07f7fe128944b0e4e69c68c2951876a8bed93e12d424e5">
 <title>The Settings step · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -27,7 +27,7 @@ filaments, printers and profiles on offer come from your
 filament has no colour in PenguinSlicer, so two filaments of one material are told apart by their
 names.</p>
 <p>A filament that cannot be printed on the chosen printer and nozzle is greyed with &quot;Not for this
-printer&quot;. One that PenguinSlicer can no longer slice, because Orca's catalog no longer has it, is
+printer&quot;. One that PenguinSlicer can no longer slice, because PenguinSlicer's <a href="/docs/glossary#catalog">catalog</a> no longer has it, is
 greyed with &quot;Can no longer be sliced&quot;. If no filament fits the printer, the step says, for example,
 &quot;None of this Onshape group's filaments fits Shop H2S. Add one with Add a filament in the
 configuration.&quot; and Next is off.</p>
@@ -101,9 +101,9 @@ Point at a profile in the open menu to see what it is for.</p>
 <li>Draft, for a quick check of shape and fit, with the least filament.</li>
 </ul>
 <p>On a large part, the choice can double the print time. Use Draft while the design is still changing,
-and Structural for parts that really carry load. Nothing recorded says the built-in PETG profiles
-have been test printed since their settings were chosen, so look closely at your first print with
-each. <a href="/docs/built-in-profiles#the-four-profiles">The built-in profiles</a> gives the reasons behind each.</p>
+and Structural for parts that really carry load. PenguinSlicer's developers have no record of a test
+print with the built-in PETG profiles since their settings were chosen, so look closely at your
+first print with each. <a href="/docs/built-in-profiles#the-four-profiles">The built-in profiles</a> gives the reasons behind each.</p>
 <p>A quiet grey line under Profile names the Orca print settings the profile starts from, for example
 &quot;Print settings: Orca's 0.24mm Balanced Quality @BBL H2S 0.6 nozzle, with Structural's changes.&quot;
 Each profile sets its layer height through its <a href="/docs/glossary#layers">Layers</a>: Thin, Medium or Thick.

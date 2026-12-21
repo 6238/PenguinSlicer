@@ -154,7 +154,7 @@ moved to the nearest free spot." See
 
 ## A slice that fails
 
-![A slice that failed, with the button that fixes it and Details](picture:preview-failure)
+![A slice that failed, with the button that fixes it and Back to Layout](picture:preview-failure)
 
 <!-- covers: codes slice.too_many_instances slice.too_many_parts slice.unknown_printer slice.profiles_not_offered slice.bad_overrides slice.bad_filament_overrides slice.unknown_filament slice.setting_past_printer_limit slice.part_too_large slice.placement_off_plate slice.placement_too_tall slice.placement_too_close slice.busy slice.stopping slice.timeout slice.out_of_memory slice.orca_too_close slice.crosses_edge slice.empty_layers slice.empty_layers_with_supports slice.no_layers slice.print_empty slice.nothing_on_plate slice.rests_on_an_edge slice.left_off_plate slice.orca_failed slice.output_too_large front.slice_unknown front.sliced_file_expired front.sliced_file_too_large front.too_many_streams wizard.plate_not_ready wizard.setting_refused wizard.preview_not_drawable -->
 

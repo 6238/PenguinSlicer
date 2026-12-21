@@ -71,9 +71,9 @@ on Shop H2S with its 0.6 mm High Flow nozzle.
 PETG's four profiles are built-in profiles, the ones PenguinSlicer ships for every Onshape group.
 Structural suits parts that carry load, and Draft is a quick check of shape and fit. The choice
 matters: on a large part, one profile can take twice as long to print as another.
-[The built-in profiles](built-in-profiles.md) gives the reasons behind each. Nothing recorded
-says these profiles have been test printed since they were chosen, so look closely at your first
-print with each.
+[The built-in profiles](built-in-profiles.md) gives the reasons behind each. PenguinSlicer's
+developers have no record of a test print with these profiles since they were chosen, so look
+closely at your first print with each.
 
 Under the menus are four quick changes, for the settings people most often change for one print:
 infill, walls, supports and brim. Every built-in profile has supports on, so the Supports menu
@@ -138,7 +138,8 @@ When it is done, the step shows the result:
 - a line with the instances, the layers and how long slicing took;
 - any warnings from the slicer, in amber;
 - the layer preview: the sliced toolpaths in 3D, with a bar on the right to go through the
-  layers. Four colours tell walls, infill, top and bottom surfaces, and supports and brim apart.
+  layers. Four colours tell walls, infill, top and bottom surfaces, and supports and brim apart;
+  [The Preview step](preview-step.md) names them.
 
 ![The result with the layer preview](picture:preview-result)
 

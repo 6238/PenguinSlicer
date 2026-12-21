@@ -56,7 +56,8 @@ Sam wants to print some parts in PLA from a brand Quillmont Makers does not have
 
 ![Add a filament with a search typed and two filaments ticked](picture:add-filament-search)
 
-The section of the first new filament then opens, with a green line naming every filament
+Each filament has a section of its own in the configuration area, listed under its name. The
+section of the first new filament then opens, with a green line naming every filament
 added. Each new filament has one profile, Standard, which prints it as Orca Slicer ships
 it, with Medium layers. If you add a catalog filament the Onshape group already has, the new one
 takes the next free number, such as Generic PETG 2, because two filaments cannot share a name.
@@ -113,7 +114,7 @@ Some filament settings, such as the nozzle temperature, depend on the
 hotter nozzle. Such a setting has two fields, **Standard** and **High Flow**. Fill in the one you
 print with, or both, so that one profile serves both kinds of nozzle.
 
-![A profile's advanced settings with a value for each flow](picture:profile-advanced)
+![A profile's advanced settings on the Filament tab](picture:profile-advanced)
 
 Layer height and line widths cannot be changed here: they follow the nozzle and the Layers.
 A value past what the setting takes is refused in its row, such as "Nozzle temperature must be
