@@ -112,6 +112,14 @@ def pair_and_add(w, front, connector, printer, name="Shop H2S"):
     # The icon follows the printers list at the page's next ask (every 50 ms in the run,
     # `PENGUIN_PRINTER_POLL_S`).
     wait_icon(w, "t === 'Free'", "the icon saying Free")
+    # The printer is listed (and Free) before its connector has passed on the printer's first
+    # report, which names its nozzle. A plate started before that takes the printer type's first
+    # nozzle (printer-choice.js, defaultNozzle: 0.2 mm standard), and Send then asks to fit it, as
+    # the page is designed to; on a busy machine the report came after the Settings step, and two
+    # printer tests failed that way (Mon 2026-12-21). A user sees the nozzle on the printer's row
+    # first; the test waits for it in the page's printers list.
+    w.until("return ((wizard.store.get().printers || {}).printers || []).some((p) => p.id === arg && p.nozzle);",
+            arg=printer_id, what=f"the nozzle of {name} reported")
     return name, printer_id
 
 
