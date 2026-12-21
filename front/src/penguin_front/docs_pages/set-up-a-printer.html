@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="1db774e86f9fddafafb19c6ebad8939c0cc921bd1e52335a31e3484eadb8d5de">
+<meta name="penguin-docs-inputs" content="5cde94edf9a2142ffa6a36ea3cebcc012800df8f0432fc79f368d16f59c271a8">
 <title>2. Set up a printer · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -11,42 +11,43 @@
 <main class="docs">
 <p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
 <h1 id="set-up-a-printer">2. Set up a printer</h1>
-<p>This page sets up a Bambu Lab printer so that everyone in your
-<a href="/docs/glossary#onshape-group">Onshape group</a> can send prints to it from PenguinSlicer. It is done
-once per printer, by anyone in the Onshape group. When you finish, the printer is listed in
-PenguinSlicer with the word Free, and the next page prints on it.</p>
+<p>Set up a Bambu Lab printer here so that everyone in your
+<a href="/docs/glossary#onshape-group">Onshape group</a> can send prints to it from PenguinSlicer. Anyone in
+the Onshape group can do it, and each printer needs it once. At the end, PenguinSlicer lists the
+printer with the word Free, and the next page prints on it.</p>
 <p>The example on this page and the next is Sam Rivera of the Onshape group Quillmont Makers, who
-sets up the printer Shop H2S, a Bambu Lab H2S in the workshop.</p>
+sets up a Bambu Lab H2S in the workshop and names it Shop H2S.</p>
 <p>Why there is a setup at all: a Bambu Lab printer takes commands only from its own network, and
 PenguinSlicer runs on a server on the internet. So a small program, the
 <a href="/docs/glossary#printer-connector">printer connector</a>, runs on a computer on the same network as
 the printer. It fetches each print from PenguinSlicer, passes it to the printer, and reports
 back what the printer is doing. Setting up a printer means getting the printer ready, starting
-the printer connector, and telling PenguinSlicer about both.</p>
+the printer connector, and telling PenguinSlicer about both. Sam names the printer connector
+Shop, after the room, so on these pages Shop is the printer connector and Shop H2S the printer.</p>
 <h2 id="what-you-need">What you need</h2>
 <ul>
-<li>A Bambu Lab printer PenguinSlicer sends to. The H2S is the model PenguinSlicer has printed on.
-It also sends to the X1, P1 and A1 families, but on what is believed of them: nobody has yet
-printed on one through PenguinSlicer, so watch the printer's own screen during the first
-prints. The P2S is sliced for but not sent to yet: you can add it as a
-<a href="/docs/glossary#printer-type">printer type</a> for download and print the file another way.
-Printers with two nozzles, such as the H2D, are not offered.
-<a href="/docs/printer-models#which-models-penguinslicer-sends-to">Printer models and nozzles</a> gives
-each model's standing.</li>
+<li>A Bambu Lab printer PenguinSlicer sends to. PenguinSlicer has printed on an H2S. It also
+sends to the X1, P1 and A1 families, but nobody has yet printed on one of those through
+PenguinSlicer, so the first print on one may show a problem these pages do not describe:
+watch the printer during it. PenguinSlicer slices for the P2S but does not send to it yet;
+the last section of this page says what to do with one. Printers with two nozzles, such as
+the H2D, are not offered.
+<a href="/docs/printer-models#which-models-penguinslicer-sends-to">Which models PenguinSlicer sends to</a>
+lists every model.</li>
 <li>A computer on the same network as the printer, which stays on. Windows, macOS or Linux all
 work. The printer connector runs only while that computer is on and awake and its window is
 open. One printer connector serves up to 10 printers on its network, so you usually need only
 one.</li>
 <li>The printer's <a href="/docs/glossary#serial-number">serial number</a>, IP address and
-<a href="/docs/glossary#access-code">access code</a>, which you read from the printer's own screen in the
-next section. The access code is a password the printer shows for programs on its network.</li>
+<a href="/docs/glossary#access-code">access code</a>. The access code is a password the printer shows for
+programs on its network. You read all three on the printer's touchscreen in the next
+section.</li>
 <li>Someone at that computer and someone signed in to PenguinSlicer. They can be the same person,
 or two people on the phone.</li>
-<li>About a quarter of an hour. The printer connector shows a pairing code, which you type into
-PenguinSlicer to link the two, and the code is good for 15 minutes.</li>
+<li>About a quarter of an hour for the whole setup.</li>
 </ul>
 <h2 id="get-the-printer-ready">Get the printer ready</h2>
-<p>PenguinSlicer reaches a printer only when two settings on the printer's screen are both on:</p>
+<p>PenguinSlicer reaches a printer only when two settings on the printer's touchscreen are both on:</p>
 <ul>
 <li><a href="/docs/glossary#lan-only-mode">LAN Only Mode</a>: the printer works on its own network only,
 without Bambu Lab's cloud.</li>
@@ -59,31 +60,31 @@ a Bambu Lab printer takes another program's commands only with both modes on.</p
 through PenguinSlicer. The printer stops connecting to Bambu Lab's cloud, so the Bambu Handy app
 and printing over the internet from Bambu Studio stop working for it. It no longer updates its
 firmware by itself. And Bambu Lab says it gives no customer support for Developer Mode. You can
-turn LAN Only Mode off again on the same screen, but PenguinSlicer then cannot reach the
+turn LAN Only Mode off again in the same place, but PenguinSlicer then cannot reach the
 printer. <a href="/docs/printer-models#what-this-changes-on-the-printer">What this changes on the printer</a>
 has the details.</p>
 <p>On an H2S:</p>
 <ol>
-<li>On the printer's screen, open Settings, then the page LAN Only.</li>
+<li>On the printer's touchscreen, open Settings, then the page LAN Only.</li>
 <li>On that page, switch on LAN Only Mode. The printer warns that this ends its connection to
 Bambu Lab's cloud and its phone app.</li>
 <li>On the same page, switch on Developer Mode.</li>
 <li>On the same page, write down the access code and the IP address.</li>
 <li>On the page Device and Serial Number, write down the serial number.</li>
 </ol>
-<p>When it worked, the page LAN Only shows both switches on.</p>
+<p>The page LAN Only now shows both switches on.</p>
 <p>The menus differ on other models, and printers of the P1 and A1 families print only from a
 microSD card, which must be in the printer.
 <a href="/docs/printer-models#turning-the-two-modes-on">Turning the two modes on</a> gives the steps for each
 family.</p>
 <h2 id="run-the-printer-connector-the-first-time">Run the printer connector the first time</h2>
-<p>This part is done on the computer that will run the printer connector. The printer connector is
+<p>You do this part on the computer that will run the printer connector. The printer connector is
 one file, <code>connector.py</code>, and it runs with uv, a small free program that runs Python programs
 and fetches what they need. uv brings its own Python, so nothing else needs installing.</p>
 <ol>
 <li>
 <p>On that computer, open a terminal window: PowerShell on Windows (from the Start menu),
-Terminal on macOS (in Applications, then Utilities).</p>
+Terminal on macOS (in Applications, then Utilities), or the terminal on Linux.</p>
 </li>
 <li>
 <p>Install uv by typing the line for your computer and pressing Enter. On Windows:</p>
@@ -121,117 +122,135 @@ the folder. On macOS or Linux, type this line and press Enter:</p>
 </li>
 </ol>
 <p>The first start takes a little longer, while it fetches what it needs. It asks you nothing.
-When it is ready, the window shows a line with a pairing code of eight letters and digits,
-like this:</p>
+When it is ready, the window shows a pairing code of eight letters and digits, which you type
+into PenguinSlicer in the next section to link the two:</p>
 <pre><code>2026-12-15 10:14:02 Pairing code: B6MQ-DN77. Type it into PenguinSlicer, under Add a printer connector, within 15 minutes.
 </code></pre>
 <p>Leave this window open. You can make it small, but closing it stops the printer connector. If
-the 15 minutes run out, it shows a new code by itself.</p>
+the 15 minutes run out, it shows a new pairing code by itself.</p>
 <p>The file already knows which PenguinSlicer it came from, so you never type an address into it.
 If the browser saved the file under another name, such as <code>connector (1).py</code>, use that name in
 the command.</p>
+<p>On a Mac, macOS keeps programs off the local network until you allow them, and it gives that
+permission to the terminal app. If macOS asks whether Terminal may find devices on your local
+network, allow it. If it never asks, or you refused, open System Settings, then Privacy &amp;
+Security, then Local Network, and turn on the switch for Terminal. Then stop the printer
+connector with Ctrl-C and start it again. Without the permission, PenguinSlicer later says that
+nothing answered at the printer's IP address, even though the printer is on.</p>
 <h2 id="add-the-printer-connector">Add the printer connector</h2>
 <p>Now, in PenguinSlicer, on any computer:</p>
 <p><img src="/docs/assets/printers-empty.d02df7fd2649.png" alt="The Printers section with no printer connector" width="480" height="640"></p>
 <ol>
 <li>At the top of the panel, press the gear after the configuration's name. The
 <a href="/docs/glossary#configuration-area">configuration area</a> opens over the panel.</li>
-<li>In its list of sections, choose <strong>Printers</strong>. In a panel narrower than 480 pixels, the list
-is a menu you open from the band at the top. With nothing set up, the section says &quot;No
-printer connector is paired yet.&quot;</li>
+<li>In its list of sections, choose <strong>Printers</strong>. In a narrow panel, open the list from the menu
+at the top of the configuration area. With nothing set up, the section says &quot;No printer
+connector is paired yet.&quot;</li>
 <li>Choose <strong>Add a printer connector</strong>. The screen says where the printer connector runs, with
 a link, <strong>How to run it</strong>, to the steps above.</li>
-<li>Under <strong>Code</strong>, type the code the printer connector shows. Capitals or small letters both
-work, with or without the hyphen.</li>
+<li>Under <strong>Code</strong>, type the pairing code the printer connector shows. Capitals or small letters
+both work, with or without the hyphen.</li>
 <li>Under <strong>Name for this printer connector</strong>, type a name people will know it by, such as the
 room it is in. Sam types Shop.</li>
 <li>Press <strong>Pair</strong>.</li>
 </ol>
 <p><img src="/docs/assets/pair-task.bab12f0ef8bd.png" alt="Add a printer connector" width="480" height="640"></p>
-<p>When it worked, the panel says &quot;The printer connector Shop is paired. Add its printers next.&quot;,
-and the printer connector's window shows a new line:</p>
+<p>The panel then says &quot;The printer connector Shop is paired. Add its printers next.&quot;, and the
+printer connector's window shows a new line:</p>
 <pre><code>2026-12-15 10:16:40 The printer connector is paired with PenguinSlicer as Shop.
 </code></pre>
 <p>If the panel says &quot;No printer connector is showing that code right now.&quot; with &quot;Check the code
-and try again in a moment.&quot;, look at the code again. Every wrong code gets this same answer,
-whether it was mistyped, ran out, or was already used. If you are sure of the code, wait ten
-seconds and type it again: the printer connector offers its code to PenguinSlicer every six
-seconds, and a code typed in between waits for the next offer.</p>
-<p>A pairing is kept: switching that computer off and on again needs no new pairing, only starting
-the printer connector again.</p>
+and try again in a moment.&quot;, look at the pairing code again. Every wrong pairing code gets this
+same answer, whether it was mistyped, ran out, or was already used. If you are sure of it, wait
+ten seconds and type it again: the printer connector offers its pairing code to PenguinSlicer
+every six seconds, and a pairing code typed in between waits for the next offer.</p>
+<p>PenguinSlicer keeps the pairing. Switching that computer off and on again needs no new pairing,
+only starting the printer connector again.</p>
 <h2 id="add-the-printer">Add the printer</h2>
 <ol>
-<li>In the <strong>Printers</strong> section, under Shop, choose the line Add a printer to Shop. The screen
-<strong>Add a printer</strong> opens.</li>
+<li>In the <strong>Printers</strong> section, under the printer connector Shop, choose the line Add a printer
+to Shop. The screen <strong>Add a printer</strong> opens.</li>
 <li>Under <strong>Name</strong>, type how people will know the printer. Sam types Shop H2S.</li>
 <li>Under <strong>Serial number</strong>, <strong>IP address</strong> and <strong>Access code</strong>, type what you wrote down from
-the printer's screen.</li>
+the printer's touchscreen.</li>
 <li>Press <strong>Add printer</strong>.</li>
 </ol>
 <p><img src="/docs/assets/add-printer-task.d2865c3eced1.png" alt="Add a printer, its fields filled" width="480" height="640"></p>
-<p>The panel then says &quot;Shop is connecting to the printer.&quot; The printer connector checks that the
-printer at that IP address has that serial number and accepts that access code. This usually
-takes a few seconds. PenguinSlicer passes the access code to the printer connector and does not
-keep it; only the computer running the printer connector holds it.</p>
-<p>When it worked, the panel says &quot;Shop H2S is added. Everyone in Quillmont Makers can now send to
+<p>The panel then says &quot;Shop is connecting to the printer.&quot;, Shop being the printer connector. The
+printer connector checks that the printer at that IP address has that serial number and accepts
+that access code. This usually takes a few seconds. PenguinSlicer passes the access code to the
+printer connector and does not keep it; only the computer running the printer connector holds
+it.</p>
+<p>If all is well, the panel says &quot;Shop H2S is added. Everyone in Quillmont Makers can now send to
 it.&quot; It also names the nozzle the printer reports, with its size and its flow: standard, or
 <a href="/docs/glossary#high-flow">High Flow</a>, the faster nozzles some Bambu Lab printers take. For Shop
 H2S it says &quot;It reports a 0.6 mm High Flow nozzle, now in its list of nozzles. Add its other
-nozzles on its screen.&quot; For a model PenguinSlicer has not
-printed on yet, a line adds &quot;PenguinSlicer has not printed on a Bambu Lab P1S yet. Watch the
-printer's own screen during its first prints.&quot;</p>
-<p>When it did not work, the panel says what the printer connector found, and what you typed stays
-in the form so you can correct one field and press <strong>Add printer</strong> again. The answers you are
-most likely to meet:</p>
+nozzles on its screen.&quot; Its screen there means the printer's screen in the configuration area,
+which the next section opens, not the printer's touchscreen. For a model nobody has printed on
+yet, a line adds &quot;PenguinSlicer has not printed on a Bambu Lab P1S yet. Watch the printer's own
+screen during its first prints.&quot;</p>
+<p>If the printer could not be added, the panel says what the printer connector found, and what you
+typed stays in the form, so you can correct one field and press <strong>Add printer</strong> again. The
+answers you are most likely to meet:</p>
 <ul>
-<li>&quot;The printer rejected the access code.&quot; Read it again on the printer's screen. It changes if
-someone changes it there.</li>
-<li>&quot;Nothing answered at that IP address within 15 seconds.&quot; Check the IP address on the
-printer's screen, and that the printer is on and on the same network.</li>
+<li>&quot;The printer rejected the access code.&quot; Read it again on the printer's touchscreen. It
+changes if someone changes it there.</li>
+<li>&quot;Nothing answered at that IP address within 15 seconds.&quot; Check the IP address on the printer's
+touchscreen, and that the printer is on and on the same network. On a Mac, also check the
+Local Network permission described above.</li>
 <li>&quot;The printer answered, but the printer connector could not connect to it.&quot; Check that LAN
 Only Mode and Developer Mode are both on.</li>
 </ul>
-<p><a href="/docs/printers-section#add-a-printer">Add a printer</a> lists every answer. Adding a printer this way
-has so far been tried only against a simulated printer, not a real one, so if what you see
-differs from this page, the message on the screen is the one to follow.</p>
+<p><a href="/docs/printers-section#add-a-printer">Add a printer</a> lists every answer. PenguinSlicer first
+printed on an H2S that was set up an earlier way. Nobody has yet added a real printer the way
+this section describes, so if what you see differs from this page, follow the message on the
+screen.</p>
 <h2 id="the-nozzles">The nozzles</h2>
 <p>PenguinSlicer slices for one nozzle at a time: the nozzle you choose on the Settings step. A
 print sliced for a 0.6 mm nozzle comes out wrong from a 0.4 mm one, so before it sends,
 PenguinSlicer compares the nozzle you chose with the nozzle the printer reports. For that, each
-printer has a list of the nozzles you fit to it.</p>
+printer has a list of the nozzles you fit to it, on the printer's screen in the configuration
+area.</p>
 <ol>
-<li>In the <strong>Printers</strong> section, choose Shop H2S. Its screen opens and asks Shop for the
-printer's serial number, IP address and access code. These show only on this screen and only
-while the printer connector is running, since PenguinSlicer itself does not keep the access
-code.</li>
+<li>In the <strong>Printers</strong> section, choose Shop H2S. Its screen in PenguinSlicer opens and asks the
+printer connector for the printer's serial number, IP address and access code. These show
+only on this screen and only while the printer connector is running, since PenguinSlicer
+itself does not keep the access code.</li>
 <li>Under <strong>Nozzles for this printer</strong>, find the nozzle the printer reported when it was added.</li>
 <li>Press <strong>Add a nozzle</strong> for each other nozzle you fit to this printer, and choose its <strong>Size</strong>
 and <strong>Flow</strong>.</li>
 <li>Press <strong>Save</strong>.</li>
 </ol>
-<p><img src="/docs/assets/printer-screen.8542c85c49fa.png" alt="The printer's screen with its values and its nozzles" width="480" height="640"></p>
-<p>When it worked, a green line names each nozzle you added, such as &quot;Added a 0.4 mm standard
-nozzle to Shop H2S.&quot;</p>
-<p>A printer holds up to eight nozzles. One known limit: on the H2S's 0.8 mm nozzle, every
-built-in profile fails at the Preview step, because Orca Slicer refuses their supports at that
-size. To print with that nozzle, use a profile with supports off.
-<a href="/docs/printer-models#nozzle-sizes-and-flows">Nozzle sizes and flows</a> says which sizes
-PenguinSlicer slices for on each model.</p>
-<h2 id="the-first-send">The first send</h2>
-<p>The setup is done. In the <strong>Printers</strong> section, Shop is listed as Online with Shop H2S under it,
-showing its model, the word Free and how many nozzles it has. At the top of the panel, the
+<p><img src="/docs/assets/printer-screen.8542c85c49fa.png" alt="Shop H2S's screen in the configuration area, with its values and its nozzles" width="480" height="640"></p>
+<p>A green line then names each nozzle you added, such as &quot;Added a 0.4 mm standard nozzle to Shop
+H2S.&quot;</p>
+<p>A printer holds up to eight nozzles. One limit to know before you add a 0.8 mm nozzle to an
+H2S: every built-in profile, meaning the profiles PenguinSlicer ships, fails at the Preview step
+on that nozzle, because Orca Slicer refuses their supports at that size. To print with it, turn
+supports off. <a href="/docs/printer-models#nozzle-sizes-and-flows">Nozzle sizes and flows</a> says which
+sizes PenguinSlicer slices for on each model.</p>
+<h2 id="when-the-setup-is-done">When the setup is done</h2>
+<p>In the <strong>Printers</strong> section, Shop is listed as Online with Shop H2S under it, showing its model,
+the word Free and how many nozzles it has. The picture shows a second printer as well, Lab P1S,
+added the same way. At the top of the panel, the
 <a href="/docs/glossary#printer-status-icon">printer-status icon</a> shows <strong>Free</strong> in place of
 <strong>No printer</strong>, and everyone in Quillmont Makers sees the same.</p>
-<p><img src="/docs/assets/printers-rows.dce97a1d7207.png" alt="The Printers section with Shop and its two printers" width="480" height="640"></p>
-<p>Close the configuration area with <strong>Close</strong> at the right end of its band. The first print goes
-through the five steps, and the next page follows Sam through them. On the Send step, Shop H2S is
-the printer chosen, and the button reads Send to Shop H2S.</p>
-<p>Two things to remember from here:</p>
+<p><img src="/docs/assets/printers-rows.dce97a1d7207.png" alt="The Printers section with the printer connector Shop and its two printers" width="480" height="640"></p>
+<p>Close the configuration area with <strong>Close</strong> at the right end of its top line. Your first print
+goes through the five steps, and the next page follows Sam through them.</p>
+<p>Three things to remember from here:</p>
 <ul>
 <li>The printer connector must keep running. After the computer restarts, someone must start it
 again; page 5 says how, and what to do when PenguinSlicer says it is offline.</li>
 <li>To add another printer on the same network, choose Add a printer to Shop again. A printer on
 another network needs its own printer connector there, added the same way.</li>
+<li>For a printer PenguinSlicer slices for but does not send to, such as a P2S, add a
+<a href="/docs/glossary#printer-type">printer type</a> instead: a model with a nozzle size and flow, which
+PenguinSlicer slices for. In the <strong>Printers</strong> section, under <strong>For download</strong>, choose
+<strong>Add a printer type for download</strong>. Choose the <strong>Model</strong>, such as Bambu Lab P2S, its
+<strong>Nozzle</strong> and, where the size has both, its <strong>Flow</strong>, then press <strong>Add</strong>. The printer type
+then appears on the Settings step under <strong>For download</strong>, and you print its files by
+downloading them.</li>
 </ul>
 <p class="docs-next">Next: <a href="/docs/print-parts">3. Print parts from Onshape</a></p>
 </main>
