@@ -122,6 +122,8 @@ SENTENCE_FILES = [
 ]
 SENTENCE_GLOBS = [
     ("wizard/src", "*-sentences.js"),
+    ("wizard/src", "errors.js"),
+    ("wizard/src", "*-errors.js"),
     ("onshape/src", "*.js"),
     ("contracts/examples", "*.json"),
 ]
@@ -1242,6 +1244,15 @@ PLANTINGS = [
         (AS, A1, '"The planted sentence reads well." ' + A1)], None),
     ("a sentence of the Onshape panel", [(AS, A1, '"Click a part in Onshape to add it here." ' + A1)],
      None),
+    ("a name of a sentence file in a folder of the Onshape integration", [
+        ("onshape/src/open/open-sentences.js", None, "export const CONNECT = 'Connect';\n"),
+        (AS, A1, "Press **Connect**. " + A1)], None),
+    ("a sentence of a new errors file of the wizard", [
+        ("wizard/src/config/planted-errors.js", None,
+         "export const M = 'The planted file holds ${size} of nozzle.';\n"),
+        (AS, A1, '"The planted file holds 0.6 mm of nozzle." ' + A1)], None),
+    ("a file name filled in a sentence", [(AS, A1, '"The printer is busy printing bracket.stl." '
+                                                   + A1)], None),
     ("a sentence of the contract's examples", [(AS, A1, '"The printer is busy printing bracket." '
                                                         + A1)], None),
     ("a sentence of the page's markup", [(AS, A1, '"Add parts from Onshape to begin." ' + A1)], None),
