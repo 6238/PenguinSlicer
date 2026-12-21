@@ -70,15 +70,37 @@ test('a target holds while its printer is listed and supported, or its printer t
 test('a stored target that holds keeps its nozzle chosen while the target offers it, and takes the name it shows now', () => {
   const printers = [printer('p1', 'Shop H2S renamed')];
   const kept = settleTarget({ stored: { target: { printer: 'p1', name: 'Shop H2S' }, nozzle: HF6 }, printers, catalogPrinters: CATALOG });
-  assert.deepEqual(kept, { target: { printer: 'p1', name: 'Shop H2S renamed', model: 'Bambu Lab H2S' }, nozzle: HF6, gone: null });
+  assert.deepEqual(kept, { target: { printer: 'p1', name: 'Shop H2S renamed', model: 'Bambu Lab H2S' }, nozzle: HF6, preselected: false, gone: null });
   const reset = settleTarget({ stored: { target: X1C, nozzle: { diameter_mm: 0.8, flow: 'standard' } }, printers: [], catalogPrinters: CATALOG });
   assert.deepEqual(reset.nozzle, STD4);
+});
+
+test('a preselected nozzle is the target printer\'s fitted one as the list stands now; a nozzle the user picked is kept', () => {
+  const shop = { printer: 'p1', name: 'Shop H2S' };
+  const settle = (stored, printers) => settleTarget({ stored: { target: shop, ...stored }, printers, catalogPrinters: CATALOG });
+  const rows = [
+    // [what is stored, the printers list, the nozzle chosen, still preselected]
+    ['a report arriving', { nozzle: STD4, preselected: true }, [printer('p1', 'Shop H2S', { nozzle: HF6 })], HF6, true],
+    ['a nozzle swapped', { nozzle: HF6, preselected: true }, [printer('p1', 'Shop H2S', { nozzle: STD4 })], STD4, true],
+    ['still nothing reported', { nozzle: STD4, preselected: true }, [printer('p1', 'Shop H2S', { nozzle: null })], STD4, true],
+    ['the user\'s pick', { nozzle: STD4, preselected: false }, [printer('p1', 'Shop H2S', { nozzle: HF6 })], STD4, false],
+    ['a plate stored before the mark', { nozzle: STD4 }, [printer('p1', 'Shop H2S', { nozzle: HF6 })], STD4, false],
+    ['another printer\'s report', { nozzle: STD4, preselected: true },
+      [printer('p1', 'Shop H2S', { nozzle: STD4 }), printer('p2', 'Garage H2S', { nozzle: HF6 })], STD4, true],
+    // the A1 has no High Flow nozzle in the catalog: the first of its nozzles the catalog holds
+    ['a fitted nozzle the printer type lacks', { nozzle: STD4, preselected: true },
+      [printer('p1', 'Shop H2S', { model: 'Bambu Lab A1', nozzle: { diameter_mm: 0.4, flow: 'high_flow' }, nozzles: [STD4] })], STD4, true],
+  ];
+  for (const [why, stored, printers, nozzle, preselected] of rows) {
+    const settled = settle(stored, printers);
+    assert.deepEqual([settled.nozzle, settled.preselected], [nozzle, preselected], why);
+  }
 });
 
 test('a plate with no target takes the rule\'s, and a target that went falls back by the rule naming who removed it', () => {
   const printers = [printer('p1', 'Shop H2S', { nozzle: HF6 })];
   assert.deepEqual(settleTarget({ stored: {}, printers, catalogPrinters: CATALOG }),
-    { target: { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: HF6, gone: null });
+    { target: { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: HF6, preselected: true, gone: null });
   const removed = [{ printer: 'p9', name: 'Garage H2S', by: { name: 'Sam Rivera', you: false } }];
   const fell = settleTarget({ stored: { target: { printer: 'p9', name: 'Garage' }, nozzle: STD4 }, printers, catalogPrinters: CATALOG, removed });
   assert.deepEqual(fell.gone, { name: 'Garage H2S', by: 'Sam Rivera' });
@@ -111,14 +133,14 @@ test("a filament fits a printer type and nozzle when the entries answer lists on
 
 // ---- the controller ---------------------------------------------------------------------------
 
-function fakeStorage({ target = null, nozzle = null, last = null } = {}) {
+function fakeStorage({ target = null, nozzle = null, preselected, last = null } = {}) {
   const writes = [];
   let resolveLast;
   const lastRead = new Promise((resolve) => { resolveLast = resolve; });
   return {
     writes,
-    plate: { target, nozzle },
-    plateTarget() { return { target: this.plate.target, nozzle: this.plate.nozzle, slices: {} }; },
+    plate: { target, nozzle, ...(preselected === undefined ? {} : { nozzle_preselected: preselected }) },
+    plateTarget() { return { target: this.plate.target, nozzle: this.plate.nozzle, nozzle_preselected: this.plate.nozzle_preselected === true, slices: {} }; },
     setPlateTarget(patch) { writes.push(structuredClone(patch)); this.plate = { ...this.plate, ...patch }; return Promise.resolve(true); },
     lastPrinter: () => lastRead,
     answerLast: () => resolveLast(last),
@@ -153,7 +175,7 @@ test('a printer type for download shown before the printers list is not kept as 
   assert.deepEqual(storage.writes, []);
   store.set({ printers: listOf([printer('p1', 'Shop H2S')]) });
   assert.deepEqual(store.get().plate.target, { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' });
-  assert.deepEqual(storage.writes, [{ target: { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: STD4 }]);
+  assert.deepEqual(storage.writes, [{ target: { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: STD4, nozzle_preselected: true }]);
 });
 
 test('once the printers list and the last printer are read, the rule\'s target is written, the last printer first', async () => {
@@ -164,7 +186,7 @@ test('once the printers list and the last printer are read, the rule\'s target i
   assert.deepEqual(storage.writes, [], 'the last printer is not read yet');
   storage.answerLast();
   await new Promise((resolve) => { setImmediate(resolve); });
-  assert.deepEqual(storage.writes, [{ target: { printer: 'p2', name: 'B A1', model: 'Bambu Lab A1' }, nozzle: STD4 }]);
+  assert.deepEqual(storage.writes, [{ target: { printer: 'p2', name: 'B A1', model: 'Bambu Lab A1' }, nozzle: STD4, nozzle_preselected: true }]);
   assert.deepEqual(store.get().plate.sliceFor, { printer: 'Bambu Lab A1 0.4 nozzle', nozzle_flow: 'standard' });
 });
 
@@ -191,10 +213,54 @@ test('a target and nozzle chosen on the Settings step are written to the stored 
   store.set({ plateId: 'plate-1', group: 'g1', settingsTable: TABLE, printers: listOf([printer('p1', 'Shop H2S')]) });
   storage.answerLast();
   await new Promise((resolve) => { setImmediate(resolve); });
-  store.set({ plate: { nozzle: HF6 } });
-  assert.deepEqual(storage.writes.at(-1).nozzle, HF6);
+  store.set({ plate: { nozzle: HF6, nozzlePreselected: false } });
+  assert.deepEqual(storage.writes.at(-1), { target: { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: HF6, nozzle_preselected: false });
   assert.deepEqual(store.get().plate.sliceFor, { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' });
   storage.plate = { target: null, nozzle: null };
   store.set({ plateId: 'plate-2' });
   assert.deepEqual(store.get().plate.nozzle, STD4, 'the new plate starts on the fitted nozzle');
+});
+
+// ---- a preselected nozzle follows the target printer's report ---------------------------------
+
+const unreported = (id, name, more = {}) => printer(id, name, { nozzle: null, nozzles: [], ...more });
+const STD2 = { diameter_mm: 0.2, flow: 'standard' };
+
+async function plateOn(printers, stored = {}) {
+  const store = createStore();
+  const storage = fakeStorage({ last: null, ...stored });
+  createPlateTarget({ store, storage });
+  store.set({ plateId: 'plate-1', group: 'g1', settingsTable: TABLE, printers: listOf(printers) });
+  storage.answerLast();
+  await new Promise((resolve) => { setImmediate(resolve); });
+  return { store, storage };
+}
+
+test('a plate set up before its printer reports a nozzle takes the nozzle the printer then reports', async () => {
+  const { store, storage } = await plateOn([unreported('p1', 'Shop H2S')]);
+  assert.deepEqual(store.get().plate.nozzle, STD2, 'nothing reported: the catalog\'s first, preselected');
+  store.set({ printers: listOf([printer('p1', 'Shop H2S', { nozzle: HF6, nozzles: [HF6] })]) });
+  const { plate } = store.get();
+  assert.deepEqual(plate.nozzle, HF6);
+  assert.deepEqual(plate.sliceFor, { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' });
+  assert.deepEqual(storage.writes.at(-1), { target: { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: HF6, nozzle_preselected: true });
+});
+
+test('a nozzle the user picked before the printer reports one is kept when the report comes', async () => {
+  const { store, storage } = await plateOn([unreported('p1', 'Shop H2S')]);
+  store.set({ plate: { nozzle: STD4, nozzlePreselected: false } });
+  store.set({ printers: listOf([printer('p1', 'Shop H2S', { nozzle: HF6, nozzles: [HF6] })]) });
+  assert.deepEqual([store.get().plate.nozzle, store.get().plate.nozzlePreselected], [STD4, false]);
+  assert.deepEqual(storage.writes.at(-1).nozzle, STD4);
+});
+
+test('a reloaded plate whose nozzle was preselected takes the nozzle reported since; one stored before the mark keeps its own', async () => {
+  const shop = { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' };
+  const reported = [printer('p1', 'Shop H2S', { nozzle: HF6, nozzles: [HF6] })];
+  const preselected = await plateOn(reported, { target: shop, nozzle: STD2, preselected: true });
+  assert.deepEqual(preselected.store.get().plate.nozzle, HF6);
+  assert.deepEqual(preselected.storage.writes, [{ target: shop, nozzle: HF6, nozzle_preselected: true }]);
+  const before = await plateOn(reported, { target: shop, nozzle: STD2 });
+  assert.deepEqual([before.store.get().plate.nozzle, before.store.get().plate.nozzlePreselected], [STD2, false]);
+  assert.deepEqual(before.storage.writes, []);
 });

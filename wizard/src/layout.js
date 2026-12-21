@@ -442,7 +442,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   function laidOutNote() {
     const { laidOutFor } = store.get().plate;
     if (!laidOutFor) return null;
-    const back = () => store.set({ plate: { target: laidOutFor.from.target, nozzle: laidOutFor.from.nozzle, laidOutFor: null, targetGone: null } });
+    const back = () => store.set({ plate: { target: laidOutFor.from.target, nozzle: laidOutFor.from.nozzle, nozzlePreselected: laidOutFor.from.nozzlePreselected === true, laidOutFor: null, targetGone: null } });
     return { kind: 'info', what: LAID_OUT_FOR(laidOutFor.name), actions: [{ label: GO_BACK_TO(laidOutFor.fromName), run: back }], instances: [] };
   }
 

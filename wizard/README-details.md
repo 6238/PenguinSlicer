@@ -2255,6 +2255,26 @@ A plate's **target** is a printer (`{printer: <id>, name, model}`) or a printer 
   holds it (a missing flow read as standard), else the first of its nozzles the catalog holds, else
   the catalog's first for its printer type; a printer type's own; 0.6 mm High Flow for the built-in
   default.
+- **A preselected nozzle follows the printer** (`plate.nozzlePreselected`, the stored plate's
+  `nozzle_preselected`). The spec sets the nozzle chosen by default whenever the target is set
+  and keeps the user's choice on the Nozzle menu until the target changes; it is silent on a
+  report that arrives after the plate is set up, so the rule is: a nozzle chosen by default and
+  not picked by the user since is a preselection, and at every settle `settleTarget` makes it
+  the target's `defaultNozzle` as the printers list stands then. So a plate set up before its
+  printer reported a nozzle (the catalog's first, 0.2 mm, for an H2S with no list) takes the
+  nozzle the printer then reports, and a preselected plate follows a swap. `chooseNozzle` and
+  Slice for … instead (`sliceInstead`) write `nozzlePreselected: false`, the user's pick, which
+  no report changes; `chooseTarget` for a printer writes `true`; a change of printer on the Send
+  step keeps the nozzle chosen and writes `false` (Go back, and the Layout step's Go back after
+  Lay out for, put the flag back as it was, kept in `previous` and `laidOutFor.from`). A stored
+  plate without `nozzle_preselected` (written before it was kept) reads `false`, so its nozzle is
+  kept as it was. A preselection that moves after a slice changes `sliceFor`, so the
+  configuration is worked out again for the new printer type and nozzle and the sliced plate no
+  longer stands ([A sliced plate is the plate as it stands](#a-sliced-plate-is-the-plate-as-it-stands)),
+  as for any change of the nozzle chosen. Tests: `tests/plate-target.test.js` (the failing order, the user's
+  pick first, a swap, another printer's report, a fitted nozzle the printer type lacks, reload
+  with and without the mark), `tests/settings-choice.test.js`, `tests/sending-several.test.js`,
+  `tests/storage-printers.test.js`, `tests/stage-boundary-3.test.js`.
 - **Kept in step** (`createPlateTarget` in `src/plate-target.js`): the store's `plate.target`,
   `plate.nozzle`, `plate.sliceFor` (the printer type and nozzle sliced for, `sliceForOf`) and
   `plate.targetGone` follow the stored plate's `target` and `nozzle` and the rule. A plate with no
@@ -6098,7 +6118,7 @@ added in one tab never appears in another, and one tab never writes over another
 
 | Record | What it holds | Kept until |
 |---|---|---|
-| `plates/<plate_id>` | `format` (1); the user's `user.id` and the `group` id the plate was made in; the parts (each part's `sha256`, `units`, `name`, `quantity`, part `record`, null until its upload is answered, and whether its bytes are `saved`); the layout (`instances`: each instance's part, rotation and position); the `settings` (`filament` and `profile` by name, `config_filament_id` and `config_profile_id`, the configuration's ids of the two or null where it names none, and every change in `changes`); the `slice` (the slice job's id, `submission_id`, fingerprint and the time submitted); the `step`, and whether `advanced` mode is open; `last_used_ms`; from stage 2, once set, the plate's `target` (`{printer, name, model}` or `{printer_type: {printer, nozzle_flow}}`), the nozzle chosen `nozzle` (`{diameter_mm, flow}`) and `slices` (`{"<printer>|<nozzle_flow>": <slice id>}`, `sliceKey`), which the storage module offers (`setPlateSlice`) and nothing writes yet | The plate is dropped |
+| `plates/<plate_id>` | `format` (1); the user's `user.id` and the `group` id the plate was made in; the parts (each part's `sha256`, `units`, `name`, `quantity`, part `record`, null until its upload is answered, and whether its bytes are `saved`); the layout (`instances`: each instance's part, rotation and position); the `settings` (`filament` and `profile` by name, `config_filament_id` and `config_profile_id`, the configuration's ids of the two or null where it names none, and every change in `changes`); the `slice` (the slice job's id, `submission_id`, fingerprint and the time submitted); the `step`, and whether `advanced` mode is open; `last_used_ms`; from stage 2, once set, the plate's `target` (`{printer, name, model}` or `{printer_type: {printer, nozzle_flow}}`), the nozzle chosen `nozzle` (`{diameter_mm, flow}`), `nozzle_preselected` (true while that nozzle is the one chosen by default and not the user's pick; absent on a plate written before it was kept, read as false) and `slices` (`{"<printer>|<nozzle_flow>": <slice id>}`, `sliceKey`), which the storage module offers (`setPlateSlice`) and nothing writes yet | The plate is dropped |
 | `lastPrinter/<group>` | From stage 2, the printer id of the user's last accepted send in that Onshape group, for the rule of [Which printer a plate is for](#which-printer-a-plate-is-for) (`lastPrinter`, `setLastPrinter`) | Cleared with the user's work |
 | `part-bytes/<plate_id>/<sha256>.<units>` | One part's bytes, exactly as they arrived | The part is removed, or its plate dropped |
 | `uploadUnits` | How STL files are read | The user changes it; cleared with the user's work |

@@ -50,7 +50,8 @@ test('the page of stage 3 reads whole what the page of stage 2 wrote', async () 
   assert.deepEqual(plate.parts, [PART]);
   assert.equal(plate.step, 'send');
   assert.deepEqual(plate.settings, BEFORE.records['plates/plate-1'].settings);
-  assert.deepEqual(storage.plateTarget(), { target: TARGET, nozzle: NOZZLE, slices: { [SLICE_KEY]: 's-0001' } });
+  // written before the mark of a preselected nozzle was kept: read as a nozzle kept as it is
+  assert.deepEqual(storage.plateTarget(), { target: TARGET, nozzle: NOZZLE, nozzle_preselected: false, slices: { [SLICE_KEY]: 's-0001' } });
   assert.equal(await storage.lastPrinter(GROUPS[0].id), TARGET.printer);
   assert.equal(await storage.choice('uploadUnits'), 'in');
   const seen = createSeenEndings({ storage, clock, line: () => {}, where: () => ({ group: GROUPS[0].id, printer: TARGET.printer }) });

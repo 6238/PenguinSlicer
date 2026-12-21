@@ -1180,7 +1180,20 @@ plate starts on the first of these that holds:
 5. the built-in default's printer type, the H2S with its 0.6 mm High Flow nozzle.
 
 The nozzle chosen starts as the printer's fitted nozzle when PenguinSlicer slices for it, else
-the first of its listed nozzles that PenguinSlicer slices for. A plate's target holds while its
+the first of its listed nozzles that PenguinSlicer slices for, else the first nozzle
+PenguinSlicer slices for on that printer type. A nozzle chosen this way is only a preselection:
+until the user picks a nozzle on the Settings step, it follows the printer. When the printer
+first reports its nozzle, or reports another after a swap, the plate takes the nozzle the
+printer reports, just as if the report had come before the plate was set up. This matters
+when a user opens the page and moves to Settings before the printer has reported: without it,
+the plate would keep the smallest nozzle and never be sendable. A nozzle the user picked is never
+changed by a report. Choosing another printer on the Settings step preselects again;
+choosing another printer on the Send step keeps the nozzle chosen, as below, and from then on
+it no longer follows a report. If the parts were already sliced when the preselection moves,
+the plate is handled as after any other change of the nozzle chosen: the sliced file made for
+the old nozzle is no longer offered for the plate, and the parts are sliced again for the new
+one. A plate kept in the
+browser from before this rule keeps its nozzle as it is. A plate's target holds while its
 printer is listed and supported, or while its printer type is offered and either listed under
 For download or the Onshape group has no supported printer; so a printer type chosen before
 the group had a printer gives way to the first printer once one is added, saying nothing. When
@@ -2997,7 +3010,7 @@ storage, up to a full plate for each tab, and it is accepted. What a stored plat
 | Which slice is the plate's, and when the page submitted it | The same |
 | The step the user is on | The same |
 | The group the plate was made in, and the user it belongs to | The same |
-| From stage 2, the plate's target (a printer, with its name and model, or a printer type) and the nozzle chosen, so a plate taken up again knows its size before the printers are read | The same |
+| From stage 2, the plate's target (a printer, with its name and model, or a printer type) and the nozzle chosen, so a plate taken up again knows its size before the printers are read, with whether that nozzle is still only preselected, so that it goes on following the printer after a reload | The same |
 
 Beside the plates the storage keeps three small choices of the user's: how STL files are
 read, for a user in several groups outside Onshape the current group, and, from stage 2, the

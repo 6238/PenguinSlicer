@@ -123,7 +123,8 @@ export function printerField(state) {
 }
 
 // What choosing a row of the Printer field writes into the store's plate: {target, nozzle,
-// targetGone: null}, the nozzle chosen by default for the new target; on Printer type, the nozzle
+// nozzlePreselected: true, targetGone: null}, the nozzle chosen by default for the new target,
+// preselected again (it follows that printer's report until the user picks one); on Printer type, the nozzle
 // chosen kept when the printer type offers it, else its first. Null for a key nothing lists.
 export function chooseTarget(state, key) {
   const ctx = contextOf(state);
@@ -141,7 +142,7 @@ export function chooseTarget(state, key) {
     return { target: { printer_type: { printer: pair.printer, nozzle_flow: pair.nozzle_flow } }, nozzle, targetGone: null };
   }
   if (!target) return null;
-  return { target, nozzle: defaultNozzle(target, ctx), targetGone: null };
+  return { target, nozzle: defaultNozzle(target, ctx), nozzlePreselected: true, targetGone: null };
 }
 
 // The Nozzle field: {rows, chosen, line}. For a printer, its nozzles in list order and the fitted
@@ -167,12 +168,13 @@ export function nozzleField(state) {
   return { rows, chosen: nozzleKey(nozzle), line: p && !p.nozzle ? NOZZLE_NOT_REPORTED(p.name) : null };
 }
 
-// What choosing a row of the Nozzle field writes: {nozzle}, or null for a key it does not list.
+// What choosing a row of the Nozzle field writes: {nozzle, nozzlePreselected: false}, the user's
+// pick, which no report of the printer's changes; or null for a key it does not list.
 export function chooseNozzle(state, key) {
   const row = nozzleField(state).rows.find((r) => r.key === key);
   if (!row) return null;
   const [d, flow] = key.split('|');
-  return { nozzle: { diameter_mm: Number(d), flow } };
+  return { nozzle: { diameter_mm: Number(d), flow }, nozzlePreselected: false };
 }
 
 // The Filament field: {rows, chosen, noneFits}. A lost filament greyed, "Can no longer be sliced";

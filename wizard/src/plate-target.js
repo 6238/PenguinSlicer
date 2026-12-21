@@ -83,21 +83,28 @@ function fullTarget(target, printers) {
   return p ? printerTargetOf(p) : target;
 }
 
-// settleTarget({stored: {target, nozzle}, printers, downloadPrinters, catalogPrinters, lastPrinter,
-// removed}) is {target, nozzle, gone}: the stored target while it holds, with its nozzle chosen
-// while the target offers it (else the nozzle chosen by default); otherwise the rule's target and
+// settleTarget({stored: {target, nozzle, preselected}, printers, downloadPrinters, catalogPrinters,
+// lastPrinter, removed}) is {target, nozzle, preselected, gone}: the stored target while it holds,
+// with its nozzle chosen while the target offers it and the nozzle was not preselected; a
+// preselected nozzle (`preselected` true: set by the nozzle chosen by default and not picked by the
+// user since) is the target's nozzle chosen by default as the printers list stands now, so that it
+// follows the target printer's report of its fitted nozzle as it arrives or changes; a nozzle the
+// target does not offer gives way to the nozzle chosen by default. Otherwise the rule's target and
 // its nozzle chosen by default, and `gone`, {name, by} (by null when nobody is named), when a stored
-// printer went or a stored printer type is no longer offered.
+// printer went or a stored printer type is no longer offered. Every nozzle chosen by default comes
+// back `preselected` true.
 export function settleTarget({ stored = {}, printers = [], downloadPrinters = [], catalogPrinters = [], lastPrinter = null, removed = [] } = {}) {
   const ctx = { printers, catalogPrinters };
   if (targetHolds(stored.target, { printers, downloadPrinters, catalogPrinters })) {
     const target = fullTarget(stored.target, printers);
-    const keep = stored.nozzle && !('reason' in sliceForOf(target, stored.nozzle, ctx));
-    return { target, nozzle: keep ? stored.nozzle : defaultNozzle(target, ctx), gone: null };
+    const keep = stored.preselected !== true && stored.nozzle && !('reason' in sliceForOf(target, stored.nozzle, ctx));
+    return keep
+      ? { target, nozzle: stored.nozzle, preselected: false, gone: null }
+      : { target, nozzle: defaultNozzle(target, ctx), preselected: true, gone: null };
   }
   const chosen = targetFor({ printers, downloadPrinters, lastPrinter, catalogPrinters });
   const target = fullTarget(chosen, printers);
-  return { target, nozzle: defaultNozzle(target, ctx), gone: goneOf(stored.target, { removed, catalogPrinters }) };
+  return { target, nozzle: defaultNozzle(target, ctx), preselected: true, gone: goneOf(stored.target, { removed, catalogPrinters }) };
 }
 
 function goneOf(target, { removed, catalogPrinters }) {
@@ -150,6 +157,12 @@ export function contextOf(state) {
 //     rule's target over no printers, written nowhere;
 //   - a target or nozzle the user chooses on the Settings step (written into the store's plate by
 //     the step) is written to the stored plate;
+//   - `plate.nozzlePreselected` (the stored plate's `nozzle_preselected`) is true while the nozzle
+//     chosen is the one chosen by default and the user has not picked one since; such a nozzle
+//     follows the target printer's fitted nozzle at each read of the printers list, as it would
+//     have been had the report come first (settleTarget). A step that writes a nozzle the user
+//     picked writes `nozzlePreselected: false` with it; one that changes the target to a printer
+//     the Settings step lists writes `true`;
 //   - `sliceFor`, the printer type and nozzle sliced for, null until the table is read or when the
 //     target gives none.
 // `lastPrinter/<group>` is read once for the current Onshape group, before the rule first runs.
@@ -177,13 +190,16 @@ export function createPlateTarget({ store, storage }) {
     try {
       const patch = {};
       let { target, nozzle } = state.plate;
+      let preselected = state.plate.nozzlePreselected === true;
       let gone = state.plate.targetGone ?? null;
       if (state.plateId !== plateId) {
         plateId = state.plateId;
         const stored = storage.plateTarget();
         target = stored.target;
         nozzle = stored.nozzle;
-        written = json({ target, nozzle });
+        // a plate stored before the mark was kept has none: its nozzle is kept, as it was then
+        preselected = stored.nozzle_preselected === true;
+        written = json({ target, nozzle, preselected });
         gone = null;
         provisional = null;
       }
@@ -193,18 +209,20 @@ export function createPlateTarget({ store, storage }) {
         if (ctx.known && last.id !== undefined) {
           const shownOnly = provisional !== null && provisional === json({ target, nozzle });
           provisional = null;
-          const stored = shownOnly ? { target: null, nozzle: null } : { target, nozzle };
+          const stored = shownOnly ? { target: null, nozzle: null } : { target, nozzle, preselected };
           const settled = settleTarget({ stored, ...ctx, lastPrinter: last.id });
           if (settled.gone) gone = settled.gone;
           target = settled.target;
           nozzle = settled.nozzle;
-          if (json({ target, nozzle }) !== written) {
-            written = json({ target, nozzle });
-            storage.setPlateTarget({ target, nozzle });
+          preselected = settled.preselected;
+          if (json({ target, nozzle, preselected }) !== written) {
+            written = json({ target, nozzle, preselected });
+            storage.setPlateTarget({ target, nozzle, nozzle_preselected: preselected });
           }
         } else if (!target) {
           target = targetFor({ printers: [], downloadPrinters: ctx.downloadPrinters, catalogPrinters: ctx.catalogPrinters });
           nozzle = defaultNozzle(target, ctx);
+          preselected = true;
           provisional = json({ target, nozzle });
         }
       }
@@ -212,6 +230,7 @@ export function createPlateTarget({ store, storage }) {
       const sliceFor = pair && !('reason' in pair) ? pair : null;
       if (json(target) !== json(state.plate.target)) patch.target = target ?? null;
       if (json(nozzle) !== json(state.plate.nozzle)) patch.nozzle = nozzle ?? null;
+      if (preselected !== state.plate.nozzlePreselected) patch.nozzlePreselected = preselected;
       if (json(sliceFor) !== json(state.plate.sliceFor)) patch.sliceFor = sliceFor;
       if (json(gone) !== json(state.plate.targetGone)) patch.targetGone = gone;
       if (Object.keys(patch).length) store.set({ plate: patch });
@@ -223,7 +242,8 @@ export function createPlateTarget({ store, storage }) {
   store.subscribe((state, before) => {
     if (state.plateId !== before.plateId || state.group !== before.group || state.printers !== before.printers
       || state.configuration !== before.configuration || state.settingsTable !== before.settingsTable
-      || json(state.plate.target) !== json(before.plate.target) || json(state.plate.nozzle) !== json(before.plate.nozzle)) step();
+      || json(state.plate.target) !== json(before.plate.target) || json(state.plate.nozzle) !== json(before.plate.nozzle)
+      || state.plate.nozzlePreselected !== before.plate.nozzlePreselected) step();
   });
   step();
   return { step };
