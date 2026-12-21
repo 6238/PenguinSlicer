@@ -99,7 +99,7 @@ only means something against the profile it was made on.
 
 ## A value the printer cannot take
 
-PenguinSlicer checks what you type where you type it, against the same rules the slicer uses, so
+PenguinSlicer checks what you type where you type it, against the same rules the slicer (PenguinSlicer's server that runs Orca Slicer) uses, so
 nothing is sent that the slicer would refuse. A value that does not fit its setting is refused in red
 under the field. That covers a value outside the setting's range, a value of the wrong form (a
 fraction where a whole number is needed, letters where a number is needed) and a text too long. The

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="7c116659a7d5cfc6031f81d7956fbbeb0360eeebe7f998d80613a384509d997a">
+<meta name="penguin-docs-inputs" content="1c3363385301ff1869d6fc37b003233a457eb463aa16c54eca803af2af147035">
 <title>The Send step and the print card · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -34,8 +34,8 @@ with more about each printer (<a href="/docs/printer-status">The printer-status 
 The bar's colour says what kind it is: amber for a caution, red for a failure, blue for a fact.</p>
 <h2 id="the-printer-choice">The printer choice</h2>
 <p><img src="/docs/assets/send-printer-choice.a417de37be6f.png" alt="The Send step with Shop H2S chosen, Print from, and the Send button" width="480" height="300"></p>
-<p>The card of what will be printed names the printer, the instances by part (such as 2 × Bracket and
-1 × Pulley), the print time and the grams of filament. Its Printer row is a menu of your Onshape
+<p>The card of what will be printed names the printer, the <a href="/docs/glossary#instance">instances</a> (copies of
+each part) by part, such as 2 × Bracket and 1 × Pulley, the print time and the grams of filament. Its Printer row is a menu of your Onshape
 group's printers that PenguinSlicer can send to, the same rows as on the Settings step: each printer's
 name, its state, and its fitted nozzle. With one printer the row is plain text.</p>
 <p>A nozzle has a size and a <a href="/docs/glossary#nozzle-flow">nozzle flow</a>, standard or
@@ -48,7 +48,7 @@ last reported, for example &quot;Last reported by Shop H2S: 0.6 mm High Flow&quo
 <h3 id="choosing-another-printer">Choosing another printer</h3>
 <p>The parts were sliced for one <a href="/docs/glossary#printer-type">printer type</a>: a model with one nozzle size
 and flow. Choosing another printer keeps the nozzle chosen, and PenguinSlicer works out what the change
-means. There are four outcomes:</p>
+means:</p>
 <table>
 <thead>
 <tr>
@@ -108,7 +108,8 @@ printer at once.</p>
 seen at a real printer of that family. An amber warning may say that the printer may not take commands
 from PenguinSlicer, with <strong>How to check</strong>, which opens that family's section of
 <a href="/docs/printer-models#which-models-penguinslicer-sends-to">Printer models and nozzles</a>. Send stays on.
-The Bambu Lab P2S is sliced for but not sent to, and two-nozzle printers are not offered.</p>
+On those printers, a printer's fault shows its code without Bambu Lab's sentence for it. The Bambu Lab
+P2S is sliced for but not sent to: download its sliced file. Two-nozzle printers are not offered.</p>
 <h3 id="no-printer-to-send-to">No printer to send to</h3>
 <p>With no printer PenguinSlicer can send to, the step says &quot;Sliced file cannot be sent directly to
 printer.&quot;, then either:</p>

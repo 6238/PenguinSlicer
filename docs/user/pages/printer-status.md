@@ -163,7 +163,7 @@ The details tell every user of the Onshape group the same ending, whoever starte
 
 | Case | What the details say |
 |---|---|
-| The ending is news, or seen within 12 hours | "Nothing is printing.", then the ending's sentence naming whose print and what it was, and when, such as Alex Chen's print of 8 instances of Bracket failed at 3:12 pm, at layer 51 of 74. For a failure, what failed in amber (the printer's own sentence, or "The printer gave no reason."). Then "Check the plate before the next print." |
+| The ending is news, or seen within 12 hours | "Nothing is printing.", then the ending's sentence naming whose print and what it was, and when, such as Alex Chen's print of 8 [instances](glossary.md#instance) of Bracket failed at 3:12 pm, at layer 51 of 74. For a failure, what failed in amber (the printer's own sentence, or "The printer gave no reason."). Then "Check the plate before the next print." |
 | A print started on the printer's screen | The same, in words such as "A print someone started on the printer's screen failed at 3:12 pm." |
 | A stop on the printer's screen | For example "Someone stopped a print on the printer's screen at 3:12 pm." |
 | Past the 12 hours, or a time that is a span or a bound | One grey line, such as "Last print failed Sat 3:12 pm (Alex Chen)." (or you, or started on the printer's screen), with what failed under it in grey. |

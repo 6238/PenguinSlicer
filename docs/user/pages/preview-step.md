@@ -45,7 +45,8 @@ again.
 
 A sliced file is only offered with the exact parts, layout and settings it was made from. If you
 change anything on the Parts, Settings or Layout step (a part added, removed or read in other units,
-a quantity, the filament, the profile, any setting, an instance moved, turned or laid on another
+a quantity, the filament, the profile, any setting, an [instance](glossary.md#instance) (one copy of
+a part on the plate) moved, turned or laid on another
 face, Arrange, Auto-orient), the old sliced file is no longer shown, previewed, downloaded or sent.
 The Send step is held until the parts are sliced again. If you put the change back, the old sliced
 file is yours again, since it once more matches what you have.
@@ -60,7 +61,7 @@ If a part is still arriving, nothing is sent until it has arrived.
 
 ## Waiting for the slicer
 
-Everyone who uses PenguinSlicer shares its slicer. It slices one set of parts at a time and lets four
+Everyone who uses PenguinSlicer shares its slicer, the server that runs Orca Slicer. It slices one set of parts at a time and lets four
 more wait. There is no limit per user: each of your tabs can have its own slice running or waiting.
 
 | What the card shows | What it means |

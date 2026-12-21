@@ -2,10 +2,11 @@
 
 <!-- covers: screens step:parts -->
 
-The Parts step is where the wizard opens. It is the list of parts you want to print, each with a
-quantity. You add parts here, by clicking them in Onshape or by adding STL files, and PenguinSlicer
-checks each one the moment it arrives. A part that cannot be printed is found here, not after you
-have laid everything out around it.
+The Parts step is where the wizard, PenguinSlicer's page of five steps, opens. It is the list of
+parts you want to print, each with a quantity. You add parts here, by clicking them in Onshape or by
+adding STL files, and PenguinSlicer checks each one the moment it arrives. A part that cannot be
+printed is found here, not after you have laid everything out around it. The check is made by the
+slicer, PenguinSlicer's server that runs Orca Slicer, which every user of PenguinSlicer shares.
 
 The wizard has five steps, shown as tabs under the header: Parts, Settings, Layout, Preview and
 Send. The Next button at the bottom of the step goes on to the Settings step. The Back button is off
@@ -46,7 +47,7 @@ Onshape." This works in a Part Studio and in an Assembly.
 - Click a part in Onshape's graphics area or its list of parts. It is added with quantity 1.
 - Click a part already in the list to raise its quantity by one. Its row flashes. To print four,
   click four times.
-- In an Assembly, a click on an instance adds that instance's part. There is no button that adds
+- In an Assembly, a click on any placed copy of a part adds that part. There is no button that adds
   every part of an assembly.
 
 A second click on the same unchanged part costs nothing: PenguinSlicer remembers what the first click

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="c499d16efc2c354f87fc094775ab0ad674585352916412ac2eb517ad49588312">
+<meta name="penguin-docs-inputs" content="f78544e4c077271f6e541b12438187ab6208bbe737136c0a8bf12f3f5af2e591">
 <title>The Preview step · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -45,7 +45,8 @@ again.</p>
 <h3 id="what-counts-as-a-change">What counts as a change</h3>
 <p>A sliced file is only offered with the exact parts, layout and settings it was made from. If you
 change anything on the Parts, Settings or Layout step (a part added, removed or read in other units,
-a quantity, the filament, the profile, any setting, an instance moved, turned or laid on another
+a quantity, the filament, the profile, any setting, an <a href="/docs/glossary#instance">instance</a> (one copy of
+a part on the plate) moved, turned or laid on another
 face, Arrange, Auto-orient), the old sliced file is no longer shown, previewed, downloaded or sent.
 The Send step is held until the parts are sliced again. If you put the change back, the old sliced
 file is yours again, since it once more matches what you have.</p>
@@ -55,7 +56,7 @@ rule, for example because you just turned supports on, the step does not slice. 
 step, which says &quot;Not sliced: the layout needs a change first.&quot; with the usual messages.</p>
 <p>If a part is still arriving, nothing is sent until it has arrived.</p>
 <h2 id="waiting-for-the-slicer">Waiting for the slicer</h2>
-<p>Everyone who uses PenguinSlicer shares its slicer. It slices one set of parts at a time and lets four
+<p>Everyone who uses PenguinSlicer shares its slicer, the server that runs Orca Slicer. It slices one set of parts at a time and lets four
 more wait. There is no limit per user: each of your tabs can have its own slice running or waiting.</p>
 <table>
 <thead>

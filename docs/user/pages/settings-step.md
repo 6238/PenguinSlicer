@@ -69,8 +69,9 @@ printer type PenguinSlicer slices for, under one of these lines:
   group has printers, but none PenguinSlicer can send to.
 
 Choosing a printer or printer type sets what the parts are laid out and sliced for: its plate size,
-its height limit and its profiles. It also sets the nozzle to that printer's usual one. The Layout
-step moves the instances to keep their place around the plate's centre when the plate size changes.
+its height limit and its profiles. It also sets the nozzle to that printer's usual one. When the
+plate size changes, the Layout step moves every [instance](glossary.md#instance) (one copy of a part
+on the printer's plate) to keep the layout's place around the plate's centre.
 
 ### Nozzle
 
@@ -138,8 +139,7 @@ changes."
 From the Settings step on, three short lines under the header sum up what you are printing, the same
 on every step:
 
-1. The parts and instances, such as 2 parts · 3 instances. An
-   [instance](glossary.md#instance) is one copy of a part on the printer's plate.
+1. The parts and instances, such as 2 parts · 3 instances.
 2. The filament and the profile, such as PETG · Structural, followed by a pill that counts your
    changes, such as +2 changes, while there are any.
 3. The printer or printer type and the nozzle chosen, such as Shop H2S · 0.6 mm High Flow nozzle, or
@@ -154,7 +154,7 @@ Escape or press the pill again to close it.
 
 ## The check of a profile
 
-While the step is showing, PenguinSlicer asks the slicer to check the profile's changes against the
+While the step is showing, PenguinSlicer asks the slicer (its server that runs Orca Slicer) to check the profile's changes against the
 printer type and nozzle you chose. Some printers have lower limits than others, for example on how
 fast the print head may accelerate. A value past the printer's limit gives one amber line, such as
 "Structural sets Outer wall to 20000 mm/s². A Bambu Lab A1 takes at most 12000 mm/s². Choose

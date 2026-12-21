@@ -13,7 +13,8 @@ undo or redo here, and no scale, cut or mirror; the number of each part is set o
 
 Everything on this step happens in your browser, so it works even while PenguinSlicer's server is
 slow, and every sentence on it is PenguinSlicer's own. PenguinSlicer checks the layout against the
-same placement rules the slicer uses, so a layout the step accepts is one the slicer accepts.
+same placement rules the slicer (its server that runs Orca Slicer) uses, so a layout the step
+accepts is one the slicer accepts.
 
 From top to bottom the step has: a toolbar, the status line, the view, the selection line, the
 messages and the figures line.

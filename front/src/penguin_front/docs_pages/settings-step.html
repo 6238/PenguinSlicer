@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="0c281f4937282ddf553b1e44366c813cd328ce34892c899f8e7451fa696a3881">
+<meta name="penguin-docs-inputs" content="92c27874b5a3dc8190723c4092609974d9324cff8540fffba053cde1d0799757">
 <title>The Settings step · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -63,8 +63,9 @@ printer type PenguinSlicer slices for, under one of these lines:</p>
 group has printers, but none PenguinSlicer can send to.</li>
 </ul>
 <p>Choosing a printer or printer type sets what the parts are laid out and sliced for: its plate size,
-its height limit and its profiles. It also sets the nozzle to that printer's usual one. The Layout
-step moves the instances to keep their place around the plate's centre when the plate size changes.</p>
+its height limit and its profiles. It also sets the nozzle to that printer's usual one. When the
+plate size changes, the Layout step moves every <a href="/docs/glossary#instance">instance</a> (one copy of a part
+on the printer's plate) to keep the layout's place around the plate's centre.</p>
 <h3 id="nozzle">Nozzle</h3>
 <p>The <strong>Nozzle</strong> menu lists the chosen printer's nozzles, each by its size and flow. The nozzle fitted on the printer now is marked in green with the printer's name, or in grey as last
 reported by the printer when the printer is not connected. If the printer has not reported its nozzle,
@@ -139,8 +140,7 @@ changes.&quot;</p>
 <p>From the Settings step on, three short lines under the header sum up what you are printing, the same
 on every step:</p>
 <ol>
-<li>The parts and instances, such as 2 parts · 3 instances. An
-<a href="/docs/glossary#instance">instance</a> is one copy of a part on the printer's plate.</li>
+<li>The parts and instances, such as 2 parts · 3 instances.</li>
 <li>The filament and the profile, such as PETG · Structural, followed by a pill that counts your
 changes, such as +2 changes, while there are any.</li>
 <li>The printer or printer type and the nozzle chosen, such as Shop H2S · 0.6 mm High Flow nozzle, or
@@ -152,7 +152,7 @@ pill to open the change details: one line for each change, with its section, its
 and the profile's value in brackets. A quick change is named in its own words. Press elsewhere, press
 Escape or press the pill again to close it.</p>
 <h2 id="the-check-of-a-profile">The check of a profile</h2>
-<p>While the step is showing, PenguinSlicer asks the slicer to check the profile's changes against the
+<p>While the step is showing, PenguinSlicer asks the slicer (its server that runs Orca Slicer) to check the profile's changes against the
 printer type and nozzle you chose. Some printers have lower limits than others, for example on how
 fast the print head may accelerate. A value past the printer's limit gives one amber line, such as
 &quot;Structural sets Outer wall to 20000 mm/s². A Bambu Lab A1 takes at most 12000 mm/s². Choose

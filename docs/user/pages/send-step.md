@@ -29,8 +29,8 @@ The bar's colour says what kind it is: amber for a caution, red for a failure, b
 
 ![The Send step with Shop H2S chosen, Print from, and the Send button](picture:send-printer-choice)
 
-The card of what will be printed names the printer, the instances by part (such as 2 × Bracket and
-1 × Pulley), the print time and the grams of filament. Its Printer row is a menu of your Onshape
+The card of what will be printed names the printer, the [instances](glossary.md#instance) (copies of
+each part) by part, such as 2 × Bracket and 1 × Pulley, the print time and the grams of filament. Its Printer row is a menu of your Onshape
 group's printers that PenguinSlicer can send to, the same rows as on the Settings step: each printer's
 name, its state, and its fitted nozzle. With one printer the row is plain text.
 
@@ -47,7 +47,7 @@ last reported, for example "Last reported by Shop H2S: 0.6 mm High Flow".
 
 The parts were sliced for one [printer type](glossary.md#printer-type): a model with one nozzle size
 and flow. Choosing another printer keeps the nozzle chosen, and PenguinSlicer works out what the change
-means. There are four outcomes:
+means:
 
 | The other printer | What you see | Buttons |
 |---|---|---|
@@ -86,7 +86,8 @@ For the Bambu Lab X1, P1 and A1 families, what PenguinSlicer knows of the printe
 seen at a real printer of that family. An amber warning may say that the printer may not take commands
 from PenguinSlicer, with **How to check**, which opens that family's section of
 [Printer models and nozzles](printer-models.md#which-models-penguinslicer-sends-to). Send stays on.
-The Bambu Lab P2S is sliced for but not sent to, and two-nozzle printers are not offered.
+On those printers, a printer's fault shows its code without Bambu Lab's sentence for it. The Bambu Lab
+P2S is sliced for but not sent to: download its sliced file. Two-nozzle printers are not offered.
 
 ### No printer to send to
 

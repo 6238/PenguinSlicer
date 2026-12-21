@@ -15,7 +15,8 @@ You can open PenguinSlicer at its address in a Chrome tab. The first time, Pengu
 tab to Onshape and Onshape asks you to allow PenguinSlicer to read three things: your name, the
 companies and classrooms you belong to, and your documents. PenguinSlicer never asks to change
 anything in Onshape. Once you allow it, Onshape sends the tab back and the wizard opens on its
-first step, the Parts step.
+first step, the Parts step. The wizard is PenguinSlicer's page itself: five steps (Parts, Settings,
+Layout, Preview and Send) that take your parts from Onshape to a printer.
 
 After that you are not asked again while you use PenguinSlicer at least once every 30 days in that
 browser. Each visit extends the sign-in by another 30 days.
