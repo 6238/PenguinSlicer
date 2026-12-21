@@ -52,7 +52,8 @@ At the view's bottom left, the pointer line says what is under the pointer: an i
 laying it on the face under the pointer would give and how tall it would stand, or "Drag to turn ·
 Shift: 45° steps" over the handle.
 
-Only those four keys work. To move, turn or lay an instance you need a mouse or a trackpad.
+The keyboard does only four things here, the four keys of the table above: F, Ctrl+1, Ctrl+A and
+Escape. To move, turn or lay an instance you need a mouse or a trackpad.
 
 ## View tips
 
