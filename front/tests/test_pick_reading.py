@@ -20,7 +20,7 @@ DEFINITION = _example("assembly-definition.json")
     ({"bodyId": "JHD", "selectionId": "Y"}, ("JHD", "bodyId")),
     ({"selectionId": "JHD", "entityId": "Y"}, ("JHD", "selectionId")),
     ({"entityId": "JHD"}, ("JHD", "entityId")),
-    ({"partId": "a/b", "bodyId": "JHD"}, ("JHD", "bodyId")),
+    ({"partId": "a.b", "bodyId": "JHD"}, ("JHD", "bodyId")),
     ({"partId": "", "bodyId": 7}, (None, None)),
     ({"partId": "x" * 101}, (None, None)),
     ({"partId": "J_:+=-9"}, ("J_:+=-9", "partId")),
@@ -73,8 +73,8 @@ def test_the_seen_paths_refused_before_are_read():
             (path, "occurrencePath")
 
 
-def test_a_part_id_still_holds_no_slash():
-    assert reading.read_pick({"partId": "JHD/9"})[0] is None
+def test_a_part_id_may_hold_a_slash():
+    assert reading.read_pick({"partId": "JHD/9"})[0] == "JHD/9"
 
 
 BOM = _example("assembly-bom.json")
@@ -115,7 +115,7 @@ def test_a_bill_of_materials_of_another_shape_is_unusable(bom):
 
 @pytest.mark.parametrize("change", [
     {"documentId": "../../x"}, {"wvmId": 7}, {"elementId": "e"}, {"wvmType": "x"},
-    {"partId": "a/b"},
+    {"partId": "a.b"},
 ])
 def test_a_rows_source_of_another_form_is_unusable(change):
     rows = [{**row, "itemSource": {**row["itemSource"], **change}} for row in BOM["rows"]]
@@ -271,7 +271,7 @@ def test_the_instances_own_configuration_is_cut_to_2000_characters():
     assert reading.instance_source(bare, DOCUMENT, "w", WORKSPACE)["configuration"] is None
 
 
-@pytest.mark.parametrize("change", [{"partId": "a/b"}, {"documentId": "x"},
+@pytest.mark.parametrize("change", [{"partId": "a.b"}, {"documentId": "x"},
                                     {"elementId": "../e"},
                                     {"documentId": "5f0c2a9e1b7d4c3a8e6f0006",
                                      "documentVersion": None, "documentMicroversion": "m"},

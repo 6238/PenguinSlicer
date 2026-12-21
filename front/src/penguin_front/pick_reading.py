@@ -34,9 +34,11 @@ PART_ID_ROWS = (
 #: the top level down to the part; the other two BELIEVED (the prototype accepts them).
 PATH_ROWS = ("occurrencePath", "occurrence.path", "path")
 
-#: A part id (the prototype's set, with no `/`): 1 to 100 letters, digits, `_`, `:`, `+`,
-#: `=` and `-`.
-PART_ID = re.compile(r"[A-Za-z0-9_:+=-]{1,100}")
+#: A part id: 1 to 100 letters, digits, `_`, `:`, `+`, `/`, `=` and `-`. The prototype's set
+#: left out `/`; SEEN Mon 2026-12-21: a click on a part of a configured Part Studio carried
+#: `selectionId` `J/D` (Onshape's ids use the base-64 alphabet, `/` and `+` included). A part
+#: id enters an address only through `quote(..., safe="")`, the export's `partid/` segment.
+PART_ID = re.compile(r"[A-Za-z0-9_:+/=-]{1,100}")
 #: An instance id of an occurrence path is any text of 1 to `MAX_INSTANCE_ID` characters:
 #: nothing about its characters is assumed, since an instance id never enters an address and
 #: is only compared. SEEN Sun 2026-12-06: ids of 17 characters with a slash after the first
