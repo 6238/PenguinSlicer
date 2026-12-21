@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="a948bf603d33c2a2d440a0c7be0713c6b0c996970d7a0fb384784c81d6e6bf2b">
+<meta name="penguin-docs-inputs" content="22d41872f910e3c523a726746726ff65562fb5e3100324fc496099f4c26287a2">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -26,14 +26,21 @@ out.</p>
 <li><a href="/docs/errors#not-connected">Not connected</a></li>
 <li><a href="/docs/errors#the-configuration-area">The configuration area</a></li>
 <li><a href="/docs/errors#signing-in-and-onshape">Signing in and Onshape</a></li>
-<li><a href="/docs/errors#the-printer-connectors-screen">The printer connector's screen</a></li>
+<li><a href="/docs/errors#the-printer-connectors-window">The printer connector's window</a></li>
 <li><a href="/docs/errors#warnings-in-amber">Warnings in amber</a></li>
 <li><a href="/docs/errors#something-went-wrong-inside-penguinslicer">Something went wrong inside PenguinSlicer</a></li>
+<li><a href="/docs/errors#the-line-under-the-step-tabs">The line under the step tabs</a></li>
 </ul>
-<p>A message's colour says how serious it is. Red holds you on the step until it is fixed. Amber is a
-caution: you can go on, but read it. Blue informs, and green says something was done.
-<a href="/docs/when-something-goes-wrong">When something goes wrong</a> says more about how PenguinSlicer
-handles problems.</p>
+<p>A message's colour says how serious it is. Red says something failed or was refused: a red message
+in the step holds you there until it is fixed, while a red
+<a href="/docs/glossary#notification">notification</a> at the top of the step only tells you. Amber is a caution:
+you can go on, but read it. Blue informs, and green says something was done. Some lines are grey,
+for something worth knowing that needs nothing from you.
+<a href="/docs/when-something-goes-wrong#message-colours">When something goes wrong</a> says more about how
+PenguinSlicer handles problems.</p>
+<p>The <a href="/docs/glossary#print-card">print card</a> is the card on the Send step that follows a print, and the
+<a href="/docs/glossary#last-print-card">last-print card</a> takes its place once the print is over; several
+sections below quote them.</p>
 <p>Names inside a message are your own. Here they are examples: Bracket for a part, Shop H2S for a
 printer, Shop for a <a href="/docs/glossary#printer-connector">printer connector</a>, Alex Chen for another user
 and Quillmont Makers for an <a href="/docs/glossary#onshape-group">Onshape group</a>. When a message sends you to
@@ -44,8 +51,9 @@ for a printer is called the printer's screen in the
 passes on as they are. They are shown in this style: <code>The slicer could not slice this plate.</code></p>
 <h2 id="adding-parts">Adding parts</h2>
 <!-- covers: codes wizard.file_unreadable wizard.part_not_drawable wizard.part_over_size wizard.too_many_parts wizard.too_many_instances slice.part_unreadable slice.part_not_binary slice.part_too_small slice.part_no_volume slice.part_too_detailed slice.part_missing front.too_many_requests onshape.export_failed onshape.not_a_solid onshape.standard_content onshape.part_too_detailed onshape.document_not_readable onshape.pick_unreadable onshape.path_not_followed onshape.unreachable onshape.asked_too_often onshape.took_too_long -->
-<p>These show on the Parts step, as a notification. A part that is refused is not added, and the
-other parts stay as they were. While the list holds other parts, the remedy starts with &quot;Your other
+<p>These show on the Parts step. Most are a notification at the top of the step: a part that is
+refused is not added, and the other parts stay as they were. A few show on the part's own row or
+hold Next, as their rows below say. While the list holds other parts, the remedy starts with &quot;Your other
 parts are fine.&quot;</p>
 <h3 id="a-file-you-chose-or-dropped">A file you chose or dropped</h3>
 <table>
@@ -311,8 +319,10 @@ list what to fix before Next, headed for example &quot;Fix these 2 before Next:&
 </tr>
 </tbody>
 </table>
-<p>After you lay an instance on a face, the instances it now overlaps are moved, as in &quot;Bracket #2 no
-longer fitted where it stood, so it was moved to the nearest free spot.&quot; See
+<p>Laying an instance on a face lays every instance of that part the same way, and never moves another
+part's instances. An instance of that part that no longer fits where it stood moves to the nearest
+free spot, and a green message says so, as in &quot;Bracket #2 no longer fitted where it stood, so it was
+moved to the nearest free spot.&quot; See
 <a href="/docs/layout-step#placement-rules">The Layout step</a> for every rule.</p>
 <h2 id="a-slice-that-fails">A slice that fails</h2>
 <p><img src="/docs/assets/preview-failure.b96c507c1164.png" alt="A slice that failed, with the button that fixes it and Details" width="480" height="640"></p>
@@ -478,12 +488,12 @@ send.</p>
 <tr>
 <td>&quot;This plate cannot be sliced: its filament or profile is not one the configuration offers.&quot; with &quot;Choose the filament and the profile on the Settings step, and slice again.&quot;</td>
 <td>Someone removed the filament or profile from the configuration. Nothing was sent. Choose again on the Settings step.</td>
-<td>None: go back to the Settings step with its tab</td>
+<td>Back to Settings</td>
 </tr>
 <tr>
 <td>&quot;Strong holds pressure_advance, a setting PenguinSlicer no longer has.&quot; or &quot;Strong sets Nozzle temperature to 400, a value PenguinSlicer no longer takes.&quot; with &quot;Choose another profile, or drop the setting on Strong's screen in the configuration.&quot;</td>
 <td>A profile your Onshape group made holds a change PenguinSlicer can no longer pass on. Strong's screen here is the profile's page in the configuration area. Nothing was sent. See <a href="/docs/filaments-section#a-setting-penguinslicer-no-longer-has">Filaments and profiles</a>.</td>
-<td>None: go back to the Settings step with its tab</td>
+<td>Back to Settings</td>
 </tr>
 </tbody>
 </table>
@@ -551,6 +561,10 @@ Slicer refused. Set the <strong>Supports</strong> menu on the Settings step to O
 <tr>
 <td>&quot;PenguinSlicer has no record of this slice.&quot; with &quot;Slice the plate again.&quot;</td>
 <td>The slice is gone from the server. Slice again.</td>
+</tr>
+<tr>
+<td>&quot;The configuration changed after these parts were sliced.&quot; with <strong>Slice again</strong>, in a grey line on the Preview and Send steps</td>
+<td>Another user saved a change to the configuration after you sliced. The sliced file still prints the settings it was sliced with. Press <strong>Slice again</strong> when you want the new ones.</td>
 </tr>
 <tr>
 <td>&quot;You are following more slices and prints at once than the server allows: four.&quot; with &quot;Close another tab that is slicing or printing, or wait for one of them to finish.&quot;</td>
@@ -938,7 +952,7 @@ printer. Look at the printer's touchscreen after you press <strong>Stop print</s
 </tr>
 <tr>
 <td>&quot;The print failed at 3:12 pm.&quot; on the last-print card, &quot;Last print failed Sat 3:12 pm (Alex Chen).&quot; in the printer details, or &quot;A print someone started on the printer's screen failed at 3:12 pm.&quot;</td>
-<td>The ending of the last print, which the printer details keep for 12 hours.</td>
+<td>The ending of the last print. For 12 hours it is news, with a badge on the icon; after that the printer details still show it, in a grey line.</td>
 </tr>
 <tr>
 <td>&quot;The printer reports that its last print did not finish. PenguinSlicer does not know when it ended.&quot;</td>
@@ -953,7 +967,7 @@ Lab printers are expected to report, so the first real one may look different fr
 <p><img src="/docs/assets/printer-not-connected.f4a8a7feaea5.png" alt="The printer details: Not connected, the access code rejected" width="480" height="640"></p>
 <!-- covers: cases connector_offline connector_needs_restart access_code_rejected connected_no_status connector_computer_moved other_device blocked_on_computer printer_not_accepting no_answer not_known -->
 <p>When PenguinSlicer cannot reach a printer, the <a href="/docs/glossary#printer-status-icon">printer-status icon</a>
-says Not connected, its hover text says &quot;PenguinSlicer is not connected to Shop H2S.&quot;, and the Send
+says Not connected, a screen reader hears &quot;PenguinSlicer is not connected to Shop H2S.&quot;, and the Send
 step says one of these:</p>
 <ul>
 <li>&quot;Send is off until the printer is connected.&quot;</li>
@@ -969,8 +983,14 @@ the printer comes back without you pressing anything.</p>
 (the printer connector offline, needing a restart, or blocked by macOS), the line is &quot;When it works,
 the printer's status appears here within 1 minute.&quot; For the cases at the printer it is &quot;When it
 works, the printer's status appears here within 2 minutes.&quot; A rejected
-<a href="/docs/glossary#access-code">access code</a> and a different printer at the address say instead what the
-field under the steps will show.</p>
+<a href="/docs/glossary#access-code">access code</a> and a different printer at the address say instead what a
+line beside the value on the printer's screen in the
+<a href="/docs/glossary#configuration-area">configuration area</a> will show.</p>
+<p>The printer details hold no field to type a value into. Wherever a step asks you to type a new
+access code or IP address, it sends you to the printer's screen in the configuration area: open the
+configuration area with the gear, choose <strong>Printers</strong>, then the printer, and press <strong>Change</strong> beside
+the access code or the IP address. This is the one place to change either, whether your Onshape
+group has one printer or several.</p>
 <p>Nobody has yet seen these cases at a real printer. PenguinSlicer tells them apart from what the
 printer connector can test on its network, so the first real case may not match this table.</p>
 <table>
@@ -982,16 +1002,16 @@ printer connector can test on its network, so the first real case may not match 
 </thead>
 <tbody>
 <tr>
-<td>&quot;The printer connector is offline.&quot;</td>
+<td>The printer connector's name and is offline, as in Shop is offline.</td>
 <td>PenguinSlicer has not heard from the printer connector for 2 minutes. Check that its computer is on, awake and online, and that the printer connector is running. Start it if it is not. See <a href="/docs/run-the-printer-connector#check-that-it-is-running">Check that it is running</a>.</td>
 </tr>
 <tr>
-<td>&quot;The printer connector needs a restart to take PenguinSlicer's update.&quot;</td>
+<td>&quot;The printer connector Shop needs a restart to take PenguinSlicer's update.&quot;</td>
 <td>The printer connector keeps its pairing and printers, but until it restarts PenguinSlicer cannot send to the printer or show its state. Restart it on its computer.</td>
 </tr>
 <tr>
-<td>&quot;The printer rejected the access code.&quot;</td>
-<td>The printer's access code changed. Read it on the printer's touchscreen (Settings, then LAN Only). Type it under <strong>Change the access code</strong> in the printer details and press <strong>Save</strong>. The field then says &quot;The printer accepted the new access code.&quot;</td>
+<td>&quot;Shop H2S rejected the access code.&quot;</td>
+<td>The printer's access code changed. Read it on the printer's touchscreen (Settings, then LAN Only). Then, on Shop H2S's screen in the configuration area, press <strong>Change</strong> beside the access code, type it and press <strong>Save</strong>. A line beside the access code then says that Shop H2S accepted the new access code.</td>
 </tr>
 <tr>
 <td>&quot;PenguinSlicer connected to the printer, but the printer is not reporting what it is doing.&quot;</td>
@@ -1003,7 +1023,7 @@ printer connector can test on its network, so the first real case may not match 
 </tr>
 <tr>
 <td>&quot;A different printer is at IP address 192.0.2.41.&quot; or &quot;A different device is now at IP address 192.0.2.41.&quot;</td>
-<td>The printer has a new IP address. The printer connector searches its network for the printer by its <a href="/docs/glossary#serial-number">serial number</a> and follows it when found, saying &quot;The printer's IP address changed from 192.0.2.40 to 192.0.2.41 at 2:15 pm. PenguinSlicer found the printer by its serial number and reconnected.&quot; If it does not find it, read the IP address on the printer's touchscreen and type it under <strong>Change the IP address</strong>.</td>
+<td>The printer has a new IP address. The printer connector searches its network for the printer by its <a href="/docs/glossary#serial-number">serial number</a> and follows it when found, saying &quot;The printer's IP address changed from 192.0.2.40 to 192.0.2.41 at 2:15 pm. PenguinSlicer found the printer by its serial number and reconnected.&quot; If it does not find it, read the IP address on the printer's touchscreen. Then, on the printer's screen in the configuration area, press <strong>Change</strong> beside the IP address, type it and press <strong>Save</strong>.</td>
 </tr>
 <tr>
 <td>&quot;macOS is blocking the printer connector from the local network.&quot;</td>
@@ -1014,18 +1034,17 @@ printer connector can test on its network, so the first real case may not match 
 <td>The printer may be updating, on a guest network kept apart, or have LAN Only Mode or Developer Mode off. Follow the steps.</td>
 </tr>
 <tr>
-<td>&quot;PenguinSlicer cannot connect to the printer.&quot; with &quot;Nothing responds at its IP address, 192.0.2.41.&quot;</td>
+<td>&quot;PenguinSlicer cannot connect to Shop H2S.&quot; with &quot;Nothing responds at its IP address, 192.0.2.41.&quot;</td>
 <td>Check that the printer is on and on the same Wi-Fi network as the computer, and that its IP address has not changed.</td>
 </tr>
 <tr>
-<td>&quot;PenguinSlicer cannot connect to the printer.&quot; alone</td>
+<td>&quot;PenguinSlicer cannot connect to Shop H2S.&quot; alone</td>
 <td>PenguinSlicer cannot tell the cause. Follow the same steps.</td>
 </tr>
 </tbody>
 </table>
-<p>With several printers, a sentence names the printer and its printer connector, as in &quot;Shop H2S
-rejected the access code.&quot; The steps then send you to the printer's screen in the configuration
-area, the page for Shop H2S in its Printers section, to change a value there. Under
+<p>The sentences name your own printer and printer connector where the table shows Shop H2S and Shop.
+Under
 <strong>Troubleshooting details</strong>, the printer details list what the printer connector tried, such as
 each port it tested. A full walk through is in
 <a href="/docs/when-something-goes-wrong#troubleshooting-the-printer-connector">When something goes wrong</a>.</p>
@@ -1395,10 +1414,10 @@ sentences, your CAD program means Onshape.</p>
 </tr>
 </tbody>
 </table>
-<h2 id="the-printer-connectors-screen">The printer connector's screen</h2>
+<h2 id="the-printer-connectors-window">The printer connector's window</h2>
 <!-- covers: codes delivery.check_unreachable delivery.check_system_in_the_way delivery.check_secure_connection delivery.check_access_code delivery.check_no_message delivery.check_file_port -->
-<p>This heading means the printer connector's own window, on its computer, not a screen of
-PenguinSlicer. Its window shows its connection check when you run <code>pair</code> or <code>status</code>. The check
+<p>The printer connector's window, on its computer, shows its
+<a href="/docs/glossary#connection-check">connection check</a> when you run <code>status</code>. The check
 stops at the first step that fails and says what it found in one line; PenguinSlicer's screens never
 show these lines. The words in brackets in each line are the detail of what failed.</p>
 <table>
@@ -1440,7 +1459,17 @@ window shows.</p>
 <h2 id="warnings-in-amber">Warnings in amber</h2>
 <!-- covers: codes delivery.signed_commands_possible -->
 <!-- covers: standings seen believed slicing_only two_nozzles not_in_catalog model_not_known -->
-<p>These do not stop you, but say something you should know.</p>
+<p>An amber message does not stop you, but says something you should know. Each amber message is
+listed under the place where it shows, with that place's other messages: a part with holes in its
+surface under <a href="/docs/errors#adding-parts">Adding parts</a>, a profile's value past the printer's limit
+under <a href="/docs/errors#the-settings-step-and-advanced-settings">The Settings step and advanced settings</a>,
+an instance waiting beside the plate under <a href="/docs/errors#the-layout-step">The Layout step</a>, a busy
+slicer under <a href="/docs/errors#waiting-and-expired-slices">Waiting and expired slices</a>, the Send step's
+lines under <a href="/docs/errors#choosing-a-printer-and-its-nozzle">Choosing a printer and its nozzle</a>, a
+print that has gone quiet under <a href="/docs/errors#how-a-print-ended">How a print ended</a>, and a save that
+met another user's under <a href="/docs/errors#saving-and-the-history">Saving and the History</a>. This section
+holds two amber messages about the printer itself, a notification that can show on any step, and
+then the lines about printer models.</p>
 <table>
 <thead>
 <tr>
@@ -1459,11 +1488,6 @@ window shows.</p>
 <td>&quot;Shop P1S may not take commands from PenguinSlicer.&quot; with &quot;If the print does not start, check that LAN Only Mode and Developer Mode are on.&quot;</td>
 <td>Send step</td>
 <td>The printer's report suggests it may want signed commands, which PenguinSlicer cannot send. See <a href="/docs/printer-models#what-penguinslicer-needs">What PenguinSlicer needs</a>.</td>
-</tr>
-<tr>
-<td>&quot;The configuration changed after these parts were sliced.&quot; with <strong>Slice again</strong></td>
-<td>Preview and Send steps</td>
-<td>Someone changed the filament or profile you used. The sliced file still prints the old settings.</td>
 </tr>
 <tr>
 <td>&quot;Generic PETG is no longer in the configuration.&quot; with &quot;The parts now use PLA · Standard.&quot;</td>
@@ -1533,10 +1557,34 @@ Details. Your parts, layout and settings are kept, and reloading the page keeps 
 <p>&quot;PenguinSlicer stopped something that was repeating.&quot; with &quot;Reload the page to go on. Your plate is
 kept.&quot; means the page stopped a request it was sending again and again, so that it does no harm.
 Reload the page.</p>
-<p>When the server is slow or cannot be reached, the line under the step tabs says so, as in &quot;The
-server is being slow. Your browser is retrying in 8 s.&quot; or &quot;The server could not be reached.&quot; with
-<strong>Try again</strong>. That is not a failure of this kind: the page retries by itself, waiting from 1 second
-up to a minute between tries.</p>
+<h2 id="the-line-under-the-step-tabs">The line under the step tabs</h2>
+<p>The <a href="/docs/glossary#line-under-the-step-tabs">line under the step tabs</a> can show on any step. Its
+messages are these:</p>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What it means and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A step's name, the word first and the reason, as in Layout first: 23 instances are closer than 12 mm with supports on.</td>
+<td>A later step's tab will not open until the step named is fixed. The reason is that step's own message, listed under its place on this page.</td>
+</tr>
+<tr>
+<td>&quot;The server is being slow. Your browser is retrying in 8 s.&quot; in amber, with <strong>Try now</strong> and <strong>Stop</strong> when the wait is longer than 15 seconds</td>
+<td>PenguinSlicer's server has not answered for 20 seconds. Nothing is needed from you: the page tries again by itself, waiting from 1 second up to a minute between tries.</td>
+</tr>
+<tr>
+<td>&quot;The server could not be reached.&quot; in red, with <strong>Try again</strong></td>
+<td>The page tried for 5 minutes, or you pressed <strong>Stop</strong>. Check your own network, then press <strong>Try again</strong>. Your parts, layout and settings are kept in the browser.</td>
+</tr>
+</tbody>
+</table>
+<p>Neither server message is a failure inside PenguinSlicer: most are a restart of its server while
+it is updated, over within seconds. <a href="/docs/when-something-goes-wrong#the-line-under-the-step-tabs">The line under the step tabs</a>
+says more.</p>
 </main>
 </body>
 </html>

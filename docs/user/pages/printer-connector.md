@@ -119,10 +119,9 @@ keeps working for what it knows, and PenguinSlicer says when it needs a restart 
 
 It is started by hand. It does not install itself as a service or start with the computer.
 
-## Its screen
+## Its window
 
-This section is about the printer connector's own window on its computer, not about its screen in
-the configuration area. The window shows only what a person needs to know, each line starting with
+The printer connector's window on its computer shows only what a person needs to know, each line starting with
 the date and the time on that computer. A quiet window is normal: everything else goes to its log file. These are every kind
 of line it shows while it runs.
 

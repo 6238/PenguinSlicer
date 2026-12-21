@@ -172,7 +172,7 @@ It slices your parts again as they are now.
 Your [Onshape group](glossary.md#onshape-group)'s configuration (its filaments, profiles and
 printers) can change while you work, when another user saves a change in the
 [configuration area](glossary.md#configuration-area). When that happens after your parts were sliced, the result keeps its sliced file,
-and ends with one muted line: "The configuration changed after these parts were sliced.", with
+and ends with one grey line: "The configuration changed after these parts were sliced.", with
 **Slice again**.
 
 Slice again takes the new configuration. If the change affects what your parts are sliced with, they

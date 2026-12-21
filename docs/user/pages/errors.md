@@ -15,14 +15,22 @@ out.
 - [Not connected](errors.md#not-connected)
 - [The configuration area](errors.md#the-configuration-area)
 - [Signing in and Onshape](errors.md#signing-in-and-onshape)
-- [The printer connector's screen](errors.md#the-printer-connectors-screen)
+- [The printer connector's window](errors.md#the-printer-connectors-window)
 - [Warnings in amber](errors.md#warnings-in-amber)
 - [Something went wrong inside PenguinSlicer](errors.md#something-went-wrong-inside-penguinslicer)
+- [The line under the step tabs](errors.md#the-line-under-the-step-tabs)
 
-A message's colour says how serious it is. Red holds you on the step until it is fixed. Amber is a
-caution: you can go on, but read it. Blue informs, and green says something was done.
-[When something goes wrong](when-something-goes-wrong.md) says more about how PenguinSlicer
-handles problems.
+A message's colour says how serious it is. Red says something failed or was refused: a red message
+in the step holds you there until it is fixed, while a red
+[notification](glossary.md#notification) at the top of the step only tells you. Amber is a caution:
+you can go on, but read it. Blue informs, and green says something was done. Some lines are grey,
+for something worth knowing that needs nothing from you.
+[When something goes wrong](when-something-goes-wrong.md#message-colours) says more about how
+PenguinSlicer handles problems.
+
+The [print card](glossary.md#print-card) is the card on the Send step that follows a print, and the
+[last-print card](glossary.md#last-print-card) takes its place once the print is over; several
+sections below quote them.
 
 Names inside a message are your own. Here they are examples: Bracket for a part, Shop H2S for a
 printer, Shop for a [printer connector](glossary.md#printer-connector), Alex Chen for another user
@@ -38,8 +46,9 @@ passes on as they are. They are shown in this style: `The slicer could not slice
 
 <!-- covers: codes wizard.file_unreadable wizard.part_not_drawable wizard.part_over_size wizard.too_many_parts wizard.too_many_instances slice.part_unreadable slice.part_not_binary slice.part_too_small slice.part_no_volume slice.part_too_detailed slice.part_missing front.too_many_requests onshape.export_failed onshape.not_a_solid onshape.standard_content onshape.part_too_detailed onshape.document_not_readable onshape.pick_unreadable onshape.path_not_followed onshape.unreachable onshape.asked_too_often onshape.took_too_long -->
 
-These show on the Parts step, as a notification. A part that is refused is not added, and the
-other parts stay as they were. While the list holds other parts, the remedy starts with "Your other
+These show on the Parts step. Most are a notification at the top of the step: a part that is
+refused is not added, and the other parts stay as they were. A few show on the part's own row or
+hold Next, as their rows below say. While the list holds other parts, the remedy starts with "Your other
 parts are fine."
 
 ### A file you chose or dropped
@@ -137,8 +146,10 @@ list what to fix before Next, headed for example "Fix these 2 before Next:".
 | "Bracket #1 no longer fits on the plate and waits beside it." with "No spot on the plate is free for it lying this way. The other instances stay where you put them; press Arrange to make room." | You laid an instance on a face, and it no longer fits anywhere. |
 | "Alex Chen removed Shop H2S. The parts are now laid out for Lab P1S." | Another user removed the printer the parts were laid out for. Check the layout on the new printer's plate. |
 
-After you lay an instance on a face, the instances it now overlaps are moved, as in "Bracket #2 no
-longer fitted where it stood, so it was moved to the nearest free spot." See
+Laying an instance on a face lays every instance of that part the same way, and never moves another
+part's instances. An instance of that part that no longer fits where it stood moves to the nearest
+free spot, and a green message says so, as in "Bracket #2 no longer fitted where it stood, so it was
+moved to the nearest free spot." See
 [The Layout step](layout-step.md#placement-rules) for every rule.
 
 ## A slice that fails
@@ -203,8 +214,8 @@ Most failures below are the slicer's own sentences, which name the part or insta
 | `The slicer cannot use these print settings together on this printer. This plate changes Brim width from the profile.` with `Put that setting back to the profile's value, and slice again.` | Orca Slicer refused a mix of settings on this printer. The second sentence names the settings you changed; with none changed, the remedy is `Choose other print settings, and slice again.` | Back to Settings |
 | "PenguinSlicer does not have the filament Generic ABS for this printer." with "Choose a filament from the list." | The filament has no profile on this printer type. | Back to Settings |
 | "Nozzle temperature must be at most 300 on a Bambu Lab A1 with a 0.4 mm nozzle, not 320." with "Change that setting, or choose another printer." | A profile's change is past what that printer can take. | Back to Settings |
-| "This plate cannot be sliced: its filament or profile is not one the configuration offers." with "Choose the filament and the profile on the Settings step, and slice again." | Someone removed the filament or profile from the configuration. Nothing was sent. Choose again on the Settings step. | None: go back to the Settings step with its tab |
-| "Strong holds pressure_advance, a setting PenguinSlicer no longer has." or "Strong sets Nozzle temperature to 400, a value PenguinSlicer no longer takes." with "Choose another profile, or drop the setting on Strong's screen in the configuration." | A profile your Onshape group made holds a change PenguinSlicer can no longer pass on. Strong's screen here is the profile's page in the configuration area. Nothing was sent. See [Filaments and profiles](filaments-section.md#a-setting-penguinslicer-no-longer-has). | None: go back to the Settings step with its tab |
+| "This plate cannot be sliced: its filament or profile is not one the configuration offers." with "Choose the filament and the profile on the Settings step, and slice again." | Someone removed the filament or profile from the configuration. Nothing was sent. Choose again on the Settings step. | Back to Settings |
+| "Strong holds pressure_advance, a setting PenguinSlicer no longer has." or "Strong sets Nozzle temperature to 400, a value PenguinSlicer no longer takes." with "Choose another profile, or drop the setting on Strong's screen in the configuration." | A profile your Onshape group made holds a change PenguinSlicer can no longer pass on. Strong's screen here is the profile's page in the configuration area. Nothing was sent. See [Filaments and profiles](filaments-section.md#a-setting-penguinslicer-no-longer-has). | Back to Settings |
 
 ### The H2S's 0.8 mm nozzle
 
@@ -231,6 +242,7 @@ Slicer refused. Set the **Supports** menu on the Settings step to Off, and slice
 | "This slice began again from the start." | The slicer lost the slice, and PenguinSlicer started it again by itself. |
 | "This plate's slice has expired." with "A sliced plate is kept for two hours after it is sliced or after its last print ends. Slice it again to print it; your parts, layout and settings are unchanged." | Two hours passed since the slice or its last print ended. Press **Slice again**. |
 | "PenguinSlicer has no record of this slice." with "Slice the plate again." | The slice is gone from the server. Slice again. |
+| "The configuration changed after these parts were sliced." with **Slice again**, in a grey line on the Preview and Send steps | Another user saved a change to the configuration after you sliced. The sliced file still prints the settings it was sliced with. Press **Slice again** when you want the new ones. |
 | "You are following more slices and prints at once than the server allows: four." with "Close another tab that is slicing or printing, or wait for one of them to finish." | Too many tabs are slicing or following a print at once. |
 | "This browser cannot draw the layer preview: its 3D drawing is turned off or missing." with "Turn on hardware acceleration in the browser's settings, or use a current Chrome; the sliced file can still be downloaded on the Send step." | The sliced file is fine. Only the preview cannot be drawn. |
 
@@ -355,7 +367,7 @@ printer. Look at the printer's touchscreen after you press **Stop print**.
 | "Contact with the printer was lost after this print was handed over to be started, so PenguinSlicer cannot tell whether it is printing, has finished or never started." with "Check the printer to see whether the part printed, and send it again only if it did not." | Look at the printer before you send again. |
 | "Alex Chen removed Shop H2S, and PenguinSlicer no longer follows this print." with "Check the printer's screen to see how it ends." | The print itself goes on. |
 | "PenguinSlicer stopped following Alex Chen's print after 24 hours without news. PenguinSlicer does not know how it ended." | Look at the printer. |
-| "The print failed at 3:12 pm." on the last-print card, "Last print failed Sat 3:12 pm (Alex Chen)." in the printer details, or "A print someone started on the printer's screen failed at 3:12 pm." | The ending of the last print, which the printer details keep for 12 hours. |
+| "The print failed at 3:12 pm." on the last-print card, "Last print failed Sat 3:12 pm (Alex Chen)." in the printer details, or "A print someone started on the printer's screen failed at 3:12 pm." | The ending of the last print. For 12 hours it is news, with a badge on the icon; after that the printer details still show it, in a grey line. |
 | "The printer reports that its last print did not finish. PenguinSlicer does not know when it ended." | The printer said so itself, with no time. |
 
 Nobody has yet seen a print fail by itself at a real printer through PenguinSlicer, and the forms
@@ -369,7 +381,7 @@ Lab printers are expected to report, so the first real one may look different fr
 <!-- covers: cases connector_offline connector_needs_restart access_code_rejected connected_no_status connector_computer_moved other_device blocked_on_computer printer_not_accepting no_answer not_known -->
 
 When PenguinSlicer cannot reach a printer, the [printer-status icon](glossary.md#printer-status-icon)
-says Not connected, its hover text says "PenguinSlicer is not connected to Shop H2S.", and the Send
+says Not connected, a screen reader hears "PenguinSlicer is not connected to Shop H2S.", and the Send
 step says one of these:
 
 - "Send is off until the printer is connected."
@@ -386,28 +398,34 @@ The last step's line depends on where the cause is. When it is on the printer co
 (the printer connector offline, needing a restart, or blocked by macOS), the line is "When it works,
 the printer's status appears here within 1 minute." For the cases at the printer it is "When it
 works, the printer's status appears here within 2 minutes." A rejected
-[access code](glossary.md#access-code) and a different printer at the address say instead what the
-field under the steps will show.
+[access code](glossary.md#access-code) and a different printer at the address say instead what a
+line beside the value on the printer's screen in the
+[configuration area](glossary.md#configuration-area) will show.
+
+The printer details hold no field to type a value into. Wherever a step asks you to type a new
+access code or IP address, it sends you to the printer's screen in the configuration area: open the
+configuration area with the gear, choose **Printers**, then the printer, and press **Change** beside
+the access code or the IP address. This is the one place to change either, whether your Onshape
+group has one printer or several.
 
 Nobody has yet seen these cases at a real printer. PenguinSlicer tells them apart from what the
 printer connector can test on its network, so the first real case may not match this table.
 
 | First sentence in the printer details | The case, and what to do |
 |---|---|
-| "The printer connector is offline." | PenguinSlicer has not heard from the printer connector for 2 minutes. Check that its computer is on, awake and online, and that the printer connector is running. Start it if it is not. See [Check that it is running](run-the-printer-connector.md#check-that-it-is-running). |
-| "The printer connector needs a restart to take PenguinSlicer's update." | The printer connector keeps its pairing and printers, but until it restarts PenguinSlicer cannot send to the printer or show its state. Restart it on its computer. |
-| "The printer rejected the access code." | The printer's access code changed. Read it on the printer's touchscreen (Settings, then LAN Only). Type it under **Change the access code** in the printer details and press **Save**. The field then says "The printer accepted the new access code." |
+| The printer connector's name and is offline, as in Shop is offline. | PenguinSlicer has not heard from the printer connector for 2 minutes. Check that its computer is on, awake and online, and that the printer connector is running. Start it if it is not. See [Check that it is running](run-the-printer-connector.md#check-that-it-is-running). |
+| "The printer connector Shop needs a restart to take PenguinSlicer's update." | The printer connector keeps its pairing and printers, but until it restarts PenguinSlicer cannot send to the printer or show its state. Restart it on its computer. |
+| "Shop H2S rejected the access code." | The printer's access code changed. Read it on the printer's touchscreen (Settings, then LAN Only). Then, on Shop H2S's screen in the configuration area, press **Change** beside the access code, type it and press **Save**. A line beside the access code then says that Shop H2S accepted the new access code. |
 | "PenguinSlicer connected to the printer, but the printer is not reporting what it is doing." | Check that LAN Only Mode and Developer Mode are on. Wait for a firmware update to finish. Otherwise turn the printer off and on. |
 | "The computer running the printer connector changed networks." | Connect the computer to the printer's network, and turn off a VPN if it uses one. |
-| "A different printer is at IP address 192.0.2.41." or "A different device is now at IP address 192.0.2.41." | The printer has a new IP address. The printer connector searches its network for the printer by its [serial number](glossary.md#serial-number) and follows it when found, saying "The printer's IP address changed from 192.0.2.40 to 192.0.2.41 at 2:15 pm. PenguinSlicer found the printer by its serial number and reconnected." If it does not find it, read the IP address on the printer's touchscreen and type it under **Change the IP address**. |
+| "A different printer is at IP address 192.0.2.41." or "A different device is now at IP address 192.0.2.41." | The printer has a new IP address. The printer connector searches its network for the printer by its [serial number](glossary.md#serial-number) and follows it when found, saying "The printer's IP address changed from 192.0.2.40 to 192.0.2.41 at 2:15 pm. PenguinSlicer found the printer by its serial number and reconnected." If it does not find it, read the IP address on the printer's touchscreen. Then, on the printer's screen in the configuration area, press **Change** beside the IP address, type it and press **Save**. |
 | "macOS is blocking the printer connector from the local network." | On the Mac, open System Settings, then Privacy & Security, then Local Network, and turn on the app that runs the printer connector. Then restart the printer connector. |
 | "The printer is on the network at IP address 192.0.2.41, but PenguinSlicer cannot connect to it." or "A device responds at IP address 192.0.2.41, but PenguinSlicer cannot connect to it. It may be the printer or another device." | The printer may be updating, on a guest network kept apart, or have LAN Only Mode or Developer Mode off. Follow the steps. |
-| "PenguinSlicer cannot connect to the printer." with "Nothing responds at its IP address, 192.0.2.41." | Check that the printer is on and on the same Wi-Fi network as the computer, and that its IP address has not changed. |
-| "PenguinSlicer cannot connect to the printer." alone | PenguinSlicer cannot tell the cause. Follow the same steps. |
+| "PenguinSlicer cannot connect to Shop H2S." with "Nothing responds at its IP address, 192.0.2.41." | Check that the printer is on and on the same Wi-Fi network as the computer, and that its IP address has not changed. |
+| "PenguinSlicer cannot connect to Shop H2S." alone | PenguinSlicer cannot tell the cause. Follow the same steps. |
 
-With several printers, a sentence names the printer and its printer connector, as in "Shop H2S
-rejected the access code." The steps then send you to the printer's screen in the configuration
-area, the page for Shop H2S in its Printers section, to change a value there. Under
+The sentences name your own printer and printer connector where the table shows Shop H2S and Shop.
+Under
 **Troubleshooting details**, the printer details list what the printer connector tried, such as
 each port it tested. A full walk through is in
 [When something goes wrong](when-something-goes-wrong.md#troubleshooting-the-printer-connector).
@@ -536,12 +554,12 @@ sentences, your CAD program means Onshape.
 | "PenguinSlicer did not answer." with "Wait a moment, then press Connect again." | After the small window closed, PenguinSlicer could not say who signed in. |
 | "PenguinSlicer needs Chrome." with "It does not work in Safari. Open this address in Chrome; Edge works too." | You opened PenguinSlicer in Safari. Use Chrome or Edge. See [Browsers](signing-in.md#browsers). |
 
-## The printer connector's screen
+## The printer connector's window
 
 <!-- covers: codes delivery.check_unreachable delivery.check_system_in_the_way delivery.check_secure_connection delivery.check_access_code delivery.check_no_message delivery.check_file_port -->
 
-This heading means the printer connector's own window, on its computer, not a screen of
-PenguinSlicer. Its window shows its connection check when you run `pair` or `status`. The check
+The printer connector's window, on its computer, shows its
+[connection check](glossary.md#connection-check) when you run `status`. The check
 stops at the first step that fails and says what it found in one line; PenguinSlicer's screens never
 show these lines. The words in brackets in each line are the detail of what failed.
 
@@ -562,13 +580,22 @@ window shows.
 <!-- covers: codes delivery.signed_commands_possible -->
 <!-- covers: standings seen believed slicing_only two_nozzles not_in_catalog model_not_known -->
 
-These do not stop you, but say something you should know.
+An amber message does not stop you, but says something you should know. Each amber message is
+listed under the place where it shows, with that place's other messages: a part with holes in its
+surface under [Adding parts](errors.md#adding-parts), a profile's value past the printer's limit
+under [The Settings step and advanced settings](errors.md#the-settings-step-and-advanced-settings),
+an instance waiting beside the plate under [The Layout step](errors.md#the-layout-step), a busy
+slicer under [Waiting and expired slices](errors.md#waiting-and-expired-slices), the Send step's
+lines under [Choosing a printer and its nozzle](errors.md#choosing-a-printer-and-its-nozzle), a
+print that has gone quiet under [How a print ended](errors.md#how-a-print-ended), and a save that
+met another user's under [Saving and the History](errors.md#saving-and-the-history). This section
+holds two amber messages about the printer itself, a notification that can show on any step, and
+then the lines about printer models.
 
 | What you see | Where | What it means |
 |---|---|---|
 | "The printer's screen shows a message for a person." with "Do what the printer's screen asks before you send a print." | Printer details, Send step | The printer is free but waiting for someone, such as after a failed print. Send stays on, but clear the printer's touchscreen first. |
 | "Shop P1S may not take commands from PenguinSlicer." with "If the print does not start, check that LAN Only Mode and Developer Mode are on." | Send step | The printer's report suggests it may want signed commands, which PenguinSlicer cannot send. See [What PenguinSlicer needs](printer-models.md#what-penguinslicer-needs). |
-| "The configuration changed after these parts were sliced." with **Slice again** | Preview and Send steps | Someone changed the filament or profile you used. The sliced file still prints the old settings. |
 | "Generic PETG is no longer in the configuration." with "The parts now use PLA · Standard." | A notification | Another user removed the filament you had chosen. |
 
 ### Which models PenguinSlicer sends to
@@ -609,7 +636,17 @@ Details. Your parts, layout and settings are kept, and reloading the page keeps 
 kept." means the page stopped a request it was sending again and again, so that it does no harm.
 Reload the page.
 
-When the server is slow or cannot be reached, the line under the step tabs says so, as in "The
-server is being slow. Your browser is retrying in 8 s." or "The server could not be reached." with
-**Try again**. That is not a failure of this kind: the page retries by itself, waiting from 1 second
-up to a minute between tries.
+## The line under the step tabs
+
+The [line under the step tabs](glossary.md#line-under-the-step-tabs) can show on any step. Its
+messages are these:
+
+| What you see | What it means and what to do |
+|---|---|
+| A step's name, the word first and the reason, as in Layout first: 23 instances are closer than 12 mm with supports on. | A later step's tab will not open until the step named is fixed. The reason is that step's own message, listed under its place on this page. |
+| "The server is being slow. Your browser is retrying in 8 s." in amber, with **Try now** and **Stop** when the wait is longer than 15 seconds | PenguinSlicer's server has not answered for 20 seconds. Nothing is needed from you: the page tries again by itself, waiting from 1 second up to a minute between tries. |
+| "The server could not be reached." in red, with **Try again** | The page tried for 5 minutes, or you pressed **Stop**. Check your own network, then press **Try again**. Your parts, layout and settings are kept in the browser. |
+
+Neither server message is a failure inside PenguinSlicer: most are a restart of its server while
+it is updated, over within seconds. [The line under the step tabs](when-something-goes-wrong.md#the-line-under-the-step-tabs)
+says more.
