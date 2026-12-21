@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="81f04248cb17822431f47a482da769a4500d5f4b30d776b5aa6fdded99e7dc5c">
+<meta name="penguin-docs-inputs" content="6fa2d87d7c35b117780e40357322bf8986015db62381e5c0b48257f9664c8729">
 <title>2. Set up a printer · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -110,11 +110,17 @@ codes.</p>
 press Enter.</p>
 </li>
 <li>
-<p>Download the printer connector into that folder. On Windows, open
-https://penguinslicer.popcornpenguins.com/connector.py in the browser and save the file into
-the folder. On macOS or Linux, type this line and press Enter:</p>
+<p>Download the printer connector into that folder. On Windows, type this line in PowerShell and
+press Enter:</p>
+<pre><code>Invoke-WebRequest -Uri https://penguinslicer.popcornpenguins.com/connector.py -OutFile connector.py
+</code></pre>
+<p>On macOS or Linux, type this line and press Enter:</p>
 <pre><code>curl -fLo connector.py https://penguinslicer.popcornpenguins.com/connector.py &amp;&amp; chmod +x connector.py
 </code></pre>
+<p>Either line writes <code>connector.py</code> into the folder the terminal window is in. If you open the
+address in a browser instead, the browser saves the file in your Downloads folder: move it from
+there into the folder you made, and if the browser named it <code>connector (1).py</code>, rename it
+<code>connector.py</code>.</p>
 </li>
 <li>
 <p>Start the printer connector: type <code>uv run connector.py run</code> on Windows, or

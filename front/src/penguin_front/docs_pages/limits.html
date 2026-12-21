@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="455c6148c0b20a9330482f0bb6feca8ea3ac9a29e97b9f9971f45e7dfa51363d">
+<meta name="penguin-docs-inputs" content="c98cdc5170adae112f99b108bd61481bd799d0b20cca8e73c0f1e3fd91edf941">
 <title>Limits and figures · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -94,6 +94,36 @@ limit instead of meeting it by surprise.</p>
 <td>Work kept in the browser with no tab open</td>
 <td>12 hours <!-- figure: part_wait_h --></td>
 <td>Parts you were working on stay in your browser for a new tab to pick up. After 12 hours with no tab using them, PenguinSlicer removes them to free the browser's space.</td>
+</tr>
+<tr>
+<td>How long a part's upload may take</td>
+<td>60 seconds <!-- figure: upload_s --></td>
+<td>An upload that has not finished by then is tried again, so a stalled connection does not hold the part for ever. At 7.5 MB, the largest part, it needs about 1 Mbit/s.</td>
+</tr>
+<tr>
+<td>How long one slice may take</td>
+<td>240 seconds <!-- figure: slice_s --></td>
+<td>The slicer is shared by everyone, so a slice that runs past this is stopped and fails, rather than holding everyone else's slices back.</td>
+</tr>
+<tr>
+<td>Slices running at once on the slicer</td>
+<td>1 <!-- figure: slices_running --></td>
+<td>One slice can take 1 to 2 GB of memory, so the slicer runs one at a time.</td>
+</tr>
+<tr>
+<td>Slices waiting behind it</td>
+<td>4 <!-- figure: slices_waiting --></td>
+<td>A longer queue would mean a long wait with no end in sight; past it, a slice is refused and you slice again in a minute.</td>
+</tr>
+<tr>
+<td>How long a print with no news is followed</td>
+<td>24 hours <!-- figure: quiet_print_h --></td>
+<td>When neither the printer connector nor the printer has said anything about a print for this long, PenguinSlicer stops following it and says it does not know how it ended.</td>
+</tr>
+<tr>
+<td>How long a sign-in lasts unused</td>
+<td>30 days <!-- figure: sign_in_days --></td>
+<td>Each visit extends the sign-in by another 30 days, so you sign in again only after a month away from that browser.</td>
 </tr>
 </tbody>
 </table>

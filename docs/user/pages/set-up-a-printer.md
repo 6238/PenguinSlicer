@@ -103,13 +103,23 @@ and fetches what they need. uv brings its own Python, so nothing else needs inst
    codes.
 5. In the terminal window, go to that folder: type `cd`, a space and the folder's path, then
    press Enter.
-6. Download the printer connector into that folder. On Windows, open
-   https://penguinslicer.popcornpenguins.com/connector.py in the browser and save the file into
-   the folder. On macOS or Linux, type this line and press Enter:
+6. Download the printer connector into that folder. On Windows, type this line in PowerShell and
+   press Enter:
+
+   ```
+   Invoke-WebRequest -Uri https://penguinslicer.popcornpenguins.com/connector.py -OutFile connector.py
+   ```
+
+   On macOS or Linux, type this line and press Enter:
 
    ```
    curl -fLo connector.py https://penguinslicer.popcornpenguins.com/connector.py && chmod +x connector.py
    ```
+
+   Either line writes `connector.py` into the folder the terminal window is in. If you open the
+   address in a browser instead, the browser saves the file in your Downloads folder: move it from
+   there into the folder you made, and if the browser named it `connector (1).py`, rename it
+   `connector.py`.
 
 7. Start the printer connector: type `uv run connector.py run` on Windows, or
    `./connector.py run` on macOS or Linux, and press Enter.

@@ -16,3 +16,9 @@
 | Saves the History keeps | 100 <!-- figure: history_kept --> | Older saves go. |
 | How long an ending stays news | 12 hours <!-- figure: news_window_h --> | It stops being news. |
 | How long a part waits in the browser | 12 hours <!-- figure: part_wait_h --> | The browser's storage is small. |
+| A part's upload | 60 seconds <!-- figure: upload_s --> | A stuck upload ends. |
+| A slice's time | 240 seconds <!-- figure: slice_s --> | The slicer is shared. |
+| Slices running at once | 1 <!-- figure: slices_running --> | Memory decides. |
+| Slices waiting | 4 <!-- figure: slices_waiting --> | The queue stays short. |
+| A quiet print followed | 24 hours <!-- figure: quiet_print_h --> | Following ends. |
+| A sign-in unused | 30 days <!-- figure: sign_in_days --> | A sign-in ends. |

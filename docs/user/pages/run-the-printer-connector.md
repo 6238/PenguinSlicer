@@ -37,10 +37,10 @@ You control it with three commands, typed in that folder. `status` checks it, an
 it. The third, `pair`, gives it a new pairing code, which you then type into PenguinSlicer; it
 asks you nothing. How you type them depends on the computer:
 
-| Computer | Check | Start |
-|---|---|---|
-| Windows | `uv run connector.py status` | `uv run connector.py run` |
-| macOS or Linux | `./connector.py status` | `./connector.py run` |
+| Computer | Check | Start | Pair again |
+|---|---|---|---|
+| Windows | `uv run connector.py status` | `uv run connector.py run` | `uv run connector.py pair` |
+| macOS or Linux | `./connector.py status` | `./connector.py run` | `./connector.py pair` |
 
 On macOS and Linux, the Windows form (`uv run connector.py status`) works too. Use it if the
 short form says `permission denied`.
@@ -87,15 +87,17 @@ The last line begins with `PenguinSlicer:` and answers the question:
   that the computer is connected to the internet, then run the check again.
 - A line that says PenguinSlicer `no longer accepts the printer connector's pairing`, that
   `someone removed this printer connector there`, or that the printer connector is `not paired`,
-  means it must be paired again. [Start it](run-the-printer-connector.md#start-it): its window
-  then shows a pairing code. In PenguinSlicer, open the configuration area with the gear, choose
-  **Printers**, then **Add a printer connector**, and type that pairing code. Then add any
-  printer that is no longer listed, as [Add the printer](set-up-a-printer.md#add-the-printer)
-  on page 2 says.
+  means it must be paired again. If the printer connector is running, look at its window first:
+  it already shows a new pairing code. If it is not running,
+  [start it](run-the-printer-connector.md#start-it), and its window then shows one. In
+  PenguinSlicer, open the configuration area with the gear, choose **Printers**, then
+  **Add a printer connector**, and type that pairing code. Then add any printer that is no longer
+  listed, as [Add the printer](set-up-a-printer.md#add-the-printer) on page 2 says.
 - A line that says PenguinSlicer `did not recognise this printer connector's pairing` means the
-  same, but the printer connector cannot show a pairing code by itself. Type
-  `uv run connector.py pair` on Windows, or `./connector.py pair` on macOS and Linux, then start
-  it and type the pairing code as above.
+  same, but the printer connector does not show a new pairing code by itself. If it is running,
+  stop it first: press Ctrl-C in its window. Then type `uv run connector.py pair` on Windows, or
+  `./connector.py pair` on macOS and Linux, and press Enter. Then start it, and type the pairing
+  code its window shows as above.
 - A line that says it is `waiting for the pairing code` means the pairing code it shows has not
   been typed into PenguinSlicer yet. Type it under **Add a printer connector**, as above.
 

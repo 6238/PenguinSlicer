@@ -23,6 +23,12 @@ limit instead of meeting it by surprise.
 | Saved changes the History keeps | 100 <!-- figure: history_kept --> | The newest saves are the ones you are likely to want back; PenguinSlicer removes older ones. |
 | How long a print's ending stays news | 12 hours <!-- figure: news_window_h --> | For this long after a print ends, the [printer-status icon](glossary.md#printer-status-icon) carries a [badge](glossary.md#badge) until you have seen how it ended. |
 | Work kept in the browser with no tab open | 12 hours <!-- figure: part_wait_h --> | Parts you were working on stay in your browser for a new tab to pick up. After 12 hours with no tab using them, PenguinSlicer removes them to free the browser's space. |
+| How long a part's upload may take | 60 seconds <!-- figure: upload_s --> | An upload that has not finished by then is tried again, so a stalled connection does not hold the part for ever. At 7.5 MB, the largest part, it needs about 1 Mbit/s. |
+| How long one slice may take | 240 seconds <!-- figure: slice_s --> | The slicer is shared by everyone, so a slice that runs past this is stopped and fails, rather than holding everyone else's slices back. |
+| Slices running at once on the slicer | 1 <!-- figure: slices_running --> | One slice can take 1 to 2 GB of memory, so the slicer runs one at a time. |
+| Slices waiting behind it | 4 <!-- figure: slices_waiting --> | A longer queue would mean a long wait with no end in sight; past it, a slice is refused and you slice again in a minute. |
+| How long a print with no news is followed | 24 hours <!-- figure: quiet_print_h --> | When neither the printer connector nor the printer has said anything about a print for this long, PenguinSlicer stops following it and says it does not know how it ended. |
+| How long a sign-in lasts unused | 30 days <!-- figure: sign_in_days --> | Each visit extends the sign-in by another 30 days, so you sign in again only after a month away from that browser. |
 
 ## What each limit means in practice
 

@@ -62,7 +62,8 @@ from the top down:
   own profiles, named for what they are for, with what each is for as its tooltip.
 
 New parts start on PETG with the profile Structural. The printer is the one you last sent to;
-the first time, it is the first printer that is connected, by name. Sam keeps PETG · Structural
+the first time, it is the first connected printer in alphabetical order of name
+([The Settings step](settings-step.md#printer) has the whole rule). Sam keeps PETG · Structural
 on Shop H2S with its 0.6 mm High Flow nozzle.
 
 ![The Settings step](picture:settings-step)

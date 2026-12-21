@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="f9828bc6124f7523e48e8716e89c62501a3c5803cd4218603df327e800e507ee">
+<meta name="penguin-docs-inputs" content="972eaadf8d9f8b29cb5e992ebfd578d00a423012f2fe3b97c5ff76cd36ede6c3">
 <title>The Settings step · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -50,6 +50,11 @@ download the <a href="/docs/glossary#sliced-file">sliced file</a> and print it y
 <p>A printer the chosen filament cannot be printed on is greyed, with a line saying which filament it
 is not for.</p>
 <p>With only one printer and nothing for download, the field is a plain line, not a menu.</p>
+<p>New parts start on a printer PenguinSlicer can send to, picked in this order: the printer you last
+sent a print to in this Onshape group, if it is still listed; otherwise the first printer that is
+connected, in alphabetical order of name; otherwise the first printer in alphabetical order; with
+no printer, the first printer type under For download; and with none of those, an H2S with a 0.6 mm
+High Flow nozzle.</p>
 <p>With no printer PenguinSlicer can send to, the field is called <strong>Printer type</strong> and lists every
 printer type PenguinSlicer slices for, under one of these lines:</p>
 <ul>
@@ -215,7 +220,8 @@ configuration.&quot; and &quot;The parts now use PETG · Structural.&quot;</li>
 cannot be printed on it, PenguinSlicer moves to the first filament that fits and says so, for
 example &quot;PETG-CF cannot be printed on a Bambu Lab A1.&quot; with &quot;The parts now use PETG · Structural.&quot;</li>
 <li>If the printer your parts were for was removed by another user, the parts move to the next printer
-by the same rules as new work, and the Layout step says who removed it.</li>
+by the same rules as new work (<a href="/docs/settings-step#printer">Printer</a> above), and the Layout step says
+who removed it.</li>
 <li>A part that arrives after you left the Parts step is named in a notification here: it joins the
 layout on the Layout step.</li>
 </ul>

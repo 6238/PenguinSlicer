@@ -54,6 +54,12 @@ is not for.
 
 With only one printer and nothing for download, the field is a plain line, not a menu.
 
+New parts start on a printer PenguinSlicer can send to, picked in this order: the printer you last
+sent a print to in this Onshape group, if it is still listed; otherwise the first printer that is
+connected, in alphabetical order of name; otherwise the first printer in alphabetical order; with
+no printer, the first printer type under For download; and with none of those, an H2S with a 0.6 mm
+High Flow nozzle.
+
 With no printer PenguinSlicer can send to, the field is called **Printer type** and lists every
 printer type PenguinSlicer slices for, under one of these lines:
 
@@ -226,6 +232,7 @@ supports off slices on the 0.8 mm nozzle too.
   cannot be printed on it, PenguinSlicer moves to the first filament that fits and says so, for
   example "PETG-CF cannot be printed on a Bambu Lab A1." with "The parts now use PETG · Structural."
 - If the printer your parts were for was removed by another user, the parts move to the next printer
-  by the same rules as new work, and the Layout step says who removed it.
+  by the same rules as new work ([Printer](settings-step.md#printer) above), and the Layout step says
+  who removed it.
 - A part that arrives after you left the Parts step is named in a notification here: it joins the
   layout on the Layout step.

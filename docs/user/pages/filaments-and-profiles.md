@@ -99,8 +99,10 @@ so one profile serves the whole Onshape group.
 
 1. On the profile's screen, press **Edit advanced settings**. The profile's advanced settings
    open in the configuration area, with two tabs: **Print settings** and **Filament**.
-2. Find the setting, by its section, and type a new value. Sam sets the walls to 6 and the infill
-   to 40%.
+2. Find the setting in its section, and type a new value. There is no search box, so go by
+   Orca's sections. Structural already has 6 walls and 40% infill, so Sam opens the Strength
+   section and sets Wall loops, in its Walls list, to 8, and Sparse infill density, in its Infill
+   list, to 60%.
 3. Go back to the profile's screen with the button at the top. The screen now says your changes
    are not saved.
 4. Press **Save**.

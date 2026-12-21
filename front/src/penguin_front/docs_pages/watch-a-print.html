@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="5b3f9966aafce761bdad3359332443188e0b289802e235dd699a3cb58ef40f31">
+<meta name="penguin-docs-inputs" content="3ceac6f1e8c9f8f8666d6f1d04d746810ba418ddbf4220d3cf6431b0b190d838">
 <title>4. Watch a print and stop it · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -51,8 +51,10 @@ Send step, other users see the same print card with your name on it. On every st
 the <a href="/docs/glossary#printer-status-icon">printer-status icon</a> at the top of the panel:</p>
 <ul>
 <li><strong>Sending</strong> with a percentage while the file goes to the printer;</li>
-<li><strong>Printing</strong> while the print starts, then <strong>Preparing</strong>, then <strong>Printing</strong> with a percentage,
-while the printer works;</li>
+<li><strong>Printing</strong>, with no percentage, while the printer connector starts the print: the icon has no
+word of its own for starting, and the card says Starting;</li>
+<li><strong>Preparing</strong> while the printer heats, levels and calibrates, then <strong>Printing</strong> with a
+percentage while it prints;</li>
 <li><strong>Waiting</strong>, in amber, while the printer waits for a person;</li>
 <li><strong>Free</strong> once nothing is printing, however the last print ended.</li>
 </ul>
@@ -101,8 +103,8 @@ person something about the printer's build plate. When PenguinSlicer did not hea
 happened, it gives the time as a range, such as between Sat 6:30 pm and 9:00 am, and shows no
 badge. <a href="/docs/printer-status#the-badge">The badge</a> has the exact rules.</p>
 <p>For your own print, the Send step shows the last-print card first, such as Print finished, with
-when it finished and how long it took. On any other step, one line says it, such as &quot;Your print
-finished at 11:25 am.&quot;</p>
+when it finished and how long it took. When you come back on any other step, one line, the last-print
+note, says it, such as &quot;Your print finished at 11:25 am.&quot;</p>
 <p>Nobody has yet seen, on a real printer, a print that fails by itself, or most of the ways
 PenguinSlicer can report an ending's time. The first ones you meet may not match these pages
 exactly, so look at the printer itself.</p>

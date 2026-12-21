@@ -136,7 +136,9 @@ of `outage.case`. `states`: the printer's states of `PRINTER_STATES` in
 each its file and expression. The keys are `max_instances`, `max_parts`, `part_bytes`,
 `sliced_file_bytes`, `sliced_file_kept_h`, `filaments_max`, `profiles_max`, `name_chars`,
 `nozzles_max`, `printers_per_connector`, `connectors_max`, `history_kept`, `news_window_h` and
-`part_wait_h`, for the rows the details propose in that order.
+`part_wait_h`, for the rows the details propose in that order; then `upload_s`, `slice_s`,
+`slices_running`, `slices_waiting`, `quiet_print_h` and `sign_in_days`, the five limits the second
+cold read found missing (the slicer's places counted as two).
 
 ## A help text source
 

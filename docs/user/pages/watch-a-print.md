@@ -49,8 +49,10 @@ Send step, other users see the same print card with your name on it. On every st
 the [printer-status icon](glossary.md#printer-status-icon) at the top of the panel:
 
 - **Sending** with a percentage while the file goes to the printer;
-- **Printing** while the print starts, then **Preparing**, then **Printing** with a percentage,
-  while the printer works;
+- **Printing**, with no percentage, while the printer connector starts the print: the icon has no
+  word of its own for starting, and the card says Starting;
+- **Preparing** while the printer heats, levels and calibrates, then **Printing** with a
+  percentage while it prints;
 - **Waiting**, in amber, while the printer waits for a person;
 - **Free** once nothing is printing, however the last print ended.
 
@@ -109,8 +111,8 @@ happened, it gives the time as a range, such as between Sat 6:30 pm and 9:00 am,
 badge. [The badge](printer-status.md#the-badge) has the exact rules.
 
 For your own print, the Send step shows the last-print card first, such as Print finished, with
-when it finished and how long it took. On any other step, one line says it, such as "Your print
-finished at 11:25 am."
+when it finished and how long it took. When you come back on any other step, one line, the last-print
+note, says it, such as "Your print finished at 11:25 am."
 
 Nobody has yet seen, on a real printer, a print that fails by itself, or most of the ways
 PenguinSlicer can report an ending's time. The first ones you meet may not match these pages

@@ -168,6 +168,16 @@ FIGURES = {
                      1, ""),
     "news_window_h": ("wizard/src/page-constants.js", _constant("NEWS_WINDOW_H"), 1, "hours"),
     "part_wait_h": ("wizard/src/storage.js", _constant("PLATE_UNUSED_H"), 1, "hours"),
+    "upload_s": ("wizard/src/page-constants.js", _constant("UPLOAD_ATTEMPT_TIMEOUT_S"), 1,
+                 "seconds"),
+    "slice_s": ("slice/src/penguin_slice/limits.py", _constant("PLATE_SLICE_TIMEOUT_S"), 1,
+                "seconds"),
+    "slices_running": ("slice/src/penguin_slice/limits.py", _constant("DEFAULT_MAX_RUNNING"), 1, ""),
+    "slices_waiting": ("slice/src/penguin_slice/limits.py", _constant("DEFAULT_MAX_WAITING"), 1, ""),
+    "quiet_print_h": ("delivery/relay/penguin_delivery_relay/deliveries.py",
+                      _constant("OUTCOME_UNKNOWN_AFTER_SECONDS"), 3600, "hours"),
+    "sign_in_days": ("front/src/penguin_front/cookie.py", _constant("COOKIE_LIFETIME_S"), 86400,
+                     "days"),
 }
 
 HELP_TITLE_MAX, HELP_WORDS_MAX, HELP_BLOCKS_MAX = 40, 140, 4

@@ -172,6 +172,10 @@ profile of PETG".
 PenguinSlicer saves the new profile and opens its screen. Starting from an existing profile is the
 quickest way to make a variant, such as Structural with more infill.
 
+A filament holds at most 20 profiles, so that the Settings step's Profile menu stays short enough to
+choose from. **Add profile** is not turned off at 20: the save of a 21st is refused with "Something
+went wrong inside PenguinSlicer." Remove a profile you no longer use first.
+
 You can also make a profile from the parts you are printing: change settings in advanced settings on
 the Settings step, then press **Save as profile** there. See
 [Advanced settings](advanced-settings.md#save-as-profile).
