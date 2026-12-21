@@ -136,6 +136,20 @@ export function createScreenHelp({ doc, store, reports, texts, inOnshape = false
     if (!inside) close();
   });
 
+  // Tab kept inside: showModal() makes the rest of the page inert, but from the dialog's last control
+  // Chromium moves the focus out of the page (to the browser, or to Onshape's page around the
+  // panel's frame); Tab from the last control goes to the first, Shift+Tab from the first to the last.
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab' || typeof dialog.querySelectorAll !== 'function') return;
+    const controls = [...dialog.querySelectorAll('button, a[href]')].filter((c) => c.offsetParent !== null || c === closeButton);
+    if (!controls.length) return;
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    const active = doc.activeElement;
+    if (event.shiftKey && (active === first || !dialog.contains(active))) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && (active === last || !dialog.contains(active))) { event.preventDefault(); first.focus(); }
+  });
+
   // The icons: the tooltip, and the accessible name naming the help text a press would open.
   function name() {
     const chosen = screenHelpFor(store.get(), texts);
