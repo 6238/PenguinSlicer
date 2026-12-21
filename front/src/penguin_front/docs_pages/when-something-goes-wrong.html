@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="f66355940d83f5f4c4f9c00d4085747be82dea667d61955c4513041a2bfa1db5">
+<meta name="penguin-docs-inputs" content="fb2b958cd0a3744d9865f5b74a054eeb0526d7d693783b69574228b2f4e9096d">
 <title>7. When something goes wrong · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -11,21 +11,220 @@
 <main class="docs">
 <p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
 <h1 id="when-something-goes-wrong">7. When something goes wrong</h1>
-<p>This page is being written.</p>
+<p>This page explains how PenguinSlicer tells you about a problem, what it does about it by itself,
+and what is left for you to do. Then it gives a path to follow, check by check, when the printer
+cannot be reached. It builds on everything before it, page 5 most of all.</p>
 <h2 id="how-penguinslicer-handles-problems">How PenguinSlicer handles problems</h2>
+<p>Two ideas run through every message. First, the part of PenguinSlicer that met the problem
+writes the message, so it can be specific: which part, which printer, what about it. Second,
+PenguinSlicer tries again by itself wherever trying again can help, and tells you only when you
+need to act or to know.</p>
 <h3 id="message-colours">Message colours</h3>
+<p>A message is a box on the step, with one sentence of what happened, one of what to do, and its
+buttons. Its colour says what kind it is:</p>
+<ul>
+<li>Red holds you on the step until it is fixed: too many instances, two parts too close, a slice
+that failed.</li>
+<li>Amber is a caution. It does not hold you: a part with holes in its surface, a spool of another
+material, the printer's own message on its screen.</li>
+<li>Grey informs, such as a <a href="/docs/glossary#sliced-file">sliced file</a> that expired.</li>
+<li>Green says something was done, such as a save.</li>
+</ul>
+<p>Some messages fold more under <strong>Details</strong>, for whoever wants to dig: a failed slice can show
+Orca Slicer's own words there, after Orca Slicer:, and a failed print the stages the printer was
+seen in and its fault's code.</p>
 <h3 id="notifications">Notifications</h3>
+<p>A notification is a card at the top of a step, closed with ×. It tells you of something that
+happened and has no row of its own, such as a part that was not added, sending that was
+cancelled, or work taken up again after you came back. It belongs to its step and goes when you
+leave the step.</p>
 <h3 id="the-line-under-the-step-tabs">The line under the step tabs</h3>
+<p>PenguinSlicer is updated many times a day, and its server restarts each time, while people are
+working. A request that falls in that gap fails, and is simply sent again. So the panel tries
+every request again by itself, waiting a little longer each time, and says nothing at first:</p>
+<ul>
+<li>For the first 20 seconds, nothing is said, except on the thing that waits. A part being added
+says &quot;Taking longer than usual; still trying…&quot; after 4 seconds.</li>
+<li>From 20 seconds, a line under the step tabs says so in amber, counting down to the next try:
+&quot;The server is being slow. Your browser is retrying in 28 s.&quot; When the wait is longer than 15
+seconds, it offers <strong>Try now</strong>, to try at once, and <strong>Stop</strong>, to stop waiting.</li>
+<li>After 5 minutes, or after Stop, the line turns red: &quot;The server could not be reached.&quot; with
+<strong>Try again</strong>.</li>
+</ul>
 <p><img src="/docs/assets/panel-line-retrying.a417de37be6f.png" alt="The line under the step tabs while a request is tried again" width="480" height="300"></p>
+<p>The reason for the quiet first 20 seconds is that almost every pause is over by then, and a
+message for each would teach people to ignore messages. Nothing of your work is lost while the
+line shows: your parts, layout and settings are in the browser, and everything that needs no
+server, such as laying out parts, goes on working. If the line stays red, check your own network
+first, then press Try again.</p>
+<p>A slice or a print you are following carries on while the line shows. Its card greys its figures
+or says there is no news, and catches up when the server answers again.</p>
 <h3 id="two-kinds-of-failure">Two kinds of failure</h3>
+<p>Every failure is one of two kinds.</p>
+<ul>
+<li>Something you can act on. The message says what is wrong in its own words and what to
+change: a part too large, a printer that rejected the
+<a href="/docs/glossary#access-code">access code</a>, a slice with a gap under a
+part. These are the failures this page and <a href="/docs/errors">Errors and warnings</a> are about.</li>
+<li>A fault inside PenguinSlicer, which nothing you change can mend. It always reads the same:
+&quot;Something went wrong inside PenguinSlicer.&quot; and &quot;Tell PenguinSlicer developers what you were
+doing when it happened.&quot; Where the same request may work a second time, a button offers it.</li>
+</ul>
+<p>For the second kind, tell PenguinSlicer developers what you were doing and roughly when. There is
+no code to copy and nothing more to collect: PenguinSlicer's own log keeps the details, and the
+time finds them.</p>
 <h3 id="slice-failures">Slice failures</h3>
+<p>When a slice fails, a red message takes the place of the slicing card on the Preview step. It
+says what went wrong with your parts, and its button usually takes you where the fix is.</p>
 <p><img src="/docs/assets/preview-failure.a417de37be6f.png" alt="A slice that failed, with the button that fixes it" width="480" height="300"></p>
+<ul>
+<li>A part with a gap that has nothing under it, with supports off, offers
+<strong>Turn on Supports and slice again</strong>. If supports were already on, the part itself needs
+repairing in CAD, and the message offers <strong>Back to Parts</strong>.</li>
+<li>Instances whose paths would meet, or an instance resting on an edge, offer <strong>Back to Layout</strong>.</li>
+<li>A layout too large to slice in time, or a sliced file over its size limit, offers
+<strong>Back to Parts</strong>, to remove some instances and print the rest later.</li>
+<li>When the same parts may well slice a second time, the message offers <strong>Slice again</strong>.</li>
+</ul>
+<p>Turn on Supports and slice again checks the layout first, since supports need 12 mm between
+instances. If they are closer than that, PenguinSlicer takes you to the Layout step to make room
+rather than move your parts behind your back. <a href="/docs/errors#a-slice-that-fails">A slice that fails</a>
+lists every slice failure.</p>
 <h2 id="troubleshooting-the-printer-connector">Troubleshooting the printer connector</h2>
+<p>When PenguinSlicer cannot reach the printer, the cause is somewhere between the
+<a href="/docs/glossary#printer-connector">printer connector</a> and the printer: the computer, its network,
+the printer, or a setting on the printer. PenguinSlicer cannot see into that network, but the
+printer connector can, and it reports what it found. Work through these checks in order. Each
+ends with what you see when it worked.</p>
+<p>These texts are built from what the printer connector is designed to find. Most of the cases
+below have so far been tried only against a simulated printer, so if what you see does not fit,
+follow the steps the <a href="/docs/glossary#printer-details">printer details</a> give, which name your own
+printer.</p>
+<ol>
+<li>
+<p>Read the word on the <a href="/docs/glossary#printer-status-icon">printer-status icon</a>. Not
+connected means PenguinSlicer cannot reach the printer, which the rest of this list is about.
+A question mark means the printer reports a state PenguinSlicer does not recognise: look at
+the printer's screen. Three dots mean PenguinSlicer has not heard from the printer yet, which
+lasts a few seconds after a restart of PenguinSlicer. When the printer is reachable again, the
+icon shows a word such as Free.</p>
+</li>
+<li>
+<p>Open the printer details by clicking the icon, and choose
+the printer if there are several. They say what PenguinSlicer saw, when the printer was last
+connected, and under What to do, numbered steps for this case, each saying where to do it.
+Follow those steps first. Their last line says how you will know it worked, such as &quot;When it
+works, the printer's status appears here within 1 minute.&quot;</p>
 <p><img src="/docs/assets/printer-not-connected.a417de37be6f.png" alt="The printer details: Not connected, the access code rejected" width="480" height="300"></p>
+</li>
+<li>
+<p>If the printer connector is offline, PenguinSlicer has not heard from it for two minutes,
+and cannot tell whether the printer is even on. On the computer running the printer
+connector, check that the computer is on, awake and connected to the internet. Then
+<a href="/docs/run-the-printer-connector#check-that-it-is-running">check that it is running</a>, and
+<a href="/docs/run-the-printer-connector#start-it">start it</a> if it is not. When it worked, the printer's
+state appears in the printer details within a minute.</p>
+</li>
+<li>
+<p>If the printer does not answer, the details say PenguinSlicer cannot connect to the
+printer and that nothing responds at its IP address. Check that the printer is on: its screen
+lights up when touched. On the printer's screen, open Settings, then WLAN, and check that the
+printer is on the same network as the computer running the printer connector. A printer's IP
+address can change when it restarts. The printer connector looks for the printer on its own
+network by its <a href="/docs/glossary#serial-number">serial number</a>, a few minutes after losing it and
+then every half hour, and reconnects by itself when it finds it. If it cannot, read the IP
+address on the printer's screen, under Settings, then LAN Only, and enter it yourself:</p>
+<ol>
+<li>In PenguinSlicer, open the <a href="/docs/glossary#configuration-area">configuration area</a> with the
+gear and choose <strong>Printers</strong>.</li>
+<li>Choose the printer.</li>
+<li>Press <strong>Change</strong> beside the IP address, type the new one, and press <strong>Save</strong>.</li>
+</ol>
+<p>When it worked, a line under the field says the printer is connected at the new address, such
+as &quot;Shop H2S is connected at 192.0.2.41.&quot;</p>
+</li>
+<li>
+<p>If the printer rejected the access code, someone changed it on
+the printer's screen. Read it there, under Settings, then LAN Only. Then, in the <strong>Printers</strong>
+section, choose the printer, press <strong>Change</strong> beside the access code, type it, and press
+<strong>Save</strong>. When it worked, a line under the field says &quot;Shop H2S accepted the new access code.&quot;
+The printer connector must be running to take the change; if it is offline, PenguinSlicer
+keeps trying to hand the change over for 10 minutes.</p>
+</li>
+<li>
+<p>If the printer connector needs a restart to take PenguinSlicer's update, it was started
+before an update it needs. Restart it as in
+<a href="/docs/run-the-printer-connector#after-the-update-getting-your-printer-back">After the update: getting your printer back</a>.
+It keeps its pairing and its printers. When it worked, the icon shows the printer's state
+again.</p>
+</li>
+<li>
+<p>If a print does not start, or the Send step warns in amber that the printer may not take
+commands from PenguinSlicer, check the two modes. On the printer's screen, check that
+<a href="/docs/glossary#lan-only-mode">LAN Only Mode</a> and <a href="/docs/glossary#developer-mode">Developer Mode</a>
+are both on, then send again. A firmware update can turn Developer Mode off. If both are on
+and the print still does not start, the printer may take only commands signed by Bambu Lab,
+which PenguinSlicer cannot send: download the file and print it another way.
+<a href="/docs/printer-models#if-a-print-does-not-start">If a print does not start</a> has each family's
+menus.</p>
+</li>
+<li>
+<p>If none of this explains it, ask the printer connector. On its computer, run the check in
+<a href="/docs/run-the-printer-connector#check-that-it-is-running">Check that it is running</a>. For each
+printer, it runs six steps of a connection check and ends with a line that begins with
+<code>printer:</code>, saying in one sentence what is in the way and what to do, or that all six steps
+passed. On a Mac, one answer is that macOS is blocking the printer connector from the local
+network: turn on the Local Network switch for the terminal app in System Settings, then
+restart the printer connector. When it worked, the line reads
+<code>printer: answering; all six steps of the connection check passed</code>.</p>
+</li>
+</ol>
+<p>Not connected has nine cases in all, from a computer that changed networks to a different device
+at the printer's address. <a href="/docs/errors#not-connected">Not connected</a> gives each one, with what it
+means and what to do.</p>
 <h2 id="a-print-that-fails-at-the-printer">A print that fails at the printer</h2>
+<p>If a print fails, the printer-status icon goes back to Free with a red badge, and for the person
+who sent it, the Send step shows the card of the last print first: Print failed, when, the layer
+reached, and in amber the printer's own sentence for its fault, after The printer says:, with its
+code. Under Details are the stages the printer was seen in.</p>
+<p>Look at the printer before anything else: the printer's screen and the plate tell you more than
+any message. Clear the plate and fix what the printer reported. The same sliced file stays
+offered for two hours after the print ended, under <strong>Send</strong>, so you can print it again without
+slicing. If the printer gave a code with no sentence, the card says it gives no description of
+it. That happens most on the X1, P1 and A1 families, for which PenguinSlicer does not yet hold
+Bambu Lab's sentences.</p>
+<p>A print that fails by itself has not yet been seen on a real printer, so the first such card
+anyone meets is worth a second look at the printer.</p>
 <h2 id="another-user-changed-the-configuration">Another user changed the configuration</h2>
+<p>The configuration is shared, so someone else may change it while you work. PenguinSlicer never
+changes your print behind your back:</p>
+<ul>
+<li>If you have already sliced, the result keeps the file you sliced and adds a line with
+<strong>Slice again</strong>: &quot;The configuration changed after these parts were sliced.&quot; Press it when you
+want the new settings.</li>
+<li>If the filament or profile you chose was removed, a notification says so and names what your
+parts use now.</li>
+<li>If you were editing the same screen of the configuration area, your save is refused and an
+amber message says who saved first and when, with <strong>Save again</strong> and <strong>Revert</strong>.</li>
+</ul>
 <p><img src="/docs/assets/configuration-changed.a417de37be6f.png" alt="The line that the configuration changed, with Slice again" width="480" height="300"></p>
+<p>If the change itself was a mistake, anyone can put back an earlier save from the History, as
+<a href="/docs/filaments-and-profiles#put-back-an-earlier-save">Put back an earlier save</a> on page 6 shows.</p>
 <h2 id="work-kept-across-a-reload">Work kept across a reload</h2>
+<p>Your parts, layout and settings live in the browser, so a reload, a closed tab or a laptop
+opened after lunch loses nothing. PenguinSlicer reloads itself when a new version is out, but
+only between steps or after you have left the page alone for two minutes, and never while you
+have something not yet saved. It says nothing when it does, because it happens several times a
+day and you lose nothing.</p>
+<p>Two exceptions are worth knowing. A part the browser refused to store says so in amber on its
+row: &quot;This part could not be saved in this browser, so a refresh will lose it.&quot; And if the panel
+ever stops something it kept repeating, it says &quot;PenguinSlicer stopped something that was
+repeating.&quot; with &quot;Reload the page to go on. Your plate is kept.&quot; Reloading is then safe.</p>
+<p>A slice and a print do not live in the browser at all: they carry on whatever happens to the tab.</p>
+<h2 id="where-to-look-next">Where to look next</h2>
+<p>These seven pages are the whole story. For a message you have met, look it up in
+<a href="/docs/errors">Errors and warnings</a>, which is organised by where you see it. For every figure, such
+as how many instances can be printed together, see <a href="/docs/limits">Limits and figures</a>.</p>
 <p class="docs-next"><a href="/docs">Back to the contents</a></p>
 </main>
 </body>
