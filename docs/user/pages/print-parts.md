@@ -1,25 +1,197 @@
 # Print parts from Onshape
 
-This page is being written.
+This page follows one print from start to end, through the five steps. You need to be signed in
+(page 1). To send to a printer, someone in your [Onshape group](glossary.md#onshape-group) must
+have set one up (page 2); without one you can still go through every step and download the file
+at the end.
+
+The example: Sam Rivera of Quillmont Makers prints two brackets and a pulley in PETG on the
+printer Shop H2S. Sam works in Onshape's right panel, beside the Part Studio that holds the
+parts.
 
 ## Parts
 
+The Parts step is the list of what to print, each part with a quantity.
+
+In Onshape's panel, the step asks you to click a part in Onshape. Sam clicks the bracket in the
+Part Studio. A row appears at once, saying it is arriving from Onshape, while PenguinSlicer
+fetches the part. A few seconds later the row shows the part's picture, its name and its size in
+the units of the Part Studio. Sam clicks the bracket a second time, which raises its quantity to
+2, then clicks the pulley.
+
+- A click on a part already in the list raises its quantity by one. You can also type the
+  quantity in the row.
+- In an Assembly, a click on an instance of a part adds that part.
+- In a Chrome tab there are no clicks from Onshape. Drop STL files on the upload area, or click
+  it to choose them. An STL file carries no units, so first set the switch beside the area to
+  inches or millimetres. A file read in the wrong units arrives 25.4 times too large or too
+  small.
+- A part changed in Onshape after you added it is not updated in the list: remove its row and
+  click the part again.
+
 ![The Parts step with two parts, one with quantity 2](picture:parts-rows)
+
+PenguinSlicer checks each part as it arrives, so a part that cannot be printed is refused here,
+with a notification that names it and says why, rather than after you have laid everything out.
+A part with small faults, such as holes in its surface, is added with a warning in amber on its
+row. Up to 150 instances can be printed together, from up to 25 different parts.
+[The Parts step](parts-step.md) has every control, limit and refusal.
+
+Sam presses Next.
 
 ## Settings
 
+The Settings step chooses how the parts are printed. Its four fields depend on each other, from
+the top down:
+
+- **Filament** is the material. The list holds the filaments your Onshape group has in its
+  configuration.
+- **Printer** is where the print goes. Each printer shows its state and the nozzle fitted now. A
+  printer the filament cannot be printed on is greyed. Under **For download** come the Onshape
+  group's [printer types](glossary.md#printer-type): a printer type is a model and a nozzle,
+  sliced for but not sent to, for a printer PenguinSlicer does not send to.
+- **Nozzle** is the nozzle to slice for. The one fitted on the printer now is marked. The size
+  matters for line widths and layer heights, and the flow, standard or
+  [High Flow](glossary.md#high-flow), for how fast the printer can push filament.
+- The Profile menu chooses a saved set of settings for one kind of print. Each filament has its
+  own profiles, named for what they are for.
+
+A new set of parts starts on PETG with the profile Structural, on the printer you last sent to.
+Sam keeps PETG · Structural on Shop H2S with its 0.6 mm High Flow nozzle.
+
 ![The Settings step](picture:settings-step)
+
+Under the menus are four quick changes, for the settings people most often change for one print:
+infill, walls, supports and brim. Every built-in profile has supports on, so the Supports menu
+starts at On. Change two of them, and the summary at the top counts your changes, +2 changes,
+and a warning appears under the Profile menu: "Changing the filament or the profile clears your
+2 changes." That is because a change is a change to one profile, and means nothing against
+another.
+
+[Advanced settings](glossary.md#advanced-settings) is the view of every setting Orca Slicer
+offers here, and the **Advanced settings** button under the quick changes opens it. Most prints
+never need it. Open it when the quick changes do not cover what you want, such as a different
+layer height for one print. Page 6 shows how to save such changes as a profile of your own.
+
+One known limit: on the H2S's 0.8 mm nozzle, every built-in profile fails at the Preview step,
+because Orca Slicer refuses their supports at that size. Choose another nozzle, or turn supports
+off. [The Settings step](settings-step.md) covers every field and line of the step.
 
 ## Layout
 
+The Layout step shows the printer's plate in 3D with every instance on it. An instance is one
+copy of a part: Sam's two brackets are two instances of one part.
+
+Parts arrive already lying the way PenguinSlicer judges best for printing, and spread over the
+plate. Most parts are modelled the way they sit in an assembly, which is rarely the way they
+print, so this saves turning each one by hand. The status line at the top of the step says
+whether everything fits, such as "✓ All 3 instances fit the plate."
+
+What you can do here:
+
+- Drag an instance to move it, or its round handle to turn it.
+- Select an instance and its flat faces show as white patches. Click one to lay the instance on
+  that face. Every instance of the part follows, so the copies print alike.
+- Press **Arrange** to place every instance close together in the middle of the plate. It
+  never turns an instance.
+- Press **Auto-orient** to lay instances their best way again.
+
 ![The Layout step after Arrange](picture:layout-step)
+
+The placement rules are the slicer's own, so a layout the step passes is one that slices. Each
+instance must sit at least 3 mm inside the plate's edge, be no taller than the printer prints,
+and keep its distance from every other instance: 12 mm with supports on, 5 mm with them off.
+When a rule is broken, the instances concerned turn red, the status line says what is wrong, and
+a message under the view says what to do, usually with a button that fixes it. Next stays off
+until every rule holds. If there are more instances than fit, the message suggests lowering some
+quantities and printing the rest later.
+
+The question-mark button in the view opens the [view tips](glossary.md#view-tips): how to look
+around, slide and zoom. [The Layout step](layout-step.md) lists every control, key and rule.
+
+Sam presses Arrange, then Next.
 
 ## Preview
 
+Entering the Preview step slices the parts. PenguinSlicer sends your layout and settings to its
+server, where Orca Slicer slices them, and a card shows the progress: a percentage, Orca Slicer's
+stage, and the time taken. The card adds: "Slicing goes on if you step back; change the plate
+and it starts again." Leaving the step, or even closing the tab, does not stop the slice.
+
+When it is done, the step shows the result:
+
+- the print time and the grams of filament, large, as Orca Slicer worked them out;
+- a line with the instances, the layers and how long slicing took;
+- any warnings from the slicer, in amber;
+- the layer preview: the sliced toolpaths in 3D, with a bar on the right to go through the
+  layers. Four colours tell walls, infill, top and bottom surfaces, and supports and brim apart.
+
 ![The result with the layer preview](picture:preview-result)
+
+Look through the layers before you send, especially at the first layers and wherever a part
+overhangs. What you see is the file the printer will run.
+
+The result is the [sliced file](glossary.md#sliced-file): the instructions for the printer.
+PenguinSlicer keeps it on its server for two hours after slicing, or after the last print of it
+ends. After that the step says "This plate's slice has expired." and offers **Slice again**.
+Nothing else is lost: your parts, layout and settings are kept in the browser, so slicing again
+is one press and a short wait.
+
+If a slice fails, a red message says what went wrong and what to do, usually with a button that
+takes you to the step that fixes it. Page 7 explains how PenguinSlicer reports problems.
+[The Preview step](preview-step.md) lists every state of the card and every failure.
+
+Sam presses Next.
 
 ## Send
 
+The Send step is for one decision: send the print to the printer now, or download the file.
+
 ![The Send step with a printer chosen](picture:send-printer-choice)
 
+From the top, the card on the step shows:
+
+- **Printer**: the printer the parts were sliced for. With several printers it is a menu. Choosing
+  a printer of another type slices the parts again for it, and the step says so before it does.
+- The instances by part, the print time and the filament.
+- **Print from**: the [filament source](glossary.md#filament-source), meaning the spool the
+  printer feeds from: the external spool or a slot of an AMS. PenguinSlicer chooses one already,
+  a spool of the right material when the printer reports one. Choosing a spool of another
+  material shows a warning but does not stop you, since you may know the label is wrong.
+
+Under the card, the last line asks you to check that the printer's plate is clear and the
+filament is loaded, and says that Send starts the print at once. That line is the only
+confirmation. The printer cannot tell whether someone took the last print off its plate, so the
+check is yours.
+
+The **Send** button reads Send to Shop H2S. Sam checks the printer, then presses it. The button
+turns to Sending…, and a card appears at the top of the step that follows the print. The next
+page is about that card.
+
+The small arrow at the end of the button opens a menu with **Download the sliced file**, which
+saves the file to your computer instead, for printing from Bambu Studio or Orca Slicer. For a
+printer PenguinSlicer does not send to, Download is the only button. Before it sends,
+PenguinSlicer also checks the nozzle: if the printer reports a nozzle other than the one you
+sliced for, Send stays off and the step says which nozzle to fit.
+[The Send step and the print card](send-step.md) covers every case.
+
 ## If the tab closes
+
+Your work is kept in the browser as you go, so closing the tab, closing Onshape's panel or
+reloading the page loses nothing. When you open PenguinSlicer again in the same browser, it opens
+where you were:
+
+- with parts and no slice yet, on the step you were on;
+- with a slice running or finished, on the Preview step, with a notification such as "Back where
+  you were. Your plate was sliced and ready to send when you left.";
+- with a print going, on the Send step with its progress.
+
+A newly opened tab takes up your most recent work if you used it in the last 12 hours and no
+other open tab holds it; otherwise it starts empty. Your work does not follow you to another
+computer or browser. A print, once sent, does not depend on the tab at all: it runs on the
+printer, and anyone in the Onshape group can see it.
+
+## What comes next
+
+The print is on its way. The next page shows how to follow it, stop it if something goes wrong,
+and see how it ended.
