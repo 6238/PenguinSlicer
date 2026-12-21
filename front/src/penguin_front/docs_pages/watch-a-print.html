@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="80f6b90cf773f8f87520203c699ebfc13531eac956b4a20e2a5b55382a399f72">
+<meta name="penguin-docs-inputs" content="6e1e14ec7abd19eedfa797bf81e45a69593d44bc51b046d67b696ab372f60f6c">
 <title>4. Watch a print and stop it · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -11,15 +11,14 @@
 <main class="docs">
 <p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
 <h1 id="watch-a-print-and-stop-it">4. Watch a print and stop it</h1>
-<p>This page shows how to follow a print once it is sent, how to stop it, and how PenguinSlicer
-tells you how it ended, including when you come back hours later or from another computer. It
-follows on from the last page: Sam Rivera has just pressed Send, and the print is on its way to
-Shop H2S.</p>
-<p>Everything here is what the panel is designed to show. A few of the situations below have not
-yet been seen on a real printer, and the page says so where you would meet them.</p>
+<p>Once a print is sent, you can follow it, stop it, and see how it ended, even when you come back
+hours later or from another computer. This page picks up where the last one ended: Sam Rivera has
+just pressed <strong>Send</strong>, and the print is on its way to Shop H2S.</p>
+<p>Some of the situations below have not yet been tried on a real printer. Each says so where you
+would meet it.</p>
 <h2 id="the-print-card">The print card</h2>
-<p>As soon as you press Send, a card appears at the top of the Send step. It is the print card, and
-it follows the print until it ends.</p>
+<p>As soon as you press <strong>Send</strong>, a card appears at the top of the Send step. It is the print card,
+and it follows the print until it ends.</p>
 <p><img src="/docs/assets/print-card-printing.24163415d83e.png" alt="The print card while the printer prints" width="480" height="640"></p>
 <p>Its track shows the stages a print goes through:</p>
 <ul>
@@ -28,7 +27,8 @@ it follows the print until it ends.</p>
 shows how much has gone.</li>
 <li><strong>Starting</strong>: the printer connector tells the printer to start.</li>
 <li><strong>Preparing</strong>: the printer homes, heats, levels the bed, cleans the nozzle or changes
-filament, in whatever order the print needs. The printer's own step is named after the stage.</li>
+filament, in whatever order the print needs. The card shows the printer's own step after the
+stage's name, such as Preparing: Homing.</li>
 <li><strong>Printing</strong>: the printer prints its layers.</li>
 <li><strong>Done</strong>.</li>
 </ul>
@@ -36,22 +36,23 @@ filament, in whatever order the print needs. The printer's own step is named aft
 the expected finish, and when it was sent. A figure the printer has not given yet is left out
 rather than shown as a blank. Until the printer gives its own time left, the card estimates one
 from the slice and marks it as an estimate, such as about 1 h 40 min.</p>
-<p>If the printer stops to wait for someone, for example because the plate is missing, the card's
-head reads Waiting for a person, and a message in amber quotes what the printer says, after The
-printer says:, with the fault's code. Do what the printer's screen asks, and the print goes on.
-It is a pause, not an end.</p>
+<p>If the printer stops to wait for someone, for example because its build plate is missing, the
+card's head reads Waiting for a person. An amber message quotes the printer's own words, with
+the printer's error code. Do what the printer's touchscreen asks, and the print goes on. It is a
+pause, not an end.</p>
 <p>While the print is on its way and the printer has not been told to start, the card offers
 <strong>Cancel sending</strong>. Cancelling stops everything before the printer begins, and the step says
 &quot;Sending cancelled. Nothing reached Shop H2S and nothing will print.&quot; The sliced parts stay
 ready to send again. <a href="/docs/send-step#the-print-card">The print card</a> covers every stage, wait and
 message the card can show.</p>
 <h2 id="the-printer-status-icon-and-the-printer-details">The printer-status icon and the printer details</h2>
-<p>The card is on your Send step only. Everyone else in your
-<a href="/docs/glossary#onshape-group">Onshape group</a> follows the print through the
-<a href="/docs/glossary#printer-status-icon">printer-status icon</a> at the top of the panel, on every step:</p>
+<p>Everyone in your <a href="/docs/glossary#onshape-group">Onshape group</a> can follow the print. On their own
+Send step, other users see the same print card with your name on it. On every step, everyone sees
+the <a href="/docs/glossary#printer-status-icon">printer-status icon</a> at the top of the panel:</p>
 <ul>
 <li><strong>Sending</strong> with a percentage while the file goes to the printer;</li>
-<li><strong>Preparing</strong>, then <strong>Printing</strong> with a percentage, while the printer works;</li>
+<li><strong>Printing</strong> while the print starts, then <strong>Preparing</strong>, then <strong>Printing</strong> with a percentage,
+while the printer works;</li>
 <li><strong>Waiting</strong>, in amber, while the printer waits for a person;</li>
 <li><strong>Free</strong> once nothing is printing, however the last print ended.</li>
 </ul>
@@ -59,95 +60,86 @@ message the card can show.</p>
 <a href="/docs/glossary#printer-details">printer details</a>. While a print is going they show who sent it
 (your own print is marked as yours), how far it has got, the time left and the expected finish.</p>
 <p><img src="/docs/assets/printer-details-printing.fc0adb34ec25.png" alt="The printer details while the printer prints" width="480" height="640"></p>
-<p>This is how other users know the printer is busy: their Send step shows your print's card with
-your name, and says &quot;Send comes back when the printer is free; nothing queues.&quot; PenguinSlicer
-never queues prints, because a queued print would start by itself on a plate nobody has
-cleared. With several printers, the icon counts how many are free, such as 2 of 3 free, and the
-printer details list each printer.
+<p>This is how other users know the printer is busy. Their Send step says &quot;Send comes back when the
+printer is free; nothing queues.&quot; PenguinSlicer never queues prints, because a queued print would
+start by itself on a build plate nobody has cleared. With several printers, the icon counts how
+many are free, such as 2 of 3 free, and the printer details list each printer.
 <a href="/docs/printer-status">The printer-status icon and the printer details</a> lists every word the icon
 can show.</p>
 <h2 id="stop-a-print">Stop a print</h2>
-<p>Once the printer has been told to start, the print card offers <strong>Stop print</strong> in place of Cancel
-sending. Anyone in the Onshape group can stop any print, whoever sent it, so that a print going
-wrong can be stopped by whoever notices.</p>
+<p>Once the printer has been told to start, the print card offers <strong>Stop print</strong> in place of
+<strong>Cancel sending</strong>. Anyone in the Onshape group can stop any print, whoever sent it, so that
+whoever notices a print going wrong can stop it.</p>
 <ol>
 <li>On the Send step, on the print card, press <strong>Stop print</strong>.</li>
 <li>In the question that opens under the button, press <strong>Stop print</strong> again. The question says
 this cannot be undone. <strong>Keep printing</strong> closes it and changes nothing.</li>
 </ol>
-<p>The button reads Stopping… while the stop is on its way: PenguinSlicer hands it to the printer
-connector, which tells the printer. When it worked, the card goes, and in its place the card of
-the last print says Stopped by you, with the layer reached. The printer then ends the print as it
-does when stopped from its own screen, and the icon reads Free.</p>
+<p>The button reads Stopping… while PenguinSlicer hands the stop to the printer connector, which
+tells the printer. Then the print card goes, and in its place comes the last-print card, which
+says how your last print ended: here Stopped by you, with the layer reached. The printer ends the print as it does when stopped on its
+touchscreen, and the icon reads Free.</p>
 <p>If the stop does not reach the printer within a minute, or the printer refuses it, the card says
 so in amber, such as &quot;The print could not be stopped from here.&quot; with &quot;Stop it on the printer's
-screen.&quot; Then stop it there. Pausing and resuming are done on the printer's screen too:
-PenguinSlicer does not offer them.</p>
-<p>A stop while the printer is preparing, or while it waits for a person, has not yet been seen on
-a real printer. If one does not seem to take, stop the print on the printer's screen.</p>
+screen.&quot; That means the printer's touchscreen: stop it there. You also pause and resume a print on
+the touchscreen; PenguinSlicer does not offer them.</p>
+<p>Nobody has yet stopped a print from PenguinSlicer while the printer was preparing, or while it
+waited for a person. If such a stop does not seem to take, stop the print on the printer's
+touchscreen.</p>
 <h2 id="when-a-print-ends">When a print ends</h2>
 <p>When a print ends, the printer-status icon goes back to Free at once, since the printer can take
-the next print. How it ended is shown apart from that word, by a badge on the printer glyph of
-the icon:</p>
+the next print. A badge on the printer glyph of the icon says how the print ended:</p>
 <ul>
 <li>a green tick for a print that finished;</li>
 <li>a red ! for a print that failed;</li>
 <li>a grey square for a print that was stopped.</li>
 </ul>
 <p><img src="/docs/assets/last-ending-note.031a200de381.png" alt="The badge and the last ending's lines" width="480" height="640"></p>
-<p>The badge stays while the ending is news to you: for 12 hours after the print ended, until you
-have seen it. You have seen it once its sentence is on your screen and you then do something on
-the page, such as a click or opening the printer details. Seeing it takes the badge away in
-every tab of that browser. The printer details and the Send step go on naming the ending for the
-rest of the 12 hours, because it tells the next person something about the printer's plate.</p>
-<p>For your own print, the Send step shows the card of the last print first, such as Print finished
-with when it finished and how long it took. On any other step, one line says it, such as &quot;Your
-print finished at 11:25 am.&quot;</p>
-<p>The time is what PenguinSlicer saw, and the words say how sure it is:</p>
-<ul>
-<li>At a time, such as at 3:12 pm, when PenguinSlicer heard the print going right up to its end.</li>
-<li>Between two times, such as between Sat 6:30 pm and 9:00 am, when PenguinSlicer heard nothing
-for a while and learned of the end afterwards.</li>
-<li>Before a time, such as before 9:00 am, when it does not know when it last heard the print
-going.</li>
-</ul>
-<p>The badge appears only for an exact time. An ending with a span or a bound is shown as one grey
-line in the printer details instead.</p>
-<p>These forms of an ending, and a print that fails by itself, have not yet been seen on a real
-printer. They are built from what Bambu Lab's printers are believed to report, so treat the
-first ones you meet with some care, and look at the printer itself.</p>
+<p>The badge goes once you have looked at the ending, or 12 hours after the print ended if you never
+do. The printer details go on naming the ending for those 12 hours, because it tells the next
+person something about the printer's build plate. When PenguinSlicer did not hear the end as it
+happened, it gives the time as a range, such as between Sat 6:30 pm and 9:00 am, and shows no
+badge. <a href="/docs/printer-status#the-badge">The badge</a> has the exact rules.</p>
+<p>For your own print, the Send step shows the last-print card first, such as Print finished, with
+when it finished and how long it took. On any other step, one line says it, such as &quot;Your print
+finished at 11:25 am.&quot;</p>
+<p>Nobody has yet seen, on a real printer, a print that fails by itself, or most of the ways
+PenguinSlicer can report an ending's time. The first ones you meet may not match these pages
+exactly, so look at the printer itself.</p>
 <h2 id="come-back-later">Come back later</h2>
 <p>You do not need to keep the tab open while the printer works. The print runs on the printer, and
 PenguinSlicer follows it on its server, whoever is watching.</p>
 <ul>
 <li>In the same browser, open PenguinSlicer again and it opens on the Send step with the print
 card, saying &quot;Back where you were. You had sent your plate to Shop H2S before you left; its
-progress is below.&quot; If the print has ended, the card of the last print is first on the step.</li>
-<li>In another browser or on another computer, your work does not follow you, but the print does: the
-printer-status icon and the printer details show it to you as to everyone, and your Send step
-shows its card as sent by you.</li>
+progress is below.&quot; Your plate there means your parts. If the print has ended, the last-print
+card comes first on the step.</li>
+<li>In another browser or on another computer, your work does not follow you, but the print does:
+the printer-status icon and the printer details show it to you as to everyone, and your Send
+step shows its print card as sent by you.</li>
 </ul>
-<p>After a print ends, the <a href="/docs/glossary#sliced-file">sliced file</a> is kept for another two hours.
-In that time Send is offered again for the same parts, so you can print them a second time
-without slicing again.</p>
+<p>After a print ends, PenguinSlicer keeps the <a href="/docs/glossary#sliced-file">sliced file</a> for another
+two hours. In that time <strong>Send</strong> is offered again for the same parts, so you can print them a
+second time without slicing again.</p>
 <h2 id="stop-following">Stop following</h2>
 <p>The printer connector reports on a print every ten seconds. If 40 seconds pass with no news,
-the print has gone quiet: the card keeps its last figures, greyed, and says &quot;No news from Shop
-H2S since 11:02 am. The print may still be running; these figures are from then.&quot; It clears by
-itself when news comes back. After two minutes without news the icon reads Not connected.</p>
-<p>Usually that means the printer connector's computer went to sleep or lost its network, and the
-print carries on. Page 5 says how to get the printer connector back. But a print nobody can hear
+the print has gone quiet: the print card keeps its last figures, greyed, and says &quot;No news from
+Shop H2S since 11:02 am. The print may still be running; these figures are from then.&quot; It clears
+by itself when news comes back. After two minutes without news the icon reads Not connected.</p>
+<p>The print itself may well carry on: perhaps the printer connector's computer went to sleep or
+lost its network. Page 5 says how to get the printer connector back. But a print nobody can hear
 from holds the printer for everyone, since PenguinSlicer cannot know it ended. So once a print
-has gone quiet, the card offers <strong>Stop following</strong>:</p>
+has gone quiet, the print card offers <strong>Stop following</strong>:</p>
 <ol>
 <li>On the print card, press <strong>Stop following</strong>.</li>
 <li>In the question, which says &quot;Stop following this print? PenguinSlicer will no longer show
 its progress and cannot say how it ended. The print itself goes on.&quot;, press
 <strong>Stop following</strong>. <strong>Keep following</strong> changes nothing.</li>
 </ol>
-<p>The card goes, and the panel says you stopped following and that how it ended is not known. Send
-comes back once the printer connector answers again and the printer is free. Stop following
-stops nothing on the printer: if the print is still going, stop it on the printer's screen.</p>
+<p>The print card goes, and the panel says you stopped following and that how it ended is not
+known. <strong>Send</strong> comes back once the printer connector answers again and the printer is free.
+Stop following stops nothing on the printer: if the print is still going, stop it on the
+printer's touchscreen.</p>
 <h2 id="what-comes-next">What comes next</h2>
 <p>Every print depends on the printer connector staying up. The next page covers looking after it:
 checking that it runs, restarting it, keeping it up to date, and moving it to another computer.</p>

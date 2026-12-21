@@ -9,14 +9,9 @@ learn how PenguinSlicer works and how it handles problems. The how-to pages tell
 from the first time you open PenguinSlicer to recovering when something goes wrong. The
 reference pages cover each screen and topic completely, for when you want every detail.
 
-A few of PenguinSlicer's own words appear in the titles below. An Onshape group is the
-Onshape company or classroom whose users share one set of printers and settings. The printer
-connector is a small program that runs on a computer on the same network as the printer and
-passes prints to it. The configuration area is where an Onshape group's printers, filaments
-and profiles are edited. Advanced settings is the view of every slicing setting. The
-printer-status icon at the top of the panel shows what the printer is doing, and the printer
-details open from it. The last page below, Words PenguinSlicer uses, explains every other
-term.
+The how-to pages explain PenguinSlicer's own words as they first need them. A reference page
+links each of those words to Words PenguinSlicer uses, the last page below, which defines
+PenguinSlicer's own terms.
 
 ## How-to pages: read these in order
 
@@ -40,9 +35,9 @@ term.
 ### Using PenguinSlicer
 
 - [Signing in, signing out and your Onshape group](signing-in.md): signing in with Onshape in
-  a tab and in Onshape's panel, browsers, and being in several Onshape groups.
+  a Chrome tab and in Onshape's right panel, browsers, and being in several Onshape groups.
 
-### The wizard's steps
+### The five steps
 
 - [The Parts step](parts-step.md): adding parts, quantities, and every refusal.
 - [The Settings step](settings-step.md): filament, printer, nozzle, profile and the quick
@@ -67,8 +62,8 @@ term.
 
 ### Printers
 
-- [The printer connector](printer-connector.md): what it is, what it needs, its screen and its
-  connection check.
+- [The printer connector](printer-connector.md): what it is, what it needs, what its
+  terminal window shows, and its connection check.
 - [Printer models and nozzles](printer-models.md): which Bambu Lab printers PenguinSlicer
   sends to, the two modes each needs, and nozzle sizes.
 - [The built-in profiles, and why each setting is what it is](built-in-profiles.md): the PETG
@@ -76,7 +71,8 @@ term.
 
 ### Looking something up
 
-- [Errors and warnings](errors.md): every message, grouped by where you see it.
+- [Errors and warnings](errors.md): the messages PenguinSlicer shows about a problem,
+  grouped by where you see them.
 - [Limits and figures](limits.md): every limit, with its figure and its reason.
 - [Words PenguinSlicer uses](glossary.md): the terms these pages use, each with a link to
   where it is covered.

@@ -117,3 +117,60 @@ removed, found nothing but strings its own JavaScript reading missed, each confi
 ## Not finished
 
 Nothing of the unit's list. `check_docs.py --only` is still to run once `check` merges.
+
+## The content reviews' fixes (Mon 2026-12-21, branch `build/doc-fix-howto`)
+
+Applied under [the rulings](../reviews/content-review-rulings.md) to the seven how-to pages and
+the contents page, rendered; `check_docs.py` prints ok and `make -C docs/user test` passes (80).
+Each blocking and must-fix finding that falls in these pages, and what was done:
+
+| Finding | What was done |
+|---|---|
+| Cold B1, "Tell PenguinSlicer developers" with no way to do it | New section "Reporting a problem" (`#reporting-a-problem`) on When something goes wrong: what to send (what you were doing, the time, the exact message, the printer's name), to whoever gave you access. "Two kinds of failure" and the loop-guard paragraph link it. Page 5's "whoever looks after PenguinSlicer" became PenguinSlicer developers |
+| Cold B2, "loses nothing" without its condition | Getting started, Print parts and When something goes wrong each give the two limits from the code: work unused 12 hours is dropped unless an open tab shows it (`PLATE_UNUSED_H`), and a different person signing in on that browser clears it |
+| Cold B3, "the printer's screen" in two senses | The device is "the printer's touchscreen" throughout; the place in PenguinSlicer is "the printer's screen in the configuration area", then "its screen in PenguinSlicer". The quoted "Add its other nozzles on its screen." and "Stop it on the printer's screen." are each followed by a clause saying which is meant |
+| Cold B4, printer type defined two ways, no route for the P2S | One meaning, the glossary's: a model with a nozzle size and flow. Set up a printer ends with the exact steps for a P2S (Printers, For download, Add a printer type for download, Model, Nozzle, Flow, Add). Print parts no longer defines it as download-only, and the Send step's "another type" became "another model, or one without the nozzle you sliced for" |
+| Cold B5, the connection check's login sentence sends the reader to `pair` | Read the code: `cmd_pair` asks nothing; the access code is changed only in the Printers section (Change). Page 5 says so under the check, and page 7's step 5 says it is the only place. The product sentence itself is wrong (`connection_check.py`, the `login`/`access_code` text); reported below, not changed |
+| Voice M1, robotics framing | Not in these pages |
+| Voice M2, definitions written for a rule | The contents page's paragraph of six definitions removed; it now says the how-to pages explain terms as they need them and names the glossary. Bracketed definitions in these pages rewritten as clauses |
+| Voice M3, "believed", "standing", "span", "bound", "simulated printer" | Every caveat kept, reworded as what was and was not tried ("nobody has yet …"). The ending's time forms reduced to the range example with a link to `printer-status#the-badge` |
+| Voice M4, sentences with several subordinate ideas | print-parts (printer type, nozzle size and flow) and filaments-and-profiles (the catalog, Layers) rewritten as short sentences |
+
+Should-fix and minor findings applied: the example's names (Shop is said to be the printer
+connector; the two pictures with a second printer are explained), panel as one thing (Onshape's
+right panel named so), no "wizard" (the contents' heading is "The five steps"), "plate" never the
+user's work (quoted messages followed by a clause), instance no longer used in Onshape's sense,
+the cards named (slicing card, the card listing what will be printed, print card, last-print
+card), who sees the print card, "named after the stage", the badge (detail moved to the
+reference), "code" always qualified and the start line's code and build time explained (the
+sample now has the "built …" form `code_words` writes), the Mac's Local Network permission on
+page 2, "printed on" against "not yet tried", Layers explained before use with how to choose,
+Save as profile's example renamed Heavy (Strong was made twice), the repeated "what other users
+see" on page 7 cut to a link, the gap with nothing under it, "whichever is later" for the sliced
+file, a personal Onshape account (an Onshape group of one, from `front/README.md`), "The first
+send" renamed "When the setup is done", the Download menu (it changes the button, does not act),
+the view tips' places, the panel line named once and kept apart from the summary, the
+"1 minute"/"2 minutes" figure (1 minute for the printer connector's cases, 2 for the printer's,
+`outage-model.js`), nine against ten Not connected texts (ten), message colours on the Send step
+(blue for a fact), "When it worked" replaced, section names as links on page 5, no "This page…"
+openers or empty closers, the built-in PETG profiles' missing test print said once in Print
+parts with the profile choice's cost, "good first print" and "in minutes" dropped, the stop-loop
+message explained, Linux's terminal, the nozzle check before Download, the icon during Starting,
+"simply" and the turned phrases.
+
+Declined:
+- **Voice N2, imperative headings on page 5.** "Bringing the printer connector up to date",
+  "Moving the printer connector to another computer" and "After the computer restarts" are
+  published anchors (`published.json`, `redirects.json`); renaming them needs redirect rows in
+  files this unit does not own.
+- **Cold S10 (who may Stop following)**, S13 (the printer connector's screen), S22, S23, S25 to
+  S28, S30's reference side, S32 to S35 where they fall on reference pages or help texts: other
+  writers' pages. These pages agree with the code on each.
+
+For other writers and the orchestrator:
+- **Product defect:** `delivery/connector/penguin_delivery_connector/connection_check.py`'s
+  sentence for a refused access code tells the reader to type it again when running `pair`,
+  which asks nothing. The reference pages quoting it (`printer-connector`, `errors`) should say
+  where the access code is really changed, as page 5 does; the sentence itself needs a code
+  change.
+- The badge link targets `printer-status#the-badge`; that heading must stay.
