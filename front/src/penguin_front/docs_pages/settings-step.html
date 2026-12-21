@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="1260d54b13ef00576af34eecbb970c18730d758e385de7018a06254aba4afe06">
+<meta name="penguin-docs-inputs" content="92c27874b5a3dc8190723c4092609974d9324cff8540fffba053cde1d0799757">
 <title>The Settings step · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -11,14 +11,185 @@
 <main class="docs">
 <p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
 <h1 id="the-settings-step">The Settings step</h1>
-<p>This page is being written.</p>
+<!-- covers: screens step:settings -->
+<p>The Settings step decides how your parts are printed: which filament, on which printer and nozzle,
+with which profile, and the few settings people most often change for one print. It is built for the
+common case and stays short. Every other setting is one button away, in
+<a href="/docs/glossary#advanced-settings">advanced settings</a>.</p>
+<p>A few words first. A <a href="/docs/glossary#filament">filament</a> is one material your
+<a href="/docs/glossary#onshape-group">Onshape group</a> prints with, such as PETG. A
+<a href="/docs/glossary#profile">profile</a> is a named set of slicing settings for one filament, such as
+Structural or Draft. Both come from your Onshape group's configuration, which a user edits in the
+<a href="/docs/glossary#configuration-area">configuration area</a> behind the gear in the header.</p>
+<p>A nozzle has a size, such as 0.4 mm or 0.6 mm, and a <a href="/docs/glossary#nozzle-flow">nozzle flow</a>:
+standard, or <a href="/docs/glossary#high-flow">High Flow</a> for a nozzle built to melt plastic faster. The two
+flows need different settings, so PenguinSlicer slices for the flow as well as the size. A
+<a href="/docs/glossary#printer-type">printer type</a> is a model of printer with one nozzle size and flow, such as
+a Bambu Lab H2S with a 0.6 mm High Flow nozzle.</p>
 <h2 id="filament-printer-nozzle-and-profile">Filament, Printer, Nozzle and Profile</h2>
-<p><img src="/docs/assets/settings-step.a417de37be6f.png" alt="The Settings step" width="480" height="300"></p>
+<p><img src="/docs/assets/settings-step.a417de37be6f.png" alt="The Settings step with PETG and the Structural profile chosen for the printer Shop H2S" width="480" height="300"></p>
+<p>The four fields come in this order, one under the other, because each choice limits the next.</p>
+<h3 id="filament">Filament</h3>
+<p>The <strong>Filament</strong> menu lists your Onshape group's filaments by name, in alphabetical order. A
+filament has no colour in PenguinSlicer, so two filaments of one material are told apart by their
+names.</p>
+<p>A filament that cannot be printed on the chosen printer and nozzle is greyed with &quot;Not for this
+printer&quot;. One that PenguinSlicer can no longer slice, because Orca's catalog no longer has it, is
+greyed with &quot;Can no longer be sliced&quot;. If no filament fits the printer, the step says, for example,
+&quot;None of this Onshape group's filaments fits Shop H2S. Add one with Add a filament in the
+configuration.&quot; and Next is off.</p>
+<p>Choosing another filament also chooses that filament's first profile.</p>
+<p>New work starts on PETG with the Structural profile, while the configuration offers them and they
+can be printed on the printer. Otherwise it starts on PETG's first profile that can be printed, or
+else on the first filament by name that can.</p>
+<h3 id="printer">Printer</h3>
+<p>The <strong>Printer</strong> menu lists your Onshape group's printers that PenguinSlicer can send to, by name.
+Each row has a line under the name with the printer's state and the nozzle fitted on it. The state
+is the one the <a href="/docs/glossary#printer-status-icon">printer-status icon</a> at the top right of the panel
+shows, such as Free, Printing with its percentage and who sent the print, or Not connected. A printer
+whose nozzle is not known reads &quot;Nozzle not known&quot;. The nozzle line reads, for example, &quot;Has a 0.6 mm
+High Flow nozzle.&quot;</p>
+<p>Under <strong>For download</strong>, the menu then lists each printer type your Onshape group added for download.
+PenguinSlicer slices for these models but does not send to them: you download the
+<a href="/docs/glossary#sliced-file">sliced file</a>, the file the printer runs, and print it yourself.</p>
+<p>A printer the chosen filament cannot be printed on is greyed, with a line saying which filament it
+is not for.</p>
+<p>With only one printer and nothing for download, the field is a plain line, not a menu.</p>
+<p>With no printer PenguinSlicer can send to, the field is called <strong>Printer type</strong> and lists every
+printer type PenguinSlicer slices for, under one of these lines:</p>
+<ul>
+<li>&quot;For a download. This Onshape group has no printer yet.&quot;</li>
+<li>&quot;For a download. PenguinSlicer cannot send to this Onshape group's printers yet.&quot; Your Onshape
+group has printers, but none PenguinSlicer can send to.</li>
+</ul>
+<p>Choosing a printer or printer type sets what the parts are laid out and sliced for: its plate size,
+its height limit and its profiles. It also sets the nozzle to that printer's usual one. When the
+plate size changes, the Layout step moves every <a href="/docs/glossary#instance">instance</a> (one copy of a part
+on the printer's plate) to keep the layout's place around the plate's centre.</p>
+<h3 id="nozzle">Nozzle</h3>
+<p>The <strong>Nozzle</strong> menu lists the chosen printer's nozzles, each by its size and flow. The nozzle fitted on the printer now is marked in green with the printer's name, or in grey as last
+reported by the printer when the printer is not connected. If the printer has not reported its nozzle,
+the menu says so, for example &quot;Shop H2S has not reported its nozzle yet.&quot;</p>
+<p>For a printer type, the menu lists the sizes and flows PenguinSlicer slices for on that model.
+<a href="/docs/printer-models#nozzle-sizes-and-flows">Printer models and nozzles</a> explains sizes and flows.</p>
+<h3 id="profile">Profile</h3>
+<p>The Profile menu lists the chosen filament's profiles by the names your Onshape group gave them. The
+built-in PETG, for example, offers Structural, Pulley, Mount and Draft. Point at a profile in the
+open menu to see what it is for.</p>
+<p>A quiet grey line under Profile names the Orca print settings the profile starts from, for example
+&quot;Print settings: Orca's 0.24mm Balanced Quality @BBL H2S 0.6 nozzle, with Structural's changes.&quot;
+Every profile chooses its layer thickness by its
+<a href="/docs/glossary#layers">Layers</a> (Thin, Medium or Thick), and PenguinSlicer picks the Orca print settings
+of that thickness for the printer and nozzle. When Orca has no thinner or thicker settings for the
+nozzle size, the line says so, for example &quot;Orca has nothing thinner for a 0.2 mm nozzle. Thin prints
+as Medium here.&quot;</p>
+<p>Another grey line may say that a profile sets a filament setting for one flow only, for
+example &quot;Warm sets the nozzle temperature for a High Flow nozzle only. On a 0.6 mm standard nozzle it
+prints Generic PETG's.&quot; The profile's change then does not apply on the nozzle you chose.</p>
+<h2 id="the-quick-changes">The quick changes</h2>
+<p>Under the four fields are four menus for the settings most often changed for one print. A quick
+change is a change like any other: it and advanced settings edit the same set of changes.</p>
+<table>
+<thead>
+<tr>
+<th>Menu</th>
+<th>Values</th>
+<th>The setting in Orca</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Infill</td>
+<td>10, 15, 20, 30, 40, 50, 90 and 100 %</td>
+<td>Sparse infill density</td>
+</tr>
+<tr>
+<td>Walls</td>
+<td>2, 3, 4, 5 and 6</td>
+<td>Wall loops</td>
+</tr>
+<tr>
+<td>Supports</td>
+<td>Off; On, which is tree supports placed automatically</td>
+<td>Enable support</td>
+</tr>
+<tr>
+<td>Brim</td>
+<td>Auto, Off and Outer only</td>
+<td>Brim type</td>
+</tr>
+</tbody>
+</table>
+<p>Each menu shows the value the parts will be sliced with: your change when there is one, otherwise the
+profile's own value, which is not marked as a default. Setting a menu back to the profile's value
+removes the change. When the profile's value, or a value set in advanced settings, is not one of the
+menu's values, the menu shows it as an extra entry at the top. Point at a quick change to see which
+setting it is in advanced settings, for example &quot;Sparse infill density in advanced settings&quot;.</p>
+<p>Every built-in profile has supports on, so with them the Supports menu starts at On, and Off is a
+change.</p>
+<p>Turning supports on or off changes how far apart instances must stand on the Layout step: 12 mm with
+supports on and 5 mm with them off. Turning supports on after you arranged the parts moves nothing.
+If instances are then too close, the Layout step says so and offers to arrange them again.</p>
+<h3 id="changing-the-filament-or-profile-clears-your-changes">Changing the filament or profile clears your changes</h3>
+<p>A change is a difference from one profile, and it means nothing against another. So choosing another
+filament or profile clears every change. From your first change until they are cleared, one line
+under the Profile menu warns you, for example &quot;Changing the filament or the profile clears your 2
+changes.&quot;</p>
 <h2 id="the-summary">The summary</h2>
-<p><img src="/docs/assets/change-details.a417de37be6f.png" alt="The change details open" width="480" height="300"></p>
+<p><img src="/docs/assets/change-details.a417de37be6f.png" alt="The plate summary's change details open under the pill, one line for each changed setting" width="480" height="300"></p>
+<p>From the Settings step on, three short lines under the header sum up what you are printing, the same
+on every step:</p>
+<ol>
+<li>The parts and instances, such as 2 parts · 3 instances.</li>
+<li>The filament and the profile, such as PETG · Structural, followed by a pill that counts your
+changes, such as +2 changes, while there are any.</li>
+<li>The printer or printer type and the nozzle chosen, such as Shop H2S · 0.6 mm High Flow nozzle, or
+Nozzle not known when no nozzle is chosen.</li>
+</ol>
+<p>A name too long for its line is cut short with an ellipsis, and the whole name is its tooltip.</p>
+<p>The pill's tooltip names the profile, for example &quot;The settings changed from Structural&quot;. Press the
+pill to open the change details: one line for each change, with its section, its name, your value
+and the profile's value in brackets. A quick change is named in its own words. Press elsewhere, press
+Escape or press the pill again to close it.</p>
 <h2 id="the-check-of-a-profile">The check of a profile</h2>
+<p>While the step is showing, PenguinSlicer asks the slicer (its server that runs Orca Slicer) to check the profile's changes against the
+printer type and nozzle you chose. Some printers have lower limits than others, for example on how
+fast the print head may accelerate. A value past the printer's limit gives one amber line, such as
+&quot;Structural sets Outer wall to 20000 mm/s². A Bambu Lab A1 takes at most 12000 mm/s². Choose
+another nozzle or profile.&quot; (Outer wall is Orca's name for the outer wall's acceleration.)</p>
+<p>Next is off until you choose another printer, nozzle or profile. A click on a later step's tab is
+held, and the line under the tabs says that the Settings step comes first and why. If the check
+cannot be made, for example because the server does not answer, Next stays on, since the slicer
+checks the settings again when it slices.</p>
 <h2 id="advanced-settings">Advanced settings</h2>
+<p>While nothing is changed, the <strong>Advanced settings</strong> button stands alone under the quick changes. It
+opens advanced settings, the view of every setting you can change, which covers the whole panel.
+<a href="/docs/advanced-settings">Advanced settings</a> describes it.</p>
+<p>Once a setting is changed, a yellow changes box takes the button's place. It is headed, for example,
+&quot;2 settings changed from Structural&quot;, then one line for each change, then the <strong>Advanced settings</strong>
+button. Each line is a link that opens advanced settings at that setting, with its section open and
+the setting scrolled into sight and flashed. Its tooltip says so, for example &quot;Open advanced settings
+at Brim type&quot;. A filament setting's line ends with (filament) and opens the Filament tab. The box has
+no way to clear every change; <strong>Reset all</strong> is in advanced settings.</p>
 <h2 id="the-h2ss-08-mm-nozzle">The H2S's 0.8 mm nozzle</h2>
+<p>Every built-in profile fails at the Preview step on the Bambu Lab H2S's 0.8 mm nozzle. Orca refuses
+their supports on that nozzle, and every built-in profile has supports on. The Settings step does not
+warn you about this: the failure shows only when you slice.</p>
+<p>If you print on an H2S with a 0.8 mm nozzle, choose another nozzle, or use a profile with supports
+off. <a href="/docs/built-in-profiles#the-four-profiles">The built-in profiles</a> describes each built-in profile.</p>
+<h2 id="notifications-on-this-step">Notifications on this step</h2>
+<ul>
+<li>If the configuration changed and the filament or profile you chose is gone from it, another takes
+its place, and an amber notification names both, for example &quot;PETG-CF is no longer in the
+configuration.&quot; and &quot;The parts now use PETG · Structural.&quot;</li>
+<li>If the printer's type changes, for example because you chose another printer, and the filament
+cannot be printed on it, PenguinSlicer moves to the first filament that fits and says so, for
+example &quot;PETG-CF cannot be printed on a Bambu Lab A1.&quot; with &quot;The parts now use PETG · Structural.&quot;</li>
+<li>If the printer your parts were for was removed by another user, the parts move to the next printer
+by the same rules as new work, and the Layout step says who removed it.</li>
+<li>A part that arrives after you left the Parts step is named in a notification here: it joins the
+layout on the Layout step.</li>
+</ul>
 </main>
 </body>
 </html>

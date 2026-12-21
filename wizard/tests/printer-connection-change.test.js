@@ -56,7 +56,7 @@ test('after a new access code: each state and each result, the design\'s line', 
     assert.equal(line('address', { ...printer, connection_change: c }), null, 'nothing under the other field');
   }
   const tooOld = lineOf('access_code', { printer: { ...NO_ANSWER, connection_change: change({ state: 'too_old' }) }, now: AT, offsetMin: PT });
-  assert.deepEqual(tooOld.link, { text: 'How to restart the printer connector', href: 'https://penguinslicer.popcornpenguins.com/guides/printer-connector#restart-it' });
+  assert.deepEqual(tooOld.link, { text: 'How to restart the printer connector', href: '/docs/run-the-printer-connector#restart-it' });
 });
 
 test('after a new IP address: each state and each result, the design\'s line, naming the IP address this tab entered', () => {
@@ -92,7 +92,7 @@ test('a change refused: the error report\'s two sentences under the field, red, 
   const said = lineOf('access_code', { printer: NO_ANSWER, refusal: report, now: AT, offsetMin: PT });
   assert.deepEqual(said, {
     text: 'This printer connector is too old to take changes from this page. Restart it on its computer, then enter the change again.',
-    link: { text: 'How to restart the printer connector', href: 'https://penguinslicer.popcornpenguins.com/guides/printer-connector#restart-it' },
+    link: { text: 'How to restart the printer connector', href: '/docs/run-the-printer-connector#restart-it' },
     error: true,
   });
 });

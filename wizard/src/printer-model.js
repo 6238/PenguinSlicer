@@ -4,6 +4,7 @@
 // (panel/printer-icon.js), so that every state is tested without a browser. Every field of the
 // printer object is present, null where it does not apply; a time is counted on the page's clock
 // from the moment the answer arrived.
+import { DOCS_LINKS } from './docs-links.js';
 import { badgeOf, endingRows, faultLine, hintLine, noticeOf } from './last-ending.js';
 import { caseView, followedNotice, headingLine, heardOf } from './outage-model.js';
 import * as O from './outage-sentences.js';
@@ -23,11 +24,11 @@ export const PRINTER_STATES = new Set([
 const OF_BEFORE = { heating: 'preparing', failed: 'free' };
 export const stateOf = (printer) => OF_BEFORE[printer.state] ?? printer.state;
 
-// Where "How to pair a printer" and "How to update it" lead: the page on how to pair a printer,
-// docs/guides/how-to-pair-a-printer.md, which nothing serves, read on GitHub; the second at its
-// section on bringing the printer connector up to date (wizard/README-details.md).
-export const PAIRING_GUIDE = 'https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md';
-export const UPDATE_GUIDE = `${PAIRING_GUIDE}#bringing-the-printer-connector-up-to-date`;
+// Where "How to pair a printer" and "How to update it" lead (docs-links.js): the documentation page
+// "Set up a printer", and the section of "Keep the printer connector running" on bringing the
+// printer connector up to date.
+export const PAIRING_GUIDE = DOCS_LINKS.pairPrinter;
+export const UPDATE_GUIDE = DOCS_LINKS.connectorUpdate;
 
 // Whether a body of GET /api/printer holds a printer the page can show: a state of the contract,
 // and every field the icon and the details read of the type the contract gives it (null or left

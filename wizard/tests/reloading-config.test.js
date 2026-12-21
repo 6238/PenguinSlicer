@@ -51,6 +51,40 @@ test('no reload at a move between steps while a form has changes not saved', asy
   assert.deepEqual(p.reloads, []);
 });
 
+// The help overlay (src/help/screen-help-overlay.js) keeps `screenHelpOpen` in the store while it is
+// open; the documentation's design, "The help icon and the help overlay": neither moment reloads
+// while it is open, and once it closes the idle moment counts from then.
+test('no idle reload while the help overlay is open; once it closes, one RELOAD_IDLE_S later', async () => {
+  const p = page();
+  p.store.set({ screenHelpOpen: true });
+  await p.api.get('/api/me');
+  await p.clock.advance(RELOAD_IDLE_S * 1000 * 2);
+  assert.deepEqual(p.reloads, []);
+  p.store.set({ screenHelpOpen: false });
+  await p.clock.advance(RELOAD_IDLE_S * 1000 - 1);
+  assert.deepEqual(p.reloads, []);
+  await p.clock.advance(1);
+  assert.deepEqual(p.reloads, [RELOAD_IDLE_S * 1000 * 3]);
+});
+
+test('no reload at a move between steps while the help overlay is open', async () => {
+  const p = page();
+  await p.api.get('/api/me');
+  p.store.set({ screenHelpOpen: true });
+  p.store.set({ step: 'settings' });
+  await p.clock.advance(1);
+  assert.deepEqual(p.reloads, []);
+});
+
+test('the help overlay closing while a form still has changes not saved does not reload', async () => {
+  const p = page();
+  p.store.set({ configDirty: true, screenHelpOpen: true });
+  await p.api.get('/api/me');
+  p.store.set({ screenHelpOpen: false });
+  await p.clock.advance(RELOAD_IDLE_S * 1000 * 2);
+  assert.deepEqual(p.reloads, []);
+});
+
 test('the area open with nothing changed does not hold the reload', async () => {
   const p = page();
   p.store.set({ configOpen: true, configDirty: false });

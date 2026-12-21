@@ -1,0 +1,8 @@
+{
+  "guides": [
+    {"from": "/guides/a-screen", "to": "/docs/a-screen", "anchors": ["the-list"]}
+  ],
+  "docs": [
+    {"from": "old-screen", "to": "a-screen"}
+  ]
+}

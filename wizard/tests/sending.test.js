@@ -90,48 +90,23 @@ test('no printer paired: the owner\'s heading, one sentence linking to the instr
   // phase 2 review, item 17: the owner's words, "PenguinSlicer" written as one word
   assert.equal(T.NO_PRINTER_WHAT, 'Sliced file cannot be sent directly to printer.');
   assert.equal(T.NO_PRINTER_LINK, 'Follow these instructions to pair a printer with PenguinSlicer.');
-  assert.equal(PAIRING_GUIDE, 'https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md');
+  assert.equal(PAIRING_GUIDE, '/docs/set-up-a-printer');
   // nothing of Orca Slicer or Bambu Studio, nor the group
   assert.doesNotMatch(JSON.stringify(v.message), /Orca|Bambu|Meanwhile|Popcorn/);
 });
 
-test('the page the Send step links to is in the repository and tells a user from there what to do, where to type the code and how to unpair', () => {
-  const page = readFileSync(new URL('../../docs/guides/how-to-pair-a-printer.md', import.meta.url), 'utf8');
-  assert.ok(PAIRING_GUIDE.endsWith('/blob/main/docs/guides/how-to-pair-a-printer.md'));
-  assert.ok(page.replace(/\s+/g, ' ').includes(`"${T.NO_PRINTER_WHAT}"`), 'the page names the message that leads to it');
-  for (const heading of ['## What you need', '## At the computer running the printer connector', '## In PenguinSlicer', '## Pairing again']) {
-    assert.ok(page.includes(`\n${heading}\n`), heading);
-  }
-  assert.match(page, /printer details/);
-  assert.match(page, /on every step/);
-});
-
-test('the page the Send step links to starts with what to do, names the Send step, writes out the install, and says nothing of the inside of the service', () => {
+// Pages of before link to docs/guides/how-to-pair-a-printer.md on GitHub, and its section on bringing
+// the printer connector up to date; the page is now a short pointer to the documentation pages
+// (the user documentation's design, "The old guide pages move").
+test('the page pages of before link to on GitHub points to the documentation, keeping its section on updating', () => {
   const page = readFileSync(new URL('../../docs/guides/how-to-pair-a-printer.md', import.meta.url), 'utf8');
   const flat = page.replace(/\s+/g, ' ');
-  // the opening, up to the first section, says what pairing is and does, not what is unconfirmed
-  const opening = page.split('\n## ')[0];
-  assert.ok(opening.includes('Pairing joins a printer connector to your Onshape group'), 'the page opens with what pairing does');
-  assert.ok(opening.split(/\n\n/).length <= 5, 'the opening is short');
-  assert.match(flat, /PenguinSlicer's \*\*Send\*\* step/);
-  // the unconfirmed steps stand in one section at the end
-  const sections = [...page.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
-  assert.equal(sections.at(-1), 'What has not been tried at a real printer');
-  // the setup is uv, one download of connector.py from PenguinSlicer's own address, and the
-  // commands in each system's form, with no address typed into them
-  assert.match(page, /uv self update/);
-  assert.match(page, /curl -fLo connector\.py ADDRESS\/connector\.py && chmod \+x connector\.py/);
-  for (const command of ['pair', 'run', 'status']) {
-    assert.ok(flat.includes(`uv run connector.py ${command}`), `uv run connector.py ${command}`);
-    assert.ok(flat.includes(`./connector.py ${command}`), `./connector.py ${command}`);
-  }
-  assert.doesNotMatch(flat, /pip install|python -m|--backend|--dev/);
-  for (const heading of ['## Bringing the printer connector up to date', '## When something is wrong']) {
-    assert.ok(page.includes(`\n${heading}\n`), heading);
-  }
-  assert.doesNotMatch(flat, /not yet written: until they are|builders/);
-  // nothing of the inside of the service, nor of one kind of user
-  assert.doesNotMatch(flat, /server|keys|school|Popcorn|6238 \(/);
+  assert.match(page, /^# How to pair a printer$/m);
+  assert.ok(flat.includes(`"${T.NO_PRINTER_WHAT}"`), 'the page names the message that led to it');
+  assert.ok(flat.includes('(https://penguinslicer.popcornpenguins.com/docs/set-up-a-printer)'));
+  assert.match(page, /^## Bringing the printer connector up to date$/m);
+  assert.ok(flat.includes('(https://penguinslicer.popcornpenguins.com/docs/run-the-printer-connector#bringing-the-printer-connector-up-to-date)'));
+  assert.ok(page.split('\n').length < 40, 'a short pointer');
 });
 
 test('a free printer, and one whose last print failed, take a plate: the plate-clear line above Send to its name, with the caret', () => {

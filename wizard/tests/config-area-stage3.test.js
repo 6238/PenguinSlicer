@@ -55,8 +55,29 @@ function setUp({ answer = answerOf() } = {}) {
   registry.register({ id: STAGE_3_SECTIONS.history, label: 'History', apart: true, first: 'entries', screens: { entries: () => {} } });
   const area = createConfigArea({ root, registry, store, api, clock: { now: () => 0 }, storage: null, panel: null, extend: {} });
   const $ = (selector) => root.querySelector(selector);
-  return { area, reads, chosen, $, registry };
+  return { area, reads, chosen, $, registry, store };
 }
+
+// The area tells the store which screen it draws (the documentation's details, "Which help text"),
+// so the help overlay picks that screen's help text.
+test('the area keeps configScreen in the store: the screen it draws, and null once closed', async () => {
+  const { area, store, $ } = setUp();
+  assert.equal(store.get().configScreen, null);
+  await area.open(filamentSectionId('dpetg'), FILAMENT_SCREENS.profile, { profile: 'Structural' });
+  assert.deepEqual(store.get().configScreen, { section: 'filament_dpetg', screen: 'profile' });
+  $('#cfg-nav').children.find((c) => c.dataset.section === 'history').click();
+  assert.deepEqual(store.get().configScreen, { section: 'history', screen: 'entries' });
+  area.close();
+  assert.equal(store.get().configScreen, null);
+});
+
+test('before the configuration is read, configScreen names the first section\'s screen it opens on', async () => {
+  const { area, store } = setUp();
+  const opening = area.open();
+  assert.deepEqual(store.get().configScreen, { section: 'printers', screen: 'list' });
+  await opening;
+  assert.deepEqual(store.get().configScreen, { section: 'printers', screen: 'list' });
+});
 
 // What a list of sections shows: each heading and line, and each button by its section or group.
 const shown = (into) => into.children.map((c) => {
