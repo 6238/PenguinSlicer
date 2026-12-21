@@ -251,3 +251,16 @@ def test_an_onshape_5xx_is_a_failure_of_that_call_made_once_per_request(client, 
     answer = post_pick(client)
     assert (answer.status_code, answer.get_json()["code"]) == (503, "onshape.unreachable")
     assert steps(onshape).count(step) == 1
+
+
+def test_a_part_id_with_a_slash_is_read_and_sent_escaped(client, onshape):
+    # SEEN Mon 2026-12-21: a click on a part of a configured Part Studio carried
+    # selectionId "J/D"; the export's address must carry it as one segment.
+    onshape.parts = onshape.parts + [{"partId": "J/D", "name": "Slashed",
+                                      "bodyType": "solid"}]
+    body = pick_body()
+    body["pick"] = {"selectionType": "BODY", "selectionId": "J/D",
+                    "workspaceMicroversionId": "6cb878604ce2ec295cce48ff"}
+    answer = post_pick(client, body)
+    assert answer.status_code == 200, answer.get_json()
+    assert answer.headers["X-PenguinSlicer-Part-Name"] == "Slashed"

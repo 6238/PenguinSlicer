@@ -321,8 +321,9 @@ class OnshapeStandIn:
             # SEEN Sun 2026-12-06: the units answered, read as the file has them.
             return standin._answer("units", lambda: (200, standin.units))
 
-        @app.get(base + "/parts/d/<d>/<wvm>/<wvm_id>/e/<e>/partid/<part>/stl")
-        def export(d, wvm, wvm_id, e, part):
+        @app.get(base + "/parts/d/<d>/<wvm>/<wvm_id>/e/<e>/partid/<path:part>/stl")
+        def export(  # `path`: a part id may hold `/`, sent as %2F, which WSGI decodes
+                d, wvm, wvm_id, e, part):
             # SEEN Sun 2026-12-06: a redirect to another Onshape host
             # (`cad-usw2.onshape.com/modelexport`) that takes the token; the stand-in points
             # to its own address in its place. Its status `307` and a signed query: BELIEVED
