@@ -118,3 +118,102 @@ names, words and enforced terms' first uses was run instead and removed.
 ## Not finished
 
 Nothing of the unit's list.
+
+## The content reviews applied (Mon 2026-12-21, branch `build/doc-fix-ref-steps`)
+
+Under [the orchestrator's rulings](../reviews/content-review-rulings.md), on
+[the cold reader's review](../reviews/cold-reader-review.md) and
+[the voice and audience review](../reviews/voice-and-audience-review.md). Commit 334cc695.
+`check_docs.py` prints ok; `make -C docs/user test` 80 passed; render check current.
+
+### Blocking findings (cold reader) in these pages
+
+- **B1, no way to tell the developers.** Each page that quotes "Tell PenguinSlicer developers…"
+  (signing-in, preview-step, and advanced-settings, which now quotes the Filament tab's failure)
+  links "When something goes wrong" for what to send and to whom, and says nothing else. The
+  section `reporting-a-problem` is not on this branch yet, so the renderer refused the anchor: the
+  links go to the page's top until the how-to writer's section merges.
+- **B2, "loses nothing" without its condition.** signing-in states both conditions where it says
+  the browser keeps work: work unused for 12 hours is dropped (`PLATE_UNUSED_H`), and a different
+  person signing in on that browser clears it. The sign-in paragraph that says work comes back links
+  that section.
+- **B3, two senses of "the printer's screen".** Every prose use is now "the printer's touchscreen"
+  or "the printer's screen in the configuration area". Each quoted product message that says "the
+  printer's screen" is followed by a sentence saying it means the touchscreen (send-step,
+  printer-status).
+- **B4, printer type.** The pages link the glossary at first use and do not define it again; the
+  definition block of settings-step is gone, and send-step no longer redefines it.
+- **B5** is not in these pages.
+
+### Must-fix findings (voice) in these pages
+
+- **M2, definitions written for a rule.** settings-step's block of definitions removed; every
+  bracketed definition the review lists (parts-step, signing-in, settings-step, advanced-settings,
+  layout-step, preview-step, send-step, printer-status) removed or turned into a plain clause; the
+  "slicer" is no longer explained.
+- **M3, "believed", "span", "bound", "simulated printer".** Replaced by what was and was not tried:
+  parts-step (Onshape's change reports), send-step (the heading is now "A model nobody has printed
+  on yet"; the AMS, the stop, the ending's times), printer-status (Not connected cases, the printer
+  notice, the time forms now "at a time", "between two times", "before a time").
+- **M4, overloaded sentences.** settings-step's starting filament split in three; advanced-settings'
+  own-value choice and dropped-change sentences rewritten as the review proposed; preview-step's
+  change rule rewritten as proposed; send-step's Not connected cell moved to four bullets.
+- **M1** is not in these pages.
+
+### Should-fix and minor findings applied
+
+- "Wizard", "trip", "yearly allowance", "the server's sentence", "the words PenguinSlicer uses for
+  its own faults", "the generated list", "each time this page is built", pixel widths, "4:3 from
+  520 px": gone.
+- Layers: settings-step now says how to choose (Thin for the truest outlines and the longest time,
+  Thick for a quick check, Medium for most parts; in PETG thick layers barely print faster), lists
+  the four built-in PETG profiles with what each is for, says the choice can double print time, and
+  says once that nothing recorded shows the built-in PETG profiles test printed since their settings
+  were chosen.
+- "Stands", "the card of the last print" (now "the last-print card"), "the card of what will be
+  printed", "the fetch of", "a click on … is held", "No keyboard support goes beyond…", "A change is
+  a difference from one profile…", "A send the printer connector refuses all the same", "Note that",
+  "a wait repeated", "A few words first.", "Some things to know:", "Some things follow from this:",
+  page-announcing openers: rewritten or cut.
+- Passives with a known actor (parts-step, signing-in, advanced-settings, send-step) made active.
+- Design detail cut: "(first, and focused)", "Its height never changes", "adds no width", "drawn
+  white with blue words", "since a number field cannot hold the % sign"; the screen reader's
+  sentences moved to one section at the end of printer-status.
+- Binary STL: parts-step says to choose binary when exporting.
+- 300 seconds written as 5 minutes (parts-step, preview-step), the code's `RETRY_TOTAL_S`.
+- S10, who may Stop following: read in the code. Against the current front server the printer
+  details hold no Stop following (`printer-icon.js`, `drawTail`); the print card offers it for the
+  card's print, the user's own or another user's (`print-card.js`, `stop`). send-step and
+  printer-status now say so.
+- S20, "a gap with nothing under it": preview-step now says part of the model hangs in the air.
+- S25, S26: the step pages no longer claim the errors page holds "every message" or "exact
+  sentences".
+- S27, "send a new slice" on the Parts step: parts-step explains why a part refusal speaks of slicing.
+- S28, slices per user: preview-step now gives the limit of four slices and prints followed at
+  once, with the front server's message.
+- S30, colours: send-step says its fact messages are blue where other steps use grey (the wizard's
+  guide, "One style of message").
+- Minor: signing-in's "When the configuration changes" is its own section; layout-step explains
+  "waits beside the plate" at first use and names the Send step's Lay out for button the same way
+  as send-step; the Onshape-assembly sense of "instance" was already gone.
+
+### Declined, with the reason
+
+- **Renaming the headings "The check of a profile" (settings-step) and "Times" (printer-status).**
+  Both are agreed stub anchors that other writers' pages link (`filaments-section` links the first,
+  a how-to page the second); renaming them would break those links. Lower-level headings of my own
+  ("Lines that may stand under any state", send-step's "Times") were renamed.
+- **"Classroom" inside the quoted sign-in refusal** stays: it is the product's sentence. My own prose
+  now says "company".
+- **The send-step note that a send through the printer connector of several printers has reached
+  the H2S**: not added, since no agent of this unit can read the log; the page claims nothing seen.
+
+### What another writer must agree with
+
+- **Printer type.** These pages use the glossary's meaning, a model with one nozzle size and flow;
+  the code's printer type is `{printer, nozzle_flow}`, where Orca's printer profile carries the
+  nozzle size (`wizard/src/plate-target.js`). The glossary writer should keep that meaning.
+- **Stop following** is on the print card only, for anyone who sees that card; `watch-a-print` and
+  `errors` should not say it is in the printer details.
+- **`reporting-a-problem`**: once the how-to section merges, the three links named above can take
+  the anchor.
