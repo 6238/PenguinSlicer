@@ -138,6 +138,15 @@ def faults_of(*texts):
     ("Garage P2S", "a name the scene does not hold"),
     ("Serial 0938FE000000001", "a serial number the scene does not hold"),
     ("01P00A00004F2A", "a serial number the scene does not hold"),
+    ("01p00a00004f2a", "a serial number the scene does not hold"),
+    ("Serial 093800000000017", "a serial number the scene does not hold"),
+    ("popcorn penguins", "a name the scene does not hold"),
+    ("Mail sam@example.org", "an email address"),
+    ("Saved in /home/someone/printer-connector", "a path of a computer's folders"),
+    ("Saved in /Users/someone/Printer Connector", "a path of a computer's folders"),
+    ("At fe80::1c2a:3bff:fe4d:12", "an IPv6 address"),
+    ("Open popcornpenguins.com", "a host name other than PenguinSlicer's own"),
+    ("Runs on printers.example.net", "a host name other than PenguinSlicer's own"),
 ], ids=lambda v: v if isinstance(v, str) and len(v) < 40 else None)
 def test_the_picture_check_refuses_each_planted_text_naming_it(text, rule):
     [fault] = faults_of("Shop H2S is free", text)
@@ -168,7 +177,8 @@ def test_the_picture_check_passes_every_name_address_and_serial_of_the_scene():
     scene = docs_scene.Scene()
     texts = sorted(scene.names()) + sorted(docs_scene.SERIALS) + sorted(docs_scene.ADDRESSES) + [
         "Sam Rivera · Quillmont Makers", "Onshape group", "Printed 3 instances of bracket and pulley on Shop H2S.",
-        "Orca Slicer 2.4.2", "0.6 mm High Flow", "PETG · Structural", "Saved at 10:30"]
+        "Orca Slicer 2.4.2", "0.6 mm High Flow", "PETG · Structural", "Saved at 10:30",
+        "https://penguinslicer.popcornpenguins.com/connector.py", "Layer 13 of 13 · 12:05"]
     assert docs_pictures.text_faults(texts, scene) == []
 
 
@@ -176,6 +186,44 @@ def test_the_names_the_check_refuses_come_from_the_examples_and_fakes_but_never_
     foreign = docs_pictures.foreign_names()
     assert {"6238 (Popcorn Penguins)", "FRC 1678", "Alex's house", "Garage P2S", "0938FE000000001"} <= foreign
     assert not foreign & docs_scene.Scene().names()
+
+
+def test_taking_a_picture_checks_every_text_its_page_shows(monkeypatch):
+    """take() as the command calls it, its browser, page and panel stood in for: the texts the page
+    gives are checked, so a picture whose page shows a planted text comes back with its fault."""
+    planted = "Paired by Jo Park"
+
+    class Page:
+        def set_default_timeout(self, ms): pass
+        def on(self, event, handler): pass
+        def evaluate(self, script):
+            return ["Shop H2S is free", planted] if script == docs_pictures.PAGE_TEXTS else True
+        def screenshot(self, **options): return b"picture"
+
+    class Context:
+        def new_page(self): return Page()
+        def close(self): pass
+
+    class Browser:
+        def new_context(self, **options): return Context()
+
+    class Server:
+        def __init__(self, dist, printer): pass
+        def __enter__(self): return self
+        def __exit__(self, *exc): return False
+
+    class Panel:
+        def __init__(self, page, server, scene, width, height):
+            self.problems, self.clip = [], None
+
+    monkeypatch.setattr(docs_pictures, "_browser_modules", lambda: (None, None, None, Server))
+    monkeypatch.setattr(docs_scene, "attach", lambda server, scene: server)
+    monkeypatch.setattr(docs_pictures, "Panel", Panel)
+    monkeypatch.setattr(docs_pictures, "crop", lambda page, clip: {})
+    monkeypatch.setitem(docs_pictures.REACHES, "planted", lambda scene, open_page: open_page())
+    data, faults = docs_pictures.take(Browser(), {"name": "planted", "reach": "planted", "width": 480})
+    assert data == b"picture"
+    assert [f for f in faults if planted in f and "a name the scene does not hold" in f], faults
 
 
 # ---- the size budget

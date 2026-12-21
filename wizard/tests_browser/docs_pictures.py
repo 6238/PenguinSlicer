@@ -10,8 +10,10 @@ them.
   fixed clock and time zone.
 - Before a picture is kept, every text of the page is read (the visible text and every title,
   aria-label, placeholder and value) and the picture is refused, naming the text, for a word the
-  documentation never uses, an IPv4 address outside the documentation ranges, or a name or serial
-  number the scene does not hold (`text_faults`). A request the scene does not answer, or an error
+  documentation never uses, an IPv4 address outside the documentation ranges, a name (in any case)
+  or serial number (in any case, or of figures only) the scene does not hold, an email address, a
+  host name other than PenguinSlicer's own, a home folder's path or an IPv6 address
+  (`text_faults`). A request the scene does not answer, or an error
   of the page, refuses the picture too.
 - A picture over MAX_PICTURE_BYTES, or all of them over MAX_ALL_BYTES, is refused (`budget_faults`).
 - Only a picture whose bytes changed is written (`write_pictures`); the manifest gives each picture's
@@ -74,6 +76,18 @@ _IPV4_RE = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d.])")
 #: release's version (20261127T221405Z) is not one.
 _SERIAL_RE = re.compile(r"\b(?=[0-9A-Z]*\d)(?=[0-9A-Z]*[A-Z])[0-9A-Z]{12,16}\b")
 _VERSION_RE = re.compile(r"\d{8}T\d{6}Z")
+#: The same, in lower case or of figures only (a serial typed by hand, or another maker's form).
+_SERIAL_OTHER_RE = re.compile(r"\b(?:(?=[0-9a-z]*\d)(?=[0-9a-z]*[a-z])[0-9a-z]{12,16}|\d{12,16})\b")
+#: An email address, a host name, a home folder's path and an IPv6 address: nothing of the scene's
+#: is any of them, but the product's own address.
+_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_HOST_RE = re.compile(r"(?<![\w@.-])(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|app|edu|local|lan|internal|co|uk|de)\b",
+                      re.IGNORECASE)
+OWN_HOSTS = {"penguinslicer.popcornpenguins.com"}
+_PATH_RE = re.compile(r"(?:/home/|/Users/|/root/|[A-Za-z]:\\Users\\)[^\s]*")
+#: Eight groups, or fewer with "::"; a time of day ("10:05:30") is neither.
+_IPV6_RE = re.compile(r"(?<![\w:])(?=[0-9a-f:]*::|(?:[0-9a-f]{1,4}:){7})[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?![\w:])",
+                      re.IGNORECASE)
 #: The keys under which the examples and fakes hold a person's, an Onshape group's, a printer's or a
 #: printer connector's name: `name` inside these, and inside any key ending `_by`.
 _NAMED_BY = {"user", "groups", "sender", "by", "connectors", "printer_connector", "additions", "removed",
@@ -126,7 +140,8 @@ def foreign_names(root=ROOT):
 
 
 def _whole(text, word):
-    return re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", text) is not None
+    """Whether `word` stands in `text` as a whole, whatever its case ("popcorn penguins" too)."""
+    return re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", text, re.IGNORECASE) is not None
 
 
 def orca_words():
@@ -172,10 +187,21 @@ def text_faults(texts, scene, orca=()):
         if named:
             found.append(("a name the scene does not hold", named[0]))
         plain = _VERSION_RE.sub("", text)
+        held = {s.lower() for s in docs_scene.SERIALS}
         serial = [s for s in _SERIAL_RE.findall(plain) if s not in docs_scene.SERIALS] + \
-            sorted(s for s in serials if s in plain)
+            [s for s in _SERIAL_OTHER_RE.findall(plain) if s.lower() not in held] + \
+            sorted(s for s in serials if s.lower() in plain.lower())
         if serial:
             found.append(("a serial number the scene does not hold", serial[0]))
+        for rule, pattern in (("an email address", _EMAIL_RE), ("a path of a computer's folders", _PATH_RE),
+                              ("an IPv6 address", _IPV6_RE)):
+            hit = pattern.search(text)
+            if hit:
+                found.append((rule, hit.group(0)))
+        if not _EMAIL_RE.search(text):
+            host = [h.group(0) for h in _HOST_RE.finditer(text) if h.group(0).lower() not in OWN_HOSTS]
+            if host:
+                found.append(("a host name other than PenguinSlicer's own", host[0]))
         for rule, what in found:
             if shown is None:
                 at = text.find(what)

@@ -110,13 +110,13 @@
    "wizard_src": "306da05a399b1f4ca218f92fe36c621f6b4441d6ce8b85a2d66b8eabd4427b3b"
   },
   "help-overlay": {
-   "bytes": 161483,
+   "bytes": 156257,
    "pixels": [
     960,
     1280
    ],
-   "sha256": "f8d401fe33652a47e78bccf736a6f2150f2dc70981e7115986616995bde0f63a",
-   "wizard_src": "306da05a399b1f4ca218f92fe36c621f6b4441d6ce8b85a2d66b8eabd4427b3b"
+   "sha256": "3e4ae6e0e5a234d4621df70fe4375c025091ad5cbf3813eeaec8e42cf8f22357",
+   "wizard_src": "63e2f08c9921e55e8bbbe16a59470b52872c04ff6fd4ca0d98fb7c89d1b74995"
   },
   "history-entries": {
    "bytes": 129085,
