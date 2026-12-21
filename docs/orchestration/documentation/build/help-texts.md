@@ -102,3 +102,58 @@ Word counts, by the renderer's rule (the body's blocks, split on spaces; the bud
 
 Nothing of the unit's list. The documentation check's own run on these sources waits for `check`
 to merge.
+
+## The content reviews' fixes (Mon 2026-12-21)
+
+Applied on `build/doc-fix-help-texts`, under
+[the rulings](../reviews/content-review-rulings.md), from
+[the cold reader's review](../reviews/cold-reader-review.md) and
+[the voice and audience review](../reviews/voice-and-audience-review.md):
+
+- **The reader opens every text:** "Here you …" in all 18, where 12 opened with "This step",
+  "This task" or "This screen".
+- **List items are actions only.** "Read …" items became a sentence after the list (From
+  PenguinSlicer's catalog, What it changes) or were dropped (Its printers). Link labels are no
+  longer the subject of a sentence ("The link **How to run it** gives the commands").
+- **Niche cases take one clause:** the H2S's 0.8 mm nozzle is one sentence at the end of
+  `step-settings`, which now leads with the greyed printer and the cleared changes. The P2S is a
+  clause in `step-send`, `config-add-printer`, `config-printers` and `config-add-download`.
+- **One name per thing:** "the printer's touchscreen" for the device, "its screen in
+  PenguinSlicer" for the place; "build plate" for the printer's plate; "Onshape's right panel";
+  "pairing code"; "a printer of another model or nozzle" in `step-send`; "every profile
+  PenguinSlicer ships" in place of the unexplained "built-in profile"; `config-add-download`
+  defines a printer type as the glossary does.
+- **Untested items in plain words:** "Nobody has yet tried …", "Nobody has yet printed with a
+  profile made here".
+- **Smaller fixes:** "whichever is later" for the two hours (S21); "Watch the slicing card until
+  the result appears"; `config-connector` says to start the printer connector if it is not
+  running, not to restart it; Save again and Revert named on `config-filament` and
+  `config-profile`; one sentence on choosing Layers in `config-profile`; "When it worked" replaced.
+
+Checked: `make -C docs/user render` (help texts' module written), `check_docs.py` whole: ok;
+`make -C docs/user test`: 80 passed; `make -C wizard test`: Node 2,356 and tools 472 passed.
+
+| Help id | Words |
+|---|---|
+| `step-parts` | 130 |
+| `step-settings` | 132 |
+| `step-layout` | 140 |
+| `step-preview` | 140 |
+| `step-send` | 135 |
+| `advanced-settings` | 135 |
+| `config-printers` | 128 |
+| `config-printer` | 136 |
+| `config-connector` | 135 |
+| `config-pair` | 120 |
+| `config-add-printer` | 136 |
+| `config-add-download` | 116 |
+| `config-filament` | 134 |
+| `config-add-filament` | 117 |
+| `config-profile` | 134 |
+| `config-add-profile` | 120 |
+| `config-profile-advanced` | 124 |
+| `config-history` | 137 |
+
+Not confirmed: the Layers sentence ("Thin layers give the truest outlines and take longest.
+Thick layers suit a quick check.") follows the voice review's summary of the built-in profiles
+page, not a measurement.

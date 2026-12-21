@@ -12,7 +12,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Advanced settings holds every slicing setting you can change, under Orca Slicer's own names, sections and explanations."
+            "text": "Here you change any slicing setting PenguinSlicer offers, under the names, sections and explanations Orca Slicer uses."
           }
         ]
       },
@@ -32,18 +32,18 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Filament"
             },
             {
-              "text": " for the filament's own values, such as temperatures."
+              "text": " for values such as temperatures."
             }
           ],
           [
             {
-              "text": "Change a value. A changed setting gets a tinted background, a bar and a dot, and "
+              "text": "Type or choose a value. A changed setting gets a tinted background, a bar and a dot. Press "
             },
             {
               "bold": "Reset"
             },
             {
-              "text": " under it puts it back."
+              "text": " under it to put it back."
             }
           ],
           [
@@ -65,7 +65,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Back to Settings"
             },
             {
-              "text": " to leave. Escape does not close this view."
+              "text": " when you are done. Escape does not close this view."
             }
           ]
         ]
@@ -73,7 +73,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Point at a setting's name to read Orca Slicer's explanation of it. A value the setting cannot take is refused where you type it. Changing the filament or the profile on the Settings step clears every change, and "
+            "text": "To read Orca Slicer's explanation of a setting, point at its name. A value the setting cannot take is refused where you type it, with the range it takes. Changing the filament or the profile on the Settings step clears every change. "
           },
           {
             "bold": "Reset all"
@@ -88,7 +88,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Advanced settings, and every setting you can change",
       "href": "/docs/advanced-settings"
     },
-    "source": "c8dbaa6a97a2f54c3456cb583225dcf88067887cd83a68e5a4df6563735bec0f"
+    "source": "146b2c15a2f24f7b25ea7fd4cf616911f6880eb2dee469a14a9225a03b931bc1"
   },
   "config-add-download": {
     "title": "Add a printer type for download",
@@ -99,7 +99,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "This task adds a printer type to For download: a printer model and nozzle that PenguinSlicer slices for without sending to. Use it for a printer PenguinSlicer cannot send to yet, such as a P2S, or for a printer that has no printer connector."
+            "text": "Here you add a printer type that PenguinSlicer slices for without sending to it. A printer type is a printer model with a nozzle size and flow. Use this for a printer PenguinSlicer cannot send to yet, such as a P2S, or one with no printer connector."
           }
         ]
       },
@@ -130,7 +130,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Flow"
             },
             {
-              "text": " where that size comes both Standard and High Flow."
+              "text": " where that size comes in both Standard and High Flow."
             }
           ],
           [
@@ -149,7 +149,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "The printer type then appears under For download in the Printer menu of the Settings step, and the Send step offers the sliced file as a download. Each model can be listed once. Printers with two nozzles, such as the H2D, are not offered."
+            "text": "The printer type then appears under For download in the Printer menu of the Settings step, and on the Send step you download the sliced file for it. Each model can be listed once. Printers with two nozzles, such as the H2D, are not offered."
           }
         ]
       }
@@ -158,7 +158,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Printers, printer connectors and nozzles in the configuration area",
       "href": "/docs/printers-section#for-download"
     },
-    "source": "2dccc69d5323d0f659e9b46f4f07481f00df1ee499f4941a4c39687d9cd5127a"
+    "source": "615e9213586c5e41c71844a2da3ae5e8dbd7800f8d73bbe1756d845a50e5e440"
   },
   "config-add-filament": {
     "title": "Add a filament",
@@ -169,7 +169,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "This task adds filaments from PenguinSlicer's catalog to your Onshape group's configuration."
+            "text": "Here you add filaments from PenguinSlicer's catalog to your Onshape group's configuration."
           }
         ]
       },
@@ -225,7 +225,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Each new filament gets one profile, Standard, with Orca Slicer's values and Medium layers. A catalog filament you already have can be added again: the copy takes a number after its name, such as Generic PETG 2. A row that says it is not for one of your printers cannot be printed on that printer. The configuration holds at most 20 filaments."
+            "text": "Each new filament gets one profile, Standard, with Orca Slicer's values and Medium layers. You can add a catalog filament you already have: the copy gets a number after its name, such as Generic PETG 2. A row that says it is not for one of your printers cannot be printed on that printer. The configuration holds at most 20 filaments."
           }
         ]
       }
@@ -234,7 +234,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Add a filament and make your own profile",
       "href": "/docs/filaments-and-profiles#add-a-filament"
     },
-    "source": "a623f8f2306b2f03c1a75997aee723422b866985dcbd5f2fc602d93d4d81ba6a"
+    "source": "e32fd98b532eab5c9f81746b9687e8f73e0df4b128b7a839f631bf7279bcba64"
   },
   "config-add-printer": {
     "title": "Add a printer",
@@ -245,7 +245,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "This task adds a printer to a printer connector, so that everyone in your Onshape group can send to it."
+            "text": "Here you add a printer to a printer connector, so that everyone in your Onshape group can send to it."
           }
         ]
       },
@@ -253,7 +253,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
         "ul": [
           [
             {
-              "text": "On the printer's screen, turn on LAN Only Mode and Developer Mode. PenguinSlicer reaches a printer only when both are on."
+              "text": "On the printer's touchscreen, turn on LAN Only Mode and Developer Mode. PenguinSlicer reaches a printer only when both are on."
             }
           ],
           [
@@ -282,13 +282,13 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Access code"
             },
             {
-              "text": ". "
+              "text": ". The link "
             },
             {
               "bold": "Where to find these on the printer's screen"
             },
             {
-              "text": " says where."
+              "text": " shows where each one is on the printer's touchscreen."
             }
           ],
           [
@@ -307,7 +307,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "The printer connector then connects to the printer, which can take a while. When it worked, a green line says the printer is added. When it did not, the line says what went wrong, such as an access code the printer rejected, and what to check. You can add a P2S, but PenguinSlicer cannot send to one yet: add a P2S under For download to slice for it."
+            "text": "The printer connector then connects to the printer, which can take a while. A green line says when the printer is added. If it is not, the line says what went wrong, such as an access code the printer rejected, and what to check. A P2S can be added, but PenguinSlicer cannot send to one yet."
           }
         ]
       }
@@ -316,7 +316,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Set up a printer",
       "href": "/docs/set-up-a-printer#add-the-printer"
     },
-    "source": "d75beb1ae8dec4e55cee55e65126e93cd95f156322f082ee9ee70544f471dec4"
+    "source": "b36276238147b1eaae8612464c1edca1231ca96023322887d1adfc8db601beca"
   },
   "config-add-profile": {
     "title": "Add a profile",
@@ -327,7 +327,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "This task adds a profile to a filament, starting from one of the profiles it already has."
+            "text": "Here you add a profile to a filament, starting from one of the profiles it already has."
           }
         ]
       },
@@ -341,7 +341,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Name"
             },
             {
-              "text": ", such as Strong."
+              "text": ", such as Strong. It has 1 to 40 characters and differs from the filament's other profiles."
             }
           ],
           [
@@ -357,13 +357,13 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
           ],
           [
             {
-              "text": "Choose "
+              "text": "Choose the profile to "
             },
             {
               "bold": "Start from"
             },
             {
-              "text": ". The new profile starts with that profile's layers and changes."
+              "text": ". The new profile copies its layers and changes."
             }
           ],
           [
@@ -382,7 +382,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "The new profile's screen then opens. Change its Layers and its settings there, and save. Everyone in your Onshape group can then choose it. A name has 1 to 40 characters and differs from the filament's other profiles. Profiles made in the configuration area have not yet been tried on a real print, so watch the first one."
+            "text": "The new profile's screen then opens. Change its layers and settings there, and save. Everyone in your Onshape group can then choose it. Nobody has yet printed with a profile made here, so watch its first print."
           }
         ]
       }
@@ -391,7 +391,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Add a filament and make your own profile",
       "href": "/docs/filaments-and-profiles#make-a-profile"
     },
-    "source": "f0fecadb1434299a740245d8ad09a67fd7aa3603a803fde6b08e4cc68202fff3"
+    "source": "fa89252859bbd537682a6ff5011f4ff13efc77b22214322a1ab85e5f70a2021c"
   },
   "config-connector": {
     "title": "A printer connector",
@@ -402,7 +402,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "This screen shows one printer connector: its status, the kind of computer it runs on, who paired it, and its printers. A printer connector is the small program that passes PenguinSlicer's prints to the printers on its network."
+            "text": "Here you rename or remove one printer connector, the small program that passes PenguinSlicer's prints to the printers on its network. The screen also shows its status, the kind of computer it runs on, who paired it, and its printers."
           }
         ]
       },
@@ -410,7 +410,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
         "ul": [
           [
             {
-              "text": "Change its name, then press "
+              "text": "Type a new name, then press "
             },
             {
               "bold": "Save"
@@ -421,24 +421,13 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
           ],
           [
             {
-              "text": "Read "
-            },
-            {
-              "bold": "Its printers"
-            },
-            {
-              "text": ". You add printers in the Printers section."
-            }
-          ],
-          [
-            {
-              "text": "Read "
+              "text": "Before you move it to another computer, follow "
             },
             {
               "bold": "Moving this printer connector to another computer"
             },
             {
-              "text": " before you move it."
+              "text": "."
             }
           ],
           [
@@ -457,7 +446,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Offline means PenguinSlicer has not heard from it. Check that the computer running the printer connector is on and that the program is running, and restart it there. After a removal, delete the printer connector from that computer if it will not run again: its files hold the printers' access codes."
+            "text": "Offline means PenguinSlicer has not heard from it. Check that the computer running the printer connector is on, and start the printer connector if it is not running. You add printers in Printers, not here. After a removal, delete the printer connector from that computer if it will not run again, because its files hold the printers' access codes."
           }
         ]
       }
@@ -466,7 +455,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Printers, printer connectors and nozzles in the configuration area",
       "href": "/docs/printers-section#a-printer-connectors-screen"
     },
-    "source": "833cfe158a5966f0dd83fd974071245e1c06d7aaddba26809ae453598d33c33d"
+    "source": "acd978a217fabcb9096c09f1ef9c25ee19b2b4daa0b5166f110ea6f6ed48b48a"
   },
   "config-filament": {
     "title": "A filament",
@@ -477,7 +466,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "A filament's section holds one filament of your Onshape group's configuration and its profiles. A profile says what a print is for, how thick its layers are and how it changes Orca Slicer's settings."
+            "text": "Here you rename or remove one filament of your Onshape group's configuration, and reach its profiles. A profile says what a print is for, how thick its layers are and which of Orca Slicer's settings it changes."
           }
         ]
       },
@@ -491,7 +480,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "This filament"
             },
             {
-              "text": ", change the "
+              "text": ", type a new "
             },
             {
               "bold": "Name"
@@ -508,18 +497,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
           ],
           [
             {
-              "text": "Read "
-            },
-            {
-              "bold": "From PenguinSlicer's catalog"
-            },
-            {
-              "text": " to see which catalog filament it is made from."
-            }
-          ],
-          [
-            {
-              "text": "Press a profile to open it, or "
+              "text": "Press a profile to open it, or press "
             },
             {
               "bold": "Add a profile"
@@ -536,7 +514,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Remove this filament"
             },
             {
-              "text": " to remove it with all its profiles."
+              "text": " to remove it with all its profiles, for everyone in your Onshape group."
             }
           ]
         ]
@@ -544,7 +522,25 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "An amber line under the catalog filament means PenguinSlicer can no longer slice with it: add another filament and remove this one. A removal takes the filament and its profiles from everyone in your Onshape group. The configuration needs at least one filament."
+            "text": ""
+          },
+          {
+            "bold": "From PenguinSlicer's catalog"
+          },
+          {
+            "text": " names the catalog filament it is made from. An amber line there means PenguinSlicer can no longer slice with it: add another filament and remove this one. If another user saved a change first, an amber message offers "
+          },
+          {
+            "bold": "Save again"
+          },
+          {
+            "text": " or "
+          },
+          {
+            "bold": "Revert"
+          },
+          {
+            "text": ". The configuration needs at least one filament."
           }
         ]
       }
@@ -553,7 +549,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Filaments and profiles in the configuration area",
       "href": "/docs/filaments-section#a-filaments-section"
     },
-    "source": "0f5cb3fbd90cb52253d6645e3f8883719ad625f38ccc010593cb358f74357e09"
+    "source": "acd99fd21bbf1ae019a7b12c63439b731563eae914aceeb61f4775ba7cde3679"
   },
   "config-history": {
     "title": "History",
@@ -564,7 +560,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "The History lists every saved change to your Onshape group's configuration, newest first, with who made it and when. It keeps the newest 100 saves."
+            "text": "Here you see every saved change to your Onshape group's configuration, newest first, with who made it and when, and you can undo changes. PenguinSlicer keeps the newest 100 saves."
           }
         ]
       },
@@ -589,7 +585,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Put back"
             },
             {
-              "text": " on an entry to return the configuration to how it was after that save. This undoes later changes, and the History keeps them."
+              "text": " on an entry to return the configuration to how it was after that save. This undoes the later changes, and the History keeps them."
             }
           ],
           [
@@ -600,7 +596,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Put back from a file"
             },
             {
-              "text": " to load a file saved with Download."
+              "text": " to load a file you saved with Download."
             }
           ]
         ]
@@ -608,7 +604,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Download and Put back from a file have not yet been tried inside Onshape's panel. If the file chooser does not open there, open PenguinSlicer in a browser tab and do it from there. A Put back changes the configuration for everyone in your Onshape group."
+            "text": "A Put back changes the configuration for everyone in your Onshape group. Nobody has yet tried Download or Put back from a file inside Onshape's right panel. If the file chooser does not open there, open PenguinSlicer in a browser tab and do it there."
           }
         ]
       }
@@ -617,7 +613,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The configuration area and the History",
       "href": "/docs/configuration-area#the-history"
     },
-    "source": "3ce446ff760d55528b3c1705d2b9cb4a11a0c0d974a2bba2086a90b52418832c"
+    "source": "33167954a267503df00d9e17c836b85f9171c88ef31bb02ed8b5ab3b64a68f8d"
   },
   "config-pair": {
     "title": "Add a printer connector",
@@ -628,7 +624,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "This task pairs a new printer connector with your Onshape group. The printer connector is a small program that runs on a computer on the same network as the printer and passes PenguinSlicer's prints to it."
+            "text": "Here you pair a new printer connector with your Onshape group. The printer connector is a small program that runs on a computer on the same network as the printer and passes PenguinSlicer's prints to it."
           }
         ]
       },
@@ -636,18 +632,18 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
         "ul": [
           [
             {
-              "text": "On that computer, start the printer connector. "
+              "text": "On that computer, start the printer connector. The link "
             },
             {
               "bold": "How to run it"
             },
             {
-              "text": " says how."
+              "text": " gives the commands."
             }
           ],
           [
             {
-              "text": "Type the code the printer connector shows into "
+              "text": "Type the pairing code the printer connector shows into "
             },
             {
               "bold": "Code"
@@ -683,7 +679,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "When it worked, a green line says the printer connector is paired, and Printers lists it. Add its printers next. Leave the printer connector running and the computer on: PenguinSlicer reaches the printer only while both are."
+            "text": "A green line then says the printer connector is paired, and Printers lists it. Add its printers next. Keep the printer connector running and the computer on: PenguinSlicer can reach the printer only while both are."
           }
         ]
       }
@@ -692,7 +688,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Set up a printer",
       "href": "/docs/set-up-a-printer#add-the-printer-connector"
     },
-    "source": "5ee63e932f765b8b231f1290b0b23d3e22a2c620ea1f5c150859916994bf0b15"
+    "source": "25d1fa3bf6cd1e5bcde99f1a943956c3b0b251f6f08e0d75063c326abe6a14d4"
   },
   "config-printer": {
     "title": "A printer",
@@ -703,7 +699,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "A printer's screen holds the printer's name, its connection values and its nozzles."
+            "text": "Here you change one printer's name, its connection values and its nozzles. PenguinSlicer asks the printer connector for the serial number, IP address and access code when you open this screen, since only the printer connector keeps the access code."
           }
         ]
       },
@@ -711,18 +707,18 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
         "ul": [
           [
             {
-              "text": "Change the name if you like."
+              "text": "Type a new name."
             }
           ],
           [
             {
-              "text": "Read the serial number, IP address and access code. PenguinSlicer asks the printer connector for them when the screen opens, since only the printer connector keeps the access code. The access code and the IP address each have "
+              "text": "When the printer's access code or IP address has changed, press "
             },
             {
               "bold": "Change"
             },
             {
-              "text": ", to give a new one."
+              "text": " after that value and type the new one."
             }
           ],
           [
@@ -750,7 +746,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Save"
             },
             {
-              "text": " to write every change."
+              "text": "."
             }
           ]
         ]
@@ -758,7 +754,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "The values cannot be shown while the printer connector is not connected. The Nozzle menu of the Settings step offers only the nozzles listed here, so keep the list true. "
+            "text": "While the printer connector is not connected, the three values cannot be shown. The Nozzle menu of the Settings step offers only the nozzles listed here, so add each nozzle you own. "
           },
           {
             "bold": "Remove this printer"
@@ -773,7 +769,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Printers, printer connectors and nozzles in the configuration area",
       "href": "/docs/printers-section#a-printers-screen"
     },
-    "source": "5f79007bd999f1faa4a397a4fa0fd9ae79ab5b3f8362a9bb31cb597a4be59845"
+    "source": "1b50a3675a4f19fdd4d5f819fd406cc819d664db2688061187f8d594c019ebec"
   },
   "config-printers": {
     "title": "Printers",
@@ -784,7 +780,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "The Printers section lists your Onshape group's printer connectors, each with its printers under it. A printer connector is the small program that links PenguinSlicer to the printers on its network."
+            "text": "Here you see your Onshape group's printer connectors, each with its printers under it. A printer connector is the small program that links PenguinSlicer to the printers on its network."
           }
         ]
       },
@@ -792,7 +788,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
         "ul": [
           [
             {
-              "text": "Press a printer connector or a printer to open its screen."
+              "text": "Press a printer connector or a printer to open its screen in PenguinSlicer."
             }
           ],
           [
@@ -814,7 +810,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "For download"
             },
             {
-              "text": ", add printer types you slice for but do not send to."
+              "text": ", add the printer types you slice for but do not send to, such as a P2S."
             }
           ]
         ]
@@ -822,7 +818,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Each printer connector's line says Online or Offline. Offline means PenguinSlicer has not heard from it: check that the computer running the printer connector is on and that the program is running. A printer PenguinSlicer cannot send to says why in amber. A P2S is one: PenguinSlicer slices for it, but cannot send to it yet."
+            "text": "Each printer connector's line says Online or Offline. Offline means PenguinSlicer has not heard from it. Check that the computer running the printer connector is on, and start the printer connector if it is not running. A printer PenguinSlicer cannot send to says why in amber on its line."
           }
         ]
       }
@@ -831,7 +827,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Printers, printer connectors and nozzles in the configuration area",
       "href": "/docs/printers-section"
     },
-    "source": "275581ccb0cbce573c6efae87cd5c520d0a02f9d29f1bfa9a1911b44ae185407"
+    "source": "c596cffe6a0a0a9b20d3327499d09c16c7a5bd62aa1f9207d02a347f0399d018"
   },
   "config-profile": {
     "title": "A profile",
@@ -842,7 +838,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "A profile's screen holds one profile of a filament: its name, what it is for, and how it changes Orca Slicer's settings."
+            "text": "Here you change one profile of a filament: its name, what it is for, its layers and the settings it changes."
           }
         ]
       },
@@ -850,7 +846,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
         "ul": [
           [
             {
-              "text": "Change the "
+              "text": "Type the "
             },
             {
               "bold": "Name"
@@ -862,7 +858,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "What it is for"
             },
             {
-              "text": "."
+              "text": ". Other users see what it is for when they choose a profile."
             }
           ],
           [
@@ -873,24 +869,24 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Layers"
             },
             {
-              "text": ": Thin, Medium or Thick. PenguinSlicer takes Orca Slicer's print settings for each printer and nozzle from this choice."
+              "text": ": Thin, Medium or Thick. Thin layers give the truest outlines and take longest. Thick layers suit a quick check."
             }
           ],
           [
             {
-              "text": "Read "
-            },
-            {
-              "bold": "What it changes"
-            },
-            {
-              "text": ". Press "
+              "text": "Press "
             },
             {
               "bold": "Edit advanced settings"
             },
             {
-              "text": " to change a setting, with a value for each nozzle flow where that matters."
+              "text": " to change settings, with a value for each nozzle flow where that matters. "
+            },
+            {
+              "bold": "What it changes"
+            },
+            {
+              "text": " lists them."
             }
           ],
           [
@@ -901,7 +897,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Save"
             },
             {
-              "text": " to write everything."
+              "text": "."
             }
           ]
         ]
@@ -915,13 +911,19 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
             "bold": "Drop this setting"
           },
           {
-            "text": ", then save. Profiles made in the configuration area have not yet been tried on a real print, so watch the first one. "
+            "text": ", then save. If another user saved first, an amber message offers "
           },
           {
-            "bold": "Remove this profile"
+            "bold": "Save again"
           },
           {
-            "text": " moves the parts that use it to the filament's first profile."
+            "text": " or "
+          },
+          {
+            "bold": "Revert"
+          },
+          {
+            "text": ". Nobody has yet printed with a profile made here, so watch its first print."
           }
         ]
       }
@@ -930,7 +932,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Filaments and profiles in the configuration area",
       "href": "/docs/filaments-section#a-profiles-screen"
     },
-    "source": "2ba67329173b70746c303d18f39b75057f2b5a9fe0ee60da05b9f3ff1079d792"
+    "source": "3b4b82af33dede8d153dc28fa2ee279cbbff2d509a34ce712705087b4118586f"
   },
   "config-profile-advanced": {
     "title": "A profile's advanced settings",
@@ -941,7 +943,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "This screen sets the profile's changes to Orca Slicer's settings, under Orca Slicer's own names and sections."
+            "text": "Here you set which of Orca Slicer's settings the profile changes, under the names and sections Orca Slicer uses."
           }
         ]
       },
@@ -961,7 +963,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Filament"
             },
             {
-              "text": " for the filament's values, such as temperatures."
+              "text": " for values such as temperatures."
             }
           ],
           [
@@ -978,7 +980,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "High Flow"
             },
             {
-              "text": " field. Empty one to take that flow's value away."
+              "text": " field. Empty one to drop that flow's value."
             }
           ],
           [
@@ -991,19 +993,24 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
             {
               "text": " under a changed value to go back to Orca Slicer's value."
             }
+          ],
+          [
+            {
+              "text": "Go back to the profile's screen and press "
+            },
+            {
+              "bold": "Save"
+            },
+            {
+              "text": " there. Nothing is saved until you do."
+            }
           ]
         ]
       },
       {
         "p": [
           {
-            "text": "The values shown are Orca Slicer's for the printer and nozzle chosen, so they may differ on another printer type. Layer height and line widths follow the nozzle and the Layers, so they cannot be changed here. Nothing is saved yet: go back to the profile's screen and press "
-          },
-          {
-            "bold": "Save"
-          },
-          {
-            "text": " there."
+            "text": "The values shown are Orca Slicer's for the printer and nozzle chosen, so they may differ on another printer type. Layer height and line widths follow the nozzle and the layers, so you cannot change them here."
           }
         ]
       }
@@ -1012,7 +1019,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Filaments and profiles in the configuration area",
       "href": "/docs/filaments-section#a-profiles-advanced-settings"
     },
-    "source": "0ff97a791d1a7842c69bfa6da27155be46bbd9e5ab1b1bcc8ff50a0acaaeb08a"
+    "source": "8cebb2293dd8cde71a32ef5877ad18d342f54f526c932deb97555b07c51747e1"
   },
   "step-layout": {
     "title": "The Layout step",
@@ -1023,7 +1030,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "This step places every instance on the printer's plate, lying the way it should print. An instance is one copy of a part."
+            "text": "Here you place every instance on the build plate, lying the way it should print. An instance is one copy of a part placed for printing."
           }
         ]
       },
@@ -1031,12 +1038,12 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
         "ul": [
           [
             {
-              "text": "Drag an instance to move it, and drag its round handle to turn it."
+              "text": "Drag an instance to move it. Drag its round handle to turn it."
             }
           ],
           [
             {
-              "text": "Select an instance, then click one of its white patches to lay it on that face. This lays every instance of that part. Hold Alt to change only the selected ones."
+              "text": "Select an instance, then click one of its white patches to lay it on that face. Every instance of that part turns with it. Hold Alt to change only the selected ones."
             }
           ],
           [
@@ -1061,7 +1068,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "The status line above the view names the first thing that holds Next. Under the view, a red message says each problem, with a button that fixes it. Instances need more room between them when Supports is on. The view tips, behind the question-mark button at the right of the toolbar, list how to move instances and the view."
+            "text": "The line above the view names the first problem that keeps Next off. Under the view, each problem has a red message with a button that fixes it. Instances need more room between them when Supports is on. For how to move instances and the view, press the question-mark button at the right of the toolbar."
           }
         ]
       }
@@ -1070,7 +1077,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Layout step",
       "href": "/docs/layout-step"
     },
-    "source": "7de4b24abfbba076615cad7d87b1965e770b9df65b04346d7b4a917ee21e2f25"
+    "source": "aa1b709457b62a6aa7c73bec5838a94fb94b4ca71a9ff14245c7230580d5c441"
   },
   "step-parts": {
     "title": "The Parts step",
@@ -1081,7 +1088,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "This step holds the list of parts to print, each with its quantity."
+            "text": "Here you list the parts to print and how many of each you want."
           }
         ]
       },
@@ -1089,29 +1096,23 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
         "ul": [
           [
             {
-              "text": "In Onshape's panel, click a part in a Part Studio or an Assembly. It arrives with quantity 1. Click it again to add one more."
+              "text": "In Onshape's right panel, click a part in a Part Studio or an Assembly. It arrives with quantity 1. Click it again to add one more."
             }
           ],
           [
             {
-              "text": "In a browser tab, drop binary STL files on the upload area, or click it to choose them. Set "
+              "text": "In a browser tab, set "
             },
             {
               "bold": "Read STL files in:"
             },
             {
-              "text": " first, since an STL file carries no units."
+              "text": " to the file's units, then drop binary STL files on the upload area, or click it to choose them."
             }
           ],
           [
             {
-              "text": "Change a quantity or remove a part in its row. "
-            },
-            {
-              "bold": "Remove all parts"
-            },
-            {
-              "text": " empties the list."
+              "text": "Change a quantity or remove a part in its row."
             }
           ]
         ]
@@ -1119,7 +1120,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "A part PenguinSlicer cannot use is not added. A notification names it and says why. A file read in the wrong units arrives 25.4 times too large or too small: remove it, switch the units and add it again. Up to 25 different parts and 150 instances can be printed together."
+            "text": "When PenguinSlicer cannot use a part, a notification names the part and says why. A file read in the wrong units arrives 25.4 times too large or too small: remove it, switch the units and add it again. Up to 25 different parts and 150 copies in all can be printed together."
           }
         ]
       }
@@ -1128,7 +1129,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Parts step",
       "href": "/docs/parts-step"
     },
-    "source": "ee62422eeea5aec5e564aa901599255d98986459d58f22a34a59dc16248fd8b0"
+    "source": "c6d90493ffa22523af13aa6e0377b7fc18df21e5aba0d4c33652812169b36ee8"
   },
   "step-preview": {
     "title": "The Preview step",
@@ -1139,7 +1140,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "This step slices the parts with Orca Slicer and shows what the printer will print. Slicing starts when you open the step."
+            "text": "Here you see what the printer will print. PenguinSlicer slices the parts with Orca Slicer as soon as you open the step."
           }
         ]
       },
@@ -1147,12 +1148,17 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
         "ul": [
           [
             {
-              "text": "Wait for the slicing card to finish. Slicing goes on if you step back, but any change to the parts, settings or layout starts it again."
+              "text": "Watch the slicing card until the result appears. You can step back while it slices, but any change to the parts, settings or layout starts the slice again."
             }
           ],
           [
             {
-              "text": "Read the print time and the filament. Drag the layer bar at the right of the view to go through the layers. The view tips, behind the question-mark button under the view, say how to move it."
+              "text": "Check the print time and the filament."
+            }
+          ],
+          [
+            {
+              "text": "Drag the layer bar at the right of the view to go through the layers. For how to move the view, press the question-mark button under it."
             }
           ]
         ]
@@ -1160,13 +1166,13 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "A sliced file is kept for two hours after slicing, or after its last print ends. After that, press "
+            "text": "PenguinSlicer keeps a sliced file for two hours after slicing or after its last print ends, whichever is later. After that, press "
           },
           {
             "bold": "Slice again"
           },
           {
-            "text": ". When a slice fails, a red message says what to change, with a button back to the step that fixes it. \"Something went wrong inside PenguinSlicer.\" means the fault is PenguinSlicer's own."
+            "text": ". When a slice fails, a red message says what to change, with a button back to the step that fixes it. \"Something went wrong inside PenguinSlicer.\" means the fault is PenguinSlicer's."
           }
         ]
       }
@@ -1175,7 +1181,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Preview step",
       "href": "/docs/preview-step"
     },
-    "source": "e4551fdccc5ff69c71898f6b5340657d5ee9066c7517cb4ae76cc3b905de1154"
+    "source": "71a257a06879a5986eebeebacd706bef1843af65ad9f82aac435cc1f9bb6df55"
   },
   "step-send": {
     "title": "The Send step",
@@ -1186,7 +1192,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "This step sends the sliced parts to a printer, or downloads the file."
+            "text": "Here you send the sliced parts to a printer, or download the file."
           }
         ]
       },
@@ -1194,13 +1200,13 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
         "ul": [
           [
             {
-              "text": "Choose the printer in the card's "
+              "text": "Choose the printer in the "
             },
             {
               "bold": "Printer"
             },
             {
-              "text": " row. A printer of another type may need the parts sliced or laid out again, and the step says which."
+              "text": " row. If it is another model or needs another nozzle, the step says whether the parts must be sliced or laid out again."
             }
           ],
           [
@@ -1211,12 +1217,12 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Print from"
             },
             {
-              "text": ", check the spool the printer will use."
+              "text": ", choose the spool to print from."
             }
           ],
           [
             {
-              "text": "Check that the printer's plate is clear and the filament is loaded, then press "
+              "text": "Check that the printer's build plate is clear and the filament is loaded, then press "
             },
             {
               "bold": "Send"
@@ -1230,13 +1236,13 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "The caret on the Send button offers "
+            "text": "To save the file instead, choose "
           },
           {
             "bold": "Download the sliced file"
           },
           {
-            "text": ", for printing from Orca Slicer or Bambu Studio. Send stays off while the printer reports another nozzle than the one the parts were sliced for, and while it prints: PenguinSlicer does not queue prints. PenguinSlicer slices for a P2S but cannot send to one yet, so download the file for it."
+            "text": " from the menu on the Send button. Send stays off while the printer is printing, since PenguinSlicer does not queue prints, and while it reports a different nozzle from the one the parts were sliced for. For a P2S, which PenguinSlicer cannot send to yet, download the file."
           }
         ]
       }
@@ -1245,7 +1251,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Send step and the print card",
       "href": "/docs/send-step"
     },
-    "source": "111ff5f72e87ad0a49cb5addff8b4dd87fc94a8a1237481ac43f9eb3f32283af"
+    "source": "20bf70d389880dc76086c1d971bf891d41e479ff8c02012ce07b077e4178e747"
   },
   "step-settings": {
     "title": "The Settings step",
@@ -1256,7 +1262,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "This step chooses how the parts are printed: the filament, the printer, its nozzle and a profile."
+            "text": "Here you choose how the parts are printed: the filament, the printer, its nozzle and a profile."
           }
         ]
       },
@@ -1282,12 +1288,12 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Nozzle"
             },
             {
-              "text": " and then the profile, in that order. Each choice limits the next: a printer the filament cannot be printed on is greyed out."
+              "text": " and then the profile, in that order. Each choice narrows the next."
             }
           ],
           [
             {
-              "text": "Use the four quick changes, Infill, Walls, Supports and Brim, for these parts only."
+              "text": "Set Infill, Walls, Supports or Brim for these parts only."
             }
           ],
           [
@@ -1298,7 +1304,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Advanced settings"
             },
             {
-              "text": " for any other setting."
+              "text": " to change any other setting."
             }
           ]
         ]
@@ -1306,7 +1312,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Changing the filament or the profile clears every change you made. When a profile sets a value the printer cannot take, an amber line says so, and Next stays off until you choose another nozzle or profile. On the H2S with its 0.8 mm nozzle, every built-in profile fails at the Preview step, because Orca Slicer refuses their supports there. Choose another nozzle, or a profile with supports off."
+            "text": "A greyed printer cannot print the filament you chose. Pick another filament first, or another printer. Changing the filament or the profile clears every change you made here and in advanced settings, so choose those two first. When a profile asks for a value the printer cannot take, an amber line names it and Next stays off until you choose another nozzle or profile. On the H2S's 0.8 mm nozzle, every profile PenguinSlicer ships fails at the Preview step."
           }
         ]
       }
@@ -1315,6 +1321,6 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Settings step",
       "href": "/docs/settings-step"
     },
-    "source": "409fc3170e8157ff0e2dddeaaf03c838c1d439c1df0afb174c9d72a4b5701971"
+    "source": "13796b7826a0350e92219a8b8e3824ff5cbd75b8d230c332a74abba987bf78aa"
   }
 });
