@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="b07810a0cec7f8bac90778c64cb1c31bc179ab089854ee3ca4d7ce9dd509e21e">
+<meta name="penguin-docs-inputs" content="6a9e16b39ca27ef0266e68f2afedc32b7cc1e6cb7f42cf82cf6e9fb64212cf70">
 <title>The printer-status icon and the printer details · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -11,16 +11,294 @@
 <main class="docs">
 <p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
 <h1 id="the-printer-status-icon-and-the-printer-details">The printer-status icon and the printer details</h1>
-<p>This page is being written.</p>
+<!-- covers: states no_printer not_heard_from offline unreachable sending starting preparing printing waiting_for_person not_understood free -->
+<p>The <a href="/docs/glossary#printer-status-icon">printer-status icon</a> is the small pill at the right end of the
+header's first line, on every step: a printer glyph, a coloured dot and a word. It tells you at a
+glance whether your <a href="/docs/glossary#onshape-group">Onshape group</a>'s printers are free. It is the first
+thing you see of anyone else's work, which is why it sits in the header and not only on the Send
+step.</p>
+<p>The <a href="/docs/glossary#printer-details">printer details</a> are a box that opens from the icon, with more about
+each printer: who is printing what, how far along it is, how the last print ended, and what to do when
+PenguinSlicer cannot reach a printer.</p>
+<p>PenguinSlicer reaches your printers through a <a href="/docs/glossary#printer-connector">printer connector</a>: a
+small program your Onshape group runs on a computer on the same network as the printers. The page asks
+for the printers' state every ten seconds. When the icon cannot tell you something, it is usually
+because the printer connector or the printer cannot be reached.</p>
+<p>The icon counts only the printers PenguinSlicer can send to.</p>
 <h2 id="every-state">Every state</h2>
+<p>The word and the dot say only what the printer can do now. How its last print ended is shown apart,
+by <a href="/docs/printer-status#the-badge">the badge</a>.</p>
+<table>
+<thead>
+<tr>
+<th>The icon shows</th>
+<th>The printer's state</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Free, green</td>
+<td>Free</td>
+<td>Nothing is printing, whatever the last print did. The icon never says Finished, because the printer cannot tell whether someone has cleared the plate, and never says Failed, because a printer whose last print failed or was stopped takes the next one.</td>
+</tr>
+<tr>
+<td>Sending and a percentage, blue and pulsing</td>
+<td>Sending</td>
+<td>A print is on its way to the printer: the file is being fetched and uploaded, or is waiting for the printer connector or the printer.</td>
+</tr>
+<tr>
+<td>Printing, blue and pulsing</td>
+<td>Starting</td>
+<td>The printer has been told to start the print and has not yet reported it.</td>
+</tr>
+<tr>
+<td>Preparing, blue and pulsing</td>
+<td>Preparing</td>
+<td>The printer prepares the print: homing, changing filament, calibrating, cleaning the nozzle, levelling the bed.</td>
+</tr>
+<tr>
+<td>Printing and a percentage, blue and pulsing</td>
+<td>Printing</td>
+<td>The printer prints its layers, whoever started the print.</td>
+</tr>
+<tr>
+<td>Waiting, amber</td>
+<td>Waiting for a person</td>
+<td>The print waits for someone at the printer. The printer details say what the printer asks.</td>
+</tr>
+<tr>
+<td>Not connected, grey</td>
+<td>Offline</td>
+<td>The printer connector has not been heard from for two minutes.</td>
+</tr>
+<tr>
+<td>Not connected, grey</td>
+<td>Out of reach</td>
+<td>The printer connector answers but cannot connect to the printer.</td>
+</tr>
+<tr>
+<td>A grey dot and ?</td>
+<td>Not understood</td>
+<td>The printer reports a status PenguinSlicer does not recognise, so nobody can tell whether it is free.</td>
+</tr>
+<tr>
+<td>A grey dot and …</td>
+<td>Not heard from</td>
+<td>A printer is set up and nothing has been heard from it yet: for a few seconds after PenguinSlicer restarts or after a printer is added, and while the page cannot ask (for example after a sign-in failed).</td>
+</tr>
+<tr>
+<td>No printer, grey</td>
+<td>No printer</td>
+<td>Your Onshape group has no printer PenguinSlicer can send to.</td>
+</tr>
+</tbody>
+</table>
+<p>A printer whose nozzle is not known reads Nozzle not known, grey, and is never counted free: the
+parts cannot be checked against its nozzle.</p>
+<p>The icon has no tooltip. A screen reader hears one sentence, such as &quot;Shop H2S is getting ready to
+print&quot;, &quot;Shop H2S is waiting for a person&quot; or &quot;PenguinSlicer is not connected to Shop H2S.&quot;, then the
+badge's news.</p>
+<h3 id="not-connected">Not connected</h3>
+<p>Not connected covers every case in which PenguinSlicer cannot reach the printer: the printer connector
+is offline, the printer rejected the <a href="/docs/glossary#access-code">access code</a> (the password of its
+local network connection), the computer running the printer connector changed
+networks, a different device is at the printer's IP address, and more. Each case has its own text in
+the printer details: what PenguinSlicer saw, when the printer was last connected, numbered steps of
+what to do, and how you will know it worked. Under them, in grey, Troubleshooting details give the
+tries and what the printer connector found on the network, for whoever is fixing the problem.</p>
+<p>The steps that change the printer's access code or IP address send you to
+the printer's screen in the Printers section of the
+<a href="/docs/glossary#configuration-area">configuration area</a>, the view behind the gear in the header
+(<a href="/docs/printers-section#a-printers-screen">A printer's screen</a>).</p>
+<p><a href="/docs/errors#not-connected">Errors and warnings</a> gives every case with its text, and
+<a href="/docs/when-something-goes-wrong#troubleshooting-the-printer-connector">When something goes wrong</a>
+walks through fixing them in order.</p>
+<p>If the printer's IP address changed and the printer connector found it again by its
+<a href="/docs/glossary#serial-number">serial number</a>, the details say so first, for 24 hours, for example &quot;The
+printer's IP address changed from 192.0.2.40 to 192.0.2.57 at 2:16 pm. PenguinSlicer found the printer
+by its serial number and reconnected.&quot;</p>
+<p>The cases of a printer that cannot be connected to are designed and tested against a simulated printer;
+they have not yet been seen at a real printer.</p>
 <h2 id="the-badge">The badge</h2>
-<p><img src="/docs/assets/last-ending-note.a417de37be6f.png" alt="The badge and the last ending's lines" width="480" height="300"></p>
+<p><img src="/docs/assets/last-ending-note.a417de37be6f.png" alt="The badge on the printer glyph, and the last ending's lines in the printer details" width="480" height="300"></p>
+<p>How the printer's last print ended is shown by a badge, a small sign on the printer glyph:</p>
+<ul>
+<li>a red ! for a print that failed;</li>
+<li>a green tick for one that finished;</li>
+<li>a grey square for one that was stopped.</li>
+</ul>
+<p>It sits on the glyph, never on the word, so red is never read as the printer's state, and it adds no
+width to the header.</p>
+<p>The badge shows while the ending is news to you. An ending is news when:</p>
+<ul>
+<li>no print is going;</li>
+<li>PenguinSlicer knows exactly when it ended (see <a href="/docs/printer-status#times">Times</a>);</li>
+<li>it ended less than 12 hours ago;</li>
+<li>you have not yet seen it.</li>
+</ul>
+<p>The 12 hours are long enough that an ending in the evening still carries the badge at breakfast, and
+nothing from the day before does.</p>
+<p>You have seen an ending when its sentence is on the screen while the page is visible and you then do
+something on the page: a click, a key, a change of step, or opening the printer details. Seeing it takes
+the badge away and nothing else: the printer details and the Send step keep naming the ending for the
+rest of the 12 hours, because there it tells you something about the plate.</p>
+<p>Your browser keeps which endings you have seen, so the badge goes in every tab of that browser. It is
+not stored on a server, so another computer or browser shows the badge until the 12 hours pass.</p>
 <h2 id="the-printer-details">The printer details</h2>
-<p><img src="/docs/assets/printer-details-printing.a417de37be6f.png" alt="The printer details while the printer prints" width="480" height="300"></p>
+<p><img src="/docs/assets/printer-details-printing.a417de37be6f.png" alt="The printer details while Shop H2S prints, with who sent the print, percent done, time left and expected finish" width="480" height="300"></p>
+<p>Rest the pointer on the icon for a moment, or click it, to open the printer details. They stay open
+while the pointer is over the icon or the details, and close a moment after it leaves both. A click
+pins them open until you click elsewhere, press Escape, press × or click the icon again. A tap or
+Enter is a click.</p>
+<p>The details are titled Printer, or Printers with several printers, and list each printer PenguinSlicer
+can send to: its name, its dot and word, one line (who sent the print going and the time left, or the
+printer connector's name), and its badge. Press a printer's row to open its own details under it. A
+second line names its model and nozzle, its printer connector, and the end of its serial number, such
+as Bambu Lab H2S with a 0.6 mm <a href="/docs/glossary#high-flow">High Flow</a> nozzle · Printer connector: Shop · Serial number ending 7Q2X.</p>
+<p>What a printer's details say depends on its state:</p>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>The details say</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Free</td>
+<td>&quot;Nothing is printing.&quot;, then a message from the printer's screen in amber if there is one, then the last print's ending.</td>
+</tr>
+<tr>
+<td>Sending</td>
+<td>What is being sent, who sent it, the share uploaded and a bar. The time left and the expected finish come once the printer reports them.</td>
+</tr>
+<tr>
+<td>Preparing or printing</td>
+<td>Who sent it (with you for your own), the percent done (preparing while the printer prepares), the time left and the expected finish. For a print started on the printer's screen: &quot;Started at the printer, not from PenguinSlicer.&quot;, then the same figures.</td>
+</tr>
+<tr>
+<td>Waiting for a person</td>
+<td>Who sent it, the percent done, and what to do at the printer, in amber.</td>
+</tr>
+<tr>
+<td>A print gone quiet</td>
+<td>The last figures, and when the last news came, for example &quot;No news since 11:02 am.&quot; With <strong>Stop following</strong> for the print's sender (<a href="/docs/send-step#stop-following">Stop following</a>).</td>
+</tr>
+<tr>
+<td>Not connected, no print followed</td>
+<td>The case's text and steps, as above, then the last print's ending.</td>
+</tr>
+<tr>
+<td>Not understood</td>
+<td>&quot;PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen.&quot;</td>
+</tr>
+<tr>
+<td>Not heard from</td>
+<td>&quot;Waiting to hear from Shop H2S.&quot;</td>
+</tr>
+</tbody>
+</table>
+<p>Users of one Onshape group see each other's names and a one-line description of what is printing.
+Nobody outside the Onshape group sees either.</p>
+<h3 id="lines-that-may-stand-under-any-state">Lines that may stand under any state</h3>
+<ul>
+<li>After a print that is no longer followed, until the next print: &quot;PenguinSlicer stopped following Alex
+Chen's print at 11:40 am. PenguinSlicer does not know how it ended.&quot; When PenguinSlicer gave the
+print up after a day without news: &quot;PenguinSlicer stopped following Alex Chen's print after 24 hours
+without news. PenguinSlicer does not know how it ended.&quot; Nothing says it failed, because nothing is
+known to have failed.</li>
+<li>When the printer connector was started before PenguinSlicer's last update and cannot do something
+PenguinSlicer can: &quot;The printer connector for Shop H2S is out of date.&quot;, with the link <strong>How to
+update it</strong>, which opens
+<a href="/docs/run-the-printer-connector#bringing-the-printer-connector-up-to-date">Bringing the printer connector up to date</a>.</li>
+</ul>
+<h3 id="no-printer">No printer</h3>
+<p>With no printer PenguinSlicer can send to, the details are titled No printer and say &quot;PenguinSlicer
+needs to be paired with a printer.&quot; with the link <strong>How to pair a printer</strong>. The link opens Add a
+printer connector in the configuration area, the first step of setting up a printer
+(<a href="/docs/set-up-a-printer">Set up a printer</a>). When your Onshape group has printers PenguinSlicer cannot
+send to, a line above says &quot;PenguinSlicer cannot send to this Onshape group's printers yet.&quot;</p>
+<p>The details hold no fields to change the access code or the IP address, and no way to remove a printer:
+those are on the printer's screen in the configuration area.</p>
+<h3 id="the-last-prints-ending">The last print's ending</h3>
+<p>The details tell every user of the Onshape group the same ending, whoever started the print.</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>What the details say</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The ending is news, or seen within 12 hours</td>
+<td>&quot;Nothing is printing.&quot;, then the ending's sentence naming whose print and what it was, and when, such as Alex Chen's print of 8 <a href="/docs/glossary#instance">instances</a> of Bracket failed at 3:12 pm, at layer 51 of 74. For a failure, what failed in amber (the printer's own sentence, or &quot;The printer gave no reason.&quot;). Then &quot;Check the plate before the next print.&quot;</td>
+</tr>
+<tr>
+<td>A print started on the printer's screen</td>
+<td>The same, in words such as &quot;A print someone started on the printer's screen failed at 3:12 pm.&quot;</td>
+</tr>
+<tr>
+<td>A stop on the printer's screen</td>
+<td>For example &quot;Someone stopped a print on the printer's screen at 3:12 pm.&quot;</td>
+</tr>
+<tr>
+<td>Past the 12 hours, or a time that is a span or a bound</td>
+<td>One grey line, such as &quot;Last print failed Sat 3:12 pm (Alex Chen).&quot; (or you, or started on the printer's screen), with what failed under it in grey.</td>
+</tr>
+<tr>
+<td>Known only from what the printer still reports</td>
+<td>&quot;The printer reports that its last print did not finish. PenguinSlicer does not know when it ended.&quot; or &quot;The printer reports that its last print was stopped. PenguinSlicer does not know when.&quot;</td>
+</tr>
+</tbody>
+</table>
+<p>A printer reports a failed or stopped print until its next print starts, which can be many hours later.
+That is why the icon itself says Free, and the ending is told apart from it.</p>
+<p>The forms of a last print's ending, and a print that fails by itself, have not yet been seen at a real
+printer.</p>
 <h2 id="the-printer-notice">The printer notice</h2>
+<p>Sometimes the printer's own screen shows a serious message for a person while no print is going, such
+as a problem the printer found with itself. When such a message stands for 30 seconds, the printer
+details show it in amber, above any line of the last ending: &quot;The printer's screen shows a message for a
+person.&quot;, then what the printer says, marked as the printer's, then &quot;Do what the printer's screen asks
+before you send a print.&quot; The same lines stand above the plate-clear line on the Send step.</p>
+<p>This is a caution and nothing more. The icon stays Free and Send stays on, because how PenguinSlicer
+reads such messages is still believed, not seen at a real printer, and a wrong reading must not stop
+your Onshape group from printing. If the printer then refuses to start, the print card says so in the
+printer's words.</p>
 <h2 id="times">Times</h2>
+<p>The printer reports no time for a print's end, so PenguinSlicer gives the time it saw:</p>
+<ul>
+<li>Exact: when PenguinSlicer heard the print going at most 40 seconds before it saw the end. It reads
+at 3:12 pm.</li>
+<li>A span: when PenguinSlicer heard nothing for a while before it saw the end, for example while the
+printer connector was offline. It reads between Sat 6:30 pm and 9:00 am.</li>
+<li>A bound: when PenguinSlicer does not know when it last heard the print going. It reads before
+9:00 am.</li>
+</ul>
+<p>A span or a bound is never news, so it never carries the badge.</p>
+<p>Times are in your browser's time zone: 3:12 pm for today, Sat 3:12 pm for the six days before, and
+Nov 28, 3:12 pm for anything older.</p>
 <h2 id="several-printers">Several printers</h2>
-<p><img src="/docs/assets/printer-details-several.a417de37be6f.png" alt="The printer details with two printers" width="480" height="300"></p>
+<p><img src="/docs/assets/printer-details-several.a417de37be6f.png" alt="The printer details with two printers, Shop H2S and Lab P1S, each with its dot, word and line" width="480" height="300"></p>
+<p>When your Onshape group has several printers PenguinSlicer can send to, the icon sums them up. It shows
+the first of these that holds:</p>
+<ol>
+<li>Your own print going on any of them: its word and dot. If one of your prints waits for a person,
+that one; otherwise the one you sent last.</li>
+<li>Free printers, in green: for example 2 of 3 free.</li>
+<li>None free, in blue, or in amber when a connected printer waits for a person.</li>
+<li>Not connected, grey, when none is connected.</li>
+</ol>
+<p>The badge is that of the first printer whose last ending is news to you. A screen reader hears, for
+example, &quot;2 of 3 printers are free.&quot;, then one sentence for each printer that is not free, then the
+badge's news.</p>
+<p>The printer details are titled Printers, one row for each printer. Press a row to open that printer's
+details as described above.</p>
+<p>While <a href="/docs/glossary#advanced-settings">advanced settings</a> or the configuration area covers the panel,
+the icon and its details sit in their header.</p>
+<p><a href="/docs/send-step#the-printer-choice">The Send step</a> describes how you choose which printer to send to.</p>
 </main>
 </body>
 </html>
