@@ -207,7 +207,10 @@ def test_the_login_timing_out_is_the_logins_failure_with_its_reason(clock):
     assert 'refused the access code' not in sentence
     assert 'did not complete the login' in sentence
     assert 'the printer did not answer the login' in sentence
-    assert '`./connector.py pair`' in sentence
+    # `pair` asks nothing and runs no check: the sentence sends the reader to `status`, which
+    # runs the connection check again.
+    assert 'pair' not in sentence
+    assert '`./connector.py status`' in sentence
 
 
 def test_a_login_the_printer_turned_down_for_another_cause_is_not_the_access_code():

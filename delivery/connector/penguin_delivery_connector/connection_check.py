@@ -265,9 +265,10 @@ def sentence(step, finding, commands):
                 "configuration area, press Change beside Access code and type it there.")
     elif step.name == 'login':
         # No answer, a dropped connection, or a refusal for a cause other than the access
-        # code: nothing says the code is wrong.
+        # code: nothing says the code is wrong. `pair` asks nothing and runs no check; `status`
+        # runs the connection check again.
         text = (f"The printer did not complete the login ({detail}). Run "
-                f"{commands.say('pair')} again; if it goes on, turn the printer off and on.")
+                f"{commands.say('status')} again; if it goes on, turn the printer off and on.")
     elif step.name == 'first_message':
         text = ("The printer accepted the access code and sent nothing under this serial "
                 "number: check the serial number, then that the printer is in LAN-only mode "
