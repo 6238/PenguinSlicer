@@ -17,7 +17,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const EXAMPLES = join(HERE, '..', '..', 'contracts', 'examples', 'wizard-front');
 const PT = 480;
 const AT = Date.parse('2026-12-06T22:20:30Z');
-const GUIDE = 'https://penguinslicer.popcornpenguins.com/guides/printer-connector';
+const GUIDE = '/docs/run-the-printer-connector';
 const example = (name) => JSON.parse(readFileSync(join(EXAMPLES, name), 'utf8'));
 const NEEDS_RESTART = example('printers-needs-restart.json').printers[0];
 const LISTED = { name: 'Shop H2S', printer_connector: { id: 'd3f8a61c09b27e450', name: 'Workshop laptop' } };

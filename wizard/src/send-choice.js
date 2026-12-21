@@ -16,6 +16,7 @@
 //   signedWarningOf, guideOf        the signed-commands warning and its guide page's section
 //   noPrinterLines                  the lines of no supported printer
 //   targetGoneLine                  a plate's target removed, and what is chosen in its place
+import { DOCS_LINKS, FAMILY_LINKS } from './docs-links.js';
 import { choiceStateOf, isConnected, sliceKey, supported } from './printer-choice.js';
 import { forPlateOf, stateOf } from './printer-model.js';
 import { DIAMETER_TOLERANCE_MM, nozzlesOf, printerTypeAndNozzle } from './printer-type.js';
@@ -218,19 +219,11 @@ export const orderedLines = (lines) => LINE_ORDER.filter((k) => lines[k]).map((k
 // own plate here.
 export const plateClearOf = (p, connectors) => `Check that the plate of ${p.name}${connectors > 1 && p.printer_connector ? ` (printer connector ${p.printer_connector.name})` : ''} is clear`;
 
-// The guide page's section for a model's family (the guide page "Getting a Bambu Lab printer
-// ready", docs/guides/bambu-lab-printer-ready.md), or its list of models for one no family holds.
-const GUIDE = '/guides/bambu-lab-printer-ready';
-const FAMILIES = [
-  [/^Bambu Lab H2/, 'the-h2-family-the-bambu-lab-h2s'],
-  [/^Bambu Lab X1/, 'the-x1-family-the-bambu-lab-x1-carbon-x1-and-x1e'],
-  [/^Bambu Lab P1/, 'the-p1-family-the-bambu-lab-p1p-and-p1s'],
-  [/^Bambu Lab A1/, 'the-a1-family-the-bambu-lab-a1-and-a1-mini'],
-  [/^Bambu Lab P2S/, 'the-bambu-lab-p2s'],
-];
+// The documentation page's section for a model's family ("Printer models and nozzles",
+// docs-links.js), or its list of models for one no family holds.
 export function guideOf(model) {
-  const family = typeof model === 'string' ? FAMILIES.find(([re]) => re.test(model)) : null;
-  return `${GUIDE}#${family ? family[1] : 'which-models-penguinslicer-sends-to'}`;
+  const family = typeof model === 'string' ? FAMILY_LINKS.find(([re]) => re.test(model)) : null;
+  return family ? family[1] : DOCS_LINKS.models;
 }
 
 // signedWarningOf(printer): the amber warning that the printer may not take commands from

@@ -13,7 +13,8 @@ import { caseView, sendLines } from './outage-model.js';
 import { namesOf } from './outage-sentences.js';
 import { NEWS_WINDOW_MS, PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
 import { sentenceOf } from './pairing.js';
-import { PAIRING_GUIDE, filamentSourcesOf, forPlateOf, placeKey } from './printer-model.js';
+import { DOCS_LINKS } from './docs-links.js';
+import { filamentSourcesOf, forPlateOf, placeKey } from './printer-model.js';
 import * as T from './printer-sentences.js';
 import { DOWNLOAD } from './result-sentences.js';
 import { isConnected, sliceKey } from './printer-choice.js';
@@ -92,7 +93,7 @@ export function sendView(status, { now, filament, elsewhere = () => false, slice
   if (p.state === 'no_printer') {
     return {
       ...NONE, kind: 'unpaired',
-      message: { kind: 'warn', what: T.NO_PRINTER_WHAT, todo: null, link: { text: T.NO_PRINTER_LINK, href: PAIRING_GUIDE }, download: false },
+      message: { kind: 'warn', what: T.NO_PRINTER_WHAT, todo: null, link: { text: T.NO_PRINTER_LINK, href: DOCS_LINKS.pairPrinter }, download: false },
     };
   }
   const view = (kind, more = {}) => ({ ...NONE, kind, name: p.name, caret: true, sendOff: true, label: T.SEND_TO(p.name), ...more });

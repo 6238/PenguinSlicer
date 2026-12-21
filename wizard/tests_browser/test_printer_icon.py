@@ -290,7 +290,8 @@ def test_the_details_of_an_old_connector_carry_its_line_and_link(page, printer_s
     w.page.click("#pstat")
     link = w.page.locator("#pstat-pop a", has_text="How to update it")
     assert "is out of date." in details_text(w)
-    assert link.get_attribute("href").startswith("https://")
+    # a relative address of the documentation (src/docs-links.js)
+    assert link.get_attribute("href") == "/docs/run-the-printer-connector#bringing-the-printer-connector-up-to-date"
     assert link.get_attribute("target") == "_blank"
 
 

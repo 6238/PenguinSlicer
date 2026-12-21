@@ -276,10 +276,10 @@ test('the page\'s check reads a name wrapped across a line break whole', () => {
   assert.deepEqual(faultsOf('Start the printer\nconnector again.'), []);
 });
 
-test('the page How to pair a printer says none of the old words', () => {
+test('the page How to pair a printer, now a pointer to the documentation, says none of the old words', () => {
   const page = readFileSync(new URL('../../docs/guides/how-to-pair-a-printer.md', import.meta.url), 'utf8');
   const paragraphs = guideParagraphs(page);
-  assert.ok(paragraphs.length > 30, `only ${paragraphs.length} paragraphs read`);
+  assert.ok(paragraphs.length >= 4, `only ${paragraphs.length} paragraphs read`);
   const faults = paragraphs.flatMap(([n, text]) => forbidden(text).map((word) => `paragraph at line ${n}: "${word}" in ${JSON.stringify(text)}`));
   assert.deepEqual(faults, []);
 });

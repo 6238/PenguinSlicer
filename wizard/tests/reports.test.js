@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createApi } from '../src/api.js';
-import { REPORTS_PER_MIN, createReports, watchUncaught } from '../src/reports.js';
+import { REPORTS_PER_MIN, SCREEN_HELP_LINES_PER_MIN, createReports, watchUncaught } from '../src/reports.js';
 import { FakeClock } from './fakes/clock.js';
 import { FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
 import { unreachableFixture } from './fakes/printer.js';
@@ -207,6 +207,97 @@ test('the page lines of several printers: over the reports a minute a line waits
   assert.equal(await reports.pageLine(chosen.what, fieldsOf(chosen)), false);
   assert.deepEqual(sent(server).slice(REPORTS_PER_MIN).map((b) => b.what), ['catalog_lost_shown', 'printer_chosen']);
   assert.equal(clock.pending, 0, 'nothing retried');
+});
+
+// The help lines (the documentation's details, "The help lines"; the contract's examples under
+// to-be-built/): their own budget and their own family, so they never cost another report its place.
+const HELP_LINES = ['screen-help-opened', 'screen-help-link-followed']
+  .map((name) => example(`to-be-built/wizard-front/report-failure-${name}.json`));
+const [HELP_OPENED, HELP_FOLLOWED] = HELP_LINES;
+
+test('the help lines: each with exactly its example\'s fields, and nothing else its caller gives', async () => {
+  const { server, reports } = setUp({ step: () => 'send' });
+  for (const line of HELP_LINES) {
+    assert.equal(await reports.screenHelpLine(line.what, { ...fieldsOf(line), title: 'A printer' }), true, line.what);
+  }
+  const bodies = sent(server);
+  bodies.forEach((body, n) => {
+    assert.deepEqual(Object.keys(body).sort(), Object.keys(HELP_LINES[n]).sort());
+    assert.deepEqual(fieldsOf(body), fieldsOf(HELP_LINES[n]));
+  });
+  assert.equal(SCREEN_HELP_LINES_PER_MIN, 4);
+  await assert.rejects(reports.screenHelpLine('page_failed', {}));
+});
+
+test('the help lines: a help id or page of another form, or an in_onshape not a boolean, is never sent', async () => {
+  const { server, reports } = setUp();
+  assert.equal(await reports.screenHelpLine('screen_help_opened', { help: 'Config Printer', in_onshape: true }), false);
+  assert.equal(await reports.screenHelpLine('screen_help_opened', { help: 'x'.repeat(41), in_onshape: true }), false);
+  assert.equal(await reports.screenHelpLine('screen_help_opened', { help: 'step-parts', in_onshape: 'yes' }), false);
+  assert.equal(await reports.screenHelpLine('screen_help_link_followed', { help: 'step-parts', docs_page: 'parts-step#x' }), false);
+  assert.deepEqual(sent(server), []);
+});
+
+test('after four help lines in a minute, a failure report is still taken at once', async () => {
+  const { server, reports } = setUp();
+  for (let i = 0; i < SCREEN_HELP_LINES_PER_MIN; i += 1) {
+    assert.equal(await reports.screenHelpLine('screen_help_opened', { help: `step-${i}`, in_onshape: false }), true);
+  }
+  assert.equal(await reports.failure('page_failed', { detail: 'x' }), true);
+  // and the reports' own limit is whole: REPORTS_PER_MIN failures in that minute
+  for (let i = 1; i < REPORTS_PER_MIN; i += 1) assert.equal(await reports.failure('page_failed', { detail: `x${i}` }), true);
+  assert.equal(sent(server).length, SCREEN_HELP_LINES_PER_MIN + REPORTS_PER_MIN);
+});
+
+test('four failure reports in a minute do not hold a help line', async () => {
+  const { reports } = setUp();
+  for (let i = 0; i < REPORTS_PER_MIN; i += 1) assert.equal(await reports.failure('page_failed', { detail: `x${i}` }), true);
+  assert.equal(await reports.screenHelpLine('screen_help_opened', { help: 'step-parts', in_onshape: false }), true);
+});
+
+test('a help line over its budget is dropped, not waited for; a minute later one goes', async () => {
+  const { server, reports, clock } = setUp();
+  for (let i = 0; i < SCREEN_HELP_LINES_PER_MIN; i += 1) {
+    await reports.screenHelpLine('screen_help_opened', { help: `step-${i}`, in_onshape: false });
+  }
+  assert.equal(await reports.screenHelpLine('screen_help_opened', { help: 'step-over', in_onshape: false }), false);
+  assert.equal(clock.pending, 0, 'nothing waits');
+  await clock.advance(60_000);
+  assert.equal(await reports.screenHelpLine('screen_help_opened', { help: 'step-later', in_onshape: false }), true);
+  assert.deepEqual(sent(server).map((b) => b.help).slice(-2), ['step-3', 'step-later']);
+});
+
+// The changeover: a front server of before answers 400 front.bad_request to a help line.
+for (const [what, step] of [['refused by a front server of before them', steps.report(errorReport('front.bad_request'))], ['lost', steps.drop()]]) {
+  test(`a help line ${what} ends only the help lines: printer_chosen and the failure reports go on`, async () => {
+    const { server, reports, clock } = setUp({ step: () => 'send' });
+    server.script('POST', '/api/reports/failure', step);
+    assert.equal(await reports.screenHelpLine(HELP_OPENED.what, fieldsOf(HELP_OPENED)), false);
+    assert.equal(await reports.screenHelpLine(HELP_FOLLOWED.what, fieldsOf(HELP_FOLLOWED)), false, 'the help lines end');
+    const [chosen] = PAGE_LINES;
+    assert.equal(await reports.pageLine(chosen.what, fieldsOf(chosen)), true, 'printer_chosen still sendable');
+    assert.equal(await reports.failure('page_failed', { detail: 'x' }), true);
+    assert.equal(await reports.endingLine('last_ending_seen', { ending_id: 'j7c41a9e2', ended: 'done' }), true);
+    assert.deepEqual(sent(server).map((b) => b.what), ['screen_help_opened', 'printer_chosen', 'page_failed', 'last_ending_seen']);
+    assert.equal(clock.pending, 0, 'nothing retried');
+  });
+}
+
+test('a refused printer line does not end the help lines', async () => {
+  const { server, reports } = setUp({ step: () => 'send' });
+  const [chosen] = PAGE_LINES;
+  server.script('POST', '/api/reports/failure', steps.report(errorReport('front.bad_request')));
+  assert.equal(await reports.pageLine(chosen.what, fieldsOf(chosen)), false);
+  assert.equal(await reports.screenHelpLine(HELP_OPENED.what, fieldsOf(HELP_OPENED)), true);
+});
+
+test('a page that is not signed in sends no help line', async () => {
+  const clock = new FakeClock();
+  const server = new FakeFrontServer();
+  const api = createApi({ transport: server.transport, clock, version: 'v', random: () => 0.5 });
+  const reports = createReports({ api, clock, page: 'c1e0aa', step: () => 'parts', environment: ENVIRONMENT, signedIn: () => false });
+  assert.equal(await reports.screenHelpLine(HELP_OPENED.what, fieldsOf(HELP_OPENED)), false);
+  assert.deepEqual(sent(server), []);
 });
 
 test('a report without a part or a detail leaves those fields out', async () => {

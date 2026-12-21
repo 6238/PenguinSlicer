@@ -62,6 +62,11 @@
 //                 the printer-status icon moves into its band while it is)
 //   configDirty   whether a form of the configuration area has changes not saved (config/area.js
 //                 sets it; reloading.js waits while it is true)
+//   configScreen  the screen the configuration area draws, {section, screen} (config/area.js tells
+//                 it at each draw), or null while it is closed: the help overlay's choice of help
+//                 text reads it (help/screen-help-choice.js)
+//   screenHelpOpen whether the help overlay is open (help/screen-help-overlay.js); reloading.js
+//                 waits while it is true
 //   configurationWaiting  a newer configuration read and not taken, {revision, default_version}, or
 //                 null (stage 3, the editing design's "A plate that is open"): opening.js holds it
 //                 back while configuration.js's waitsForSlice says so (unit 3W5 fills that rule),
@@ -91,6 +96,8 @@ export function createStore() {
     printerStatus: null,
     printers: null,
     configurationWaiting: null,
+    configScreen: null,
+    screenHelpOpen: false,
   };
   const listeners = new Set();
   return {

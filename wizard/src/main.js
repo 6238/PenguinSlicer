@@ -42,6 +42,8 @@ import { createSettingsStep } from './panel/settings-step.js';
 import { createParts, sha256Hex } from './parts.js';
 import { createSettings } from './settings.js';
 import { createReports, watchUncaught } from './reports.js';
+import { createScreenHelp } from './help/screen-help-overlay.js';
+import { SCREEN_HELP_TEXTS } from './help/screen-help-texts.js';
 import { createReloader } from './reloading.js';
 import { retryFirstWaitOf, retryWaitS, setRetryFirstWaitS, windowOpensAt } from './retry.js';
 import { realClock, steadyClock } from './seams/clock.js';
@@ -340,6 +342,9 @@ registerStage3Sections({
 const configArea = createConfigArea({
   root: document.getElementById('wizard'), registry: configSections, store, api, clock: realClock, storage, panel,
 });
+// The help icon and the help overlay: the help text for the screen the user is on, its two lines
+// through the reports on their own budget and family.
+createScreenHelp({ doc: document, store, reports, texts: SCREEN_HELP_TEXTS, inOnshape });
 printing = createPrinting({ api, clock: realClock, store, slicing, printerStatus, panel });
 const pairing = createPairing({ api, clock: realClock, store, panel, printerStatus });
 const confirm = (anchor, spec) => panel.tell.confirm(anchor, spec);
