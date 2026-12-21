@@ -40,7 +40,7 @@ What went wrong is one of these:
 | "Too many sign-ins failed in the last minute." | After many failed sign-ins in one minute, from your network or from everyone at once, PenguinSlicer stops asking Onshape until the minute is over. | "Wait a minute, then sign in again." |
 
 These messages say "your CAD program" rather than Onshape because PenguinSlicer's server writes
-them, and the server cannot tell whether you are in Onshape's panel or a tab.
+them, and the server cannot tell whether you are in Onshape's right panel or a tab.
 
 A fault inside PenguinSlicer shows "Something went wrong inside PenguinSlicer." with "Tell
 PenguinSlicer developers what you were doing when it happened."
@@ -50,7 +50,7 @@ signing in.
 ## In Onshape's panel: Connect
 
 Inside Onshape's right panel, PenguinSlicer cannot send the whole panel to Onshape and back. So the
-first time you open the panel in a browser, it shows a plain page with the word PenguinSlicer and
+first time you open it in a browser, the panel shows a plain page with the word PenguinSlicer and
 one button, **Connect**.
 
 1. In Onshape's right panel, press **Connect**.
@@ -58,8 +58,8 @@ one button, **Connect**.
    as in a tab. Allow it.
 3. The small window closes by itself.
 
-The panel now shows PenguinSlicer on the Parts step. From then on, opening the panel shows the steps
-straight away, with nothing about signing in. Inside the panel you stay signed in for as long as you
+The panel now shows the Parts step. From then on, opening Onshape's right panel shows the steps
+straight away, with nothing about signing in. There you stay signed in for as long as you
 stay signed in to Onshape.
 
 If the browser blocks the small window, the panel says "Your browser blocked the sign-in window."
@@ -89,14 +89,14 @@ person's stored parts. Nobody is shown another person's work.
 
 Chrome is the supported browser. Edge is tested and works. Firefox is not tested.
 
-PenguinSlicer refuses Safari, in a tab and in Onshape's panel, because parts of it cannot be relied
+PenguinSlicer refuses Safari, in a tab and in Onshape's right panel, because parts of it cannot be relied
 on there. Safari shows a plain page: "PenguinSlicer needs Chrome." and "It does not work in Safari.
 Open this address in Chrome; Edge works too."
 
 ## Sign out
 
 In a browser tab, a quiet **Sign out** link sits at the foot of every step, under the Back and Next
-buttons. Inside Onshape's panel there is none, since there you stay signed in for as long as you are
+buttons. Inside Onshape's right panel there is none, since there you stay signed in for as long as you are
 signed in to Onshape.
 
 **Sign out** ends your PenguinSlicer sign-in and shows a plain page: "You are signed out of
@@ -128,9 +128,9 @@ group you chose in a tab, and the printer you last sent to in each Onshape group
 - A refresh keeps your work. It has to: the page reloads itself after each new version of
   PenguinSlicer, and a reload that dropped your work would lose it several times a day.
 - Each tab has its own work. A part added in one tab never appears in another. A new tab, or
-  Onshape's panel opened again, takes up your most recent work in its Onshape group, if you used that work in
+  Onshape's right panel opened again, takes up your most recent work in its Onshape group, if you used that work in
   the last 12 hours and no other open tab holds it. Otherwise it starts empty.
-- Work does not follow you to another computer or browser. Onshape's panel and a Chrome tab on the
+- Work does not follow you to another computer or browser. Onshape's right panel and a Chrome tab on the
   same computer also keep their storage apart.
 - Work left unused for 12 hours is dropped, unless an open tab is showing it. Remove all parts on the
   Parts step, or a change of Onshape group, also drops it.
@@ -169,8 +169,8 @@ that Onshape group, then "PenguinSlicer now uses Quillmont Makers's configuratio
 
 ### In Onshape's panel
 
-In Onshape's panel there is nothing to choose: the Onshape group follows the document. When you open
-the panel in a document that belongs to a company you are in, that company is the current Onshape
+In Onshape's right panel there is nothing to choose: the Onshape group follows the document. When you
+open PenguinSlicer in a document that belongs to a company you are in, that company is the current Onshape
 group.
 
 When the document belongs to a company you are not in, or to none (a public document, or one shared

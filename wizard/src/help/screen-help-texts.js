@@ -1120,7 +1120,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "When PenguinSlicer cannot use a part, a notification names the part and says why. A file read in the wrong units arrives 25.4 times too large or too small: remove it, switch the units and add it again. Up to 25 different parts and 150 copies in all can be printed together."
+            "text": "When PenguinSlicer cannot use a part, a notification names the part and says why. A file read in the wrong units arrives 25.4 times too large or too small: remove it, switch the units and add it again. Up to 25 different parts and 150 instances in all can be printed together."
           }
         ]
       }
@@ -1129,7 +1129,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Parts step",
       "href": "/docs/parts-step"
     },
-    "source": "c6d90493ffa22523af13aa6e0377b7fc18df21e5aba0d4c33652812169b36ee8"
+    "source": "960a05c044f6cb48c089cde3b1aa761b17e43a464251a533ea83b7a44747d3d5"
   },
   "step-preview": {
     "title": "The Preview step",
@@ -1206,7 +1206,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Printer"
             },
             {
-              "text": " row. If it is another model or needs another nozzle, the step says whether the parts must be sliced or laid out again."
+              "text": " row. If it is of another printer type or needs another nozzle, the step says whether the parts must be sliced or laid out again."
             }
           ],
           [
@@ -1251,7 +1251,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Send step and the print card",
       "href": "/docs/send-step"
     },
-    "source": "20bf70d389880dc76086c1d971bf891d41e479ff8c02012ce07b077e4178e747"
+    "source": "7b6cee7c9fc5e77bc62757b1112848aa477c27e2def3b141e86f61c923cbe69f"
   },
   "step-settings": {
     "title": "The Settings step",

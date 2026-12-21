@@ -137,9 +137,9 @@ of line it shows while it runs.
 ### Pairing
 
 - `Pairing code: ABCD-1234. Type it into PenguinSlicer, under Add a printer connector, within 15
-  minutes.` when it is not paired yet. It offers the code to PenguinSlicer itself every few seconds,
-  and shows a new code if this one runs out.
-- `The printer connector is paired with PenguinSlicer as Shop.` once someone typed the code.
+  minutes.` when it is not paired yet. It offers the pairing code to PenguinSlicer itself every 6 seconds,
+  and shows a new pairing code if this one runs out.
+- `The printer connector is paired with PenguinSlicer as Shop.` once someone typed the pairing code.
 - `PenguinSlicer now names this printer connector Shop.` after a rename in the configuration area.
 - `PenguinSlicer no longer accepts this printer connector's pairing. Type the new pairing code into
   PenguinSlicer to pair it again. Its printers stay.` followed by a new pairing code.
@@ -233,9 +233,9 @@ for each printer its IP address, serial number and name. After the check, its la
 | `PenguinSlicer: answering; it hears the printer connector and shows the printer as online` | It is running and PenguinSlicer hears it. | Nothing. |
 | `…shows the printer as offline`, or `…has not yet heard the printer connector run since it started…` | It is not running, or has not reached PenguinSlicer for 2 minutes. | Start it with `run`. |
 | `PenguinSlicer: not reachable (…)` | This computer cannot reach PenguinSlicer at all. | Check the computer's internet connection, then run `status` again. |
-| `…it no longer accepts the printer connector's pairing…`, or `…someone removed this printer connector there…` | It must be paired again. | Start it with `run`, and type the code it shows under Add a printer connector. |
-| `…it did not recognise this printer connector's pairing…` | It must be paired again, and cannot show a code by itself. | Run `pair`, then `run`, and type the code. |
-| `PenguinSlicer: not paired yet: waiting for the pairing code …` | The code it shows has not been typed yet. | Type it under Add a printer connector. |
+| `…it no longer accepts the printer connector's pairing…`, or `…someone removed this printer connector there…` | It must be paired again. | Start it with `run`, and type the pairing code it shows under Add a printer connector. |
+| `…it did not recognise this printer connector's pairing…` | It must be paired again, and cannot show a pairing code by itself. | Run `pair`, then `run`, and type the pairing code. |
+| `PenguinSlicer: not paired yet: waiting for the pairing code …` | The pairing code it shows has not been typed yet. | Type it under Add a printer connector. |
 | `PenguinSlicer: not paired: run … to show a pairing code` | It has never been paired from this folder. | Start it with `run`. |
 
 `status` does not stop or change a printer connector that is running, so it is always safe to run.

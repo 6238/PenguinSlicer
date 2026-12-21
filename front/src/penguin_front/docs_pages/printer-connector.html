@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="7a82e28fb56cdce37f97fe85c764f23a8a3b7576ca2bd31571a7a76a8ba1ea06">
+<meta name="penguin-docs-inputs" content="8807dac022ea6635a60174c05ddc0582ffdc5f9a3435ead107a553f3ad7a13ca">
 <title>The printer connector · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -143,9 +143,9 @@ starts, naming its printer, or how many printers it serves.</li>
 </ul>
 <h3 id="pairing">Pairing</h3>
 <ul>
-<li><code>Pairing code: ABCD-1234. Type it into PenguinSlicer, under Add a printer connector, within 15 minutes.</code> when it is not paired yet. It offers the code to PenguinSlicer itself every few seconds,
-and shows a new code if this one runs out.</li>
-<li><code>The printer connector is paired with PenguinSlicer as Shop.</code> once someone typed the code.</li>
+<li><code>Pairing code: ABCD-1234. Type it into PenguinSlicer, under Add a printer connector, within 15 minutes.</code> when it is not paired yet. It offers the pairing code to PenguinSlicer itself every 6 seconds,
+and shows a new pairing code if this one runs out.</li>
+<li><code>The printer connector is paired with PenguinSlicer as Shop.</code> once someone typed the pairing code.</li>
 <li><code>PenguinSlicer now names this printer connector Shop.</code> after a rename in the configuration area.</li>
 <li><code>PenguinSlicer no longer accepts this printer connector's pairing. Type the new pairing code into PenguinSlicer to pair it again. Its printers stay.</code> followed by a new pairing code.</li>
 <li><code>PenguinSlicer did not recognise this printer connector's pairing. It keeps trying. If this goes on, run uv run connector.py pair on this computer to pair it again.</code></li>
@@ -278,16 +278,16 @@ for each printer its IP address, serial number and name. After the check, its la
 <tr>
 <td><code>…it no longer accepts the printer connector's pairing…</code>, or <code>…someone removed this printer connector there…</code></td>
 <td>It must be paired again.</td>
-<td>Start it with <code>run</code>, and type the code it shows under Add a printer connector.</td>
+<td>Start it with <code>run</code>, and type the pairing code it shows under Add a printer connector.</td>
 </tr>
 <tr>
 <td><code>…it did not recognise this printer connector's pairing…</code></td>
-<td>It must be paired again, and cannot show a code by itself.</td>
-<td>Run <code>pair</code>, then <code>run</code>, and type the code.</td>
+<td>It must be paired again, and cannot show a pairing code by itself.</td>
+<td>Run <code>pair</code>, then <code>run</code>, and type the pairing code.</td>
 </tr>
 <tr>
 <td><code>PenguinSlicer: not paired yet: waiting for the pairing code …</code></td>
-<td>The code it shows has not been typed yet.</td>
+<td>The pairing code it shows has not been typed yet.</td>
 <td>Type it under Add a printer connector.</td>
 </tr>
 <tr>

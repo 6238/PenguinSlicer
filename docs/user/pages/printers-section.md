@@ -93,7 +93,7 @@ printer connector each time the screen opens:
 - While it asks, the screen shows Asking Shop… where the values go.
 - Then it shows the **Serial number**, **IP address** and **Access code**.
 - When the printer connector is offline: "These cannot be shown while Shop is not connected."
-- When it does not answer within about 30 seconds: "Shop did not answer." with **Try again**.
+- When it does not answer within 15 seconds: "Shop did not answer." with **Try again**.
 - When the printer connector needs a restart to take an update of PenguinSlicer: "Shop needs a
   restart to take PenguinSlicer's update. Restart it on its computer, then try again."
 

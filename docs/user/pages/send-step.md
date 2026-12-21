@@ -345,7 +345,7 @@ times or before a time.
 
 ### Coming back during a print
 
-A page that comes back while your print runs (after a refresh, or with Onshape's panel opened again)
+A page that comes back while your print runs (after a refresh, or with Onshape's right panel opened again)
 opens on the Send step and says "Back where you were. You had sent your plate to Shop H2S before you
-left; its progress is below." After the print has ended, it opens on the Send step with the last-print
+left; its progress is below." Your plate there means your parts. After the print has ended, it opens on the Send step with the last-print
 card, while the sliced file is kept.

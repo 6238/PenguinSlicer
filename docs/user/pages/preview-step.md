@@ -19,7 +19,8 @@ While the parts are sliced, the step shows the slicing card:
 - a ring gauge with the percentage done;
 - the stage in words, and how long the slice has taken so far;
 - a bar, and the list of stages with the current one marked;
-- one line: "Slicing goes on if you step back; change the plate and it starts again."
+- one line: "Slicing goes on if you step back; change the plate and it starts again.", where the
+  plate means your parts as you laid them out.
 
 The stages and the percentage are Orca's own, passed through as Orca reports them. The card shows no
 time left and never says a slice is late. PenguinSlicer's estimate of a slice's time is often off by

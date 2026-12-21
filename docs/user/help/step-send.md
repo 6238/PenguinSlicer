@@ -5,7 +5,7 @@ screens: step:send
 
 Here you send the sliced parts to a printer, or download the file.
 
-- Choose the printer in the **Printer** row. If it is another model or needs another nozzle, the step says whether the parts must be sliced or laid out again.
+- Choose the printer in the **Printer** row. If it is of another printer type or needs another nozzle, the step says whether the parts must be sliced or laid out again.
 - Under **Print from**, choose the spool to print from.
 - Check that the printer's build plate is clear and the filament is loaded, then press **Send**. The print starts at once, with no question.
 

@@ -185,7 +185,7 @@ The commonest refusals are below.
 | Your browser could not read the file you chose: it was moved, deleted or locked after you chose it. | "Check that the file is still there, then add it again." The other files you chose with it are added as usual. |
 | PenguinSlicer accepted the part but could not draw it. | "PenguinSlicer could not read this part's shape and did not add it." with "Export the part again as a binary STL and add it again." This is a fault in PenguinSlicer, and it is reported to PenguinSlicer's log. |
 
-In Onshape's panel, a click that cannot become a part removes its arriving row, and a notification
+In Onshape's right panel, a click that cannot become a part removes its arriving row, and a notification
 says why in Onshape's terms. If you click a surface or a sketch, it says "Only a solid part can be
 printed. Click a solid part in Onshape." If you click a part from Onshape's standard content, it says
 that the part cannot be added. If Onshape cannot export the part, it says to check in Onshape that
