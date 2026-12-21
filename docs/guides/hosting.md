@@ -333,6 +333,7 @@ sentence:
 | `file` | A wizard file is refused without a sign-in, and the connector's file is served naming the hosted address |
 | `mark` | A changing request without the wizard's mark, from another site, is refused |
 | `signed-out` | A request without a sign-in is answered "not signed in" |
+| `docs` | The documentation site's contents page answers with no sign-in, of the release expected and under its locked-down page policy, and the stylesheet it names answers with a year's cache. Well, it prints `ok    docs: GET /docs answered 200 under the page policy; GET /docs/assets/docs.<hash>.css answered 200 with a year's cache`; a `FAIL` names what differed, such as a policy other than the page policy or an asset without the year's cache |
 | `joints` | The front server's report of its own joints (asked with no sign-in, every moment in it by the front server's own clock) shows: it is of the front service's commit and does the background work; a write to the state bucket answered since it started; a file of the log written since it started, or not yet due (150 seconds after the start); the slice service's version of its commit heard over the private network within five minutes, its log read within the last minute. Asked again every ten seconds for at most 150 seconds; a `FAIL` names each joint still broken, such as "the front server cannot reach R2" or "does not reach the slice service" |
 
 Run it alone at any time with `python3 -m penguin_deploy check`.

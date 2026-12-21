@@ -153,8 +153,8 @@ software other than Bambu's in any other mode
 ([The printer's required mode](#the-printers-required-mode)). The administrator also reads,
 on the printer's screen, its **serial number**, its **IP address** and its **access code**
 (the password the printer shows for programs on its network): the three values typed on the
-page to add the printer. Where each is on each family's screen is in the guide page
-[Getting a Bambu Lab printer ready for PenguinSlicer](../docs/guides/bambu-lab-printer-ready.md).
+page to add the printer. Where each is on each family's screen is in the documentation page
+[Printer models and nozzles](../docs/user/pages/printer-models.md).
 
 **At the connector's computer.** The administrator:
 
@@ -331,7 +331,7 @@ collected is undone fifteen minutes after the code was typed.
 **Moving a printer connector to another computer** is copying its settings to the new
 computer and pairing it again there under the same name: its id travels in the settings,
 so its printers stay and nothing is typed again
-([the printer connector's guide](../docs/guides/printer-connector.md)).
+([Keep the printer connector running](../docs/user/pages/run-the-printer-connector.md#moving-the-printer-connector-to-another-computer)).
 
 ### A settings file that holds a pairing code
 
@@ -480,7 +480,7 @@ kept whole in the log, and the printer connector notes, for a believed model onl
 printer's answer to the model question, the start it sent and the printer's answer to it,
 and the file it put on the printer. A calibration run reads those and corrects the family's
 facts as data, never code; one whole print read right moves the model to seen. A person at
-such a printer follows [First prints on a new model](../docs/guides/first-prints-on-a-new-model.md).
+such a printer follows [First prints on a new model](../docs/user/pages/printer-models.md#first-prints-on-a-new-model).
 A fault from an X1, P1 or A1 printer shows the printer's own code with no sentence, since
 those families' fault tables are not fetched yet
 ([the backlog entry](../docs/plans/penguin-slicer-plan.md#fault-sentences-for-the-x1-p1-and-a1)).
@@ -2960,10 +2960,10 @@ Sat 2026-12-05. For the other models the requirement rests on Bambu Lab's blog o
 guides for where each switch is on each family's screen; the P2S ships with Developer
 Mode, by a guide. What the modes cost (believed from Bambu Lab's posts and a third-party
 guide: the printer no longer reaches Bambu Lab's cloud or the Bambu Handy app, and no longer
-updates its firmware by itself) and where to set them on each family's screen is the guide page
-[Getting a Bambu Lab printer ready for PenguinSlicer](../docs/guides/bambu-lab-printer-ready.md),
+updates its firmware by itself) and where to set them on each family's screen is the
+documentation page [Printer models and nozzles](../docs/user/pages/printer-models.md),
 which Add a printer links to; its section
-[If a print does not start](../docs/guides/bambu-lab-printer-ready.md#if-a-print-does-not-start)
+[If a print does not start](../docs/user/pages/printer-models.md#if-a-print-does-not-start)
 covers a printer whose firmware asks for signed commands. Three things on the page say when
 the mode is off: an addition whose printer answers but sends no status ("Check that LAN Only
 Mode and Developer Mode are on."); a start the printer refuses because it could not verify
