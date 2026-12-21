@@ -3,12 +3,12 @@ screens: step:send
 ---
 # The Send step
 
-This step sends the sliced parts to a printer, or downloads the file.
+Here you send the sliced parts to a printer, or download the file.
 
-- Choose the printer in the card's **Printer** row. A printer of another type may need the parts sliced or laid out again, and the step says which.
-- Under **Print from**, check the spool the printer will use.
-- Check that the printer's plate is clear and the filament is loaded, then press **Send**. The print starts at once, with no question.
+- Choose the printer in the **Printer** row. If it is another model or needs another nozzle, the step says whether the parts must be sliced or laid out again.
+- Under **Print from**, choose the spool to print from.
+- Check that the printer's build plate is clear and the filament is loaded, then press **Send**. The print starts at once, with no question.
 
-The caret on the Send button offers **Download the sliced file**, for printing from Orca Slicer or Bambu Studio. Send stays off while the printer reports another nozzle than the one the parts were sliced for, and while it prints: PenguinSlicer does not queue prints. PenguinSlicer slices for a P2S but cannot send to one yet, so download the file for it.
+To save the file instead, choose **Download the sliced file** from the menu on the Send button. Send stays off while the printer is printing, since PenguinSlicer does not queue prints, and while it reports a different nozzle from the one the parts were sliced for. For a P2S, which PenguinSlicer cannot send to yet, download the file.
 
 [Read more: The Send step and the print card](send-step.md)
