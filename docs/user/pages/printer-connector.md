@@ -3,27 +3,15 @@
 The [printer connector](glossary.md#printer-connector) is the small program that links
 PenguinSlicer to your Bambu Lab printers. It runs on a computer on the same network as the
 printers, passes each print from PenguinSlicer to the right printer, and reports back what each
-printer is doing. This page explains what it is and why it exists, what it needs, how its file and
-code work, every line it shows, its connection check, the files it keeps and its log. To start,
-stop or restart it, follow [Keep the printer connector running](run-the-printer-connector.md); to
-set one up for the first time, [Set up a printer](set-up-a-printer.md).
-
-Words used on this page: an [Onshape group](glossary.md#onshape-group) is the Onshape company or
-classroom whose users share one PenguinSlicer configuration and its printers. A printer's
-[access code](glossary.md#access-code) and [serial number](glossary.md#serial-number) are shown on
-the printer's own screen; the access code is what the printer asks for before it takes commands,
-and the serial number names that one printer. [LAN Only Mode](glossary.md#lan-only-mode) and
-[Developer Mode](glossary.md#developer-mode) are two switches on the printer's screen that
-PenguinSlicer needs on. The [configuration area](glossary.md#configuration-area) is the view behind
-the gear at the top of PenguinSlicer's panel, and the
-[printer details](glossary.md#printer-details) are the box that opens from the
-[printer-status icon](glossary.md#printer-status-icon), the word at the top right of the panel.
+printer is doing. To start, stop or restart it, follow
+[Keep the printer connector running](run-the-printer-connector.md); to set one up for the first
+time, [Set up a printer](set-up-a-printer.md).
 
 ## What it is and why it exists
 
-PenguinSlicer runs on a server on the internet. Your printer sits on your own network, and with LAN
-Only Mode on it does not talk to Bambu Lab's cloud at all: it takes commands only from programs on
-its own network. So PenguinSlicer's server cannot reach the printer directly. The printer connector
+PenguinSlicer runs on a server on the internet. Your printer sits on your own network, and with
+[LAN Only Mode](glossary.md#lan-only-mode) on it does not talk to Bambu Lab's cloud at all: it takes
+commands only from programs on its own network. So PenguinSlicer's server cannot reach the printer directly. The printer connector
 closes that gap. It runs on a computer on the printer's network and makes only outgoing
 connections: to the printer over the local network, and to PenguinSlicer over the internet. Nothing
 on your network has to be opened to the internet for it.
@@ -36,15 +24,19 @@ What it does, in order:
    once it has checked that the printer is free.
 3. While the printer is on, it passes on what the printer reports: its state, the progress of a
    print, its nozzle, its [filament sources](glossary.md#filament-source) (the external spool or
-   the slots of an AMS) and any fault. PenguinSlicer reads those reports to show
-   the printer-status icon, the printer details and the print card.
-4. When someone presses Stop print, it tells the printer to stop.
+   the slots of an AMS) and any fault. PenguinSlicer reads those reports to show the
+   [printer-status icon](glossary.md#printer-status-icon), the
+   [printer details](glossary.md#printer-details) and the print card.
+4. When someone presses **Stop print**, it tells the printer to stop.
 
 ### Why the access code never leaves it
 
-PenguinSlicer's server never stores a printer's access
-code. You type it once, when you add the printer; PenguinSlicer passes it straight to the printer
-connector, which keeps it in its own files on its own computer. The printer connector removes the
+A printer's [access code](glossary.md#access-code) is the code on its touchscreen that it asks for
+before it takes commands. PenguinSlicer's server never stores it. You type it in PenguinSlicer when
+you add the printer, and again only if it changes, on the printer's screen in the
+[configuration area](glossary.md#configuration-area). PenguinSlicer passes it straight to the
+printer connector, which keeps it in its files on its computer. You never type it into the printer
+connector itself. The printer connector removes the
 access code from every message it passes on. So nobody who can read PenguinSlicer's server, or its
 records, can send a command to your printer. The cost is that the access code is shown in
 PenguinSlicer only by asking the printer connector, and only while it is online.
@@ -52,7 +44,7 @@ PenguinSlicer only by asking the printer connector, and only while it is online.
 ### One or several printers
 
 One printer connector can serve up to 10 printers on its network. An
-Onshape group can pair up to 20 printer connectors, for example one per room or per site. Each
+[Onshape group](glossary.md#onshape-group) can pair up to 20 printer connectors, for example one per room or per site. Each
 printer belongs to exactly one printer connector.
 
 ### When it is not running
@@ -67,8 +59,8 @@ does not need the printer connector to finish a print.
 - A computer that stays on, with Windows, macOS or Linux, on the same network as the printers,
   and connected to the internet. While the computer sleeps or is off, the printer connector does
   not work. A computer that is on all the time, or set not to sleep while plugged in, works best.
-- uv, a free program that runs Python programs, version 0.8.14 or later. uv finds or installs the Python the printer connector needs (3.11 to 3.14) by
-  itself; nothing else is installed by hand.
+- uv, a free program that runs Python programs, version 0.8.14 or later. uv finds or installs the
+  Python the printer connector needs (3.11 to 3.14) by itself; nothing else is installed by hand.
 - A terminal window: PowerShell on Windows, Terminal on macOS, a terminal on Linux. The printer
   connector has no window or icon of its own: it is the text in that window.
 - A folder of its own, not synced to a cloud service, since its files hold the printers' access
@@ -82,15 +74,16 @@ computer up to do that. See
 
 ### One file
 
-The printer connector is one file, `connector.py`. You download it from PenguinSlicer, at PenguinSlicer's address
-followed by `/connector.py`; it needs no sign-in. The file carries the address it came from, so
+The printer connector is one file, `connector.py`. You download it from PenguinSlicer's address
+followed by `/connector.py`, with no sign-in. The file carries the address it came from, so
 you never type PenguinSlicer's address.
 
 ### It fetches its code at each start
 
-The file itself is small. Each time you start one of its
-commands, it first fetches the printer connector's latest code from PenguinSlicer, and the Python
-packages that code needs from the Python package index, and then runs it. That is how the printer
+The file itself is small: the program it runs, the printer connector's code, comes from
+PenguinSlicer. Each time you start one of its commands, the file first fetches the latest version
+of that program from PenguinSlicer, and the Python packages it needs from the Python package index,
+and then runs it. That is how the printer
 connector is updated: stop it and start it again. There is no installer and no version to manage.
 
 When the code cannot be fetched, the file says so in one dated line and runs the copy already on
@@ -110,7 +103,7 @@ You type them in the folder that holds `connector.py`:
 |---|---|---|---|
 | run | `uv run connector.py run` | `./connector.py run` | Starts the printer connector. Leave the window open. |
 | status | `uv run connector.py status` | `./connector.py status` | The connection check of each printer, then what PenguinSlicer sees. Changes nothing. |
-| pair | `uv run connector.py pair` | `./connector.py pair` | Shows a new pairing code, keeping the printers. Not while `run` is running. |
+| pair | `uv run connector.py pair` | `./connector.py pair` | Shows a new [pairing code](glossary.md#pairing-code), keeping the printers. It asks nothing, and it does not run while `run` is running. |
 
 On macOS and Linux the Windows form works too, and it is the one to use when the short form says
 permission denied (a downloaded file is not marked to run). A file saved under another name, such
@@ -119,18 +112,18 @@ the command in the form that works on that computer.
 
 ### No version number
 
-Its code is named by a short code id, and the time the code was
-built. Both appear on its first line, as in `The printer connector (code fd9f31483dc2, built Sat
-2026-12-05 14:03 PST)`. PenguinSlicer and the printer connector agree on what each can do by
-telling each other their abilities on every exchange, so an older printer connector keeps working
-for what it knows, and PenguinSlicer says when it needs a restart to take an update.
+Instead of a version number, the program is named by a code id, twelve letters and digits, and by
+when it was built. Both appear on its first line, as in `The printer connector (code fd9f31483dc2,
+built Sat 2026-12-05 14:03 PST)`. Whoever helps you with a problem may ask for them. An older copy
+keeps working for what it knows, and PenguinSlicer says when it needs a restart to take an update.
 
 It is started by hand. It does not install itself as a service or start with the computer.
 
 ## Its screen
 
-The window shows only what a person needs to know, each line starting with the date and the time on
-that computer. A quiet window is normal: everything else goes to its log file. These are every kind
+This section is about the printer connector's own window on its computer, not about its screen in
+the configuration area. The window shows only what a person needs to know, each line starting with
+the date and the time on that computer. A quiet window is normal: everything else goes to its log file. These are every kind
 of line it shows while it runs.
 
 ### Starting and stopping
@@ -163,8 +156,8 @@ of line it shows while it runs.
   printer connector's folder to remove its access code.`
 - `The printer's IP address changed from 192.0.2.40 to 192.0.2.41 at 2:15 pm. PenguinSlicer found
   the printer by its serial number and reconnected.` The printer connector looks for a printer that
-  stops answering on its own network, and follows it to a new address when the serial number
-  matches.
+  stops answering on its own network, and follows it to a new address when the
+  [serial number](glossary.md#serial-number) matches.
 
 ### Silences
 
@@ -199,8 +192,8 @@ with what to do; see [Errors and warnings](errors.md#the-send-step-and-a-print).
 
 ## The connection check
 
-`pair` and `status` both run the connection check for each printer: six steps that find the first
-thing keeping this computer from the printer, and say that one thing. It stops at the first step
+`status` runs the connection check for each printer: six steps that find the first thing keeping
+this computer from the printer, and say that one thing. It stops at the first step
 that fails and marks the rest not reached. `status` shows each step's outcome, then one line that
 begins `printer:`. When every step passed, that line reads
 `printer: answering; all six steps of the connection check passed`.
@@ -209,14 +202,22 @@ begins `printer:`. When every step passed, that line reads
 |---|---|---|
 | reach the printer's two ports | Opens the printer's two network ports, each within 5 seconds | `This computer cannot reach the printer at that address: the printer is off, the address is wrong or has changed, or this computer is on a network other than the printer's (…).` |
 | nothing on this computer in the way | Asked only when the ports failed: whether the computer's own system is blocking the printer connector | On a Mac, when macOS blocks it: `macOS is keeping the printer connector from reaching the printer. In System Settings, Privacy & Security, Local Network, allow the app this window belongs to (Terminal or the one you use). If this window belongs to a session (tmux, screen) that was started before you allowed it, run the printer connector from a new window.` |
-| the secure connection | The printer's encrypted connection | `The secure connection to the printer failed: ….` |
+| the secure connection | The printer's encrypted connection, and that the printer there has the serial number expected | `The secure connection to the printer failed: ….`, or `The device at that address is not the printer with that serial number: …. Check the serial number on the printer's screen, under Settings, then Device and Serial Number.` |
 | the login | The login with the access code, within 10 seconds | `The printer refused the access code. Check it against the one on the printer's screen, and type it again when you run uv run connector.py pair.` or, for any other failure, `The printer did not complete the login (…). Run uv run connector.py pair again; if it goes on, turn the printer off and on.` |
+
+In these lines the printer's screen is its touchscreen. The login line's advice to type the access
+code again when you run `pair` is out of date: `pair` asks nothing. To give the printer connector a
+new access code, read it on the printer's touchscreen (Settings, then LAN Only on an H2S), then in
+PenguinSlicer open the printer's screen in the configuration area, press **Change** beside the
+access code, type it and press **Save**. See
+[Changing the access code or the IP address](printers-section.md#changing-the-access-code-or-the-ip-address).
 | the first printer message | Asks the printer for a report under its serial number; one must come within 10 seconds | `The printer accepted the access code and sent nothing under this serial number: check the serial number, then that the printer is in LAN-only mode with Developer Mode on.` |
 | the file port | The same login on the printer's file port, which a send uses to upload | `The printer's file port refused the same login: a send would fail at the upload (…).` |
 
-The check blames the computer's system only on evidence. On a Mac it compares with a tool macOS
-always lets reach the local network; on Windows and Linux nothing is known to be blamed yet, so the
-step finds nothing and the failure stays with the ports.
+The check blames the computer's own system only when it has evidence. On a Mac, it tries the same
+connection with a tool macOS always lets reach the local network. If that tool gets through, macOS
+is blocking the printer connector. On Windows and Linux there is no such test yet, so a failure
+there is always reported as the first step's.
 
 These sentences appear only in the printer connector's window; PenguinSlicer's own screens never
 show them. When a printer cannot be connected to while the printer connector runs, the printer
@@ -226,8 +227,8 @@ details in PenguinSlicer give the same diagnosis with steps: see
 ### What status also says
 
 Before the check it lists the printer connector's code id, PenguinSlicer's
-address, the printer connector's id, the pairing code waiting (if any), whether it holds a token,
-and for each printer its IP address, serial number and name. After the check, its last line begins
+address, the printer connector's id, the pairing code waiting (if any), whether it is paired, and
+for each printer its IP address, serial number and name. After the check, its last line begins
 `PenguinSlicer:` and says what PenguinSlicer sees:
 
 | The line | What it means | What to do |
@@ -254,8 +255,8 @@ Everything the printer connector keeps is in one folder named `printer-connector
 - the pairing code being offered, until someone types it;
 - a lock file while `run` is running, so that a second copy in the same folder refuses to start;
 - the last connection to each printer, so it knows where to look when a printer stops answering;
-- a note of a start command whose outcome is not known yet, so a restart in the middle of starting a
-  print never starts it twice;
+- while a print is being started, a note that it sent the start, so that a restart at that moment
+  never starts the print twice;
 - `logs/`, its log file.
 
 ### Why its files hold access codes, and what that means for you
@@ -274,8 +275,8 @@ printer connector does not use the operating system's protection for secrets. So
   with `pair`. Its printers stay. See
   [Moving the printer connector to another computer](run-the-printer-connector.md#moving-the-printer-connector-to-another-computer).
 
-There is one writer of the settings at a time: `pair` refuses to run while `run` is running in the
-same folder, and says so.
+Only one command changes the settings at a time: `pair` refuses to run while `run` is running in
+the same folder, and says so.
 
 ## How many printers
 
@@ -298,7 +299,7 @@ any error. The log is at most five files of 2 MB each; the oldest is removed as 
 `pair` and `status` write no log file.
 
 You do not usually need the log. The printer connector also sends what it reports to PenguinSlicer,
-along with the printer's own messages with the access code removed, so whoever looks after
-PenguinSlicer can usually see what went wrong without asking you for the file. That record is what
-lets problems from the field be understood and fixed, including on printer models PenguinSlicer has
-not printed on yet.
+along with the printer's own messages with the access code removed, so PenguinSlicer developers can
+usually see what went wrong without asking you for the file. Those records are also how they learn
+how printer models nobody has printed on yet really behave. To report a problem, see
+[When something goes wrong](when-something-goes-wrong.md).
