@@ -46,6 +46,7 @@ if str(WIZARD) not in sys.path:
 ROOT = WIZARD.parent
 sys.path.insert(0, str(ROOT / "contracts" / "scripts"))
 
+from check_docs import NEVER_USED_RE  # noqa: E402  the documentation check's rule 1, never copied
 from check_user_words import CONTRACTION_RE, GROUP_RE, NOT_THE_CONNECTORS_WORDS_RE, RETIRED_PHRASES_RE  # noqa: E402
 
 from tests_browser import docs_scene  # noqa: E402
@@ -68,9 +69,6 @@ DOCUMENTATION_RANGES = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.5
 
 # ---- the check of each picture's text
 
-#: The words the documentation never uses (the documentation check's rule 1): whole words, any
-#: case, with plurals, and 6238 anywhere.
-NEVER_USED_RE = re.compile(r"\b(?:students?|mentors?|teams?|FRC)\b|6238", re.IGNORECASE)
 _IPV4_RE = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d.])")
 #: A serial number's form: 12 to 16 upper-case letters and figures, at least one of each; a
 #: release's version (20261127T221405Z) is not one.

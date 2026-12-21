@@ -77,6 +77,11 @@ NOT_THE_CONNECTORS_WORDS_RE = _WORDS.NOT_THE_CONNECTORS_WORDS_RE
 GROUP_RE = _WORDS.GROUP_RE
 NAME_RE = _WORDS.NAME_RE
 CODE_RE = _WORDS.CODE_RE
+#: The words the documentation never uses (rule 1), in pages, help texts, the scene and, through
+#: the pictures command (wizard/tests_browser/docs_pictures.py), the pictures: whole words, any
+#: case, with plurals, and 6238 standing alone.
+NEVER_USED_RE = re.compile(r"\b(?:students?|mentors?|teams?|FRCs?)\b|(?<!\d)6238(?!\d)",
+                           re.IGNORECASE)
 
 # ---- where things live ----------------------------------------------------------------------
 
@@ -653,7 +658,7 @@ def _address_href(address, contents):
 
 def rule_words(docs, faults):
     checks = [
-        (re.compile(r"\b(?:students?|mentors?|teams?|FRCs?)\b|(?<!\d)6238(?!\d)", re.IGNORECASE),
+        (NEVER_USED_RE,
          'is a word the documentation never uses: the reader is "you", the others are "other '
          'users"'),
         (CONTRACTION_RE, 'is a contraction: write it out ("cannot", "it is")'),
@@ -1159,9 +1164,7 @@ def rule_scene(docs, faults):
     if not docs.tree.has(SCENE):
         return
     text = docs.tree.text(SCENE)
-    checks = [re.compile(r"\b(?:students?|mentors?|teams?|FRCs?)\b|(?<!\d)6238(?!\d)",
-                         re.IGNORECASE), CONTRACTION_RE, RETIRED_PHRASES_RE,
-              NOT_THE_CONNECTORS_WORDS_RE]
+    checks = [NEVER_USED_RE, CONTRACTION_RE, RETIRED_PHRASES_RE, NOT_THE_CONNECTORS_WORDS_RE]
     for line, literal in _py_literals(text):
         for regex in checks:
             hit = regex.search(literal)

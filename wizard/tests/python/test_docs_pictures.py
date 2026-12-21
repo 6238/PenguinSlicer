@@ -5,6 +5,7 @@ budget, writing only the pictures whose bytes changed, CHECK=1 writing nothing i
 every picture of docs/user/pictures.json reached by a reach of the command's."""
 import ast
 import json
+import shutil
 import struct
 import subprocess
 import urllib.request
@@ -226,10 +227,13 @@ def test_check_writes_nothing_in_the_checkout_and_names_the_pictures_that_differ
     before = snapshot(checkout)
     outcome = docs_pictures.write_pictures({"same.png": png(4, 2), "other.png": png(6, 3), "new.png": png(2, 2)},
                                            checkout, check=True, source_hash="abc")
-    assert snapshot(checkout) == before
-    assert outcome.differ == ["new.png", "other.png"]
-    assert checkout not in outcome.folder.parents and outcome.folder != checkout
-    assert (outcome.folder / "other.png").read_bytes() == png(6, 3)
+    try:
+        assert snapshot(checkout) == before
+        assert outcome.differ == ["new.png", "other.png"]
+        assert checkout not in outcome.folder.parents and outcome.folder != checkout
+        assert (outcome.folder / "other.png").read_bytes() == png(6, 3)
+    finally:
+        shutil.rmtree(outcome.folder)    # the command's scratch folder, made outside tmp_path
 
 
 def test_the_source_hash_changes_with_any_file_of_the_wizards_source(tmp_path):
