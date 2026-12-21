@@ -380,16 +380,22 @@ class Panel:
         self.problems = []
         self.clip = None                    # the selectors a picture is cropped to; the panel when None
         page.on("pageerror", lambda e: self.problems.append(str(e)))
+        from tests_browser.conftest import FETCHES_IN_FLIGHT, FETCHES_IN_FLIGHT_NAME, stop_clock_where_it_is
         page.add_init_script("Math.random = () => 0.5;")
+        page.add_init_script(FETCHES_IN_FLIGHT)
         page.clock.install(time=docs_scene.NOW - datetime.timedelta(minutes=10))
         page.set_viewport_size({"width": width, "height": height})
         page.goto(server.url)
         page.wait_for_selector('html[data-started="true"]', state="attached")
         page.wait_for_selector('html[data-opened="true"]', state="attached")
-        page.clock.pause_at(docs_scene.NOW)
         self.main = main_module()
         self._wizard = Wizard.__new__(Wizard)
         self._wizard.page, self._wizard.server, self._wizard.main = page, server, self.main
+        # the jump to NOW only once no request of the opening is on its way, as the browser
+        # suite's Wizard does: a jump fires an attempt's time limit that falls before it
+        stop_clock_where_it_is(page)
+        self.until(f"return window.{FETCHES_IN_FLIGHT_NAME} === 0;")
+        page.clock.pause_at(docs_scene.NOW)
 
     def run(self, body, arg=None):
         return self._wizard.run(body, arg)

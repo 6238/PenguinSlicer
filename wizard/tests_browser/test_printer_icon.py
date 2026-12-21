@@ -221,14 +221,29 @@ def test_the_badge_goes_once_seen(page, printer_server):
     """That opening the details on a real click takes the badge away on the drawn icon, and that the
     seen ending is kept in the browser's real storage across a reload, only a browser shows; the
     rules themselves are tests/printer-news.test.js's."""
-    w = open_with(page, printer_server, with_news(example("printer-free.json")), width=320)
+    # The ending arrives at the page's next ask after the opening, not during it: Wizard pauses the
+    # page's clock ten minutes on once the page has opened, and a last_ending_badge_shown report
+    # still in flight then met its attempt's time limit, so the page took it as refused and, as it
+    # must, sent no ending line again, last_ending_seen among them (seen under a load of 10: 1 run
+    # in 10; the review of the whole build met it once in 17 runs). The badge is drawn, and its
+    # report sent, on the paused clock.
+    w = open_with(page, printer_server, example("printer-free.json"), width=320)
+    printer_server.set_printer(with_news(example("printer-free.json")))
+    w.page.clock.run_for(10_000)
     visible = "() => !document.querySelector('#pstat .pbadge').hidden"
+    w.until("return !document.querySelector('#pstat .pbadge').hidden;")
     assert w.page.evaluate(visible) is True
     w.page.click("#pstat")
     w.page.wait_for_selector("#pstat-pop:not([hidden])")
     assert "failed at" in details_text(w)
     w.until("return document.querySelector('#pstat .pbadge').hidden;")
-    lines = [json.loads(body) for method, path, body in printer_server.bodies if method == "POST" and path == "/api/reports/failure"]
+    # the page tells the redraw that hides the badge before its last_ending_seen report reaches the
+    # server (seen-endings.js, acted: the line waits on the reports' limit, then is sent), so the
+    # report is waited for as it arrives; read at once, it failed once in 17 runs of the review
+    reported = lambda method, path, body: (method == "POST" and path == "/api/reports/failure"
+                                           and json.loads(body)["what"] == "last_ending_seen")
+    bodies = printer_server.until_body(reported)
+    lines = [json.loads(body) for method, path, body in bodies if method == "POST" and path == "/api/reports/failure"]
     assert [line["what"] for line in lines if line["what"].startswith("last_ending")] == ["last_ending_badge_shown", "last_ending_seen"]
     # a reload of the page: the browser's storage keeps the ending seen; the badge, drawn before the
     # record is read, goes once it is
