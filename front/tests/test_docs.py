@@ -214,6 +214,23 @@ def test_an_asset_under_any_other_hash_or_name_is_not_offered(served, path):
     assert answer.headers["Cache-Control"] == "no-store"
 
 
+def test_only_the_stylesheet_and_the_pictures_are_assets(served, tmp_path):
+    # The pictures command writes manifest.json beside the pictures: a record of the command's,
+    # never served. Neither is any other kind the wizard's pages serve.
+    manifest = FOLDER / "assets" / "pictures" / "manifest.json"
+    assert manifest.is_file()
+    assert served.get(address(manifest)).status_code == 404
+    folder = tmp_path / "docs_pages"
+    (folder / "assets" / "pictures").mkdir(parents=True)
+    for name in ("index", "not-found"):
+        (folder / f"{name}.html").write_bytes(b"<p>")
+    for name in ("docs.css", "a.js", "b.json", "c.svg", "d.woff2", "e.map", "f.wasm"):
+        (folder / "assets" / name).write_bytes(b"x")
+    (folder / "assets" / "pictures" / "g.png").write_bytes(b"x")
+    assert sorted(served_name.split(".")[0] for served_name in docs.load(folder).assets) == \
+        ["docs", "g"]
+
+
 def test_an_asset_of_another_hash_never_gets_a_years_cache(tmp_path):
     # A folder of this test's own: a stylesheet changed after a page named it under its old
     # hash. The old address answers 404, never the new bytes marked immutable.

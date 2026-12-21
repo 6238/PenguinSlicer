@@ -5574,8 +5574,8 @@ front server only reads them, and its image holds them because it holds `front/s
   before `guides.register`. No sign-in is read and no cookie set: the cookie is never opened, so
   a cookie due to be extended is not extended here.
 - **The per-process read.** `docs.load(folder)` reads `docs_pages/` once per process into a
-  `Docs` (pages and assets in memory: 26 pages, and 43 assets, the stylesheet, 41 pictures and
-  the pictures' `manifest.json`), cached by the folder's resolved
+  `Docs` (pages and assets in memory: 26 pages, and 42 assets, the stylesheet and 41 pictures),
+  cached by the folder's resolved
   path, so every application a test builds shares it (`docs.load()` of the whole folder, imports
   included, 0.09 s). A missing folder, a folder without `index.html` or `not-found.html`, or two
   assets of one plain name stop the start with `DocsUnusable`, a `SettingError` of `docs_pages`
@@ -5588,12 +5588,11 @@ front server only reads them, and its image holds them because it holds `front/s
   list, or `*`): `304`, no body.
 - **The hash rule for assets.** An asset answers `200` only under the first 12 hexadecimal
   characters of its file's SHA-256 in this release (`docs.ASSET`), its kind from
-  `pages._KINDS`, `Cache-Control: public, max-age=31536000, immutable` (`docs.ASSET_CACHE`).
+  `docs.ASSET_KINDS` (`.css` and `.png` only), `Cache-Control: public, max-age=31536000, immutable` (`docs.ASSET_CACHE`).
   Every other hash, case, kind, bare name, `..`, `%2e` or deeper path answers `404`
   `front.no_such_request` with `no-store`. The stylesheet and the pictures are both addressed
-  flat under `/docs/assets/`. The pictures command's `manifest.json` beside the pictures is read
-  as an asset too (`.json` is among `pages._KINDS`) and answers under its hash, though no page
-  names it; it holds only each picture's size, pixel size and hashes.
+  flat under `/docs/assets/`. The pictures command's `manifest.json` beside the pictures is no
+  asset and is never served (`test_only_the_stylesheet_and_the_pictures_are_assets`).
 - **The missing page.** Any other name of one segment, `/docs/index` and `/docs/not-found`
   among them, answers `404` with `not-found.html` (policy, `no-cache`, no `ETag`) and writes
   `docs_not_found` with `asked`, the name with each character outside `[a-z0-9-]` as `?`, cut at

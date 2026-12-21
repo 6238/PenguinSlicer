@@ -12,7 +12,8 @@ the one read; a folder without its two pages stops the start (`DocsUnusable`, na
 - A page answer carries the page policy (`CSP`: its own stylesheet and pictures, no script,
   form or frame), `Cache-Control: no-cache` and an `ETag` of its bytes, answering `304` to a
   matching `If-None-Match`.
-- An asset is served only under its first 12 hexadecimal characters of SHA-256 in this
+- An asset is the stylesheet or a picture (`ASSET_KINDS`), served only under its first 12
+  hexadecimal characters of SHA-256 in this
   release, with a year's `immutable` cache; any other hash or name is `404`
   `front.no_such_request`, so no cache can keep one release's bytes under another's address.
 - A name that is no page answers `404` with the missing-page page and the line
@@ -38,7 +39,6 @@ from .answers import page_file, target_path
 from .context import EXTENSION, context
 from .errors import FrontError
 from .every import Every
-from .pages import _KINDS
 from .settings import SettingError
 
 FOLDER = Path(__file__).parent / "docs_pages"
@@ -51,6 +51,9 @@ CSP = ("default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; "
        "form-action 'none'; frame-ancestors 'none'")
 PAGE_CACHE = "no-cache"
 ASSET_CACHE = "public, max-age=31536000, immutable"
+#: The kinds an asset may be: the stylesheet and the pictures, nothing else (the pictures
+#: command's `manifest.json` beside the pictures is its own record, never served).
+ASSET_KINDS = {".css": "text/css", ".png": "image/png"}
 #: A redirect's cache (*proposed*: a day, so a mistake in the table is not kept for ever).
 REDIRECT_CACHE = "public, max-age=86400"
 #: The pages moved inside `/docs`, `{old name: new name}`: the page rows of
@@ -115,7 +118,7 @@ def _read(folder):
     assets = {}
     for place in (folder / "assets", folder / "assets" / "pictures"):
         for path in sorted(place.glob("*")) if place.is_dir() else ():
-            kind = _KINDS.get(path.suffix)
+            kind = ASSET_KINDS.get(path.suffix)
             if not path.is_file() or kind is None or not NAME.fullmatch(path.stem):
                 continue
             data = path.read_bytes()
