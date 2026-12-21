@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="6c5f26d2fb8e02033fe0a929638e820cbfa979562da1c45ca2fa80d1d35ee042">
+<meta name="penguin-docs-inputs" content="be88839dbe9548e63d715577a183568d1c4fd7f5cb48c4122f420250f4f8709c">
 <title>3. Print parts from Onshape · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -36,7 +36,7 @@ small.</li>
 <li>A part changed in Onshape after you added it is not updated in the list: remove its row and
 click the part again.</li>
 </ul>
-<p><img src="/docs/assets/parts-rows.bba0925e6c1d.png" alt="The Parts step with two parts, one with quantity 2" width="480" height="640"></p>
+<p><img src="/docs/assets/parts-rows.6f9e6b186035.png" alt="The Parts step with two parts, one with quantity 2" width="480" height="640"></p>
 <p>PenguinSlicer checks each part as it arrives, so a part that cannot be printed is refused here,
 with a notification that names it and says why, rather than after you have laid everything out.
 A part with small faults, such as holes in its surface, is added with a warning in amber on its
@@ -62,7 +62,7 @@ own profiles, named for what they are for.</li>
 </ul>
 <p>A new set of parts starts on PETG with the profile Structural, on the printer you last sent to.
 Sam keeps PETG · Structural on Shop H2S with its 0.6 mm High Flow nozzle.</p>
-<p><img src="/docs/assets/settings-step.2218e1e333f5.png" alt="The Settings step" width="480" height="640"></p>
+<p><img src="/docs/assets/settings-step.ee86f6e0ff96.png" alt="The Settings step" width="480" height="640"></p>
 <p>Under the menus are four quick changes, for the settings people most often change for one print:
 infill, walls, supports and brim. Every built-in profile has supports on, so the Supports menu
 starts at On. Change two of them, and the summary at the top counts your changes, +2 changes,
@@ -91,7 +91,7 @@ that face. Every instance of the part follows, so the copies print alike.</li>
 never turns an instance.</li>
 <li>Press <strong>Auto-orient</strong> to lay instances their best way again.</li>
 </ul>
-<p><img src="/docs/assets/layout-step.f87c0437426e.png" alt="The Layout step after Arrange" width="480" height="640"></p>
+<p><img src="/docs/assets/layout-step.4b8ad3227e78.png" alt="The Layout step after Arrange" width="480" height="640"></p>
 <p>The placement rules are the slicer's own, so a layout the step passes is one that slices. Each
 instance must sit at least 3 mm inside the plate's edge, be no taller than the printer prints,
 and keep its distance from every other instance: 12 mm with supports on, 5 mm with them off.
@@ -115,7 +115,7 @@ and it starts again.&quot; Leaving the step, or even closing the tab, does not s
 <li>the layer preview: the sliced toolpaths in 3D, with a bar on the right to go through the
 layers. Four colours tell walls, infill, top and bottom surfaces, and supports and brim apart.</li>
 </ul>
-<p><img src="/docs/assets/preview-result.c26a3158a248.png" alt="The result with the layer preview" width="480" height="640"></p>
+<p><img src="/docs/assets/preview-result.21a21dc28a6c.png" alt="The result with the layer preview" width="480" height="640"></p>
 <p>Look through the layers before you send, especially at the first layers and wherever a part
 overhangs. What you see is the file the printer will run.</p>
 <p>The result is the <a href="/docs/glossary#sliced-file">sliced file</a>: the instructions for the printer.
@@ -129,7 +129,7 @@ takes you to the step that fixes it. Page 7 explains how PenguinSlicer reports p
 <p>Sam presses Next.</p>
 <h2 id="send">Send</h2>
 <p>The Send step is for one decision: send the print to the printer now, or download the file.</p>
-<p><img src="/docs/assets/send-printer-choice.a0f7ea86064e.png" alt="The Send step with a printer chosen" width="480" height="640"></p>
+<p><img src="/docs/assets/send-printer-choice.aa290b9ee291.png" alt="The Send step with a printer chosen" width="480" height="640"></p>
 <p>From the top, the card on the step shows:</p>
 <ul>
 <li><strong>Printer</strong>: the printer the parts were sliced for. With several printers it is a menu. Choosing
@@ -145,6 +145,7 @@ material shows a warning but does not stop you, since you may know the label is 
 filament is loaded, and says that Send starts the print at once. That line is the only
 confirmation. The printer cannot tell whether someone took the last print off its plate, so the
 check is yours.</p>
+<p><img src="/docs/assets/send-plate-clear.a5b47ab0d928.png" alt="The plate-clear line above the Send button" width="480" height="160"></p>
 <p>The <strong>Send</strong> button reads Send to Shop H2S. Sam checks the printer, then presses it. The button
 turns to Sending…, and a card appears at the top of the step that follows the print. The next
 page is about that card.</p>

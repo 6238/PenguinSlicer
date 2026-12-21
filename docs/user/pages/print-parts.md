@@ -165,6 +165,8 @@ filament is loaded, and says that Send starts the print at once. That line is th
 confirmation. The printer cannot tell whether someone took the last print off its plate, so the
 check is yours.
 
+![The plate-clear line above the Send button](picture:send-plate-clear)
+
 The **Send** button reads Send to Shop H2S. Sam checks the printer, then presses it. The button
 turns to Sending…, and a card appears at the top of the step that follows the print. The next
 page is about that card.

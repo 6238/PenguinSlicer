@@ -118,6 +118,8 @@ There are three places to look:
 - These pages. The how-to pages, read in order, take you from here to a finished print and
   through what to do when something fails.
 
+![The help overlay open over the Parts step](picture:help-overlay)
+
 ## What comes next
 
 If someone in your Onshape group has already set up the printer, the printer-status icon shows

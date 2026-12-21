@@ -398,6 +398,14 @@ def reach_header(scene, open_page):
     panel.clip = ["#wiz-header"]
 
 
+def reach_help_overlay(scene, open_page):
+    panel = open_page()
+    panel.page.wait_for_selector("#upload-units")
+    panel.page.click("#screen-help-open")
+    panel.until("const d = document.getElementById('screen-help'); "
+                "return d.open && document.getElementById('screen-help-title').textContent !== '';")
+
+
 def frames(panel, count=4):
     """Lets the page draw `count` frames on its paused clock (16 ms each)."""
     for _ in range(count):
@@ -607,6 +615,14 @@ def reach_send_printer_choice(scene, open_page):
     panel = open_page()
     with_parts(panel, 2)
     send_step(panel)
+
+
+def reach_send_plate_clear(scene, open_page):
+    panel = open_page()
+    with_parts(panel, 2)
+    send_step(panel)
+    panel.page.wait_for_selector("section.step[data-step=send] .plate-clear-line")
+    panel.clip = ["section.step[data-step=send] .plate-clear-line", "#btn-do"]
 
 
 def reach_send_nozzle_held(scene, open_page):
@@ -845,6 +861,7 @@ def reach_history_file_question(scene, open_page):
 REACHES = {
     "parts_empty": reach_parts_empty,
     "header": reach_header,
+    "help_overlay": reach_help_overlay,
     "group_details": reach_group_details,
     "parts_rows": reach_parts_rows,
     "parts_refused": reach_parts_refused,
@@ -859,6 +876,7 @@ REACHES = {
     "preview_failure": reach_preview_failure,
     "configuration_changed": reach_configuration_changed,
     "send_printer_choice": reach_send_printer_choice,
+    "send_plate_clear": reach_send_plate_clear,
     "send_nozzle_held": reach_send_nozzle_held,
     "print_card_printing": reach_print_card_printing,
     "printer_details_printing": reach_printer_details_printing,
