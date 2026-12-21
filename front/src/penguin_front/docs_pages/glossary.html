@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="1ba7417c4569107ca3d1ba3afe50f20f4b0d29010c463485031c07669badcf04">
+<meta name="penguin-docs-inputs" content="1776330611ec10cd917247b99d41d32ae08ac028c23c20ed7d69c472452cb34a">
 <title>Words PenguinSlicer uses · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
 </head>
@@ -11,137 +11,218 @@
 <main class="docs">
 <p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
 <h1 id="words-penguinslicer-uses">Words PenguinSlicer uses</h1>
-<p>PenguinSlicer uses a few words of its own, and a few ordinary words in a narrow sense. Each
-section below defines one of them in a sentence or two, says where you meet it, and links to the
-page that covers it in full. Each definition stands on its own, so you can land on any one of them
-from a link; a word defined further down the page is linked where it is used.</p>
+<p>PenguinSlicer has some words of its own, and uses a few ordinary words in one narrow sense. Each
+entry below gives one meaning, says where you meet the thing, and links to the page that covers it.
+Every entry makes sense on its own; a word with its own entry is linked where another entry uses it.</p>
 <h2 id="access-code">access code</h2>
-<p>The access code is a short code that a Bambu Lab printer shows on its own screen, under its LAN
-settings, and asks for before it takes commands over its network. You type it once when you add
-the printer; the <a href="/docs/glossary#printer-connector">printer connector</a> keeps it on its own computer,
-and PenguinSlicer's server never stores it. See
+<p>The access code is the short code a Bambu Lab printer shows on its touchscreen, under its LAN
+settings, and asks for before it takes commands over its network. You type it once when you add the
+printer in PenguinSlicer. The <a href="/docs/glossary#printer-connector">printer connector</a> keeps it on its own
+computer; PenguinSlicer's server never stores it. See
 <a href="/docs/printers-section#a-printers-screen">Printers, printer connectors and nozzles</a>.</p>
 <h2 id="advanced-settings">advanced settings</h2>
-<p>Advanced settings is the view that lists every slicer setting you can change for the parts you
-are printing, opened with the Advanced settings button on the Settings step. A
-<a href="/docs/glossary#profile">profile</a> in the <a href="/docs/glossary#configuration-area">configuration area</a> has its
-own advanced settings too. See
+<p>Advanced settings is the view that lists every slicer setting you can change for the parts you are
+printing. You open it with the <strong>Advanced settings</strong> button on the Settings step. Each
+<a href="/docs/glossary#profile">profile</a> in the <a href="/docs/glossary#configuration-area">configuration area</a> has an
+advanced settings view of its own, where its changes are stored. See
 <a href="/docs/advanced-settings">Advanced settings, and every setting you can change</a>.</p>
+<h2 id="badge">badge</h2>
+<p>The badge is a small mark on the <a href="/docs/glossary#printer-status-icon">printer-status icon</a> that tells
+you a print has ended and you have not looked at how. It shows for up to 12 hours after the print
+ended and goes once you have seen the ending. See
+<a href="/docs/printer-status#the-badge">The printer-status icon and the printer details</a>.</p>
 <h2 id="built-in-default">built-in default</h2>
-<p>The built-in default is the <a href="/docs/glossary#configuration">configuration</a> PenguinSlicer ships: its
-filaments and their profiles, which every <a href="/docs/glossary#onshape-group">Onshape group</a> starts from.
-An Onshape group's own changes sit on top of it, and PenguinSlicer can update it without undoing
-them. See <a href="/docs/built-in-profiles">The built-in profiles</a>.</p>
+<p>The built-in default is the configuration PenguinSlicer ships: its filaments and their profiles,
+which every <a href="/docs/glossary#onshape-group">Onshape group</a> starts from. Its profiles are the built-in
+profiles, such as PETG · Structural. An Onshape group's own changes are kept apart from it, so
+PenguinSlicer can update the built-in default without undoing them. See
+<a href="/docs/built-in-profiles">The built-in profiles</a>.</p>
 <h2 id="catalog">catalog</h2>
-<p>The catalog is PenguinSlicer's list of the filaments, printer models and nozzles it can slice for,
-taken from the filament and printer profiles Orca Slicer ships for Bambu Lab printers. You pick
-from it when you add a filament or a printer type for download. See
-<a href="/docs/filaments-section#a-filaments-section">Filaments and profiles</a>.</p>
+<p>The catalog is PenguinSlicer's list of the filaments it can slice with and the
+<a href="/docs/glossary#printer-type">printer types</a> and nozzles it can slice for, taken from the profiles
+Orca Slicer ships for Bambu Lab printers. You pick from it when you add a filament or a printer type
+for download. See <a href="/docs/filaments-section#a-filaments-section">Filaments and profiles</a>.</p>
 <h2 id="configuration">configuration</h2>
-<p>The configuration is what one <a href="/docs/glossary#onshape-group">Onshape group</a> shares: its printers, the
-printer types it slices for without sending to them, and its filaments with their profiles. Every
-user of the Onshape group sees the same configuration and may change it. See
-<a href="/docs/configuration-area">The configuration area and the History</a>.</p>
+<p>The configuration is what everyone in one <a href="/docs/glossary#onshape-group">Onshape group</a> shares: its
+printers and printer connectors, the printer types it slices for without sending, and its filaments
+with their profiles. Every user of the Onshape group sees the same configuration and may change it.
+See <a href="/docs/configuration-area">The configuration area and the History</a>.</p>
 <h2 id="configuration-area">configuration area</h2>
-<p>The configuration area is the view behind the gear on the Config line of the panel's header,
-where anyone in an <a href="/docs/glossary#onshape-group">Onshape group</a> edits its printers, filaments,
-profiles and <a href="/docs/glossary#history">History</a>. See
+<p>The configuration area is the view where anyone in an <a href="/docs/glossary#onshape-group">Onshape group</a>
+edits its printers, filaments, profiles and <a href="/docs/glossary#history">History</a>. You open it with the gear
+at the end of the Config line, the second line at the top of the panel. See
 <a href="/docs/configuration-area">The configuration area and the History</a>.</p>
+<h2 id="connection-check">connection check</h2>
+<p>The connection check is a test the <a href="/docs/glossary#printer-connector">printer connector</a> runs in its
+window when you type its <code>status</code> or <code>pair</code> command. It tries six steps in turn, from reaching the
+printer on the network to logging in with the access code, and says the first one that fails. See
+<a href="/docs/printer-connector#the-connection-check">The printer connector</a>.</p>
 <h2 id="developer-mode">Developer Mode</h2>
-<p>Developer Mode is a switch on a Bambu Lab printer's own screen that lets the printer take commands
-from programs other than Bambu Lab's on its network. PenguinSlicer needs it on, together with
+<p>Developer Mode is a switch on a Bambu Lab printer's touchscreen that lets the printer take commands
+from programs on its network other than Bambu Lab's. PenguinSlicer needs it on, together with
 <a href="/docs/glossary#lan-only-mode">LAN Only Mode</a>. See
 <a href="/docs/printer-models#what-penguinslicer-needs">Printer models and nozzles</a>.</p>
+<h2 id="error-code">error code</h2>
+<p>An error code is the number a Bambu Lab printer gives for a fault, such as 0500-8061. PenguinSlicer
+shows it after the printer's own description of the fault, or alone when it has no description. It
+is not the same thing as an <a href="/docs/glossary#access-code">access code</a> or a
+<a href="/docs/glossary#pairing-code">pairing code</a>. See <a href="/docs/errors#how-a-print-ended">Errors and warnings</a>.</p>
 <h2 id="filament">filament</h2>
-<p>A filament, in PenguinSlicer, is one entry of the configuration's list of filaments: a name you
-choose, made from one filament of PenguinSlicer's <a href="/docs/glossary#catalog">catalog</a>, with one or more
-<a href="/docs/glossary#profile">profiles</a>. Two entries can be made from the same catalog filament, for
-example two brands of PETG with different settings. See
+<p>A filament, in PenguinSlicer, is one entry in the configuration's list of filaments: a name your
+Onshape group chooses, made from one filament of PenguinSlicer's <a href="/docs/glossary#catalog">catalog</a>, with
+one or more <a href="/docs/glossary#profile">profiles</a>. Two entries can be made from the same catalog filament,
+for example for two brands of PETG that need different settings. See
 <a href="/docs/filaments-section#a-filaments-section">Filaments and profiles</a>.</p>
 <h2 id="filament-source">filament source</h2>
-<p>A filament source is where a printer feeds filament from: its external spool, or a slot of an AMS
-unit. You choose one under Print from on the Send step, from the sources the printer reports. See
+<p>A filament source is where a printer feeds filament from: its external spool, or one slot of an AMS
+unit. You choose one under <strong>Print from</strong> on the Send step, from the sources the printer reports. See
 <a href="/docs/send-step#print-from">The Send step and the print card</a>.</p>
+<h2 id="for-download">For download</h2>
+<p>For download is the list, in the configuration area's Printers section, of the
+<a href="/docs/glossary#printer-type">printer types</a> your Onshape group slices for without a printer
+PenguinSlicer sends to, such as a Bambu Lab P2S. Parts sliced for one of them can only be downloaded
+and printed another way. See <a href="/docs/printers-section#for-download">Printers, printer connectors and nozzles</a>.</p>
 <h2 id="high-flow">High Flow</h2>
-<p>High Flow is a kind of Bambu Lab nozzle made to melt plastic faster than the standard nozzle of
-the same size. PenguinSlicer treats the flow as part of the nozzle: some settings take a different
-value on a High Flow nozzle, and you tell PenguinSlicer which kind each printer has fitted. See
+<p>High Flow is a kind of Bambu Lab nozzle that melts plastic faster than the standard nozzle of the
+same size. Some settings take a different value on a High Flow nozzle, so PenguinSlicer counts the
+kind of nozzle as part of what it slices for. See
 <a href="/docs/printer-models#nozzle-sizes-and-flows">Printer models and nozzles</a>.</p>
 <h2 id="history">History</h2>
-<p>The History is the section of the <a href="/docs/glossary#configuration-area">configuration area</a> that lists
-the newest 100 saved changes of the configuration, with who made each and when. From it you can
+<p>The History is the section of the <a href="/docs/glossary#configuration-area">configuration area</a> that lists the
+newest 100 saved changes of the configuration, with who made each one and when. From it you can
 download the configuration as it was after any of them, or put an earlier one back. See
 <a href="/docs/configuration-area#the-history">The configuration area and the History</a>.</p>
 <h2 id="instance">instance</h2>
-<p>An instance is one copy of a part placed for printing. A part with a quantity of 4 has four
-instances, and each one is placed, turned and checked on its own on the Layout step. See
-<a href="/docs/layout-step">The Layout step</a>.</p>
+<p>An instance is one copy of a part that PenguinSlicer places for printing: a part with a quantity of 4
+has four instances, each placed and checked on its own on the Layout step. It is not the same thing
+as an instance in an Onshape assembly. See <a href="/docs/layout-step">The Layout step</a>.</p>
 <h2 id="lan-only-mode">LAN Only Mode</h2>
-<p>LAN Only Mode is a switch on a Bambu Lab printer's own screen that makes the printer work on its
-own network only, without Bambu Lab's cloud. PenguinSlicer needs it on, together with Developer
-Mode. See <a href="/docs/printer-models#what-this-changes-on-the-printer">Printer models and nozzles</a>.</p>
+<p>LAN Only Mode is a switch on a Bambu Lab printer's touchscreen that makes the printer work on its own
+network only, without Bambu Lab's cloud. PenguinSlicer needs it on, together with
+<a href="/docs/glossary#developer-mode">Developer Mode</a>. See
+<a href="/docs/printer-models#what-this-changes-on-the-printer">Printer models and nozzles</a>.</p>
+<h2 id="last-print-card">last-print card</h2>
+<p>The last-print card is the card on your Send step that says how your last print ended, such as Print
+finished or Print failed, with when it ended. It replaces the <a href="/docs/glossary#print-card">print card</a>
+once the print is over. See <a href="/docs/send-step#the-print-card">The Send step and the print card</a>.</p>
 <h2 id="layers">Layers</h2>
-<p>Layers is a <a href="/docs/glossary#profile">profile's</a> choice of Thin, Medium or Thick. It picks which of
-Orca Slicer's own print settings the profile starts from on each printer and nozzle, so one profile
-works on every printer of the <a href="/docs/glossary#onshape-group">Onshape group</a>. See
-<a href="/docs/filaments-section#a-profiles-screen">Filaments and profiles</a>.</p>
+<p>Layers is a <a href="/docs/glossary#profile">profile's</a> choice of Thin, Medium or Thick. It picks which of Orca
+Slicer's own print settings the profile starts from on each printer and nozzle. Thin gives the
+truest outlines and takes longest; Thick is the quickest and roughest; Medium is the usual choice.
+See <a href="/docs/filaments-section#a-profiles-screen">Filaments and profiles</a>.</p>
+<h2 id="line-under-the-step-tabs">line under the step tabs</h2>
+<p>The line under the step tabs is the single line below the row of step tabs. It says why a step will
+not let you move on yet, such as Parts first: and the reason, and, while PenguinSlicer's server is
+slow or cannot be reached, that the page is trying again. See
+<a href="/docs/when-something-goes-wrong#the-line-under-the-step-tabs">When something goes wrong</a>.</p>
 <h2 id="model">model</h2>
-<p>A model is the kind of Bambu Lab printer a printer is, such as the Bambu Lab H2S or the Bambu Lab
-P1S. PenguinSlicer asks the printer for its model, and the model decides whether PenguinSlicer can
-send to it. See <a href="/docs/printer-models#which-models-penguinslicer-sends-to">Printer models and nozzles</a>.</p>
+<p>A model, in PenguinSlicer, is the kind of Bambu Lab printer that a printer reports being, such as
+the Bambu Lab H2S. PenguinSlicer asks each printer for its model, and the model decides whether
+PenguinSlicer sends to it. See <a href="/docs/printer-models#which-models-penguinslicer-sends-to">Printer models and nozzles</a>.</p>
+<h2 id="not-connected">Not connected</h2>
+<p>Not connected is what the <a href="/docs/glossary#printer-status-icon">printer-status icon</a> says when
+PenguinSlicer cannot reach a printer, whether the printer connector is offline or the printer does
+not answer it. The <a href="/docs/glossary#printer-details">printer details</a> then say which and what to do. See
+<a href="/docs/errors#not-connected">Errors and warnings</a>.</p>
+<h2 id="notification">notification</h2>
+<p>A notification is a short message that appears over the panel about something that just happened,
+such as a part that could not be added, with a button to close it. See
+<a href="/docs/when-something-goes-wrong#notifications">When something goes wrong</a>.</p>
 <h2 id="nozzle-flow">nozzle flow</h2>
-<p>The nozzle flow is whether a nozzle is a standard nozzle or a High Flow nozzle. PenguinSlicer
-slices for one nozzle size and flow at a time, and checks before a send that the printer has that
-nozzle fitted. See <a href="/docs/printer-models#nozzle-sizes-and-flows">Printer models and nozzles</a>.</p>
+<p>The nozzle flow is whether a nozzle is a standard one or a <a href="/docs/glossary#high-flow">High Flow</a> one.
+PenguinSlicer slices for one nozzle size and flow at a time, and before a send it checks that the
+printer has that nozzle fitted. See <a href="/docs/printer-models#nozzle-sizes-and-flows">Printer models and nozzles</a>.</p>
 <h2 id="onshape-group">Onshape group</h2>
 <p>An Onshape group is the Onshape company or classroom whose users share one PenguinSlicer
-configuration and its printers. PenguinSlicer reads which Onshape groups you belong to when you
-sign in. See <a href="/docs/signing-in">Signing in, signing out and your Onshape group</a>.</p>
+configuration and its printers. Someone who belongs to none works in a configuration of their own,
+named after them. See <a href="/docs/signing-in">Signing in, signing out and your Onshape group</a>.</p>
+<h2 id="pairing-code">pairing code</h2>
+<p>A pairing code is the eight-character code, shown as four characters, a hyphen and four more, that a
+<a href="/docs/glossary#printer-connector">printer connector</a> shows in its window until it is paired. You type
+it into PenguinSlicer under <strong>Add a printer connector</strong>. Each code is good for 15 minutes. See
+<a href="/docs/printers-section#add-a-printer-connector">Printers, printer connectors and nozzles</a>.</p>
+<h2 id="panel">panel</h2>
+<p>The panel is PenguinSlicer itself: the column with the steps, the header and everything under it.
+It looks the same in Onshape's right panel and in a Chrome tab. See
+<a href="/docs/getting-started">Getting started</a>.</p>
+<h2 id="plate">plate</h2>
+<p>The plate is the printer's build plate, the surface it prints on. Some of PenguinSlicer's messages
+also say plate for the parts you are printing together, as in &quot;This plate's slice has expired.&quot;;
+everywhere else these pages say the parts. See <a href="/docs/layout-step">The Layout step</a>.</p>
+<h2 id="print-card">print card</h2>
+<p>The print card is the card on the Send step that follows a print on the chosen printer: Sending,
+Starting, Preparing, Printing and Done, with the layer and the time left. Everyone in the Onshape
+group sees it there, with the name of whoever sent the print. See
+<a href="/docs/send-step#the-print-card">The Send step and the print card</a>.</p>
 <h2 id="printer-connector">printer connector</h2>
 <p>The printer connector is a small program that runs on a computer on the same network as your
-printers. It passes each print from PenguinSlicer to the printer and reports back what the printer
-is doing, because a Bambu Lab printer in LAN Only Mode takes commands only from its own network.
-See <a href="/docs/printer-connector">The printer connector</a>.</p>
+printers. It passes each print from PenguinSlicer to the printer and reports back what the printer is
+doing. It exists because a Bambu Lab printer in LAN Only Mode takes commands only from its own
+network. See <a href="/docs/printer-connector">The printer connector</a>.</p>
 <h2 id="printer-details">printer details</h2>
 <p>The printer details are the box that opens from the
-<a href="/docs/glossary#printer-status-icon">printer-status icon</a>. They show what the printer is doing, how
-its last print ended, and, when PenguinSlicer cannot connect to the printer, what to do about it.
-See <a href="/docs/printer-status#the-printer-details">The printer-status icon and the printer details</a>.</p>
+<a href="/docs/glossary#printer-status-icon">printer-status icon</a>. They show what each printer is doing, how its
+last print ended, and, when PenguinSlicer cannot connect to it, what to do. See
+<a href="/docs/printer-status#the-printer-details">The printer-status icon and the printer details</a>.</p>
 <h2 id="printer-type">printer type</h2>
-<p>A printer type is a <a href="/docs/glossary#model">model</a> together with a nozzle size and flow, such as a
-Bambu Lab H2S with a 0.6 mm High Flow nozzle. PenguinSlicer slices for one printer type at a time,
-since the printer's size and the nozzle both change the result. See
+<p>A printer type is a Bambu Lab printer model as PenguinSlicer slices for it, such as the Bambu Lab
+X1 Carbon: its build volume and the Orca Slicer profiles for its nozzles. PenguinSlicer offers 9.
+Every printer you add is of one printer type, and parts are sliced for a printer type and one of its
+nozzles. Under <a href="/docs/glossary#for-download">For download</a> you can list a printer type with no printer
+behind it, to slice for a printer PenguinSlicer does not send to. See
 <a href="/docs/settings-step">The Settings step</a>.</p>
 <h2 id="printer-status-icon">printer-status icon</h2>
-<p>The printer-status icon is the word at the right end of the PenguinSlicer line at the top of the
-panel, such as Free or Printing. It shows the state of the printer the parts are for, and opens the
-printer details. See <a href="/docs/printer-status">The printer-status icon and the printer details</a>.</p>
+<p>The printer-status icon is at the right end of the PenguinSlicer line at the top of the panel: a
+printer, a coloured dot and a word, such as Free or Printing. It shows the state of the printer the
+parts are for, or with several printers how many are free, and opens the
+<a href="/docs/glossary#printer-details">printer details</a>. See
+<a href="/docs/printer-status">The printer-status icon and the printer details</a>.</p>
+<h2 id="printers-touchscreen">printer's touchscreen</h2>
+<p>The printer's touchscreen is the screen on the printer itself, where you turn on LAN Only Mode and
+Developer Mode and read the access code, IP address and serial number. It is not the printer's
+screen in the configuration area, which is PenguinSlicer's page for that printer. See
+<a href="/docs/printer-models#turning-the-two-modes-on">Printer models and nozzles</a>.</p>
 <h2 id="profile">profile</h2>
-<p>A profile is a named set of settings for one filament: what it is for, its Layers, and the
-settings it changes from Orca Slicer's own. You choose a profile on the Settings step, and anyone
-in the Onshape group can add or change profiles in the configuration area. See
-<a href="/docs/filaments-section#a-profiles-screen">Filaments and profiles</a>.</p>
+<p>A profile is a named set of settings for one filament: what it is for, its
+<a href="/docs/glossary#layers">Layers</a>, and the settings it changes from Orca Slicer's own. You choose one on the
+Settings step, and anyone in the Onshape group can add or change profiles in the configuration area.
+See <a href="/docs/filaments-section#a-profiles-screen">Filaments and profiles</a>.</p>
+<h2 id="put-back">Put back</h2>
+<p>Put back is the button in the <a href="/docs/glossary#history">History</a> that makes the configuration what it
+was after an earlier save. It undoes later saves without erasing them, so they can be put back in
+turn. See <a href="/docs/configuration-area#put-back">The configuration area and the History</a>.</p>
 <h2 id="serial-number">serial number</h2>
-<p>The serial number is the code a Bambu Lab printer shows on its own screen that names that one
-printer. PenguinSlicer uses it to check that the printer at an IP address is the right one, and on
-its screens shows only the last 4 characters. See
+<p>The serial number is the code a Bambu Lab printer shows on its touchscreen to name that one printer.
+PenguinSlicer uses it to check that the printer at an IP address is the right one, and on its screens
+shows only the last 4 characters. See
 <a href="/docs/printer-models#turning-the-two-modes-on">Printer models and nozzles</a>.</p>
 <h2 id="slice">slice</h2>
-<p>To slice is to turn the parts, their layout and the settings into the instructions a printer
-follows, layer by layer. PenguinSlicer slices on its own server with Orca Slicer when you reach
-the Preview step. See <a href="/docs/preview-step">The Preview step</a>.</p>
+<p>A slice, in PenguinSlicer, is one run of Orca Slicer on PenguinSlicer's server for the parts, layout
+and settings you have, started on the Preview step. Its result is a
+<a href="/docs/glossary#sliced-file">sliced file</a>. See <a href="/docs/preview-step">The Preview step</a>.</p>
+<h2 id="slicer">slicer</h2>
+<p>The slicer, in PenguinSlicer's messages, is Orca Slicer running on PenguinSlicer's server, shared by
+everyone who uses PenguinSlicer. When it is busy or restarting, your slice waits. See
+<a href="/docs/preview-step#waiting-for-the-slicer">The Preview step</a>.</p>
 <h2 id="sliced-file">sliced file</h2>
 <p>The sliced file is the result of a <a href="/docs/glossary#slice">slice</a>: the file a Bambu Lab printer prints
-from. PenguinSlicer keeps it for two hours after the slice ends, or after its last print ends, so
-you can send it or download it. See <a href="/docs/limits">Limits and figures</a>.</p>
+from. PenguinSlicer keeps it for two hours after the slice ends or after its last print ends,
+whichever is later, so you can send it or download it. See <a href="/docs/limits">Limits and figures</a>.</p>
+<h2 id="slicing-card">slicing card</h2>
+<p>The slicing card is the card on the Preview step that shows a slice as it runs: its stage, the time
+it has taken and, while it waits, how many slices are ahead of yours. See
+<a href="/docs/preview-step#submitting-and-the-slicing-card">The Preview step</a>.</p>
 <h2 id="step">step</h2>
-<p>A step is one of the five stages of the wizard, each with its own tab: Parts, Settings, Layout,
-Preview and Send. You move between them with the tabs, Back and Next. See
-<a href="/docs/getting-started">Getting started</a>.</p>
+<p>A step is one of PenguinSlicer's five stages, each with its own tab: Parts, Settings, Layout,
+Preview and Send. See <a href="/docs/getting-started">Getting started</a>.</p>
+<h2 id="summary">summary</h2>
+<p>The summary is the lines at the top of the steps from Settings on: how many parts and instances,
+the filament and profile with any changes, and the printer and nozzle the parts are for. See
+<a href="/docs/settings-step#the-summary">The Settings step</a>.</p>
 <h2 id="view-tips">view tips</h2>
-<p>The view tips are the small question-mark buttons inside the 3D views of the Layout and Preview
-steps. Each opens a short box that says how to move the view. They are not the help icon at the
-top of the panel. See <a href="/docs/layout-step#view-tips">The Layout step</a>.</p>
+<p>The view tips are the small question-mark buttons of the 3D views on the Layout and Preview steps.
+Each opens a short box that says how to move the view. They are not the help icon at the top of the
+panel. See <a href="/docs/layout-step#view-tips">The Layout step</a>.</p>
 </main>
 </body>
 </html>
