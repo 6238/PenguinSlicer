@@ -209,10 +209,10 @@ test('the page lines of several printers: over the reports a minute a line waits
   assert.equal(clock.pending, 0, 'nothing retried');
 });
 
-// The help lines (the documentation's details, "The help lines"; the contract's examples under
-// to-be-built/): their own budget and their own family, so they never cost another report its place.
+// The help lines (the documentation's details, "The help lines"; the contract's examples): their own
+// budget and their own family, so they never cost another report its place.
 const HELP_LINES = ['screen-help-opened', 'screen-help-link-followed']
-  .map((name) => example(`to-be-built/wizard-front/report-failure-${name}.json`));
+  .map((name) => example(`wizard-front/report-failure-${name}.json`));
 const [HELP_OPENED, HELP_FOLLOWED] = HELP_LINES;
 
 test('the help lines: each with exactly its example\'s fields, and nothing else its caller gives', async () => {

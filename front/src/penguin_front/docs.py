@@ -1,6 +1,6 @@
 """The documentation site: `GET /docs`, `GET /docs/<page>` and
 `GET /docs/assets/<name>.<hash>.<ext>` (docs/specs/2026-12-21-documentation-design-details.md,
-"Serving"; contracts/wizard-front-server.md, "To be built: the user documentation").
+"Serving"; contracts/wizard-front-server.md, "The user documentation").
 
 The pages are the files of the folder `docs_pages` beside this module, rendered from
 `docs/user/` by its renderer and committed; nothing is rendered here. The folder is read once
