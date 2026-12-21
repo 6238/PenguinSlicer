@@ -1,0 +1,1 @@
+{"code": "delivery.printer_busy", "message": "The printer is busy printing bracket.", "remedy": "Wait for that print to finish, then send this one.", "retryable": true, "detail": ""}

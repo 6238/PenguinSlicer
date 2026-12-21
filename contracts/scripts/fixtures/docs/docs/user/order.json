@@ -1,0 +1,12 @@
+{
+  "contents": "index",
+  "not_found": "not-found",
+  "how_to": ["first-steps", "next-steps"],
+  "reference": [
+    {"group": "Screens", "pages": ["a-screen", "printer-status"]},
+    {"group": "Looking something up", "pages": ["errors", "limits", "glossary"]}
+  ],
+  "glossary": "glossary",
+  "glossary_terms": ["printer connector", "Onshape group", "sliced file"],
+  "enforced_terms": ["printer connector", "Onshape group"]
+}
