@@ -61,8 +61,8 @@ that says how to move instances and the view. Its label is "How to move instance
 says:
 
 - "Drag an instance to move it, its round handle to turn it. Right-drag to look around, Shift-drag to
-  slide, scroll to zoom. Select an instance: its faces show as white patches; click one to lay it on
-  that face."
+  slide, scroll to zoom." "Select an instance: its faces show as white patches; click one to lay it
+  on that face."
 - "Left-drag on empty plate also looks around; middle-drag, Ctrl + right-drag or Shift-drag slides
   the view."
 - "Shift- or Ctrl-click adds an instance to the selection; drag one to move them all."
