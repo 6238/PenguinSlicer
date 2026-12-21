@@ -15,7 +15,10 @@ command-line tool for `deploy`, the front server's environment `front/.venv` for
 and the walk) and stops, naming what is missing, before it changes anything. Deploying, the
 deploy check and the walk need Railway's token alone: the check asks the front server's
 report of its joints (`GET /health/joints`) and holds no credential, and the walk reads the
-cookie key with that token.
+cookie key with that token. The deploy check is the front server's own
+(`make -C front test-hosted`, [its steps](../front/README-details.md#running-hosted)), run by the
+deploy command as a process; its step `docs` reads the documentation site's contents page and
+one of its assets, so a deploy that lost the documentation fails there.
 
 **A change to `settings.toml` reaches the running containers only with a deploy of every
 service.** The setup command sets variables without a deploy, and the deploy command builds

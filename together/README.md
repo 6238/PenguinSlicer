@@ -2,7 +2,7 @@
 
 The suite that runs the real front server and the real slice service together on one
 machine, beside printer delivery's connector and simulated printer, and drives the real wizard
-over them in a browser. It is a smoke run of seventeen tests: each shows what no fast suite can, that
+over them in a browser. It is a smoke run of eighteen tests: each shows what no fast suite can, that
 the real parts agree with each other, start, and survive a stop or a restart. Every other
 behaviour is tested once, in the fast suite of the component that owns it. What the suite is
 for is in the front server's details file,
@@ -18,7 +18,15 @@ make -C together test TESTS=tests/test_browser_printer.py   # part of the suite,
 make -C together connector-dependencies   # the wheels of the connector's pinned dependencies again, after a pin changed (install runs it)
 ```
 
-The seventeen tests took 37.85 s by pytest's own figure on an aarch64 Linux machine, no test
+The eighteen tests took 85.6 s on an aarch64 Linux machine shared with other work (load about
+2.5) on Mon 2026-12-21, after the user documentation; two other whole runs that day took
+131.8 s and 201.3 s and failed the same two printer walks of `test_browser_printer.py`: a
+plate's nozzle is chosen when the printer first appears in the printers list, and when the
+printer's first report has not reached the relay by then the plate is sliced for the printer
+type's first nozzle, 0.2 mm standard, against the simulated printer's 0.6 mm High Flow nozzle,
+so Send stays off. It is a fault of the page a real user can meet, not of the suite, and waits
+in [the plan's backlog](../docs/plans/penguin-slicer-plan.md#a-plates-nozzle-chosen-before-the-printers-first-report).
+The seventeen tests before it took 37.85 s by pytest's own figure on an aarch64 Linux machine, no test
 over its target (Sun 2026-12-20, after stage 3 of
 [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md#3j-joins-browser-and-look);
 whether the machine was quiet, and the slowest test, were not recorded); the guard's run,
@@ -43,6 +51,7 @@ before them (a second's printer step, a fifth of a second's holds and polls) the
 | `test_log.py`, the last lines at a stop | a stopping slice service exits only once the front server has gathered its last lines, each once |
 | `test_browser_walk.py` | the wizard's build in Chromium over the real servers: parts, layout, slice, the layer preview of the stand-in's file, Download's bytes, and the page's report in the log. Since stage 1 it also holds what the page read through the real front server: the table of settings in format 2, with the Orca print settings' values from the catalog's entries passed through from the real slice service (format 2 holds none of its own), and the built-in default's three filaments by their ids. With no printer, the Send step shows its two lines of no printer |
 | `test_browser_history.py` (stage 3) | the page's History against the real front server, with servers of its own: a save from a filament's section in the configuration area, its entry in the real history list, the entry's file downloaded under the name the History shows, and that file put back through the real preview and the save with `from_file`; the page and the real front server agree on those four shapes. It has its own servers because it saves the Onshape group's configuration, which the shared walks read as the built-in default (`revision` null): placed at the end of the shared browser walk, it broke `test_walk.py`. Put back by an entry, the filament values and the profile check are pass-throughs or shapes the front server's suite holds to the contract's examples, from which the page's stand-ins are made, so they are not repeated here |
+| `test_browser_docs.py` (the user documentation) | on the shared servers, the built wizard's help link from the Parts step's help text (`/docs/parts-step?from=help`) opens a new tab on the real front server's documentation page: its answer carries the page policy; the browser fetches the stylesheet and both pictures under their hashed names, applies the stylesheet (its rules read, the column's `max-width` set) and draws every picture, with no console error; and the front server prints `docs_page` with `page` `parts-step` and `from` `help`. Only a real browser against the real front server shows the content security policy at work; shown failing by hand with `img-src 'none'` in the policy. It reads the printed line, since the shared front server writes its log folder only at its flush or its stop. About 0.3 s of call |
 | `test_browser_sign_in.py` | an open page following a slice signs in again by the trip when the front server restarts with a new cookie key, and comes back to the same slice job |
 | `test_browser_onshape_sign_in.py` (phase 3) | with the development identity off and the sign-in sent to a stand-in for Onshape on loopback (`joined/onshape.py`, standard library only): Chromium follows the real redirects across two origins, keeps the trip's own cookie by its real path and attributes, and the page opens signed in as the Onshape user; the page's Sign out lands on the signed-out page with nothing sent to Onshape; a refused trip ends on the front server's failed sign-in page, not the wizard's. It found the page's trip, started by a request answered not signed in while signing out, cutting the leaving short and signing the user straight back in (fixed in the wizard, Sat 2026-12-05) |
 | `test_browser_onshape_panel.py` (phase 4) | the page in Onshape's panel: the wizard's build in Chromium inside the fake Onshape's page (`onshape/fake/`, served on another port: another origin, the same site), over the real front server signing in and calling Onshape's interface through the stand-in (`joined/onshape.py`, which also answers a pick's calls from the files of `contracts/examples/onshape-interface/`). The front server's Connect page runs the real small script; a real second window makes the trip and its last page tells a real opener; the page loads again as the wizard; a real message crosses from the fake Onshape's page into the frame and back; a click becomes a part on the Parts step with its name and units; then the front server's log folder holds the panel's story, read by the story command, with no token, code, cookie or secret in any line. Its first run found the stand-in's units: the example spacer is in millimetres, and read as inches it was refused as too large |

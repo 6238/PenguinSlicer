@@ -135,7 +135,7 @@ will show it.
 | Not proven | What will show it |
 |---|---|
 | The H2S through the new printer connector | The first send. None has been made since stage 2 shipped |
-| Any X1, P1 or A1 printer | Its first report sends the Sentry mail "model not yet seen"; then [First prints on a new model](guides/first-prints-on-a-new-model.md) |
+| Any X1, P1 or A1 printer | Its first report sends the Sentry mail "model not yet seen"; then [First prints on a new model](user/pages/printer-models.md#first-prints-on-a-new-model) |
 | Sending to a P2S | Not offered yet. A P2S's reports must reach the log and be read before sending is turned on |
 | A print with a profile an Onshape group made, G-Flex PETG's in particular | The first such print. It was sliced with the real Orca and never sent |
 | Download and Put back from a file inside Onshape's panel | Each press writes a line to the log. If the file chooser does not open in the panel, a browser tab does the same job |
@@ -228,4 +228,4 @@ printer (H2D), which needs an Onshape group with an H2D
 | [Review of stage 3](orchestration/before-other-teams/reviews/stage-3-whole-build-review.md) and [its fixes](orchestration/before-other-teams/build/3X-review-fixes.md) | Every finding and what was done |
 | [The owner's decisions](orchestration/before-other-teams/owner-feedback.md) | What the owner decided, in order, with dates |
 | [The backlog](plans/penguin-slicer-plan.md#known-future-work) | Everything deferred |
-| [The printer connector's guide](guides/printer-connector.md) | What an administrator reads to set up printers |
+| [Keep the printer connector running](user/pages/run-the-printer-connector.md), a documentation page | What an administrator reads to keep a printer connector running |

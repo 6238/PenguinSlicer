@@ -68,8 +68,8 @@ BUILT_PHASE_4 = {("POST", "/api/onshape/parts"), ("POST", "/api/onshape/lines"),
 BUILT_PHASE_3 = {("GET", "/signin"), ("GET", "/signin/callback"), ("POST", "/api/signout"),
                  ("GET", "/signed-out"), ("GET", "/health"), ("GET", "/health/joints"),
                  ("GET", "/guides/<guide>"), ("GET", "/favicon.ico"), ("GET", "/robots.txt")}
-#: The routes of the documentation site, under "To be built: the user documentation" in the
-#: contract until the build's unit `documents` moves them into its body, and its table.
+#: The routes of the documentation site, the rows of phase "documentation" in the contract's
+#: table (its section "The user documentation").
 BUILT_DOCS = {("GET", "/docs"), ("GET", "/docs/"), ("GET", "/docs/<page>"),
               ("GET", "/docs/assets/<file>")}
 #: The requests whose answers are page files, marked to be kept, not `no-store`: the wizard's
@@ -178,10 +178,12 @@ def test_the_contracts_table_is_read_whole():
     # 31 since the health route was built (phase 3); 32 with the report of the joints;
     # 33 with the guide pages; 36 with phase 4's three; 37 with the connection change; 39 with
     # the wizard's mark and the file for crawlers; 47 with stage 1's eight; 55 with stage 2's
-    # eight.
-    assert len(table) == 55 and table[("GET", "/api/me")] == "2"
+    # eight; 59 with the documentation site's four.
+    assert len(table) == 59 and table[("GET", "/api/me")] == "2"
     assert len({request for request, phase in table.items() if phase == "stage 2"}) == 8
     assert {request for request, phase in table.items() if phase == "4"} == BUILT_PHASE_4
+    assert {request for request, phase in table.items()
+            if phase == "documentation"} == BUILT_DOCS
     assert {request for request, phase in table.items() if phase == "stage 1"} == BUILT_STAGE_1
     assert table[("GET", "/health")] == table[("GET", "/health/joints")] == "3"
     assert table[("POST", "/api/printer/print-stop")] == "5"
@@ -220,8 +222,9 @@ def test_the_requests_offered_are_every_phase_2_request_and_the_built_phase_3_on
 
 
 def test_the_documentation_sites_routes_are_the_contracts():
-    # Under "To be built: the user documentation", as headings and the answers' list.
-    text = CONTRACT.read_text().split("## To be built: the user documentation", 1)[1]
+    # In the contract's body, under "The user documentation", as headings and the answers'
+    # list; the table's rows are held above.
+    text = as_built(CONTRACT.read_text()).split("\n## The user documentation\n", 1)[1]
     assert "### `GET /docs`, `GET /docs/<page>`" in text
     assert "### `GET /docs/assets/<name>.<hash>.<ext>`" in text
     assert "- `GET /docs/`: `308` to `/docs`." in text

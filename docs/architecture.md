@@ -455,7 +455,7 @@ seen or believed (only the H2S's are seen). PenguinSlicer never signs a command 
 Lab's keys and never uses Bambu Lab's own software or cloud to reach a printer: it needs the
 printer's LAN Only Mode and Developer Mode, and a printer that takes only signed commands is
 warned of and cannot print from PenguinSlicer
-([Getting a Bambu Lab printer ready](guides/bambu-lab-printer-ready.md)).
+(the documentation page [Printer models and nozzles](user/pages/printer-models.md)).
 
 Pairing, adding and removing, sending, the syncs and every limit are in printer delivery's guide:
 [Pairing](../delivery/README.md#pairing),
@@ -802,7 +802,7 @@ of the rules here it is the one most easily broken by accident.
   delivery job until it restarts and fetches the new code; the relay turns its
   paired-printer record into a printer connector record and a printer record at its start,
   and removes the record of before once the deploy's overlap ends
-  ([After the update: getting your printer back](guides/printer-connector.md#after-the-update-getting-your-printer-back)).
+  ([After the update: getting your printer back](user/pages/run-the-printer-connector.md#after-the-update-getting-your-printer-back)).
 - **A record in the state bucket** written by the old front server is read by the new one.
   Each record carries the number of its format.
 

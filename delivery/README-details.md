@@ -386,7 +386,7 @@ the guide's present figures and rules, each figure a setting, and the measuremen
   `first_status_after_start` gathers the timing from every printer.
 - **Built meanwhile:** [The printer's required mode](README.md#the-printers-required-mode):
   the requirement (LAN Only Mode and Developer Mode), said by the page's Add a printer and
-  [the guide page](../docs/guides/bambu-lab-printer-ready.md), the addition's result
+  [the documentation page on printer models](../docs/user/pages/printer-models.md), the addition's result
   `not_accepting`, and `delivery.start_refused_unverified` and
   `delivery.signed_commands_possible` ([Other Bambu Lab models](#other-bambu-lab-models)).
 - **Built meanwhile:** [Windows](README.md#windows): the connector as built, its choices for
@@ -1948,8 +1948,9 @@ merge takes both forms. The models with two nozzles have no family row:
 for a send nor sent to ([the backlog entry](../docs/plans/penguin-slicer-plan.md#one-nozzle-of-a-two-nozzle-printer)).
 What a record of real use shows for each believed reading is the table under "What a record
 of real use would show" of [2M's build record](../docs/orchestration/before-other-teams/build/2M.md#what-a-record-of-real-use-would-show-for-each-believed-reading);
-[First prints on a new model](../docs/guides/first-prints-on-a-new-model.md) is the guide a
-person at such a printer follows.
+[First prints on a new model](../docs/user/pages/printer-models.md#first-prints-on-a-new-model),
+a section of the documentation page on printer models, is what a person at such a printer
+follows.
 
 `printer_family(model)` gives the sync answer's `printer_family` for each printer,
 `{"standing", "start_address", "upload_folder", "whole_report_every_s", "reports"}`, or

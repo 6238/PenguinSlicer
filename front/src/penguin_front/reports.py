@@ -54,8 +54,8 @@ WHAT = ("part_not_drawable", "storage_refused", "storage_cleared", "drawing_cont
         "last_ending_badge_shown", "last_ending_seen", "source_chosen", "printer_chosen",
         "catalog_lost_shown", "printer_type_none", "config_file_chosen",
         "config_history_downloaded", "screen_help_opened", "screen_help_link_followed")
-#: The help overlay's two lines (contracts/wizard-front-server.md, "To be built: the user
-#: documentation", "The page's help lines"): a help text opened, with whether the page is in
+#: The help overlay's two lines (contracts/wizard-front-server.md, "The user documentation",
+#: "The page's help lines"): a help text opened, with whether the page is in
 #: Onshape's panel, and its link followed, with the documentation page it opens. Notes, counted
 #: on a limit of their own (`SCREEN_HELP_LINES_PER_PAGE_PER_HOUR` for a page,
 #: `SCREEN_HELP_LINES_PER_USER_PER_HOUR` for a user), never on the reports'.

@@ -27,7 +27,8 @@ what each run found.
       PenguinSlicer. The front server's store of printer records is cleared before the
       first deploy of the renamed connector; pair again after it.
 - [ ] Download the printer connector from PenguinSlicer's address into any folder, run it,
-      pair it and add the printer, as [How to pair a printer](how-to-pair-a-printer.md) says.
+      pair it and add the printer, as the documentation page
+      [Set up a printer](../user/pages/set-up-a-printer.md) says.
       Nothing else is typed (on a Mac, the one line that lets the file run).
 - [ ] The printer's state shows in PenguinSlicer within about seven seconds of typing the
       right code.
@@ -262,7 +263,7 @@ the delivery job's lines, the connector's notes, and the printer's messages.
 
 - [ ] **The restart after the update** (first, before anything else): restart the printer
       connector as
-      [After the update: getting your printer back](printer-connector.md#after-the-update-getting-your-printer-back)
+      [After the update: getting your printer back](../user/pages/run-the-printer-connector.md#after-the-update-getting-your-printer-back)
       says. The H2S is listed in the Printers section under the printer connector with its
       name and its nozzle, without pairing again, and a send goes through. If a print was
       going at the update, note how its card ended. Shown only against the simulated printer
@@ -284,7 +285,7 @@ the delivery job's lines, the connector's notes, and the printer's messages.
       printer-status icon followed every stage.
 - [ ] **A second printer**, if another Bambu Lab printer is at hand: Add a printer under the
       same printer connector, and send to each while the other prints. For a model other than
-      the H2S, follow [First prints on a new model](first-prints-on-a-new-model.md).
+      the H2S, follow [First prints on a new model](../user/pages/printer-models.md#first-prints-on-a-new-model).
 
 ## On the Windows computer, over Tailscale
 

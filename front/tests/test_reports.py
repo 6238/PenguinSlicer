@@ -483,13 +483,12 @@ def test_each_what_has_its_kind_as_the_sentry_design_tabulates_it():
     assert set(reports.WHAT_KINDS) == set(reports.WHAT)
 
 
-# -- the help overlay's lines (contracts/wizard-front-server.md, "To be built: the user
-# documentation", "The page's help lines") ------------------------------------------------
+# -- the help overlay's lines (contracts/wizard-front-server.md, "The user documentation",
+# "The page's help lines") -----------------------------------------------------------------
 
-HELP_EXAMPLES = EXAMPLES.parent / "to-be-built" / "wizard-front"
-OPENED = json.loads((HELP_EXAMPLES / "report-failure-screen-help-opened.json").read_text(
+OPENED = json.loads((EXAMPLES / "report-failure-screen-help-opened.json").read_text(
     encoding="utf-8"))
-FOLLOWED = json.loads((HELP_EXAMPLES / "report-failure-screen-help-link-followed.json"
+FOLLOWED = json.loads((EXAMPLES / "report-failure-screen-help-link-followed.json"
                        ).read_text(encoding="utf-8"))
 
 

@@ -1,7 +1,7 @@
 """The old guide pages' addresses: `GET /guides/<guide>`, a permanent redirect to the
 documentation page that holds the guide now (docs/specs/2026-12-21-documentation-design-
 details.md, "Redirects, the anchors they keep, and published addresses";
-contracts/wizard-front-server.md, "To be built: the user documentation").
+contracts/wizard-front-server.md, "The user documentation").
 
 Each answers `301` with its `Location` and a day's cache. A `Location` carries no fragment but
 the one its row names, so a browser keeps the old address's fragment

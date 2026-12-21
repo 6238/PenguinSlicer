@@ -55,7 +55,7 @@ const PAGE_LINES = {
   config_history_downloaded: ['entry'],
 };
 // The help lines (the documentation's details, "The help lines"; contracts/wizard-front-server.md,
-// "To be built: the user documentation"): each with its own fields, of the forms the contract gives
+// "The user documentation"): each with its own fields, of the forms the contract gives
 // (a help id of lower-case letters, digits and hyphens up to 40 characters; a page id up to 64).
 // They have their own budget, held apart from take(), and their own family, so that a help line
 // never costs a failure report or a printer line its place.

@@ -1,8 +1,7 @@
 """The documentation site, `GET /docs`, `GET /docs/<page>` and `GET /docs/assets/<file>`, and
 the redirects of the old guide pages, `GET /guides/<guide>` (docs/specs/2026-12-21-
 documentation-design-details.md, "Serving" and "Redirects, the anchors they keep, and
-published addresses"; contracts/wizard-front-server.md, "To be built: the user
-documentation").
+published addresses"; contracts/wizard-front-server.md, "The user documentation").
 
 Each page is served to anyone, byte for byte as rendered, under a policy that allows only its
 own stylesheet and pictures; an asset only under this release's hash; a missing page as an HTML
