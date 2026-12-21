@@ -135,7 +135,7 @@ second time without slicing again.
 
 ## Stop following
 
-The printer connector reports on a print every ten seconds. If 40 seconds pass with no news,
+The printer connector reports on a print about every ten seconds. If 40 seconds pass with no news,
 the print has gone quiet: the print card keeps its last figures, greyed, and says "No news from
 Shop H2S since 11:02 am. The print may still be running; these figures are from then." It clears
 by itself when news comes back. After two minutes without news the icon reads Not connected.

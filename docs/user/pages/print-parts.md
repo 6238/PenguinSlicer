@@ -191,8 +191,8 @@ the print until it ends. The next page is about it.
 
 To download instead, open the menu with the small arrow at the end of the button and choose
 **Download the sliced file**. The button then downloads in place of sending; press it to save
-the file to your computer, for printing from Bambu Studio or Orca Slicer. For a printer type,
-download is the only choice. [The Send step and the print card](send-step.md) covers every case.
+the file to your computer, for printing from Bambu Studio or Orca Slicer. For a printer type
+under For download, download is the only choice. [The Send step and the print card](send-step.md) covers every case.
 
 ## If the tab closes
 
