@@ -3,13 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="71839e757d83de720faab2c1f0ae505bc0dbc249ff979f7fd25e9f72296f7792">
+<meta name="penguin-docs-inputs" content="02dbbe0c572309c36ab61a8de5d3401f0c0ba15245f05104a7b21889773325e5">
 <title>The Preview step · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
+<link rel="stylesheet" href="/docs/assets/docs.d4101e1ad7b1.css">
 </head>
 <body>
+<header class="site-head">
+<p class="docs-nav"><a id="site-name" href="/docs">PenguinSlicer documentation</a></p>
+<p class="docs-nav"><a id="site-jump" href="/docs/preview-step#all-pages">All pages</a></p>
+</header>
+<div class="site">
+<nav class="site-nav" id="all-pages" aria-label="All pages">
+<p class="nav-label">How-to</p>
+<ol>
+<li class="docs-nav"><a href="/docs/getting-started">1. Getting started</a></li>
+<li class="docs-nav"><a href="/docs/set-up-a-printer">2. Set up a printer</a></li>
+<li class="docs-nav"><a href="/docs/print-parts">3. Print parts from Onshape</a></li>
+<li class="docs-nav"><a href="/docs/watch-a-print">4. Watch a print and stop it</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector">5. Keep the printer connector running</a></li>
+<li class="docs-nav"><a href="/docs/filaments-and-profiles">6. Add a filament and a profile</a></li>
+<li class="docs-nav"><a href="/docs/when-something-goes-wrong">7. When something goes wrong</a></li>
+</ol>
+<p class="nav-label">Reference</p>
+<p class="nav-group">Using PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/signing-in">Signing in and your Onshape group</a></li>
+</ul>
+<p class="nav-group">The five steps</p>
+<ul>
+<li class="docs-nav"><a href="/docs/parts-step">The Parts step</a></li>
+<li class="docs-nav"><a href="/docs/settings-step">The Settings step</a></li>
+<li class="docs-nav"><a href="/docs/advanced-settings">Advanced settings</a></li>
+<li class="docs-nav"><a href="/docs/layout-step">The Layout step</a></li>
+<li class="docs-nav"><a href="/docs/preview-step" aria-current="page">The Preview step</a></li>
+<li class="docs-nav"><a href="/docs/send-step">The Send step and the print card</a></li>
+<li class="docs-nav"><a href="/docs/printer-status">The printer-status icon</a></li>
+</ul>
+<p class="nav-group">The configuration area</p>
+<ul>
+<li class="docs-nav"><a href="/docs/configuration-area">The configuration area and the History</a></li>
+<li class="docs-nav"><a href="/docs/printers-section">Printers and printer connectors</a></li>
+<li class="docs-nav"><a href="/docs/filaments-section">Filaments and profiles</a></li>
+</ul>
+<p class="nav-group">Printers</p>
+<ul>
+<li class="docs-nav"><a href="/docs/printer-connector">The printer connector</a></li>
+<li class="docs-nav"><a href="/docs/printer-models">Printer models and nozzles</a></li>
+<li class="docs-nav"><a href="/docs/built-in-profiles">The built-in profiles</a></li>
+</ul>
+<p class="nav-group">Looking something up</p>
+<ul>
+<li class="docs-nav"><a href="/docs/errors">Errors and warnings</a></li>
+<li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
+<li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
+</ul>
+</nav>
 <main class="docs">
-<p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
+<p class="docs-crumb">Reference · The five steps</p>
 <h1 id="the-preview-step">The Preview step</h1>
 <!-- covers: screens step:preview -->
 <p>The Preview step is where your parts are sliced and where you look at what will actually be printed.
@@ -59,40 +109,43 @@ four more wait. Each of your tabs can have its own slice running or waiting, but
 most four slices and prints at once across your tabs. Past that, PenguinSlicer says &quot;You are
 following more slices and prints at once than the server allows: four.&quot; with &quot;Close another tab that
 is slicing or printing, or wait for one of them to finish.&quot;</p>
+<div class="table-wrap">
 <table>
+<colgroup><col class="w50"><col class="w50"></colgroup>
 <thead>
 <tr>
-<th>What the card shows</th>
-<th>What it means</th>
+<th class="cell-text">What the card shows</th>
+<th class="cell-text">What it means</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>&quot;Waiting for the slicer: 2 slices ahead of yours.&quot; (or 1 slice), with the time waited counting up</td>
-<td>Other slices are ahead of yours. The count falls as they finish.</td>
+<td class="cell-text">&quot;Waiting for the slicer: 2 slices ahead of yours.&quot; (or 1 slice), with the time waited counting up</td>
+<td class="cell-text">Other slices are ahead of yours. The count falls as they finish.</td>
 </tr>
 <tr>
-<td>&quot;Waiting for your parts to arrive&quot;, with the time waited</td>
-<td>A part you added is still uploading or arriving from Onshape. Nothing is sent until every part has arrived.</td>
+<td class="cell-text">&quot;Waiting for your parts to arrive&quot;, with the time waited</td>
+<td class="cell-text">A part you added is still uploading or arriving from Onshape. Nothing is sent until every part has arrived.</td>
 </tr>
 <tr>
-<td>&quot;The slicer is restarting; your plate will start when it is back.&quot;</td>
-<td>A new version of PenguinSlicer is being started. The page sends your parts again by itself, for up to 5 minutes.</td>
+<td class="cell-text">&quot;The slicer is restarting; your plate will start when it is back.&quot;</td>
+<td class="cell-text">A new version of PenguinSlicer is being started. The page sends your parts again by itself, for up to 5 minutes.</td>
 </tr>
 <tr>
-<td>&quot;no news since 0:41&quot; in amber beside the time taken, with the figures stopped</td>
-<td>The page cannot reach PenguinSlicer's server. The slice keeps running there.</td>
+<td class="cell-text">&quot;no news since 0:41&quot; in amber beside the time taken, with the figures stopped</td>
+<td class="cell-text">The page cannot reach PenguinSlicer's server. The slice keeps running there.</td>
 </tr>
 <tr>
-<td>&quot;Reconnected at 1:05. The slice kept running; the progress below is up to date.&quot;</td>
-<td>The page reached the server again.</td>
+<td class="cell-text">&quot;Reconnected at 1:05. The slice kept running; the progress below is up to date.&quot;</td>
+<td class="cell-text">The page reached the server again.</td>
 </tr>
 <tr>
-<td>&quot;This slice began again from the start.&quot;, the ring and stages back at the start</td>
-<td>The slicer was restarted during your slice. The page sent your parts and settings again by itself; you did nothing.</td>
+<td class="cell-text">&quot;This slice began again from the start.&quot;, the ring and stages back at the start</td>
+<td class="cell-text">The slicer was restarted during your slice. The page sent your parts and settings again by itself; you did nothing.</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>If the server cannot be reached for long, the line under the step tabs says so, as it does on every
 step (<a href="/docs/when-something-goes-wrong#the-line-under-the-step-tabs">The line under the step tabs</a>).</p>
 <h3 id="no-room-to-wait">No room to wait</h3>
@@ -134,32 +187,35 @@ through the layers.&quot;</li>
 with how far through when that is known.</p>
 <p>The toolpaths are drawn in four fixed colours, whatever the filament, so a black filament is as
 readable as a white one:</p>
+<div class="table-wrap">
 <table>
+<colgroup><col><col></colgroup>
 <thead>
 <tr>
-<th>Colour</th>
-<th>What it shows</th>
+<th class="cell-short">Colour</th>
+<th class="cell-text">What it shows</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Blue</td>
-<td>Walls: outer and inner walls</td>
+<td class="cell-short">Blue</td>
+<td class="cell-text">Walls: outer and inner walls</td>
 </tr>
 <tr>
-<td>Orange</td>
-<td>Infill: sparse and solid infill</td>
+<td class="cell-short">Orange</td>
+<td class="cell-text">Infill: sparse and solid infill</td>
 </tr>
 <tr>
-<td>Green</td>
-<td>Top and bottom surfaces</td>
+<td class="cell-short">Green</td>
+<td class="cell-text">Top and bottom surfaces</td>
 </tr>
 <tr>
-<td>Violet-grey</td>
-<td>Supports, their interface, and the brim</td>
+<td class="cell-short">Violet-grey</td>
+<td class="cell-text">Supports, their interface, and the brim</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>The four colours stay apart for the three common kinds of colour blindness. A small icon at the
 view's top left opens the colour key, with all four rows. No kind of line can be hidden.</p>
 <p>Lines are drawn at their real width. Walls are shaded darker where they face away from the light, so
@@ -213,82 +269,85 @@ failure inside PenguinSlicer always reads &quot;Something went wrong inside Peng
 PenguinSlicer developers what you were doing when it happened.&quot;, with <strong>Slice again</strong> when trying
 again may help and no button otherwise. It has no Details: what went wrong goes to PenguinSlicer's log,
 where its developers read it. <a href="/docs/when-something-goes-wrong#reporting-a-problem">Reporting a problem</a> says what to send and to whom.</p>
+<div class="table-wrap">
 <table>
+<colgroup><col class="w35"><col class="w45"><col class="w20"></colgroup>
 <thead>
 <tr>
-<th>What failed</th>
-<th>What to do</th>
-<th>Buttons</th>
+<th class="cell-text">What failed</th>
+<th class="cell-text">What to do</th>
+<th class="cell-text">Buttons</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Part of the model hangs in the air with nothing under it at some height, so some layers would be empty; supports are off</td>
-<td>&quot;Turn Supports on, or repair the part in CAD so it has no gap, and slice again.&quot;</td>
-<td><strong>Turn on Supports and slice again</strong>, <strong>Back to Layout</strong></td>
+<td class="cell-text">Part of the model hangs in the air with nothing under it at some height, so some layers would be empty; supports are off</td>
+<td class="cell-text">&quot;Turn Supports on, or repair the part in CAD so it has no gap, and slice again.&quot;</td>
+<td class="cell-text"><strong>Turn on Supports and slice again</strong>, <strong>Back to Layout</strong></td>
 </tr>
 <tr>
-<td>The same, with supports already on: the part's mesh is faulty</td>
-<td>&quot;Repair the part in CAD so it has no gap or loose surfaces, export it again and slice again.&quot;</td>
-<td><strong>Back to Parts</strong></td>
+<td class="cell-text">The same, with supports already on: the part's mesh is faulty</td>
+<td class="cell-text">&quot;Repair the part in CAD so it has no gap or loose surfaces, export it again and slice again.&quot;</td>
+<td class="cell-text"><strong>Back to Parts</strong></td>
 </tr>
 <tr>
-<td>Two instances' paths would meet, often because of supports</td>
-<td>Spread them out, turn supports off, or print some later.</td>
-<td><strong>Back to Layout</strong></td>
+<td class="cell-text">Two instances' paths would meet, often because of supports</td>
+<td class="cell-text">Spread them out, turn supports off, or print some later.</td>
+<td class="cell-text"><strong>Back to Layout</strong></td>
 </tr>
 <tr>
-<td>An instance touches the plate only along an edge or at a point, so it has no first layer</td>
-<td>&quot;Lay the part on one of its own flat faces, or turn on supports with a raft, and slice again.&quot;</td>
-<td><strong>Back to Layout</strong></td>
+<td class="cell-text">An instance touches the plate only along an edge or at a point, so it has no first layer</td>
+<td class="cell-text">&quot;Lay the part on one of its own flat faces, or turn on supports with a raft, and slice again.&quot;</td>
+<td class="cell-text"><strong>Back to Layout</strong></td>
 </tr>
 <tr>
-<td>An instance is off the plate or too tall, or two are too close, although the Layout step passed them</td>
-<td>Move it, or press Arrange. This is a disagreement between PenguinSlicer's two checks, a fault to report.</td>
-<td><strong>Back to Layout</strong></td>
+<td class="cell-text">An instance is off the plate or too tall, or two are too close, although the Layout step passed them</td>
+<td class="cell-text">Move it, or press Arrange. This is a disagreement between PenguinSlicer's two checks, a fault to report.</td>
+<td class="cell-text"><strong>Back to Layout</strong></td>
 </tr>
 <tr>
-<td>No layers were found, or the print is empty</td>
-<td>&quot;Check the part's size and units, make thin features thicker than the nozzle, and slice again.&quot; or repair the part in CAD.</td>
-<td><strong>Back to Parts</strong></td>
+<td class="cell-text">No layers were found, or the print is empty</td>
+<td class="cell-text">&quot;Check the part's size and units, make thin features thicker than the nozzle, and slice again.&quot; or repair the part in CAD.</td>
+<td class="cell-text"><strong>Back to Parts</strong></td>
 </tr>
 <tr>
-<td>The slice took longer than the slicer's time limit, 240 seconds</td>
-<td>&quot;Try again, or slice fewer instances at once.&quot;</td>
-<td><strong>Slice again</strong>, <strong>Back to Parts</strong></td>
+<td class="cell-text">The slice took longer than the slicer's time limit, 240 seconds</td>
+<td class="cell-text">&quot;Try again, or slice fewer instances at once.&quot;</td>
+<td class="cell-text"><strong>Slice again</strong>, <strong>Back to Parts</strong></td>
 </tr>
 <tr>
-<td>The sliced file would be larger than 50 MB</td>
-<td>&quot;This plate's sliced file would be larger than 50 MB.&quot; with &quot;Remove some instances, print them later, and slice again.&quot;</td>
-<td><strong>Back to Parts</strong></td>
+<td class="cell-text">The sliced file would be larger than 50 MB</td>
+<td class="cell-text">&quot;This plate's sliced file would be larger than 50 MB.&quot; with &quot;Remove some instances, print them later, and slice again.&quot;</td>
+<td class="cell-text"><strong>Back to Parts</strong></td>
 </tr>
 <tr>
-<td>The slice needed more memory than the slicer allows</td>
-<td>&quot;Remove some instances or the largest part and print them later.&quot;</td>
-<td><strong>Back to Parts</strong></td>
+<td class="cell-text">The slice needed more memory than the slicer allows</td>
+<td class="cell-text">&quot;Remove some instances or the largest part and print them later.&quot;</td>
+<td class="cell-text"><strong>Back to Parts</strong></td>
 </tr>
 <tr>
-<td>Orca failed and gave only a general reason</td>
-<td>&quot;Try another orientation or other print settings, and slice again.&quot;</td>
-<td><strong>Slice again</strong>, <strong>Back to Layout</strong></td>
+<td class="cell-text">Orca failed and gave only a general reason</td>
+<td class="cell-text">&quot;Try another orientation or other print settings, and slice again.&quot;</td>
+<td class="cell-text"><strong>Slice again</strong>, <strong>Back to Layout</strong></td>
 </tr>
 <tr>
-<td>A profile or setting the slicer does not accept</td>
-<td>Choose from the lists on the Settings step.</td>
-<td><strong>Back to Settings</strong></td>
+<td class="cell-text">A profile or setting the slicer does not accept</td>
+<td class="cell-text">Choose from the lists on the Settings step.</td>
+<td class="cell-text"><strong>Back to Settings</strong></td>
 </tr>
 <tr>
-<td>A profile your Onshape group saved holds a setting PenguinSlicer no longer has</td>
-<td>&quot;Choose another profile, or drop the setting on Structural's screen in the configuration.&quot;</td>
-<td><strong>Back to Settings</strong></td>
+<td class="cell-text">A profile your Onshape group saved holds a setting PenguinSlicer no longer has</td>
+<td class="cell-text">&quot;Choose another profile, or drop the setting on Structural's screen in the configuration.&quot;</td>
+<td class="cell-text"><strong>Back to Settings</strong></td>
 </tr>
 <tr>
-<td>The filament or profile is not one the configuration offers</td>
-<td>&quot;This plate cannot be sliced: its filament or profile is not one the configuration offers.&quot; with &quot;Choose the filament and the profile on the Settings step, and slice again.&quot;</td>
-<td><strong>Back to Settings</strong></td>
+<td class="cell-text">The filament or profile is not one the configuration offers</td>
+<td class="cell-text">&quot;This plate cannot be sliced: its filament or profile is not one the configuration offers.&quot; with &quot;Choose the filament and the profile on the Settings step, and slice again.&quot;</td>
+<td class="cell-text"><strong>Back to Settings</strong></td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>Slice again is not offered where the same parts would fail the same way, such as a sliced file over
 50 MB.</p>
 <p>On the Bambu Lab H2S with its 0.8 mm nozzle, every built-in profile fails here, because Orca refuses
@@ -321,5 +380,19 @@ the slicing card starts from the beginning.</li>
 Send step.</li>
 </ul>
 </main>
+<nav class="page-toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+<li class="docs-nav"><a href="/docs/preview-step#submitting-and-the-slicing-card">Submitting and the slicing card</a></li>
+<li class="docs-nav"><a href="/docs/preview-step#waiting-for-the-slicer">Waiting for the slicer</a></li>
+<li class="docs-nav"><a href="/docs/preview-step#the-result">The result</a></li>
+<li class="docs-nav"><a href="/docs/preview-step#two-hours-then-expired">Two hours, then expired</a></li>
+<li class="docs-nav"><a href="/docs/preview-step#slice-again">Slice again</a></li>
+<li class="docs-nav"><a href="/docs/preview-step#the-configuration-changed">The configuration changed</a></li>
+<li class="docs-nav"><a href="/docs/preview-step#slice-failures">Slice failures</a></li>
+<li class="docs-nav"><a href="/docs/preview-step#coming-back">Coming back</a></li>
+</ul>
+</nav>
+</div>
 </body>
 </html>

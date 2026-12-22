@@ -51,7 +51,6 @@ COVERS_RE = re.compile(r"^<!-- covers: (\S+)((?: \S+)*) -->$")
 FIGURE_RE = re.compile(r"^<!-- figure: [a-z0-9_.-]+ -->$")
 SCREEN_KEY_RE = re.compile(r"^(?:step:[a-z]+|advanced|config:[a-z][a-z0-9_]*/[a-z][a-z0-9_]*)$")
 DOCS_LINK_RE = re.compile(rf"""['"`](/docs(?:/{NAME})?(?:#[A-Za-z0-9_-]+)?)['"`]""")
-NAV = '<p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>'
 SITE = "PenguinSlicer documentation"
 LINK_RULE = "a link is to another page (<page>.md#<anchor>) or https://"
 HELP_LINK_RULE = "the last line is [Read more: <page title>](<page>.md#<anchor>)"
@@ -89,6 +88,10 @@ def settings_table_path(root):
 
 def panel_css_path(root):
     return Path(root) / "wizard" / "src" / "css" / "panel.css"
+
+
+def type_css_path(root):
+    return Path(root) / "wizard" / "src" / "css" / "type.css"
 
 
 def docs_links_path(root):
@@ -199,9 +202,9 @@ def _source_title(text):
 def recorded_inputs(root, page, css=None):
     """The SHA-256 a page records in its meta `penguin-docs-inputs`: over its Markdown,
     order.json, docs.css, the bytes of each picture it shows, the table of settings when it has
-    the generated part, and the next how-to page's title line for a how-to page. Each part is
+    the generated part, and every page's title line, which the site's navigation shows. Each part is
     hashed alone and the hash taken over the lines `<label>\\t<sha256 of the part>\\n`, in this
-    order: page, order.json, docs.css, picture:<name> (sorted by name), settings-table, next.
+    order: page, order.json, docs.css, picture:<name> (sorted by name), settings-table, titles.
     `css` stands for docs.css's bytes when they are not yet written."""
     root = Path(root)
     user = user_dir(root)
@@ -215,11 +218,9 @@ def recorded_inputs(root, page, css=None):
         parts.append((f"picture:{name}", picture.read_bytes() if picture.exists() else b""))
     if any(line.strip() == GENERATED for line in text.splitlines()):
         parts.append(("settings-table", settings_table_path(root).read_bytes()))
-    how_to = _order(root)["how_to"]
-    if page in how_to and how_to.index(page) + 1 < len(how_to):
-        following = user / "pages" / f"{how_to[how_to.index(page) + 1]}.md"
-        title = _source_title(following.read_text(encoding="utf-8")) if following.exists() else ""
-        parts.append(("next", title.encode("utf-8")))
+    titles = "".join(f"{path.stem}\t{_source_title(path.read_text(encoding='utf-8'))}\n"
+                     for path in sorted((user / "pages").glob("*.md")))
+    parts.append(("titles", titles.encode("utf-8")))
     lines = "".join(f"{label}\t{hashlib.sha256(data).hexdigest()}\n" for label, data in parts)
     return hashlib.sha256(lines.encode("utf-8")).hexdigest()
 
@@ -227,44 +228,120 @@ def recorded_inputs(root, page, css=None):
 # ---- docs.css ------------------------------------------------------------------------------------
 
 CSS_BODY = """html { background: var(--panel); color: var(--ink); }
-body { margin: 0; font: 16px/1.5 %(font)s; }
-.docs { max-width: 46rem; margin: 0; padding: 24px 24px 48px 48px; }
-.docs-nav { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
-h1 { font-size: 28px; line-height: 36px; margin: 0 0 24px; }
-h2 { font-size: 21px; line-height: 30px; margin: 36px 0 12px; }
-h3 { font-size: 17px; line-height: 24px; margin: 24px 0 12px; }
-p, ul, ol, pre, table, blockquote { margin: 0 0 12px; }
-li + li { margin-top: 6px; }
-a { color: var(--accent); text-decoration: none; }
+body { margin: 0; font-family: var(--font-sans); font-size: var(--text-lead); line-height: var(--lh-lead); font-weight: var(--weight-regular); }
+a { color: #0b5cd5; text-decoration: none; }
 a:hover { text-decoration: underline; }
-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.875em; line-height: 1; background: var(--panel-2, #eef1f4); padding: 1px 4px; border-radius: 4px; }
-pre { overflow-x: auto; background: var(--panel-2, #eef1f4); padding: 12px; border-radius: 6px; }
-pre code { padding: 0; background: none; line-height: 1.45; }
-table { display: block; overflow-x: auto; border-collapse: collapse; }
-th, td { text-align: left; vertical-align: top; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
-th { font-size: 13px; color: var(--muted); border-bottom-width: 2px; }
-img { display: block; max-width: 100%%; height: auto; border: 1px solid var(--line); margin: 12px 0; }
-blockquote { border-left: 3px solid var(--line); padding-left: 12px; color: var(--muted); }
-.docs-next { margin-top: 36px; padding-top: 12px; border-top: 1px solid var(--line); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
+/* the band across the top */
+.site-head { display: flex; align-items: center; gap: var(--space-6); height: 48px; padding: 0 var(--space-7); border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+.site-head p { margin: 0; }
+#site-name { font-size: var(--text-lead); line-height: var(--lh-lead); font-weight: var(--weight-strong); color: var(--ink); }
+.site-head p:last-child { margin-left: auto; font-size: var(--text-body); line-height: var(--lh-body); }
+
+/* three columns: every page, the page, the page's sections */
+.site { display: grid; grid-template-columns: 272px minmax(0, 1fr) 224px; align-items: start; max-width: 1480px; }
+.site-nav, .page-toc { position: sticky; top: 49px; max-height: calc(100vh - 49px); overflow-y: auto; box-sizing: border-box; font-size: var(--text-body); line-height: var(--lh-body); }
+.site-nav { padding: var(--space-7) var(--space-6) var(--space-8) var(--space-7); border-right: 1px solid var(--line); }
+.page-toc { padding: var(--space-7) var(--space-7) var(--space-8) var(--space-6); }
+.docs { min-width: 0; max-width: 60rem; padding: var(--space-7) var(--space-8) 72px; }
+
+/* a capital label: the navigation's groups, the section list's head, a table's headers */
+.nav-label, .page-toc h2, th { font-size: var(--text-small); line-height: var(--lh-small); font-weight: var(--weight-strong); letter-spacing: var(--caps-spacing); text-transform: uppercase; color: var(--muted); }
+.nav-label, .page-toc h2 { margin: var(--space-7) 0 var(--space-4); }
+.nav-label:first-child, .page-toc h2 { margin-top: 0; }
+.nav-group { margin: var(--space-5) 0 var(--space-2); font-size: var(--text-body); line-height: var(--lh-body); font-weight: var(--weight-strong); color: var(--ink); }
+.site-nav ol, .site-nav ul, .page-toc ul { list-style: none; margin: 0; padding: 0; }
+.site-nav li, .page-toc li { margin: 0; }
+.site-nav a, .page-toc a { display: block; padding: var(--space-2) var(--space-4); margin: 0 calc(0px - var(--space-4)); border-radius: 6px; color: var(--ink); }
+.site-nav a:hover, .page-toc a:hover { background: var(--hover); text-decoration: none; }
+.site-nav a[aria-current="page"] { background: #ddeafd; color: #0b3d91; font-weight: var(--weight-strong); }
+.page-toc a { color: var(--muted); }
+.page-toc a:hover { color: var(--ink); }
+
+/* the page */
+.docs-crumb { margin: 0 0 var(--space-4); font-size: var(--text-body); line-height: var(--lh-body); color: var(--muted); }
+h1 { font-size: var(--text-h1); line-height: var(--lh-h1); font-weight: var(--weight-strong); margin: 0 0 var(--space-7); }
+.docs h2 { font-size: var(--text-h2); line-height: var(--lh-h2); font-weight: var(--weight-strong); margin: 48px 0 var(--space-5); padding-top: var(--space-7); border-top: 1px solid var(--line); }
+.docs h3 { font-size: var(--text-title); line-height: var(--lh-title); font-weight: var(--weight-strong); margin: var(--space-8) 0 var(--space-4); }
+h1, .docs h2, .docs h3 { scroll-margin-top: 64px; }
+.docs p, .docs ul, .docs ol, .docs pre, .docs blockquote, .table-wrap { margin: 0 0 var(--space-6); }
+.docs > p, .docs > ul, .docs > ol, .docs > blockquote { max-width: 50rem; }
+.docs ul, .docs ol { padding-left: var(--space-7); }
+.docs li + li { margin-top: var(--space-2); }
+.docs li > ul, .docs li > ol { margin: var(--space-2) 0 0; }
+.docs li > p { margin: 0 0 var(--space-4); }
+strong { font-weight: var(--weight-strong); }
+code { font-family: var(--font-mono); font-size: 0.875em; background: var(--panel-2); padding: 1px 4px; border-radius: 4px; }
+pre { overflow-x: auto; background: var(--panel-2); padding: var(--space-5) var(--space-6); border-radius: 6px; font-size: var(--text-body); line-height: var(--lh-body); }
+pre code { padding: 0; background: none; font-size: inherit; }
+blockquote { border-left: 3px solid var(--line); padding-left: var(--space-5); color: var(--muted); }
+img { display: block; max-width: 100%%; height: auto; border: 1px solid var(--line); border-radius: 6px; margin: var(--space-6) 0 var(--space-7); }
+
+/* tables: as wide as the page allows, scrolling inside themselves when they need more; a column
+   of short values never wraps, and the columns of sentences share the rest by how much they hold */
+.table-wrap { overflow-x: auto; }
+table { width: 100%%; border-collapse: collapse; font-size: var(--text-body); line-height: var(--lh-body); }
+th, td { text-align: left; vertical-align: top; padding: var(--space-4) var(--space-6) var(--space-4) 0; border-bottom: 1px solid var(--line); }
+th:last-child, td:last-child { padding-right: 0; }
+th { vertical-align: bottom; border-bottom: 2px solid var(--line); white-space: nowrap; }
+td.cell-short { white-space: nowrap; }
+td.cell-text, th.cell-text { min-width: 14rem; }
+td code { overflow-wrap: anywhere; }
+%(widths)s
+/* previous and next, under a how-to page */
+.docs-step { display: flex; justify-content: space-between; gap: var(--space-7); margin: 48px 0 0; padding-top: var(--space-6); border-top: 1px solid var(--line); max-width: 50rem; }
+.docs-step p { margin: 0; }
+.docs-step .docs-next { margin-left: auto; text-align: right; }
+.docs-step span { display: block; font-size: var(--text-small); line-height: var(--lh-small); color: var(--muted); }
+
+/* narrower windows: first the section list goes, then the navigation moves under the page */
+@media (max-width: 1239px) {
+  .site { grid-template-columns: 272px minmax(0, 1fr); }
+  .page-toc { display: none; }
+}
+@media (min-width: 900px) {
+  #site-jump { display: none; }
+}
+@media (max-width: 899px) {
+  .site { display: flex; flex-direction: column; }
+  .site-nav { order: 2; }
+  .docs { padding: var(--space-7) var(--space-6) 48px; }
+  .site-nav { position: static; max-height: none; border-right: 0; border-top: 1px solid var(--line); padding: var(--space-7) var(--space-6) 48px; scroll-margin-top: 48px; }
+}
 """
+
+WIDTH_STEPS = range(10, 95, 5)
 
 
 def docs_css(root):
-    """docs.css: the custom properties of panel.css's #wizard rule (its colours) and the font
-    stack of its `font`, so the pages look like the panel and need no font file."""
+    """docs.css: the type scale of the wizard's type.css (its :root block, whole), the custom
+    properties of panel.css's #wizard rule (its colours), and the site's own rules, which name a
+    size, a line height, a weight or a spacing step only through the type scale."""
+    scale_path = type_css_path(root)
+    scale = re.search(r"^:root\s*\{(.*?)^\}", scale_path.read_text(encoding="utf-8"), re.S | re.M)
     path = panel_css_path(root)
     rule = re.search(r"^#wizard\s*\{(.*?)^\}", path.read_text(encoding="utf-8"), re.S | re.M)
-    props = re.findall(r"(--[a-z0-9-]+):\s*([^;]+);", rule.group(1)) if rule else []
-    font = re.search(r"(?<![-\w])font:\s*\S+\s+([^;]+);", rule.group(1)) if rule else None
-    if not props or font is None:
-        raise RenderFaults([f"{_rel(root, path)}:1: no #wizard rule with custom properties and a "
-                            "font to make docs.css from"])
-    lines = ["/* Made by docs/user/render.py from wizard/src/css/panel.css (the #wizard rule's",
-             "   colours and font stack): do not edit; run `make -C docs/user render`. */",
+    props = [(name, value) for name, value in
+             re.findall(r"(--[a-z0-9-]+):\s*([^;]+);", rule.group(1) if rule else "")
+             if value.strip().startswith(("#", "rgb"))]
+    faults = []
+    if scale is None or "--text-lead" not in scale.group(1):
+        faults.append(f"{_rel(root, scale_path)}:1: no :root rule with the type scale to make "
+                      "docs.css from")
+    if not props:
+        faults.append(f"{_rel(root, path)}:1: no #wizard rule with colours to make docs.css from")
+    if faults:
+        raise RenderFaults(faults)
+    lines = ["/* Made by docs/user/render.py from wizard/src/css/type.css (the type scale) and",
+             "   wizard/src/css/panel.css (the #wizard rule's colours): do not edit; run",
+             "   `make -C docs/user render`. */",
              ":root {"]
-    lines += [f"  {name}: {value.strip()};" for name, value in props]
+    lines += [line.rstrip() for line in scale.group(1).strip("\n").split("\n")]
+    lines += [""] + [f"  {name}: {value.strip()};" for name, value in props]
     lines.append("}")
-    return ("\n".join(lines) + "\n" + CSS_BODY % {"font": font.group(1).strip()}).encode("utf-8")
+    widths = "".join(f"col.w{step} {{ width: {step}%; }}\n" for step in WIDTH_STEPS)
+    return ("\n".join(lines) + "\n" + CSS_BODY % {"widths": widths}).encode("utf-8")
 
 
 # ---- the table of settings, generated ------------------------------------------------------------
@@ -477,6 +554,134 @@ def _render_image(self, tokens, idx, options, env):
             f'width="{picture["width"]}" height="{picture["height"]}">')
 
 
+def _render_code_inline(self, tokens, idx, options, env):
+    """A code span holding a whole straight-quoted sentence is a message quoted as the screen
+    shows it, set as the page's other quoted messages are, in the text's own type; any other
+    code span is code. (The documentation check reads no code span, so this is how a page
+    quotes a sentence the check has no source for.)"""
+    from markdown_it.common.utils import escapeHtml
+    content = tokens[idx].content
+    if len(content) > 2 and content[0] == '"' and content[-1] == '"':
+        return escapeHtml(content)
+    return f"<code>{escapeHtml(content)}</code>"
+
+
+def _inline_text(token):
+    return "".join(c.content for c in (token.children or []) if c.type in ("text", "code_inline"))
+
+
+SHORT_CELL = 26        # a column whose longest cell is this many characters or fewer never wraps
+TEXT_SHARE_POWER = 0.5  # columns of sentences share the width by this power of what they hold
+
+
+def _lay_tables(tokens):
+    """Gives each table its wrapper, its columns' widths and each cell its class, from what the
+    cells hold: a column of short values keeps each on one line and takes only the room it
+    needs; the columns of sentences share the rest by the square root of their average length,
+    so a long column is wider and no column is a ribbon."""
+    from markdown_it.token import Token
+
+    out, i = [], 0
+    while i < len(tokens):
+        token = tokens[i]
+        if token.type != "table_open":
+            out.append(token)
+            i += 1
+            continue
+        end = next(j for j in range(i, len(tokens)) if tokens[j].type == "table_close")
+        body, columns, column = tokens[i:end + 1], [], 0
+        for j, cell in enumerate(body):
+            if cell.type == "tr_open":
+                column = 0
+            elif cell.type in ("th_open", "td_open"):
+                while len(columns) <= column:
+                    columns.append([])
+                if cell.type == "td_open":
+                    columns[column].append(len(_inline_text(body[j + 1])))
+                column += 1
+        short = [max(lengths, default=0) <= SHORT_CELL for lengths in columns]
+        weights = [0 if is_short else (sum(lengths) / max(len(lengths), 1)) ** TEXT_SHARE_POWER
+                   for is_short, lengths in zip(short, columns)]
+        # the short columns' room, in hundredths of the table: about one for each character
+        taken = sum(min(max(lengths, default=0) + 3, 24) * 0.9
+                    for is_short, lengths in zip(short, columns) if is_short)
+        left, total = max(100 - taken, 40), sum(weights)
+        cols = []
+        for is_short, weight in zip(short, weights):
+            if is_short or not total or sum(1 for w in weights if w) < 2:
+                cols.append("<col>")
+            else:
+                step = min(max(int(round(left * weight / total / 5.0)) * 5, 10), 90)
+                cols.append(f'<col class="w{step}">')
+        column = 0
+        for cell in body:
+            if cell.type == "tr_open":
+                column = 0
+            elif cell.type in ("th_open", "td_open"):
+                cell.attrSet("class", "cell-short" if short[column] else "cell-text")
+                column += 1
+        wrap_open = Token("html_block", "", 0, content='<div class="table-wrap">\n')
+        colgroup = Token("html_block", "", 0, content=f"<colgroup>{''.join(cols)}</colgroup>\n")
+        wrap_close = Token("html_block", "", 0, content="</div>\n")
+        out += [wrap_open, body[0], colgroup, *body[1:], wrap_close]
+        i = end + 1
+    return out
+
+
+def _nav_title(page, pages, order):
+    return order.get("nav_titles", {}).get(page) or pages[page].title
+
+
+def _site_nav(entry, pages, order):
+    """The navigation every page carries: the how-to pages in their order, then the reference
+    pages by group. One link a line, each line marked `docs-nav` for the documentation check."""
+    from markdown_it.common.utils import escapeHtml
+
+    def item(page, label):
+        current = ' aria-current="page"' if page == entry.page else ""
+        return f'<li class="docs-nav"><a href="/docs/{page}"{current}>{escapeHtml(label)}</a></li>'
+
+    lines = ['<nav class="site-nav" id="all-pages" aria-label="All pages">',
+             '<p class="nav-label">How-to</p>', "<ol>"]
+    lines += [item(page, f"{number}. {_nav_title(page, pages, order)}")
+              for number, page in enumerate(order["how_to"], 1)]
+    lines += ["</ol>", '<p class="nav-label">Reference</p>']
+    for group in order["reference"]:
+        lines += [f'<p class="nav-group">{escapeHtml(group["group"])}</p>', "<ul>"]
+        lines += [item(page, _nav_title(page, pages, order)) for page in group["pages"]]
+        lines.append("</ul>")
+    lines.append("</nav>")
+    return "\n".join(lines) + "\n"
+
+
+def _page_toc(md, tokens, address):
+    """The list of a page's sections (its second-level headings), when it has two or more."""
+    from markdown_it.common.utils import escapeHtml
+
+    heads = [(tokens[i].attrGet("id"), _inline_text(tokens[i + 1]))
+             for i, t in enumerate(tokens) if t.type == "heading_open" and t.tag == "h2"]
+    if len(heads) < 2:
+        return ""
+    lines = ['<nav class="page-toc" aria-label="On this page">', "<h2>On this page</h2>", "<ul>"]
+    lines += [f'<li class="docs-nav"><a href="{address}#{anchor}">{escapeHtml(text)}</a></li>'
+              for anchor, text in heads]
+    lines += ["</ul>", "</nav>"]
+    return "\n".join(lines) + "\n"
+
+
+def _crumb(entry, order):
+    from markdown_it.common.utils import escapeHtml
+
+    how_to = order["how_to"]
+    if entry.page in how_to:
+        return (f'<p class="docs-crumb">How-to · page {how_to.index(entry.page) + 1} of '
+                f"{len(how_to)}</p>\n")
+    for group in order["reference"]:
+        if entry.page in group["pages"]:
+            return f'<p class="docs-crumb">Reference · {escapeHtml(group["group"])}</p>\n'
+    return ""
+
+
 def _page_html(md, root, entry, pages, order, css, css_address):
     from markdown_it.common.utils import escapeHtml
     from markdown_it.token import Token
@@ -488,22 +693,38 @@ def _page_html(md, root, entry, pages, order, css, css_address):
         tokens[1].children.insert(0, Token("text", "", 0, content=f"{number}. "))
     title = md.renderer.renderInlineAsText(tokens[1].children, md.options, {})
     head_title = title if entry.page == order["contents"] else f"{title} · {SITE}"
-    body = md.renderer.render(tokens, md.options, {})
+    address = ("/docs" if entry.page in (order["contents"], order["not_found"])
+               else f"/docs/{entry.page}")
+    toc = _page_toc(md, tokens, address)
+    body = md.renderer.render(_lay_tables(tokens), md.options, {})
     ending = ""
-    if number is not None and number < len(how_to):
-        following = how_to[number]
-        ending = (f'<p class="docs-next">Next: <a href="/docs/{following}">'
-                  f"{escapeHtml(f'{number + 1}. ' + pages[following].title)}</a></p>\n")
-    elif number is not None:
-        ending = '<p class="docs-next"><a href="/docs">Back to the contents</a></p>\n'
+    if number is not None:
+        steps = []
+        if number > 1:
+            before = how_to[number - 2]
+            steps.append(f'<p class="docs-nav"><span>Previous</span><a href="/docs/'
+                         f'{before}">{escapeHtml(f"{number - 1}. " + pages[before].title)}</a></p>')
+        if number < len(how_to):
+            following = how_to[number]
+            steps.append(f'<p class="docs-next"><span>Next</span><a href="/docs/'
+                         f'{following}">{escapeHtml(f"{number + 1}. " + pages[following].title)}'
+                         "</a></p>")
+        ending = '<div class="docs-step">\n' + "\n".join(steps) + "\n</div>\n"
     inputs = recorded_inputs(root, entry.page, css=css)
     return ("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
             f'<meta name="penguin-docs-inputs" content="{inputs}">\n'
             f"<title>{escapeHtml(head_title)}</title>\n"
             f'<link rel="stylesheet" href="{css_address}">\n'
-            "</head>\n<body>\n<main class=\"docs\">\n"
-            f"{NAV}\n{body}{ending}</main>\n</body>\n</html>\n").encode("utf-8")
+            "</head>\n<body>\n"
+            '<header class="site-head">\n'
+            f'<p class="docs-nav"><a id="site-name" href="/docs">{SITE}</a></p>\n'
+            f'<p class="docs-nav"><a id="site-jump" href="{address}#all-pages">All pages</a></p>\n'
+            "</header>\n"
+            '<div class="site">\n'
+            f"{_site_nav(entry, pages, order)}"
+            f'<main class="docs">\n{_crumb(entry, order)}{body}{ending}</main>\n'
+            f"{toc}</div>\n</body>\n</html>\n").encode("utf-8")
 
 
 # ---- help texts -------------------------------------------------------------------------------------
@@ -717,6 +938,7 @@ def render(root=ROOT):
     root = Path(root)
     md = _markdown()
     md.add_render_rule("image", _render_image)
+    md.add_render_rule("code_inline", _render_code_inline)
     order = _order(root)
     pictures = _pictures(root)
     table = json.loads(settings_table_path(root).read_text(encoding="utf-8"))

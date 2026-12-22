@@ -3,13 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="b7e2855037025aaa0e8073bc05a4a515d5758b267d530a3beae8e255572d0253">
+<meta name="penguin-docs-inputs" content="2629099e6bb1edd85725dd0180a70b508c761361277ed7033da7394d7ddcd18b">
 <title>The Send step and the print card · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
+<link rel="stylesheet" href="/docs/assets/docs.d4101e1ad7b1.css">
 </head>
 <body>
+<header class="site-head">
+<p class="docs-nav"><a id="site-name" href="/docs">PenguinSlicer documentation</a></p>
+<p class="docs-nav"><a id="site-jump" href="/docs/send-step#all-pages">All pages</a></p>
+</header>
+<div class="site">
+<nav class="site-nav" id="all-pages" aria-label="All pages">
+<p class="nav-label">How-to</p>
+<ol>
+<li class="docs-nav"><a href="/docs/getting-started">1. Getting started</a></li>
+<li class="docs-nav"><a href="/docs/set-up-a-printer">2. Set up a printer</a></li>
+<li class="docs-nav"><a href="/docs/print-parts">3. Print parts from Onshape</a></li>
+<li class="docs-nav"><a href="/docs/watch-a-print">4. Watch a print and stop it</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector">5. Keep the printer connector running</a></li>
+<li class="docs-nav"><a href="/docs/filaments-and-profiles">6. Add a filament and a profile</a></li>
+<li class="docs-nav"><a href="/docs/when-something-goes-wrong">7. When something goes wrong</a></li>
+</ol>
+<p class="nav-label">Reference</p>
+<p class="nav-group">Using PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/signing-in">Signing in and your Onshape group</a></li>
+</ul>
+<p class="nav-group">The five steps</p>
+<ul>
+<li class="docs-nav"><a href="/docs/parts-step">The Parts step</a></li>
+<li class="docs-nav"><a href="/docs/settings-step">The Settings step</a></li>
+<li class="docs-nav"><a href="/docs/advanced-settings">Advanced settings</a></li>
+<li class="docs-nav"><a href="/docs/layout-step">The Layout step</a></li>
+<li class="docs-nav"><a href="/docs/preview-step">The Preview step</a></li>
+<li class="docs-nav"><a href="/docs/send-step" aria-current="page">The Send step and the print card</a></li>
+<li class="docs-nav"><a href="/docs/printer-status">The printer-status icon</a></li>
+</ul>
+<p class="nav-group">The configuration area</p>
+<ul>
+<li class="docs-nav"><a href="/docs/configuration-area">The configuration area and the History</a></li>
+<li class="docs-nav"><a href="/docs/printers-section">Printers and printer connectors</a></li>
+<li class="docs-nav"><a href="/docs/filaments-section">Filaments and profiles</a></li>
+</ul>
+<p class="nav-group">Printers</p>
+<ul>
+<li class="docs-nav"><a href="/docs/printer-connector">The printer connector</a></li>
+<li class="docs-nav"><a href="/docs/printer-models">Printer models and nozzles</a></li>
+<li class="docs-nav"><a href="/docs/built-in-profiles">The built-in profiles</a></li>
+</ul>
+<p class="nav-group">Looking something up</p>
+<ul>
+<li class="docs-nav"><a href="/docs/errors">Errors and warnings</a></li>
+<li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
+<li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
+</ul>
+</nav>
 <main class="docs">
-<p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
+<p class="docs-crumb">Reference · The five steps</p>
 <h1 id="the-send-step-and-the-print-card">The Send step and the print card</h1>
 <!-- covers: screens step:send -->
 <p>The Send step is for one decision: send the sliced parts to a printer now, or download the
@@ -50,42 +100,45 @@ it last reported, for example &quot;Last reported by Shop H2S: 0.6 mm High Flow&
 <h3 id="choosing-another-printer">Choosing another printer</h3>
 <p>The parts were sliced for one <a href="/docs/glossary#printer-type">printer type</a> and nozzle. When you choose
 another printer, PenguinSlicer keeps the nozzle chosen and works out what the change means:</p>
+<div class="table-wrap">
 <table>
+<colgroup><col class="w30"><col class="w40"><col class="w30"></colgroup>
 <thead>
 <tr>
-<th>The other printer</th>
-<th>What you see</th>
-<th>Buttons</th>
+<th class="cell-text">The other printer</th>
+<th class="cell-text">What you see</th>
+<th class="cell-text">Buttons</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Same printer type and nozzle as the sliced parts</td>
-<td>Nothing more: the sliced file goes to it as it is.</td>
-<td>None</td>
+<td class="cell-text">Same printer type and nozzle as the sliced parts</td>
+<td class="cell-text">Nothing more: the sliced file goes to it as it is.</td>
+<td class="cell-text">None</td>
 </tr>
 <tr>
-<td>A printer type without the nozzle chosen</td>
-<td>&quot;A Bambu Lab A1 has no High Flow nozzle. Choose a nozzle for Bench A1 on the Settings step.&quot; Nothing is sliced.</td>
-<td><strong>Change settings</strong>, and Go back to with the printer before</td>
+<td class="cell-text">A printer type without the nozzle chosen</td>
+<td class="cell-text">&quot;A Bambu Lab A1 has no High Flow nozzle. Choose a nozzle for Bench A1 on the Settings step.&quot; Nothing is sliced.</td>
+<td class="cell-text"><strong>Change settings</strong>, and Go back to with the printer before</td>
 </tr>
 <tr>
-<td>A printer type that cannot take the profile's settings</td>
-<td>The Settings step's amber line, such as one about acceleration.</td>
-<td><strong>Change settings</strong></td>
+<td class="cell-text">A printer type that cannot take the profile's settings</td>
+<td class="cell-text">The Settings step's amber line, such as one about acceleration.</td>
+<td class="cell-text"><strong>Change settings</strong></td>
 </tr>
 <tr>
-<td>A printer type whose plate is too small for the layout</td>
-<td>&quot;1 of 1 instances do not fit on Bambu Lab X1 Carbon (256 × 256 mm) as they are laid out.&quot;</td>
-<td>Lay out for and the printer's name, which opens the Layout step; and Go back to</td>
+<td class="cell-text">A printer type whose plate is too small for the layout</td>
+<td class="cell-text">&quot;1 of 1 instances do not fit on Bambu Lab X1 Carbon (256 × 256 mm) as they are laid out.&quot;</td>
+<td class="cell-text">Lay out for and the printer's name, which opens the Layout step; and Go back to</td>
 </tr>
 <tr>
-<td>Any other printer type</td>
-<td>&quot;Lab P1S is a Bambu Lab P1S. The parts are sliced again for it.&quot;</td>
-<td>Slice for and the printer's name, which opens the Preview step; and Go back to</td>
+<td class="cell-text">Any other printer type</td>
+<td class="cell-text">&quot;Lab P1S is a Bambu Lab P1S. The parts are sliced again for it.&quot;</td>
+<td class="cell-text">Slice for and the printer's name, which opens the Preview step; and Go back to</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p><img src="/docs/assets/send-nozzle-held.d037c731bca5.png" alt="A printer type without the nozzle chosen, held with Change settings and the button to go back" width="480" height="640"></p>
 <p>While a change needs work, the Go back to button stays, so you can change your mind. Your parts keep
 their printer until you press Change settings, Lay out for or Slice for.</p>
@@ -192,40 +245,43 @@ sliced file of 3 instances (4.2 MB).&quot; Download needs no printer.</p>
 <p>Nothing queues: a printer takes one print at a time, and PenguinSlicer refuses a send to a busy printer
 rather than holding it, because a queued print would start by itself on a plate nobody has cleared.</p>
 <h3 id="when-send-is-not-offered">When Send is not offered</h3>
+<div class="table-wrap">
 <table>
+<colgroup><col class="w35"><col class="w65"></colgroup>
 <thead>
 <tr>
-<th>The printer</th>
-<th>What the step shows</th>
+<th class="cell-text">The printer</th>
+<th class="cell-text">What the step shows</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Busy with another user's print</td>
-<td>That print's card, as its sender sees it, with who sent it, and the line &quot;Send comes back when the printer is free; nothing queues.&quot; Send is off and your sliced file stays ready.</td>
+<td class="cell-text">Busy with another user's print</td>
+<td class="cell-text">That print's card, as its sender sees it, with who sent it, and the line &quot;Send comes back when the printer is free; nothing queues.&quot; Send is off and your sliced file stays ready.</td>
 </tr>
 <tr>
-<td>Busy with your own print from another tab or browser</td>
-<td>The same card, sent by you, and the same line.</td>
+<td class="cell-text">Busy with your own print from another tab or browser</td>
+<td class="cell-text">The same card, sent by you, and the same line.</td>
 </tr>
 <tr>
-<td>Busy with a print someone started on the printer's touchscreen</td>
-<td>The same card with &quot;Started at the printer, not from PenguinSlicer.&quot; and the same line.</td>
+<td class="cell-text">Busy with a print someone started on the printer's touchscreen</td>
+<td class="cell-text">The same card with &quot;Started at the printer, not from PenguinSlicer.&quot; and the same line.</td>
 </tr>
 <tr>
-<td>Not connected</td>
-<td>An amber message of four lines, described below the table.</td>
+<td class="cell-text">Not connected</td>
+<td class="cell-text">An amber message of four lines, described below the table.</td>
 </tr>
 <tr>
-<td>Reporting a status PenguinSlicer does not recognise</td>
-<td>&quot;PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet.&quot; with &quot;Look at the printer's screen; your sliced plate stays ready. Or download the file.&quot; and Download. The printer's screen here is its touchscreen.</td>
+<td class="cell-text">Reporting a status PenguinSlicer does not recognise</td>
+<td class="cell-text">&quot;PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet.&quot; with &quot;Look at the printer's screen; your sliced plate stays ready. Or download the file.&quot; and Download. The printer's screen here is its touchscreen.</td>
 </tr>
 <tr>
-<td>Not heard from yet</td>
-<td>&quot;Waiting to hear from Shop H2S.&quot; This lasts a few seconds after PenguinSlicer restarts and after a printer is added.</td>
+<td class="cell-text">Not heard from yet</td>
+<td class="cell-text">&quot;Waiting to hear from Shop H2S.&quot; This lasts a few seconds after PenguinSlicer restarts and after a printer is added.</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>When the printer is not connected, the amber message has four lines:</p>
 <ul>
 <li>What is wrong, for example &quot;PenguinSlicer cannot connect to Shop H2S.&quot;</li>
@@ -316,44 +372,47 @@ printer connector reports again, or until PenguinSlicer gives it up after 24 hou
 <h2 id="the-last-print">The last print</h2>
 <p>When your own print ends, the print card gives way to the last-print card, first on the step. How the
 print went is what you look for first when you come back.</p>
+<div class="table-wrap">
 <table>
+<colgroup><col class="w45"><col class="w55"></colgroup>
 <thead>
 <tr>
-<th>How it ended</th>
-<th>The card's head</th>
+<th class="cell-text">How it ended</th>
+<th class="cell-text">The card's head</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>It finished</td>
-<td>Print finished, with a green tick and a full green bar</td>
+<td class="cell-text">It finished</td>
+<td class="cell-text">Print finished, with a green tick and a full green bar</td>
 </tr>
 <tr>
-<td>It failed</td>
-<td>Print failed, with the printer's own sentence for the fault in amber</td>
+<td class="cell-text">It failed</td>
+<td class="cell-text">Print failed, with the printer's own sentence for the fault in amber</td>
 </tr>
 <tr>
-<td>It ended while the printer waited for a person</td>
-<td>Print ended while the printer waited</td>
+<td class="cell-text">It ended while the printer waited for a person</td>
+<td class="cell-text">Print ended while the printer waited</td>
 </tr>
 <tr>
-<td>Someone stopped it on the printer's touchscreen</td>
-<td>Stopped at the printer</td>
+<td class="cell-text">Someone stopped it on the printer's touchscreen</td>
+<td class="cell-text">Stopped at the printer</td>
 </tr>
 <tr>
-<td>You stopped it</td>
-<td>Stopped by you</td>
+<td class="cell-text">You stopped it</td>
+<td class="cell-text">Stopped by you</td>
 </tr>
 <tr>
-<td>Another user stopped it</td>
-<td>Stopped by and their name</td>
+<td class="cell-text">Another user stopped it</td>
+<td class="cell-text">Stopped by and their name</td>
 </tr>
 <tr>
-<td>The send failed before the print started</td>
-<td>Print not started, with the printer connector's sentences under it</td>
+<td class="cell-text">The send failed before the print started</td>
+<td class="cell-text">Print not started, with the printer connector's sentences under it</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>The card also gives what was printed, when it ended, how long it took from the send (for a print that
 started), the layer reached and when it was sent. For an ending other than a finish, folded
 <strong>Details</strong> list the stages the printer was seen in and the fault's error code.</p>
@@ -384,5 +443,18 @@ opens on the Send step and says &quot;Back where you were. You had sent your pla
 left; its progress is below.&quot; Your plate there means your parts. After the print has ended, it opens on the Send step with the last-print
 card, while the sliced file is kept.</p>
 </main>
+<nav class="page-toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+<li class="docs-nav"><a href="/docs/send-step#the-printer-choice">The printer choice</a></li>
+<li class="docs-nav"><a href="/docs/send-step#the-nozzle">The nozzle</a></li>
+<li class="docs-nav"><a href="/docs/send-step#print-from">Print from</a></li>
+<li class="docs-nav"><a href="/docs/send-step#the-plate-clear-line">The plate-clear line</a></li>
+<li class="docs-nav"><a href="/docs/send-step#send-and-download">Send and Download</a></li>
+<li class="docs-nav"><a href="/docs/send-step#the-print-card">The print card</a></li>
+<li class="docs-nav"><a href="/docs/send-step#the-last-print">The last print</a></li>
+</ul>
+</nav>
+</div>
 </body>
 </html>

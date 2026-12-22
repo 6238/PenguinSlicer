@@ -3,13 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="9a7da0845c2b96284f246febdaf3ef3ac3175f12be29c1b5ff1cd81e31d94953">
+<meta name="penguin-docs-inputs" content="339006622cc27229c3fe2e1a959d292796a8eadda27035e7ea5d6f30efd2358e">
 <title>The printer-status icon and the printer details · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
+<link rel="stylesheet" href="/docs/assets/docs.d4101e1ad7b1.css">
 </head>
 <body>
+<header class="site-head">
+<p class="docs-nav"><a id="site-name" href="/docs">PenguinSlicer documentation</a></p>
+<p class="docs-nav"><a id="site-jump" href="/docs/printer-status#all-pages">All pages</a></p>
+</header>
+<div class="site">
+<nav class="site-nav" id="all-pages" aria-label="All pages">
+<p class="nav-label">How-to</p>
+<ol>
+<li class="docs-nav"><a href="/docs/getting-started">1. Getting started</a></li>
+<li class="docs-nav"><a href="/docs/set-up-a-printer">2. Set up a printer</a></li>
+<li class="docs-nav"><a href="/docs/print-parts">3. Print parts from Onshape</a></li>
+<li class="docs-nav"><a href="/docs/watch-a-print">4. Watch a print and stop it</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector">5. Keep the printer connector running</a></li>
+<li class="docs-nav"><a href="/docs/filaments-and-profiles">6. Add a filament and a profile</a></li>
+<li class="docs-nav"><a href="/docs/when-something-goes-wrong">7. When something goes wrong</a></li>
+</ol>
+<p class="nav-label">Reference</p>
+<p class="nav-group">Using PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/signing-in">Signing in and your Onshape group</a></li>
+</ul>
+<p class="nav-group">The five steps</p>
+<ul>
+<li class="docs-nav"><a href="/docs/parts-step">The Parts step</a></li>
+<li class="docs-nav"><a href="/docs/settings-step">The Settings step</a></li>
+<li class="docs-nav"><a href="/docs/advanced-settings">Advanced settings</a></li>
+<li class="docs-nav"><a href="/docs/layout-step">The Layout step</a></li>
+<li class="docs-nav"><a href="/docs/preview-step">The Preview step</a></li>
+<li class="docs-nav"><a href="/docs/send-step">The Send step and the print card</a></li>
+<li class="docs-nav"><a href="/docs/printer-status" aria-current="page">The printer-status icon</a></li>
+</ul>
+<p class="nav-group">The configuration area</p>
+<ul>
+<li class="docs-nav"><a href="/docs/configuration-area">The configuration area and the History</a></li>
+<li class="docs-nav"><a href="/docs/printers-section">Printers and printer connectors</a></li>
+<li class="docs-nav"><a href="/docs/filaments-section">Filaments and profiles</a></li>
+</ul>
+<p class="nav-group">Printers</p>
+<ul>
+<li class="docs-nav"><a href="/docs/printer-connector">The printer connector</a></li>
+<li class="docs-nav"><a href="/docs/printer-models">Printer models and nozzles</a></li>
+<li class="docs-nav"><a href="/docs/built-in-profiles">The built-in profiles</a></li>
+</ul>
+<p class="nav-group">Looking something up</p>
+<ul>
+<li class="docs-nav"><a href="/docs/errors">Errors and warnings</a></li>
+<li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
+<li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
+</ul>
+</nav>
 <main class="docs">
-<p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
+<p class="docs-crumb">Reference · The five steps</p>
 <h1 id="the-printer-status-icon-and-the-printer-details">The printer-status icon and the printer details</h1>
 <!-- covers: states no_printer not_heard_from offline unreachable sending starting preparing printing waiting_for_person not_understood free -->
 <p>The <a href="/docs/glossary#printer-status-icon">printer-status icon</a> is the small pill at the right end of the
@@ -27,72 +77,75 @@ printer connector or the printer cannot be reached.</p>
 <h2 id="every-state">Every state</h2>
 <p>The word and the dot say only what the printer can do now. <a href="/docs/printer-status#the-badge">The badge</a>
 shows how its last print ended.</p>
+<div class="table-wrap">
 <table>
+<colgroup><col class="w25"><col><col class="w55"></colgroup>
 <thead>
 <tr>
-<th>The icon shows</th>
-<th>The printer's state</th>
-<th>What it means</th>
+<th class="cell-text">The icon shows</th>
+<th class="cell-short">The printer's state</th>
+<th class="cell-text">What it means</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Free, green</td>
-<td>Free</td>
-<td>Nothing is printing, whatever the last print did. The icon never says Finished, because the printer cannot tell whether someone has cleared the plate, and never says Failed, because a printer whose last print failed or was stopped takes the next one.</td>
+<td class="cell-text">Free, green</td>
+<td class="cell-short">Free</td>
+<td class="cell-text">Nothing is printing, whatever the last print did. The icon never says Finished, because the printer cannot tell whether someone has cleared the plate, and never says Failed, because a printer whose last print failed or was stopped takes the next one.</td>
 </tr>
 <tr>
-<td>Sending and a percentage, blue and pulsing</td>
-<td>Sending</td>
-<td>A print is on its way to the printer: the file is being fetched and uploaded, or is waiting for the printer connector or the printer.</td>
+<td class="cell-text">Sending and a percentage, blue and pulsing</td>
+<td class="cell-short">Sending</td>
+<td class="cell-text">A print is on its way to the printer: the file is being fetched and uploaded, or is waiting for the printer connector or the printer.</td>
 </tr>
 <tr>
-<td>Printing, blue and pulsing</td>
-<td>Starting</td>
-<td>The printer has been told to start the print and has not yet reported it.</td>
+<td class="cell-text">Printing, blue and pulsing</td>
+<td class="cell-short">Starting</td>
+<td class="cell-text">The printer has been told to start the print and has not yet reported it.</td>
 </tr>
 <tr>
-<td>Preparing, blue and pulsing</td>
-<td>Preparing</td>
-<td>The printer prepares the print: homing, changing filament, calibrating, cleaning the nozzle, levelling the bed.</td>
+<td class="cell-text">Preparing, blue and pulsing</td>
+<td class="cell-short">Preparing</td>
+<td class="cell-text">The printer prepares the print: homing, changing filament, calibrating, cleaning the nozzle, levelling the bed.</td>
 </tr>
 <tr>
-<td>Printing and a percentage, blue and pulsing</td>
-<td>Printing</td>
-<td>The printer prints its layers, whoever started the print.</td>
+<td class="cell-text">Printing and a percentage, blue and pulsing</td>
+<td class="cell-short">Printing</td>
+<td class="cell-text">The printer prints its layers, whoever started the print.</td>
 </tr>
 <tr>
-<td>Waiting, amber</td>
-<td>Waiting for a person</td>
-<td>The print waits for someone at the printer. The printer details say what the printer asks.</td>
+<td class="cell-text">Waiting, amber</td>
+<td class="cell-short">Waiting for a person</td>
+<td class="cell-text">The print waits for someone at the printer. The printer details say what the printer asks.</td>
 </tr>
 <tr>
-<td>Not connected, grey</td>
-<td>Offline</td>
-<td>PenguinSlicer has not heard from the printer connector for two minutes.</td>
+<td class="cell-text">Not connected, grey</td>
+<td class="cell-short">Offline</td>
+<td class="cell-text">PenguinSlicer has not heard from the printer connector for two minutes.</td>
 </tr>
 <tr>
-<td>Not connected, grey</td>
-<td>Out of reach</td>
-<td>The printer connector answers but cannot connect to the printer.</td>
+<td class="cell-text">Not connected, grey</td>
+<td class="cell-short">Out of reach</td>
+<td class="cell-text">The printer connector answers but cannot connect to the printer.</td>
 </tr>
 <tr>
-<td>A grey dot and ?</td>
-<td>Not understood</td>
-<td>The printer reports a status PenguinSlicer does not recognise, so nobody can tell whether it is free.</td>
+<td class="cell-text">A grey dot and ?</td>
+<td class="cell-short">Not understood</td>
+<td class="cell-text">The printer reports a status PenguinSlicer does not recognise, so nobody can tell whether it is free.</td>
 </tr>
 <tr>
-<td>A grey dot and …</td>
-<td>Not heard from</td>
-<td>A printer is set up and nothing has been heard from it yet: for a few seconds after PenguinSlicer restarts or after a printer is added, and while the page cannot ask (for example after a sign-in failed).</td>
+<td class="cell-text">A grey dot and …</td>
+<td class="cell-short">Not heard from</td>
+<td class="cell-text">A printer is set up and nothing has been heard from it yet: for a few seconds after PenguinSlicer restarts or after a printer is added, and while the page cannot ask (for example after a sign-in failed).</td>
 </tr>
 <tr>
-<td>No printer, grey</td>
-<td>No printer</td>
-<td>Your Onshape group has no printer PenguinSlicer can send to.</td>
+<td class="cell-text">No printer, grey</td>
+<td class="cell-short">No printer</td>
+<td class="cell-text">Your Onshape group has no printer PenguinSlicer can send to.</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>A printer whose nozzle is not known reads Nozzle not known, grey, and is never counted free: the
 parts cannot be checked against its nozzle.</p>
 <h3 id="not-connected">Not connected</h3>
@@ -155,48 +208,51 @@ second line names its model and nozzle, its printer connector, and the end of it
 as Bambu Lab H2S with a 0.6 mm <a href="/docs/glossary#high-flow">High Flow</a> nozzle · Printer connector: Shop ·
 Serial number ending 7Q2X.</p>
 <p>What a printer's details say depends on its state:</p>
+<div class="table-wrap">
 <table>
+<colgroup><col class="w25"><col class="w75"></colgroup>
 <thead>
 <tr>
-<th>State</th>
-<th>The details say</th>
+<th class="cell-text">State</th>
+<th class="cell-text">The details say</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Free</td>
-<td>&quot;Nothing is printing.&quot;, then a message from the printer's touchscreen in amber if there is one (<a href="/docs/printer-status#the-printer-notice">The printer notice</a>), then the last print's ending.</td>
+<td class="cell-text">Free</td>
+<td class="cell-text">&quot;Nothing is printing.&quot;, then a message from the printer's touchscreen in amber if there is one (<a href="/docs/printer-status#the-printer-notice">The printer notice</a>), then the last print's ending.</td>
 </tr>
 <tr>
-<td>Sending</td>
-<td>What is being sent, who sent it, the share uploaded and a bar. The time left and the expected finish come once the printer reports them.</td>
+<td class="cell-text">Sending</td>
+<td class="cell-text">What is being sent, who sent it, the share uploaded and a bar. The time left and the expected finish come once the printer reports them.</td>
 </tr>
 <tr>
-<td>Preparing or printing</td>
-<td>Who sent it (with you for your own), the percent done (preparing while the printer prepares), the time left and the expected finish. For a print someone started on the printer's touchscreen: &quot;Started at the printer, not from PenguinSlicer.&quot;, then the same figures.</td>
+<td class="cell-text">Preparing or printing</td>
+<td class="cell-text">Who sent it (with you for your own), the percent done (preparing while the printer prepares), the time left and the expected finish. For a print someone started on the printer's touchscreen: &quot;Started at the printer, not from PenguinSlicer.&quot;, then the same figures.</td>
 </tr>
 <tr>
-<td>Waiting for a person</td>
-<td>Who sent it, the percent done, and what to do at the printer, in amber.</td>
+<td class="cell-text">Waiting for a person</td>
+<td class="cell-text">Who sent it, the percent done, and what to do at the printer, in amber.</td>
 </tr>
 <tr>
-<td>A print gone quiet</td>
-<td>The last figures, and when the last news came, for example &quot;No news since 11:02 am.&quot; To stop following the print, use the print card on the Send step (<a href="/docs/send-step#stop-following">Stop following</a>).</td>
+<td class="cell-text">A print gone quiet</td>
+<td class="cell-text">The last figures, and when the last news came, for example &quot;No news since 11:02 am.&quot; To stop following the print, use the print card on the Send step (<a href="/docs/send-step#stop-following">Stop following</a>).</td>
 </tr>
 <tr>
-<td>Not connected, no print followed</td>
-<td>The case's text and steps, as above, then the last print's ending.</td>
+<td class="cell-text">Not connected, no print followed</td>
+<td class="cell-text">The case's text and steps, as above, then the last print's ending.</td>
 </tr>
 <tr>
-<td>Not understood</td>
-<td>&quot;PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen.&quot; The printer's screen here is its touchscreen.</td>
+<td class="cell-text">Not understood</td>
+<td class="cell-text">&quot;PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen.&quot; The printer's screen here is its touchscreen.</td>
 </tr>
 <tr>
-<td>Not heard from</td>
-<td>&quot;Waiting to hear from Shop H2S.&quot;</td>
+<td class="cell-text">Not heard from</td>
+<td class="cell-text">&quot;Waiting to hear from Shop H2S.&quot;</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>Users of one Onshape group see each other's names and a one-line description of what is printing.
 Nobody outside the Onshape group sees either.</p>
 <h3 id="lines-that-may-appear-under-any-state">Lines that may appear under any state</h3>
@@ -221,36 +277,39 @@ send to, a line above says &quot;PenguinSlicer cannot send to this Onshape group
 those are on the printer's screen in the configuration area.</p>
 <h3 id="the-last-prints-ending">The last print's ending</h3>
 <p>The details tell everyone in the Onshape group the same ending, whoever started the print.</p>
+<div class="table-wrap">
 <table>
+<colgroup><col class="w35"><col class="w65"></colgroup>
 <thead>
 <tr>
-<th>Case</th>
-<th>What the details say</th>
+<th class="cell-text">Case</th>
+<th class="cell-text">What the details say</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>The ending is news, or seen within 12 hours</td>
-<td>&quot;Nothing is printing.&quot;, then the ending's sentence naming whose print and what it was, and when, such as Alex Chen's print of 8 <a href="/docs/glossary#instance">instances</a> of Bracket failed at 3:12 pm, at layer 51 of 74. For a failure, what failed in amber (the printer's own sentence, or &quot;The printer gave no reason.&quot;). Then &quot;Check the plate before the next print.&quot;</td>
+<td class="cell-text">The ending is news, or seen within 12 hours</td>
+<td class="cell-text">&quot;Nothing is printing.&quot;, then the ending's sentence naming whose print and what it was, and when, such as Alex Chen's print of 8 <a href="/docs/glossary#instance">instances</a> of Bracket failed at 3:12 pm, at layer 51 of 74. For a failure, what failed in amber (the printer's own sentence, or &quot;The printer gave no reason.&quot;). Then &quot;Check the plate before the next print.&quot;</td>
 </tr>
 <tr>
-<td>A print someone started on the printer's touchscreen</td>
-<td>The same, in words such as &quot;A print someone started on the printer's screen failed at 3:12 pm.&quot;</td>
+<td class="cell-text">A print someone started on the printer's touchscreen</td>
+<td class="cell-text">The same, in words such as &quot;A print someone started on the printer's screen failed at 3:12 pm.&quot;</td>
 </tr>
 <tr>
-<td>A stop on the printer's touchscreen</td>
-<td>For example &quot;Someone stopped a print on the printer's screen at 3:12 pm.&quot;</td>
+<td class="cell-text">A stop on the printer's touchscreen</td>
+<td class="cell-text">For example &quot;Someone stopped a print on the printer's screen at 3:12 pm.&quot;</td>
 </tr>
 <tr>
-<td>Older than 12 hours, or a time PenguinSlicer does not know exactly</td>
-<td>One grey line, such as &quot;Last print failed Sat 3:12 pm (Alex Chen).&quot; (or you, or started on the printer's screen), with what failed under it in grey.</td>
+<td class="cell-text">Older than 12 hours, or a time PenguinSlicer does not know exactly</td>
+<td class="cell-text">One grey line, such as &quot;Last print failed Sat 3:12 pm (Alex Chen).&quot; (or you, or started on the printer's screen), with what failed under it in grey.</td>
 </tr>
 <tr>
-<td>Known only from what the printer still reports</td>
-<td>&quot;The printer reports that its last print did not finish. PenguinSlicer does not know when it ended.&quot; or &quot;The printer reports that its last print was stopped. PenguinSlicer does not know when.&quot;</td>
+<td class="cell-text">Known only from what the printer still reports</td>
+<td class="cell-text">&quot;The printer reports that its last print did not finish. PenguinSlicer does not know when it ended.&quot; or &quot;The printer reports that its last print was stopped. PenguinSlicer does not know when.&quot;</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>In these messages, the printer's screen is its touchscreen.</p>
 <p>A printer reports a failed or stopped print until its next print starts, which can be many hours later.
 That is why the icon itself says Free, and the badge and these lines tell the ending apart from it.</p>
@@ -304,5 +363,18 @@ print&quot;, &quot;Shop H2S is waiting for a person&quot; or &quot;PenguinSlicer
 badge's news. With several printers it hears, for example, &quot;2 of 3 printers are free.&quot;, then one
 sentence for each printer that is not free, then the badge's news.</p>
 </main>
+<nav class="page-toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+<li class="docs-nav"><a href="/docs/printer-status#every-state">Every state</a></li>
+<li class="docs-nav"><a href="/docs/printer-status#the-badge">The badge</a></li>
+<li class="docs-nav"><a href="/docs/printer-status#the-printer-details">The printer details</a></li>
+<li class="docs-nav"><a href="/docs/printer-status#the-printer-notice">The printer notice</a></li>
+<li class="docs-nav"><a href="/docs/printer-status#times">Times</a></li>
+<li class="docs-nav"><a href="/docs/printer-status#several-printers">Several printers</a></li>
+<li class="docs-nav"><a href="/docs/printer-status#with-a-screen-reader">With a screen reader</a></li>
+</ul>
+</nav>
+</div>
 </body>
 </html>

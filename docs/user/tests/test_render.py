@@ -132,6 +132,8 @@ def make_tree(root, pages=None, helps=None, published=(), redirects=None, pictur
     for help_id, text in (helps if helps is not None else {"step-parts": HELP}).items():
         write(user / "help" / f"{help_id}.md", text)
     write(root / "wizard" / "src" / "css" / "panel.css", PANEL_CSS)
+    write(root / "wizard" / "src" / "css" / "type.css",
+          (render.ROOT / "wizard" / "src" / "css" / "type.css").read_text(encoding="utf-8"))
     write(root / "slice" / "src" / "penguin_slice" / "settings" / "table.json", json.dumps(TABLE))
     write(render.pictures_dir(root) / "shot.png", render.grey_png(960, 600))
     if docs_links is not None:
@@ -175,25 +177,92 @@ def test_a_picture_is_an_img_at_its_hashed_address_with_its_size(tmp_path):
 
 def test_tables_and_code_blocks_render(tmp_path):
     html = rendered(make_tree(tmp_path), "a")
-    assert "<table>" in html and "<td>2</td>" in html
+    assert '<div class="table-wrap">\n<table>\n<colgroup><col><col></colgroup>' in html
+    assert '<td class="cell-short">2</td>' in html and "</table>\n</div>" in html
     assert "<pre><code>a code block\n</code></pre>" in html
 
 
 def test_a_how_to_page_carries_its_number_its_first_line_and_its_next(tmp_path):
     root = make_tree(tmp_path)
     first, second = rendered(root, "a"), rendered(root, "b")
-    nav = '<p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>'
-    assert nav in first and nav in second
+    head = '<p class="docs-nav"><a id="site-name" href="/docs">PenguinSlicer documentation</a></p>'
+    assert head in first and head in second
+    assert '<p class="docs-crumb">How-to · page 1 of 2</p>' in first
     assert '<h1 id="first-thing">1. First thing</h1>' in first
     assert "<title>1. First thing · PenguinSlicer documentation</title>" in first
-    assert '<p class="docs-next">Next: <a href="/docs/b">2. Second thing</a></p>' in first
-    assert '<p class="docs-next"><a href="/docs">Back to the contents</a></p>' in second
+    assert ('<p class="docs-next"><span>Next</span><a href="/docs/b">2. Second thing</a></p>'
+            in first)
+    assert "Previous" not in first and "docs-next" not in second
+    assert ('<p class="docs-nav"><span>Previous</span><a href="/docs/a">1. First thing</a></p>'
+            in second)
 
 
 def test_a_reference_page_has_no_number_and_no_next(tmp_path):
     html = rendered(make_tree(tmp_path), "ref")
     assert '<h1 id="a-reference">A reference</h1>' in html
-    assert "docs-next" not in html
+    assert "docs-next" not in html and "Previous" not in html
+    assert '<p class="docs-crumb">Reference · Things</p>' in html
+
+
+def test_every_page_carries_the_navigation_with_its_own_page_marked(tmp_path):
+    root = make_tree(tmp_path)
+    for page in ("index", "not-found", "a", "b", "ref"):
+        html = rendered(root, page)
+        nav = html[html.index('<nav class="site-nav"'):html.index("</nav>")]
+        assert '<p class="nav-label">How-to</p>' in nav and '<p class="nav-label">Reference</p>' in nav
+        assert '<p class="nav-group">Things</p>' in nav
+        links = re.findall(r'<li class="docs-nav"><a href="/docs/([a-z-]+)"( aria-current="page")?>'
+                           r"([^<]+)</a></li>", nav)
+        assert [(target, text) for target, _c, text in links] == [
+            ("a", "1. First thing"), ("b", "2. Second thing"), ("ref", "A reference")]
+        assert [target for target, current, _t in links if current] == \
+            ([page] if page in ("a", "b", "ref") else [])
+        # before the page in the source; a narrow window's style puts it under the page
+        assert html.index('<nav class="site-nav"') < html.index("<main")
+        assert f'href="{"/docs" if page in ("index", "not-found") else "/docs/" + page}#all-pages"' in html
+
+
+def test_the_navigation_takes_a_short_label_from_the_order_file(tmp_path):
+    root = make_tree(tmp_path)
+    path = root / "docs" / "user" / "order.json"
+    order = json.loads(path.read_text(encoding="utf-8"))
+    order["nav_titles"] = {"ref": "Short"}
+    write(path, json.dumps(order))
+    html = rendered(root, "a")
+    assert '<a href="/docs/ref">Short</a>' in html
+    assert "<title>A reference · PenguinSlicer documentation</title>" in rendered(root, "ref")
+
+
+def test_a_page_with_two_sections_lists_them_and_a_page_with_fewer_does_not(tmp_path):
+    page = "# A reference\n\n## The H2 family: the Bambu Lab H2S\n\nText.\n\n## After `x`\n\n### Deeper\n"
+    root = make_tree(tmp_path, pages={"ref": page})
+    html = rendered(root, "ref")
+    toc = html[html.index('<nav class="page-toc"'):]
+    assert re.findall(r'<li class="docs-nav"><a href="([^"]+)">([^<]+)</a></li>', toc) == [
+        ("/docs/ref#the-h2-family-the-bambu-lab-h2s", "The H2 family: the Bambu Lab H2S"),
+        ("/docs/ref#after-x", "After x")]
+    assert "page-toc" not in rendered(root, "a") and "page-toc" not in rendered(root, "index")
+
+
+def test_a_table_lays_its_columns_by_what_they_hold(tmp_path):
+    long_a, long_b = "word " * 30, "word " * 120
+    page = (HOWTO_A + f"\n| Name | What it does | Why |\n|---|---|---|\n| Short one | {long_a}| {long_b}|\n"
+            f"| Other | {long_a}| {long_b}|\n")
+    html = rendered(make_tree(tmp_path, pages={"a": page}), "a")
+    # the short column takes what it needs on one line; the others share by the root of their length
+    assert '<colgroup><col><col class="w30"><col class="w60"></colgroup>' in html
+    assert '<th class="cell-short">Name</th>' in html and '<td class="cell-short">Short one</td>' in html
+    assert '<th class="cell-text">Why</th>' in html and html.count('<td class="cell-text">') == 4
+    css = render.render(make_tree(tmp_path / "x")).outputs[
+        render.assets_dir(tmp_path / "x") / "docs.css"].decode("utf-8")
+    assert "col.w30 { width: 30%; }" in css and "col.w60 { width: 60%; }" in css
+
+
+def test_a_code_span_holding_a_quoted_sentence_is_set_as_a_quote(tmp_path):
+    page = HOWTO_A + '\nIt says `"Bracket: this part is flat."` and you type `uv run x --name "A b"`.\n'
+    html = rendered(make_tree(tmp_path, pages={"a": page}), "a")
+    assert "It says &quot;Bracket: this part is flat.&quot; and you type" in html
+    assert "<code>uv run x --name &quot;A b&quot;</code>" in html
 
 
 def test_the_contents_page_is_titled_alone(tmp_path):
@@ -226,12 +295,12 @@ def test_the_generated_part_is_a_table_for_each_section_and_group(tmp_path):
     assert '<h3 id="quality-layer-height">Quality: Layer height</h3>' in html
     assert '<h3 id="strength-walls">Strength: Walls</h3>' in html
     assert '<h3 id="filament-basic-information">Filament: Basic information</h3>' in html
-    assert "<td>Layer height</td>" in html and "<td>Follows the nozzle</td>" in html
-    assert "<td>0 or more</td>" in html
-    assert "<td>0 to 1000, whole numbers</td>" in html
-    assert "<td>Off, On</td>" in html and "<td>Set per flow</td>" in html
+    assert ">Layer height</td>" in html and ">Follows the nozzle</td>" in html
+    assert ">0 or more</td>" in html
+    assert ">0 to 1000, whole numbers</td>" in html
+    assert ">Off, On</td>" in html and ">Set per flow</td>" in html
     # Orca's words, marked as such, are text: a pipe or a tag in them is drawn as it is.
-    assert "<td>Orca Slicer: Slicing height for each layer | more &lt;b&gt;time&lt;/b&gt;.</td>" in html
+    assert ">Orca Slicer: Slicing height for each layer | more &lt;b&gt;time&lt;/b&gt;.</td>" in html
     assert '<h2 id="after">After</h2>' in html
 
 
@@ -373,28 +442,48 @@ def test_the_settings_table_is_an_input_of_the_page_that_generates_from_it(tmp_p
     assert render.recorded_inputs(root, "a") == before_a
 
 
-def test_the_next_pages_title_is_an_input_of_the_page_before_it(tmp_path):
+def test_every_pages_title_is_an_input_of_every_page_since_the_navigation_shows_it(tmp_path):
     root = make_tree(tmp_path)
     write_all(root)
-    before = render.recorded_inputs(root, "a")
+    before = {page: render.recorded_inputs(root, page) for page in ("a", "ref", "index")}
     write(root / "docs" / "user" / "pages" / "b.md", HOWTO_B.replace("Second thing", "Other"))
-    assert render.recorded_inputs(root, "a") != before
+    assert all(render.recorded_inputs(root, page) != was for page, was in before.items())
+    # and a page's text, not its title, is no input of another page
+    before = render.recorded_inputs(root, "a")
+    write(root / "docs" / "user" / "pages" / "b.md", "# Other\n\nNew words, to [the first](a.md).\n")
+    assert render.recorded_inputs(root, "a") == before
 
 
-def test_docs_css_takes_the_panels_colours_and_font_stack(tmp_path):
+def test_docs_css_takes_the_panels_colours_and_the_type_scale(tmp_path):
     root = make_tree(tmp_path)
     css = render.render(root).outputs[render.assets_dir(root) / "docs.css"].decode("utf-8")
     assert "--bg: #f6f8fa;" in css and "--accent: #2f81f7;" in css and "--line: #d0d7de;" in css
     assert "#000000" not in css
-    assert '-apple-system, "Segoe UI", sans-serif' in css
-    assert "@media" not in css and "vw" not in css
+    assert "--text-lead: 16px;" in css and "--weight-strong: 600;" in css and "--font-sans:" in css
+    assert "vw" not in css
+
+
+def test_docs_css_names_type_only_through_the_type_scale():
+    """The site's own rules write no size, line height, weight or letter spacing of their own:
+    each is a name of the type scale (or the code span's size relative to its text)."""
+    for line in render.CSS_BODY.splitlines():
+        for name, value in re.findall(r"(font-size|line-height|font-weight|letter-spacing|font-family|font)"
+                                      r":\s*([^;}]+)", line):
+            assert value.strip().startswith("var(--") or value.strip() in ("inherit", "0.875em"), line
+
+
+def test_a_type_scale_file_without_the_scale_is_refused(tmp_path):
+    root = make_tree(tmp_path)
+    write(root / "wizard" / "src" / "css" / "type.css", ":root { --other: 1px; }\n")
+    assert faults_of(root) == ["wizard/src/css/type.css:1: no :root rule with the type scale to "
+                               "make docs.css from"]
 
 
 def test_a_panel_css_without_the_wizard_rule_is_refused(tmp_path):
     root = make_tree(tmp_path)
     write(root / "wizard" / "src" / "css" / "panel.css", "#other { --bg: #fff; }\n")
-    assert faults_of(root) == ["wizard/src/css/panel.css:1: no #wizard rule with custom properties "
-                               "and a font to make docs.css from"]
+    assert faults_of(root) == ["wizard/src/css/panel.css:1: no #wizard rule with colours to make "
+                               "docs.css from"]
 
 
 # ---- published.json --------------------------------------------------------------------------

@@ -40,7 +40,7 @@ for a printer is called the printer's screen in the
 [configuration area](glossary.md#configuration-area) wherever it is meant.
 
 A few messages are words of the slicer or of the printer connector's window that PenguinSlicer
-passes on as they are. They are shown in this style: `The slicer could not slice this plate.`
+passes on as they are. They are quoted here like every other message.
 
 ## Adding parts
 
@@ -69,12 +69,12 @@ are:
 
 | What you see | What it means and what to do |
 |---|---|
-| `Bracket: The file for this part could not be read as a part.` (or `is empty.`, `is not an STL file.`, `has no triangles in it.`) with `Export the part again as an STL and add it again.` | The file is damaged or is not an STL. Export it again. |
-| `Bracket: The file for this part is a text STL; the slicer needs a binary STL.` with "Export the part again as a binary STL and add it again." | Export it again as a binary STL. |
-| `Bracket: this part is too small to print (0.1 x 0.2 x 0.3 mm).` or `Bracket: this part is flat: it is 0 mm thick, too thin to print.` with `Check the part's units and size, and add it again.` | Often millimetres were read as inches or the other way round. Check the units switch above the upload area. |
-| `Bracket: this part has no surface: every triangle in its file is a line or a point.` or `Bracket: this part is loose triangles that enclose nothing, so there is nothing to print.` with `Make the part a closed solid in CAD, export it again and add it again.` | The part has no inside: it is a surface, not a solid. |
-| `Bracket: this part is 900 x 40 x 20 mm, larger than any printer here can print in any orientation (the largest prints 340 x 320 x 340 mm).` with `Check the part's units, or split the part in CAD so each piece fits, and add the pieces.` | The part fits no printer, however it is turned. If the file was read in inches, the remedy adds "STL files are being read in inches." |
-| "This part is too detailed to print here: it is larger than 7.5 MB." with `Export the part again at a coarser resolution, or simplify it, and add it again.` | The file is over the size limit. |
+| `"Bracket: The file for this part could not be read as a part."` (or `"is empty."`, `"is not an STL file."`, `"has no triangles in it."`) with `"Export the part again as an STL and add it again."` | The file is damaged or is not an STL. Export it again. |
+| `"Bracket: The file for this part is a text STL; the slicer needs a binary STL."` with "Export the part again as a binary STL and add it again." | Export it again as a binary STL. |
+| `"Bracket: this part is too small to print (0.1 x 0.2 x 0.3 mm)."` or `"Bracket: this part is flat: it is 0 mm thick, too thin to print."` with `"Check the part's units and size, and add it again."` | Often millimetres were read as inches or the other way round. Check the units switch above the upload area. |
+| `"Bracket: this part has no surface: every triangle in its file is a line or a point."` or `"Bracket: this part is loose triangles that enclose nothing, so there is nothing to print."` with `"Make the part a closed solid in CAD, export it again and add it again."` | The part has no inside: it is a surface, not a solid. |
+| `"Bracket: this part is 900 x 40 x 20 mm, larger than any printer here can print in any orientation (the largest prints 340 x 320 x 340 mm)."` with `"Check the part's units, or split the part in CAD so each piece fits, and add the pieces."` | The part fits no printer, however it is turned. If the file was read in inches, the remedy adds "STL files are being read in inches." |
+| "This part is too detailed to print here: it is larger than 7.5 MB." with `"Export the part again at a coarser resolution, or simplify it, and add it again."` | The file is over the size limit. |
 
 "This browser sent parts or plates faster than the server takes them." with "Your work is kept; it
 is sent again by itself in a moment." means the server asked the page to slow down. Nothing is
@@ -182,16 +182,16 @@ Most failures below are the slicer's own sentences, which name the part or insta
 
 | What you see | What it means | Button |
 |---|---|---|
-| `A part crosses the edge of the plate.` with "Move the instance fully onto the plate, or press Arrange, and slice again." | An instance crosses the edge of the printer's plate. | Back to Layout |
-| `A part was left off the plate.` with "Move every instance fully onto the plate, or press Arrange, and slice again." | Orca Slicer left an instance off the plate. | Back to Layout |
-| `No part is fully on the plate.` with "Move the instances onto the plate, or press Arrange, and slice again." | Nothing was on the plate to print. | Back to Layout |
-| `Bracket #1 is not fully on the plate.` with "Move the instance fully onto the plate, or press Arrange, and slice again." | The slicer's check found an instance over the edge. | Back to Layout |
-| `Bracket #1 is taller than the printer can print (256 mm).` with "Lay the part on another face so it is lower, and slice again." | An instance is taller than the printer takes. | Back to Layout |
-| `Bracket #1 and Bracket #2 are closer than 12 mm, the room supports need between instances.` or `Bracket #1 and Bracket #2 are too close together: the slicer found that their paths would meet.` with `Spread the instances out (or press Arrange), or remove some and print them later; then slice again.` | Two instances are closer than Orca Slicer allows. With supports on, the remedy also offers to turn supports off. | Back to Layout |
+| `"A part crosses the edge of the plate."` with "Move the instance fully onto the plate, or press Arrange, and slice again." | An instance crosses the edge of the printer's plate. | Back to Layout |
+| `"A part was left off the plate."` with "Move every instance fully onto the plate, or press Arrange, and slice again." | Orca Slicer left an instance off the plate. | Back to Layout |
+| `"No part is fully on the plate."` with "Move the instances onto the plate, or press Arrange, and slice again." | Nothing was on the plate to print. | Back to Layout |
+| `"Bracket #1 is not fully on the plate."` with "Move the instance fully onto the plate, or press Arrange, and slice again." | The slicer's check found an instance over the edge. | Back to Layout |
+| `"Bracket #1 is taller than the printer can print (256 mm)."` with "Lay the part on another face so it is lower, and slice again." | An instance is taller than the printer takes. | Back to Layout |
+| `"Bracket #1 and Bracket #2 are closer than 12 mm, the room supports need between instances."` or `"Bracket #1 and Bracket #2 are too close together: the slicer found that their paths would meet."` with `"Spread the instances out (or press Arrange), or remove some and print them later; then slice again."` | Two instances are closer than Orca Slicer allows. With supports on, the remedy also offers to turn supports off. | Back to Layout |
 | "Bracket #1 touches the plate only along an edge or at a point, so the slicer can give it no first layer." with "Lay the part on one of its own flat faces, or turn on supports with a raft, and slice again." | The part rests on an edge or a point, not a face, so its first layer would not hold. The same layout fails the same way, so there is no Slice again. | Back to Layout |
-| `Bracket is 400 x 300 x 20 mm, larger than the printer can print in any orientation (340 x 320 x 340 mm).` with "Check the part's units, or split the part in CAD so each piece fits, and slice again." | A part is larger than the printer in every direction. | Back to Layout |
-| `This plate has 160 instances; up to 150 can be printed together.` with "Lower some quantities and print the rest later." | Too many instances for one slice. | Back to Layout |
-| `This plate uses 26 different parts; up to 25 can be printed together.` with "Use fewer different parts and print the rest later." | Too many different parts. | Back to Layout |
+| `"Bracket is 400 x 300 x 20 mm, larger than the printer can print in any orientation (340 x 320 x 340 mm)."` with "Check the part's units, or split the part in CAD so each piece fits, and slice again." | A part is larger than the printer in every direction. | Back to Layout |
+| `"This plate has 160 instances; up to 150 can be printed together."` with "Lower some quantities and print the rest later." | Too many instances for one slice. | Back to Layout |
+| `"This plate uses 26 different parts; up to 25 can be printed together."` with "Use fewer different parts and print the rest later." | Too many different parts. | Back to Layout |
 
 ### The part
 
@@ -199,19 +199,19 @@ Most failures below are the slicer's own sentences, which name the part or insta
 |---|---|---|
 | "Tower #1 has nothing to print between 9.9 and 11.34 mm high, so the layers above would start in mid-air." with "Turn Supports on, or repair the part in CAD so it has no gap, and slice again." | Part of the model hangs in the air with nothing under it at some height. Under **Details**, Orca Slicer's sentence gives the same heights, as in Orca Slicer: "Object can't be printed for empty layer between 9.9 and 11.34." | Turn on Supports and slice again, Back to Layout |
 | The same first sentence with "Repair the part in CAD so it has no gap or loose surfaces, export it again and slice again." | The same gap with supports already on: the model itself has a gap or loose surfaces. | Back to Parts |
-| `The slicer found no layers to print: a part's surface may have holes, or a part may be too thin to slice.` with "Repair the part in CAD so it is a closed solid, check its size and thickness, export it again and slice again." | Orca Slicer found no layers to print. | Back to Parts |
-| `The slicer found nothing it can print with these settings: a part may be thinner than the nozzle can print.` with "Check the part's size and units, make thin features thicker than the nozzle, and slice again." | The slice came out empty, because the part's features are thinner than the nozzle can print. | Back to Parts |
-| `The slicer could not slice this plate.` with "Try another orientation or other print settings, and slice again." | Orca Slicer refused the slice for another reason. | Slice again, Back to Layout |
-| `One of this plate's parts must be sent again.` | You never see this: PenguinSlicer sends the part again by itself and slices. | None needed |
+| `"The slicer found no layers to print: a part's surface may have holes, or a part may be too thin to slice."` with "Repair the part in CAD so it is a closed solid, check its size and thickness, export it again and slice again." | Orca Slicer found no layers to print. | Back to Parts |
+| `"The slicer found nothing it can print with these settings: a part may be thinner than the nozzle can print."` with "Check the part's size and units, make thin features thicker than the nozzle, and slice again." | The slice came out empty, because the part's features are thinner than the nozzle can print. | Back to Parts |
+| `"The slicer could not slice this plate."` with "Try another orientation or other print settings, and slice again." | Orca Slicer refused the slice for another reason. | Slice again, Back to Layout |
+| `"One of this plate's parts must be sent again."` | You never see this: PenguinSlicer sends the part again by itself and slices. | None needed |
 
 ### The settings
 
 | What you see | What it means | Button |
 |---|---|---|
-| `The printer 'Bambu Lab X1 Carbon' is not one the slicer knows.` with "Choose a printer from the list, and slice again." | The [printer type](glossary.md#printer-type) is not one PenguinSlicer slices for. | Back to Settings |
-| `This plate's filament or print settings cannot be used with this printer.` with "Choose a filament and print settings from the lists and slice again." | The filament or profile is not offered any more. | Back to Settings |
+| `"The printer 'Bambu Lab X1 Carbon' is not one the slicer knows."` with "Choose a printer from the list, and slice again." | The [printer type](glossary.md#printer-type) is not one PenguinSlicer slices for. | Back to Settings |
+| `"This plate's filament or print settings cannot be used with this printer."` with "Choose a filament and print settings from the lists and slice again." | The filament or profile is not offered any more. | Back to Settings |
 | "The setting Brim width cannot be changed here." or "The filament setting filament_start_gcode cannot be changed here." with "Change that setting to a value it takes, or back to the profile's, and slice again." | A setting you changed is not one PenguinSlicer passes to Orca Slicer, or its value does not fit. | Back to Settings |
-| `The slicer cannot use these print settings together on this printer. This plate changes Brim width from the profile.` with `Put that setting back to the profile's value, and slice again.` | Orca Slicer refused a mix of settings on this printer. The second sentence names the settings you changed; with none changed, the remedy is `Choose other print settings, and slice again.` | Back to Settings |
+| `"The slicer cannot use these print settings together on this printer. This plate changes Brim width from the profile."` with `"Put that setting back to the profile's value, and slice again."` | Orca Slicer refused a mix of settings on this printer. The second sentence names the settings you changed; with none changed, the remedy is `"Choose other print settings, and slice again."` | Back to Settings |
 | "PenguinSlicer does not have the filament Generic ABS for this printer." with "Choose a filament from the list." | The filament has no profile on this printer type. | Back to Settings |
 | "Nozzle temperature must be at most 300 on a Bambu Lab A1 with a 0.4 mm nozzle, not 320." with "Change that setting, or choose another printer." | A profile's change is past what that printer can take. | Back to Settings |
 | "This plate cannot be sliced: its filament or profile is not one the configuration offers." with "Choose the filament and the profile on the Settings step, and slice again." | Someone removed the filament or profile from the configuration. Nothing was sent. Choose again on the Settings step. | Back to Settings |
@@ -228,9 +228,9 @@ Slicer refused. Set the **Supports** menu on the Settings step to Off, and slice
 
 | What you see | What it means | Button |
 |---|---|---|
-| "This plate is too large to slice." with "Remove some instances or the largest part and print them later." | The slice needed more memory than the slicer can give one slice. The same parts fail the same way, so there is no Slice again. For a single instance the remedy is `Split the part in CAD into smaller pieces, or simplify it, and slice again.` | Back to Parts |
+| "This plate is too large to slice." with "Remove some instances or the largest part and print them later." | The slice needed more memory than the slicer can give one slice. The same parts fail the same way, so there is no Slice again. For a single instance the remedy is `"Split the part in CAD into smaller pieces, or simplify it, and slice again."` | Back to Parts |
 | "This plate's sliced file would be larger than 50 MB." with "Remove some instances, print them later, and slice again." | The result is over the size limit. | Back to Parts |
-| `The slicer took too long on this plate.` with "Try again, or slice fewer instances at once." | The slice ran past its time limit. For a single instance the remedy is `Try again; if it is too slow again, simplify the part or split it in CAD.` | Slice again, Back to Parts |
+| `"The slicer took too long on this plate."` with "Try again, or slice fewer instances at once." | The slice ran past its time limit. For a single instance the remedy is `"Try again; if it is too slow again, simplify the part or split it in CAD."` | Slice again, Back to Parts |
 
 ### Waiting and expired slices
 
@@ -565,12 +565,12 @@ show these lines. The words in brackets in each line are the detail of what fail
 
 | The step that failed | Its line, and what to do |
 |---|---|
-| reach the printer's two ports | `This computer cannot reach the printer at that address: the printer is off, the address is wrong or has changed, or this computer is on a network other than the printer's (…).` Check each. If the IP address changed, change it on the printer's screen in the configuration area. |
-| nothing on this computer in the way | On a Mac: `macOS is keeping the printer connector from reaching the printer.` Allow the terminal app under Local Network in System Settings, and start the printer connector from a new window. |
-| the secure connection | `The device at that address is not the printer with that serial number: ….` Check the serial number on the printer's touchscreen, under Settings, then Device and Serial Number. Any other failure reads `The secure connection to the printer failed: ….`: turn the printer off and on, then run the check again. |
-| the login | "The printer refused the access code. Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's screen in the configuration area, press Change beside Access code and type it there." On an H2S the access code is under Settings, then LAN Only. Press **Save** once it is typed. Another failure here reads `The printer did not complete the login (…).` with `Run uv run connector.py status again; if it goes on, turn the printer off and on.` |
-| the first printer message | `The printer accepted the access code and sent nothing under this serial number: …`. Check the serial number, then that LAN Only Mode and Developer Mode are on. |
-| the file port | `The printer's file port refused the same login: a send would fail at the upload (…).` Check Developer Mode, and turn the printer off and on. |
+| reach the printer's two ports | `"This computer cannot reach the printer at that address: the printer is off, the address is wrong or has changed, or this computer is on a network other than the printer's (…)."` Check each. If the IP address changed, change it on the printer's screen in the configuration area. |
+| nothing on this computer in the way | On a Mac: `"macOS is keeping the printer connector from reaching the printer."` Allow the terminal app under Local Network in System Settings, and start the printer connector from a new window. |
+| the secure connection | `"The device at that address is not the printer with that serial number: …."` Check the serial number on the printer's touchscreen, under Settings, then Device and Serial Number. Any other failure reads `"The secure connection to the printer failed: …."`: turn the printer off and on, then run the check again. |
+| the login | "The printer refused the access code. Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's screen in the configuration area, press Change beside Access code and type it there." On an H2S the access code is under Settings, then LAN Only. Press **Save** once it is typed. Another failure here reads `"The printer did not complete the login (…)."` with `"Run uv run connector.py status again; if it goes on, turn the printer off and on."` |
+| the first printer message | `"The printer accepted the access code and sent nothing under this serial number: …"`. Check the serial number, then that LAN Only Mode and Developer Mode are on. |
+| the file port | `"The printer's file port refused the same login: a send would fail at the upload (…)."` Check Developer Mode, and turn the printer off and on. |
 
 [The printer connector](printer-connector.md#the-connection-check) gives every other line its
 window shows.

@@ -1105,11 +1105,12 @@ def rule_order(docs, faults):
         if not rendered.h1.startswith(f"{number}. "):
             faults.append(Fault(docs.page_rel(page), 1, "order", f'the title reads "{rendered.h1}", '
                                 f"not number {number}: render the page again"))
-        want = (f"/docs/{docs.how_to[number]}" if number < len(docs.how_to) else "/docs")
+        want = [f"/docs/{docs.how_to[number]}"] if number < len(docs.how_to) else []
         nexts = [href for _l, href, where in rendered.links if where == "next"]
-        if nexts != [want]:
-            faults.append(Fault(docs.page_rel(page), 1, "order", f"the last line links "
-                                f"{nexts or 'nothing'}, not {want}: render the page again"))
+        if nexts != want:
+            faults.append(Fault(docs.page_rel(page), 1, "order", f"the page's Next links "
+                                f"{nexts or 'nothing'}, not {want or 'nothing'}: render the page "
+                                "again"))
         later = set(docs.how_to[number:])
         for _line_no, href, where in rendered.links:
             match = PAGE_HREF_RE.fullmatch(href)
