@@ -143,7 +143,7 @@ Sun 2026-12-20 and shipped that day: the page lines `config_file_chosen` and
 `config_history_downloaded`
 ([The page's reports about itself](#the-pages-reports-about-itself)) and a date alone taken in
 `from_file.at` ([Saving](#saving)); the History's round trip joined in `together/`.
-Of [the user documentation](#the-user-documentation), built Mon 2026-12-21 and not yet shipped:
+Of [the user documentation](#the-user-documentation), built Mon 2026-12-21 and shipped that day:
 [the documentation site](#the-documentation-site) (the `/docs` routes, the hash rule for
 assets, the missing page, the lines and their hourly limit, the per-process read, the
 redirects of the old guide pages' addresses and the tests), the help lines with their own limit
@@ -7480,7 +7480,7 @@ user's computer only the user sees.
 [The user documentation's build plan](../docs/plans/2026-12-21-documentation-plan.md) (its design
 [User documentation: design](../docs/specs/2026-12-21-documentation-design.md)) brings the
 documentation site, the help icon and the help overlay. Built Mon 2026-12-21 as the front
-server's part of its units `serving`, `check` and `join`; not yet shipped.
+server's part of its units `serving`, `check` and `join`; shipped that day.
 
 1. **Built: the documentation site** ([The documentation site](#the-documentation-site)):
    `docs.py` with the routes, the headers, the ETag, the hash rule for assets, the missing page,

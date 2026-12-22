@@ -3092,7 +3092,7 @@ The notes show the chooser and a Download's press at their first use there; whet
 reached the user's computer only the user sees.
 
 **The user documentation.** Built on Mon 2026-12-21 from
-[its build plan](../docs/plans/2026-12-21-documentation-plan.md), and not yet shipped: the
+[its build plan](../docs/plans/2026-12-21-documentation-plan.md), and shipped that day: the
 documentation site with its contents page, its 24 other pages, its stylesheet and its 41
 pictures; the page for a missing address; the four old guide pages' addresses as permanent
 redirects; the help overlay's two help lines on a limit of their own; the lines of the pages served

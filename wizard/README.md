@@ -33,7 +33,7 @@ a profile's screen with its own advanced settings, Add a profile, and the Histor
 Put back and Put back from a file; advanced settings' Filament tab and Save as profile on the
 Settings step; and a plate that is sliced keeping its sliced file when the configuration changes
 under it, with a line and Slice again.
-Of the user documentation, built on Mon 2026-12-21 and not yet shipped: the help icon on every
+Of the user documentation, built on Mon 2026-12-21 and shipped that day: the help icon on every
 screen and the help overlay with its eighteen help texts and its help lines, every link to a
 documentation page in one place, and the command that takes the documentation's pictures
 ([The help icon and the help overlay](#the-help-icon-and-the-help-overlay)).
@@ -4439,7 +4439,7 @@ profile check through the real front server: each is held by the front server's 
 the contract's examples, from which the page's stand-ins are made.
 
 Of [the user documentation](../docs/plans/2026-12-21-documentation-plan.md), the page's part is
-built (Mon 2026-12-21) and not yet shipped, tested on Node against the rendered help texts, in
+built (Mon 2026-12-21) and shipped that day, tested on Node against the rendered help texts, in
 Chromium at the three widths, and joined with the real front server for the help link: the help
 icon on the header, advanced settings and the configuration area; the help overlay with the
 help text of the screen the user is on and its link in a new tab; the two help lines on their

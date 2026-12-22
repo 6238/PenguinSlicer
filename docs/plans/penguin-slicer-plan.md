@@ -51,7 +51,7 @@ feedback built ([its guide](../phase-2-feedback-review-guide.md)):** the wizard,
   catalog, a profile's screen with its own advanced settings, the History with Download and Put
   back, advanced settings' Filament tab and Save as profile, and a sliced plate kept when the
   configuration changes under it. **Built for [the user documentation](2026-12-21-documentation-plan.md)
-  on Mon 2026-12-21, not yet shipped:** the public documentation site at `/docs`, seven how-to
+  on Mon 2026-12-21, shipped that day:** the public documentation site at `/docs`, seven how-to
   pages and seventeen reference pages with pictures of the wizard taken by a command, a help icon
   and help overlay on every screen of the wizard, the old guide pages' addresses redirected,
   and the documentation check holding the pages to the product. The wizard's mockup,
@@ -384,7 +384,7 @@ Sun 2026-12-06, the plan before other Onshape groups to Sun 2026-12-20 and the u
 documentation to Mon 2026-12-21:
 
 - **[The user documentation](../specs/2026-12-21-documentation-design.md) is built
-  (Mon 2026-12-21, [its build plan](2026-12-21-documentation-plan.md)), not yet shipped:** the
+  (Mon 2026-12-21, [its build plan](2026-12-21-documentation-plan.md)), shipped that day:** the
   documentation site at `/docs`, a contents page, seven how-to pages read in order and
   seventeen reference pages, rendered from `docs/user/` ([its README](../user/README.md)) and
   served by the front server to anyone without signing in, under a policy that allows no
@@ -395,7 +395,7 @@ documentation to Mon 2026-12-21:
   permanent redirects; and the documentation check, run by the front server's suite, holding
   the pages' quoted sentences, bold names, codes, cases, states, screens and figures to the
   product. The owner's two choices are built as the design recommends: the pages look like
-  the wizard, and search engines are still kept out. Believed: the help overlay and its new tab
+  the wizard, and PenguinSlicer's robots file still asks search engines to stay out, though Cloudflare's managed block in front of it lets them in ([the backlog entry](#the-documentation-open-to-search-engines)). Believed: the help overlay and its new tab
   inside real Onshape's panel ([Known future work](#the-help-overlay-inside-real-onshapes-panel)).
   After its review of the whole build and a second cold read, the fix pass of Mon 2026-12-21
   ([its record](../orchestration/documentation/build/review-fixes.md)): the pages state the
@@ -764,7 +764,7 @@ updated as each phase changes it.
 
 Work outside the five phases has its own plans: the plan before other Onshape groups, built in
 three stages and shipped by Sun 2026-12-20, and the user documentation, built Mon 2026-12-21
-and not yet shipped ([Where things stand](#where-things-stand)).
+and shipped Mon 2026-12-21 ([Where things stand](#where-things-stand)).
 
 ### Phase 1: the wizard's guide
 
@@ -1195,7 +1195,7 @@ Not part of the phases, and in no order.
 | **More than one slice container** | The design has one. |
 | **The documentation page on keeping the printer connector running, tried on each system** | Asked by the owner on Mon 2026-12-07: the documentation page [Keep the printer connector running](../user/pages/run-the-printer-connector.md), which the printer details' steps link to instead of giving a command. It is written around the start of the day (`uv` and `connector.py`) and is brought up to date when the start is redesigned. What waits: every command on Windows, the starts at sign-in (Task Scheduler, a login item) and whether a new Local Network permission on a Mac needs Terminal quit and opened again are untried; what happens when two copies of the printer connector run at once is not known, and nothing stops a second copy. Each is tried at a real computer and the page corrected. |
 | <a id="the-help-overlay-inside-real-onshapes-panel"></a>**The help overlay inside real Onshape's panel** | Built with [the user documentation](2026-12-21-documentation-plan.md#what-cannot-be-proven-here) (Mon 2026-12-21) and held by the wizard's browser test and the joined test in Chromium, never in real Onshape, which no agent reaches: the help icon, the help overlay as a modal dialog in Onshape's frame, and its link opening a documentation page in a new tab from the panel. Its first use there shows in the log: `screen_help_opened` with `in_onshape` true, then `screen_help_link_followed` for that help id, then `docs_page` for its page with `from` `help` (`make -C front log ARGS="--report panel --since 2h"`, and `ARGS="--event docs_page --since 2h"`). A `screen_help_link_followed` with no `docs_page` after it says the tab did not open. It needs nothing built; it needs the first uses read. |
-| <a id="the-documentation-open-to-search-engines"></a>**The documentation open to search engines** | One of the owner's two choices of [the user documentation's design](../specs/2026-12-21-documentation-design.md#search-engines), built as recommended (Mon 2026-12-21): `/robots.txt` still asks every crawler to stay out of the whole site, so the documentation is reached from the panel and from links people share while PenguinSlicer is proven with its first Onshape groups. Letting crawlers read `/docs` is one line of `/robots.txt` and its test, and makes the documentation, and with it the product, findable by strangers. Not known: whether the owner wants PenguinSlicer found yet. |
+| <a id="the-documentation-open-to-search-engines"></a>**The documentation open to search engines** | One of the owner's two choices of [the user documentation's design](../specs/2026-12-21-documentation-design.md#search-engines), built as recommended (Mon 2026-12-21): `/robots.txt` still asks every crawler to stay out of the whole site, so the documentation is reached from the panel and from links people share while PenguinSlicer is proven with its first Onshape groups. Letting crawlers read `/docs` is one line of `/robots.txt` and its test, and makes the documentation, and with it the product, findable by strangers. Not known: whether the owner wants PenguinSlicer found yet. **Read live on Mon 2026-12-21 after the deploy:** crawlers are not in fact kept out. Cloudflare puts its own managed block first in the robots file for the whole zone, and that block allows search engines; with both rules present Google follows the more permissive one. Closing the site for certain needs a "noindex" header on the documentation pages or a change of the zone setting, which is not PenguinSlicer's to change ([the overview](../documentation-overview.md#search-engines)). |
 | <a id="the-documentation-pages-look"></a>**The documentation pages' look** | The other of the owner's two choices of [the design](../specs/2026-12-21-documentation-design.md#the-look-of-the-documentation-pages), built as recommended (Mon 2026-12-21): the pages are light, in the wizard's colours and type, read from its style sheet when the stylesheet is rendered, so the pictures of the panel sit on the panel's own colours; the dark house style would make them look like project documents. Changing it is the renderer's stylesheet alone. Not known: how the pages look to readers outside the project, whom the cold reader of the build stood in for. |
 | <a id="a-filaments-21st-profile"></a>**A filament's 21st profile** | Found by the documentation's fix pass (Mon 2026-12-21): the front server refuses a save that gives a filament more than 20 profiles (`configuration.within_limits`, rule 4) as `front.configuration_invalid`, a failure of the service, so the user reads "Something went wrong inside PenguinSlicer."; the page turns Add a filament off at 20 filaments with its own sentence but leaves Add a profile and Save as profile on at 20 profiles. [Filaments and profiles in the configuration area](../user/pages/filaments-section.md#add-a-profile-and-remove-this-profile) says so. What it needs: Add a profile and Save as profile off at 20 with a sentence of their own, as Add a filament is, and the documentation's sentence removed. |
 | <a id="the-layer-preview-picture-of-three-instances"></a>**The layer preview's picture of three instances** | The documentation's pictures `preview-result` and `configuration-changed` show the summary's 2 parts and 3 instances over a layer preview of one hex spacer, since the scene's sliced file is the committed `wizard/tests/sliced/spacer-1.gcode.3mf` and a sliced file of the scene's bracket and pulley needs the real Orca, which the documentation's build did not run (the review of the whole build, S4). What it needs: one run of the real Orca, under its lock, slicing the scene's three instances into a sliced file committed beside the spacer's, and the scene serving it. |
