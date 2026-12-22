@@ -207,3 +207,12 @@
 #wizard .plain-line { padding: 8px 0 2px; font-weight: var(--weight-strong); }
 #wizard .grey-line.field-after { margin: 4px 0 0; }
 #wizard .grey-line.orca-line { overflow-wrap: anywhere; }
+
+/* a value fetched from the printer with its Change link at the right end of the box, and the
+   same box open for typing (the fourth round's mockup; missing here until Tue 2026-12-22) */
+#wizard .cfg-sec { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+#wizard .cfg-sec.ro .cfg-sec-val { min-width: 0; overflow: hidden; }
+#wizard .cfg-sec.edit { border-color: #2f7df6; box-shadow: 0 0 0 1px #2f7df6; }
+#wizard .cfg-sec.edit:focus-within { outline: none; border-color: #2f7df6; box-shadow: 0 0 0 1px #2f7df6; }
+#wizard .cfg-sec .cfg-inlk { flex: none; font-size: var(--text-body); line-height: var(--lh-body); }
+#wizard input.cfg-sec-input[type="text"], #wizard .cfg-sec-input { width: auto; flex: 1; min-width: 0; border: 0; padding: 0; background: none; border-radius: 0; box-shadow: none; outline: none; font: inherit; color: #1f2328; }
