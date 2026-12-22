@@ -201,8 +201,8 @@ Nothing is rendered at deploy time.
 - **Cheap for the suite.** The front server reads the documentation folder once per process,
   not once per application its tests build.
 - **The look** follows the wizard: its light colours and type, read from the wizard's style
-  sheet when the stylesheet is rendered, and a reading column of about 76 characters at a
-  fixed left margin. Pictures are shown at the panel's width with a hairline border. The look
+  sheet when the stylesheet is rendered, with the navigation on the left, the page beside it up
+  to 60 rem wide, and tables laid out from what their cells hold. Pictures are shown at the panel's width with a hairline border. The look
   is one of [the owner's choices](#the-owners-choices).
 
 ## The help icon and the help overlay

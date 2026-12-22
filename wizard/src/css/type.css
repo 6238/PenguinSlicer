@@ -1,7 +1,10 @@
-/* The type scale: the one place a font size, a line height, a weight, a letter spacing or a
-   spacing step is written. Every other style sheet of the panel, and the documentation site's
-   docs.css (docs/user/render.py copies this :root block), takes them from here by name, and a
-   test fails a style sheet that writes its own (wizard/tests/type-scale.test.js). Each text size
+/* The type scale: the one place a font size, a line height, a weight or a letter spacing is
+   written. Every other style sheet of the panel, and the documentation site's docs.css
+   (docs/user/render.py copies this :root block), takes them from here by name, and a test
+   fails a style sheet that writes its own (wizard/tests/type-scale.test.js for the panel,
+   docs/user/tests/test_render.py for the site). The spacing steps at the end are the values
+   margins, gaps and padding take: the site names them, the panel's style sheets write the same
+   pixel values by hand, and no test holds a style sheet to them. Each text size
    comes with its line height, on a 4 px grid. Linked first by index.html, before panel.css.
 
    Text sizes, smallest first:

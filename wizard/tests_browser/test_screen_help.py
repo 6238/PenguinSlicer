@@ -1,6 +1,6 @@
 """The help icon and the help overlay in Chromium (the user documentation's details, "The help icon
 and the help overlay"): what only a browser shows, the laid-out places and sizes, focus, the modal
-dialog's Tab and Escape and its backdrop. One page load per width (320, 480 and 640 px), moving
+dialog's Tab and Escape and its backdrop. One page load per width (320, 480 and 640 px, and 1400 px, where the sheet is at its 800 px), moving
 between the header, advanced settings and the configuration area: the icon's place left of the
 printer-status icon on each surface, each "PenguinSlicer" line's height equal to its height without
 the icon, no sideways scroll, the dialog's width; opening by press and by Enter; closing by Escape,
@@ -111,7 +111,7 @@ def store_help_open(w):
     return w.run("return wizard.store.get().screenHelpOpen;")
 
 
-@pytest.mark.parametrize("width", [320, 480, 640])
+@pytest.mark.parametrize("width", [320, 480, 640, 1400])
 def test_the_help_icon_and_overlay_on_each_surface(page, help_server, width):
     w = Wizard(page, help_server, width)
     w.until("return wizard.store.get().printerStatus !== null && !document.getElementById('pstat').hidden;")

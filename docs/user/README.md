@@ -89,7 +89,7 @@ page), one stylesheet `<link>`, no script, no inline style. Its body, in order:
 - **The section list** `<nav class="page-toc">`, "On this page": the page's second-level
   headings, on a page with two or more.
 
-In a window of 1240 px or more the three sit side by side, the navigation and the section list
+In a window of 1360 px or more the three sit side by side, the navigation and the section list
 staying in sight while the page scrolls. Below that the section list goes, and below 900 px the
 navigation moves under the page. The page is up to 60 rem wide, its paragraphs and lists 50 rem.
 A source never writes the number or any of these lines. Each link the renderer adds sits on a
@@ -100,7 +100,11 @@ check tells them from a page's own links.
 needs more than the page, and is laid out from what its cells hold (`render._lay_tables`): a
 column whose longest cell is 26 characters or fewer keeps each cell on one line and takes only
 the room it needs; the other columns share the rest by the square root of their average length,
-in steps of 5 percent (`<col class="w35">`), and are never under 14 rem. A source gives no width.
+in steps of 5 percent (`<col class="w35">`); of those, a column of sentences (cells averaging 60
+characters or more) is never under 14 rem and a column of names and phrases never under 7 rem.
+A source gives no width. The wizard's browser suite holds the layout in Chromium
+(`wizard/tests_browser/test_docs_site.py`): no sideways scroll at 400, 800, 1280 and 1440 px,
+no short value on two lines, and from 1280 px no table scrolling inside itself.
 
 **A message quoted from the screen** is written in straight double quotes, which the
 documentation check holds to the product's text. A sentence the check has no source for (one the

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="2629e2ff12ab01c0240fca53178474a9827122291d204775d6df1afdc9d987d1">
+<meta name="penguin-docs-inputs" content="31bac3c04764c2dbd44260c1abc7e38bb4302f2a29e64f3bbebe3ec673a985ac">
 <title>Limits and figures · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.d4101e1ad7b1.css">
+<link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
 <body>
 <header class="site-head">
@@ -71,109 +71,109 @@ limit instead of meeting it by surprise.</p>
 <colgroup><col class="w30"><col><col class="w55"></colgroup>
 <thead>
 <tr>
-<th class="cell-text">Limit</th>
+<th class="cell-mid">Limit</th>
 <th class="cell-short">Figure</th>
 <th class="cell-text">Why it exists</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="cell-text"><a href="/docs/glossary#instance">Instances</a> printed together</td>
+<td class="cell-mid"><a href="/docs/glossary#instance">Instances</a> printed together</td>
 <td class="cell-short">150 <!-- figure: max_instances --></td>
 <td class="cell-text">Each instance is placed and checked on its own, and the slicer's time and memory grow with every one. A part with a quantity of 4 counts as four.</td>
 </tr>
 <tr>
-<td class="cell-text">Different parts printed together</td>
+<td class="cell-mid">Different parts printed together</td>
 <td class="cell-short">25 <!-- figure: max_parts --></td>
 <td class="cell-text">Every different part is a file the slicer reads and checks before it starts.</td>
 </tr>
 <tr>
-<td class="cell-text">A part's file size</td>
+<td class="cell-mid">A part's file size</td>
 <td class="cell-short">7.5 MB <!-- figure: part_bytes --></td>
 <td class="cell-text">A larger STL file is usually a part exported at a far finer resolution than a printer can show, and it slows every step that reads it.</td>
 </tr>
 <tr>
-<td class="cell-text">A <a href="/docs/glossary#sliced-file">sliced file</a>'s size</td>
+<td class="cell-mid">A <a href="/docs/glossary#sliced-file">sliced file</a>'s size</td>
 <td class="cell-short">50 MB <!-- figure: sliced_file_bytes --></td>
 <td class="cell-text">PenguinSlicer stores the sliced file on its server and sends it to the printer whole.</td>
 </tr>
 <tr>
-<td class="cell-text">How long a sliced file is kept</td>
+<td class="cell-mid">How long a sliced file is kept</td>
 <td class="cell-short">2 hours <!-- figure: sliced_file_kept_h --></td>
 <td class="cell-text">PenguinSlicer keeps sliced files only while you are likely to send them. The two hours count from the end of the slice or from the end of its last print, whichever is later.</td>
 </tr>
 <tr>
-<td class="cell-text">Filaments in a configuration</td>
+<td class="cell-mid">Filaments in a configuration</td>
 <td class="cell-short">20 <!-- figure: filaments_max --></td>
 <td class="cell-text">Every filament is in the Settings step's Filament menu, which has to stay short enough to choose from.</td>
 </tr>
 <tr>
-<td class="cell-text">Profiles of one filament</td>
+<td class="cell-mid">Profiles of one filament</td>
 <td class="cell-short">20 <!-- figure: profiles_max --></td>
 <td class="cell-text">The same, for the Profile menu.</td>
 </tr>
 <tr>
-<td class="cell-text">A name's length</td>
+<td class="cell-mid">A name's length</td>
 <td class="cell-short">40 characters <!-- figure: name_chars --></td>
 <td class="cell-text">Names of printers, <a href="/docs/glossary#printer-connector">printer connectors</a>, filaments and profiles appear in the panel's menus and lines, which are narrow in Onshape's right panel.</td>
 </tr>
 <tr>
-<td class="cell-text">Nozzles listed for one printer</td>
+<td class="cell-mid">Nozzles listed for one printer</td>
 <td class="cell-short">8 <!-- figure: nozzles_max --></td>
 <td class="cell-text">Enough for every size and flow a printer can take.</td>
 </tr>
 <tr>
-<td class="cell-text">Printers on one printer connector</td>
+<td class="cell-mid">Printers on one printer connector</td>
 <td class="cell-short">10 <!-- figure: printers_per_connector --></td>
 <td class="cell-text">One printer connector stays connected to each of its printers all the time, from one computer.</td>
 </tr>
 <tr>
-<td class="cell-text">Printer connectors in an <a href="/docs/glossary#onshape-group">Onshape group</a></td>
+<td class="cell-mid">Printer connectors in an <a href="/docs/glossary#onshape-group">Onshape group</a></td>
 <td class="cell-short">20 <!-- figure: connectors_max --></td>
 <td class="cell-text">A bound well above what one Onshape group needs.</td>
 </tr>
 <tr>
-<td class="cell-text">Saved changes the History keeps</td>
+<td class="cell-mid">Saved changes the History keeps</td>
 <td class="cell-short">100 <!-- figure: history_kept --></td>
 <td class="cell-text">The newest saves are the ones you are likely to want back; PenguinSlicer removes older ones.</td>
 </tr>
 <tr>
-<td class="cell-text">How long a print's ending stays news</td>
+<td class="cell-mid">How long a print's ending stays news</td>
 <td class="cell-short">12 hours <!-- figure: news_window_h --></td>
 <td class="cell-text">For this long after a print ends, the <a href="/docs/glossary#printer-status-icon">printer-status icon</a> carries a <a href="/docs/glossary#badge">badge</a> until you have seen how it ended.</td>
 </tr>
 <tr>
-<td class="cell-text">Work kept in the browser with no tab open</td>
+<td class="cell-mid">Work kept in the browser with no tab open</td>
 <td class="cell-short">12 hours <!-- figure: part_wait_h --></td>
 <td class="cell-text">Parts you were working on stay in your browser for a new tab to pick up. After 12 hours with no tab using them, PenguinSlicer removes them to free the browser's space.</td>
 </tr>
 <tr>
-<td class="cell-text">How long a part's upload may take</td>
+<td class="cell-mid">How long a part's upload may take</td>
 <td class="cell-short">60 seconds <!-- figure: upload_s --></td>
 <td class="cell-text">An upload that has not finished by then is tried again, so a stalled connection does not hold the part for ever. At 7.5 MB, the largest part, it needs about 1 Mbit/s.</td>
 </tr>
 <tr>
-<td class="cell-text">How long one slice may take</td>
+<td class="cell-mid">How long one slice may take</td>
 <td class="cell-short">240 seconds <!-- figure: slice_s --></td>
 <td class="cell-text">The slicer is shared by everyone, so a slice that runs past this is stopped and fails, rather than holding everyone else's slices back.</td>
 </tr>
 <tr>
-<td class="cell-text">Slices running at once on the slicer</td>
+<td class="cell-mid">Slices running at once on the slicer</td>
 <td class="cell-short">1 <!-- figure: slices_running --></td>
 <td class="cell-text">One slice can take 1 to 2 GB of memory, so the slicer runs one at a time.</td>
 </tr>
 <tr>
-<td class="cell-text">Slices waiting behind it</td>
+<td class="cell-mid">Slices waiting behind it</td>
 <td class="cell-short">4 <!-- figure: slices_waiting --></td>
 <td class="cell-text">A longer queue would mean a long wait with no end in sight; past it, a slice is refused and you slice again in a minute.</td>
 </tr>
 <tr>
-<td class="cell-text">How long a print with no news is followed</td>
+<td class="cell-mid">How long a print with no news is followed</td>
 <td class="cell-short">24 hours <!-- figure: quiet_print_h --></td>
 <td class="cell-text">When neither the printer connector nor the printer has said anything about a print for this long, PenguinSlicer stops following it and says it does not know how it ended.</td>
 </tr>
 <tr>
-<td class="cell-text">How long a sign-in lasts unused</td>
+<td class="cell-mid">How long a sign-in lasts unused</td>
 <td class="cell-short">30 days <!-- figure: sign_in_days --></td>
 <td class="cell-text">Each visit extends the sign-in by another 30 days, so you sign in again only after a month away from that browser.</td>
 </tr>

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="db95046620c64b08a53d25789bf88bf996e067da8b9a04aa82550307507d185b">
+<meta name="penguin-docs-inputs" content="48bafed2a934c6116cd062ad20410305f00b728a231045d7e9ae43b01ee783ee">
 <title>The printer connector · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.d4101e1ad7b1.css">
+<link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
 <body>
 <header class="site-head">
@@ -251,39 +251,39 @@ begins <code>printer:</code>. When every step passed, that line reads
 <colgroup><col class="w15"><col class="w30"><col class="w55"></colgroup>
 <thead>
 <tr>
-<th class="cell-text">Step, as <code>status</code> names it</th>
+<th class="cell-mid">Step, as <code>status</code> names it</th>
 <th class="cell-text">What it tests</th>
 <th class="cell-text">What it says when it fails</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="cell-text">reach the printer's two ports</td>
+<td class="cell-mid">reach the printer's two ports</td>
 <td class="cell-text">Opens the printer's two network ports, each within 5 seconds</td>
 <td class="cell-text"><code>This computer cannot reach the printer at that address: the printer is off, the address is wrong or has changed, or this computer is on a network other than the printer's (…).</code></td>
 </tr>
 <tr>
-<td class="cell-text">nothing on this computer in the way</td>
+<td class="cell-mid">nothing on this computer in the way</td>
 <td class="cell-text">Asked only when the ports failed: whether the computer's own system is blocking the printer connector</td>
 <td class="cell-text">On a Mac, when macOS blocks it: <code>macOS is keeping the printer connector from reaching the printer. In System Settings, Privacy &amp; Security, Local Network, allow the app this window belongs to (Terminal or the one you use). If this window belongs to a session (tmux, screen) that was started before you allowed it, run the printer connector from a new window.</code></td>
 </tr>
 <tr>
-<td class="cell-text">the secure connection</td>
+<td class="cell-mid">the secure connection</td>
 <td class="cell-text">The printer's encrypted connection, and that the printer there has the serial number expected</td>
 <td class="cell-text"><code>The secure connection to the printer failed: ….</code>, or <code>The device at that address is not the printer with that serial number: …. Check the serial number on the printer's screen, under Settings, then Device and Serial Number.</code></td>
 </tr>
 <tr>
-<td class="cell-text">the login</td>
+<td class="cell-mid">the login</td>
 <td class="cell-text">The login with the access code, within 10 seconds</td>
 <td class="cell-text"><code>The printer refused the access code. Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's screen in the configuration area, press Change beside Access code and type it there.</code> or, for any other failure, <code>The printer did not complete the login (…). Run uv run connector.py status again; if it goes on, turn the printer off and on.</code></td>
 </tr>
 <tr>
-<td class="cell-text">the first printer message</td>
+<td class="cell-mid">the first printer message</td>
 <td class="cell-text">Asks the printer for a report under its serial number; one must come within 10 seconds</td>
 <td class="cell-text"><code>The printer accepted the access code and sent nothing under this serial number: check the serial number, then that the printer is in LAN-only mode with Developer Mode on.</code></td>
 </tr>
 <tr>
-<td class="cell-text">the file port</td>
+<td class="cell-mid">the file port</td>
 <td class="cell-text">The same login on the printer's file port, which a send uses to upload</td>
 <td class="cell-text"><code>The printer's file port refused the same login: a send would fail at the upload (…).</code></td>
 </tr>
@@ -312,45 +312,45 @@ for each printer its IP address, serial number and name. After the check, its la
 <thead>
 <tr>
 <th class="cell-text">The line</th>
-<th class="cell-text">What it means</th>
-<th class="cell-text">What to do</th>
+<th class="cell-mid">What it means</th>
+<th class="cell-mid">What to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text"><code>PenguinSlicer: answering; it hears the printer connector and shows the printer as online</code></td>
-<td class="cell-text">It is running and PenguinSlicer hears it.</td>
-<td class="cell-text">Nothing.</td>
+<td class="cell-mid">It is running and PenguinSlicer hears it.</td>
+<td class="cell-mid">Nothing.</td>
 </tr>
 <tr>
 <td class="cell-text"><code>…shows the printer as offline</code>, or <code>…has not yet heard the printer connector run since it started…</code></td>
-<td class="cell-text">It is not running, or has not reached PenguinSlicer for 2 minutes.</td>
-<td class="cell-text">Start it with <code>run</code>.</td>
+<td class="cell-mid">It is not running, or has not reached PenguinSlicer for 2 minutes.</td>
+<td class="cell-mid">Start it with <code>run</code>.</td>
 </tr>
 <tr>
 <td class="cell-text"><code>PenguinSlicer: not reachable (…)</code></td>
-<td class="cell-text">This computer cannot reach PenguinSlicer at all.</td>
-<td class="cell-text">Check the computer's internet connection, then run <code>status</code> again.</td>
+<td class="cell-mid">This computer cannot reach PenguinSlicer at all.</td>
+<td class="cell-mid">Check the computer's internet connection, then run <code>status</code> again.</td>
 </tr>
 <tr>
 <td class="cell-text"><code>…it no longer accepts the printer connector's pairing…</code>, or <code>…someone removed this printer connector there…</code></td>
-<td class="cell-text">It must be paired again.</td>
-<td class="cell-text">Start it with <code>run</code>, and type the pairing code it shows under Add a printer connector.</td>
+<td class="cell-mid">It must be paired again.</td>
+<td class="cell-mid">Start it with <code>run</code>, and type the pairing code it shows under Add a printer connector.</td>
 </tr>
 <tr>
 <td class="cell-text"><code>…it did not recognise this printer connector's pairing…</code></td>
-<td class="cell-text">It must be paired again, and cannot show a pairing code by itself.</td>
-<td class="cell-text">Run <code>pair</code>, then <code>run</code>, and type the pairing code.</td>
+<td class="cell-mid">It must be paired again, and cannot show a pairing code by itself.</td>
+<td class="cell-mid">Run <code>pair</code>, then <code>run</code>, and type the pairing code.</td>
 </tr>
 <tr>
 <td class="cell-text"><code>PenguinSlicer: not paired yet: waiting for the pairing code …</code></td>
-<td class="cell-text">The pairing code it shows has not been typed yet.</td>
-<td class="cell-text">Type it under Add a printer connector.</td>
+<td class="cell-mid">The pairing code it shows has not been typed yet.</td>
+<td class="cell-mid">Type it under Add a printer connector.</td>
 </tr>
 <tr>
 <td class="cell-text"><code>PenguinSlicer: not paired: run … to show a pairing code</code></td>
-<td class="cell-text">It has never been paired from this folder.</td>
-<td class="cell-text">Start it with <code>run</code>.</td>
+<td class="cell-mid">It has never been paired from this folder.</td>
+<td class="cell-mid">Start it with <code>run</code>.</td>
 </tr>
 </tbody>
 </table>

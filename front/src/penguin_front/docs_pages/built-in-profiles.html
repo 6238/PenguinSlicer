@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="0cc6a52cf09caac6a3ae0dcaa6bfb965b7c67f13a2bb588c9a250edb2d78eee9">
+<meta name="penguin-docs-inputs" content="c8dcb65b5d715cca5a04b2c27fe9f4757ab4cfc27c6c1a63d1cd0a5c93740ba4">
 <title>The built-in profiles, and why each setting is what it is · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.d4101e1ad7b1.css">
+<link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
 <body>
 <header class="site-head">
@@ -71,39 +71,39 @@
 <h2 id="the-four-profiles">The four profiles</h2>
 <div class="table-wrap">
 <table>
-<colgroup><col><col><col><col></colgroup>
+<colgroup><col><col class="w50"><col><col class="w30"></colgroup>
 <thead>
 <tr>
 <th class="cell-short">Profile</th>
-<th class="cell-text">For</th>
+<th class="cell-mid">For</th>
 <th class="cell-short">Layers</th>
-<th class="cell-short">Orca Slicer's print settings on the H2S's 0.6 mm nozzle</th>
+<th class="cell-mid">Orca Slicer's print settings on the H2S's 0.6 mm nozzle</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-short">Structural</td>
-<td class="cell-text">bearing blocks, brackets and other parts that carry load</td>
+<td class="cell-mid">bearing blocks, brackets and other parts that carry load</td>
 <td class="cell-short">Medium</td>
-<td class="cell-short">0.24mm Balanced Quality</td>
+<td class="cell-mid">0.24mm Balanced Quality</td>
 </tr>
 <tr>
 <td class="cell-short">Pulley</td>
-<td class="cell-text">pulleys, gears and sprockets, where the teeth must be true</td>
+<td class="cell-mid">pulleys, gears and sprockets, where the teeth must be true</td>
 <td class="cell-short">Thin</td>
-<td class="cell-short">0.18mm Balanced Quality</td>
+<td class="cell-mid">0.18mm Balanced Quality</td>
 </tr>
 <tr>
 <td class="cell-short">Mount</td>
-<td class="cell-text">camera and electronics mounts, stiff, with room for inserts</td>
+<td class="cell-mid">camera and electronics mounts, stiff, with room for inserts</td>
 <td class="cell-short">Medium</td>
-<td class="cell-short">0.24mm Balanced Quality</td>
+<td class="cell-mid">0.24mm Balanced Quality</td>
 </tr>
 <tr>
 <td class="cell-short">Draft</td>
-<td class="cell-text">a quick check of shape and fit, with the least filament</td>
+<td class="cell-mid">a quick check of shape and fit, with the least filament</td>
 <td class="cell-short">Thick</td>
-<td class="cell-short">0.30mm Standard</td>
+<td class="cell-mid">0.30mm Standard</td>
 </tr>
 </tbody>
 </table>
@@ -135,21 +135,21 @@
 <thead>
 <tr>
 <th class="cell-short">Layer height</th>
-<th class="cell-short">Fastest speed under the flow limit</th>
+<th class="cell-mid">Fastest speed under the flow limit</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-short">0.18 mm (Thin)</td>
-<td class="cell-short">about 107 mm/s</td>
+<td class="cell-mid">about 107 mm/s</td>
 </tr>
 <tr>
 <td class="cell-short">0.24 mm (Medium)</td>
-<td class="cell-short">about 80 mm/s</td>
+<td class="cell-mid">about 80 mm/s</td>
 </tr>
 <tr>
 <td class="cell-short">0.30 mm (Thick)</td>
-<td class="cell-short">about 65 mm/s</td>
+<td class="cell-mid">about 65 mm/s</td>
 </tr>
 </tbody>
 </table>
@@ -303,37 +303,37 @@
 <colgroup><col class="w25"><col class="w75"></colgroup>
 <thead>
 <tr>
-<th class="cell-text">Setting</th>
+<th class="cell-mid">Setting</th>
 <th class="cell-text">Why</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="cell-text">Layer height 0.24 mm, from Medium</td>
+<td class="cell-mid">Layer height 0.24 mm, from Medium</td>
 <td class="cell-text">Bambu Lab describes these print settings as a strength profile for the 0.6 mm nozzle (<a href="https://github.com/OrcaSlicer/OrcaSlicer/blob/v2.4.2/resources/profiles/BBL/process/0.24mm%20Balanced%20Quality%20%40BBL%20H2S%200.6%20nozzle.json">the profile's file in Orca Slicer 2.4.2</a>). In a published test with a 0.4 mm nozzle, printed hooks were about equally strong at every layer height up to half the nozzle's width, and at three quarters of it they carried about half as much when loaded across their layers. A layer of 0.24 mm is 40 percent of a 0.6 mm nozzle, inside the range that tested strong. That test was in PLA with another nozzle, so carrying it over to PETG at 0.6 mm is reasoning, not measurement.</td>
 </tr>
 <tr>
-<td class="cell-text">Wall loops 6 (stock 2)</td>
+<td class="cell-mid">Wall loops 6 (stock 2)</td>
 <td class="cell-text">Published strength tests and Prusa's advice for PETG agree that walls add more strength than infill, but none gives a count. Bambu Lab's own 0.20mm Strength print settings for the X1 Carbon with a 0.4 mm nozzle use six walls of 0.42 mm, about 2.5 mm of wall; four of the H2S's 0.62 mm lines already match that. Six walls put about 3.7 mm of solid plastic around every bearing bore and bolt hole, which is where a part that carries load takes it. No source says six rather than four or five is needed.</td>
 </tr>
 <tr>
-<td class="cell-text">Sparse infill density 40% (stock 15%)</td>
+<td class="cell-mid">Sparse infill density 40% (stock 15%)</td>
 <td class="cell-text">Beyond about 40 percent, added infill gains less than added walls, so Structural puts its plastic in walls and stops its infill there.</td>
 </tr>
 <tr>
-<td class="cell-text">Sparse infill pattern Gyroid (stock Cross Hatch)</td>
+<td class="cell-mid">Sparse infill pattern Gyroid (stock Cross Hatch)</td>
 <td class="cell-text">Gyroid has no straight planes and nearly the same stiffness in every direction, which suits a part loaded from several sides. That is reasoning: no published test cited here settles gyroid against cubic for strength per gram. On the large bearing block, cubic takes 194 minutes against gyroid's 208, about 7 percent less, for nearly the same filament (125 g against 124 g).</td>
 </tr>
 <tr>
-<td class="cell-text">Top shell layers 5 and Bottom shell layers 5 (stock 3 each)</td>
+<td class="cell-mid">Top shell layers 5 and Bottom shell layers 5 (stock 3 each)</td>
 <td class="cell-text">Five layers of 0.24 mm are 1.2 mm of solid plastic on the faces that bolt against something. On the bottom that is two layers more than a stock slice. The value of five is reasoning alone.</td>
 </tr>
 <tr>
-<td class="cell-text">Top Z distance 0.24 mm (stock 0.2)</td>
+<td class="cell-mid">Top Z distance 0.24 mm (stock 0.2)</td>
 <td class="cell-text">Top Z distance is the gap between the top of a support and the part above it. PETG bonds strongly to PETG, and Prusa lists hard-to-remove supports among its drawbacks, so the profile uses one full layer. A bigger gap roughens the underside of the overhang, so the profile goes no further. No source backs the exact value. Orca Slicer may place the top gap in whole layers, in which case the stock 0.2 mm already becomes one layer of 0.24 mm and the setting changes nothing.</td>
 </tr>
 <tr>
-<td class="cell-text">Support/object xy distance 0.5 mm (stock 0.35)</td>
+<td class="cell-mid">Support/object xy distance 0.5 mm (stock 0.35)</td>
 <td class="cell-text">This is the sideways gap between a support and the part. A slightly wider gap keeps supports from bonding to the walls, for the same reason as the top gap. The value is reasoning.</td>
 </tr>
 </tbody>
@@ -346,41 +346,41 @@
 <colgroup><col class="w30"><col class="w70"></colgroup>
 <thead>
 <tr>
-<th class="cell-text">Setting</th>
+<th class="cell-mid">Setting</th>
 <th class="cell-text">Why</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="cell-text">Layer height 0.18 mm, from Thin</td>
+<td class="cell-mid">Layer height 0.18 mm, from Thin</td>
 <td class="cell-text">A pulley printed with its axis upright has its whole tooth outline drawn in every layer, so the layer height shapes the edges of the flanges more than the teeth. No source backs 0.18 mm over 0.24 mm for the teeth. On one sliced pulley the layer height also decided whether Orca Slicer supported the top flange (see the next section).</td>
 </tr>
 <tr>
-<td class="cell-text">Wall loops 4 (stock 2)</td>
+<td class="cell-mid">Wall loops 4 (stock 2)</td>
 <td class="cell-text">Four walls of 0.62 mm are about 2.5 mm of solid plastic, enough that the teeth are expected to be solid wall with no infill in them.</td>
 </tr>
 <tr>
-<td class="cell-text">Walls printing order Inner/Outer/Inner (stock Inner/Outer)</td>
+<td class="cell-mid">Walls printing order Inner/Outer/Inner (stock Inner/Outer)</td>
 <td class="cell-text">Orca Slicer's documentation recommends this order for the best outer surface and dimensional accuracy, says it needs at least three walls, and names its cost: overhangs print worse, because the outer wall has no inner wall next to it to lean on (<a href="https://www.orcaslicer.com/wiki/print_settings/quality/quality_settings_wall_and_surfaces.html">Orca Slicer wiki, walls and surfaces</a>). No published test cited here checks it on pulley teeth.</td>
 </tr>
 <tr>
-<td class="cell-text">Precise wall off (stock on)</td>
+<td class="cell-mid">Precise wall off (stock on)</td>
 <td class="cell-text">Precise wall adjusts the spacing between the outer and inner wall in the Inner/Outer order only (<a href="https://www.orcaslicer.com/wiki/print_settings/quality/quality_settings_precision.html">Orca Slicer wiki, precision</a>). With any other order Orca Slicer ignores it and warns on every slice, as quoted under the table. Turning it off changes nothing in the sliced result and removes that warning.</td>
 </tr>
 <tr>
-<td class="cell-text">Outer wall, under Speed, 60 mm/s (stock 200 mm/s, of which about 107 mm/s is reached under the flow limit)</td>
+<td class="cell-mid">Outer wall, under Speed, 60 mm/s (stock 200 mm/s, of which about 107 mm/s is reached under the flow limit)</td>
 <td class="cell-text">Sixty is the outer wall speed of Bambu Lab's 0.20mm Strength print settings for the X1 Carbon with a 0.4 mm nozzle. A slower outer wall is common advice for accurate outlines, but no published test cited here measures it against tooth accuracy, so the value is reasoning. It costs almost nothing on a small pulley: 30 minutes with the profile and 30 minutes with the stock 0.18 mm print settings.</td>
 </tr>
 <tr>
-<td class="cell-text">Sparse infill density 40%, pattern Gyroid (stock 15% Cross Hatch)</td>
+<td class="cell-mid">Sparse infill density 40%, pattern Gyroid (stock 15% Cross Hatch)</td>
 <td class="cell-text">On a small pulley the choice hardly matters, because four walls leave little room for infill: the sliced pulley takes 4.25 g with the profile and 4.10 g with four walls and 100% infill. The density matters on larger pulleys and gears, where 40% follows Structural.</td>
 </tr>
 <tr>
-<td class="cell-text">Bottom shell layers 5 (stock 3) and Top shell layers 5</td>
+<td class="cell-mid">Bottom shell layers 5 (stock 3) and Top shell layers 5</td>
 <td class="cell-text">They make the flanges and hub faces solid.</td>
 </tr>
 <tr>
-<td class="cell-text">Support/object xy distance 0.5 mm (stock 0.35); Top Z distance left at the stock 0.18 mm</td>
+<td class="cell-mid">Support/object xy distance 0.5 mm (stock 0.35); Top Z distance left at the stock 0.18 mm</td>
 <td class="cell-text">The side gap keeps supports from bonding to the teeth, for the same reason as in Structural. The stock top gap at this layer height is already one layer.</td>
 </tr>
 </tbody>
@@ -400,25 +400,25 @@
 <colgroup><col class="w35"><col class="w65"></colgroup>
 <thead>
 <tr>
-<th class="cell-text">Setting</th>
+<th class="cell-mid">Setting</th>
 <th class="cell-text">Why</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="cell-text">Wall loops 4 (stock 2)</td>
+<td class="cell-mid">Wall loops 4 (stock 2)</td>
 <td class="cell-text">Four walls are about 2.5 mm of solid plastic around each hole, which is what a heat-set insert melts into. The usual advice for inserts gives no wall count; it says to size the bore from a sample piece printed with the same wall and infill settings as the real part. Four is reasoning: enough solid plastic around an insert, and walls rather than infill for stiffness.</td>
 </tr>
 <tr>
-<td class="cell-text">Sparse infill density 30%, pattern Gyroid (stock 15% Cross Hatch)</td>
+<td class="cell-mid">Sparse infill density 30%, pattern Gyroid (stock 15% Cross Hatch)</td>
 <td class="cell-text">A mount's stiffness comes mostly from its shape and walls, so the infill is lower than Structural's. Gyroid suits a part shaken from every direction. No published test cited here settles the figure.</td>
 </tr>
 <tr>
-<td class="cell-text">Top shell layers 5 and Bottom shell layers 5 (stock 3 each)</td>
+<td class="cell-mid">Top shell layers 5 and Bottom shell layers 5 (stock 3 each)</td>
 <td class="cell-text">Solid faces under screw heads and against whatever the mount is bolted to.</td>
 </tr>
 <tr>
-<td class="cell-text">Top Z distance 0.24 mm and Support/object xy distance 0.5 mm</td>
+<td class="cell-mid">Top Z distance 0.24 mm and Support/object xy distance 0.5 mm</td>
 <td class="cell-text">As in Structural, with the same open point: 0.24 mm may slice the same as the stock 0.2 mm.</td>
 </tr>
 </tbody>
@@ -432,29 +432,29 @@
 <colgroup><col class="w25"><col class="w75"></colgroup>
 <thead>
 <tr>
-<th class="cell-text">Setting</th>
+<th class="cell-mid">Setting</th>
 <th class="cell-text">Why</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="cell-text">Wall loops 2 (the stock value)</td>
+<td class="cell-mid">Wall loops 2 (the stock value)</td>
 <td class="cell-text">A part's outline, its holes and its fit are all walls, and two walls draw the same outline as the other profiles draw. The printed holes can still differ, since the profiles print different numbers of walls and different layer heights, and more walls around a bore are expected to shrink it more. So a Draft print checks shape and clearance fits, not press fits.</td>
 </tr>
 <tr>
-<td class="cell-text">Sparse infill density 10%, pattern Lightning (stock 15% Cross Hatch)</td>
+<td class="cell-mid">Sparse infill density 10%, pattern Lightning (stock 15% Cross Hatch)</td>
 <td class="cell-text">Lightning infill grows only where a top surface above needs something to rest on, and leaves the rest of the inside empty. On the medium bearing block, 10% Lightning takes 39.6 g where 10% Cross Hatch takes 49.0 g, everything else as 0.30mm Standard with supports on. Whether so little infill holds up long top faces in PETG is still open.</td>
 </tr>
 <tr>
-<td class="cell-text">Bottom shell layers 2 (stock 3)</td>
+<td class="cell-mid">Bottom shell layers 2 (stock 3)</td>
 <td class="cell-text">The build plate supports the bottom face, and two layers of 0.30 mm are 0.6 mm. Top shell layers stays at the stock 3, because the top faces rest on sparse infill.</td>
 </tr>
 <tr>
-<td class="cell-text">Threshold angle 25° (stock 30°)</td>
+<td class="cell-mid">Threshold angle 25° (stock 30°)</td>
 <td class="cell-text">Overhangs flatter than the Threshold angle, measured from the build plate, are supported, so 25° supports fewer faces than 30° and uses less filament. No source backs the value. Bambu Lab's PETG Basic data sheet lists a maximum overhang angle of about 70° from upright, but does not say at what layer height or nozzle. At 0.30 mm layers a 25° slope moves each layer out by 0.64 mm, more than one 0.62 mm line, so the faces between 25° and 30° that Draft leaves unsupported are expected to print rough.</td>
 </tr>
 <tr>
-<td class="cell-text">Bottom interface layers 0 (stock 2)</td>
+<td class="cell-mid">Bottom interface layers 0 (stock 2)</td>
 <td class="cell-text">Where a support stands on the part itself, the stock print settings print two dense layers under its foot. A draft does not need them.</td>
 </tr>
 </tbody>

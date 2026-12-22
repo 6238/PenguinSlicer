@@ -258,6 +258,30 @@ def test_a_table_lays_its_columns_by_what_they_hold(tmp_path):
     assert "col.w30 { width: 30%; }" in css and "col.w60 { width: 60%; }" in css
 
 
+def test_a_column_of_names_and_phrases_wraps_but_is_no_column_of_sentences(tmp_path):
+    names = ["A setting's rather long name here", "Other"]
+    page = HOWTO_A + "\n| Setting | Why it matters to the reader |\n|---|---|\n" + "".join(
+        f"| {name} | {'word ' * 40}|\n" for name in names)
+    html = rendered(make_tree(tmp_path, pages={"a": page}), "a")
+    assert '<th class="cell-mid">Setting</th>' in html and '<td class="cell-mid">Other</td>' in html
+    # a header longer than a short value's makes its column one that may wrap
+    assert '<th class="cell-text">Why it matters to the reader</th>' in html
+
+
+@pytest.mark.parametrize("labels, fault", [
+    ({"nowhere": "X"}, "docs/user/order.json:1: nav_titles names nowhere, which is no page"),
+    ({"ref": "  "}, "docs/user/order.json:1: the nav_titles label of ref is empty"),
+    (["ref"], "docs/user/order.json:1: nav_titles is an object of page id to label"),
+])
+def test_a_navigation_label_for_no_page_or_of_nothing_is_refused(tmp_path, labels, fault):
+    root = make_tree(tmp_path)
+    path = root / "docs" / "user" / "order.json"
+    order = json.loads(path.read_text(encoding="utf-8"))
+    order["nav_titles"] = labels
+    write(path, json.dumps(order))
+    assert faults_of(root) == [fault]
+
+
 def test_a_code_span_holding_a_quoted_sentence_is_set_as_a_quote(tmp_path):
     page = HOWTO_A + '\nIt says `"Bracket: this part is flat."` and you type `uv run x --name "A b"`.\n'
     html = rendered(make_tree(tmp_path, pages={"a": page}), "a")

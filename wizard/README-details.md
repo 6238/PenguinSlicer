@@ -634,10 +634,10 @@ which stay as they are.
   `#screen-help.screen-help-sheet` follows `#config` inside `#wizard`, with `.screen-help-kind`,
   `h2#screen-help-title`, `#screen-help-close`, `#screen-help-body` and `#screen-help-foot`;
   `tests/page.test.js` lists the eight ids among those not in the mockup.
-- **The style** (`css/screen-help.css`, linked last; `panel.css` untouched): the 20 px glyph in
+- **The style** (`css/screen-help.css`, linked last): the 20 px glyph in
   `--accent` with `margin: -4px 0`, a 32 px `::before` as its target, hover and focus; the dialog
-  covers the panel below 480 px and is a 420 px sheet at the right edge from 480 px (a container
-  query on `wiz`), backdrop `rgba(31, 35, 40, 0.35)`, body 14 px / 1.45, title 18 px, the body
+  covers the panel below 480 px and is a sheet at the right edge from 480 px, `clamp(420px, 66.667cqw, 800px)` wide (a container
+  query on `wiz`), backdrop `rgba(31, 35, 40, 0.35)`, body 14/20, title 18/24 of the type scale, the body
   scrolling and the foot at the bottom.
 - **The choice** (`help/screen-help-choice.js`, pure): `screenKeyOf(state)` gives `config:<section>/<screen>`
   while the area is open (the store's `configScreen`, told by `config/area.js` in `setFlags`, null
@@ -685,7 +685,7 @@ help id, `screenHelpOpen`), `tests/screen-help-texts.test.js` (the module equal 
 480 and 640 px, each moving across the header, advanced settings and the configuration area, the
 icon's place, the header's and brand lines' height the same with the icon as without it (a
 planted 28 px icon made the line 28 px against 22 px and failed), no sideways scroll, the
-dialog's width (the panel's below 480 px, 420 px at the right edge from 480 px), opening, every
+dialog's width (the panel's below 480 px; two thirds of the panel, 420 to 800 px, at the right edge from 480 px, tried at 480, 640 and 1400 px), opening, every
 way of closing, focus in and back, Tab kept inside, and one wiring case each; about 1.7 s.
 
 **The pictures command** (`make -C wizard docs-pictures [CHECK=1] [ONLY="<name> …"]`,
@@ -5638,7 +5638,7 @@ step never reports as shown an ending it does not tell. `wizard/src/seen-endings
 `NOTICE_FIRST` and `NOTICE_TODO`; `ICON.failed`, `HEARD.failed`, `FAILED_AT_PRINTER`,
 `LAST_FINISHED`, `LAST_STOPPED` and `WHOSE` are gone. The badge is `.pbadge` in `#pstat`, after
 the glyph, drawn by `panel/printer-icon.js`, styled in `css/wizard.css` (`b-failed`, `b-done`,
-`b-stopped`); `css/panel.css` stays the mockup's.
+`b-stopped`).
 
 **The figures.** `NEWS_WINDOW_H` (12, in `page-constants.js`, with `NEWS_WINDOW_MS`) replaces
 `LAST_PRINT_NOTE_H`; every module that reads it (`createPrinting`, `createSending`,

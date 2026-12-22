@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="3c0e4eb9010143bd18cbfa44decf8ea757a26d06735d8744f7a5a3cd6aa82177">
+<meta name="penguin-docs-inputs" content="b66b5db8eb426796d841b7faa13a4bd0902403fd5bd60922b13854ad337613e8">
 <title>The printer-status icon and the printer details · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.d4101e1ad7b1.css">
+<link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
 <body>
 <header class="site-head">
@@ -82,64 +82,64 @@ shows how its last print ended.</p>
 <colgroup><col class="w25"><col><col class="w55"></colgroup>
 <thead>
 <tr>
-<th class="cell-text">The icon shows</th>
+<th class="cell-mid">The icon shows</th>
 <th class="cell-short">The printer's state</th>
 <th class="cell-text">What it means</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="cell-text">Free, green</td>
+<td class="cell-mid">Free, green</td>
 <td class="cell-short">Free</td>
 <td class="cell-text">Nothing is printing, whatever the last print did. The icon never says Finished, because the printer cannot tell whether someone has cleared the plate, and never says Failed, because a printer whose last print failed or was stopped takes the next one.</td>
 </tr>
 <tr>
-<td class="cell-text">Sending and a percentage, blue and pulsing</td>
+<td class="cell-mid">Sending and a percentage, blue and pulsing</td>
 <td class="cell-short">Sending</td>
 <td class="cell-text">A print is on its way to the printer: the file is being fetched and uploaded, or is waiting for the printer connector or the printer.</td>
 </tr>
 <tr>
-<td class="cell-text">Printing, blue and pulsing</td>
+<td class="cell-mid">Printing, blue and pulsing</td>
 <td class="cell-short">Starting</td>
 <td class="cell-text">The printer has been told to start the print and has not yet reported it.</td>
 </tr>
 <tr>
-<td class="cell-text">Preparing, blue and pulsing</td>
+<td class="cell-mid">Preparing, blue and pulsing</td>
 <td class="cell-short">Preparing</td>
 <td class="cell-text">The printer prepares the print: homing, changing filament, calibrating, cleaning the nozzle, levelling the bed.</td>
 </tr>
 <tr>
-<td class="cell-text">Printing and a percentage, blue and pulsing</td>
+<td class="cell-mid">Printing and a percentage, blue and pulsing</td>
 <td class="cell-short">Printing</td>
 <td class="cell-text">The printer prints its layers, whoever started the print.</td>
 </tr>
 <tr>
-<td class="cell-text">Waiting, amber</td>
+<td class="cell-mid">Waiting, amber</td>
 <td class="cell-short">Waiting for a person</td>
 <td class="cell-text">The print waits for someone at the printer. The printer details say what the printer asks.</td>
 </tr>
 <tr>
-<td class="cell-text">Not connected, grey</td>
+<td class="cell-mid">Not connected, grey</td>
 <td class="cell-short">Offline</td>
 <td class="cell-text">PenguinSlicer has not heard from the printer connector for two minutes.</td>
 </tr>
 <tr>
-<td class="cell-text">Not connected, grey</td>
+<td class="cell-mid">Not connected, grey</td>
 <td class="cell-short">Out of reach</td>
 <td class="cell-text">The printer connector answers but cannot connect to the printer.</td>
 </tr>
 <tr>
-<td class="cell-text">A grey dot and ?</td>
+<td class="cell-mid">A grey dot and ?</td>
 <td class="cell-short">Not understood</td>
 <td class="cell-text">The printer reports a status PenguinSlicer does not recognise, so nobody can tell whether it is free.</td>
 </tr>
 <tr>
-<td class="cell-text">A grey dot and …</td>
+<td class="cell-mid">A grey dot and …</td>
 <td class="cell-short">Not heard from</td>
 <td class="cell-text">A printer is set up and nothing has been heard from it yet: for a few seconds after PenguinSlicer restarts or after a printer is added, and while the page cannot ask (for example after a sign-in failed).</td>
 </tr>
 <tr>
-<td class="cell-text">No printer, grey</td>
+<td class="cell-mid">No printer, grey</td>
 <td class="cell-short">No printer</td>
 <td class="cell-text">Your Onshape group has no printer PenguinSlicer can send to.</td>
 </tr>
@@ -213,41 +213,41 @@ Serial number ending 7Q2X.</p>
 <colgroup><col class="w25"><col class="w75"></colgroup>
 <thead>
 <tr>
-<th class="cell-text">State</th>
+<th class="cell-mid">State</th>
 <th class="cell-text">The details say</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="cell-text">Free</td>
+<td class="cell-mid">Free</td>
 <td class="cell-text">&quot;Nothing is printing.&quot;, then a message from the printer's touchscreen in amber if there is one (<a href="/docs/printer-status#the-printer-notice">The printer notice</a>), then the last print's ending.</td>
 </tr>
 <tr>
-<td class="cell-text">Sending</td>
+<td class="cell-mid">Sending</td>
 <td class="cell-text">What is being sent, who sent it, the share uploaded and a bar. The time left and the expected finish come once the printer reports them.</td>
 </tr>
 <tr>
-<td class="cell-text">Preparing or printing</td>
+<td class="cell-mid">Preparing or printing</td>
 <td class="cell-text">Who sent it (with you for your own), the percent done (preparing while the printer prepares), the time left and the expected finish. For a print someone started on the printer's touchscreen: &quot;Started at the printer, not from PenguinSlicer.&quot;, then the same figures.</td>
 </tr>
 <tr>
-<td class="cell-text">Waiting for a person</td>
+<td class="cell-mid">Waiting for a person</td>
 <td class="cell-text">Who sent it, the percent done, and what to do at the printer, in amber.</td>
 </tr>
 <tr>
-<td class="cell-text">A print gone quiet</td>
+<td class="cell-mid">A print gone quiet</td>
 <td class="cell-text">The last figures, and when the last news came, for example &quot;No news since 11:02 am.&quot; To stop following the print, use the print card on the Send step (<a href="/docs/send-step#stop-following">Stop following</a>).</td>
 </tr>
 <tr>
-<td class="cell-text">Not connected, no print followed</td>
+<td class="cell-mid">Not connected, no print followed</td>
 <td class="cell-text">The case's text and steps, as above, then the last print's ending.</td>
 </tr>
 <tr>
-<td class="cell-text">Not understood</td>
+<td class="cell-mid">Not understood</td>
 <td class="cell-text">&quot;PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen.&quot; The printer's screen here is its touchscreen.</td>
 </tr>
 <tr>
-<td class="cell-text">Not heard from</td>
+<td class="cell-mid">Not heard from</td>
 <td class="cell-text">&quot;Waiting to hear from Shop H2S.&quot;</td>
 </tr>
 </tbody>
@@ -282,29 +282,29 @@ those are on the printer's screen in the configuration area.</p>
 <colgroup><col class="w35"><col class="w65"></colgroup>
 <thead>
 <tr>
-<th class="cell-text">Case</th>
+<th class="cell-mid">Case</th>
 <th class="cell-text">What the details say</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="cell-text">The ending is news, or seen within 12 hours</td>
+<td class="cell-mid">The ending is news, or seen within 12 hours</td>
 <td class="cell-text">&quot;Nothing is printing.&quot;, then the ending's sentence naming whose print and what it was, and when, such as Alex Chen's print of 8 <a href="/docs/glossary#instance">instances</a> of Bracket failed at 3:12 pm, at layer 51 of 74. For a failure, what failed in amber (the printer's own sentence, or &quot;The printer gave no reason.&quot;). Then &quot;Check the plate before the next print.&quot;</td>
 </tr>
 <tr>
-<td class="cell-text">A print someone started on the printer's touchscreen</td>
+<td class="cell-mid">A print someone started on the printer's touchscreen</td>
 <td class="cell-text">The same, in words such as &quot;A print someone started on the printer's screen failed at 3:12 pm.&quot;</td>
 </tr>
 <tr>
-<td class="cell-text">A stop on the printer's touchscreen</td>
+<td class="cell-mid">A stop on the printer's touchscreen</td>
 <td class="cell-text">For example &quot;Someone stopped a print on the printer's screen at 3:12 pm.&quot;</td>
 </tr>
 <tr>
-<td class="cell-text">Older than 12 hours, or a time PenguinSlicer does not know exactly</td>
+<td class="cell-mid">Older than 12 hours, or a time PenguinSlicer does not know exactly</td>
 <td class="cell-text">One grey line, such as &quot;Last print failed Sat 3:12 pm (Alex Chen).&quot; (or you, or started on the printer's screen), with what failed under it in grey.</td>
 </tr>
 <tr>
-<td class="cell-text">Known only from what the printer still reports</td>
+<td class="cell-mid">Known only from what the printer still reports</td>
 <td class="cell-text">&quot;The printer reports that its last print did not finish. PenguinSlicer does not know when it ended.&quot; or &quot;The printer reports that its last print was stopped. PenguinSlicer does not know when.&quot;</td>
 </tr>
 </tbody>

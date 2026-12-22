@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="6e0ba03876443ba044985748fb4150b45f7783e0b0966c67bb145197e4d5e67f">
+<meta name="penguin-docs-inputs" content="2c5c912b15210e27a05e935f5331e9b34a7ccc32b52afcf095aadca86b5d7490">
 <title>The Preview step · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.d4101e1ad7b1.css">
+<link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
 <body>
 <header class="site-head">
@@ -193,25 +193,25 @@ readable as a white one:</p>
 <thead>
 <tr>
 <th class="cell-short">Colour</th>
-<th class="cell-text">What it shows</th>
+<th class="cell-mid">What it shows</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-short">Blue</td>
-<td class="cell-text">Walls: outer and inner walls</td>
+<td class="cell-mid">Walls: outer and inner walls</td>
 </tr>
 <tr>
 <td class="cell-short">Orange</td>
-<td class="cell-text">Infill: sparse and solid infill</td>
+<td class="cell-mid">Infill: sparse and solid infill</td>
 </tr>
 <tr>
 <td class="cell-short">Green</td>
-<td class="cell-text">Top and bottom surfaces</td>
+<td class="cell-mid">Top and bottom surfaces</td>
 </tr>
 <tr>
 <td class="cell-short">Violet-grey</td>
-<td class="cell-text">Supports, their interface, and the brim</td>
+<td class="cell-mid">Supports, their interface, and the brim</td>
 </tr>
 </tbody>
 </table>
@@ -276,74 +276,74 @@ where its developers read it. <a href="/docs/when-something-goes-wrong#reporting
 <tr>
 <th class="cell-text">What failed</th>
 <th class="cell-text">What to do</th>
-<th class="cell-text">Buttons</th>
+<th class="cell-mid">Buttons</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">Part of the model hangs in the air with nothing under it at some height, so some layers would be empty; supports are off</td>
 <td class="cell-text">&quot;Turn Supports on, or repair the part in CAD so it has no gap, and slice again.&quot;</td>
-<td class="cell-text"><strong>Turn on Supports and slice again</strong>, <strong>Back to Layout</strong></td>
+<td class="cell-mid"><strong>Turn on Supports and slice again</strong>, <strong>Back to Layout</strong></td>
 </tr>
 <tr>
 <td class="cell-text">The same, with supports already on: the part's mesh is faulty</td>
 <td class="cell-text">&quot;Repair the part in CAD so it has no gap or loose surfaces, export it again and slice again.&quot;</td>
-<td class="cell-text"><strong>Back to Parts</strong></td>
+<td class="cell-mid"><strong>Back to Parts</strong></td>
 </tr>
 <tr>
 <td class="cell-text">Two instances' paths would meet, often because of supports</td>
 <td class="cell-text">Spread them out, turn supports off, or print some later.</td>
-<td class="cell-text"><strong>Back to Layout</strong></td>
+<td class="cell-mid"><strong>Back to Layout</strong></td>
 </tr>
 <tr>
 <td class="cell-text">An instance touches the plate only along an edge or at a point, so it has no first layer</td>
 <td class="cell-text">&quot;Lay the part on one of its own flat faces, or turn on supports with a raft, and slice again.&quot;</td>
-<td class="cell-text"><strong>Back to Layout</strong></td>
+<td class="cell-mid"><strong>Back to Layout</strong></td>
 </tr>
 <tr>
 <td class="cell-text">An instance is off the plate or too tall, or two are too close, although the Layout step passed them</td>
 <td class="cell-text">Move it, or press Arrange. This is a disagreement between PenguinSlicer's two checks, a fault to report.</td>
-<td class="cell-text"><strong>Back to Layout</strong></td>
+<td class="cell-mid"><strong>Back to Layout</strong></td>
 </tr>
 <tr>
 <td class="cell-text">No layers were found, or the print is empty</td>
 <td class="cell-text">&quot;Check the part's size and units, make thin features thicker than the nozzle, and slice again.&quot; or repair the part in CAD.</td>
-<td class="cell-text"><strong>Back to Parts</strong></td>
+<td class="cell-mid"><strong>Back to Parts</strong></td>
 </tr>
 <tr>
 <td class="cell-text">The slice took longer than the slicer's time limit, 240 seconds</td>
 <td class="cell-text">&quot;Try again, or slice fewer instances at once.&quot;</td>
-<td class="cell-text"><strong>Slice again</strong>, <strong>Back to Parts</strong></td>
+<td class="cell-mid"><strong>Slice again</strong>, <strong>Back to Parts</strong></td>
 </tr>
 <tr>
 <td class="cell-text">The sliced file would be larger than 50 MB</td>
 <td class="cell-text">&quot;This plate's sliced file would be larger than 50 MB.&quot; with &quot;Remove some instances, print them later, and slice again.&quot;</td>
-<td class="cell-text"><strong>Back to Parts</strong></td>
+<td class="cell-mid"><strong>Back to Parts</strong></td>
 </tr>
 <tr>
 <td class="cell-text">The slice needed more memory than the slicer allows</td>
 <td class="cell-text">&quot;Remove some instances or the largest part and print them later.&quot;</td>
-<td class="cell-text"><strong>Back to Parts</strong></td>
+<td class="cell-mid"><strong>Back to Parts</strong></td>
 </tr>
 <tr>
 <td class="cell-text">Orca failed and gave only a general reason</td>
 <td class="cell-text">&quot;Try another orientation or other print settings, and slice again.&quot;</td>
-<td class="cell-text"><strong>Slice again</strong>, <strong>Back to Layout</strong></td>
+<td class="cell-mid"><strong>Slice again</strong>, <strong>Back to Layout</strong></td>
 </tr>
 <tr>
 <td class="cell-text">A profile or setting the slicer does not accept</td>
 <td class="cell-text">Choose from the lists on the Settings step.</td>
-<td class="cell-text"><strong>Back to Settings</strong></td>
+<td class="cell-mid"><strong>Back to Settings</strong></td>
 </tr>
 <tr>
 <td class="cell-text">A profile your Onshape group saved holds a setting PenguinSlicer no longer has</td>
 <td class="cell-text">&quot;Choose another profile, or drop the setting on Structural's screen in the configuration.&quot;</td>
-<td class="cell-text"><strong>Back to Settings</strong></td>
+<td class="cell-mid"><strong>Back to Settings</strong></td>
 </tr>
 <tr>
 <td class="cell-text">The filament or profile is not one the configuration offers</td>
 <td class="cell-text">&quot;This plate cannot be sliced: its filament or profile is not one the configuration offers.&quot; with &quot;Choose the filament and the profile on the Settings step, and slice again.&quot;</td>
-<td class="cell-text"><strong>Back to Settings</strong></td>
+<td class="cell-mid"><strong>Back to Settings</strong></td>
 </tr>
 </tbody>
 </table>

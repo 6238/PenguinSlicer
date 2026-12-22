@@ -460,7 +460,7 @@ does there and the one thing that most often goes wrong, and one link at the bot
 and the title of the documentation page that covers the screen. The help texts ship in the
 wizard's build, so the overlay needs no request and works with no connection.
 
-Below 480 px the overlay covers the whole panel; from 480 px it is a sheet 420 px wide at the
+Below 480 px the overlay covers the whole panel; from 480 px it is a sheet two thirds of the panel wide (420 px at least, 800 px at most) at the
 panel's right edge, with the panel dimmed beside it. Opening puts the focus on its close button,
 and Tab stays inside the dialog: Chromium does not keep it there by itself, so the overlay wraps
 it. Escape, the close button or a click on the dimmed panel closes it, and the focus goes back to

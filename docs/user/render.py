@@ -242,18 +242,18 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-
 /* three columns: every page, the page, the page's sections */
 .site { display: grid; grid-template-columns: 272px minmax(0, 1fr) 224px; align-items: start; max-width: 1480px; }
 .site-nav, .page-toc { position: sticky; top: 49px; max-height: calc(100vh - 49px); overflow-y: auto; box-sizing: border-box; font-size: var(--text-body); line-height: var(--lh-body); }
-.site-nav { padding: var(--space-7) var(--space-6) var(--space-8) var(--space-7); border-right: 1px solid var(--line); }
+.site-nav { padding: var(--space-6) var(--space-6) var(--space-7) var(--space-7); border-right: 1px solid var(--line); }
 .page-toc { padding: var(--space-7) var(--space-7) var(--space-8) var(--space-6); }
-.docs { min-width: 0; max-width: 60rem; padding: var(--space-7) var(--space-8) 72px; }
+.docs { min-width: 0; max-width: 60rem; padding: var(--space-7) var(--space-8) var(--space-8); }
 
 /* a capital label: the navigation's groups, the section list's head, a table's headers */
 .nav-label, .page-toc h2, th { font-size: var(--text-small); line-height: var(--lh-small); font-weight: var(--weight-strong); letter-spacing: var(--caps-spacing); text-transform: uppercase; color: var(--muted); }
-.nav-label, .page-toc h2 { margin: var(--space-7) 0 var(--space-4); }
+.nav-label, .page-toc h2 { margin: var(--space-6) 0 var(--space-3); }
 .nav-label:first-child, .page-toc h2 { margin-top: 0; }
-.nav-group { margin: var(--space-5) 0 var(--space-2); font-size: var(--text-body); line-height: var(--lh-body); font-weight: var(--weight-strong); color: var(--ink); }
+.nav-group { margin: var(--space-4) 0 var(--space-1); font-size: var(--text-body); line-height: var(--lh-body); font-weight: var(--weight-strong); color: var(--ink); }
 .site-nav ol, .site-nav ul, .page-toc ul { list-style: none; margin: 0; padding: 0; }
 .site-nav li, .page-toc li { margin: 0; }
-.site-nav a, .page-toc a { display: block; padding: var(--space-2) var(--space-4); margin: 0 calc(0px - var(--space-4)); border-radius: 6px; color: var(--ink); }
+.site-nav a, .page-toc a { display: block; padding: var(--space-1) var(--space-4); margin: 0 calc(0px - var(--space-4)); border-radius: 6px; color: var(--ink); }
 .site-nav a:hover, .page-toc a:hover { background: var(--hover); text-decoration: none; }
 .site-nav a[aria-current="page"] { background: #ddeafd; color: #0b3d91; font-weight: var(--weight-strong); }
 .page-toc a { color: var(--muted); }
@@ -262,7 +262,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-
 /* the page */
 .docs-crumb { margin: 0 0 var(--space-4); font-size: var(--text-body); line-height: var(--lh-body); color: var(--muted); }
 h1 { font-size: var(--text-h1); line-height: var(--lh-h1); font-weight: var(--weight-strong); margin: 0 0 var(--space-7); }
-.docs h2 { font-size: var(--text-h2); line-height: var(--lh-h2); font-weight: var(--weight-strong); margin: 48px 0 var(--space-5); padding-top: var(--space-7); border-top: 1px solid var(--line); }
+.docs h2 { font-size: var(--text-h2); line-height: var(--lh-h2); font-weight: var(--weight-strong); margin: var(--space-8) 0 var(--space-5); padding-top: var(--space-7); border-top: 1px solid var(--line); }
 .docs h3 { font-size: var(--text-title); line-height: var(--lh-title); font-weight: var(--weight-strong); margin: var(--space-8) 0 var(--space-4); }
 h1, .docs h2, .docs h3 { scroll-margin-top: 64px; }
 .docs p, .docs ul, .docs ol, .docs pre, .docs blockquote, .table-wrap { margin: 0 0 var(--space-6); }
@@ -284,19 +284,20 @@ img { display: block; max-width: 100%%; height: auto; border: 1px solid var(--li
 table { width: 100%%; border-collapse: collapse; font-size: var(--text-body); line-height: var(--lh-body); }
 th, td { text-align: left; vertical-align: top; padding: var(--space-4) var(--space-6) var(--space-4) 0; border-bottom: 1px solid var(--line); }
 th:last-child, td:last-child { padding-right: 0; }
-th { vertical-align: bottom; border-bottom: 2px solid var(--line); white-space: nowrap; }
-td.cell-short { white-space: nowrap; }
+th { vertical-align: bottom; border-bottom: 2px solid var(--line); }
+td.cell-short, th.cell-short { white-space: nowrap; }
 td.cell-text, th.cell-text { min-width: 14rem; }
+td.cell-mid, th.cell-mid { min-width: 7rem; }
 td code { overflow-wrap: anywhere; }
 %(widths)s
 /* previous and next, under a how-to page */
-.docs-step { display: flex; justify-content: space-between; gap: var(--space-7); margin: 48px 0 0; padding-top: var(--space-6); border-top: 1px solid var(--line); max-width: 50rem; }
+.docs-step { display: flex; justify-content: space-between; gap: var(--space-7); margin: var(--space-8) 0 0; padding-top: var(--space-6); border-top: 1px solid var(--line); max-width: 50rem; }
 .docs-step p { margin: 0; }
 .docs-step .docs-next { margin-left: auto; text-align: right; }
 .docs-step span { display: block; font-size: var(--text-small); line-height: var(--lh-small); color: var(--muted); }
 
 /* narrower windows: first the section list goes, then the navigation moves under the page */
-@media (max-width: 1239px) {
+@media (max-width: 1359px) {
   .site { grid-template-columns: 272px minmax(0, 1fr); }
   .page-toc { display: none; }
 }
@@ -304,10 +305,10 @@ td code { overflow-wrap: anywhere; }
   #site-jump { display: none; }
 }
 @media (max-width: 899px) {
-  .site { display: flex; flex-direction: column; }
+  .site { display: flex; flex-direction: column; align-items: stretch; }
   .site-nav { order: 2; }
-  .docs { padding: var(--space-7) var(--space-6) 48px; }
-  .site-nav { position: static; max-height: none; border-right: 0; border-top: 1px solid var(--line); padding: var(--space-7) var(--space-6) 48px; scroll-margin-top: 48px; }
+  .docs { padding: var(--space-7) var(--space-6) var(--space-8); }
+  .site-nav { position: static; max-height: none; border-right: 0; border-top: 1px solid var(--line); padding: var(--space-7) var(--space-6) var(--space-8); scroll-margin-top: 48px; }
 }
 """
 
@@ -571,14 +572,16 @@ def _inline_text(token):
 
 
 SHORT_CELL = 26        # a column whose longest cell is this many characters or fewer never wraps
+SENTENCES = 60         # a column whose cells average this many characters holds sentences
 TEXT_SHARE_POWER = 0.5  # columns of sentences share the width by this power of what they hold
 
 
 def _lay_tables(tokens):
     """Gives each table its wrapper, its columns' widths and each cell its class, from what the
     cells hold: a column of short values keeps each on one line and takes only the room it
-    needs; the columns of sentences share the rest by the square root of their average length,
-    so a long column is wider and no column is a ribbon."""
+    needs; the other columns share the rest by the square root of their average length, so a
+    long column is wider and no column is a ribbon. Of those, a column of sentences is never
+    under 14 rem and a column of names and phrases never under 7 rem."""
     from markdown_it.token import Token
 
     out, i = [], 0
@@ -589,7 +592,7 @@ def _lay_tables(tokens):
             i += 1
             continue
         end = next(j for j in range(i, len(tokens)) if tokens[j].type == "table_close")
-        body, columns, column = tokens[i:end + 1], [], 0
+        body, columns, column, heads = tokens[i:end + 1], [], 0, []
         for j, cell in enumerate(body):
             if cell.type == "tr_open":
                 column = 0
@@ -598,8 +601,11 @@ def _lay_tables(tokens):
                     columns.append([])
                 if cell.type == "td_open":
                     columns[column].append(len(_inline_text(body[j + 1])))
+                else:
+                    heads.append(len(_inline_text(body[j + 1])))
                 column += 1
-        short = [max(lengths, default=0) <= SHORT_CELL for lengths in columns]
+        short = [max(lengths, default=0) <= SHORT_CELL and head <= SHORT_CELL
+                 for lengths, head in zip(columns, heads)]
         weights = [0 if is_short else (sum(lengths) / max(len(lengths), 1)) ** TEXT_SHARE_POWER
                    for is_short, lengths in zip(short, columns)]
         # the short columns' room, in hundredths of the table: about one for each character
@@ -618,7 +624,10 @@ def _lay_tables(tokens):
             if cell.type == "tr_open":
                 column = 0
             elif cell.type in ("th_open", "td_open"):
-                cell.attrSet("class", "cell-short" if short[column] else "cell-text")
+                lengths = columns[column]
+                sentences = sum(lengths) / max(len(lengths), 1) >= SENTENCES
+                cell.attrSet("class", "cell-short" if short[column]
+                             else "cell-text" if sentences else "cell-mid")
                 column += 1
         wrap_open = Token("html_block", "", 0, content='<div class="table-wrap">\n')
         colgroup = Token("html_block", "", 0, content=f"<colgroup>{''.join(cols)}</colgroup>\n")
@@ -948,6 +957,15 @@ def render(root=ROOT):
     pages = {}
     for path in sorted((user_dir(root) / "pages").glob("*.md")):
         pages[path.stem] = _parse_page(md, root, path.stem, path, table, faults)
+    labels = order.get("nav_titles", {})
+    if not isinstance(labels, dict):
+        faults.append("docs/user/order.json:1: nav_titles is an object of page id to label")
+        order["nav_titles"] = labels = {}
+    for page, label in sorted(labels.items()):
+        if page not in pages:
+            faults.append(f"docs/user/order.json:1: nav_titles names {page}, which is no page")
+        elif not isinstance(label, str) or not label.strip():
+            faults.append(f"docs/user/order.json:1: the nav_titles label of {page} is empty")
     for page, entry in pages.items():
         number = order["how_to"].index(page) + 1 if page in order["how_to"] else None
         entry.display = f"{number}. {entry.title}" if number else entry.title

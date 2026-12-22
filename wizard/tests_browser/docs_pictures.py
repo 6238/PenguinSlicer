@@ -605,7 +605,7 @@ def reach_advanced_settings_tabs(scene, open_page):
 
 
 def reach_save_as_profile(scene, open_page):
-    panel = open_page()
+    panel = open_page(height=760)   # tall enough to show the dialog's Save and Cancel
     with_parts(panel, 2)
     advanced(panel)
     panel.page.click("#adv-kind-print")

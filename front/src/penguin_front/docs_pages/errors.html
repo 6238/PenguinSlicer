@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="41b223efbf864b5214ee253b044dd267e0ceefdb35e9558916d8c5b6e97efe92">
+<meta name="penguin-docs-inputs" content="b91ae65ebeaadb86b896c3fe2359576383cae92a3cff55225f4cc79b44886111">
 <title>Errors and warnings · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.d4101e1ad7b1.css">
+<link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
 <body>
 <header class="site-head">
@@ -413,59 +413,59 @@ send.</p>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
-<th class="cell-text">What it means</th>
+<th class="cell-mid">What it means</th>
 <th class="cell-short">Button</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">&quot;A part crosses the edge of the plate.&quot; with &quot;Move the instance fully onto the plate, or press Arrange, and slice again.&quot;</td>
-<td class="cell-text">An instance crosses the edge of the printer's plate.</td>
+<td class="cell-mid">An instance crosses the edge of the printer's plate.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;A part was left off the plate.&quot; with &quot;Move every instance fully onto the plate, or press Arrange, and slice again.&quot;</td>
-<td class="cell-text">Orca Slicer left an instance off the plate.</td>
+<td class="cell-mid">Orca Slicer left an instance off the plate.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;No part is fully on the plate.&quot; with &quot;Move the instances onto the plate, or press Arrange, and slice again.&quot;</td>
-<td class="cell-text">Nothing was on the plate to print.</td>
+<td class="cell-mid">Nothing was on the plate to print.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Bracket #1 is not fully on the plate.&quot; with &quot;Move the instance fully onto the plate, or press Arrange, and slice again.&quot;</td>
-<td class="cell-text">The slicer's check found an instance over the edge.</td>
+<td class="cell-mid">The slicer's check found an instance over the edge.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Bracket #1 is taller than the printer can print (256 mm).&quot; with &quot;Lay the part on another face so it is lower, and slice again.&quot;</td>
-<td class="cell-text">An instance is taller than the printer takes.</td>
+<td class="cell-mid">An instance is taller than the printer takes.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Bracket #1 and Bracket #2 are closer than 12 mm, the room supports need between instances.&quot; or &quot;Bracket #1 and Bracket #2 are too close together: the slicer found that their paths would meet.&quot; with &quot;Spread the instances out (or press Arrange), or remove some and print them later; then slice again.&quot;</td>
-<td class="cell-text">Two instances are closer than Orca Slicer allows. With supports on, the remedy also offers to turn supports off.</td>
+<td class="cell-mid">Two instances are closer than Orca Slicer allows. With supports on, the remedy also offers to turn supports off.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Bracket #1 touches the plate only along an edge or at a point, so the slicer can give it no first layer.&quot; with &quot;Lay the part on one of its own flat faces, or turn on supports with a raft, and slice again.&quot;</td>
-<td class="cell-text">The part rests on an edge or a point, not a face, so its first layer would not hold. The same layout fails the same way, so there is no Slice again.</td>
+<td class="cell-mid">The part rests on an edge or a point, not a face, so its first layer would not hold. The same layout fails the same way, so there is no Slice again.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Bracket is 400 x 300 x 20 mm, larger than the printer can print in any orientation (340 x 320 x 340 mm).&quot; with &quot;Check the part's units, or split the part in CAD so each piece fits, and slice again.&quot;</td>
-<td class="cell-text">A part is larger than the printer in every direction.</td>
+<td class="cell-mid">A part is larger than the printer in every direction.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;This plate has 160 instances; up to 150 can be printed together.&quot; with &quot;Lower some quantities and print the rest later.&quot;</td>
-<td class="cell-text">Too many instances for one slice.</td>
+<td class="cell-mid">Too many instances for one slice.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;This plate uses 26 different parts; up to 25 can be printed together.&quot; with &quot;Use fewer different parts and print the rest later.&quot;</td>
-<td class="cell-text">Too many different parts.</td>
+<td class="cell-mid">Too many different parts.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 </tbody>
@@ -479,39 +479,39 @@ send.</p>
 <tr>
 <th class="cell-text">What you see</th>
 <th class="cell-text">What it means</th>
-<th class="cell-text">Button</th>
+<th class="cell-mid">Button</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">&quot;Tower #1 has nothing to print between 9.9 and 11.34 mm high, so the layers above would start in mid-air.&quot; with &quot;Turn Supports on, or repair the part in CAD so it has no gap, and slice again.&quot;</td>
 <td class="cell-text">Part of the model hangs in the air with nothing under it at some height. Under <strong>Details</strong>, Orca Slicer's sentence gives the same heights, as in Orca Slicer: &quot;Object can't be printed for empty layer between 9.9 and 11.34.&quot;</td>
-<td class="cell-text">Turn on Supports and slice again, Back to Layout</td>
+<td class="cell-mid">Turn on Supports and slice again, Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">The same first sentence with &quot;Repair the part in CAD so it has no gap or loose surfaces, export it again and slice again.&quot;</td>
 <td class="cell-text">The same gap with supports already on: the model itself has a gap or loose surfaces.</td>
-<td class="cell-text">Back to Parts</td>
+<td class="cell-mid">Back to Parts</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The slicer found no layers to print: a part's surface may have holes, or a part may be too thin to slice.&quot; with &quot;Repair the part in CAD so it is a closed solid, check its size and thickness, export it again and slice again.&quot;</td>
 <td class="cell-text">Orca Slicer found no layers to print.</td>
-<td class="cell-text">Back to Parts</td>
+<td class="cell-mid">Back to Parts</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The slicer found nothing it can print with these settings: a part may be thinner than the nozzle can print.&quot; with &quot;Check the part's size and units, make thin features thicker than the nozzle, and slice again.&quot;</td>
 <td class="cell-text">The slice came out empty, because the part's features are thinner than the nozzle can print.</td>
-<td class="cell-text">Back to Parts</td>
+<td class="cell-mid">Back to Parts</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The slicer could not slice this plate.&quot; with &quot;Try another orientation or other print settings, and slice again.&quot;</td>
 <td class="cell-text">Orca Slicer refused the slice for another reason.</td>
-<td class="cell-text">Slice again, Back to Layout</td>
+<td class="cell-mid">Slice again, Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;One of this plate's parts must be sent again.&quot;</td>
 <td class="cell-text">You never see this: PenguinSlicer sends the part again by itself and slices.</td>
-<td class="cell-text">None needed</td>
+<td class="cell-mid">None needed</td>
 </tr>
 </tbody>
 </table>
@@ -737,97 +737,97 @@ Send will do.</p>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
-<th class="cell-text">What it means and what to do</th>
+<th class="cell-mid">What it means and what to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">&quot;No printer is paired with this Onshape group yet.&quot; with &quot;Pair a printer in the printer details, then send the print again.&quot;</td>
-<td class="cell-text">Add a printer first: see <a href="/docs/set-up-a-printer">Set up a printer</a>.</td>
+<td class="cell-mid">Add a printer first: see <a href="/docs/set-up-a-printer">Set up a printer</a>.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector has not connected to PenguinSlicer yet.&quot; with &quot;Check that the printer connector is running and that its computer is on and online.&quot;</td>
-<td class="cell-text">The printer connector was paired but has not run since. Start it.</td>
+<td class="cell-mid">The printer connector was paired but has not run since. Start it.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer has not reported its status yet.&quot; with &quot;Wait a moment, then send the print again.&quot;</td>
-<td class="cell-text">The printer connector is running but has no report from the printer yet.</td>
+<td class="cell-mid">The printer connector is running but has no report from the printer yet.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector has been offline for 7 minutes.&quot; with &quot;Check that the computer running the printer connector is on and online, then send the print again.&quot;</td>
-<td class="cell-text">See <a href="/docs/errors#not-connected">Not connected</a>.</td>
+<td class="cell-mid">See <a href="/docs/errors#not-connected">Not connected</a>.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer is busy printing L_Bracket-20261128-1625, 38 percent done.&quot; with &quot;Wait for that print to finish, then send this one.&quot;</td>
-<td class="cell-text">PenguinSlicer does not queue prints. Send comes back when the printer is free.</td>
+<td class="cell-mid">PenguinSlicer does not queue prints. Send comes back when the printer is free.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer has a paused print, Gusset_Plate-20261128-1758, waiting for someone.&quot; with &quot;Ask someone at the printer to resume or cancel the paused print, then send this one.&quot;</td>
-<td class="cell-text">Clear the printer first.</td>
+<td class="cell-mid">Clear the printer first.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Cannot reach the printer. The printer connector is running, but the printer is not responding to it.&quot; with &quot;Check that the printer is on and connected to the same network as the computer running the printer connector, then send the print again.&quot;</td>
-<td class="cell-text">The printer is off or off the network.</td>
+<td class="cell-mid">The printer is off or off the network.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer does not recognise the status the printer is reporting. It cannot tell whether the printer is free.&quot; with &quot;Look at the printer's screen, then send the print again in a moment.&quot;</td>
-<td class="cell-text">PenguinSlicer will not send to a printer it cannot read as free.</td>
+<td class="cell-mid">PenguinSlicer will not send to a printer it cannot read as free.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Another print is already on its way to the printer.&quot; with &quot;Wait until that print has started, then send this one.&quot;</td>
-<td class="cell-text">Someone sent a print a moment ago.</td>
+<td class="cell-mid">Someone sent a print a moment ago.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;This plate was sliced for a 0.6 mm High Flow nozzle; the printer reports a 0.4 mm standard nozzle.&quot; with &quot;Fit a 0.6 mm High Flow nozzle to the printer, then send the print again.&quot;</td>
-<td class="cell-text">The Send step's nozzle line says so before you press Send. Fit the nozzle, or slice for the one fitted.</td>
+<td class="cell-mid">The Send step's nozzle line says so before you press Send. Fit the nozzle, or slice for the one fitted.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer no longer reports the filament source chosen to print from.&quot; with &quot;Choose a filament source again, then send the print.&quot;</td>
-<td class="cell-text">The AMS slot you chose under <strong>Print from</strong> is gone.</td>
+<td class="cell-mid">The AMS slot you chose under <strong>Print from</strong> is gone.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The slot chosen to print from holds no spool.&quot; with &quot;Load a spool into that slot or choose another filament source, then send the print again.&quot;</td>
-<td class="cell-text">The <a href="/docs/glossary#filament-source">filament source</a> you chose is empty.</td>
+<td class="cell-mid">The <a href="/docs/glossary#filament-source">filament source</a> you chose is empty.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector cannot start a print from the filament source chosen.&quot; with &quot;Choose another filament source, then send the print again.&quot;</td>
-<td class="cell-text">An older printer connector, or a unit it cannot name.</td>
+<td class="cell-mid">An older printer connector, or a unit it cannot name.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Too many questions reached PenguinSlicer in a short time.&quot; with &quot;Wait a minute, then try again.&quot;</td>
-<td class="cell-text">Send stays off for up to a minute.</td>
+<td class="cell-mid">Send stays off for up to a minute.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;This Onshape group has several printers, and this page did not say which.&quot; with &quot;Reload the page to choose a printer.&quot;</td>
-<td class="cell-text">The page was open since before PenguinSlicer was updated for several printers. Reload it.</td>
+<td class="cell-mid">The page was open since before PenguinSlicer was updated for several printers. Reload it.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop H2S has not told PenguinSlicer which Bambu Lab model it is.&quot; with &quot;Choose another printer.&quot;</td>
-<td class="cell-text">PenguinSlicer sends only to a printer whose model it knows. See the table under <a href="/docs/errors#warnings-in-amber">Warnings in amber</a>.</td>
+<td class="cell-mid">PenguinSlicer sends only to a printer whose model it knows. See the table under <a href="/docs/errors#warnings-in-amber">Warnings in amber</a>.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;These parts were sliced for a Bambu Lab H2S, and Lab P1S is a Bambu Lab P1S.&quot; with &quot;Slice them again for Lab P1S, then send.&quot;</td>
-<td class="cell-text">Choosing the printer on the Send step slices again for its type.</td>
+<td class="cell-mid">Choosing the printer on the Send step slices again for its type.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Lab P1S has no storage card in it.&quot; with &quot;Put a microSD card in the printer, then send again.&quot;</td>
-<td class="cell-text">P1 and A1 printers print from a microSD card.</td>
+<td class="cell-mid">P1 and A1 printers print from a microSD card.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Lab P1S reports a problem with its storage card.&quot; with &quot;Check the card in the printer, then send again.&quot;</td>
-<td class="cell-text">Check the card in the printer, or put in another one.</td>
+<td class="cell-mid">Check the card in the printer, or put in another one.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Sam Rivera removed Garage H2S.&quot; with &quot;Choose another printer, then send.&quot;</td>
-<td class="cell-text">Another user removed the printer from the Onshape group.</td>
+<td class="cell-mid">Another user removed the printer from the Onshape group.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The print did not start, because the printer connector needs a restart to take PenguinSlicer's update.&quot; with &quot;Restart the printer connector on its computer, then send again.&quot;</td>
-<td class="cell-text">See <a href="/docs/run-the-printer-connector#after-the-update-getting-your-printer-back">After the update</a>.</td>
+<td class="cell-mid">See <a href="/docs/run-the-printer-connector#after-the-update-getting-your-printer-back">After the update</a>.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer has no record of this print.&quot; with &quot;Look at the printer's status at the top of the panel.&quot;</td>
-<td class="cell-text">The print card asked about a print the server no longer knows.</td>
+<td class="cell-mid">The print card asked about a print the server no longer knows.</td>
 </tr>
 </tbody>
 </table>
@@ -842,89 +842,89 @@ where it cannot tell whether a print started, it says so and leaves the decision
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
-<th class="cell-text">What it means and what to do</th>
+<th class="cell-mid">What it means and what to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">&quot;The printer connector did not pick up the print in time.&quot; with &quot;Check that the printer connector is running and that its computer is on and online, then send the print again.&quot;</td>
-<td class="cell-text">The printer connector is offline or stopped.</td>
+<td class="cell-mid">The printer connector is offline or stopped.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector picked up the print and then went offline for 12 minutes. The print was cancelled before it started.&quot; with the same remedy</td>
-<td class="cell-text">Check that the printer connector is running, then send again.</td>
+<td class="cell-mid">Check that the printer connector is running, then send again.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The print was cancelled before it started.&quot; with &quot;Send the print again when you are ready.&quot;</td>
-<td class="cell-text">You or another user pressed <strong>Cancel sending</strong>.</td>
+<td class="cell-mid">You or another user pressed <strong>Cancel sending</strong>.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer did not respond to the printer connector for 5 minutes. The printer connector did not start the print.&quot; with &quot;Check that the printer is on and connected to the same network as the computer running the printer connector, then send the print again.&quot;</td>
-<td class="cell-text">The printer is off or off the network.</td>
+<td class="cell-mid">The printer is off or off the network.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer was busy with another print, 40 percent done, when this one arrived.&quot; with &quot;Wait for that print to finish, then send this one.&quot;</td>
-<td class="cell-text">Someone started another print at the printer.</td>
+<td class="cell-mid">Someone started another print at the printer.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;When the print arrived, PenguinSlicer did not recognise the status the printer was reporting. The printer connector did not start the print.&quot; with &quot;Look at the printer's screen, then send the print again.&quot;</td>
-<td class="cell-text">Look at the printer's touchscreen first.</td>
+<td class="cell-mid">Look at the printer's touchscreen first.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;An earlier print sent to this printer may have started, and the printer has not shown within 10 minutes whether it did. PenguinSlicer did not start this print.&quot; with &quot;Look at the printer, then send this print again.&quot;</td>
-<td class="cell-text">PenguinSlicer would rather not start two prints. Look at the printer.</td>
+<td class="cell-mid">PenguinSlicer would rather not start two prints. Look at the printer.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector could not save a file on its computer. It did not start the print.&quot; with &quot;Check that the computer running the printer connector has free space and lets the printer connector save its files, then send the print again.&quot;</td>
-<td class="cell-text">The computer's disk is full, or the printer connector's folder cannot be written.</td>
+<td class="cell-mid">The computer's disk is full, or the printer connector's folder cannot be written.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer showed an error when the print was sent.&quot; with &quot;Ask someone at the printer to clear the error on its screen, then send the print again.&quot;</td>
-<td class="cell-text">Clear the error on the printer's touchscreen.</td>
+<td class="cell-mid">Clear the error on the printer's touchscreen.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The slot chosen to print from held no spool when the print was about to start, so the print was not started.&quot; with &quot;Load a spool into that slot or choose another filament source, then send the print again.&quot;</td>
-<td class="cell-text">The spool ran out or was taken out after you pressed Send.</td>
+<td class="cell-mid">The spool ran out or was taken out after you pressed Send.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector could not download the sliced file.&quot; or &quot;The sliced file was damaged when the printer connector downloaded it.&quot; with &quot;Send the print again. If it fails twice, check that the computer running the printer connector is online.&quot;</td>
-<td class="cell-text">The download from PenguinSlicer to the printer connector's computer failed.</td>
+<td class="cell-mid">The download from PenguinSlicer to the printer connector's computer failed.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector could not send the file to the printer. The printer's storage may be full.&quot; with &quot;Check that the printer is on and connected to the same network as the computer running the printer connector, that its storage has room, and that LAN Only Mode and Developer Mode are on, then send the print again.&quot;</td>
-<td class="cell-text">The upload to the printer failed. <a href="/docs/glossary#lan-only-mode">LAN Only Mode</a> and <a href="/docs/glossary#developer-mode">Developer Mode</a> must both be on.</td>
+<td class="cell-mid">The upload to the printer failed. <a href="/docs/glossary#lan-only-mode">LAN Only Mode</a> and <a href="/docs/glossary#developer-mode">Developer Mode</a> must both be on.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer refused to start the print.&quot; with &quot;Check the printer screen for a message, then send the print again.&quot;</td>
-<td class="cell-text">The printer's touchscreen usually says why.</td>
+<td class="cell-mid">The printer's touchscreen usually says why.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop H2S refused to start the print. It answered that it could not verify where the command came from.&quot; with &quot;Check that LAN Only Mode and Developer Mode are on, then send again.&quot;</td>
-<td class="cell-text">See <a href="/docs/printer-models#if-a-print-does-not-start">If a print does not start</a>.</td>
+<td class="cell-mid">See <a href="/docs/printer-models#if-a-print-does-not-start">If a print does not start</a>.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer did not show the print as started within 60 seconds.&quot; with &quot;Look at the printer before sending again, because the part may be printing already. If it is not, check that LAN Only Mode and Developer Mode are on.&quot;</td>
-<td class="cell-text">The part may be printing already, so look before you send again.</td>
+<td class="cell-mid">The part may be printing already, so look before you send again.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer started a different file instead of this print.&quot; with &quot;Look at the printer: stop the other print if nobody meant to start it, then send this one again.&quot;</td>
-<td class="cell-text">Another file started on the printer instead of this one.</td>
+<td class="cell-mid">Another file started on the printer instead of this one.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector could not send the print to the printer.&quot; with &quot;Send the print again. If it fails twice, check the computer running the printer connector.&quot;</td>
-<td class="cell-text">The printer connector failed for a reason it did not name.</td>
+<td class="cell-mid">The printer connector failed for a reason it did not name.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;This printer connector is out of date. PenguinSlicer did not let it start the print.&quot; with &quot;Restart the printer connector to update it, then send the print again.&quot;</td>
-<td class="cell-text">The printer connector takes PenguinSlicer's update when it restarts.</td>
+<td class="cell-mid">The printer connector takes PenguinSlicer's update when it restarts.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Alex Chen removed Shop H2S before the print started.&quot; with &quot;Choose another printer, then send again.&quot;</td>
-<td class="cell-text">Another user removed the printer.</td>
+<td class="cell-mid">Another user removed the printer.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Alex Chen removed Shop H2S as the print was starting.&quot; with &quot;Check the printer's screen to see whether it started.&quot;</td>
-<td class="cell-text">The print may have started. Look at the printer's touchscreen.</td>
+<td class="cell-mid">The print may have started. Look at the printer's touchscreen.</td>
 </tr>
 </tbody>
 </table>
@@ -936,65 +936,65 @@ where it cannot tell whether a print started, it says so and leaves the decision
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
-<th class="cell-text">What it means and what to do</th>
+<th class="cell-mid">What it means and what to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">&quot;Sending cancelled. Nothing reached Shop H2S and nothing will print.&quot; with &quot;Your sliced plate is still here.&quot;</td>
-<td class="cell-text">Your cancel worked. Send again when you are ready.</td>
+<td class="cell-mid">Your cancel worked. Send again when you are ready.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The start command for this print has already been sent to the printer, so it can no longer be cancelled from here.&quot; with &quot;Press Stop print, or stop the print on the printer's screen, if it should not go on.&quot;</td>
-<td class="cell-text">It is too late to cancel the send.</td>
+<td class="cell-mid">It is too late to cancel the send.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector may already have told the printer to start this print. You can no longer cancel it here.&quot; with &quot;Look at the printer. If this print starts, press Stop print or stop it on the printer's screen. If it does not, send it again once PenguinSlicer shows how this print ended.&quot;</td>
-<td class="cell-text">Look at the printer.</td>
+<td class="cell-mid">Look at the printer.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer has not shown yet whether this print started. PenguinSlicer is still waiting to see.&quot; with &quot;Wait for the printer to show the print, or look at the printer's screen.&quot;</td>
-<td class="cell-text">Wait a moment.</td>
+<td class="cell-mid">Wait a moment.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;This print has already ended, so there is nothing to cancel, stop or stop following.&quot; with &quot;Look at the print's last report to see how it ended.&quot;</td>
-<td class="cell-text">The print is over.</td>
+<td class="cell-mid">The print is over.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;This print has not been started on the printer yet, so it can still be cancelled.&quot; with &quot;Cancel the print instead if it should not go ahead.&quot;</td>
-<td class="cell-text">Use <strong>Cancel sending</strong> instead.</td>
+<td class="cell-mid">Use <strong>Cancel sending</strong> instead.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer is still reporting this print, so it is running and can only be stopped at the printer.&quot; with &quot;Stop the print on the printer's own screen if it should not go on.&quot;</td>
-<td class="cell-text">Stop following is refused while the printer reports the print.</td>
+<td class="cell-mid">Stop following is refused while the printer reports the print.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Stopped following your print on Shop H2S.&quot; with &quot;How it ended is not known.&quot;</td>
-<td class="cell-text">You pressed Stop following. The print itself goes on.</td>
+<td class="cell-mid">You pressed Stop following. The print itself goes on.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Nothing is printing now, so there is nothing to stop.&quot; with &quot;Look at the printer's status at the top of the panel.&quot;</td>
-<td class="cell-text">PenguinSlicer sees no print running on the printer.</td>
+<td class="cell-mid">PenguinSlicer sees no print running on the printer.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;This printer connector is out of date and cannot stop a print from PenguinSlicer.&quot; with &quot;Stop the print on the printer's screen. Restart the printer connector to update it, so that later prints can be stopped from PenguinSlicer.&quot;</td>
-<td class="cell-text">Stop it on the printer's touchscreen this time.</td>
+<td class="cell-mid">Stop it on the printer's touchscreen this time.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The print could not be stopped from here.&quot; with &quot;Stop it on the printer's screen.&quot;</td>
-<td class="cell-text">The printer connector did not pass the stop on within a minute.</td>
+<td class="cell-mid">The printer connector did not pass the stop on within a minute.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer did not stop.&quot; with &quot;Stop the print on the printer's screen.&quot;</td>
-<td class="cell-text">Stop it on the printer's touchscreen.</td>
+<td class="cell-mid">Stop it on the printer's touchscreen.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer refused to stop the print.&quot; with &quot;The print can be stopped on the printer's screen.&quot;</td>
-<td class="cell-text">Stop it on the printer's touchscreen.</td>
+<td class="cell-mid">Stop it on the printer's touchscreen.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Alex Chen removed Shop H2S before the stop reached it.&quot; with &quot;Stop the print on the printer's screen.&quot;</td>
-<td class="cell-text">Another user removed the printer.</td>
+<td class="cell-mid">Another user removed the printer.</td>
 </tr>
 </tbody>
 </table>
@@ -1217,81 +1217,81 @@ until a newly paired printer connector reports for the first time.</p>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
-<th class="cell-text">What it means and what to do</th>
+<th class="cell-mid">What it means and what to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">&quot;Another printer connector of this Onshape group is named Shop.&quot; or &quot;Another printer of this Onshape group is named Shop H2S.&quot; with &quot;Choose another name.&quot;</td>
-<td class="cell-text">Names are unique in the Onshape group.</td>
+<td class="cell-mid">Names are unique in the Onshape group.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;A name has 1 to 40 characters.&quot;, &quot;A name cannot be empty.&quot; or &quot;A name cannot hold that character.&quot;</td>
-<td class="cell-text">Type a shorter name, a name, or the name without that character.</td>
+<td class="cell-mid">Type a shorter name, a name, or the name without that character.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;A serial number has 8 to 32 letters and digits.&quot; with &quot;Copy it again from the printer's screen.&quot;</td>
-<td class="cell-text">Read the serial number again on the printer's touchscreen.</td>
+<td class="cell-mid">Read the serial number again on the printer's touchscreen.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;No printer connector is showing that code right now.&quot; with &quot;Check the code and try again in a moment.&quot;</td>
-<td class="cell-text">The pairing code was mistyped or has run out.</td>
+<td class="cell-mid">The pairing code was mistyped or has run out.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;This Onshape group already has 20 printer connectors.&quot; with &quot;Remove one before pairing another.&quot;</td>
-<td class="cell-text">Remove a printer connector first.</td>
+<td class="cell-mid">Remove a printer connector first.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector Shop already serves 10 printers.&quot; with &quot;Remove one before adding another.&quot;</td>
-<td class="cell-text">Remove one of its printers first.</td>
+<td class="cell-mid">Remove one of its printers first.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector Shop is offline.&quot; with &quot;Start it, then press Add printer again.&quot;</td>
-<td class="cell-text">A printer can be added only while its printer connector runs.</td>
+<td class="cell-mid">A printer can be added only while its printer connector runs.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;This printer connector is no longer in this Onshape group.&quot; or &quot;This printer is no longer in this Onshape group.&quot;</td>
-<td class="cell-text">Another user removed it. Look at the list of printers again.</td>
+<td class="cell-mid">Another user removed it. Look at the list of printers again.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer is being updated. Open this screen again in a minute.&quot;</td>
-<td class="cell-text">Open the Printers section again in a minute.</td>
+<td class="cell-mid">Open the Printers section again in a minute.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop H2S and Lab H2S are both Bambu Lab H2S printers with serial numbers ending 4F2A. If they are one printer, remove one of them.&quot;</td>
-<td class="cell-text">One printer was added twice, under two printer connectors.</td>
+<td class="cell-mid">One printer was added twice, under two printer connectors.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop did not answer.&quot; with &quot;Try again in a moment.&quot;</td>
-<td class="cell-text">Asking the printer connector for a printer's values took too long. Press <strong>Try again</strong>.</td>
+<td class="cell-mid">Asking the printer connector for a printer's values took too long. Press <strong>Try again</strong>.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;These cannot be shown while Shop is not connected.&quot;</td>
-<td class="cell-text">The printer's IP address, access code and serial number are kept only by the printer connector, which is offline.</td>
+<td class="cell-mid">The printer's IP address, access code and serial number are kept only by the printer connector, which is offline.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop needs a restart to take PenguinSlicer's update. Restart it on its computer, then try again.&quot;</td>
-<td class="cell-text">Restart the printer connector before you look at the values.</td>
+<td class="cell-mid">Restart the printer connector before you look at the values.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;A printer has at least one nozzle.&quot; or &quot;A printer has at least one nozzle, each of a size and flow PenguinSlicer slices for.&quot; with &quot;Look at the list of nozzles again.&quot;</td>
-<td class="cell-text">Keep at least one nozzle in the list.</td>
+<td class="cell-mid">Keep at least one nozzle in the list.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop H2S already has a 0.4 mm standard nozzle.&quot;</td>
-<td class="cell-text">That nozzle is in the list already.</td>
+<td class="cell-mid">That nozzle is in the list already.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop H2S reports a 0.8 mm standard nozzle fitted now. It is not in this list.&quot; or &quot;Shop H2S last reported a 0.8 mm standard nozzle. It is not in this list.&quot;</td>
-<td class="cell-text">Add the nozzle the printer reports, so that you can slice for it.</td>
+<td class="cell-mid">Add the nozzle the printer reports, so that you can slice for it.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop H2S has not reported the nozzle fitted now. PenguinSlicer reads it when Shop reaches the printer.&quot;</td>
-<td class="cell-text">The printer connector has not reached the printer yet.</td>
+<td class="cell-mid">The printer connector has not reached the printer yet.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Sam Rivera's print on it keeps printing, but PenguinSlicer stops following it.&quot;</td>
-<td class="cell-text">Shown when you remove a printer that is printing. The print goes on, but PenguinSlicer no longer shows it.</td>
+<td class="cell-mid">Shown when you remove a printer that is printing. The print goes on, but PenguinSlicer no longer shows it.</td>
 </tr>
 </tbody>
 </table>
@@ -1304,49 +1304,49 @@ the field reports the result:</p>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
-<th class="cell-text">What it means and what to do</th>
+<th class="cell-mid">What it means and what to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">&quot;That is not an access code.&quot; or &quot;That is not an IP address.&quot; with &quot;Read the access code on the printer's screen under Settings, then LAN Only, and enter it again.&quot;</td>
-<td class="cell-text">Read the value again on the printer's touchscreen.</td>
+<td class="cell-mid">Read the value again on the printer's touchscreen.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop H2S rejected that access code. Read the access code on the printer's screen again and enter it.&quot;</td>
-<td class="cell-text">The printer refused the access code you typed.</td>
+<td class="cell-mid">The printer refused the access code you typed.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer cannot connect to Shop H2S right now. It will try the new access code as soon as the printer responds.&quot;</td>
-<td class="cell-text">Nothing is needed from you.</td>
+<td class="cell-mid">Nothing is needed from you.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop is offline. PenguinSlicer will keep trying to send the new access code for 10 minutes. Start Shop on its computer to send it sooner.&quot;</td>
-<td class="cell-text">Start the printer connector.</td>
+<td class="cell-mid">Start the printer connector.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop stayed offline, and the new access code was not sent. Start Shop on its computer. Then enter the access code again.&quot;</td>
-<td class="cell-text">Start the printer connector, then type the access code again.</td>
+<td class="cell-mid">Start the printer connector, then type the access code again.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop restarted before it could try the new access code. Enter the access code again.&quot;</td>
-<td class="cell-text">Type the access code again.</td>
+<td class="cell-mid">Type the access code again.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer could not find a printer at 192.0.2.99.&quot; with &quot;It is still using 192.0.2.41.&quot; and &quot;Read the IP address on the printer's screen again and enter it.&quot;</td>
-<td class="cell-text">Nothing answered at the address you typed.</td>
+<td class="cell-mid">Nothing answered at the address you typed.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer at 192.0.2.99 has a different serial number, ending in 7C1D.&quot;</td>
-<td class="cell-text">Another printer is at that address. Read the IP address on the touchscreen of the right printer.</td>
+<td class="cell-mid">Another printer is at that address. Read the IP address on the touchscreen of the right printer.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;This printer connector is too old to take changes from this page. Restart it on its computer, then enter the change again.&quot;</td>
-<td class="cell-text">Restart the printer connector so that it takes PenguinSlicer's update.</td>
+<td class="cell-mid">Restart the printer connector so that it takes PenguinSlicer's update.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Alex Chen entered a new access code at 4:32 pm, after yours. Yours was not sent.&quot;</td>
-<td class="cell-text">Another user's change replaced yours.</td>
+<td class="cell-mid">Another user's change replaced yours.</td>
 </tr>
 </tbody>
 </table>
@@ -1359,37 +1359,37 @@ the field reports the result:</p>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
-<th class="cell-text">What it means and what to do</th>
+<th class="cell-mid">What it means and what to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">&quot;The printer rejected the access code.&quot; with &quot;Check the access code on the printer's screen, then press Add printer again.&quot;</td>
-<td class="cell-text">Read the access code again on the printer's touchscreen (Settings, then LAN Only).</td>
+<td class="cell-mid">Read the access code again on the printer's touchscreen (Settings, then LAN Only).</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Nothing answered at that IP address within 15 seconds.&quot; with &quot;Check the IP address on the printer's screen, and that the printer is on.&quot;</td>
-<td class="cell-text">The printer is off, or the address is wrong.</td>
+<td class="cell-mid">The printer is off, or the address is wrong.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer at that IP address has another serial number.&quot; with &quot;Check the serial number and the IP address on the printer's screen.&quot;</td>
-<td class="cell-text">Another printer is at that address.</td>
+<td class="cell-mid">Another printer is at that address.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer answered, but the printer connector could not connect to it.&quot; with &quot;Check that LAN Only Mode and Developer Mode are on.&quot;</td>
-<td class="cell-text">Turn both modes on, on the printer's touchscreen.</td>
+<td class="cell-mid">Turn both modes on, on the printer's touchscreen.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector Shop already has this printer, as Shop H2S.&quot;</td>
-<td class="cell-text">The printer is in the list already.</td>
+<td class="cell-mid">The printer is in the list already.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector Shop did not finish adding Bench H2S within 10 minutes.&quot; with &quot;Press Add printer again.&quot;</td>
-<td class="cell-text">The printer connector did not report a result in time. Check that it is running, then try again.</td>
+<td class="cell-mid">The printer connector did not report a result in time. Check that it is running, then try again.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Alex Chen removed Bench H2S before it was added.&quot; with &quot;Add it again to send to it.&quot;</td>
-<td class="cell-text">Another user removed the printer while it was being added.</td>
+<td class="cell-mid">Another user removed the printer while it was being added.</td>
 </tr>
 </tbody>
 </table>
@@ -1402,49 +1402,49 @@ the field reports the result:</p>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
-<th class="cell-text">What it means and what to do</th>
+<th class="cell-mid">What it means and what to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer can no longer slice with this filament. Add another filament and remove this one.&quot; (amber)</td>
-<td class="cell-text">The filament has left PenguinSlicer's catalog.</td>
+<td class="cell-mid">The filament has left PenguinSlicer's catalog.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;No longer offered. It still slices.&quot;</td>
-<td class="cell-text">The catalog no longer offers the filament to add, but it still slices.</td>
+<td class="cell-mid">The catalog no longer offers the filament to add, but it still slices.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Standard nozzle values on a High Flow nozzle.&quot;</td>
-<td class="cell-text">The catalog has no High Flow form of that filament, so its standard values are used.</td>
+<td class="cell-mid">The catalog has no High Flow form of that filament, so its standard values are used.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Another filament is already named orange petg.&quot;</td>
-<td class="cell-text">Choose another name.</td>
+<td class="cell-mid">Choose another name.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The configuration needs at least one filament.&quot; or &quot;PETG needs at least one profile.&quot;</td>
-<td class="cell-text">You cannot remove the last filament, or a filament's last profile.</td>
+<td class="cell-mid">You cannot remove the last filament, or a filament's last profile.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The configuration holds at most 20 filaments.&quot;</td>
-<td class="cell-text">Remove a filament before you add another.</td>
+<td class="cell-mid">Remove a filament before you add another.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;What it is for has 1 to 120 characters.&quot;</td>
-<td class="cell-text">Type a shorter description, or one at all.</td>
+<td class="cell-mid">Type a shorter description, or one at all.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;pressure_advance 0.02 (filament): a setting PenguinSlicer no longer has.&quot; with &quot;pressure_advance is dropped when you save.&quot;</td>
-<td class="cell-text">The setting is dropped when you save the profile.</td>
+<td class="cell-mid">The setting is dropped when you save the profile.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Nozzle temperature 400 °C: a value PenguinSlicer no longer takes.&quot;</td>
-<td class="cell-text">Change the value before you save the profile.</td>
+<td class="cell-mid">Change the value before you save the profile.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;270 °C is outside the 230 to 260 °C that Generic PETG recommends.&quot;</td>
-<td class="cell-text">A caution only.</td>
+<td class="cell-mid">A caution only.</td>
 </tr>
 </tbody>
 </table>
@@ -1456,21 +1456,21 @@ the field reports the result:</p>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
-<th class="cell-text">What it means and what to do</th>
+<th class="cell-mid">What it means and what to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer can no longer slice for this printer type. Remove it and add another.&quot; (amber)</td>
-<td class="cell-text">The printer type has left PenguinSlicer's catalog.</td>
+<td class="cell-mid">The printer type has left PenguinSlicer's catalog.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Bambu Lab X1 Carbon is already under For download.&quot;</td>
-<td class="cell-text">That printer type is in the list already.</td>
+<td class="cell-mid">That printer type is in the list already.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;For download already holds every printer type PenguinSlicer offers.&quot;</td>
-<td class="cell-text">There is nothing left to add.</td>
+<td class="cell-mid">There is nothing left to add.</td>
 </tr>
 </tbody>
 </table>
@@ -1486,49 +1486,49 @@ sentences, your CAD program means Onshape.</p>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
-<th class="cell-text">What it means and what to do</th>
+<th class="cell-mid">What it means and what to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">&quot;You are not signed in to PenguinSlicer in this browser.&quot; with &quot;Sign in again; your parts, layout and settings are kept in this browser.&quot;</td>
-<td class="cell-text">Your sign-in ran out, or you signed out in another tab.</td>
+<td class="cell-mid">Your sign-in ran out, or you signed out in another tab.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;You did not allow PenguinSlicer to read your account in your CAD program. It reads your name, the companies and classrooms you belong to, and your documents, and it never changes anything there.&quot; with &quot;Sign in again, and allow PenguinSlicer when you are asked.&quot;</td>
-<td class="cell-text">You declined on Onshape's page.</td>
+<td class="cell-mid">You declined on Onshape's page.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Your sign-in could not be finished.&quot; with &quot;Sign in again.&quot;</td>
-<td class="cell-text">The way to Onshape and back did not complete.</td>
+<td class="cell-mid">The way to Onshape and back did not complete.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Too many sign-ins failed in the last minute.&quot; with &quot;Wait a minute, then sign in again.&quot;</td>
-<td class="cell-text">Wait a minute.</td>
+<td class="cell-mid">Wait a minute.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Your CAD program did not answer when PenguinSlicer asked who you are.&quot; with &quot;Wait a moment, then sign in again.&quot;</td>
-<td class="cell-text">Onshape was slow or down.</td>
+<td class="cell-mid">Onshape was slow or down.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Your sign-in is being renewed.&quot; with &quot;It is tried again by itself in a moment.&quot;</td>
-<td class="cell-text">Nothing is needed from you.</td>
+<td class="cell-mid">Nothing is needed from you.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;You are not in that Onshape group.&quot; with &quot;Choose one of your own Onshape groups and try again.&quot;</td>
-<td class="cell-text">Choose an Onshape group you belong to.</td>
+<td class="cell-mid">Choose an Onshape group you belong to.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Your browser blocked the sign-in window.&quot; with &quot;Allow pop-ups for Onshape (the icon at the right of the address bar) and press Connect again.&quot;</td>
-<td class="cell-text">Inside Onshape, <strong>Connect</strong> opens a small window, which the browser stopped.</td>
+<td class="cell-mid">Inside Onshape, <strong>Connect</strong> opens a small window, which the browser stopped.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer did not answer.&quot; with &quot;Wait a moment, then press Connect again.&quot;</td>
-<td class="cell-text">After the small window closed, PenguinSlicer could not say who signed in.</td>
+<td class="cell-mid">After the small window closed, PenguinSlicer could not say who signed in.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer needs Chrome.&quot; with &quot;It does not work in Safari. Open this address in Chrome; Edge works too.&quot;</td>
-<td class="cell-text">You opened PenguinSlicer in Safari. Use Chrome or Edge. See <a href="/docs/signing-in#browsers">Browsers</a>.</td>
+<td class="cell-mid">You opened PenguinSlicer in Safari. Use Chrome or Edge. See <a href="/docs/signing-in#browsers">Browsers</a>.</td>
 </tr>
 </tbody>
 </table>
@@ -1544,33 +1544,33 @@ show these lines. The words in brackets in each line are the detail of what fail
 <colgroup><col class="w25"><col class="w75"></colgroup>
 <thead>
 <tr>
-<th class="cell-text">The step that failed</th>
+<th class="cell-mid">The step that failed</th>
 <th class="cell-text">Its line, and what to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="cell-text">reach the printer's two ports</td>
+<td class="cell-mid">reach the printer's two ports</td>
 <td class="cell-text">&quot;This computer cannot reach the printer at that address: the printer is off, the address is wrong or has changed, or this computer is on a network other than the printer's (…).&quot; Check each. If the IP address changed, change it on the printer's screen in the configuration area.</td>
 </tr>
 <tr>
-<td class="cell-text">nothing on this computer in the way</td>
+<td class="cell-mid">nothing on this computer in the way</td>
 <td class="cell-text">On a Mac: &quot;macOS is keeping the printer connector from reaching the printer.&quot; Allow the terminal app under Local Network in System Settings, and start the printer connector from a new window.</td>
 </tr>
 <tr>
-<td class="cell-text">the secure connection</td>
+<td class="cell-mid">the secure connection</td>
 <td class="cell-text">&quot;The device at that address is not the printer with that serial number: ….&quot; Check the serial number on the printer's touchscreen, under Settings, then Device and Serial Number. Any other failure reads &quot;The secure connection to the printer failed: ….&quot;: turn the printer off and on, then run the check again.</td>
 </tr>
 <tr>
-<td class="cell-text">the login</td>
+<td class="cell-mid">the login</td>
 <td class="cell-text">&quot;The printer refused the access code. Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's screen in the configuration area, press Change beside Access code and type it there.&quot; On an H2S the access code is under Settings, then LAN Only. Press <strong>Save</strong> once it is typed. Another failure here reads &quot;The printer did not complete the login (…).&quot; with &quot;Run uv run connector.py status again; if it goes on, turn the printer off and on.&quot;</td>
 </tr>
 <tr>
-<td class="cell-text">the first printer message</td>
+<td class="cell-mid">the first printer message</td>
 <td class="cell-text">&quot;The printer accepted the access code and sent nothing under this serial number: …&quot;. Check the serial number, then that LAN Only Mode and Developer Mode are on.</td>
 </tr>
 <tr>
-<td class="cell-text">the file port</td>
+<td class="cell-mid">the file port</td>
 <td class="cell-text">&quot;The printer's file port refused the same login: a send would fail at the upload (…).&quot; Check Developer Mode, and turn the printer off and on.</td>
 </tr>
 </tbody>
@@ -1630,40 +1630,40 @@ it:</p>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
-<th class="cell-text">Models</th>
-<th class="cell-text">Can PenguinSlicer send to it?</th>
+<th class="cell-mid">Models</th>
+<th class="cell-mid">Can PenguinSlicer send to it?</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">Nothing extra</td>
-<td class="cell-text">The H2S, on which PenguinSlicer has printed</td>
-<td class="cell-text">Yes</td>
+<td class="cell-mid">The H2S, on which PenguinSlicer has printed</td>
+<td class="cell-mid">Yes</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer has not printed on a Bambu Lab X1 Carbon yet. Watch the printer's own screen during its first prints.&quot;</td>
-<td class="cell-text">The X1, P1 and A1 families</td>
-<td class="cell-text">Yes, though nobody has printed on one through PenguinSlicer yet, so the first prints may show a problem these pages do not describe. See <a href="/docs/printer-models#first-prints-on-a-new-model">First prints on a new model</a>.</td>
+<td class="cell-mid">The X1, P1 and A1 families</td>
+<td class="cell-mid">Yes, though nobody has printed on one through PenguinSlicer yet, so the first prints may show a problem these pages do not describe. See <a href="/docs/printer-models#first-prints-on-a-new-model">First prints on a new model</a>.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download.&quot;</td>
-<td class="cell-text">The P2S</td>
-<td class="cell-text">No. Slice for it under For download and download the file.</td>
+<td class="cell-mid">The P2S</td>
+<td class="cell-mid">No. Slice for it under For download and download the file.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer cannot slice for or send to a printer with two nozzles yet.&quot;</td>
-<td class="cell-text">The H2D, H2D Pro and X2D</td>
-<td class="cell-text">No</td>
+<td class="cell-mid">The H2D, H2D Pro and X2D</td>
+<td class="cell-mid">No</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer cannot slice for a Bambu Lab H2C.&quot; or &quot;PenguinSlicer does not slice for a Bambu Lab H2C yet.&quot;</td>
-<td class="cell-text">The H2C, the A2L and newer models</td>
-<td class="cell-text">No</td>
+<td class="cell-mid">The H2C, the A2L and newer models</td>
+<td class="cell-mid">No</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop H2S has not told PenguinSlicer which Bambu Lab model it is.&quot; or &quot;PenguinSlicer cannot tell which Bambu Lab model Shop H2S is.&quot;</td>
-<td class="cell-text">A printer that has not answered</td>
-<td class="cell-text">No, until the printer answers</td>
+<td class="cell-mid">A printer that has not answered</td>
+<td class="cell-mid">No, until the printer answers</td>
 </tr>
 </tbody>
 </table>

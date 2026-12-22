@@ -455,7 +455,7 @@ not in the contents or the reading order.
   page's title carries its number. The renderer writes all of these from `order.json`; a source
   never writes them.
 - **Layout.** No script. Three columns in a wide window (the navigation, the page, the section
-  list), two below 1240 px, one below 900 px with the navigation under the page; these three
+  list), two below 1360 px, one below 900 px with the navigation under the page; these three
   widths are the stylesheet's only media queries. The page is up to 60 rem wide and its
   paragraphs 50 rem. Tables are laid out from what their cells hold and scroll inside
   themselves, as code blocks do.
