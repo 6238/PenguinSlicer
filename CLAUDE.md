@@ -109,8 +109,9 @@ says.
 - **The wizard looks like the mockup.**
   [docs/mockups/print-wizard](docs/mockups/print-wizard/index.html), at version 8, is the
   reference for the look and is kept; it is never edited and never thrown away. The
-  wizard matches its layout, elements, order, colours, type and wording at each width,
-  taking over its style sheets where that is the cheap way. Its scripts were faked, so
+  wizard matches its layout, elements, order, colours and wording at each width,
+  taking over its style sheets where that is the cheap way. Type and spacing follow
+  `wizard/src/css/type.css` since Tue 2026-12-22, by the owner's request. Its scripts were faked, so
   the wizard's behaviour is built from [its guide](wizard/README.md); for the Layout and
   Preview steps, where the guide and the mockup are silent, Orca's behaviour is the
   model.
@@ -537,8 +538,9 @@ file, nothing else.
   files export.** Each unit's sentences live in their own `src/sentences/*-sentences.js`
   (the build names assets by base name, hence the suffix); a generic key is prefixed
   (`PRINTERS_…`), and a sentence two files need is re-exported from one, never defined twice.
-  `src/css/panel.css` must equal the version 8 mockup's byte for byte, so the style of new
-  screens goes in `src/css/config.css`, taken from the fourth round's mockup, or, for screens
+  `src/css/panel.css` stays the version 8 mockup's but for type and spacing, which follow
+  `src/css/type.css` since Tue 2026-12-22 by the owner's request (the mockup is still never
+  edited); the style of new screens goes in `src/css/config.css`, taken from the fourth round's mockup, or, for screens
   built side by side, in a style sheet of the screen's own linked from `index.html` (stage 3's
   `filaments.css`, `advanced.css`, `profiles.css`, `history.css`, `open-plate.css`), so parallel
   units never append to one file.

@@ -98,7 +98,8 @@ def test_g_flex_petgs_filament_settings_the_page_does_not_offer_are_listed_under
     page.click("#btn-advanced:visible, #adv-effect-btn:visible")
     page.click("#adv-kind-filament")
     page.wait_for_selector("#adv-also-set")
-    assert page.locator("#adv-also-set .adv-sub").inner_text() == "Also set by Standard"
+    # (a capital label: its words are read from the text, not as drawn in capitals)
+    assert page.locator("#adv-also-set .adv-sub").text_content().strip() == "Also set by Standard"
     assert page.locator("#adv-also-set .adv-row").count() > 0
     assert no_sideways_scroll(page) == []
 
