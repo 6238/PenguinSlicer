@@ -14,14 +14,15 @@
 #wizard .screen-help-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* ---- the help overlay: a modal dialog. Below 480 px of panel it covers the panel; from 480 px it is
-   a sheet 420 px wide at the panel's right edge, full height, the panel dimmed beside it. */
+   a sheet at the panel's right edge, full height, the panel dimmed beside it: 420 px wide at least,
+   two thirds of the panel as the panel widens, 800 px at most. */
 #wizard .screen-help-sheet { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0;
                              padding: 14px; border: 0; background: var(--panel); color: var(--ink);
                              font-size: 14px; line-height: 1.45; overflow: hidden; }
 #wizard .screen-help-sheet[open] { display: flex; flex-direction: column; }
 #wizard .screen-help-sheet::backdrop { background: rgba(31, 35, 40, 0.35); }
 @container wiz (min-width: 480px) {
-  #wizard .screen-help-sheet { left: auto; width: 420px; border-left: 1px solid var(--line); }
+  #wizard .screen-help-sheet { left: auto; width: clamp(420px, 66.667cqw, 800px); border-left: 1px solid var(--line); }
 }
 #wizard .screen-help-top { display: flex; align-items: flex-start; gap: 8px; flex: none; margin-bottom: 10px; }
 #wizard .screen-help-heads { flex: 1; min-width: 0; }

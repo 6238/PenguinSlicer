@@ -235,8 +235,8 @@ help texts cover every screen. A fast test fails when a screen the wizard regist
 
 **How it behaves.**
 - The help overlay is a modal dialog laid out by the panel's width. Below 480 px it covers the
-  whole panel. From 480 px it is a sheet 420 px wide at the panel's right edge, with the panel
-  dimmed beside it.
+  whole panel. From 480 px it is a sheet at the panel's right edge, two thirds of the panel wide (420 px at
+  least, 800 px at most), with the panel dimmed beside it.
 - It shows "Help" over the screen's name, then the help text, then one link at the bottom:
   "Read more: <the documentation page's title>".
 - Opening puts the focus on its close button (×), and Tab stays inside the dialog.

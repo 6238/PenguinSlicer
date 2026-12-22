@@ -94,7 +94,8 @@ def check_dialog_width(w, width):
     if width < 480:
         assert (d["left"], d["width"]) == (0, d["vw"]), f"covers the panel at {width} px: {d}"
     else:
-        assert d["width"] == 420, f"420 px wide at {width} px: {d}"
+        want = min(800, max(420, d["vw"] * 2 / 3))
+        assert abs(d["width"] - want) < 1, f"two thirds of the panel, 420 to 800 px, at {width} px: {d}"
         assert abs(d["right"] - d["vw"]) < 0.5, f"at the right edge at {width} px: {d}"
     assert abs(d["height"] - d["vh"]) < 0.5, f"full height at {width} px: {d}"
     return d

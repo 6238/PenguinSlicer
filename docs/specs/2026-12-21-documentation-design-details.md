@@ -687,8 +687,9 @@ and the help icon. `test_printer_icon.py`'s checks at 320 px keep passing with i
 
 The dialog:
 - Below 480 px of panel width it covers the panel: `inset: 0`, the panel's white, 14 px padding.
-- From 480 px it is a sheet 420 px wide at the right edge, full height, with a hairline at its
-  left.
+- From 480 px it is a sheet at the right edge, full height, with a hairline at its left. Its
+  width is two thirds of the panel's, 420 px at least and 800 px at most
+  (`clamp(420px, 66.667cqw, 800px)`), so it widens with Onshape's panel.
 - The backdrop is the panel dimmed: `::backdrop` at `rgba(31, 35, 40, 0.35)`.
 - Body text is 14 px with line height 1.45, and the title 18 px, as the panel's.
 - The body scrolls inside the dialog, and the foot stays at its bottom.
