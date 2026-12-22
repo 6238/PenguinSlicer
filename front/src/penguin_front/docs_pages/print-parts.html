@@ -3,13 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="80382e344a2582cc97cbdd3ef00b37edf34719afaa5c356f3729c3f409995cef">
+<meta name="penguin-docs-inputs" content="3bdab680d4c7980c41ed49e306ba801f5b36e1f473e598d84e576af68723072b">
 <title>3. Print parts from Onshape · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
+<link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
 <body>
+<header class="site-head">
+<p class="docs-nav"><a id="site-name" href="/docs">PenguinSlicer documentation</a></p>
+<p class="docs-nav"><a id="site-jump" href="/docs/print-parts#all-pages">All pages</a></p>
+</header>
+<div class="site">
+<nav class="site-nav" id="all-pages" aria-label="All pages">
+<p class="nav-label">How-to</p>
+<ol>
+<li class="docs-nav"><a href="/docs/getting-started">1. Getting started</a></li>
+<li class="docs-nav"><a href="/docs/set-up-a-printer">2. Set up a printer</a></li>
+<li class="docs-nav"><a href="/docs/print-parts" aria-current="page">3. Print parts from Onshape</a></li>
+<li class="docs-nav"><a href="/docs/watch-a-print">4. Watch a print and stop it</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector">5. Keep the printer connector running</a></li>
+<li class="docs-nav"><a href="/docs/filaments-and-profiles">6. Add a filament and a profile</a></li>
+<li class="docs-nav"><a href="/docs/when-something-goes-wrong">7. When something goes wrong</a></li>
+</ol>
+<p class="nav-label">Reference</p>
+<p class="nav-group">Using PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/signing-in">Signing in and your Onshape group</a></li>
+</ul>
+<p class="nav-group">The five steps</p>
+<ul>
+<li class="docs-nav"><a href="/docs/parts-step">The Parts step</a></li>
+<li class="docs-nav"><a href="/docs/settings-step">The Settings step</a></li>
+<li class="docs-nav"><a href="/docs/advanced-settings">Advanced settings</a></li>
+<li class="docs-nav"><a href="/docs/layout-step">The Layout step</a></li>
+<li class="docs-nav"><a href="/docs/preview-step">The Preview step</a></li>
+<li class="docs-nav"><a href="/docs/send-step">The Send step and the print card</a></li>
+<li class="docs-nav"><a href="/docs/printer-status">The printer-status icon</a></li>
+</ul>
+<p class="nav-group">The configuration area</p>
+<ul>
+<li class="docs-nav"><a href="/docs/configuration-area">The configuration area and the History</a></li>
+<li class="docs-nav"><a href="/docs/printers-section">Printers and printer connectors</a></li>
+<li class="docs-nav"><a href="/docs/filaments-section">Filaments and profiles</a></li>
+</ul>
+<p class="nav-group">Printers</p>
+<ul>
+<li class="docs-nav"><a href="/docs/printer-connector">The printer connector</a></li>
+<li class="docs-nav"><a href="/docs/printer-models">Printer models and nozzles</a></li>
+<li class="docs-nav"><a href="/docs/built-in-profiles">The built-in profiles</a></li>
+</ul>
+<p class="nav-group">Looking something up</p>
+<ul>
+<li class="docs-nav"><a href="/docs/errors">Errors and warnings</a></li>
+<li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
+<li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
+</ul>
+</nav>
 <main class="docs">
-<p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
+<p class="docs-crumb">How-to · page 3 of 7</p>
 <h1 id="print-parts-from-onshape">3. Print parts from Onshape</h1>
 <p>Follow one print here from start to end, through the five steps. You need to be signed in
 (page 1). To send to a printer, someone in your <a href="/docs/glossary#onshape-group">Onshape group</a> must
@@ -37,7 +87,7 @@ small.</li>
 <li>A row has no refresh button. If you change a part in Onshape after adding it, remove its row
 and click the part again.</li>
 </ul>
-<p><img src="/docs/assets/parts-rows.6f9e6b186035.png" alt="The Parts step with two parts, one with quantity 2" width="480" height="640"></p>
+<p><img src="/docs/assets/parts-rows.d02ccb19f3d6.png" alt="The Parts step with two parts, one with quantity 2" width="480" height="640"></p>
 <p>PenguinSlicer checks each part as it arrives. A part that cannot be printed is refused here,
 before you lay anything out, with a notification: a card at the top of the step, closed with ×,
 that names the part and says why. A part with small faults, such as holes in its surface, is
@@ -67,7 +117,7 @@ own profiles, named for what they are for, with what each is for as its tooltip.
 the first time, it is the first connected printer in alphabetical order of name
 (<a href="/docs/settings-step#printer">The Settings step</a> has the whole rule). Sam keeps PETG · Structural
 on Shop H2S with its 0.6 mm High Flow nozzle.</p>
-<p><img src="/docs/assets/settings-step.ee86f6e0ff96.png" alt="The Settings step" width="480" height="640"></p>
+<p><img src="/docs/assets/settings-step.7c791a845dd2.png" alt="The Settings step" width="480" height="640"></p>
 <p>PETG's four profiles are built-in profiles, the ones PenguinSlicer ships for every Onshape group.
 Structural suits parts that carry load, and Draft is a quick check of shape and fit. The choice
 matters: on a large part, one profile can take twice as long to print as another.
@@ -101,7 +151,7 @@ that face. Every instance of the part follows, so the copies print alike.</li>
 never turns an instance.</li>
 <li>Press <strong>Auto-orient</strong> to lay instances their best way again.</li>
 </ul>
-<p><img src="/docs/assets/layout-step.4b8ad3227e78.png" alt="The Layout step after Arrange" width="480" height="640"></p>
+<p><img src="/docs/assets/layout-step.b16b80ac28d8.png" alt="The Layout step after Arrange" width="480" height="640"></p>
 <p>The placement rules are the slicer's own, so a layout the step passes is one that slices. Each
 instance must sit at least 3 mm inside the build plate's edge, be no taller than the printer
 prints, and keep its distance from every other instance: 12 mm with supports on, 5 mm with them
@@ -128,7 +178,7 @@ even closing the tab, does not stop the slice.</p>
 layers. Four colours tell walls, infill, top and bottom surfaces, and supports and brim apart;
 <a href="/docs/preview-step">The Preview step</a> names them.</li>
 </ul>
-<p><img src="/docs/assets/preview-result.21a21dc28a6c.png" alt="The result with the layer preview" width="480" height="640"></p>
+<p><img src="/docs/assets/preview-result.0c5198e0f64e.png" alt="The result with the layer preview" width="480" height="640"></p>
 <p>Look through the layers before you send, especially at the first layers and wherever a part
 overhangs. What you see is the file the printer will run.</p>
 <p>The result is the <a href="/docs/glossary#sliced-file">sliced file</a>. PenguinSlicer keeps it on its server
@@ -142,7 +192,7 @@ takes you to the step that fixes it. Page 7 explains how PenguinSlicer reports p
 <p>Sam presses <strong>Next</strong>.</p>
 <h2 id="send">Send</h2>
 <p>The Send step is for one decision: send the print to the printer now, or download the file.</p>
-<p><img src="/docs/assets/send-printer-choice.aa290b9ee291.png" alt="The Send step with a printer chosen" width="480" height="640"></p>
+<p><img src="/docs/assets/send-printer-choice.af8270343f30.png" alt="The Send step with a printer chosen" width="480" height="640"></p>
 <p>A card at the top lists what will be printed:</p>
 <ul>
 <li><strong>Printer</strong>: the printer the parts were sliced for. With several printers it is a menu. If you
@@ -165,7 +215,7 @@ on the <strong>Nozzle</strong> menu stays, and then <strong>Send</strong> stays 
 filament is loaded, and says that Send starts the print at once. That line is the only
 confirmation. The printer cannot tell whether someone took the last print off its build plate,
 so the check is yours.</p>
-<p><img src="/docs/assets/send-plate-clear.a5b47ab0d928.png" alt="The plate-clear line above the Send button" width="480" height="160"></p>
+<p><img src="/docs/assets/send-plate-clear.e3cf78aaa484.png" alt="The plate-clear line above the Send button" width="480" height="169"></p>
 <p>The <strong>Send</strong> button reads Send to Shop H2S. Sam checks the printer, then presses it. The button
 turns to Sending…, and a new card appears at the top of the step: the print card, which follows
 the print until it ends. The next page is about it.</p>
@@ -190,7 +240,23 @@ the printer, and anyone in the Onshape group can see it.</p>
 <h2 id="what-comes-next">What comes next</h2>
 <p>The print is on its way. The next page shows how to follow it, stop it if something goes wrong,
 and see how it ended.</p>
-<p class="docs-next">Next: <a href="/docs/watch-a-print">4. Watch a print and stop it</a></p>
+<div class="docs-step">
+<p class="docs-nav"><span>Previous</span><a href="/docs/set-up-a-printer">2. Set up a printer</a></p>
+<p class="docs-next"><span>Next</span><a href="/docs/watch-a-print">4. Watch a print and stop it</a></p>
+</div>
 </main>
+<nav class="page-toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+<li class="docs-nav"><a href="/docs/print-parts#parts">Parts</a></li>
+<li class="docs-nav"><a href="/docs/print-parts#settings">Settings</a></li>
+<li class="docs-nav"><a href="/docs/print-parts#layout">Layout</a></li>
+<li class="docs-nav"><a href="/docs/print-parts#preview">Preview</a></li>
+<li class="docs-nav"><a href="/docs/print-parts#send">Send</a></li>
+<li class="docs-nav"><a href="/docs/print-parts#if-the-tab-closes">If the tab closes</a></li>
+<li class="docs-nav"><a href="/docs/print-parts#what-comes-next">What comes next</a></li>
+</ul>
+</nav>
+</div>
 </body>
 </html>

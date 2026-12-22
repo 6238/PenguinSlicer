@@ -69,18 +69,54 @@ path helpers need nothing but the standard library.
 | Output | From |
 |---|---|
 | `front/src/penguin_front/docs_pages/<page>.html` | `pages/<page>.md` |
-| `front/src/penguin_front/docs_pages/assets/docs.css` | the custom properties and the font stack of the `#wizard` rule of `wizard/src/css/panel.css` |
+| `front/src/penguin_front/docs_pages/assets/docs.css` | the type scale (the `:root` rule of `wizard/src/css/type.css`, whole), the colours of the `#wizard` rule of `wizard/src/css/panel.css`, and the site's own rules in `render.py` |
 | `wizard/src/help/screen-help-texts.js` | `help/*.md` |
 | new addresses in `published.json` | the help texts' links, and every `'/docs…'` string literal of `wizard/src/docs-links.js` |
 
 **A page** is a whole HTML document: a meta `penguin-docs-inputs` (below), the title (a how-to
 page's with its number; `<title>` adds " · PenguinSlicer documentation", but for the contents
-page), one stylesheet `<link>`, no script, no inline style. Its body is
-`<main class="docs">`: the first line `<p class="docs-nav">PenguinSlicer documentation ›
-<a href="/docs">Contents</a></p>`, the rendered source, and for a how-to page the last line
-`<p class="docs-next">Next: <a href="/docs/<next>"><number>. <title></a></p>`, or
-`<p class="docs-next"><a href="/docs">Back to the contents</a></p>` for the last one. A source
-never writes the number, the first line or the last line.
+page), one stylesheet `<link>`, no script, no inline style. Its body, in order:
+
+- **The band** `<header class="site-head">`: the site's name, a link to `/docs`, and "All pages",
+  a link to the navigation that only a narrow window shows.
+- **The navigation** `<nav class="site-nav" id="all-pages">`, the same on every page: the how-to
+  pages numbered in their order under "How-to", then the reference pages under "Reference" by
+  the groups of `order.json`. The page being read carries `aria-current="page"`. A page's label
+  there is its title, or the shorter label `order.json`'s `nav_titles` gives it.
+- **The page** `<main class="docs">`: a line saying where the page is (`docs-crumb`: "How-to ·
+  page 3 of 7" or "Reference · The five steps"), the rendered source, and for a how-to page a
+  last line with Previous and Next (`docs-step`).
+- **The section list** `<nav class="page-toc">`, "On this page": the page's second-level
+  headings, on a page with two or more.
+
+In a window of 1360 px or more the three sit side by side, the navigation and the section list
+staying in sight while the page scrolls. Below that the section list goes, and below 900 px the
+navigation moves under the page. The page is up to 60 rem wide, its paragraphs and lists 50 rem.
+A source never writes the number or any of these lines. Each link the renderer adds sits on a
+line marked `class="docs-nav"` (`class="docs-next"` for Next), which is how the documentation
+check tells them from a page's own links.
+
+**A table** is wrapped in `<div class="table-wrap">`, which scrolls inside itself when the table
+needs more than the page, and is laid out from what its cells hold (`render._lay_tables`): a
+column whose longest cell is 26 characters or fewer keeps each cell on one line and takes only
+the room it needs; the other columns share the rest by the square root of their average length,
+in steps of 5 percent (`<col class="w35">`); of those, a column of sentences (cells averaging 60
+characters or more) is never under 14 rem and a column of names and phrases never under 7 rem.
+A source gives no width. The wizard's browser suite holds the layout in Chromium
+(`wizard/tests_browser/test_docs_site.py`): no sideways scroll at 400, 800, 1280 and 1440 px,
+no short value on two lines, and from 1280 px no table scrolling inside itself.
+
+**A message quoted from the screen** is written in straight double quotes, which the
+documentation check holds to the product's text. A sentence the check has no source for (one the
+slicer or the printer connector writes, or one built from pieces) is written as a code span
+holding the quoted sentence, `` `"Bracket: this part is flat."` ``: the check reads no code
+span, and the renderer sets such a span as a quote in the text's own type, so every message
+looks the same. Any other code span is code: a command, a file name, a line of a terminal window.
+
+**Type and spacing.** `docs.css` writes no font size, line height, weight, letter spacing or
+font family of its own: each is a name of the type scale in `wizard/src/css/type.css`, which the
+panel's style sheets use too, so the site and the panel share one scale. A test of the renderer
+holds that.
 
 **Assets** are addressed `/docs/assets/<name>.<first 12 hexadecimal characters of the file's
 SHA-256>.<ext>`, flat: the stylesheet is `docs.css` in `assets/`, a picture `<name>.png` in
@@ -91,7 +127,7 @@ names. A picture's name is never `docs`.
 `<label>\t<SHA-256 of the part>\n`, in this order: `page` (its Markdown), `order.json`,
 `docs.css`, `picture:<name>` for each picture it shows (sorted by name), `settings-table`
 (`slice/src/penguin_slice/settings/table.json`, for the page with the generated part), and
-`next` (the `# ` line's text of the next how-to page, for a how-to page but the last). The one
+`titles` (every page's id and `# ` line, since the navigation on every page shows them). The one
 definition is `render.recorded_inputs(root, page)`, standard library only; the front server's
 suite loads `render.py` by its path and compares.
 

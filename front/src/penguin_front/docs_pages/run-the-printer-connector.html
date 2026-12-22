@@ -3,13 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="da236238b713f49935b38fcf1bbe444e9d7591382fe6638f57aafe80befbb261">
+<meta name="penguin-docs-inputs" content="183cbf7552f83b13a72fd63551a6d35e915bb1b73e4d41c33454d6f0062f617a">
 <title>5. Keep the printer connector running · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
+<link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
 <body>
+<header class="site-head">
+<p class="docs-nav"><a id="site-name" href="/docs">PenguinSlicer documentation</a></p>
+<p class="docs-nav"><a id="site-jump" href="/docs/run-the-printer-connector#all-pages">All pages</a></p>
+</header>
+<div class="site">
+<nav class="site-nav" id="all-pages" aria-label="All pages">
+<p class="nav-label">How-to</p>
+<ol>
+<li class="docs-nav"><a href="/docs/getting-started">1. Getting started</a></li>
+<li class="docs-nav"><a href="/docs/set-up-a-printer">2. Set up a printer</a></li>
+<li class="docs-nav"><a href="/docs/print-parts">3. Print parts from Onshape</a></li>
+<li class="docs-nav"><a href="/docs/watch-a-print">4. Watch a print and stop it</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector" aria-current="page">5. Keep the printer connector running</a></li>
+<li class="docs-nav"><a href="/docs/filaments-and-profiles">6. Add a filament and a profile</a></li>
+<li class="docs-nav"><a href="/docs/when-something-goes-wrong">7. When something goes wrong</a></li>
+</ol>
+<p class="nav-label">Reference</p>
+<p class="nav-group">Using PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/signing-in">Signing in and your Onshape group</a></li>
+</ul>
+<p class="nav-group">The five steps</p>
+<ul>
+<li class="docs-nav"><a href="/docs/parts-step">The Parts step</a></li>
+<li class="docs-nav"><a href="/docs/settings-step">The Settings step</a></li>
+<li class="docs-nav"><a href="/docs/advanced-settings">Advanced settings</a></li>
+<li class="docs-nav"><a href="/docs/layout-step">The Layout step</a></li>
+<li class="docs-nav"><a href="/docs/preview-step">The Preview step</a></li>
+<li class="docs-nav"><a href="/docs/send-step">The Send step and the print card</a></li>
+<li class="docs-nav"><a href="/docs/printer-status">The printer-status icon</a></li>
+</ul>
+<p class="nav-group">The configuration area</p>
+<ul>
+<li class="docs-nav"><a href="/docs/configuration-area">The configuration area and the History</a></li>
+<li class="docs-nav"><a href="/docs/printers-section">Printers and printer connectors</a></li>
+<li class="docs-nav"><a href="/docs/filaments-section">Filaments and profiles</a></li>
+</ul>
+<p class="nav-group">Printers</p>
+<ul>
+<li class="docs-nav"><a href="/docs/printer-connector">The printer connector</a></li>
+<li class="docs-nav"><a href="/docs/printer-models">Printer models and nozzles</a></li>
+<li class="docs-nav"><a href="/docs/built-in-profiles">The built-in profiles</a></li>
+</ul>
+<p class="nav-group">Looking something up</p>
+<ul>
+<li class="docs-nav"><a href="/docs/errors">Errors and warnings</a></li>
+<li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
+<li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
+</ul>
+</nav>
 <main class="docs">
-<p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
+<p class="docs-crumb">How-to · page 5 of 7</p>
 <h1 id="keep-the-printer-connector-running">5. Keep the printer connector running</h1>
 <p>The <a href="/docs/glossary#printer-connector">printer connector</a> is the program, set up on page 2, that
 links PenguinSlicer to the printer. It runs on a computer on the same network as the printer.
@@ -40,30 +90,33 @@ and closing the window stops it.</p>
 <p>You control it with three commands, typed in that folder. <code>status</code> checks it, and <code>run</code> starts
 it. The third, <code>pair</code>, gives it a new pairing code, which you then type into PenguinSlicer; it
 asks you nothing. How you type them depends on the computer:</p>
+<div class="table-wrap">
 <table>
+<colgroup><col><col><col><col></colgroup>
 <thead>
 <tr>
-<th>Computer</th>
-<th>Check</th>
-<th>Start</th>
-<th>Pair again</th>
+<th class="cell-short">Computer</th>
+<th class="cell-short">Check</th>
+<th class="cell-short">Start</th>
+<th class="cell-short">Pair again</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Windows</td>
-<td><code>uv run connector.py status</code></td>
-<td><code>uv run connector.py run</code></td>
-<td><code>uv run connector.py pair</code></td>
+<td class="cell-short">Windows</td>
+<td class="cell-short"><code>uv run connector.py status</code></td>
+<td class="cell-short"><code>uv run connector.py run</code></td>
+<td class="cell-short"><code>uv run connector.py pair</code></td>
 </tr>
 <tr>
-<td>macOS or Linux</td>
-<td><code>./connector.py status</code></td>
-<td><code>./connector.py run</code></td>
-<td><code>./connector.py pair</code></td>
+<td class="cell-short">macOS or Linux</td>
+<td class="cell-short"><code>./connector.py status</code></td>
+<td class="cell-short"><code>./connector.py run</code></td>
+<td class="cell-short"><code>./connector.py pair</code></td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>On macOS and Linux, the Windows form (<code>uv run connector.py status</code>) works too. Use it if the
 short form says <code>permission denied</code>.</p>
 <p>Each command first fetches the latest version of the printer connector's program from
@@ -310,7 +363,28 @@ every line its window can show.</p>
 <p>With the printer connector running, the next page turns to what you print with: how to add a
 filament your <a href="/docs/glossary#onshape-group">Onshape group</a> does not have yet, and how to save
 settings that worked as a profile everyone can choose.</p>
-<p class="docs-next">Next: <a href="/docs/filaments-and-profiles">6. Add a filament and make your own profile</a></p>
+<div class="docs-step">
+<p class="docs-nav"><span>Previous</span><a href="/docs/watch-a-print">4. Watch a print and stop it</a></p>
+<p class="docs-next"><span>Next</span><a href="/docs/filaments-and-profiles">6. Add a filament and make your own profile</a></p>
+</div>
 </main>
+<nav class="page-toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector#before-you-start-where-the-printer-connector-is">Before you start: where the printer connector is</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector#check-that-it-is-running">Check that it is running</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector#start-it">Start it</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector#restart-it">Restart it</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector#after-the-update-getting-your-printer-back">After the update: getting your printer back</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector#bringing-the-printer-connector-up-to-date">Bringing the printer connector up to date</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector#after-the-computer-restarts">After the computer restarts</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector#a-computer-that-starts-it-by-itself">A computer that starts it by itself</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector#moving-the-printer-connector-to-another-computer">Moving the printer connector to another computer</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector#if-a-command-does-not-work">If a command does not work</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector#where-its-log-is">Where its log is</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector#what-comes-next">What comes next</a></li>
+</ul>
+</nav>
+</div>
 </body>
 </html>

@@ -3,13 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="7e5277df8f74951c6ce53eef7c32d839657c2518f7b5bf192311dbe411b8658a">
+<meta name="penguin-docs-inputs" content="0f2dbd1edb3bd4c9bc0a2e24116f0a575ea3c96369f9e85bd6f4ef5a2af87d01">
 <title>Signing in, signing out and your Onshape group · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
+<link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
 <body>
+<header class="site-head">
+<p class="docs-nav"><a id="site-name" href="/docs">PenguinSlicer documentation</a></p>
+<p class="docs-nav"><a id="site-jump" href="/docs/signing-in#all-pages">All pages</a></p>
+</header>
+<div class="site">
+<nav class="site-nav" id="all-pages" aria-label="All pages">
+<p class="nav-label">How-to</p>
+<ol>
+<li class="docs-nav"><a href="/docs/getting-started">1. Getting started</a></li>
+<li class="docs-nav"><a href="/docs/set-up-a-printer">2. Set up a printer</a></li>
+<li class="docs-nav"><a href="/docs/print-parts">3. Print parts from Onshape</a></li>
+<li class="docs-nav"><a href="/docs/watch-a-print">4. Watch a print and stop it</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector">5. Keep the printer connector running</a></li>
+<li class="docs-nav"><a href="/docs/filaments-and-profiles">6. Add a filament and a profile</a></li>
+<li class="docs-nav"><a href="/docs/when-something-goes-wrong">7. When something goes wrong</a></li>
+</ol>
+<p class="nav-label">Reference</p>
+<p class="nav-group">Using PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/signing-in" aria-current="page">Signing in and your Onshape group</a></li>
+</ul>
+<p class="nav-group">The five steps</p>
+<ul>
+<li class="docs-nav"><a href="/docs/parts-step">The Parts step</a></li>
+<li class="docs-nav"><a href="/docs/settings-step">The Settings step</a></li>
+<li class="docs-nav"><a href="/docs/advanced-settings">Advanced settings</a></li>
+<li class="docs-nav"><a href="/docs/layout-step">The Layout step</a></li>
+<li class="docs-nav"><a href="/docs/preview-step">The Preview step</a></li>
+<li class="docs-nav"><a href="/docs/send-step">The Send step and the print card</a></li>
+<li class="docs-nav"><a href="/docs/printer-status">The printer-status icon</a></li>
+</ul>
+<p class="nav-group">The configuration area</p>
+<ul>
+<li class="docs-nav"><a href="/docs/configuration-area">The configuration area and the History</a></li>
+<li class="docs-nav"><a href="/docs/printers-section">Printers and printer connectors</a></li>
+<li class="docs-nav"><a href="/docs/filaments-section">Filaments and profiles</a></li>
+</ul>
+<p class="nav-group">Printers</p>
+<ul>
+<li class="docs-nav"><a href="/docs/printer-connector">The printer connector</a></li>
+<li class="docs-nav"><a href="/docs/printer-models">Printer models and nozzles</a></li>
+<li class="docs-nav"><a href="/docs/built-in-profiles">The built-in profiles</a></li>
+</ul>
+<p class="nav-group">Looking something up</p>
+<ul>
+<li class="docs-nav"><a href="/docs/errors">Errors and warnings</a></li>
+<li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
+<li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
+</ul>
+</nav>
 <main class="docs">
-<p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
+<p class="docs-crumb">Reference · Using PenguinSlicer</p>
 <h1 id="signing-in-signing-out-and-your-onshape-group">Signing in, signing out and your Onshape group</h1>
 <p>PenguinSlicer has no accounts or passwords of its own. You sign in with your Onshape account, and
 PenguinSlicer reads who you are and which Onshape companies you belong to. Each of those is an
@@ -35,37 +85,40 @@ not answer. The tab then shows a plain page. It says &quot;PenguinSlicer could n
 Onshape.&quot;, then what went wrong, then &quot;Your parts, layout and settings are kept in this browser.&quot;
 Its one button, <strong>Sign in with Onshape</strong>, tries again.</p>
 <p>What went wrong is one of these:</p>
+<div class="table-wrap">
 <table>
+<colgroup><col class="w40"><col class="w35"><col class="w25"></colgroup>
 <thead>
 <tr>
-<th>You see</th>
-<th>What it means</th>
-<th>What to do</th>
+<th class="cell-text">You see</th>
+<th class="cell-text">What it means</th>
+<th class="cell-mid">What to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>&quot;You did not allow PenguinSlicer to read your account in your CAD program. It reads your name, the companies and classrooms you belong to, and your documents, and it never changes anything there.&quot;</td>
-<td>You refused PenguinSlicer on Onshape's page.</td>
-<td>&quot;Sign in again, and allow PenguinSlicer when you are asked.&quot;</td>
+<td class="cell-text">&quot;You did not allow PenguinSlicer to read your account in your CAD program. It reads your name, the companies and classrooms you belong to, and your documents, and it never changes anything there.&quot;</td>
+<td class="cell-text">You refused PenguinSlicer on Onshape's page.</td>
+<td class="cell-mid">&quot;Sign in again, and allow PenguinSlicer when you are asked.&quot;</td>
 </tr>
 <tr>
-<td>&quot;Your sign-in could not be finished.&quot;</td>
-<td>You came back from Onshape without a sign-in PenguinSlicer could use.</td>
-<td>&quot;Sign in again.&quot;</td>
+<td class="cell-text">&quot;Your sign-in could not be finished.&quot;</td>
+<td class="cell-text">You came back from Onshape without a sign-in PenguinSlicer could use.</td>
+<td class="cell-mid">&quot;Sign in again.&quot;</td>
 </tr>
 <tr>
-<td>&quot;Your CAD program did not answer when PenguinSlicer asked who you are.&quot;</td>
-<td>Onshape did not answer in time.</td>
-<td>&quot;Wait a moment, then sign in again.&quot;</td>
+<td class="cell-text">&quot;Your CAD program did not answer when PenguinSlicer asked who you are.&quot;</td>
+<td class="cell-text">Onshape did not answer in time.</td>
+<td class="cell-mid">&quot;Wait a moment, then sign in again.&quot;</td>
 </tr>
 <tr>
-<td>&quot;Too many sign-ins failed in the last minute.&quot;</td>
-<td>After many failed sign-ins in one minute, from your network or from everyone at once, PenguinSlicer stops asking Onshape until the minute is over.</td>
-<td>&quot;Wait a minute, then sign in again.&quot;</td>
+<td class="cell-text">&quot;Too many sign-ins failed in the last minute.&quot;</td>
+<td class="cell-text">After many failed sign-ins in one minute, from your network or from everyone at once, PenguinSlicer stops asking Onshape until the minute is over.</td>
+<td class="cell-mid">&quot;Wait a minute, then sign in again.&quot;</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>These messages say &quot;your CAD program&quot; rather than Onshape because PenguinSlicer's server writes
 them, and the server cannot tell whether you are in Onshape's right panel or a tab.</p>
 <p>A fault inside PenguinSlicer shows &quot;Something went wrong inside PenguinSlicer.&quot; with &quot;Tell
@@ -151,7 +204,7 @@ browser, so a refresh will lose it.&quot; <a href="/docs/parts-step#a-parts-row"
 <p>Nearly everyone belongs to one Onshape group and has nothing to choose. The header's second line
 names the configuration in use by the Onshape company's name, or by your own name if you belong to no
 company.</p>
-<p><img src="/docs/assets/group-details.3b23ff1578d0.png" alt="The Onshape group menu open in a browser tab, with two Onshape groups and the current one ticked" width="480" height="640"></p>
+<p><img src="/docs/assets/group-details.495376d23c1d.png" alt="The Onshape group menu open in a browser tab, with two Onshape groups and the current one ticked" width="480" height="640"></p>
 <h3 id="in-a-browser-tab">In a browser tab</h3>
 <p>If you belong to more than one Onshape group, the name on the header's second line is a button. Its
 tooltip says &quot;Choose which configuration and printer to use&quot;. Press it to open the Onshape group
@@ -185,5 +238,18 @@ user makes reaches you without a reload.</p>
 and an amber notification names both, for example &quot;PETG-CF is no longer in the configuration.&quot; and
 &quot;The parts now use PETG · Structural.&quot; A filament or profile that was only renamed stays chosen.</p>
 </main>
+<nav class="page-toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+<li class="docs-nav"><a href="/docs/signing-in#signing-in-with-onshape-in-a-tab">Signing in with Onshape in a tab</a></li>
+<li class="docs-nav"><a href="/docs/signing-in#in-onshapes-panel-connect">In Onshape's panel: Connect</a></li>
+<li class="docs-nav"><a href="/docs/signing-in#browsers">Browsers</a></li>
+<li class="docs-nav"><a href="/docs/signing-in#sign-out">Sign out</a></li>
+<li class="docs-nav"><a href="/docs/signing-in#what-the-browser-keeps">What the browser keeps</a></li>
+<li class="docs-nav"><a href="/docs/signing-in#several-onshape-groups">Several Onshape groups</a></li>
+<li class="docs-nav"><a href="/docs/signing-in#when-the-configuration-changes">When the configuration changes</a></li>
+</ul>
+</nav>
+</div>
 </body>
 </html>

@@ -1,6 +1,6 @@
 """The help icon and the help overlay in Chromium (the user documentation's details, "The help icon
 and the help overlay"): what only a browser shows, the laid-out places and sizes, focus, the modal
-dialog's Tab and Escape and its backdrop. One page load per width (320, 480 and 640 px), moving
+dialog's Tab and Escape and its backdrop. One page load per width (320, 480 and 640 px, and 1400 px, where the sheet is at its 800 px), moving
 between the header, advanced settings and the configuration area: the icon's place left of the
 printer-status icon on each surface, each "PenguinSlicer" line's height equal to its height without
 the icon, no sideways scroll, the dialog's width; opening by press and by Enter; closing by Escape,
@@ -94,7 +94,8 @@ def check_dialog_width(w, width):
     if width < 480:
         assert (d["left"], d["width"]) == (0, d["vw"]), f"covers the panel at {width} px: {d}"
     else:
-        assert d["width"] == 420, f"420 px wide at {width} px: {d}"
+        want = min(800, max(420, d["vw"] * 2 / 3))
+        assert abs(d["width"] - want) < 1, f"two thirds of the panel, 420 to 800 px, at {width} px: {d}"
         assert abs(d["right"] - d["vw"]) < 0.5, f"at the right edge at {width} px: {d}"
     assert abs(d["height"] - d["vh"]) < 0.5, f"full height at {width} px: {d}"
     return d
@@ -110,7 +111,7 @@ def store_help_open(w):
     return w.run("return wizard.store.get().screenHelpOpen;")
 
 
-@pytest.mark.parametrize("width", [320, 480, 640])
+@pytest.mark.parametrize("width", [320, 480, 640, 1400])
 def test_the_help_icon_and_overlay_on_each_surface(page, help_server, width):
     w = Wizard(page, help_server, width)
     w.until("return wizard.store.get().printerStatus !== null && !document.getElementById('pstat').hidden;")

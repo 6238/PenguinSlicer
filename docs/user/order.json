@@ -17,6 +17,20 @@
     {"group": "Printers", "pages": ["printer-connector", "printer-models", "built-in-profiles"]},
     {"group": "Looking something up", "pages": ["errors", "limits", "glossary"]}
   ],
+  "nav_titles": {
+    "print-parts": "Print parts from Onshape",
+    "watch-a-print": "Watch a print and stop it",
+    "run-the-printer-connector": "Keep the printer connector running",
+    "filaments-and-profiles": "Add a filament and a profile",
+    "signing-in": "Signing in and your Onshape group",
+    "advanced-settings": "Advanced settings",
+    "send-step": "The Send step and the print card",
+    "printer-status": "The printer-status icon",
+    "configuration-area": "The configuration area and the History",
+    "printers-section": "Printers and printer connectors",
+    "filaments-section": "Filaments and profiles",
+    "built-in-profiles": "The built-in profiles"
+  },
   "glossary": "glossary",
   "glossary_terms": [
     "access code", "advanced settings", "built-in default", "catalog", "configuration",

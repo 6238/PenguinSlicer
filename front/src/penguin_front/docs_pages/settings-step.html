@@ -3,13 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="606e40eae23abfa51b07f7fe128944b0e4e69c68c2951876a8bed93e12d424e5">
+<meta name="penguin-docs-inputs" content="d773b4984d8a85bbcb6d52e5352294a7e3cca11fbc4542ea871aeb34a7d676e7">
 <title>The Settings step · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
+<link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
 <body>
+<header class="site-head">
+<p class="docs-nav"><a id="site-name" href="/docs">PenguinSlicer documentation</a></p>
+<p class="docs-nav"><a id="site-jump" href="/docs/settings-step#all-pages">All pages</a></p>
+</header>
+<div class="site">
+<nav class="site-nav" id="all-pages" aria-label="All pages">
+<p class="nav-label">How-to</p>
+<ol>
+<li class="docs-nav"><a href="/docs/getting-started">1. Getting started</a></li>
+<li class="docs-nav"><a href="/docs/set-up-a-printer">2. Set up a printer</a></li>
+<li class="docs-nav"><a href="/docs/print-parts">3. Print parts from Onshape</a></li>
+<li class="docs-nav"><a href="/docs/watch-a-print">4. Watch a print and stop it</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector">5. Keep the printer connector running</a></li>
+<li class="docs-nav"><a href="/docs/filaments-and-profiles">6. Add a filament and a profile</a></li>
+<li class="docs-nav"><a href="/docs/when-something-goes-wrong">7. When something goes wrong</a></li>
+</ol>
+<p class="nav-label">Reference</p>
+<p class="nav-group">Using PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/signing-in">Signing in and your Onshape group</a></li>
+</ul>
+<p class="nav-group">The five steps</p>
+<ul>
+<li class="docs-nav"><a href="/docs/parts-step">The Parts step</a></li>
+<li class="docs-nav"><a href="/docs/settings-step" aria-current="page">The Settings step</a></li>
+<li class="docs-nav"><a href="/docs/advanced-settings">Advanced settings</a></li>
+<li class="docs-nav"><a href="/docs/layout-step">The Layout step</a></li>
+<li class="docs-nav"><a href="/docs/preview-step">The Preview step</a></li>
+<li class="docs-nav"><a href="/docs/send-step">The Send step and the print card</a></li>
+<li class="docs-nav"><a href="/docs/printer-status">The printer-status icon</a></li>
+</ul>
+<p class="nav-group">The configuration area</p>
+<ul>
+<li class="docs-nav"><a href="/docs/configuration-area">The configuration area and the History</a></li>
+<li class="docs-nav"><a href="/docs/printers-section">Printers and printer connectors</a></li>
+<li class="docs-nav"><a href="/docs/filaments-section">Filaments and profiles</a></li>
+</ul>
+<p class="nav-group">Printers</p>
+<ul>
+<li class="docs-nav"><a href="/docs/printer-connector">The printer connector</a></li>
+<li class="docs-nav"><a href="/docs/printer-models">Printer models and nozzles</a></li>
+<li class="docs-nav"><a href="/docs/built-in-profiles">The built-in profiles</a></li>
+</ul>
+<p class="nav-group">Looking something up</p>
+<ul>
+<li class="docs-nav"><a href="/docs/errors">Errors and warnings</a></li>
+<li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
+<li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
+</ul>
+</nav>
 <main class="docs">
-<p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
+<p class="docs-crumb">Reference · The five steps</p>
 <h1 id="the-settings-step">The Settings step</h1>
 <!-- covers: screens step:settings -->
 <p>On the Settings step you choose how your parts are printed: which
@@ -20,7 +70,7 @@ filaments, printers and profiles on offer come from your
 <a href="/docs/glossary#onshape-group">Onshape group</a>'s configuration, which anyone in it can change in the
 <a href="/docs/glossary#configuration-area">configuration area</a> behind the gear in the header.</p>
 <h2 id="filament-printer-nozzle-and-profile">Filament, Printer, Nozzle and Profile</h2>
-<p><img src="/docs/assets/settings-step.ee86f6e0ff96.png" alt="The Settings step with PETG and the Structural profile chosen for the printer Shop H2S" width="480" height="640"></p>
+<p><img src="/docs/assets/settings-step.7c791a845dd2.png" alt="The Settings step with PETG and the Structural profile chosen for the printer Shop H2S" width="480" height="640"></p>
 <p>The four fields come in this order, one under the other, because each choice limits the next.</p>
 <h3 id="filament">Filament</h3>
 <p>The <strong>Filament</strong> menu lists your Onshape group's filaments by name, in alphabetical order. A
@@ -119,37 +169,40 @@ prints Generic PETG's.&quot; The profile's change then does not apply on the noz
 <h2 id="the-quick-changes">The quick changes</h2>
 <p>Under the four fields are four menus for the settings most often changed for one print. A quick
 change is a change like any other: it and advanced settings edit the same set of changes.</p>
+<div class="table-wrap">
 <table>
+<colgroup><col><col><col></colgroup>
 <thead>
 <tr>
-<th>Menu</th>
-<th>Values</th>
-<th>The setting in Orca</th>
+<th class="cell-short">Menu</th>
+<th class="cell-mid">Values</th>
+<th class="cell-short">The setting in Orca</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Infill</td>
-<td>10, 15, 20, 30, 40, 50, 90 and 100 %</td>
-<td>Sparse infill density</td>
+<td class="cell-short">Infill</td>
+<td class="cell-mid">10, 15, 20, 30, 40, 50, 90 and 100 %</td>
+<td class="cell-short">Sparse infill density</td>
 </tr>
 <tr>
-<td>Walls</td>
-<td>2, 3, 4, 5 and 6</td>
-<td>Wall loops</td>
+<td class="cell-short">Walls</td>
+<td class="cell-mid">2, 3, 4, 5 and 6</td>
+<td class="cell-short">Wall loops</td>
 </tr>
 <tr>
-<td>Supports</td>
-<td>Off; On, which is tree supports placed automatically</td>
-<td>Enable support</td>
+<td class="cell-short">Supports</td>
+<td class="cell-mid">Off; On, which is tree supports placed automatically</td>
+<td class="cell-short">Enable support</td>
 </tr>
 <tr>
-<td>Brim</td>
-<td>Auto, Off and Outer only</td>
-<td>Brim type</td>
+<td class="cell-short">Brim</td>
+<td class="cell-mid">Auto, Off and Outer only</td>
+<td class="cell-short">Brim type</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>Each menu shows the value the parts will be sliced with: your change when there is one, otherwise the
 profile's own value, which is not marked as a default. Setting a menu back to the profile's value
 removes the change. When the profile's value, or a value set in advanced settings, is not one of the
@@ -166,7 +219,7 @@ or profile therefore clears every change. From your first change until they are 
 under the Profile menu warns you, for example &quot;Changing the filament or the profile clears your 2
 changes.&quot;</p>
 <h2 id="the-summary">The summary</h2>
-<p><img src="/docs/assets/change-details.5c86577316f7.png" alt="The plate summary's change details open under the pill, one line for each changed setting" width="480" height="640"></p>
+<p><img src="/docs/assets/change-details.6fe98266ff61.png" alt="The plate summary's change details open under the pill, one line for each changed setting" width="480" height="640"></p>
 <p>From the Settings step on, three short lines under the header sum up what you are printing, the same
 on every step:</p>
 <ol>
@@ -226,5 +279,18 @@ who removed it.</li>
 layout on the Layout step.</li>
 </ul>
 </main>
+<nav class="page-toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+<li class="docs-nav"><a href="/docs/settings-step#filament-printer-nozzle-and-profile">Filament, Printer, Nozzle and Profile</a></li>
+<li class="docs-nav"><a href="/docs/settings-step#the-quick-changes">The quick changes</a></li>
+<li class="docs-nav"><a href="/docs/settings-step#the-summary">The summary</a></li>
+<li class="docs-nav"><a href="/docs/settings-step#the-check-of-a-profile">The check of a profile</a></li>
+<li class="docs-nav"><a href="/docs/settings-step#advanced-settings">Advanced settings</a></li>
+<li class="docs-nav"><a href="/docs/settings-step#the-h2ss-08-mm-nozzle">The H2S's 0.8 mm nozzle</a></li>
+<li class="docs-nav"><a href="/docs/settings-step#notifications-on-this-step">Notifications on this step</a></li>
+</ul>
+</nav>
+</div>
 </body>
 </html>

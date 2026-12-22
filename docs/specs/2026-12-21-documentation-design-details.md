@@ -171,7 +171,7 @@ with what you see when it worked:
 8. The printer connector's own screen and its connection check.
 
 Then three more situations: a print that fails at the printer, another user's change to the
-configuration, and the work kept across a reload. The page ends with "Back to the contents".
+configuration, and the work kept across a reload. As the last how-to page it ends with Previous alone.
 Links: `errors` throughout, `printer-connector`, `printer-status`. Pictures: `preview-failure`,
 `printer-not-connected`, `panel-line-retrying`, `configuration-changed`.
 
@@ -449,12 +449,20 @@ not in the contents or the reading order.
   - It is written once, in `docs/user/order.json`, which also holds the contents' groups and the
     enforced terms.
   - The renderer, the check and the export read it from there.
-- **First and last lines.** Every page's first line is "PenguinSlicer documentation › Contents",
-  with Contents a link. A how-to page's title carries its number. A how-to page's last line is
-  "Next: <title>", or "Back to the contents" for the last. The renderer writes these lines from
-  `order.json`; a source never writes them.
-- **Layout.** No menu column and no script. The reading column is about 76 characters at a fixed
-  left margin. Tables and code blocks scroll inside themselves.
+- **The lines the renderer adds.** The band, the navigation, the line above the title, the
+  section list and a how-to page's Previous and Next, as
+  [docs/user/README.md](../user/README.md#what-the-renderer-writes) describes them. A how-to
+  page's title carries its number. The renderer writes all of these from `order.json`; a source
+  never writes them.
+- **Layout.** No script. Three columns in a wide window (the navigation, the page, the section
+  list), two below 1360 px, one below 900 px with the navigation under the page; these three
+  widths are the stylesheet's only media queries. The page is up to 60 rem wide and its
+  paragraphs 50 rem. Tables are laid out from what their cells hold and scroll inside
+  themselves, as code blocks do.
+- **Type and spacing.** One type scale, `wizard/src/css/type.css`, shared with the panel: seven
+  text sizes each with its line height, two weights, one letter spacing for capital labels and
+  eight spacing steps. The site uses body text 16/24, table and navigation text 14/20, capital
+  labels 12/16, and headings 18/24, 22/28 and 30/36.
 
 ## Redirects, the anchors they keep, and published addresses
 
@@ -571,8 +579,8 @@ is the only definition of how a heading becomes an anchor. It writes:
 
 - `front/src/penguin_front/docs_pages/<page>.html` for each page source.
 - `front/src/penguin_front/docs_pages/assets/docs.css`, made from the custom properties of
-  `wizard/src/css/panel.css`'s `#wizard` rule (its colours) and its font stack, so it needs no
-  font file. If the owner chooses the dark house style, the stylesheet and the IBM Plex fonts
+  `wizard/src/css/panel.css`'s `#wizard` rule (its colours) and the type scale of
+  `wizard/src/css/type.css`, so it needs no font file. If the owner chooses the dark house style, the stylesheet and the IBM Plex fonts
   come from the owner's viewer instead, and are copied here as files.
 - `wizard/src/help/screen-help-texts.js`, one module exporting `SCREEN_HELP_TEXTS`. For each help
   id it holds:
@@ -687,8 +695,9 @@ and the help icon. `test_printer_icon.py`'s checks at 320 px keep passing with i
 
 The dialog:
 - Below 480 px of panel width it covers the panel: `inset: 0`, the panel's white, 14 px padding.
-- From 480 px it is a sheet 420 px wide at the right edge, full height, with a hairline at its
-  left.
+- From 480 px it is a sheet at the right edge, full height, with a hairline at its left. Its
+  width is two thirds of the panel's, 420 px at least and 800 px at most
+  (`clamp(420px, 66.667cqw, 800px)`), so it widens with Onshape's panel.
 - The backdrop is the panel dimmed: `::backdrop` at `rgba(31, 35, 40, 0.35)`.
 - Body text is 14 px with line height 1.45, and the title 18 px, as the panel's.
 - The body scrolls inside the dialog, and the foot stays at its bottom.

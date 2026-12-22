@@ -79,11 +79,8 @@ test('index.html loads nothing from another site', () => {
 
 const MOCKUP = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'mockups', 'print-wizard');
 
-test('the panel\'s style sheet is the mockup\'s, byte for byte', () => {
-  const ours = readFileSync(join(dirname(INDEX), 'css', 'panel.css'));
-  const mockup = readFileSync(join(MOCKUP, 'css', 'panel.css'));
-  assert.ok(ours.equals(mockup), 'src/css/panel.css differs from docs/mockups/print-wizard/css/panel.css');
-});
+// (src/css/panel.css was the mockup's byte for byte until Tue 2026-12-22; its type and spacing
+// now follow src/css/type.css by the owner's request, held by type-scale.test.js.)
 
 test('every id of the page is one of the mockup\'s, in the mockup\'s order', () => {
   const ids = (text) => [...text.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);

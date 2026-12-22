@@ -530,7 +530,7 @@ def test_the_parts_step_with_long_names_a_warning_and_the_red_message_has_no_sid
     assert rows[0]["x"] == rows[1]["x"] == lists["x"]
     assert rows[1]["y"] > rows[0]["y"]
     assert lists["width"] <= 480
-    assert lists["x"] - body["x"] == pytest.approx(14, abs=0.5)
+    assert lists["x"] - body["x"] == pytest.approx(16, abs=0.5)   # the panel's edge (type.css)
     if width >= 680:
         assert lists["width"] == 480
     assert w.problems == []

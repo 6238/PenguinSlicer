@@ -68,6 +68,11 @@ A help text says what the screen is for, what to do there, and the two or three 
 people get stuck on. It closes with Escape, its close control or a click outside it. Its
 one link opens the matching documentation page in a new browser tab.
 
+The owner first used it inside Onshape's panel on Tue 2026-12-22: the log shows help opened on
+three screens and its link opening two documentation pages in a new tab. Since that day the
+help overlay takes two thirds of the panel's width when the panel is wide (420 px at least,
+800 px at most).
+
 ## How the documentation stays true
 
 A check runs with the fast tests in about half a second and fails the build when the
@@ -125,7 +130,6 @@ Some smaller review findings were declined or left, each with its reason in
 
 | Not proven | What will show it |
 |---|---|
-| The help overlay and its links inside Onshape's panel | Two lines in the log at the first real use: one when help opens, one when its link is followed |
 | The documentation's steps on a real printer other than the H2S | The pages say plainly which models nobody has tried |
 | The built-in profiles' advice on choosing Layers | A test print; nothing recorded says the profiles were printed since they were chosen, and the pages say so |
 
@@ -162,6 +166,13 @@ Both follow from the rule that the printer's report never changes a picked nozzl
 the owner's to overrule.
 
 ### The look of the pages
+
+After the owner's feedback of Tue 2026-12-22 every page carries the site's navigation (every
+page on the left, the page's sections on the right), tables are laid out from what their cells
+hold, every quoted message is set the same way, and the site and the panel share one type
+scale: seven text sizes each with its line height, two weights and eight spacing steps. The
+stylesheet uses three window widths as media queries, which the house style for documents
+avoids; without them a public site cannot serve both a desktop and a phone.
 
 Built as the design recommended: light, matching PenguinSlicer's own screens. The other
 option is the dark house style the old guide pages had. The backing is in

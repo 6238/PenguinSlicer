@@ -111,10 +111,15 @@ group already has a printer that they can go straight to page 3. Skipping ahead 
 depending on a later page is not.
 
 **Navigation.**
-- Every documentation page starts with one line, "PenguinSlicer documentation › Contents",
-  then its title.
-- A how-to page ends with "Next: <the next how-to page>". The last one ends with "Back to the
-  contents".
+- Every documentation page carries the same navigation: a band across the top with the site's
+  name, and a column on the left listing every page, the how-to pages numbered in their order
+  and the reference pages by group, with the page being read marked.
+- A page with two or more sections lists them on the right under "On this page".
+- Above its title a page says where it is: "How-to · page 3 of 7" or "Reference · The five
+  steps".
+- A how-to page ends with Previous and Next.
+- In a narrow window the section list goes, then the navigation moves under the page, reached by
+  "All pages" in the band.
 - The contents page lists the how-to pages, numbered, under "How-to pages: read these in
   order". The reference pages follow under "Reference", grouped, each with a one-line
   description.
@@ -196,8 +201,8 @@ Nothing is rendered at deploy time.
 - **Cheap for the suite.** The front server reads the documentation folder once per process,
   not once per application its tests build.
 - **The look** follows the wizard: its light colours and type, read from the wizard's style
-  sheet when the stylesheet is rendered, and a reading column of about 76 characters at a
-  fixed left margin. Pictures are shown at the panel's width with a hairline border. The look
+  sheet when the stylesheet is rendered, with the navigation on the left, the page beside it up
+  to 60 rem wide, and tables laid out from what their cells hold. Pictures are shown at the panel's width with a hairline border. The look
   is one of [the owner's choices](#the-owners-choices).
 
 ## The help icon and the help overlay
@@ -235,8 +240,8 @@ help texts cover every screen. A fast test fails when a screen the wizard regist
 
 **How it behaves.**
 - The help overlay is a modal dialog laid out by the panel's width. Below 480 px it covers the
-  whole panel. From 480 px it is a sheet 420 px wide at the panel's right edge, with the panel
-  dimmed beside it.
+  whole panel. From 480 px it is a sheet at the panel's right edge, two thirds of the panel wide (420 px at
+  least, 800 px at most), with the panel dimmed beside it.
 - It shows "Help" over the screen's name, then the help text, then one link at the bottom:
   "Read more: <the documentation page's title>".
 - Opening puts the focus on its close button (×), and Tab stays inside the dialog.
