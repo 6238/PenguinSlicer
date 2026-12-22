@@ -194,8 +194,9 @@ Three things say what the wizard is, and they are consulted in this order.
 
 - **The look follows the mockup.** [The mockup](../docs/mockups/print-wizard/index.html),
   at its version 8, is a set of faked screens drawn before any of the wizard existed. The
-  wizard looks the same: the same layout, elements, order, colours, type and wording at
-  each width. Where matching is cheap it matches, and taking over the mockup's style
+  wizard looks the same: the same layout, elements, order, colours and wording at
+  each width; its type and spacing follow the panel's one type scale, by the owner's
+  request of Tue 2026-12-22. Where matching is cheap it matches, and taking over the mockup's style
   sheets is the cheap way. Small differences of pixels are acceptable where there is a
   good reason. The mockup is kept in the repository as the reference for the look. Where
   the owner ordered a different look, the order wins; those departures are listed under
@@ -373,6 +374,20 @@ a pale grey background, white cards, a blue accent, body text at 14 px, a step t
 white, and a step tab's hover is light. The font is PenguinCAM's, which starts with the
 system's own font, so the panel looks slightly different on each system; that is
 accepted. The dark house style of the project's documents does not apply to the wizard.
+
+Type and white space follow a small number of patterns, the same on every screen, so that the
+panel reads as one deliberate design rather than a collection of screens made at different
+times (the owner's request of Tue 2026-12-22). There are five text sizes, each with its own
+line spacing: the smallest for capital labels over a group and for counts, a small size for
+field labels, hints, notes and other secondary text, the body size for everything a user reads
+or presses, a larger size for a section's heading and the largest for a screen's title. There
+are two weights, regular and semi-bold; semi-bold marks only headings, names and the one thing
+on a line that matters most, and every button, the main one included, is regular. Capital
+labels are the only spaced-out text. The space between things is likewise a short list of
+steps, and the same relationship always takes the same step: a label sits close to its field,
+fields and cards stand a little further apart, a section's heading has more room above it than
+below. The details file's [Type and spacing](README-details.md#type-and-spacing) lists every
+role and its size, and a test refuses a style sheet that writes a size of its own.
 
 ### The header
 

@@ -1,7 +1,7 @@
 /* Unit 3W3's style (a profile's screen, What it changes, its advanced settings in the area, Add a
    profile), taken from the mockup "before other Onshape groups"
    (docs/mockups/before-other-groups/css/config.css, its fourth round, "a profile's advanced
-   settings in the configuration area"), values unchanged. One file for each unit of stage 3 (made
+   settings in the configuration area"), type and spacing from type.css. One file for each unit of stage 3 (made
    empty by unit 3A), so that units built at the same time never edit one style sheet; the area's own
    rules stay in config.css, which no unit of stage 3 edits (the list's own groups with their counts,
    .grp, .cfg-it-name and .cfg-n, are already there, the area's). */
@@ -9,20 +9,20 @@
 /* (the white text boxes and menus are config.css's, the area's rule) */
 
 /* What it changes, a setting PenguinSlicer no longer has, the way to advanced settings, the example */
-#wizard .cfg-changes { margin: 0 0 8px; padding-left: 18px; font-size: 13px; }
-#wizard .cfg-changes li { margin-bottom: 2px; }
-#wizard .cfg-lost { border: 1px solid #eedc82; border-left: 4px solid var(--warn-line); border-radius: 6px; background: #fff; padding: 8px 10px; margin-bottom: 8px; font-size: 13px; }
+#wizard .cfg-changes { margin: 0 0 12px; padding-left: 16px; }
+#wizard .cfg-changes li + li { margin-top: 4px; }
+#wizard .cfg-lost { border: 1px solid #eedc82; border-left: 4px solid var(--warn-line); border-radius: 6px; background: #fff; padding: 8px 12px; margin-bottom: 8px; }
 #wizard .cfg-adv-entry { margin: 4px 0 8px; }
-#wizard .cfg-example { margin: 0 0 10px; }
+#wizard .cfg-example { margin: 0 0 12px; }
 #wizard .cfg-example[hidden] { display: none; }
 
 /* a profile's advanced settings: the title below 480 px (the band's second row holds the way back and
    the menu of its groups), the tabs, and its column of settings */
-#wizard .cfg-adv-ttl { font-weight: 600; font-size: 16px; margin-bottom: 2px; }
+#wizard .cfg-adv-ttl { font-weight: var(--weight-strong); font-size: var(--text-title); line-height: var(--lh-title); margin-bottom: 2px; }
 @container wiz (min-width: 480px) { #wizard .cfg-adv-ttl { display: none; } }
 /* below 480 px the title stands in the content, so its line follows it there (the area's own line,
    drawn above the content, is hidden for this one screen) */
-#wizard .cfg-adv-line { display: none; color: #57606a; font-size: 13px; margin-bottom: 10px; overflow-wrap: anywhere; }
+#wizard .cfg-adv-line { display: none; color: #57606a; margin-bottom: 12px; overflow-wrap: anywhere; }
 @container wiz (max-width: 479px) {
   #wizard .cfg-adv-line { display: block; }
   #wizard .cfg-col:has(> .cfg-profile-adv) > .cfg-kind { display: none; }
@@ -40,7 +40,7 @@
 /* a setting kept for each flow: two fields, Standard and High Flow; a flow's value changed from Orca's */
 #wizard .adv-row.two .ctl { grid-column: 1 / -1; justify-self: start; flex-wrap: wrap; gap: 4px 12px; }
 #wizard .adv-row .flow-one { display: inline-flex; align-items: center; gap: 4px; }
-#wizard .adv-row .flow-l { font-size: 12px; color: var(--muted); }
+#wizard .adv-row .flow-l { font-size: var(--text-small); line-height: var(--lh-small); color: var(--muted); }
 #wizard .adv-row .ctl input.differs { border-color: var(--warn-line); box-shadow: 0 0 0 1px var(--warn-line); }
 /* a setting that follows the nozzle and the layers: Orca's value, no control */
-#wizard .adv-row .ctl .ro-value { font-size: 13px; color: var(--muted); }
+#wizard .adv-row .ctl .ro-value { font-size: var(--text-body); line-height: var(--lh-body); color: var(--muted); }

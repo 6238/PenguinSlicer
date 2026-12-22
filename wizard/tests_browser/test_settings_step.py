@@ -134,7 +134,7 @@ def test_the_steps_menus_are_one_column_at_most_480_px_wide_held_at_the_left(set
     # one column: one left edge, each menu below the one before
     assert len({round(b["x"]) for b in boxes}) == 1
     assert all(b["y"] > a["y"] for a, b in zip(boxes, boxes[1:]))
-    assert round(boxes[2]["x"] - body["x"]) == 14
+    assert round(boxes[2]["x"] - body["x"]) == 16   # the panel's edge (type.css)
     assert all(b["width"] <= 480 for b in boxes)
     if px >= 680:
         assert all(round(b["width"]) == 480 for b in boxes)
@@ -279,7 +279,8 @@ def test_every_control_of_advanced_settings_keeps_one_right_edge_whatever_its_un
 
 def look_of(w, selector):
     return w.page.locator(selector).first.evaluate("""e => { const s = getComputedStyle(e);
-        return {bg: s.backgroundColor, weight: s.fontWeight, caps: s.fontVariantCaps, colour: s.color, size: s.fontSize,
+        return {bg: s.backgroundColor, weight: s.fontWeight, caps: s.fontVariantCaps, transform: s.textTransform,
+                spacing: s.letterSpacing, colour: s.color, size: s.fontSize,
                 rule: s.borderBottomWidth + ' ' + s.borderBottomStyle, top: parseFloat(s.paddingTop) + parseFloat(s.marginTop),
                 bottom: parseFloat(s.paddingBottom) + parseFloat(s.marginBottom)}; }""")
 
@@ -298,9 +299,12 @@ def test_the_three_levels_of_advanced_settings_read_apart(settings_page):
     head = w.page.locator("#adv-body .adv-sec-head").first.bounding_box()
     card = w.page.locator("#adv-body .adv-sec").first.bounding_box()
     assert abs(head["width"] - (card["width"] - 2)) <= 0.5
-    # a setting group's heading: small capitals, muted, semi-bold, no rule under it, more space above
-    assert group["caps"] == "all-small-caps" and group["colour"] == "rgb(90, 101, 112)" and group["weight"] == "600"
-    assert section["caps"] == "normal" and section["weight"] == "700"
+    # a setting group's heading: the type scale's capital label (micro, strong, uppercase, spaced),
+    # muted, no rule under it, more space above; the section's heading is lead, strong, not capitals
+    assert group["transform"] == "uppercase" and group["spacing"] != "normal" and group["size"] == "11px"
+    assert group["colour"] == "rgb(90, 101, 112)" and group["weight"] == "600"
+    assert section["transform"] == "none" and section["caps"] == "normal"
+    assert section["weight"] == "600" and section["size"] == "16px"
     assert group["rule"].startswith("0px")
     assert group["top"] > group["bottom"]
     # the chevrons and the rows are as they were: one size, neither lighter
@@ -426,7 +430,8 @@ def test_a_changed_setting_is_marked_with_the_profiles_value_and_reset(settings_
     assert "changed" in row.get_attribute("class")
     assert row.locator(".was").inner_text() == "Profile 0.24 mm Reset"
     assert page.locator("#adv-sec-Quality .ct").inner_text() == "· 1 changed"
-    assert page.locator("#adv-grp-Quality-Layer-height .ct").inner_text() == "· 1 changed"
+    # (the group's heading is a capital label: its words are read from the text, not as drawn)
+    assert page.locator("#adv-grp-Quality-Layer-height .ct").text_content() == "· 1 changed"
     assert page.locator("#adv-sub").inner_text() == "Structural, 1 changed"
     page.click("#adv-reset-layer_height")
     assert changes(w) == []

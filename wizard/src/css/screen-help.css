@@ -1,5 +1,5 @@
 /* The help icon and the help overlay (the user documentation's design; its details' "The help icon
-   and the help overlay"). A style sheet of its own, so panel.css stays the mockup's byte for byte.
+   and the help overlay"). A style sheet of its own, in the type scale of type.css.
    The widths follow the panel's container queries on #wizard, like every screen of the panel. */
 
 /* ---- the help icon: a 20 px question mark in a circle, in the accent, at the right end of each
@@ -17,28 +17,29 @@
    a sheet at the panel's right edge, full height, the panel dimmed beside it: 420 px wide at least,
    two thirds of the panel as the panel widens, 800 px at most. */
 #wizard .screen-help-sheet { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0;
-                             padding: 14px; border: 0; background: var(--panel); color: var(--ink);
-                             font-size: 14px; line-height: 1.45; overflow: hidden; }
+                             padding: 16px; border: 0; background: var(--panel); color: var(--ink);
+                             font-size: var(--text-body); line-height: var(--lh-body); overflow: hidden; }
 #wizard .screen-help-sheet[open] { display: flex; flex-direction: column; }
 #wizard .screen-help-sheet::backdrop { background: rgba(31, 35, 40, 0.35); }
 @container wiz (min-width: 480px) {
   #wizard .screen-help-sheet { left: auto; width: clamp(420px, 66.667cqw, 800px); border-left: 1px solid var(--line); }
 }
-#wizard .screen-help-top { display: flex; align-items: flex-start; gap: 8px; flex: none; margin-bottom: 10px; }
+#wizard .screen-help-top { display: flex; align-items: flex-start; gap: 8px; flex: none; margin-bottom: 12px; }
 #wizard .screen-help-heads { flex: 1; min-width: 0; }
-#wizard .screen-help-kind { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
-#wizard .screen-help-sheet h2 { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+#wizard .screen-help-kind { font-size: var(--text-micro); line-height: var(--lh-micro); font-weight: var(--weight-strong); color: var(--muted); text-transform: uppercase; letter-spacing: var(--caps-spacing); }
+#wizard .screen-help-sheet h2 { margin: 0; font-size: var(--text-title); line-height: var(--lh-title); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 #wizard .screen-help-close { flex: none; width: 28px; height: 28px; margin: -4px -4px 0 0; padding: 0; border: 0; border-radius: 6px;
-                             background: none; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; }
+                             background: none; color: var(--muted); font-size: var(--text-title); line-height: var(--lh-title); cursor: pointer; }
 #wizard .screen-help-close:hover { color: var(--ink); background: var(--hover); }
 #wizard .screen-help-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* the body scrolls inside the dialog; the foot stays at its bottom */
 #wizard .screen-help-body { flex: 1; min-height: 0; overflow-y: auto; overflow-wrap: anywhere; }
-#wizard .screen-help-body p { margin: 0 0 10px; }
-#wizard .screen-help-body ul { margin: 0 0 10px; padding-left: 20px; }
-#wizard .screen-help-body li { margin: 0 0 4px; }
-#wizard .screen-help-body strong { font-weight: 600; }
-#wizard .screen-help-foot { flex: none; padding-top: 10px; border-top: 1px solid var(--line); }
+#wizard .screen-help-body p { margin: 0 0 12px; }
+#wizard .screen-help-body ul { margin: 0 0 12px; padding-left: 16px; }
+#wizard .screen-help-body li { margin: 0; }
+#wizard .screen-help-body li + li { margin-top: 4px; }
+#wizard .screen-help-body strong { font-weight: var(--weight-strong); }
+#wizard .screen-help-foot { flex: none; padding-top: 12px; border-top: 1px solid var(--line); }
 #wizard .screen-help-foot:empty { display: none; }
 #wizard .screen-help-foot a { color: var(--accent); text-decoration: none; }
 #wizard .screen-help-foot a:hover { text-decoration: underline; }

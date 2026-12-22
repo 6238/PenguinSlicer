@@ -1,6 +1,6 @@
 /* The wizard's own additions to css/panel.css, which is the mockup's style sheet (version 8)
-   taken over byte for byte and never edited here. Only what the mockup never drew, or what
-   the page around the panel needs, is styled in this file. */
+   with its type and spacing set by css/type.css. Only what the mockup never drew, or what
+   the page around the panel needs, is styled in this file, in the same type scale. */
 
 /* The page: the panel fills the tab, on the panel's own background. */
 html, body { margin: 0; height: 100%; }
@@ -15,14 +15,14 @@ body { background: #f6f8fa; }
    the page by itself). A press passes through the line to what is under it, but for its link and
    button, so the user's next move reaches the view at once. */
 #wizard .step-why {
-  position: absolute; top: 100%; left: 0; right: 0; margin: 0; padding: 4px 14px 5px;
+  position: absolute; top: 100%; left: 0; right: 0; margin: 0; padding: 4px 16px;
   background: var(--panel); border-bottom: 1px solid var(--line);
   box-shadow: 0 2px 4px rgba(31, 35, 40, 0.08); pointer-events: none;
 }
 #wizard .step-why button { pointer-events: auto; }
 #wizard .step-why.slow { color: var(--warn); }
 #wizard .step-why .linkish { font-size: inherit; line-height: inherit; }
-#wizard .step-why .btn.small { margin-left: 2px; padding: 1px 8px; }
+#wizard .step-why .btn.small { margin-left: 2px; padding: 0 8px; }
 
 /* The configuration's name is plain text for a user in one group (the guide's departure from
    decision 2), so it keeps the line's own colour. */
@@ -44,7 +44,7 @@ body { background: #f6f8fa; }
 /* The Parts step. The switch beside the upload area (designed in the guide): "Read STL files
    in:" and two radio buttons, in the mockup's line under the upload area. */
 #wizard .upload-units label { white-space: nowrap; cursor: pointer; }
-#wizard .upload-units input[type="radio"] { margin: 0 3px 0 0; vertical-align: -2px; accent-color: var(--accent); }
+#wizard .upload-units input[type="radio"] { margin: 0 4px 0 0; vertical-align: -2px; accent-color: var(--accent); }
 /* A row's picture holder adds no box of its own: the picture is the mockup's .thumb. */
 .part-item .thumb-holder { display: contents; }
 /* the mockup fades an arriving part's picture, an img there and a canvas here */
@@ -66,15 +66,15 @@ body { background: #f6f8fa; }
 #wizard .filament-pick.has-colour select { padding-left: 30px; }
 /* Advanced settings: a number that may be a percentage, and a text, which a number field cannot hold,
    in the number field's look. */
-#wizard .adv-row .ctl input.num-text { width: 78px; padding: 4px 6px; font-size: 13px; text-align: right; }
-#wizard .adv-row .ctl input.text-value { width: 150px; padding: 4px 6px; font-size: 13px; }
+#wizard .adv-row .ctl input.num-text { width: 78px; padding: 4px 6px; font-size: var(--text-body); line-height: var(--lh-body); text-align: right; }
+#wizard .adv-row .ctl input.text-value { width: 150px; padding: 4px 6px; font-size: var(--text-body); line-height: var(--lh-body); }
 #wizard .adv-rail button .n[hidden] { display: none; }
 /* The slicing card's line that the slicer restarted (designed in the guide), boxed as the mockup's
    connection lines are, in the panel's grey. */
 #wizard .conn.restart { background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); }
 /* The result: the slice service's warnings in amber under the quiet line (the mockup drew none), and
    the place of the layer preview when it cannot be drawn. */
-#wizard .result-warnings { margin: -4px 0 10px; padding-left: 16px; font-size: 12px; color: var(--warn); }
+#wizard .result-warnings { margin: -4px 0 12px; padding-left: 16px; font-size: var(--text-small); line-height: var(--lh-small); color: var(--warn); }
 #wizard .result-warnings[hidden], #wizard .preview-view-box[hidden] { display: none; }
 /* Past three warnings the rest are folded under a line that counts them (designed here). */
 #wizard .result-warnings li.more-warnings { list-style: none; margin-left: -16px; }
@@ -82,14 +82,16 @@ body { background: #f6f8fa; }
 #wizard .result-warnings li.more-warnings ul { margin: 2px 0 0; padding-left: 16px; }
 #wizard .preview-view-message .msg { margin-top: 0; }
 /* The readout under the view is one line even at 320 px (the guide; the mockup's wraps there): below
-   480 px the row's gaps narrow, the spacer gives way to Reset view's own margin, and the two small
-   buttons lose 4 px each, so that "4250 / 4250 · 339.9 mm" fits beside Reset view and the "?". */
+   480 px the row's gaps narrow to 2 px (4 px before the "?"), the spacer gives way to Reset view's
+   own margin, and the two small buttons lose 4 px each, so that "4250 / 4250 · 339.9 mm" fits
+   beside Reset view and the "?" inside the panel's 16 px edges. */
 /* While the file is read, "Reading the sliced file: 37%" is longer than any figure: below 480 px the
    two small buttons, which can do nothing until the first layer is drawn, give it their room. The
    readout never pushes the row past the panel's edge: should a text still not fit, it is cut. */
 #wizard #layer-readout { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @container wiz (max-width: 479.98px) {
-  #wizard .layer-row { gap: 4px; }
+  #wizard .layer-row { gap: 2px; }
+  #wizard .layer-row #btn-preview-help { margin-left: 2px; }
   #wizard .layer-row .spacer { display: none; }
   #wizard .layer-row #btn-preview-view { margin-left: auto; }
   #wizard .layer-row .btn.icon { min-width: 24px; padding-left: 6px; padding-right: 6px; }
@@ -101,7 +103,7 @@ body { background: #f6f8fa; }
    a finish, grey square for a stop. */
 #wizard .pstat { position: relative; }
 #wizard .pstat .pbadge { position: absolute; top: 0; left: 15px; width: 10px; height: 10px; box-sizing: border-box;
-                         border-radius: 50%; border: 1px solid var(--panel); color: #fff; font-size: 8px; font-weight: 700;
+                         border-radius: 50%; border: 1px solid var(--panel); color: #fff; font-size: 8px; font-weight: var(--weight-strong);
                          line-height: 8px; text-align: center; pointer-events: none; }
 #wizard .pstat .pbadge[hidden] { display: none; }
 #wizard .pstat .pbadge.b-failed { background: var(--danger); }
@@ -116,18 +118,18 @@ body { background: #f6f8fa; }
 .pstat-pop .pp-tail[hidden], .pstat-pop .pp-pair[hidden], .pstat-pop .pp-unpair[hidden],
 .pstat-pop .pp-error[hidden], .pstat-pop .pp-unpair-line[hidden], .pstat-pop .pp-stop-error[hidden] { display: none; }
 /* Stop following's refusal under its link, as the pairing form's under its field */
-.pstat-pop .pp-stop-error { margin-top: 6px; font-size: 12px; color: var(--danger); }
+.pstat-pop .pp-stop-error { margin-top: 4px; font-size: var(--text-small); line-height: var(--lh-small); color: var(--danger); }
 /* The pairing form (designed in the guide; the mockup never drew it): the label as the panel's
    field labels, the field and Pair on one line, a refusal in red under them. */
-.pstat-pop .pp-pair { margin-top: 10px; }
-.pstat-pop .pp-pair-label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.pstat-pop .pp-pair { margin-top: 12px; }
+.pstat-pop .pp-pair-label { display: block; color: var(--muted); font-size: var(--text-small); line-height: var(--lh-small); margin-bottom: 4px; }
 .pstat-pop .pp-pair-row { display: flex; gap: 6px; }
-#wizard .pstat-pop .pp-pair-row input { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
-.pstat-pop .pp-error { margin-top: 6px; font-size: 12px; color: var(--danger); }
+/* the pairing code, typed in capitals and figures, spaced as a capital label */
+#wizard .pstat-pop .pp-pair-row input { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; letter-spacing: var(--caps-spacing); }
+.pstat-pop .pp-error { margin-top: 4px; font-size: var(--text-small); line-height: var(--lh-small); color: var(--danger); }
 .pstat-pop .pp-pair .btn[aria-busy="true"] { cursor: progress; opacity: 0.75; }
 /* Unpair this printer: a quiet link at the bottom, under a hairline; off, it is grey. */
-.pstat-pop .pp-unpair { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
-#wizard .pstat-pop .pp-unpair-link { font-size: 12px; }
+.pstat-pop .pp-unpair { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
 #wizard .pstat-pop .pp-unpair-link:disabled { color: var(--muted); cursor: default; text-decoration: none; }
 .pstat-pop .pp-unpair-line { margin-top: 4px; }
 .pstat-pop .pp-unpair-line.pp-error { color: var(--danger); }
@@ -136,26 +138,26 @@ body { background: #f6f8fa; }
    numbered list like the slicing card's stages, the two fields of a change in the pairing form's
    look, each opened by a quiet link, and "Troubleshooting details" as a quiet grey block, its lines
    wrapping at 320 px. */
-.pstat-pop .pp-todo-head { margin-top: 10px; font-size: 12px; font-weight: 600; }
-.pstat-pop .pp-steps { margin: 4px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.45; }
-.pstat-pop .pp-steps li + li { margin-top: 3px; }
+.pstat-pop .pp-todo-head { margin-top: 12px; font-weight: var(--weight-strong); }
+.pstat-pop .pp-steps { margin: 4px 0 0; padding-left: 16px; font-size: var(--text-small); line-height: var(--lh-small); }
+.pstat-pop .pp-steps li + li { margin-top: 4px; }
 .pstat-pop .pp-steps a, .pstat-pop .pp-change-line a { color: var(--accent); text-decoration: none; }
 .pstat-pop .pp-steps a:hover, .pstat-pop .pp-change-line a:hover { text-decoration: underline; }
 .pstat-pop .pp-change[hidden], .pstat-pop .pp-trouble[hidden], .pstat-pop .pp-change-line[hidden] { display: none; }
-.pstat-pop .pp-change { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
-#wizard .pstat-pop .pp-change-toggle { font-size: 12px; align-self: flex-start; }
+.pstat-pop .pp-change { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+#wizard .pstat-pop .pp-change-toggle { align-self: flex-start; }
 .pstat-pop .pp-change-form { margin-top: 4px; }
 .pstat-pop .pp-change-form[hidden] { display: none; }
-.pstat-pop .pp-change-label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.pstat-pop .pp-change-label { display: block; color: var(--muted); font-size: var(--text-small); line-height: var(--lh-small); margin-bottom: 4px; }
 .pstat-pop .pp-change-row { display: flex; gap: 6px; }
 #wizard .pstat-pop .pp-change-row input { flex: 1; min-width: 0; }
 .pstat-pop .pp-change-form .btn[aria-busy="true"] { cursor: progress; opacity: 0.75; }
-.pstat-pop .pp-change-where { margin-top: 4px; color: var(--muted); font-size: 12px; }
-.pstat-pop .pp-change-line { margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; }
+.pstat-pop .pp-change-where { margin-top: 4px; color: var(--muted); font-size: var(--text-small); line-height: var(--lh-small); }
+.pstat-pop .pp-change-line { margin-top: 4px; font-size: var(--text-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
 .pstat-pop .pp-change-line.pp-change-refused { color: var(--danger); }
-.pstat-pop .pp-trouble { margin-top: 10px; padding: 6px 8px; background: var(--panel-2); border-radius: 4px;
-                         color: var(--muted); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
-.pstat-pop .pp-trouble-head { font-weight: 600; margin-bottom: 2px; }
+.pstat-pop .pp-trouble { margin-top: 12px; padding: 8px 12px; background: var(--panel-2); border-radius: 4px;
+                         color: var(--muted); font-size: var(--text-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
+.pstat-pop .pp-trouble-head { font-weight: var(--weight-strong); margin-bottom: 4px; }
 
 /* Send's caret and its menu (the mockup's split button): the menu's items are the mockup's. */
 #wizard #do-menu[hidden] { display: none; }
@@ -167,7 +169,7 @@ body { background: #f6f8fa; }
    look of the panel's other joined boxes. */
 .confirm-pop { position: absolute; z-index: 45; background: var(--panel); color: var(--ink);
                border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(31, 35, 40, 0.14);
-               padding: 8px 12px 10px; font-size: 13px; line-height: 1.45; }
+               padding: 8px 12px 12px; font-size: var(--text-body); line-height: var(--lh-body); }
 .confirm-pop p { margin: 0; }
 .confirm-pop .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 8px; }
 
@@ -179,9 +181,7 @@ body { background: #f6f8fa; }
 .print-card .pc-quiet { margin-top: 8px; }
 .print-card .msg { margin: 8px 0 0; }
 .print-card .pc-acts { gap: 12px; align-items: center; }
-#wizard .print-card .pc-stop { font-size: 13px; }
 #wizard .print-card .pc-stop:disabled, #wizard .pstat-pop .pp-stop:disabled { color: var(--muted); cursor: default; text-decoration: none; }
-#wizard .pstat-pop .pp-stop { font-size: 12px; }
 .pstat-pop .pp-stop-box { margin-top: 4px; }
 
 /* ==== Departures from the mockup on the owner's order (phase 2 review, Wed 2026-12-02). Each is
@@ -194,28 +194,28 @@ body { background: #f6f8fa; }
 /* The Parts step's red messages stay in sight while its list scrolls (the final review, round 1): a
    quantity raised low in a long list that passes the limit shows its reason where the user is. They
    are pinned at the top of the panel's scrolling body on the step's own background, covering the
-   body's 14 px of padding there (the box reaches 12 px up into the title's margin, which its own
+   body's 16 px of padding there (the box reaches 12 px up into the title's margin, which its own
    padding gives back), and at most 200 px of messages tall, scrolling inside themselves past that. */
-#wizard section.step[data-step="parts"] .step-holds { position: sticky; top: -14px; z-index: 4; background: var(--bg);
+#wizard section.step[data-step="parts"] .step-holds { position: sticky; top: -16px; z-index: 4; background: var(--bg);
   margin-top: -12px; padding-top: 12px; max-height: 212px; overflow-y: auto; }
 #wizard .step-holds .msg:first-child { margin-top: 0; }
 /* A message or notification may hold a part's name, which may be one long word (a CAD export's
    name with underscores): it breaks anywhere rather than run past the box's edge. */
 #wizard .msg, #wizard .notice { overflow-wrap: anywhere; }
-#wizard .msg.closable { position: relative; padding-right: 30px; }
-#wizard .msg.closable .n-x { position: absolute; top: 4px; right: 4px; background: none; border: 0; color: var(--muted); font-size: 18px;
-                             line-height: 1; cursor: pointer; padding: 0; width: 24px; height: 24px; }
+#wizard .msg.closable { position: relative; padding-right: 32px; }
+#wizard .msg.closable .n-x { position: absolute; top: 4px; right: 4px; background: none; border: 0; color: var(--muted); font-size: var(--text-title);
+                             line-height: var(--lh-title); cursor: pointer; padding: 0; width: 24px; height: 24px; }
 #wizard .msg.closable .n-x:hover { color: var(--ink); }
 /* A notification's one action (a refused pick's Try again), under its sentences. */
 #wizard .notice .n-action { margin-top: 4px; background: none; border: 0; padding: 0; color: inherit; font: inherit;
-                            font-weight: 600; text-decoration: underline; cursor: pointer; }
+                            font-weight: var(--weight-strong); text-decoration: underline; cursor: pointer; }
 /* The Layout step: what holds Next is said at the top of the step by its status line, under the
    toolbar and above the view, in the red message's style (its red edge at the left, its pale red
    ground, its words bold and red); for a plate that fits the line says so in green. The line's
    height never changes, so nothing above the view moves it on the page. The red messages with
    their buttons sit under the view, as the mockup has them. */
 #wizard .layout-alert:not(.ok):not(.checking) { border-left: 4px solid var(--danger); padding-left: 8px; }
-#wizard .layout-alert:not(.ok):not(.checking) .first { font-weight: 600; }
+#wizard .layout-alert:not(.ok):not(.checking) .first { font-weight: var(--weight-strong); }
 /* While a stored plate waits for its first check the line is neutral: grey words on no ground. */
 #wizard .layout-alert.checking { background: transparent; border-color: transparent; color: var(--muted); cursor: default; padding-left: 0; }
 #wizard #layout-errors:empty { display: none; }
@@ -253,27 +253,27 @@ body { background: #f6f8fa; }
 /* Item 7: in advanced settings every value box and menu keeps one right edge: the unit after it
    has one width whatever it says; a unit that may also be a percentage takes two lines, the unit
    and then "or %". */
-#wizard .adv-row .unit { flex: none; width: 38px; min-width: 38px; line-height: 1.15; white-space: nowrap; }
+#wizard .adv-row .unit { flex: none; width: 38px; min-width: 38px; white-space: nowrap; }
 #wizard .adv-row .unit .or { display: block; }
 
 /* Item 8: the three levels of advanced settings. The section's heading is a tinted band across its
    card, pinned in sight while its rows scroll (below 480 px); from 480 px the rail names the
    section, and the chosen section's name stays pinned at the top of its column. A setting group's
-   heading is another kind of text: small capitals, muted, semi-bold, its changed count beside it,
+   heading is another kind of text: the capital label of the type scale, muted, its changed count beside it,
    no rule under it, more space above than below. Its chevron and the rows are as they were. */
 #wizard .adv-sec-head { background: var(--panel-2); border-radius: 5px; }
-#wizard .adv-sec.open .adv-sec-head { border-radius: 5px 5px 0 0; position: sticky; top: -10px; z-index: 3; }
+#wizard .adv-sec.open .adv-sec-head { border-radius: 5px 5px 0 0; position: sticky; top: -12px; z-index: 3; }
 #wizard .adv-col-top { position: sticky; top: -4px; z-index: 3; background: var(--bg); padding-bottom: 4px; }
-/* Pinned flush with the list's top (above it, the list's padding: 10 px for the accordion, 4 px
+/* Pinned flush with the list's top (above it, the list's padding: 12 px for the accordion, 4 px
    beside the rail; a row would show through it), and a setting reached by the
    keyboard is scrolled clear of the pinned heading: the list keeps the heading's height free at
    its top when it scrolls a control into sight. */
 #wizard .adv-list { scroll-padding-top: 44px; }
 #wizard .adv-sub, #wizard .adv-sec-body .adv-grp .adv-sub, #wizard .adv-sec-body .adv-grp.open:last-child .adv-sub {
-  border-bottom: 0; padding: 14px 0 2px; margin: 0;
-  font-size: 13px; font-weight: 600; font-variant-caps: all-small-caps; letter-spacing: 0.05em; color: var(--muted);
+  border-bottom: 0; padding: 12px 0 4px; margin: 0;
+  font-size: var(--text-micro); line-height: var(--lh-micro); font-weight: var(--weight-strong); text-transform: uppercase; letter-spacing: var(--caps-spacing); color: var(--muted);
 }
-#wizard .adv-sub .ct { font-weight: 600; font-size: 13px; }
+#wizard .adv-sub .ct { font-weight: var(--weight-strong); font-size: inherit; }
 #wizard .adv-sub:hover { color: var(--accent); }
 
 /* PR-10: the one line for how the user's print ended stands where the last-print note stands. A
@@ -282,33 +282,33 @@ body { background: #f6f8fa; }
    Details, as a message's Details are. */
 #wizard .last-print.ended { color: var(--ink); }
 #wizard .last-print.ended::before { content: none; }
-#wizard .last-print .lp-said, #wizard .last-print .lp-todo { display: block; margin-top: 2px; }
+#wizard .last-print .lp-said, #wizard .last-print .lp-todo { display: block; margin-top: 4px; }
 #wizard .last-print .lp-said { color: var(--muted); overflow-wrap: anywhere; }
-#wizard .last-print details { margin-top: 4px; color: var(--muted); font-size: 12px; }
+#wizard .last-print details { margin-top: 8px; color: var(--muted); font-size: var(--text-small); line-height: var(--lh-small); }
 #wizard .last-print details summary { cursor: pointer; }
-#wizard .last-print details div { margin-top: 2px; color: var(--ink); }
-#wizard .last-print .acts { margin-top: 6px; }
+#wizard .last-print details div { margin-top: 4px; color: var(--ink); }
+#wizard .last-print .acts { margin-top: 8px; }
 /* PenguinSlicer's own hint beside a printer's sentence, on its own line under it, in the muted
    colour so that it reads apart from the printer's words. */
-#wizard .msg .ours { color: var(--muted); margin-top: 3px; }
+#wizard .msg .ours { color: var(--muted); margin-top: 4px; }
 
 /* PR-14: "Print from" on the Send step (designed here: the mockup draws no choice of filament
    source), one line for each of the printer's filament sources, a radio button, the spool's colour
    as the Settings step's swatch is drawn, where it is in bold, then its material and name; a source
    that cannot be chosen greyed, with the relay's reason under it. */
 #wizard fieldset.print-from { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
-#wizard fieldset.print-from legend { padding: 0; margin-bottom: 4px; font-size: 13px; font-weight: 600; }
-#wizard .print-from .source { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; font-size: 13px; cursor: pointer; }
+#wizard fieldset.print-from legend { padding: 0; margin-bottom: 4px; font-weight: var(--weight-strong); }
+#wizard .print-from .source { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; cursor: pointer; }
 #wizard .print-from .source.off { color: var(--muted); cursor: default; }
 #wizard .print-from .source input { margin: 2px 0 0; flex: none; }
 #wizard .print-from .swatch { flex: none; width: 12px; height: 12px; margin-top: 2px; border-radius: 3px; border: 1px solid rgba(31, 35, 40, 0.3); }
 #wizard .print-from .swatch.none { background: repeating-linear-gradient(45deg, var(--panel-2) 0 3px, var(--panel) 3px 6px); }
 #wizard .print-from .what { min-width: 0; overflow-wrap: anywhere; }
-#wizard .print-from .where { font-weight: 600; }
-#wizard .print-from .why { display: block; font-size: 12px; }
+#wizard .print-from .where { font-weight: var(--weight-strong); }
+#wizard .print-from .why { display: block; font-size: var(--text-small); line-height: var(--lh-small); }
 /* A source whose spool's tag was not read: a quiet note on its own line under the source, the
    mockup's hint (muted, 12 px), its fuller sentence in the panel's tooltip. */
-#wizard .print-from .not-read { display: block; font-size: 12px; color: var(--muted); }
+#wizard .print-from .not-read { display: block; font-size: var(--text-small); line-height: var(--lh-small); color: var(--muted); }
 #wizard .print-from + div .msg { margin-bottom: 12px; }
 
 /* ==== The Send step as the owner asked after his testing (Sat 2026-12-05), departing from the
@@ -321,7 +321,7 @@ body { background: #f6f8fa; }
 #wizard .send-cols { display: block; }
 /* The footer's Back and Send keep to the same 480 px column on this step, so that the button is
    never the widest thing on a wide panel; its rule and ground still span the panel. */
-#wizard #wiz-nav.on-send { padding-right: max(14px, calc(100% - 494px)); }
+#wizard #wiz-nav.on-send { padding-right: max(16px, calc(100% - 496px)); }
 
 /* One family of message on the step: a white box with a hairline edge, its kind told only by the
    4 px bar at its left (amber a caution, red a failure, blue a fact, green a success); the words
@@ -333,7 +333,7 @@ body { background: #f6f8fa; }
 #wizard section.step[data-step="send"] .msg.info { border-left-color: var(--accent); }
 #wizard section.step[data-step="send"] .msg.ok { border-left-color: var(--ok); }
 #wizard section.step[data-step="send"] .msg .what { color: var(--ink); }
-#wizard section.step[data-step="send"] .print-card .msg { margin: 10px 0 0; }
+#wizard section.step[data-step="send"] .print-card .msg { margin: 12px 0 0; }
 #wizard section.step[data-step="send"] .msg + .msg { margin-top: 8px; }
 #wizard .source-warning:empty { display: none; }
 
@@ -351,27 +351,26 @@ body { background: #f6f8fa; }
 /* The card of the user's last print: the first thing on the step after a print, in the print
    card's shape. A round mark (a tick on green, a cross on red, a square on grey) and the head in
    16 px; for a finish a full green bar and a pale green edge, for a failure a pale red edge. */
-#wizard .print-card.ended .pc-head { gap: 10px; }
-#wizard .print-card.ended .pc-state { font-size: 16px; line-height: 1.3; }
+#wizard .print-card.ended .pc-head { gap: 12px; }
 #wizard .print-card.ended .pc-mark { flex: none; display: inline-flex; align-items: center; justify-content: center;
-  width: 24px; height: 24px; border-radius: 50%; background: var(--muted); color: #ffffff; font-size: 13px; font-weight: 700; line-height: 1; }
+  width: 24px; height: 24px; border-radius: 50%; background: var(--muted); color: #ffffff; font-size: var(--text-body); font-weight: var(--weight-strong); line-height: var(--lh-body); }
 #wizard .print-card.ended.done { border-color: #aceebb; }
 #wizard .print-card.ended.done .pc-mark { background: var(--ok); }
 #wizard .print-card.ended.failed { border-color: #ffcecb; }
 #wizard .print-card.ended.failed .pc-mark { background: var(--danger); }
-#wizard .print-card.ended.stopped .pc-mark { font-size: 10px; }
-#wizard .print-card.ended .pc-file { margin: 4px 0 0 34px; word-break: normal; overflow-wrap: anywhere; }
-#wizard .print-card.ended .pc-bar { margin: 10px 0 8px; }
-#wizard .print-card.ended .pc-file + .pc-grid { margin-top: 10px; }
-#wizard .print-card.ended .pc-todo { margin-top: 10px; font-size: 13px; }
-#wizard .print-card.ended details { margin-top: 8px; color: var(--muted); font-size: 12px; }
+#wizard .print-card.ended.stopped .pc-mark { font-size: var(--text-micro); line-height: var(--lh-micro); }
+#wizard .print-card.ended .pc-file { margin: 4px 0 0 36px; word-break: normal; overflow-wrap: anywhere; }
+#wizard .print-card.ended .pc-bar { margin: 12px 0 8px; }
+#wizard .print-card.ended .pc-file + .pc-grid { margin-top: 12px; }
+#wizard .print-card.ended .pc-todo { margin-top: 12px; font-size: var(--text-body); line-height: var(--lh-body); }
+#wizard .print-card.ended details { margin-top: 8px; color: var(--muted); font-size: var(--text-small); line-height: var(--lh-small); }
 #wizard .print-card.ended details summary { cursor: pointer; }
-#wizard .print-card.ended details div { margin-top: 2px; color: var(--ink); }
+#wizard .print-card.ended details div { margin-top: 4px; color: var(--ink); }
 #wizard #send-ended:empty, #wizard #send-live:empty { display: none; }
 
 /* After a print, sending again is under a small heading and the footer's button is drawn as a
    secondary button (white, blue edge and words): still one press away, never the loudest thing. */
-#wizard .send-again { margin: 18px 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+#wizard .send-again { margin: 16px 0 8px; font-size: var(--text-lead); line-height: var(--lh-lead); font-weight: var(--weight-strong); color: var(--muted); }
 #wizard .send-again[hidden] { display: none; }
 #wizard.print-ended #final-action .btn.primary { background: var(--panel); color: var(--accent); border-color: var(--accent); }
 #wizard.print-ended #final-action .btn.primary:hover:not(:disabled) { background: #ddf4ff; }
@@ -390,19 +389,19 @@ body { background: #f6f8fa; }
 /* The group details: a joined box in the printer details' look, one row a group, the current one
    checked; a row is a full-width button, the check in a column of its own so the names line up. */
 .group-pop { position: absolute; z-index: 40; background: var(--panel); border: 1px solid var(--line); border-radius: 0 8px 8px 8px;
-             box-shadow: 0 6px 18px rgba(31, 35, 40, 0.14); padding: 4px; font-size: 13px; }
+             box-shadow: 0 6px 18px rgba(31, 35, 40, 0.14); padding: 4px; font-size: var(--text-body); line-height: var(--lh-body); }
 .group-pop.shifted { border-radius: 8px; }
 .group-pop[hidden] { display: none; }
 .group-pop .gp-list { list-style: none; margin: 0; padding: 0; }
 #wizard .group-pop .gp-row { display: flex; align-items: baseline; gap: 6px; width: 100%; text-align: left; background: none; border: 0;
   padding: 6px 8px; border-radius: 4px; font: inherit; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
 #wizard .group-pop .gp-row:hover, #wizard .group-pop .gp-row:focus-visible { background: var(--panel-2); outline: none; }
-#wizard .group-pop .gp-row.current { font-weight: 600; }
+#wizard .group-pop .gp-row.current { font-weight: var(--weight-strong); }
 .group-pop .gp-check { flex: none; width: 14px; color: var(--accent); }
 
 /* Sign out: a quiet link on a line of its own under Back and Next, on every step. */
 #wiz-nav { flex-wrap: wrap; row-gap: 4px; }
-#wizard #wiz-nav .nav-foot { flex: 1 0 100%; margin: 0 0 -4px; text-align: center; font-size: 12px; line-height: 16px; }
+#wizard #wiz-nav .nav-foot { flex: 1 0 100%; margin: 0 0 -4px; text-align: center; font-size: var(--text-small); line-height: var(--lh-small); }
 #wizard #wiz-nav .nav-foot[hidden] { display: none; }
 #wizard #wiz-nav .sign-out { color: var(--muted); font-size: inherit; }
 #wizard #wiz-nav .sign-out:hover { color: var(--ink); }
@@ -419,5 +418,5 @@ body { background: #f6f8fa; }
   display: flex; flex-direction: column; justify-content: center; align-items: center;
   height: 100%; text-align: center;
 }
-#wizard #in-place.centred .msg { border: 0; background: none; padding: 0; margin: 0; max-width: 360px; font-size: 14px; }
+#wizard #in-place.centred .msg { border: 0; background: none; padding: 0; margin: 0; max-width: 360px; font-size: var(--text-body); line-height: var(--lh-body); }
 #wizard #in-place.centred .msg .acts { justify-content: center; margin-top: 12px; }

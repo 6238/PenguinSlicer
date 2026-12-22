@@ -402,7 +402,7 @@ implementer may read Orca's source to understand a method and never copies its c
 | File of the mockup | What it carries | Taken over |
 |---|---|---|
 | [index.html](../docs/mockups/print-wizard/index.html), from `#wizard` down | The markup of every screen of the panel: `#wiz-header` (with `#pstat`, `#config-info`, `#stepbar`, `#step-why`, `#pstat-pop`), `#wiz-body` (`#wiz-summary`, `#chg-pop`, `#last-print`, `#notices`), each step's body, `#wiz-nav` (`#btn-back`, `#btn-next`, `#final-action`), `#advanced` | Its structure and wording, as the template of each screen. The rest of the file (`#scenario`, `#frame`, `#standalone`) is the mockup's stand-in page and is not taken |
-| [css/panel.css](../docs/mockups/print-wizard/css/panel.css) | The panel's whole look: PenguinCAM's light theme, the header and the compact stepper, the printer-status icon and its details, the body and plate summary, notifications, each step, the panel's own tooltip, the Send step's cards, Back and Next, advanced settings, the wider panel | Taken over as the wizard's style sheet, the cheap way to match. Its rules are on the panel by container queries |
+| [css/panel.css](../docs/mockups/print-wizard/css/panel.css) | The panel's whole look: PenguinCAM's light theme, the header and the compact stepper, the printer-status icon and its details, the body and plate summary, notifications, each step, the panel's own tooltip, the Send step's cards, Back and Next, advanced settings, the wider panel | Taken over as the wizard's style sheet, the cheap way to match, its type and spacing since set by the type scale ([Type and spacing](#type-and-spacing)). Its rules are on the panel by container queries |
 | [css/frame.css](../docs/mockups/print-wizard/css/frame.css) | The page around the panel: the scenario strip and the stand-in Onshape tab | Not taken |
 | [js/wizard.js](../docs/mockups/print-wizard/js/wizard.js) | How each screen is put together and changes: the steps, advanced settings, the faked export, progress, the Send step, the printer-status icon | A reference for the look and order of each screen and state; the behaviour is this file's |
 | [js/layout3d.js](../docs/mockups/print-wizard/js/layout3d.js) | The Layout view: selecting, dragging, the rotation handle, the patches, the view buttons, the gestures | A reference for how the gestures feel; rewritten against real parts, in the worker's terms |
@@ -429,7 +429,8 @@ script made without ids, phase 3's and the owner's own, and the gear `#config-op
 configuration area's ids (`#config`, `#cfg-band`, `#cfg-line`, `#cfg-close`, `#cfg-menu`,
 `#cfg-nav`, `#cfg-head`, `#cfg-body`), which come from the mockup of the plan before other
 Onshape groups (`docs/mockups/before-other-groups/`). `wizard/src/css/panel.css` is
-the mockup's style sheet byte for byte (the same test checks it), and
+the mockup's style sheet with its type and spacing set by `wizard/src/css/type.css`
+([Type and spacing](#type-and-spacing)), and
 `wizard/src/css/wizard.css` holds only what the mockup never drew: the page's own background,
 the panel line's amber and its link and button, the configuration's name as plain text, the
 Send step's one button with both corners rounded, and the confirmation. `wizard/src/css/config.css`
@@ -457,10 +458,10 @@ and place) and `tests_browser/test_panel.py` in Chromium, on Playwright's fake c
 - The look is PenguinCAM's light theme
   ([decision 1](../docs/mockups/print-wizard/DECISIONS.md#whole-panel)), as `css/panel.css`
   holds it: background `#f6f8fa`, cards `#ffffff`, controls `#eef1f4`, lines `#d0d7de`, text
-  `#1f2328` and `#5a6570`, accent `#2f81f7`; body text 14 px, line height 1.45, PenguinCAM's
-  font stack (which starts with the system's font, so the panel differs slightly by
-  system); step tabs and pills 12 px; step title 18 px; buttons 8 by 14 px, radius 6 px; body
-  padding 14 px. Amber text is `#9a6700` (the borders keep `#d29922`), and a step tab's hover
+  `#1f2328` and `#5a6570`, accent `#2f81f7`; PenguinCAM's font stack (which starts with the
+  system's font, so the panel differs slightly by system); buttons 8 by 12 px, radius 6 px;
+  body padding 16 px; sizes, weights and white space as [Type and spacing](#type-and-spacing)
+  says. Amber text is `#9a6700` (the borders keep `#d29922`), and a step tab's hover
   is light. The project documents' dark house style does not apply to the wizard.
 
 | From | What changes | Mockup |
@@ -484,6 +485,54 @@ widths, with no element reaching past the panel's right edge, and the step tabs 
 from 480 px and across a widening; `make -C wizard look` writes pictures of the panel beside
 the mockup's at 320, 480, 520 and 680 px into `docs/orchestration/phase-2/look/wizard-2/`, with
 an `index.html` that shows each pair side by side, for a person to look at.
+
+### Type and spacing
+
+Every font size, line height, weight and letter spacing of the panel is a token of
+`wizard/src/css/type.css` (the owner's request of Tue 2026-12-22: a small number of consistent
+patterns, so that the panel looks professional). `index.html` links it before `panel.css`; the
+Connect page's `onshape/src/open/open.css`, which loads no other style sheet, copies the tokens
+it uses under the same names. Five sizes serve the panel, each with its line height: micro 11/16,
+small 12/16, body 14/20, lead 16/24 and title 18/24 (h2 22/28 and h1 30/36 are the documentation
+site's); two weights, regular 400 and strong 600; one letter spacing, `--caps-spacing` 0.04em,
+for capital labels. The same role always takes the same token, on every screen:
+
+| Role | Token |
+|---|---|
+| A screen's title: a step's title, advanced settings', a configuration screen's (in its head from 480 px, in the band below), the help overlay's | title, strong |
+| A section's heading inside a screen: "What it changes", "For download", advanced settings' section (the accordion's card and the column's head), the slicing card's and the print card's head and percentage, the busy printer's card, "Send again" | lead, strong |
+| A box's own heading: the printer details' "Printers", "What to do", Save as profile's title, Print from, the count over Add a filament's rows, "Troubleshooting details" | body, strong |
+| A capital label over a group: the configuration band's caption, FILAMENTS in the list and the menu, a setting group in advanced settings, a group in a menu of rows, the help overlay's kind | micro, strong, uppercase, `--caps-spacing` |
+| Body text: sentences, a message's and a notification's text, the line under a screen's title, list rows, menu items, tabs, a popover's text, the tooltip, field values, buttons (all regular, the primary one too), a link alone on its line | body, regular |
+| Emphasis inside body text: a part's or a printer's name, a message's first sentence, the current menu item, a figure's value, the header's "PenguinSlicer" | body, strong |
+| Secondary text: field labels, hints and notes under a field, a refusal under a field, a row's second line, a figure's label, the plate summary, the header's configuration line, the step pills, the printer-status icon, the panel line, the Sign out line, a small button, a message's Details, advanced settings' units and "Profile 6 Reset" | small, regular |
+| A link inside a line | the line's own |
+| A count badge, the compact stepper's number, the print card's stage track, the labels over the 3D views | micro |
+
+A glyph takes the token whose line height fits its box: × is title in its 24 px box, › and ▾
+lead, the "?" body. Three glyphs whose box is smaller than any line height keep a value of their
+own, each listed with its reason in `tests/type-scale.test.js` (`EXCEPTIONS`): the printer
+glyph's corner badge (8 px in a 10 px circle), the badge beside a printer's name in the printer
+details (a 14 px line in a 14 px circle) and the Layout view's face marks (a 14 px line in a
+16 px square).
+
+White space between text and blocks uses the steps 2, 4, 6, 8, 12, 16, 24 and 36 px, each
+relationship always the same step: the panel's edges 16 (the header and footer bars 12 above and
+below); a screen's title to what follows 12; block to block (fields, cards, message groups,
+notifications) 12; a section heading 16 above and 8 below; row to row (parts, configuration
+rows, history entries, stacked messages) 8; a label to its field and a field to its hint or
+refusal 4; a sentence to the next inside a box and list item to list item 4; a box's actions or
+Details after its sentences 8; the padding of messages, notifications and popovers 8 by 12 and of
+cards 12; paragraphs in the help overlay 12; list indents 16. The inside of a control (a field's
+or a button's padding, a pill's) keeps its own geometry, as do the 3D views, icon boxes and
+borders.
+
+`tests/type-scale.test.js` reads every `.css` under `wizard/src/css/` and `open.css` and fails,
+naming file and line, on a `font-size`, `line-height`, `font-weight`, `letter-spacing`, `font` or
+`font-family` whose value is not a token of `type.css` (or `inherit`, or an exception), on a size
+set without its own line height in the same rule, on h2 or h1 in the panel, and on a copy in
+`open.css` that differs from `type.css`. The mockup stays the reference for layout, elements,
+order, colours and wording, and is never edited.
 
 ### The header
 
@@ -6732,8 +6781,8 @@ see a name built from pieces (`'set' + 'Timeout'`, `Date[n]`); review catches th
 clock is the frames seam; a progress stream is read through the transport seam's `chunks`. So the suite needs
 no network and never waits. `tests/page.test.js` holds `index.html` to the contract's rules
 (one version placeholder, no inline script, no `style` element or attribute, nothing loaded
-from another site), `css/panel.css` to the mockup's byte for byte, and the page's ids to the
-mockup's. The tools' tests in
+from another site) and the page's ids to the mockup's; `tests/type-scale.test.js` holds every
+style sheet to the type scale ([Type and spacing](#type-and-spacing)). The tools' tests in
 `wizard/tests/python/` run in the same target, on pytest in a random order (pytest-randomly
 prints the seed in pytest's header, `Using --randomly-seed=<seed>`, and passing that
 option repeats an order; the target runs pytest without `-q`, which would
@@ -7561,8 +7610,8 @@ ordered these departures from the mockup's look, built by batch panel-1
 ([its record](../docs/orchestration/phase-2-feedback/records/panel-1.md), pictures in
 [look/panel-1](../docs/orchestration/phase-2-feedback/look/panel-1/README.md)). The guide lists
 them under [The look's departures on the owner's order](README.md#the-looks-departures-on-the-owners-order).
-`css/panel.css` stays the mockup's byte for byte; every one is in `css/wizard.css` or the page's
-code.
+`css/panel.css` stays the mockup's but for type and spacing ([Type and spacing](#type-and-spacing));
+every one is in `css/wizard.css` or the page's code.
 
 | Item | What the mockup has | What the wizard does |
 |---|---|---|

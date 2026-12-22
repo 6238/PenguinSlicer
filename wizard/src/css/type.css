@@ -1,19 +1,59 @@
 /* The type scale: the one place a font size, a line height, a weight, a letter spacing or a
    spacing step is written. Every other style sheet of the panel, and the documentation site's
    docs.css (docs/user/render.py copies this :root block), takes them from here by name, and a
-   test fails a style sheet that writes its own. Each text size comes with its line height, on a
-   4 px grid.
+   test fails a style sheet that writes its own (wizard/tests/type-scale.test.js). Each text size
+   comes with its line height, on a 4 px grid. Linked first by index.html, before panel.css.
 
-   Text roles, smallest first:
-     micro   11/16  capital labels over a group, badges, chips, counts
-     small   12/16  secondary text: hints, captions, table headers, notes under a field
+   Text sizes, smallest first:
+     micro   11/16  capital labels over a group, badges, counts, the small marks over the 3D views
+     small   12/16  secondary text: hints, captions, field labels, notes under a field
      body    14/20  the panel's text, fields, buttons, menus, list rows
      lead    16/24  a section's heading in the panel; the documentation site's body text
      title   18/24  a screen's title in the panel; a third-level heading on the site
      h2      22/28  the site's second-level heading
      h1      30/36  the site's page title
    Two weights: regular for text, strong for headings, names and the one emphasised thing.
-   Capital labels are micro or small, strong, with --caps-spacing; nothing else is letter-spaced. */
+   Capital labels are micro, strong, uppercase, with --caps-spacing; nothing else is
+   letter-spaced but the pairing code's field, typed in capitals.
+
+   The panel's roles, each always the same token on every screen:
+     a screen's title (a step's h2, advanced settings', a configuration screen's,
+       the help overlay's, the configuration band's title below 480 px)        title, strong
+     a section's heading inside a screen ("What it changes", advanced settings'
+       section, the slicing card's and the print card's head, "Send again")    lead, strong
+     a box's own heading (the printer details' "Printers", Save as profile's
+       title, "What to do", Print from, the count over Add a filament's rows)  body, strong
+     a capital label over a group (the band's caption, FILAMENTS in the list,
+       a setting group in advanced settings, a menu's group, the help kind)    micro, strong, caps
+     body text, a message's sentences, a notification, the line under a
+       screen's title, a list row, a menu item, a tab, a popover's text,
+       a tooltip, a field's value, a button, a link alone on its line          body, regular
+     a name in a row, a message's first sentence, the current menu item,
+       a figure's value, the header's "PenguinSlicer"                          body, strong
+     a field's label, a hint or note under a field, a refusal under a field,
+       a row's second line, a figure's label, the plate summary, the header's
+       configuration line, the step pills, the printer-status icon, the panel
+       line, the Sign out line, a small button, a message's Details            small, regular
+     a link inside a line                                                      the line's own
+     a count badge, the step circle's number, the print card's stage track,
+       the labels over the 3D views                                            micro
+   A glyph (×, ›, ▾, a "?" in a circle) takes the token whose line height is its box: ×
+   title in a 24 px box, › and ▾ lead, "?" body. The exceptions the test allows are listed there.
+
+   White space, each relationship always the same step:
+     the panel's edges (header, body, footer, advanced settings, the band)     16 (12 above and
+                                                                               below the bars)
+     a screen's title to what follows                                          12
+     block to block (a field, a card, a message group, notifications)          12
+     section heading: above it 16, below it                                    8
+     row to row (parts, rows, menus' messages, entries, notifications)         8
+     a label to its field, a field to its hint or refusal                      4
+     a sentence to the next inside a box, list item to list item               4
+     a box's actions or Details after its sentences                            8
+     a box's padding: messages, notifications, popovers 8 by 12; cards         12
+     paragraph to paragraph in the help overlay                                12
+     list indent                                                               16
+   The inside of a control (a field's or a button's padding) keeps its own geometry. */
 :root {
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
