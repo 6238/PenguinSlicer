@@ -111,10 +111,15 @@ group already has a printer that they can go straight to page 3. Skipping ahead 
 depending on a later page is not.
 
 **Navigation.**
-- Every documentation page starts with one line, "PenguinSlicer documentation › Contents",
-  then its title.
-- A how-to page ends with "Next: <the next how-to page>". The last one ends with "Back to the
-  contents".
+- Every documentation page carries the same navigation: a band across the top with the site's
+  name, and a column on the left listing every page, the how-to pages numbered in their order
+  and the reference pages by group, with the page being read marked.
+- A page with two or more sections lists them on the right under "On this page".
+- Above its title a page says where it is: "How-to · page 3 of 7" or "Reference · The five
+  steps".
+- A how-to page ends with Previous and Next.
+- In a narrow window the section list goes, then the navigation moves under the page, reached by
+  "All pages" in the band.
 - The contents page lists the how-to pages, numbered, under "How-to pages: read these in
   order". The reference pages follow under "Reference", grouped, each with a one-line
   description.
