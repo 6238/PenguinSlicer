@@ -7468,7 +7468,7 @@ the configuration changes. It changes no front server route; its one new shape i
 
 [The user documentation's build plan](../docs/plans/2026-12-21-documentation-plan.md) (its design
 [User documentation: design](../docs/specs/2026-12-21-documentation-design.md)), built Mon
-2026-12-21 as the wizard's part of its units `help`, `pictures` and `join`, not yet shipped:
+2026-12-21 as the wizard's part of its units `help`, `pictures` and `join`, shipped that day:
 
 27. **The help icon, the help overlay, the help lines and the links in one module.** Built
     against the stub help texts, then the rendered ones
