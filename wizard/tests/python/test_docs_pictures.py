@@ -267,12 +267,18 @@ def test_only_the_pictures_whose_bytes_changed_are_written_with_the_manifest(tmp
     assert set(manifest["pictures"]) == {"same", "other"}
 
 
-def rgb_png(width, height, pixel, filter_kind=0):
-    """A small RGB PNG of one colour, its rows under one PNG filter."""
-    row = bytes(pixel) * width
-    if filter_kind == 1:                     # Sub: each byte less the one a pixel before
-        row = bytes((row[i] - (row[i - 3] if i >= 3 else 0)) & 255 for i in range(len(row)))
-    raw = b"".join(bytes([filter_kind]) + row for _ in range(height))
+def rgb_png(width, height, pixel, filter_kind=0, odd=None):
+    """A small RGB PNG of one colour, its rows under one PNG filter; `odd`, (x, y, pixel), one
+    pixel of another colour."""
+    rows = []
+    for y in range(height):
+        row = bytearray(bytes(pixel) * width)
+        if odd and odd[1] == y:
+            row[odd[0] * 3:odd[0] * 3 + 3] = bytes(odd[2])
+        if filter_kind == 1:                 # Sub: each byte less the one a pixel before
+            row = bytearray((row[i] - (row[i - 3] if i >= 3 else 0)) & 255 for i in range(len(row)))
+        rows.append(bytes(row))
+    raw = b"".join(bytes([filter_kind]) + row for row in rows)
     chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
@@ -281,13 +287,15 @@ def rgb_png(width, height, pixel, filter_kind=0):
 def test_a_picture_a_level_apart_is_the_same_picture_and_a_changed_one_is_not(tmp_path):
     """Chromium draws a blurred shadow a level apart from one take to the next on a loaded machine:
     that is no change, so CHECK=1 names only pictures that show something else, the same every run."""
-    shown = rgb_png(5, 3, (245, 247, 249))
-    assert docs_pictures.same_picture(shown, rgb_png(5, 3, (246, 248, 250), filter_kind=1))
-    assert not docs_pictures.same_picture(shown, rgb_png(5, 3, (200, 247, 249)))
-    assert not docs_pictures.same_picture(shown, rgb_png(5, 4, (245, 247, 249)))
+    shown = rgb_png(8, 4, (245, 247, 249))                               # 32 pixels
+    assert docs_pictures.same_picture(shown, rgb_png(8, 4, (246, 248, 250), filter_kind=1))
+    # an anti-aliased corner: one pixel 12 levels apart is still the same picture
+    assert docs_pictures.same_picture(shown, rgb_png(8, 4, (245, 247, 249), odd=(7, 2, (233, 247, 249))))
+    assert not docs_pictures.same_picture(shown, rgb_png(8, 4, (200, 247, 249)))
+    assert not docs_pictures.same_picture(shown, rgb_png(8, 5, (245, 247, 249)))
     (tmp_path / "noise.png").write_bytes(shown)
     (tmp_path / "stale.png").write_bytes(shown)
-    outcome = docs_pictures.write_pictures({"noise.png": rgb_png(5, 3, (246, 248, 250)), "stale.png": rgb_png(5, 3, (20, 20, 20))},
+    outcome = docs_pictures.write_pictures({"noise.png": rgb_png(8, 4, (246, 248, 250)), "stale.png": rgb_png(8, 4, (20, 20, 20))},
                                            tmp_path, check=False, source_hash="abc")
     assert outcome.written == ["stale.png"]
     assert (tmp_path / "noise.png").read_bytes() == shown

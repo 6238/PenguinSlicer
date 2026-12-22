@@ -221,9 +221,10 @@ It writes only the pictures that show something else, into
 - **Budgets:** 300,000 bytes a picture and 8,000,000 in all; the command refuses a picture over
   either, and the front server's suite holds both from the files.
 - **What counts as a change.** Two takes of an unchanged screen are not always the same bytes: on a
-  loaded machine Chromium draws a blurred shadow a level apart from one take to the next. A picture
-  changed only when its size differs or a colour channel of a pixel moves more than
-  `PIXEL_TOLERANCE` (8 of 255); text drawn or gone moves channels by tens to hundreds.
+  loaded machine Chromium draws a blurred shadow a level apart from one take to the next, and an
+  anti-aliased corner a little more. A picture changed only when its size differs or more than
+  `PIXELS_PAST_TOLERANCE` (16) pixels have a colour channel more than `PIXEL_TOLERANCE` (8 of 255)
+  apart; one figure of text drawn or gone moves about 300 pixels by tens to hundreds.
 - **`CHECK=1`** takes every picture into a scratch folder, which it names, and lists the ones that
   show something else than the committed ones, writing nothing in the checkout. Another machine or
   browser draws every picture slightly differently, so it runs in the agent container with the

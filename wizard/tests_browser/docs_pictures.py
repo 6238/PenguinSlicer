@@ -16,8 +16,9 @@ them.
   (`text_faults`). A request the scene does not answer, or an error
   of the page, refuses the picture too.
 - A picture over MAX_PICTURE_BYTES, or all of them over MAX_ALL_BYTES, is refused (`budget_faults`).
-- Only a picture that shows something else is written (`write_pictures`): bytes that differ but
-  pixels no more than PIXEL_TOLERANCE apart in any channel are the same picture (`same_picture`),
+- Only a picture that shows something else is written (`write_pictures`): bytes that differ with
+  at most PIXELS_PAST_TOLERANCE pixels more than PIXEL_TOLERANCE apart in a channel are the same
+  picture (`same_picture`),
   since Chromium draws a blurred shadow a level apart from take to take on a loaded machine; the manifest gives each picture's
   size, pixel size, SHA-256 and the hash of wizard/src it was taken from.
 - CHECK=1 takes every picture into a scratch folder, prints the names that differ from the committed
@@ -250,9 +251,12 @@ def source_hash(folder=WIZARD / "src"):
 #: rasterises a blurred shadow a level apart from one take to the next on a loaded machine (seen:
 #: change-details.png, 1,830 pixels of the change details' shadow one level apart, under a load of
 #: 14; the review of the whole build met the same on six pictures under a load of 5 to 8), so bytes
-#: alone named a different set of pictures each run. A changed screen moves channels by tens to
-#: hundreds where text is drawn or gone.
+#: alone named a different set of pictures each run. An anti-aliased corner can move one pixel
+#: further (seen: parts-empty.png, one pixel of the drop area's dashed corner 12 levels apart), so
+#: up to PIXELS_PAST_TOLERANCE pixels may pass the tolerance. A changed screen moves hundreds of
+#: pixels by tens to hundreds of levels: one figure of text at twice the density is about 300 pixels.
 PIXEL_TOLERANCE = 8
+PIXELS_PAST_TOLERANCE = 16
 _CHANNELS = {0: 1, 2: 3, 4: 2, 6: 4}
 
 
@@ -294,8 +298,8 @@ def png_pixels(data):
 
 
 def same_picture(old, new):
-    """Whether two takes show the same screen: the same bytes, or the same size and kind with no
-    colour channel more than PIXEL_TOLERANCE apart."""
+    """Whether two takes show the same screen: the same bytes, or the same size and kind with at
+    most PIXELS_PAST_TOLERANCE pixels having a colour channel more than PIXEL_TOLERANCE apart."""
     if old == new:
         return True
     try:
@@ -304,8 +308,14 @@ def same_picture(old, new):
         return False
     if a[:3] != b[:3]:
         return False
-    return all(ra == rb or max(abs(x - y) for x, y in zip(ra, rb)) <= PIXEL_TOLERANCE
-               for ra, rb in zip(a[3], b[3]))
+    channels, past = a[2], 0
+    for ra, rb in zip(a[3], b[3]):
+        if ra == rb:
+            continue
+        past += len({i // channels for i, (x, y) in enumerate(zip(ra, rb)) if abs(x - y) > PIXEL_TOLERANCE})
+        if past > PIXELS_PAST_TOLERANCE:
+            return False
+    return True
 
 
 Outcome = collections.namedtuple("Outcome", "written differ folder")

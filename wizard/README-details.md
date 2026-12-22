@@ -663,8 +663,9 @@ copied, and each setting's Orca `explanation` set aside first; since the review 
 2026-12-21 it also refuses a name in any case, a serial number in lower case or of figures only,
 an email address, a host name but `OWN_HOSTS`, a home folder's path and an IPv6 address, and a
 fast test runs `take()` with its browser, page and panel stood in for. A picture is written, or
-named by `CHECK=1`, only when it shows something else (`same_picture`: a different size, or a
-colour channel more than `PIXEL_TOLERANCE`, 8, apart; the PNG decoded by the standard library),
+named by `CHECK=1`, only when it shows something else (`same_picture`: a different size, or more
+than `PIXELS_PAST_TOLERANCE`, 16, pixels with a colour channel more than `PIXEL_TOLERANCE`, 8,
+apart; the PNG decoded by the standard library),
 since Chromium rasterises a blurred shadow a level apart from take to take under load; the layer
 preview's rest (`at_rest`) is bounded by `HANG_GUARD_S` of the machine's time; and `Panel` moves
 the page's clock to the scene's time only once no fetch of the opening is on its way, as the
