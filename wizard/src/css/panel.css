@@ -192,7 +192,7 @@
 .adv-effect li + li { margin-top: 4px; }
 #wizard .adv-effect .linkish { display: block; text-align: left; color: #0b5cd5; }
 .setup-grid { display: block; }
-.upload-units { margin: 8px 0 0; }
+#wizard p.upload-units { margin: 8px 0 12px; }
 
 /* ---- Parts (PenguinCAM .select-status, #parts-list, .part-item) ---- */
 .select-status { padding: 12px; border: 1px dashed var(--line); border-radius: 8px; text-align: center; color: var(--ink); background: var(--panel); font-size: var(--text-body); line-height: var(--lh-body); margin-bottom: 8px; }
