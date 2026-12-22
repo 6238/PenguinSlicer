@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="penguin-docs-inputs" content="da236238b713f49935b38fcf1bbe444e9d7591382fe6638f57aafe80befbb261">
+<title>5. Keep the printer connector running · PenguinSlicer documentation</title>
+<link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
+</head>
+<body>
+<main class="docs">
+<p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
+<h1 id="keep-the-printer-connector-running">5. Keep the printer connector running</h1>
+<p>The <a href="/docs/glossary#printer-connector">printer connector</a> is the program, set up on page 2, that
+links PenguinSlicer to the printer. It runs on a computer on the same network as the printer.
+PenguinSlicer hands it each print, and it passes the print to the printer and reports back what
+the printer is doing. While it is not running, PenguinSlicer cannot see the printer or send
+anything to it: the <a href="/docs/glossary#printer-status-icon">printer-status icon</a> reads Not connected,
+and the <a href="/docs/glossary#printer-details">printer details</a> say the printer connector is offline.</p>
+<p>The sections below each cover one task: checking that it runs, starting and restarting it,
+keeping it up to date, and moving it. PenguinSlicer's messages link to them when they ask you to
+do one of these things. You do every task on the computer running the printer connector, and you
+do not need to be the person who set it up.</p>
+<p>If the printer connector has never been set up, follow <a href="/docs/set-up-a-printer">Set up a printer</a>
+instead.</p>
+<h2 id="before-you-start-where-the-printer-connector-is">Before you start: where the printer connector is</h2>
+<p>It is one file, <code>connector.py</code>, in a folder of its own. Whoever set it up chose that folder.
+Beside the file is a folder named <code>printer-connector</code>, which holds its settings and its log.
+You will not need to open that folder, but it is how you know you have found the right place.
+If you do not know where the file is, search the computer for <code>connector.py</code>: in File Explorer on
+Windows, in Finder on macOS. In PenguinSlicer, the printer connector's screen in the
+<a href="/docs/glossary#configuration-area">configuration area</a>, under <strong>Printers</strong>, says which kind of
+computer it runs on, when PenguinSlicer knows.</p>
+<p>The settings in the <code>printer-connector</code> folder hold the pairing and the printers'
+<a href="/docs/glossary#access-code">access codes</a>. Leave the folder where it is and do not delete it.
+Without it, the printer connector would have to be paired again and every printer added again.</p>
+<p>It runs in a terminal window: PowerShell on Windows, Terminal on macOS, a terminal on Linux. The
+printer connector has no icon and no window of its own. It is the text in that terminal window,
+and closing the window stops it.</p>
+<p>You control it with three commands, typed in that folder. <code>status</code> checks it, and <code>run</code> starts
+it. The third, <code>pair</code>, gives it a new pairing code, which you then type into PenguinSlicer; it
+asks you nothing. How you type them depends on the computer:</p>
+<table>
+<thead>
+<tr>
+<th>Computer</th>
+<th>Check</th>
+<th>Start</th>
+<th>Pair again</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows</td>
+<td><code>uv run connector.py status</code></td>
+<td><code>uv run connector.py run</code></td>
+<td><code>uv run connector.py pair</code></td>
+</tr>
+<tr>
+<td>macOS or Linux</td>
+<td><code>./connector.py status</code></td>
+<td><code>./connector.py run</code></td>
+<td><code>./connector.py pair</code></td>
+</tr>
+</tbody>
+</table>
+<p>On macOS and Linux, the Windows form (<code>uv run connector.py status</code>) works too. Use it if the
+short form says <code>permission denied</code>.</p>
+<p>Each command first fetches the latest version of the printer connector's program from
+PenguinSlicer. It says nothing when that works. When it cannot fetch it, it says so in one line
+and carries on with the version it already has:</p>
+<pre><code>Could not fetch the printer connector's latest code; running the copy on this computer.
+</code></pre>
+<p>So a printer connector that worked before keeps working while PenguinSlicer cannot be reached.</p>
+<h2 id="check-that-it-is-running">Check that it is running</h2>
+<p>Do this first, even when you think the printer connector has stopped. If it is still running,
+starting a second copy does not help: two copies would both talk to the printer and to
+PenguinSlicer at once, which the printer connector is not built for. The check does not stop or
+change a printer connector that is running.</p>
+<ol>
+<li>On the computer running the printer connector, open a new terminal window. On Windows, open
+PowerShell from the Start menu. On macOS, open Terminal from Applications, then Utilities.</li>
+<li>In that window, go to the folder that holds <code>connector.py</code>: type <code>cd</code>, a space and the
+folder's path, then press Enter. If the path has a space in it, put it in quotes, for example
+<code>cd &quot;C:\Users\Sam\Printer Connector&quot;</code>.</li>
+<li>Type the check command for this computer from the table above, such as
+<code>uv run connector.py status</code>, and press Enter.</li>
+</ol>
+<p>The command takes a few seconds, longer when a printer does not answer, because each test waits
+several seconds before it gives up. For each printer the printer connector serves, it shows the
+printer's IP address and <a href="/docs/glossary#serial-number">serial number</a>, then six steps that test
+whether this computer can connect to that printer. Then it asks PenguinSlicer what it sees.</p>
+<p>The last line begins with <code>PenguinSlicer:</code> and answers the question:</p>
+<ul>
+<li><code>PenguinSlicer: answering; it hears the printer connector and shows the printer as online</code>
+means it is running and PenguinSlicer hears it. You do not need to start it.</li>
+<li>A line that ends <code>shows the printer as offline</code>, or that says PenguinSlicer
+<code>has not yet heard the printer connector run since it started</code>, means it is not running, or has
+not reached PenguinSlicer for the last two minutes.
+<a href="/docs/run-the-printer-connector#start-it">Start it</a>.</li>
+<li><code>PenguinSlicer: not reachable</code> means this computer cannot get to PenguinSlicer at all. Check
+that the computer is connected to the internet, then run the check again.</li>
+<li>A line that says PenguinSlicer <code>no longer accepts the printer connector's pairing</code>, that
+<code>someone removed this printer connector there</code>, or that the printer connector is <code>not paired</code>,
+means it must be paired again. If the printer connector is running, look at its window first:
+it already shows a new pairing code. If it is not running,
+<a href="/docs/run-the-printer-connector#start-it">start it</a>, and its window then shows one. In
+PenguinSlicer, open the configuration area with the gear, choose <strong>Printers</strong>, then
+<strong>Add a printer connector</strong>, and type that pairing code. Then add any printer that is no longer
+listed, as <a href="/docs/set-up-a-printer#add-the-printer">Add the printer</a> on page 2 says.</li>
+<li>A line that says PenguinSlicer <code>did not recognise this printer connector's pairing</code> means the
+same, but the printer connector does not show a new pairing code by itself. If it is running,
+stop it first: press Ctrl-C in its window. Then type <code>uv run connector.py pair</code> on Windows, or
+<code>./connector.py pair</code> on macOS and Linux, and press Enter. Then start it, and type the pairing
+code its window shows as above.</li>
+<li>A line that says it is <code>waiting for the pairing code</code> means the pairing code it shows has not
+been typed into PenguinSlicer yet. Type it under <strong>Add a printer connector</strong>, as above.</li>
+</ul>
+<p>For each printer, the line that begins with <code>printer:</code> after the six steps says whether this
+computer can connect to that printer. It reads
+<code>printer: answering; all six steps of the connection check passed</code> when it can. When it cannot,
+it says what is in the way in one sentence, and what to do. That is about the printer and the
+network, not about whether the printer connector runs. The printer details in PenguinSlicer say
+the same and give the steps. <a href="/docs/printer-connector#the-connection-check">The connection check</a>
+explains each step.</p>
+<p>When the printer refused the access code, the line says &quot;The printer refused the access code.
+Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's
+screen in the configuration area, press Change beside Access code and type it there.&quot; On an H2S
+the access code is under Settings, then LAN Only. Press <strong>Save</strong> once it is typed.</p>
+<h2 id="start-it">Start it</h2>
+<p>Start the printer connector only after <a href="/docs/run-the-printer-connector#check-that-it-is-running">the check</a>
+said it is not running.</p>
+<ol>
+<li>Check that the computer is on, awake and connected to the internet.</li>
+<li>Open a new terminal window and go to the folder that holds <code>connector.py</code>, as in steps 1 and 2
+of the check.</li>
+<li>Type the start command for this computer, <code>uv run connector.py run</code> on Windows or
+<code>./connector.py run</code> on macOS and Linux, and press Enter.</li>
+<li>Leave the window open. You can make it small, but closing it stops the printer connector.</li>
+</ol>
+<p>The window shows one line when it starts, beginning with the date and the time and naming its
+printer, or how many printers it serves:</p>
+<pre><code>2026-12-15 08:02:11 The printer connector (code 3f9a1c27b0d4, built Mon 2026-12-14 09:20 PST) is running for PenguinSlicer at https://penguinslicer.popcornpenguins.com, for Shop H2S.
+</code></pre>
+<p>The code and build time in brackets identify which version of the printer connector's program is
+running, which helps PenguinSlicer developers if something goes wrong. After that first line the
+window shows a line only when something a person needs to know happens: the printer or
+PenguinSlicer stops answering or comes back, or a print arrives, starts or ends. A quiet window is
+normal. Everything else goes to its log, described at the end of this page.</p>
+<p>Within a minute, the printer details in PenguinSlicer stop saying the printer connector is
+offline and show the printer's state, and the printer-status icon shows a word such as Free.</p>
+<h2 id="restart-it">Restart it</h2>
+<p>PenguinSlicer asks you to restart the printer connector when it needs to start afresh: after you
+change a setting on the computer, such as the Mac's Local Network permission that page 2
+describes, or when this copy is too old for something PenguinSlicer asks of it. A restart
+fetches the latest version of the program, as every start does, and keeps the pairing, so you do
+not need a new pairing code.</p>
+<ol>
+<li>On the computer running the printer connector, find the terminal window where it runs. Its
+lines begin with the date and the time.</li>
+<li>Click in that window and press Ctrl-C (the Control key and C together). The window shows
+<code>The printer connector is stopping.</code> and then waits for a new command.</li>
+<li>In the same window, type the start command again, <code>uv run connector.py run</code> on Windows or
+<code>./connector.py run</code> on macOS and Linux, and press Enter. On most computers the Up arrow key
+brings back the last command.</li>
+</ol>
+<p>The window shows the line that says the printer connector is running, and within a minute
+PenguinSlicer shows the printer's state again.</p>
+<p>If you cannot find the window,
+<a href="/docs/run-the-printer-connector#check-that-it-is-running">check that it is running</a>. If the check
+says it is not, <a href="/docs/run-the-printer-connector#start-it">start it</a>: that is the restart. If the
+check says it is running and no window is open, the computer starts the printer connector by
+itself: see
+<a href="/docs/run-the-printer-connector#a-computer-that-starts-it-by-itself">A computer that starts it by itself</a>.</p>
+<p>On a Mac, after you turn on the Local Network permission: macOS gives that permission to the
+terminal app. To be sure the printer connector gets it, quit Terminal (the Terminal menu, then
+Quit Terminal), open it again, and start the printer connector in the new window. Start it in a
+plain Terminal window, not inside a <code>tmux</code> or <code>screen</code> session started earlier: macOS has been
+seen to refuse the local network to a program in such a session even with the permission on.</p>
+<h2 id="after-the-update-getting-your-printer-back">After the update: getting your printer back</h2>
+<p>Now and then an update of PenguinSlicer changes how it and the printer connector talk to each
+other. A printer connector that was already running keeps its pairing and its printers, but it
+cannot send prints or report the printer's state until it restarts and fetches the new version.
+Until then, PenguinSlicer shows the printer as Not connected, and the printer details and the
+Send step say that the printer connector needs a restart to take PenguinSlicer's update. Whoever
+can use the computer running the printer connector restarts it there. Nobody needs to pair it
+again.</p>
+<p>A print that was going on the printer during the update goes on printing. The printer connector
+sends the printer nothing while it waits for the restart.</p>
+<ol>
+<li>On the computer running the printer connector, restart it as
+<a href="/docs/run-the-printer-connector#restart-it">Restart it</a> says. Its window then shows the line
+that says the printer connector is running.</li>
+<li>In PenguinSlicer, look at the printer-status icon at the top of the panel. Within a minute it
+shows the printer's state again, such as Free, in place of Not connected.</li>
+</ol>
+<p>The printer is then back as it was: you can send to it, and a print that was going during the
+update shows how it ended.</p>
+<p>If the printer is not listed after the restart, add it again: open the configuration area with
+the gear and choose <strong>Printers</strong>. If the printer connector itself is not listed, choose
+<strong>Add a printer connector</strong> and type the pairing code its window shows. Then add the printer
+with its name, serial number, IP address and access code, as
+<a href="/docs/set-up-a-printer#add-the-printer">Add the printer</a> on page 2 says. The <strong>Printers</strong> section
+then lists the printer under its printer connector.</p>
+<h2 id="bringing-the-printer-connector-up-to-date">Bringing the printer connector up to date</h2>
+<p>There is nothing to install: the printer connector brings itself up to date each time it starts.
+It fetches the latest version of its program from PenguinSlicer, and what that version needs from
+the public Python package index. So when PenguinSlicer says the printer connector is out of date,
+or that it needs a restart to take PenguinSlicer's update,
+<a href="/docs/run-the-printer-connector#restart-it">restart it</a>. It keeps its pairing and its printers.</p>
+<p>When PenguinSlicer or the package index cannot be reached at a start, the printer connector says
+in one line that it could not fetch the latest version, and runs the one already on the
+computer, so a printer connector that was working keeps working. Only its very first start needs
+both.</p>
+<p>Because the new version arrives with each start, a printer connector that has been running for
+weeks runs the version of the day it started. A restart now and then, after PenguinSlicer has
+been updated, keeps it current.</p>
+<h2 id="after-the-computer-restarts">After the computer restarts</h2>
+<p>Nothing starts the printer connector after the computer restarts, or after the person who
+started it signs out, unless someone set the computer up to do it. Until someone starts it again,
+PenguinSlicer says the printer connector is offline.
+<a href="/docs/run-the-printer-connector#start-it">Start it</a>.</p>
+<p>Sleep has the same effect while it lasts. A computer that sleeps stops the printer connector
+from working, and it carries on when the computer wakes. If PenguinSlicer often says the printer
+connector is offline, set the computer not to sleep while it is plugged in.</p>
+<h2 id="a-computer-that-starts-it-by-itself">A computer that starts it by itself</h2>
+<p>Some computers are set up to run the start command when a person signs in, so that nobody has to
+remember. On Windows that is usually a task in Task Scheduler or a shortcut in the Startup folder.
+On macOS it is usually a login item. The steps for each differ from one computer to the next, so
+this page does not give them.</p>
+<p>On such a computer there may be no terminal window to see, and that is fine.
+<a href="/docs/run-the-printer-connector#check-that-it-is-running">The check</a> works the same way.</p>
+<p>To restart the printer connector on such a computer, sign out of the computer and sign in again,
+or restart the computer. Then run the check to see that it is running. Do not start a second copy
+in a terminal window.</p>
+<h2 id="moving-the-printer-connector-to-another-computer">Moving the printer connector to another computer</h2>
+<p>The printer connector can move to another computer on the same network as its printers without
+adding any printer again. Its settings, in the <code>printer-connector</code> folder, hold its own identity
+and each printer's serial number, IP address and access code. You copy that folder to the new
+computer and pair the printer connector there again, and PenguinSlicer keeps every printer it
+served.</p>
+<p>On the old computer:</p>
+<ol>
+<li>Stop the printer connector: click in its terminal window and press Ctrl-C. The window shows
+<code>The printer connector is stopping.</code></li>
+<li>Copy <code>connector.py</code> and its <code>printer-connector</code> folder to a USB stick, or to a shared
+folder the new computer can open. Copy both, side by side.</li>
+</ol>
+<p>On the new computer:</p>
+<ol start="3">
+<li>Install uv if it is not there yet, as in
+<a href="/docs/set-up-a-printer#run-the-printer-connector-the-first-time">Run the printer connector the first time</a>
+on page 2.</li>
+<li>Make a folder for the printer connector and copy <code>connector.py</code> and the <code>printer-connector</code>
+folder into it, side by side, as they were on the old computer.</li>
+<li>Open a terminal window in that folder, as in steps 1 and 2 of
+<a href="/docs/run-the-printer-connector#check-that-it-is-running">the check</a>.</li>
+<li>Type <code>uv run connector.py pair</code> on Windows, or <code>./connector.py pair</code> on macOS and Linux, and
+press Enter. It asks nothing. It shows a pairing code and keeps the printers.</li>
+<li>Type the start command, <code>uv run connector.py run</code> on Windows or <code>./connector.py run</code> on macOS
+and Linux, and press Enter. Leave the window open.</li>
+<li>In PenguinSlicer, open the configuration area with the gear, choose <strong>Printers</strong>, then
+<strong>Add a printer connector</strong>. Type the pairing code the window shows, give the printer
+connector the same name it had, and press <strong>Pair</strong>.</li>
+</ol>
+<p>The window then shows that the printer connector is paired with PenguinSlicer, and the
+<strong>Printers</strong> section lists it with all its printers, as before.</p>
+<p>Then, on the old computer, delete the copy of <code>connector.py</code> and its <code>printer-connector</code> folder.
+That copy still holds the printers' access codes. Once the printer connector is paired again on
+the new computer, PenguinSlicer no longer accepts the old copy, so it can do nothing, but the
+access codes should not stay where nobody uses them.</p>
+<h2 id="if-a-command-does-not-work">If a command does not work</h2>
+<ul>
+<li>The terminal says <code>uv</code> is not recognized or not found. The printer connector runs with uv.
+Either it is not installed for the person signed in, or the window was opened before it was
+installed. Open a new terminal window and try again. If that does not help, install uv as in
+<a href="/docs/set-up-a-printer#run-the-printer-connector-the-first-time">Run the printer connector the first time</a>,
+open a new window, and try again.</li>
+<li>The terminal says it cannot find <code>connector.py</code>, or there is no such file. The window is in
+another folder. Go to the folder that holds <code>connector.py</code> with <code>cd</code>, as in step 2 of the
+check, and try again. If the file was saved under another name, such as <code>connector (1).py</code>,
+use that name in quotes: <code>uv run &quot;connector (1).py&quot; status</code>.</li>
+<li>The terminal says <code>permission denied</code> (macOS and Linux). Use the other form of the command:
+<code>uv run connector.py status</code> or <code>uv run connector.py run</code>.</li>
+<li>It says it could not fetch the printer connector's program and there is no copy of it on this
+computer. This computer has never run the printer connector from this folder, and cannot reach
+PenguinSlicer now. Connect the computer to the internet and try again. If this is not the
+folder you expected, look for the right one.</li>
+<li>It says there is no config file, or that the printer connector is not paired. Either this is
+the wrong folder, or the printer connector must be paired again. Look for another
+<code>connector.py</code> first. If there is none, follow <a href="/docs/set-up-a-printer">Set up a printer</a>.</li>
+<li><code>pair</code> says the printer connector is running in another window. Stop it in that window first,
+as in step 2 of <a href="/docs/run-the-printer-connector#restart-it">Restart it</a>, then run <code>pair</code> again.
+Only one copy runs in a folder at a time, and <code>run</code> says the same if you start a second.</li>
+<li>The printer connector is running, but after two minutes PenguinSlicer still says it is offline.
+Check that the computer is connected to the internet. Then run the check and read the line that
+begins with <code>PenguinSlicer:</code>.</li>
+<li>The printer connector is running, and PenguinSlicer says it cannot connect to the printer. The
+printer connector is doing its job. Follow the steps PenguinSlicer shows in the printer
+details: they are about the printer and the network. Page 7 walks through them.</li>
+</ul>
+<h2 id="where-its-log-is">Where its log is</h2>
+<p>The printer connector writes what it does to the file <code>connector.log</code>, in the folder <code>logs</code> inside
+the <code>printer-connector</code> folder beside <code>connector.py</code>. The window shows only what a person needs;
+the log has every try and every step. You do not usually need it: the printer connector also
+sends what it reports to PenguinSlicer, so PenguinSlicer developers can usually see what went
+wrong without asking you for the file. <a href="/docs/printer-connector">The printer connector</a> describes
+every line its window can show.</p>
+<h2 id="what-comes-next">What comes next</h2>
+<p>With the printer connector running, the next page turns to what you print with: how to add a
+filament your <a href="/docs/glossary#onshape-group">Onshape group</a> does not have yet, and how to save
+settings that worked as a profile everyone can choose.</p>
+<p class="docs-next">Next: <a href="/docs/filaments-and-profiles">6. Add a filament and make your own profile</a></p>
+</main>
+</body>
+</html>

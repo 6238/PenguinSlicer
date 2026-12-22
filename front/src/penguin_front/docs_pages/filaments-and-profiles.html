@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="penguin-docs-inputs" content="ddecd7fc7bb1a678de2bb03776eb43ec9c0a3088efad08700b742501d9243482">
+<title>6. Add a filament and make your own profile · PenguinSlicer documentation</title>
+<link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
+</head>
+<body>
+<main class="docs">
+<p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
+<h1 id="add-a-filament-and-make-your-own-profile">6. Add a filament and make your own profile</h1>
+<p>Here you learn to print with a material your <a href="/docs/glossary#onshape-group">Onshape group</a> does
+not have yet, to save slicing settings that worked as a profile everyone can choose, and to undo
+a change to the configuration that went wrong. You need nothing new: everything here is in the
+<a href="/docs/glossary#configuration-area">configuration area</a>, which page 2 opened to add the printer.</p>
+<h2 id="a-filament-or-a-profile">A filament or a profile</h2>
+<p>The configuration your Onshape group shares holds filaments, and each filament holds profiles:</p>
+<ul>
+<li>A filament is a material. Each one is made from a filament in PenguinSlicer's catalog. The
+catalog holds the filament profiles Orca Slicer ships for Bambu Lab printers, such as Generic
+PETG and Bambu PLA Basic. The filament sets the temperatures, the cooling and how fast the
+filament can be pushed.</li>
+<li>A profile is how to print with that filament for one kind of part: its layers, and any
+settings it changes from Orca Slicer's own, such as more walls or more infill. Those settings
+are the profile's <a href="/docs/glossary#advanced-settings">advanced settings</a>, the same full list of
+settings you can open on the Settings step.</li>
+</ul>
+<p>A profile's layers are set by one choice, Layers: Thin, Medium or Thick. For each printer and
+nozzle, PenguinSlicer picks the matching set of Orca Slicer's own print settings, with finer or
+coarser layers. Choose Thin when outlines must be true, such as gear teeth, and accept a longer
+print. Choose Thick for a quick check of shape and fit. Medium suits most parts. In PETG, Thick
+saves less time than you might expect, because how fast the nozzle can melt filament limits the
+speed more than the layer height does.</p>
+<p>So add a filament when you print a material that is not on the Filament menu. Add a profile when
+you print the same material in a new way often enough to want it saved, such as stronger
+brackets or faster drafts.</p>
+<p>Every Onshape group starts with the configuration PenguinSlicer ships, the
+<a href="/docs/glossary#built-in-default">built-in default</a>: PETG with the profiles Structural, Pulley,
+Mount and Draft, PLA with one profile, and G-Flex PETG. The reasons behind each setting of the
+PETG profiles are in
+<a href="/docs/built-in-profiles">The built-in profiles, and why each setting is what it is</a>.</p>
+<p>Whatever you add here, everyone in the Onshape group sees it the next time their panel reads the
+configuration. Nobody has yet printed with a profile an Onshape group made, or with G-Flex
+PETG's: they slice, but look closely at the first print of each.</p>
+<h2 id="add-a-filament">Add a filament</h2>
+<p>Sam wants to print some parts in PLA from a brand Quillmont Makers does not have yet.</p>
+<ol>
+<li>At the top of the panel, press the gear after the configuration's name.</li>
+<li>In the list of sections, under the filaments, choose <strong>Add a filament</strong>.</li>
+<li>In the search box, type a name, brand or material. Sam types PLA. The list narrows as you
+type, and a line counts the filaments that fit your printers.</li>
+<li>If you want, narrow the list further with the <strong>Brand</strong>, <strong>Material</strong> and <strong>Printer</strong> menus.
+<strong>Printer</strong> starts on Your printers, so the list holds only filaments that fit the
+Onshape group's printers.</li>
+<li>Tick the box of each filament you want. A filament the Onshape group already has says so on
+its row.</li>
+<li>Press <strong>Add</strong>.</li>
+</ol>
+<p><img src="/docs/assets/add-filament-search.9d7870ee75d5.png" alt="Add a filament with a search typed and two filaments ticked" width="480" height="640"></p>
+<p>Each filament has a section of its own in the configuration area, listed under its name. The
+section of the first new filament then opens, with a green line naming every filament
+added. Each new filament has one profile, Standard, which prints it as Orca Slicer ships
+it, with Medium layers. If you add a catalog filament the Onshape group already has, the new one
+takes the next free number, such as Generic PETG 2, because two filaments cannot share a name.
+Rename it under <strong>This filament</strong>, then press <strong>Save</strong>.</p>
+<p><img src="/docs/assets/filament-section.db38f4733be9.png" alt="A filament's section" width="480" height="640"></p>
+<p>A configuration holds at most 20 filaments.</p>
+<h2 id="make-a-profile">Make a profile</h2>
+<p>A profile starts as a copy of another and changes from there. Sam wants a profile for brackets
+that carry more load than Structural is meant for.</p>
+<ol>
+<li>In the configuration area, choose the filament, here PETG.</li>
+<li>In its section, press <strong>Add a profile</strong>.</li>
+<li>Under <strong>Name</strong>, type a short name. Sam types Strong.</li>
+<li>Under <strong>What it is for</strong>, describe the parts it suits, in a few words. Other users read this
+as the profile's tooltip on the Settings step.</li>
+<li>Under <strong>Start from</strong>, choose the profile to copy. Sam keeps Structural.</li>
+<li>Press <strong>Add profile</strong>.</li>
+</ol>
+<p>The new profile's screen then opens. It holds:</p>
+<ul>
+<li><strong>Name</strong> and <strong>What it is for</strong>, as you typed them.</li>
+<li><strong>Layers</strong>: Thin, Medium or Thick, chosen as described at the top of this page. On printers
+other than the H2S, nobody has yet checked by slicing that each choice picks the settings it
+should. On such a printer, look at the layer height in the Preview step's layer preview before
+your first print with a new Layers.</li>
+<li><strong>What it changes</strong>: every setting the profile sets differently from Orca Slicer's, in words.</li>
+<li><strong>Edit advanced settings</strong>, which opens the profile's full list of settings.</li>
+</ul>
+<p><img src="/docs/assets/profile-screen.5d70c90320c3.png" alt="A profile's screen" width="480" height="640"></p>
+<p>Change what you need and press <strong>Save</strong>. A profile's changes apply to every printer and nozzle,
+so one profile serves the whole Onshape group.
+<a href="/docs/filaments-section">Filaments and profiles in the configuration area</a> describes every field.</p>
+<h2 id="advanced-settings-in-a-profile">Advanced settings in a profile</h2>
+<ol>
+<li>On the profile's screen, press <strong>Edit advanced settings</strong>. The profile's advanced settings
+open in the configuration area, with two tabs: <strong>Print settings</strong> and <strong>Filament</strong>.</li>
+<li>Find the setting in its section, and type a new value. There is no search box, so go by
+Orca's sections. Structural already has 6 walls and 40% infill, so Sam opens the Strength
+section and sets Wall loops, in its Walls list, to 8, and Sparse infill density, in its Infill
+list, to 60%.</li>
+<li>Go back to the profile's screen with the button at the top. The screen now says your changes
+are not saved.</li>
+<li>Press <strong>Save</strong>.</li>
+</ol>
+<p>Some filament settings, such as the nozzle temperature, depend on the
+<a href="/docs/glossary#nozzle-flow">nozzle flow</a>: whether the nozzle is a standard one or a
+<a href="/docs/glossary#high-flow">High Flow</a> one, which melts more filament per second and usually wants a
+hotter nozzle. Such a setting has two fields, <strong>Standard</strong> and <strong>High Flow</strong>. Fill in the one you
+print with, or both, so that one profile serves both kinds of nozzle.</p>
+<p><img src="/docs/assets/profile-advanced.a8b704494cbb.png" alt="A profile's advanced settings on the Filament tab" width="480" height="640"></p>
+<p>Layer height and line widths cannot be changed here: they follow the nozzle and the Layers.
+A value past what the setting takes is refused in its row, such as &quot;Nozzle temperature must be
+at most 350, not 2400.&quot; <a href="/docs/advanced-settings">Advanced settings</a> lists every setting with the
+values it takes.</p>
+<h2 id="save-as-profile">Save as profile</h2>
+<p>Save as profile is the other way to make a profile: from settings you already printed with,
+rather than from scratch as above. If you changed settings for one print and it came out well,
+you can save those changes as a profile without retyping them.</p>
+<p>Say Sam printed some mounts with thicker walls on the Settings step, and they came out well:</p>
+<ol>
+<li>On the Settings step, press <strong>Advanced settings</strong>.</li>
+<li>Press <strong>Save as profile</strong>.</li>
+<li>Choose a new profile for the filament, or replace one of its profiles.</li>
+<li>Under <strong>Name</strong> and <strong>What it is for</strong>, describe the new profile. Sam names it Heavy. A name
+another profile of the filament already has, such as Strong, is refused.</li>
+<li>Press <strong>Save</strong>.</li>
+</ol>
+<p><img src="/docs/assets/save-as-profile.72fdb7457b2c.png" alt="Save as profile" width="480" height="640"></p>
+<p>The dialog says what is saved: the new profile takes the layers of the profile you started from
+and serves every printer and nozzle. &quot;Layer height and line widths are not saved. They follow
+the nozzle and the layers.&quot; Filament settings are saved for the flow of the nozzle you sliced
+for.</p>
+<p>The dialog then says &quot;Saved Heavy for PETG. Everyone in Quillmont Makers can now choose it.&quot;</p>
+<h2 id="what-other-users-see">What other users see</h2>
+<p>A save changes the configuration for everyone in the Onshape group. Other users' panels read it
+again when they move between steps, open a menu, or come back to the tab. What they see depends
+on where they are:</p>
+<ul>
+<li>Before slicing, they see nothing: the new profile is on the Profile menu next time they look.</li>
+<li>After slicing, the result keeps the file they sliced, and adds a line with <strong>Slice again</strong>:
+&quot;The configuration changed after these parts were sliced.&quot; Their parts are not sliced again
+without them pressing it, since they may be about to send a print they have already checked.</li>
+<li>If their filament or profile was removed, a notification names it and says what the parts
+now use instead, such as &quot;The parts now use PETG · Structural.&quot;</li>
+<li>If they were editing the same screen, their save is refused and the screen says, in amber,
+who saved first and when, with <strong>Save again</strong> and <strong>Revert</strong>: &quot;Save again to add your change to
+theirs, or Revert to see theirs.&quot;</li>
+</ul>
+<h2 id="put-back-an-earlier-save">Put back an earlier save</h2>
+<p>Every save is kept in the History, so a change that went wrong can be undone, by anyone.</p>
+<ol>
+<li>In the configuration area, choose <strong>History</strong>, at the foot of the list of sections. It lists
+every save, newest first, with who made it, when, and what changed.</li>
+<li>Find the last save that was right, and press <strong>Put back</strong> on it.</li>
+<li>Read the question, which names that save and says that later changes are undone but kept in
+the History, and press <strong>Put back</strong>.</li>
+</ol>
+<p><img src="/docs/assets/history-entries.6fbf7f946ef0.png" alt="The History with four entries" width="480" height="640"></p>
+<p>A green line then says what was put back, such as &quot;Put back this Onshape group's
+changes as they were on Tue Dec 15, 4:32 pm.&quot; Put back is itself a save, so it can be undone the
+same way. The History keeps the newest 100 saves.</p>
+<p>Each entry also has <strong>Download</strong>, which saves that version of the configuration as a file, and
+the History has <strong>Put back from a file</strong> at the top. Nobody has yet tried either inside
+Onshape's right panel. If the file chooser does not open there, use PenguinSlicer in a
+Chrome tab, which does the same job. <a href="/docs/configuration-area">The configuration area and the History</a>
+covers the History in full.</p>
+<h2 id="what-comes-next">What comes next</h2>
+<p>The last page is about what happens when something fails: how PenguinSlicer tells you, what it
+does by itself, and how to work through a printer, or its
+<a href="/docs/glossary#printer-connector">printer connector</a>, that cannot be reached.</p>
+<p class="docs-next">Next: <a href="/docs/when-something-goes-wrong">7. When something goes wrong</a></p>
+</main>
+</body>
+</html>

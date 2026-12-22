@@ -379,10 +379,10 @@ def test_no_printer_paired_names_no_printer_and_offers_download_and_the_link(pag
     box = w.page.locator("#send-printer .msg.warn")
     assert box.locator(".what").inner_text() == "Sliced file cannot be sent directly to printer."
     assert box.locator(".todo").inner_text() == "Follow these instructions to pair a printer with PenguinSlicer."
-    # the whole sentence is the link, to the page of instructions on GitHub, in a new tab (item 17)
+    # the whole sentence is the link, to the documentation page "Set up a printer", in a new tab (item 17)
     link = box.locator(".todo a")
     assert link.inner_text() == "Follow these instructions to pair a printer with PenguinSlicer."
-    assert link.get_attribute("href") == "https://github.com/6238/PenguinSlicer/blob/main/docs/guides/how-to-pair-a-printer.md"
+    assert link.get_attribute("href") == "/docs/set-up-a-printer"
     assert link.get_attribute("target") == "_blank"
     assert link.get_attribute("rel") == "noopener"
     assert "Orca" not in box.inner_text() and "Bambu" not in box.inner_text()

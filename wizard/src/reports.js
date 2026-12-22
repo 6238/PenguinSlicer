@@ -7,7 +7,8 @@
 // POST /api/reports/drawing, one for each use of the Layout view and of the Preview step; and the
 // handler that reports every uncaught error and rejected promise as page_failed (watchUncaught).
 // A loop guard's trip is the one report sent again until taken (sendTrip). The page's lines
-// (printer_case_shown, the ending lines, source_chosen) go by POST /api/reports/failure too.
+// (printer_case_shown, the ending lines, source_chosen) go by POST /api/reports/failure too, and so
+// do the help lines (screenHelpLine), on a budget and in a family of their own.
 import { retryWaitS } from './retry.js';
 
 export const REPORTS_PER_MIN = 4;
@@ -52,6 +53,18 @@ const PAGE_LINES = {
   // the History's Download pressed ("The page's line when a History entry's file is downloaded"):
   // the entry's id, nothing of the file
   config_history_downloaded: ['entry'],
+};
+// The help lines (the documentation's details, "The help lines"; contracts/wizard-front-server.md,
+// "The user documentation"): each with its own fields, of the forms the contract gives
+// (a help id of lower-case letters, digits and hyphens up to 40 characters; a page id up to 64).
+// They have their own budget, held apart from take(), and their own family, so that a help line
+// never costs a failure report or a printer line its place.
+export const SCREEN_HELP_LINES_PER_MIN = 4;
+const HELP_ID = /^[a-z0-9-]{1,40}$/;
+const DOCS_PAGE = /^[a-z0-9-]{1,64}$/;
+const SCREEN_HELP_LINES = {
+  screen_help_opened: (f) => (typeof f.in_onshape === 'boolean' ? { in_onshape: f.in_onshape } : null),
+  screen_help_link_followed: (f) => (typeof f.docs_page === 'string' && DOCS_PAGE.test(f.docs_page) ? { docs_page: f.docs_page } : null),
 };
 const BROWSER_CHARS = 40;
 const CARD_CHARS = 120;
@@ -118,7 +131,19 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
   // 400), and whether it refused config_file_chosen (one of stage 2 answers 400) or
   // config_history_downloaded (one of before it): each ends its own
   const refusedLines = new Set();
-  const groupOf = (what) => (what === 'config_file_chosen' || what === 'config_history_downloaded' ? what : 'several printers');
+  const groupOf = (what) => {
+    if (what in SCREEN_HELP_LINES) return 'screen help';
+    return what === 'config_file_chosen' || what === 'config_history_downloaded' ? what : 'several printers';
+  };
+  // the help lines' own budget: the moments of those sent in the last minute
+  const helpSentAt = [];
+  function takeHelp() {
+    const now = clock.now();
+    while (helpSentAt.length && now - helpSentAt[0] >= 60_000) helpSentAt.shift();
+    if (helpSentAt.length >= SCREEN_HELP_LINES_PER_MIN) return false;
+    helpSentAt.push(now);
+    return true;
+  }
 
   // Waits until the limit a minute lets one more report go, and counts it; false when `stop()`
   // says the report is no longer to be sent.
@@ -217,6 +242,24 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
       if (!await waitForLimit(() => !signedIn() || refusedLines.has(kind))) return false;
       const body = { ...headOf(what) };
       for (const name of names) body[name] = fields[name] ?? null;
+      if (await send('/api/reports/failure', body)) return true;
+      refusedLines.add(kind);
+      return false;
+    },
+
+    // screenHelpLine(what, fields): screen_help_opened ({help, in_onshape}) or
+    // screen_help_link_followed ({help, docs_page}), with those fields and nothing else. Its caller
+    // (help/screen-help-overlay.js) sends each at most once per help id per page load. Within
+    // SCREEN_HELP_LINES_PER_MIN, apart from the reports a minute: a line over it is dropped, never
+    // waited for. Once one is not taken (refused by a front server of before them, or lost), no help
+    // line is sent again this page load; the other families go on. Resolves to whether it was taken.
+    async screenHelpLine(what, fields = {}) {
+      const rest = SCREEN_HELP_LINES[what];
+      if (!rest) throw new Error(`${JSON.stringify(what)} is not a help line the contract lists`);
+      const kind = groupOf(what);
+      const own = typeof fields.help === 'string' && HELP_ID.test(fields.help) ? rest(fields) : null;
+      if (!own || refusedLines.has(kind) || !signedIn() || !takeHelp()) return false;
+      const body = { ...headOf(what), help: fields.help, ...own };
       if (await send('/api/reports/failure', body)) return true;
       refusedLines.add(kind);
       return false;

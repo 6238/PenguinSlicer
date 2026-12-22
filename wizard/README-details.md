@@ -96,6 +96,13 @@ a file joined with the real front server, as item 26 under
 [A plate that is open when the configuration changes](#a-plate-that-is-open-when-the-configuration-changes)
 with `filament_overrides_flows` in
 [The configuration and the table of settings](#the-configuration-and-the-table-of-settings).
+Of the user documentation, the help icon and the help overlay are built (Mon 2026-12-21, not yet
+shipped) against the rendered help texts and joined with the real front server for the help
+link, as the item under [The user documentation](#the-user-documentation) lists it:
+[The help icon and the help overlay](#the-help-icon-and-the-help-overlay) with `docs-links.js`
+and the pictures command, the help lines in
+[What the wizard reports about itself](#what-the-wizard-reports-about-itself), and `docs-pictures`
+in [The project and its tools](#the-project-and-its-tools).
 The owner's review of phase 2 (Wed 2026-12-02), items 1 to 9 and 27, is built in the Parts step,
 the Settings step and advanced settings as their sections say, each departure from the mockup
 listed under [Departures on the owner's order](#departures-on-the-owners-order); and items 15,
@@ -561,6 +568,115 @@ goes at the next move and after `PANEL_LINE_PASSING_S` on the fake clock; with t
 message showing, a held click shows no passing line. Built, with the change details kept
 inside a 320 px panel and a hostile configuration name shown as text.
 
+### The help icon and the help overlay
+
+Guide: [The help icon and the help overlay](README.md#the-help-icon-and-the-help-overlay).
+Built with the user documentation (Mon 2026-12-21, [its plan](../docs/plans/2026-12-21-documentation-plan.md);
+design: [the documentation's details](../docs/specs/2026-12-21-documentation-design-details.md),
+"The help icon and the help overlay"). Every new name is prefixed `screen-help` or `SCREEN_HELP_`,
+never `help` alone, so it is never confused with the view tips' `help-btn`, `help-pop` and `HELP`,
+which stay as they are.
+
+- **The markup** (`index.html`): `#screen-help-open` in the header's `.brand-row` before
+  `#pstat`, `#adv-screen-help-open` in `#adv-brand` and `#cfg-screen-help-open` in the
+  configuration area's brand line, each a `button.screen-help-open` with
+  `aria-haspopup="dialog"`, `title="Help"`, `aria-label="Help"` and Material's "help outline"
+  path; the overlay sets the name "Help: <title>" at once and keeps it in step. The dialog
+  `#screen-help.screen-help-sheet` follows `#config` inside `#wizard`, with `.screen-help-kind`,
+  `h2#screen-help-title`, `#screen-help-close`, `#screen-help-body` and `#screen-help-foot`;
+  `tests/page.test.js` lists the eight ids among those not in the mockup.
+- **The style** (`css/screen-help.css`, linked last; `panel.css` untouched): the 20 px glyph in
+  `--accent` with `margin: -4px 0`, a 32 px `::before` as its target, hover and focus; the dialog
+  covers the panel below 480 px and is a 420 px sheet at the right edge from 480 px (a container
+  query on `wiz`), backdrop `rgba(31, 35, 40, 0.35)`, body 14 px / 1.45, title 18 px, the body
+  scrolling and the foot at the bottom.
+- **The choice** (`help/screen-help-choice.js`, pure): `screenKeyOf(state)` gives `config:<section>/<screen>`
+  while the area is open (the store's `configScreen`, told by `config/area.js` in `setFlags`, null
+  once closed; every filament's section is `filament`; before the area has read its configuration,
+  the screen it opens on, and with the area open and no `configScreen`, `config:printers/list`),
+  else `advanced` while advanced settings is open, else `step:<step>`; `screenHelpFor(state, texts)`
+  picks the help text whose `screens` names it. `config/printers/section.js` exports
+  `PRINTERS_SCREENS`, from which it builds its screens.
+- **The overlay** (`help/screen-help-overlay.js`, `createScreenHelp({doc, store, reports, texts,
+  inOnshape})`, made by `main.js` after the configuration area): the choice at each press; the
+  dialog filled with `textContent` only (a paragraph, a list, `span` for a text run and `strong`
+  for a bold run; `panel/telling.js`'s builders draw no run of text and bold); `showModal()`, focus
+  on ×; closing by ×, Escape and a press whose target is the dialog and whose point is outside its
+  box (so a press on its own padding keeps it open), focus back to the icon that opened it;
+  `screenHelpOpen` in the store. **Tab is wrapped by the overlay's own `keydown`**, from the last
+  control to the first and Shift+Tab back: Chromium moves the focus out of a modal dialog from its
+  last control. The link's address is the help text's `href` with `from=help` added before the
+  fragment (`docsHrefOf`), refused unless it is a relative `/docs` address, with
+  `target="_blank"` and `rel="noopener"`.
+- **The help texts** are `help/screen-help-texts.js` (`SCREEN_HELP_TEXTS`), written by
+  `docs/user/render.py` from `docs/user/help/*.md` ([its README](../docs/user/README.md#a-help-text-source)),
+  never by hand; the sentences of the overlay itself are `sentences/screen-help-sentences.js`
+  (`SCREEN_HELP_TIP`, `SCREEN_HELP_NAME`, `SCREEN_HELP_KIND`, `SCREEN_HELP_CLOSE`).
+- **The reload's wait** (`reloading.js`): `screenHelpOpen` holds both moments as `configDirty`
+  does, and the idle moment counts from when neither holds.
+- **The help lines** are page lines with their own budget and family
+  ([What the wizard reports about itself](#what-the-wizard-reports-about-itself)).
+- **The links to documentation pages** are `docs-links.js`: `DOCS_LINKS` (ten addresses: the
+  printer connector's check and start, restart, after the update, start, moving and update; the
+  pairing page `set-up-a-printer`; the two modes' change and where to find them; the models list)
+  and `FAMILY_LINKS` (five families of `printer-models`), each a whole `/docs/...` string literal,
+  which the renderer reads into `docs/user/published.json`. `outage-model.js`, `printer-model.js`
+  (`PAIRING_GUIDE`, `UPDATE_GUIDE`), `send-choice.js` (`guideOf`), `sending.js` and
+  `config/printers/section.js` take their links from it.
+
+Tests: `tests/screen-help-choice.test.js` (every registered screen, `advanced` and every step
+named by exactly one help text, no help text naming a key the panel cannot be on, the key
+following the state), `tests/screen-help-overlay.test.js` (text drawn as text, every rendered
+help text opened with its link a relative `/docs` address carrying `from=help`, each line once per
+help id, `screenHelpOpen`), `tests/screen-help-texts.test.js` (the module equal to its sources),
+`tests/docs-links.test.js` (each address's page and anchor in the rendered pages),
+`tests/reloading-config.test.js` (no reload while help is open),
+`tests/config-area-stage3.test.js` (`configScreen`), and in the browser
+`tests_browser/test_screen_help.py`: one test parametrized by width, three page loads at 320,
+480 and 640 px, each moving across the header, advanced settings and the configuration area, the
+icon's place, the header's and brand lines' height the same with the icon as without it (a
+planted 28 px icon made the line 28 px against 22 px and failed), no sideways scroll, the
+dialog's width (the panel's below 480 px, 420 px at the right edge from 480 px), opening, every
+way of closing, focus in and back, Tab kept inside, and one wiring case each; about 1.7 s.
+
+**The pictures command** (`make -C wizard docs-pictures [CHECK=1] [ONLY="<name> …"]`,
+`tests_browser/docs_pictures.py` with its scene `tests_browser/docs_scene.py`) takes the
+documentation's pictures; what it does and its checks are in
+[the documentation's README](../docs/user/README.md#the-pictures). Choices of its build: the scene
+attaches to the fake front server by swapping its request handler for a subclass
+(`docs_scene.attach`), answering every `/api/` request alone and refusing, recording and
+answering `404` any other; it answers the table of settings, the catalog's entries and the
+offered list from the slice service's own `penguin_slice.catalog` (standard library only), one
+catalog filament's values from `contracts/examples/slice-http/filament-values.json`, and reads
+the error sentences from the components' error modules, never writing one; the configuration is
+the built-in default kept by the browser suite's `KeptConfiguration`; a plate starts on Lab P1S
+and each step's reach chooses Shop H2S as a user does; the layer preview draws
+`tests/sliced/spacer-1.gcode.3mf` (13 layers), since a sliced file of the scene's parts needs the
+real Orca; send-nozzle-held uses the Bambu Lab A1 kept for download, the only catalog printer type
+without a High Flow nozzle; the clock is fixed at Tue 2026-12-15 10:30 America/Los_Angeles; the
+window is 640 CSS pixels tall at twice the density, cropped to the panel (or `#wiz-header` for
+`header`); `DOCS_PICTURES_HANG_GUARD_S` shortens the 60 s hang guard and
+`DOCS_PICTURES_FAILED=<folder>` saves a screenshot where a reach stopped, for writing a reach. The
+text check reads `innerText` and every `title`, `data-tip`, `aria-label`, `placeholder` and value,
+with rule 1 imported from `check_docs.py` (`NEVER_USED_RE`) and `check_user_words.py`, never
+copied, and each setting's Orca `explanation` set aside first; since the review fixes of Mon
+2026-12-21 it also refuses a name in any case, a serial number in lower case or of figures only,
+an email address, a host name but `OWN_HOSTS`, a home folder's path and an IPv6 address, and a
+fast test runs `take()` with its browser, page and panel stood in for. A picture is written, or
+named by `CHECK=1`, only when it shows something else (`same_picture`: a different size, or more
+than `PIXELS_PAST_TOLERANCE`, 16, pixels with a colour channel more than `PIXEL_TOLERANCE`, 8,
+apart; the PNG decoded by the standard library),
+since Chromium rasterises a blurred shadow a level apart from take to take under load; the layer
+preview's rest (`at_rest`) is bounded by `HANG_GUARD_S` of the machine's time; and `Panel` moves
+the page's clock to the scene's time only once no fetch of the opening is on its way, as the
+browser suite's `Wizard` does (`conftest.FETCHES_IN_FLIGHT`, `stop_clock_where_it_is`). Tests in
+`tests/python/test_docs_pictures.py` (59, in the tools' suite): the scene's answer to each of 24
+routes, five other requests refused and recorded, a refusal over loopback, the text check
+refusing each of 15 planted texts and passing every name, address and serial of the scene, the
+budget, only changed files written with the manifest, `CHECK` writing nothing in the checkout
+and removing its scratch folder in the test, the make target, every picture's reach in `REACHES`
+and every reach used, and no import of the four look targets recorded as broken.
+
 ### How the panel tells the user something
 
 Each kind of news always uses the same way. The page's code has one builder for each, in
@@ -766,7 +882,8 @@ beside the plate; a computer beside anything is caught by "computer beside". It 
 of the thirteen codes of the contract's table "The wizard's own" is made, the service's in
 exactly `SERVICE_WORDS`; that a planted word of each kind is caught, and that "Pairing is
 not finished. The printer connector has not connected yet.", "beside the plate" and "your CAD program" are not; and
-it reads [the page "How to pair a printer"](../docs/guides/how-to-pair-a-printer.md)
+it reads [the pointer "How to pair a printer"](../docs/guides/how-to-pair-a-printer.md), which
+pages of before link to on GitHub and which now sends the reader to the documentation page,
 paragraph by paragraph, each paragraph's lines joined so that a name wrapped across a line
 break is read whole, outside its code, fenced and inline, for the same words
 (`guideParagraphs`).
@@ -2255,6 +2372,26 @@ A plate's **target** is a printer (`{printer: <id>, name, model}`) or a printer 
   holds it (a missing flow read as standard), else the first of its nozzles the catalog holds, else
   the catalog's first for its printer type; a printer type's own; 0.6 mm High Flow for the built-in
   default.
+- **A preselected nozzle follows the printer** (`plate.nozzlePreselected`, the stored plate's
+  `nozzle_preselected`). The spec sets the nozzle chosen by default whenever the target is set
+  and keeps the user's choice on the Nozzle menu until the target changes; it is silent on a
+  report that arrives after the plate is set up, so the rule is: a nozzle chosen by default and
+  not picked by the user since is a preselection, and at every settle `settleTarget` makes it
+  the target's `defaultNozzle` as the printers list stands then. So a plate set up before its
+  printer reported a nozzle (the catalog's first, 0.2 mm, for an H2S with no list) takes the
+  nozzle the printer then reports, and a preselected plate follows a swap. `chooseNozzle` and
+  Slice for … instead (`sliceInstead`) write `nozzlePreselected: false`, the user's pick, which
+  no report changes; `chooseTarget` for a printer writes `true`; a change of printer on the Send
+  step keeps the nozzle chosen and writes `false` (Go back, and the Layout step's Go back after
+  Lay out for, put the flag back as it was, kept in `previous` and `laidOutFor.from`). A stored
+  plate without `nozzle_preselected` (written before it was kept) reads `false`, so its nozzle is
+  kept as it was. A preselection that moves after a slice changes `sliceFor`, so the
+  configuration is worked out again for the new printer type and nozzle and the sliced plate no
+  longer stands ([A sliced plate is the plate as it stands](#a-sliced-plate-is-the-plate-as-it-stands)),
+  as for any change of the nozzle chosen. Tests: `tests/plate-target.test.js` (the failing order, the user's
+  pick first, a swap, another printer's report, a fitted nozzle the printer type lacks, reload
+  with and without the mark), `tests/settings-choice.test.js`, `tests/sending-several.test.js`,
+  `tests/storage-printers.test.js`, `tests/stage-boundary-3.test.js`.
 - **Kept in step** (`createPlateTarget` in `src/plate-target.js`): the store's `plate.target`,
   `plate.nozzle`, `plate.sliceFor` (the printer type and nozzle sliced for, `sliceForOf`) and
   `plate.targetGone` follow the stored plate's `target` and `nozzle` and the rule. A plate with no
@@ -3926,7 +4063,7 @@ false, no button for its `action`, and no Details (`failureButtons` in `wizard/s
 | The plate is not acceptable to the slice service although the Layout step passed it (a disagreement between the two placement checks, or a fault of the page) | `slice.placement_off_plate`, `slice.placement_too_tall`, `slice.placement_too_close`, `slice.crosses_edge`, `slice.nothing_on_plate`, `slice.left_off_plate`, `slice.too_many_instances`, `slice.too_many_parts`, `slice.part_too_large` | Back to Layout |
 | Empty layers, supports off | `slice.empty_layers`, `action` `enable_supports` | **Turn on Supports and slice again**; Back to Layout. Folded Details |
 | Empty layers, supports on (a fault in the part's mesh) | `slice.empty_layers_with_supports` | Back to Parts. Folded Details |
-| A profile or setting not accepted | `slice.unknown_printer`, `slice.profiles_not_offered`, `slice.bad_overrides`; and the page's own `wizard.plate_not_ready` | Back to Settings |
+| A profile or setting not accepted | `slice.unknown_printer`, `slice.profiles_not_offered`, `slice.bad_overrides`, `slice.bad_filament_overrides`, `slice.unknown_filament`, `slice.setting_past_printer_limit` (the last three Slice again and Back to Layout until Mon 2026-12-21, when the documentation's review found them unrouted); and the page's own `wizard.plate_not_ready` | Back to Settings |
 | Two instances' paths would meet | `slice.orca_too_close` | Back to Layout |
 | An instance rests on no face of its own: laid on a bounding-box patch, which step 5 of [Finding the faces a part can lie on](#finding-the-faces-a-part-can-lie-on) does not test; with `initial_layer_line_width` or `initial_layer_print_height` set away from the default process's, which the slice service reads and step 5 does not; on a face within a few hundredths of a millimetre of step 5's threshold, where the wizard's disc sampling and the slice service's polygon offset differ; or on a plate laid out by another page version | `slice.rests_on_an_edge`, `action` `choose_orientation` | Back to Layout |
 | Nothing printable | `slice.no_layers`, `slice.print_empty` | Back to Parts |
@@ -4534,8 +4671,8 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
 - **No printer paired** (phase 2 review, item 17): the amber message, its `.what` "Sliced file
   cannot be sent directly to printer." (`NO_PRINTER_WHAT`) and its `.todo` one link, the whole
   sentence "Follow these instructions to pair a printer with PenguinSlicer." (`NO_PRINTER_LINK`;
-  the owner's "Penguin Slicer" written as the product's one name), an `<a>` to `PAIRING_GUIDE`
-  (`wizard/src/printer-model.js`, the page on how to pair a printer on GitHub's `main`) with
+  the owner's "Penguin Slicer" written as the product's one name), an `<a>` to
+  `DOCS_LINKS.pairPrinter` (`wizard/src/docs-links.js`, `/docs/set-up-a-printer`) with
   `target="_blank"` and `rel="noopener"`, styled by the mockup's `.msg .todo a`. The whole
   sentence is the link, not "these instructions" alone, so its name read aloud says where it
   leads and it is a large target at 320 px. Nothing names the group, Orca Slicer or Bambu Studio.
@@ -4806,7 +4943,8 @@ or the focus outlives each answer) or plain text, with the nozzle's lines under 
 - **The plate-clear line** names the printer connector after the printer when the list has more
   than one (`plateClearOf`). The other models' refusals come as the relay's verdict; the
   signed-commands warning (`signedWarningOf`, from `printer_warnings`) is amber with **How to
-  check**, linking the guide page's section for the model's family (`guideOf`), and Send stays on.
+  check**, linking the documentation page `printer-models` at the section for the model's family
+  (`guideOf`, from `FAMILY_LINKS`, else `DOCS_LINKS.models`), and Send stays on.
 - **No supported printer:** the built heading carries "This Onshape group has no printer yet." and
   "To add one, press No printer at the top of the panel.", or "PenguinSlicer cannot send to this
   Onshape group's printers yet." and "Each printer's line in the configuration says why.", with no
@@ -5087,7 +5225,7 @@ news and the press, is shown with printer delivery's sentence in the same place.
 | `offline` or `unreachable`, no print followed | The design's four lines in an amber message (`sendView`'s `case` and `message`: `what`, the case's first sentence; `todo`, "Send is off until the printer is connected." or, for `connector_offline`, "…until the printer connector is online again."; `openDetails`, "Open the printer details to see what to do.", a `.linkish` button that opens the printer details; `more`, "Your sliced plate is kept until 4:15 pm. You can download the file now.", the moment the sliced plate's `expiresAt`, or "You can download the file now." alone while no expiry is counted), with Download ([A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)) | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from: the steps are in the printer details, not here (the design of Mon 2026-12-07, "The Send step") |
 | `not_understood`, no print followed | An amber message: "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
 | `not_heard_from` | Send off, with one line: "Waiting to hear from Shop H2S." (a few seconds after the front server restarts, a few seconds after pairing) | None: designed in the guide |
-| `no_printer` | An amber message: "Sliced file cannot be sent directly to printer." and the one sentence "Follow these instructions to pair a printer with PenguinSlicer.", all of it a link to the page on how to pair a printer on GitHub, in a new tab; and Download. The step has no pairing form of its own, and nothing on it names a printer (phase 2 review, item 17) | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from |
+| `no_printer` | An amber message: "Sliced file cannot be sent directly to printer." and the one sentence "Follow these instructions to pair a printer with PenguinSlicer.", all of it a link to the documentation page `/docs/set-up-a-printer`, in a new tab; and Download. The step has no pairing form of its own, and nothing on it names a printer (phase 2 review, item 17) | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from |
 
 **Nothing queues:** a send to a busy printer is refused rather than held, because a queued plate
 would start by itself on a plate nobody has cleared.
@@ -5353,11 +5491,11 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   with "No news since …" when the print has gone quiet.
 - **The line of a print no longer followed** stands while `current` is `null`, "until the next
   print", from `last_ending` (a front server of before it gives none).
-- **"How to pair a printer" and "How to update it"** lead to
-  [the page on how to pair a printer](../docs/guides/how-to-pair-a-printer.md) on GitHub
-  (`PAIRING_GUIDE`), the second at its section "Bringing the printer connector up to date" (`UPDATE_GUIDE`),
-  in a new tab: no document says where the page belongs, so it lives under `docs/guides/` and
-  nothing serves it (`tests/printer-status.test.js` holds both links and the page's two headings).
+- **"How to pair a printer" and "How to update it"** lead to the documentation pages
+  `/docs/set-up-a-printer` (`PAIRING_GUIDE`, read from `DOCS_LINKS.pairPrinter`) and
+  `/docs/run-the-printer-connector#bringing-the-printer-connector-up-to-date` (`UPDATE_GUIDE`,
+  from `DOCS_LINKS.connectorUpdate`), in a new tab (`tests/printer-status.test.js` holds both
+  links; `tests/docs-links.test.js` each address's page and anchor).
 - **Hover and click** follow the mockup's script: a touch pointer never opens the details by
   resting; a click on details the pointer opened pins them; the details are redrawn only when
   `printerStatus` or advanced settings changes; opening them closes the change details
@@ -5694,9 +5832,9 @@ Someone starts the connector on its computer, which shows a pairing
 code of eight letters and digits ("B6MQ-DN77"); any signed-in user of the group types it into
 PenguinSlicer, from any computer. The code is good for fifteen minutes and one use. The **pairing
 form** is in the printer details only: one field, "Pairing code", taking capitals or small letters
-with or without the hyphen; a **Pair** button; a link, "How to pair a printer", to
-[the page of that name](../docs/guides/how-to-pair-a-printer.md) on GitHub (`PAIRING_GUIDE`), which
-nothing serves (fake 22). The Send step's message with no printer paired links to the same page
+with or without the hyphen; a **Pair** button; a link, "How to pair a printer", to the
+documentation page `/docs/set-up-a-printer` (`PAIRING_GUIDE`, from `DOCS_LINKS`; fake 22), in a
+new tab. The Send step's message with no printer paired links to the same page
 and opens nothing in the panel ([When Send is not offered](#when-send-is-not-offered)). Pair sends
 `POST /api/printer/pairing` with `{"code": …}`.
 
@@ -6098,7 +6236,7 @@ added in one tab never appears in another, and one tab never writes over another
 
 | Record | What it holds | Kept until |
 |---|---|---|
-| `plates/<plate_id>` | `format` (1); the user's `user.id` and the `group` id the plate was made in; the parts (each part's `sha256`, `units`, `name`, `quantity`, part `record`, null until its upload is answered, and whether its bytes are `saved`); the layout (`instances`: each instance's part, rotation and position); the `settings` (`filament` and `profile` by name, `config_filament_id` and `config_profile_id`, the configuration's ids of the two or null where it names none, and every change in `changes`); the `slice` (the slice job's id, `submission_id`, fingerprint and the time submitted); the `step`, and whether `advanced` mode is open; `last_used_ms`; from stage 2, once set, the plate's `target` (`{printer, name, model}` or `{printer_type: {printer, nozzle_flow}}`), the nozzle chosen `nozzle` (`{diameter_mm, flow}`) and `slices` (`{"<printer>|<nozzle_flow>": <slice id>}`, `sliceKey`), which the storage module offers (`setPlateSlice`) and nothing writes yet | The plate is dropped |
+| `plates/<plate_id>` | `format` (1); the user's `user.id` and the `group` id the plate was made in; the parts (each part's `sha256`, `units`, `name`, `quantity`, part `record`, null until its upload is answered, and whether its bytes are `saved`); the layout (`instances`: each instance's part, rotation and position); the `settings` (`filament` and `profile` by name, `config_filament_id` and `config_profile_id`, the configuration's ids of the two or null where it names none, and every change in `changes`); the `slice` (the slice job's id, `submission_id`, fingerprint and the time submitted); the `step`, and whether `advanced` mode is open; `last_used_ms`; from stage 2, once set, the plate's `target` (`{printer, name, model}` or `{printer_type: {printer, nozzle_flow}}`), the nozzle chosen `nozzle` (`{diameter_mm, flow}`), `nozzle_preselected` (true while that nozzle is the one chosen by default and not the user's pick; absent on a plate written before it was kept, read as false) and `slices` (`{"<printer>|<nozzle_flow>": <slice id>}`, `sliceKey`), which the storage module offers (`setPlateSlice`) and nothing writes yet | The plate is dropped |
 | `lastPrinter/<group>` | From stage 2, the printer id of the user's last accepted send in that Onshape group, for the rule of [Which printer a plate is for](#which-printer-a-plate-is-for) (`lastPrinter`, `setLastPrinter`) | Cleared with the user's work |
 | `part-bytes/<plate_id>/<sha256>.<units>` | One part's bytes, exactly as they arrived | The part is removed, or its plate dropped |
 | `uploadUnits` | How STL files are read | The user changes it; cleared with the user's work |
@@ -6393,6 +6531,22 @@ through `reports.pageLine`, written once a press of Put back from a file ends
 of several printers: a front server of before stage 3 answers it `400` during a deploy's overlap.
 Test: `tests/reports-config-file.test.js`, against the contract's example.
 
+**The help lines** (the user documentation, Mon 2026-12-21; contract:
+[the page's help lines](../contracts/wizard-front-server.md#the-pages-help-lines)),
+`screen_help_opened` (`help`, `in_onshape`) and `screen_help_link_followed` (`help`, `docs_page`),
+written by the help overlay through `reports.screenHelpLine(what, fields)`, each at most once per
+help id in a page load. A line whose `help` is not `^[a-z0-9-]{1,40}$`, whose `docs_page` is not
+`^[a-z0-9-]{1,64}$` or whose `in_onshape` is not a boolean is never sent, so a page bug cannot get
+the family refused. They have a budget of their own, `SCREEN_HELP_LINES_PER_MIN` (4), apart from
+`REPORTS_PER_MIN` and `take()`, a line over it dropped, and their own family `'screen help'` in
+`groupOf`: a refused or lost line (the page cannot tell the two apart) ends the help lines alone for
+the page load, never the failure reports or the printer lines. The page of the contents link
+would be `index`; no help text links there today. Tests in `tests/reports.test.js` (9): their
+fields, their forms, a failure report taken after four help lines and a help line after four
+failures, the budget dropping, a refusal and a lost answer at the changeover each ending only the
+help lines with `printer_chosen` still sent, a failure and an ending line still sent, a refused
+printer line not ending the help lines, not signed in; against the contract's examples.
+
 **How it draws,** `POST /api/reports/drawing`: one summary for each use of the Layout view and of the
 Preview step, sent when the user leaves the view, never frame by frame: `view`; `fps_typical`,
 `fps_worst`; `first_layer_ms` (preview); `longest_hold_ms`; `instances`; `sliced_file_bytes`,
@@ -6417,7 +6571,7 @@ writes, component `wizard`, is routed by its `what`'s kind (`reports.WHAT_KINDS`
 | `part_not_drawable`, `storage_refused`, `storage_cleared`, `drawing_context_lost` | Can act on | Log line `user_failure`, warning |
 | `layout_failed`, `page_failed` | The service's | Error `Page failed: <what> on the <step> step (page)`, fingerprint `[page, <what>, <step>]` |
 | `loop_guard_tripped` | Its own row | Error `Loop guard tripped: <step> (page)`, fingerprint `[page, loop_guard_tripped, <step>]` |
-| `printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`, and from stage 3 `config_file_chosen` | A note | Nothing |
+| `printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`, from stage 3 `config_file_chosen`, and from the user documentation `screen_help_opened` and `screen_help_link_followed` | A note | Nothing |
 
 A `drawing_report` sends nothing, nor do the page's lines in Onshape's panel
 (`POST /api/onshape/lines`). An error carries the report's fields after the front server's gate:
@@ -6671,6 +6825,7 @@ refused. Nothing else of `onshape/` is read: not `onshape/fake/`, not its tests
 | `test` | The tests without a browser window: the fast suite (Node's check, then `test-page`, the page's tests on Node, then `test-tools`, the tools' tests on pytest) |
 | `test-browser` | The tests in Chromium, after `build` |
 | `build` | `wizard/dist/` from `wizard/src/`, `wizard/vendor/` and, from phase 4, `onshape/src/` (its `open/` folder also to `wizard/dist/open/`) |
+| `docs-pictures [CHECK=1] [ONLY="<name> …"]` | After `build`: the documentation's pictures of `docs/user/pictures.json`, each taken against the fake front server with the scene in front of it, its text checked, into `front/src/penguin_front/docs_pages/assets/pictures/` with `manifest.json`, writing only the pictures that show something else (`same_picture`); `CHECK=1` into a scratch folder it names, listing those pictures and writing nothing in the checkout; with `DISPLAY=:99` in the agent container, 41 pictures in about a minute with the build (`tests_browser/docs_pictures.py`, [The help icon and the help overlay](#the-help-icon-and-the-help-overlay)) |
 | `look` | After `build`: pictures of the panel as a whole beside the mockup's, at 320, 480, 520 and 680 px, into `docs/orchestration/phase-2/look/wizard-2/` with an `index.html` showing the pairs |
 | `look-parts` | After `build`: the picture of each kept part as its row will show it, at 88 pixels, drawn by the page's own worker in Chromium, into `docs/orchestration/phase-2/look/wizard-3/` (`wizard/tests_browser/look_parts.py`), printing the main thread's longest hold for each part |
 | `look-parts-step` | After `build`: the mockup's Parts step beside the built one, the whole panel, at 320, 480, 520 and 680 px, in each state the mockup shows and in the screens it never drew, into `docs/orchestration/phase-2/look/wizard-4/` with an `index.html` of the pairs (`wizard/tests_browser/look_parts_step.py`) |
@@ -7121,7 +7276,7 @@ fake front servers fed the contract's shapes to be built, before the front serve
 
 17. **Each case's text** in the printer details: the heading's second line, the case's first
     sentence and the last-connected sentence, the line about the computer, "What to do" with its
-    steps and their links to the guide page, the line of how the user knows it worked, and the
+    steps and their links to the documentation page, the line of how the user knows it worked, and the
     troubleshooting details, each with each value present and absent. Built.
 18. **The icon's word**, "Not connected", and its sentence for a screen reader; it fits the header
     at 320 px. Built.
@@ -7156,9 +7311,10 @@ printer's name does not fit ([The Send step](#the-send-step), "As built, phase 5
 **What waits for the real printer.** Items 1 to 9 are built and joined against the simulated
 printer. What the real printer reports while it heats, waits for a person and fails, and so the
 words under the card's track, the sentences of a failure and the error codes its Details name,
-waits for the session at the H2S: the example files' sentences are examples. The page "How to pair a printer"
-([docs/guides/how-to-pair-a-printer.md](../docs/guides/how-to-pair-a-printer.md)) is written from the
-guides as built and untried at a real printer; what the printer's required mode costs a group waits
+waits for the session at the H2S: the example files' sentences are examples. How to pair a
+printer is the documentation page `set-up-a-printer`
+([its source](../docs/user/pages/set-up-a-printer.md)), written from the code as built and untried
+at a real printer by someone new to it; what the printer's required mode costs a group waits
 for the session at the H2S.
 
 ### Before other Onshape groups, stage 1
@@ -7308,6 +7464,36 @@ the configuration changes. It changes no front server route; its one new shape i
     fakes are made. A date alone in a file's `at` through the real servers is unshown, since a new
     Onshape group's history holds no entry of PenguinSlicer's own to download.
 
+### The user documentation
+
+[The user documentation's build plan](../docs/plans/2026-12-21-documentation-plan.md) (its design
+[User documentation: design](../docs/specs/2026-12-21-documentation-design.md)), built Mon
+2026-12-21 as the wizard's part of its units `help`, `pictures` and `join`, not yet shipped:
+
+27. **The help icon, the help overlay, the help lines and the links in one module.** Built
+    against the stub help texts, then the rendered ones
+    ([The help icon and the help overlay](#the-help-icon-and-the-help-overlay)):
+    - the three icons and the dialog in `index.html`, `screen-help.css`;
+    - `screen-help-overlay.js`, `screen-help-choice.js`, `screen-help-sentences.js`;
+    - the store's `configScreen` and `screenHelpOpen`, the area telling its screen,
+      `PRINTERS_SCREENS` exported, and the reload's wait;
+    - `reports.js`'s help lines with their own budget and family
+      ([What the wizard reports about itself](#what-the-wizard-reports-about-itself));
+    - `docs-links.js`, with every link of `outage-model.js`, `printer-model.js`, `send-choice.js`,
+      `sending.js` and `config/printers/section.js` moved to it, and the wizard's tests that pinned
+      the old addresses changed; `docs/guides/how-to-pair-a-printer.md` turned into a pointer to
+      the documentation page, with `user-words.test.js` changed to match.
+28. **The pictures command**, `make -C wizard docs-pictures`, with its scene and its tests, and the
+    41 pictures taken with the help icon in the header.
+
+    Measured on the merged branch (Mon 2026-12-21, an aarch64 Linux machine shared with other
+    work): `make -C wizard test`, Node 2,356 passed in 7.6 s and the tools 472 in 18.4 s;
+    `make -C wizard test-browser`, 528 passed in 284.1 s (the three new browser tests about 1.7 s
+    of it; [the plan's entry](../docs/plans/penguin-slicer-plan.md#the-suites-past-a-few-minutes)).
+    Believed: the help overlay and its new tab inside real Onshape's panel; the help lines show
+    its first use there ([the plan's entry](../docs/plans/penguin-slicer-plan.md#the-help-overlay-inside-real-onshapes-panel)).
+    Firefox untested, as for the rest of the wizard.
+
 ## Where this guide departs from the mockup's decisions
 
 Whoever builds from [the mockup's decisions](../docs/mockups/print-wizard/DECISIONS.md) follows the
@@ -7324,7 +7510,7 @@ M23, M25, M26 and the 11 px pointer line as the mockup has them. M18 is a depart
 | [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), "group" | A collapsible set of settings in the mockup's view of every setting (advanced settings here) | "Setting group"; "group" is the users who share a configuration and a printer ([Terms used below](#terms-used-below)) |
 | [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), "administrator"; [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step) | An administrator pairs the printer, once, from the computer beside it | Any signed-in user of the group types the pairing code, from any computer ([Pairing a printer](#pairing-a-printer)) |
 | [decision 58](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) | Where a permission matters, the word is "administrator" | No sentence sends the user to an administrator; no user of a group has rights another lacks ([The words it uses](#the-words-it-uses)) |
-| [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 44](../docs/mockups/print-wizard/DECISIONS.md#the-printer-status-icon) | With no printer paired, a message and the "How to pair a printer" link | The pairing form in the printer details only, with that link; the Send step's message is the owner's shorter one, linking to the page of instructions on GitHub, and has no form ([Pairing a printer](#pairing-a-printer), [When Send is not offered](#when-send-is-not-offered)) |
+| [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 44](../docs/mockups/print-wizard/DECISIONS.md#the-printer-status-icon) | With no printer paired, a message and the "How to pair a printer" link | The pairing form in the printer details only, with that link; the Send step's message is the owner's shorter one, linking to the documentation page on setting up a printer, and has no form ([Pairing a printer](#pairing-a-printer), [When Send is not offered](#when-send-is-not-offered)) |
 | [decision 2](../docs/mockups/print-wizard/DECISIONS.md#whole-panel); fake 25 | The header names the configuration; its name links nowhere and the reload glyph reloads nothing | The header names the configuration in use by the group's name, always; plain text for a user in one group, a button opening the group details for a user in several outside Onshape; the gear after it opens the configuration area, whose closing and saves read it again ([The current group](#the-current-group), [The configuration area](#the-configuration-area)) |
 | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2); `QUICK` in the mockup's `js/settings.js` | Each quick change's menu starts with "Default (40 %)", the profile's value, then the other listed values | The menu is the list of values, the profile's among them and chosen when there is no change, with no "Default" entry; a value off the list is one more entry at its top ([The Settings step](#the-settings-step)) |
 | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), an on-and-off setting | A box to tick | A menu of "Off" and "On", as the table of settings gives its choices ([Advanced settings](#advanced-settings)) |
@@ -7391,7 +7577,7 @@ code.
 | 9 | The view of every setting under the mockup's name for it | "Advanced settings" in every sentence a user reads (`ADVANCED_SETTINGS`, `IN_ADVANCED_SETTINGS`, `OPEN_AT`, the header in `index.html`); stored fields, ids and the report's step value `advanced` unchanged, so no stored plate is lost |
 | 27 | A sample of settings | The table's 334 settings; nothing for the four text settings not offered ([Advanced settings](#advanced-settings)) |
 | 15 | The slicing card's "0:31 elapsed · about 0:44 left", and "taking longer than the expected" in amber | "0:31 elapsed" only; the mockup's `#slice-expected` holds only "no news since …", in amber (batch panel-2, [The slicing card](#the-slicing-card)) |
-| 17 | No printer paired: the mockup's message with "How to pair a printer" | "Sliced file cannot be sent directly to printer." and one sentence that is all a link to the instructions on GitHub, in a new tab (batch panel-2, [When Send is not offered](#when-send-is-not-offered)) |
+| 17 | No printer paired: the mockup's message with "How to pair a printer" | "Sliced file cannot be sent directly to printer." and one sentence that is all a link to the documentation page on setting up a printer, in a new tab (batch panel-2, [When Send is not offered](#when-send-is-not-offered)) |
 | Send step (Sat 2026-12-05, the owner's testing) | The Send step in two columns from 680 px, the card of what will be printed beside the printer's part; the plate-clear line a filled yellow `.clear-plate` with "⚠"; amber messages with amber bold words; "Print from" under its own heading; one green line for a finished print; "not known yet" for each figure the printer has not given | One column at most 480 px wide, held at the left; one style of message, its kind told by its left edge alone; Print from the summary card's last row; the card of the last print first on the step, sending again under a heading with a secondary Send; a figure not given left out, the time left estimated from the slice's print time ([The Send step](#the-send-step), [After Send](#after-send), [The user's last print](#the-users-last-print)) |
 | 29 (Thu 2026-12-03) | A selected instance in its part's colour with a faint dark-blue glow; blue face patches; the parts' colours `#9fb4c8`, `#b7a6d6`, `#9cc9b0`, `#d6c08f`, `#c9a0a0`, `#8fc3d6`, `#b0b0b0` | Every selected instance the one blue `#2f81f7`, a selected one that breaks a rule `#7a0f1a`; white face patches; the slate blue, lavender and sky blue replaced by `#b4bf96`, `#d6a6c8` and `#e0b090` ([The selection's colour](#the-selections-colour); [its record](../docs/orchestration/phase-2-feedback/records/layout-selection-and-shared-orientation.md)) |
 

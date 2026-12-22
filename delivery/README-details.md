@@ -386,7 +386,7 @@ the guide's present figures and rules, each figure a setting, and the measuremen
   `first_status_after_start` gathers the timing from every printer.
 - **Built meanwhile:** [The printer's required mode](README.md#the-printers-required-mode):
   the requirement (LAN Only Mode and Developer Mode), said by the page's Add a printer and
-  [the guide page](../docs/guides/bambu-lab-printer-ready.md), the addition's result
+  [the documentation page on printer models](../docs/user/pages/printer-models.md), the addition's result
   `not_accepting`, and `delivery.start_refused_unverified` and
   `delivery.signed_commands_possible` ([Other Bambu Lab models](#other-bambu-lab-models)).
 - **Built meanwhile:** [Windows](README.md#windows): the connector as built, its choices for
@@ -755,7 +755,7 @@ check stops at the first that fails and marks the rest `not_reached`:
 | `ports` | Opens the printer's two ports, 8883 and 990, each within `PORT_LIMIT_S` (5 s) | `delivery.check_unreachable` | "This computer cannot reach the printer at that address: the printer is off, the address is wrong or has changed, or this computer is on a network other than the printer's (<what failed>)." |
 | `system` | Asked only when `ports` failed: is something on this computer in the way (`system_check.py`, below) | `delivery.check_system_in_the_way` | The system's own sentence, below |
 | `tls` | The secure connection on the status port | `delivery.check_secure_connection` | "The secure connection to the printer failed: <what failed>." |
-| `login` | The login on the status port, user `bblp` and the access code, within `LOGIN_LIMIT_S` (10 s) | `delivery.check_access_code` | Reason `access_code` (the printer answered with one of the refused-login codes of `printer.ACCESS_REFUSED`, 4, 5, 134 and 135, the one table both use): "The printer refused the access code. Check it against the one on the printer's screen, and type it again when you run `<pair>`." Any other reason (no answer, a dropped connection, another failed answer, which `login_failure` makes a `ConnectionError`): "The printer did not complete the login (<what failed>). Run `<pair>` again; if it goes on, turn the printer off and on." |
+| `login` | The login on the status port, user `bblp` and the access code, within `LOGIN_LIMIT_S` (10 s) | `delivery.check_access_code` | Reason `access_code` (the printer answered with one of the refused-login codes of `printer.ACCESS_REFUSED`, 4, 5, 134 and 135, the one table both use): "The printer refused the access code. Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's screen in the configuration area, press Change beside Access code and type it there." (`pair` asks for no access code, so the sentence names the one place it is changed.) Any other reason (no answer, a dropped connection, another failed answer, which `login_failure` makes a `ConnectionError`): "The printer did not complete the login (<what failed>). Run `<status>` again; if it goes on, turn the printer off and on." (`status` runs the connection check again; `pair` asks nothing and runs no check.) |
 | `first_message` | Subscribes under the serial and asks for a whole report; one message must come within `FIRST_MESSAGE_WAIT_S` (10 s) | `delivery.check_no_message` | "The printer accepted the access code and sent nothing under this serial number: check the serial number, then that the printer is in LAN-only mode with Developer Mode on." |
 | `file_port` | The secure connection and the same login on the file port, and one listing | `delivery.check_file_port` | "The printer's file port refused the same login: a send would fail at the upload (<what failed>)." |
 
@@ -1948,8 +1948,9 @@ merge takes both forms. The models with two nozzles have no family row:
 for a send nor sent to ([the backlog entry](../docs/plans/penguin-slicer-plan.md#one-nozzle-of-a-two-nozzle-printer)).
 What a record of real use shows for each believed reading is the table under "What a record
 of real use would show" of [2M's build record](../docs/orchestration/before-other-teams/build/2M.md#what-a-record-of-real-use-would-show-for-each-believed-reading);
-[First prints on a new model](../docs/guides/first-prints-on-a-new-model.md) is the guide a
-person at such a printer follows.
+[First prints on a new model](../docs/user/pages/printer-models.md#first-prints-on-a-new-model),
+a section of the documentation page on printer models, is what a person at such a printer
+follows.
 
 `printer_family(model)` gives the sync answer's `printer_family` for each printer,
 `{"standing", "start_address", "upload_folder", "whole_report_every_s", "reports"}`, or

@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/profiles.css">
 <link rel="stylesheet" href="css/history.css">
 <link rel="stylesheet" href="css/open-plate.css">
+<link rel="stylesheet" href="css/screen-help.css">
 <script type="module" src="main.js"></script>
 </head>
 <body>
@@ -26,6 +27,7 @@
   <header id="wiz-header">
     <div class="brand-row">
       <div class="brand">PenguinSlicer</div>
+      <button type="button" id="screen-help-open" class="screen-help-open" aria-haspopup="dialog" aria-controls="screen-help" title="Help" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/></svg></button>
       <button type="button" id="pstat" class="pstat s-pending" aria-expanded="false" aria-controls="pstat-pop" aria-label="The printer's status is not known yet">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 1h8v4H4zM2 6h12a1 1 0 0 1 1 1v5h-3v3H4v-3H1V7a1 1 0 0 1 1-1zm3 6v2h6v-3H5zm8-4.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5z"/></svg>
         <span class="pdot"></span><span class="ptext">…</span>
@@ -228,7 +230,7 @@
 
   <!-- advanced settings: fills the whole panel; the printer-status icon joins its name line in phase 5 -->
   <div id="advanced" class="advanced" hidden>
-    <div class="brand-row adv-brand" id="adv-brand"><div class="brand">PenguinSlicer</div></div>
+    <div class="brand-row adv-brand" id="adv-brand"><div class="brand">PenguinSlicer</div><button type="button" id="adv-screen-help-open" class="screen-help-open" aria-haspopup="dialog" aria-controls="screen-help" title="Help" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/></svg></button></div>
     <div class="adv-head">
       <div class="adv-title"><strong>Advanced settings</strong><span id="adv-sub"></span></div>
       <button type="button" class="btn small" id="adv-reset-all">Reset all</button>
@@ -244,7 +246,7 @@
        From 480 px the sections stand down the left, and an item's way back and title head the
        right column. Drawn by config/area.js. -->
   <div id="config" class="advanced config-area" hidden>
-    <div class="brand-row adv-brand"><div class="brand">PenguinSlicer</div></div>
+    <div class="brand-row adv-brand"><div class="brand">PenguinSlicer</div><button type="button" id="cfg-screen-help-open" class="screen-help-open" aria-haspopup="dialog" aria-controls="screen-help" title="Help" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/></svg></button></div>
     <div class="cfg-band" id="cfg-band">
       <div class="cfg-cap"></div>
       <div class="cfg-line" id="cfg-line"></div>
@@ -259,6 +261,21 @@
       </div>
     </div>
   </div>
+
+  <!-- the help overlay (the user documentation's design): the help text for the screen the user is
+       on, opened by a help icon, filled with text only by help/screen-help-overlay.js. Below 480 px
+       of panel it covers the panel; from 480 px it is a sheet at the panel's right edge. -->
+  <dialog id="screen-help" class="screen-help-sheet" aria-labelledby="screen-help-title">
+    <div class="screen-help-top">
+      <div class="screen-help-heads">
+        <div class="screen-help-kind">Help</div>
+        <h2 id="screen-help-title"></h2>
+      </div>
+      <button type="button" id="screen-help-close" class="screen-help-close" aria-label="Close help">×</button>
+    </div>
+    <div id="screen-help-body" class="screen-help-body"></div>
+    <div id="screen-help-foot" class="screen-help-foot"></div>
+  </dialog>
 </div>
 </body>
 </html>

@@ -477,5 +477,97 @@ def test_each_what_has_its_kind_as_the_sentry_design_tabulates_it():
         # stage 3 before other Onshape groups: a routine page line (the plan's decision 8)
         "config_file_chosen": reports.KIND_NOTE,
         # and the History's Download (the stage 3 review's fixes)
-        "config_history_downloaded": reports.KIND_NOTE}
+        "config_history_downloaded": reports.KIND_NOTE,
+        # the help overlay's two lines (the documentation's design, "New entities")
+        "screen_help_opened": reports.KIND_NOTE, "screen_help_link_followed": reports.KIND_NOTE}
     assert set(reports.WHAT_KINDS) == set(reports.WHAT)
+
+
+# -- the help overlay's lines (contracts/wizard-front-server.md, "The user documentation",
+# "The page's help lines") -----------------------------------------------------------------
+
+OPENED = json.loads((EXAMPLES / "report-failure-screen-help-opened.json").read_text(
+    encoding="utf-8"))
+FOLLOWED = json.loads((EXAMPLES / "report-failure-screen-help-link-followed.json"
+                       ).read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("body", [
+    OPENED, FOLLOWED, dict(OPENED, in_onshape=False), dict(OPENED, help="a" * 40),
+    dict(OPENED, help="step-parts"), dict(FOLLOWED, docs_page="a" * 64),
+    dict(FOLLOWED, docs_page="run-the-printer-connector")])
+def test_the_help_lines_are_written_with_exactly_their_fields(client, log, body):
+    assert send(client, "failure", body).status_code == 204
+    [line] = written(log, "failure_report")
+    assert line == {"event": "failure_report", "component": "wizard", "user_key": "dev-user",
+                    "group": "dev-group", "page_version": PAGE_VERSION, **body}
+
+
+@pytest.mark.parametrize("body, field, value", [
+    (OPENED, "help", "missing"), (OPENED, "help", ""), (OPENED, "help", "a" * 41),
+    (OPENED, "help", "Step-Parts"), (OPENED, "help", "step parts"), (OPENED, "help", 7),
+    (OPENED, "help", "step_parts"), (OPENED, "in_onshape", "missing"),
+    (OPENED, "in_onshape", "true"), (OPENED, "in_onshape", 1), (OPENED, "in_onshape", None),
+    (FOLLOWED, "help", "missing"), (FOLLOWED, "docs_page", "missing"),
+    (FOLLOWED, "docs_page", "a" * 65), (FOLLOWED, "docs_page", "printers-section#a"),
+    (FOLLOWED, "docs_page", "printers--section"), (FOLLOWED, "docs_page", "-printers"),
+    (FOLLOWED, "docs_page", "/docs/printers-section"), (FOLLOWED, "docs_page", None)])
+def test_a_help_line_of_a_bad_form_is_refused(client, log, body, field, value):
+    sent = {k: v for k, v in body.items() if k != field}
+    if value != "missing":
+        sent[field] = value
+    bad_request(send(client, "failure", sent), log, field)
+
+
+def test_a_help_lines_fields_beside_another_what_are_dropped(client, log):
+    assert send(client, "failure", dict(EXAMPLE, help="step-parts", in_onshape=True,
+                                        docs_page="glossary")).status_code == 204
+    [line] = written(log, "failure_report")
+    assert not {"help", "in_onshape", "docs_page"} & set(line)
+
+
+def test_the_help_lines_are_counted_apart_from_the_reports(client, clock, log):
+    # Forty help lines of one page in an hour use none of the page's six reports a minute or
+    # the user's thirty; and six reports use none of the help lines' forty.
+    assert reports.SCREEN_HELP_LINES_PER_PAGE_PER_HOUR == 40
+    for n in range(40):
+        assert send(client, "failure", dict(OPENED, help=f"h{n}")).status_code == 204
+    for _ in range(reports.REPORTS_PER_PAGE_PER_MINUTE):
+        assert send(client, "failure", EXAMPLE | {"page": OPENED["page"]}).status_code == 204
+    too_many(send(client, "failure", EXAMPLE | {"page": OPENED["page"]}))
+    report = too_many(send(client, "failure", FOLLOWED))
+    assert "40 help lines from page" in report["detail"]
+    assert len(written(log, "failure_report")) == 46
+    clock.advance(3600)
+    assert send(client, "failure", FOLLOWED).status_code == 204
+
+
+def test_a_user_changing_the_page_on_each_help_line_is_still_limited(client, clock, log):
+    limit = reports.SCREEN_HELP_LINES_PER_USER_PER_HOUR
+    assert limit == 200
+    for n in range(limit):
+        assert send(client, "failure", dict(OPENED, page=f"page-{n}")).status_code == 204
+    report = too_many(send(client, "failure", dict(OPENED, page="yet-another")))
+    assert "200 help lines from one user" in report["detail"]
+    # The reports are not touched by the help lines' limit.
+    assert send(client, "failure", EXAMPLE).status_code == 204
+    clock.advance(3600)
+    assert send(client, "failure", dict(OPENED, page="page-0")).status_code == 204
+
+
+def test_a_refused_help_line_is_not_counted(client):
+    for _ in range(reports.SCREEN_HELP_LINES_PER_PAGE_PER_HOUR):
+        send(client, "failure", dict(OPENED, help="Not A Help Id"))
+    assert send(client, "failure", OPENED).status_code == 204
+
+
+def test_a_help_line_refused_by_the_users_limit_leaves_its_pages_count_untouched(client,
+                                                                                 clock):
+    for n in range(reports.SCREEN_HELP_LINES_PER_USER_PER_HOUR):
+        assert send(client, "failure", dict(OPENED, page=f"page-{n}")).status_code == 204
+    clock.advance(1800)
+    for _ in range(reports.SCREEN_HELP_LINES_PER_PAGE_PER_HOUR):
+        too_many(send(client, "failure", dict(OPENED, page="new-page")))
+    clock.advance(1801)
+    for _ in range(reports.SCREEN_HELP_LINES_PER_PAGE_PER_HOUR):
+        assert send(client, "failure", dict(OPENED, page="new-page")).status_code == 204

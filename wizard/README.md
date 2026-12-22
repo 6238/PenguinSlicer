@@ -33,6 +33,10 @@ a profile's screen with its own advanced settings, Add a profile, and the Histor
 Put back and Put back from a file; advanced settings' Filament tab and Save as profile on the
 Settings step; and a plate that is sliced keeping its sliced file when the configuration changes
 under it, with a line and Slice again.
+Of the user documentation, built on Mon 2026-12-21 and not yet shipped: the help icon on every
+screen and the help overlay with its eighteen help texts and its help lines, every link to a
+documentation page in one place, and the command that takes the documentation's pictures
+([The help icon and the help overlay](#the-help-icon-and-the-help-overlay)).
 What waits for the real printer, and for later phases, is listed in
 [What is to be built, by phase](#what-is-to-be-built-by-phase).
 This guide is its design: what a user sees and does at
@@ -268,7 +272,7 @@ list gathers them.
   nothing has been heard ([Slicing](#slicing)).
 - **With no printer paired, the Send step says it shortly**: "Sliced file cannot be sent
   directly to printer." and "Follow these instructions to pair a printer with
-  PenguinSlicer.", the sentence a link to the instructions on GitHub
+  PenguinSlicer.", the sentence a link to the documentation page on setting up a printer
   ([Pairing a printer](#pairing-a-printer)).
 - **A selected instance on the Layout step is drawn in one strong blue**, whatever its part,
   where the mockup kept the part's own colour with a faint glow; one that breaks a placement
@@ -373,9 +377,11 @@ accepted. The dark house style of the project's documents does not apply to the 
 ### The header
 
 The header is the same on every step. Its first line holds "PenguinSlicer" and, at the
-right, the **printer-status icon**: a small pill with a printer, a coloured dot and a word,
-which says at a glance whether the group's printers are free
-([The printer-status icon](#the-printer-status-icon)). Its second line names the
+right, the **help icon** and the **printer-status icon**: a small pill with a printer, a
+coloured dot and a word, which says at a glance whether the group's printers are free
+([The printer-status icon](#the-printer-status-icon)). The help icon opens help for the screen
+the user is on ([The help icon and the help overlay](#the-help-icon-and-the-help-overlay)). Its
+second line names the
 configuration in use, "Config: 6238 (Popcorn Penguins)", with a gear after it that opens the
 configuration area ([The configuration area](#the-configuration-area)); its tooltip is
 "Configuration". Below that are the step tabs.
@@ -417,6 +423,63 @@ a printer type is named by its model ([Which printer a plate is for](#which-prin
 
 **Back and Next** sit at the bottom of every step. Next is off until the step's rules pass,
 and the step says why. Back is off on the Parts step.
+
+### The help icon and the help overlay
+
+The **help icon** is a question mark in a circle, in the panel's accent blue, at the right end
+of the "PenguinSlicer" line, left of the printer-status icon; its tooltip is "Help". That line
+does not change with width, so the icon is in the same place at 320, 480 and 640 px, and the
+glyph is drawn about 20 px with a larger invisible target, so the header keeps the mockup's
+height (a browser test measures the header with and without it at each width). Advanced
+settings and the configuration area each cover the panel with their own "PenguinSlicer" line,
+so each has its own help icon in the same place; exactly one is visible at a time.
+
+It opens the **help overlay**, a dialog over the panel that shows the **help text** for the
+screen the user is on: each of the five steps, advanced settings, and each screen of the
+configuration area. Eighteen help texts cover every screen, and a fast test fails when a screen
+the wizard registers has none. A question or a conflict shown on a screen takes its screen's
+help text; the printer details, the Onshape group menu and the pages before signing in have
+none of their own, and with one of them open the icon shows the step's. A help text is about
+one screenful: a title, at most 140 words saying what the screen is for, the few things a user
+does there and the one thing that most often goes wrong, and one link at the bottom, "Read more:"
+and the title of the documentation page that covers the screen. The help texts ship in the
+wizard's build, so the overlay needs no request and works with no connection.
+
+Below 480 px the overlay covers the whole panel; from 480 px it is a sheet 420 px wide at the
+panel's right edge, with the panel dimmed beside it. Opening puts the focus on its close button,
+and Tab stays inside the dialog: Chromium does not keep it there by itself, so the overlay wraps
+it. Escape, the close button or a click on the dimmed panel closes it, and the focus goes back to
+the icon. The page does not reload itself for a new version while the overlay is open, as it
+waits while a form of the configuration area holds changes. Its text is drawn as text, never as
+markup, and its one link goes only to the documentation site.
+
+The link opens the documentation page in a new browser tab, so the user's work stays where it
+was; the page needs no script, so it reads the same in a tab that Onshape's frame limits. Every
+link of the wizard's to a documentation page (the printer connector's steps, how to pair a
+printer, the two modes of each family of printers, the models list) is a relative address of
+one place in the code, so it reaches the same front server from a tab, from Onshape's panel and
+on one machine, and the documentation check fails when one stops reaching its page and section.
+
+The **view tips** are a different, older feature and stay as they are: the "?" buttons inside
+the Layout and Preview steps' 3D views, whose small boxes say how to move the view. The help
+texts of those two steps point to them.
+
+**What it reports.** The overlay writes a help line, a note to the log, when a help text is
+opened (which one, and whether the page is in Onshape's panel) and when its link is followed
+(which documentation page), each at most once for each help text in a page load. The help lines
+have their own budget of four a minute and their own family, apart from the failure reports: a
+front server of the release before refuses them during a deploy's overlap, which stops only the
+help lines and never silences a failure report or a printer line. Together with the front
+server's line for each page served, they show which screens people need help with and whether
+the link reaches the page. The overlay and its new tab inside real Onshape's panel are believed
+until their first use there, which the help lines show.
+
+**The pictures.** The documentation pages show pictures of the built wizard's screens, taken by
+one command that serves the wizard from its fake front server with a scene of made-up names and
+addresses, and refuses a picture whose text holds a word the documentation never uses, an
+address outside the ranges set aside for documentation, or a name the scene does not hold. A
+change to the header changes every picture, and a change to a screen its pictures: the change
+retakes them ([the documentation's README](../docs/user/README.md#the-pictures)).
 
 ### How the panel tells the user something
 
@@ -1000,7 +1063,8 @@ code or the IP address, or to remove the printer, since the printer details of a
 such field. A printer whose printer connector was started before PenguinSlicer's update for
 several printers reads "The printer connector Shop needs a restart to take PenguinSlicer's
 update.", on the printer details and the Send step, with the one step of restarting it at its
-computer and the link to the guide page's section on getting the printer back after the update.
+computer and the link to the documentation page's section on getting the printer back after the
+update.
 
 - **Add a printer connector** says where the printer connector runs, "On a computer on the same
   network as the printer, run the printer connector.", with How to run it, then asks for the
@@ -1010,7 +1074,8 @@ computer and the link to the guide page's section on getting the printer back af
   connector of that name paired by this user in the list and counts the pairing made.
 - **Add a printer** asks for the printer's name, its serial number (8 to 32 letters and
   digits), its IP address and its access code, with "PenguinSlicer reaches a printer only when
-  LAN Only Mode and Developer Mode are both on." and links to the guide page that explains both.
+  LAN Only Mode and Developer Mode are both on." and links to the documentation page that
+  explains both.
   What is typed stays in the tab's memory only. The printer connector then connects to the
   printer, which may take a while: the page follows the addition, and sends it again when it
   has gone missing, for up to 10 minutes after the press. Each result has its sentence: "The
@@ -1180,7 +1245,20 @@ plate starts on the first of these that holds:
 5. the built-in default's printer type, the H2S with its 0.6 mm High Flow nozzle.
 
 The nozzle chosen starts as the printer's fitted nozzle when PenguinSlicer slices for it, else
-the first of its listed nozzles that PenguinSlicer slices for. A plate's target holds while its
+the first of its listed nozzles that PenguinSlicer slices for, else the first nozzle
+PenguinSlicer slices for on that printer type. A nozzle chosen this way is only a preselection:
+until the user picks a nozzle on the Settings step, it follows the printer. When the printer
+first reports its nozzle, or reports another after a swap, the plate takes the nozzle the
+printer reports, just as if the report had come before the plate was set up. This matters
+when a user opens the page and moves to Settings before the printer has reported: without it,
+the plate would keep the smallest nozzle and never be sendable. A nozzle the user picked is never
+changed by a report. Choosing another printer on the Settings step preselects again;
+choosing another printer on the Send step keeps the nozzle chosen, as below, and from then on
+it no longer follows a report. If the parts were already sliced when the preselection moves,
+the plate is handled as after any other change of the nozzle chosen: the sliced file made for
+the old nozzle is no longer offered for the plate, and the parts are sliced again for the new
+one. A plate kept in the
+browser from before this rule keeps its nozzle as it is. A plate's target holds while its
 printer is listed and supported, or while its printer type is offered and either listed under
 For download or the Onshape group has no supported printer; so a printer type chosen before
 the group had a printer gives way to the first printer once one is added, saying nothing. When
@@ -2366,8 +2444,8 @@ same user may send another plate to another printer at once.
 
 **The order of the step's lines** is fixed: the nozzle's line, a refusal of the plate, the
 chosen printer's state, the change line, the free-printer line, the warning that a printer may
-not take commands from PenguinSlicer (amber, with How to check, linking the guide page's section
-for its model; Send stays on), the plate-clear line, then the nozzle's grey line. With more than
+not take commands from PenguinSlicer (amber, with How to check, linking the documentation page's
+section for its model; Send stays on), the plate-clear line, then the nozzle's grey line. With more than
 one printer connector, the plate-clear line names the printer connector after the printer.
 
 **With no supported printer**, under "Sliced file cannot be sent directly to printer.", the step
@@ -2596,8 +2674,9 @@ does not know how it ended." (with "your" for the user's own), which is the reco
 built until the owner rules. And when the connector cannot do something PenguinSlicer can
 (it was started before PenguinSlicer was last updated): "The
 printer connector for Shop H2S is out of date.",
-with the link "How to update it" to the
-[page on how to pair a printer](../docs/guides/how-to-pair-a-printer.md), as printer
+with the link "How to update it" to the documentation page's section on bringing the printer
+connector up to date
+([its source](../docs/user/pages/run-the-printer-connector.md#bringing-the-printer-connector-up-to-date)), as printer
 delivery's guide recommends ([Connector versions](../delivery/README.md#connector-versions)).
 
 Users of one group see each other's names and a one-line description of the plate that is
@@ -2744,11 +2823,11 @@ pm" within the week, "on Nov 28, 2:15 pm" before that; a date alone is "Dec 5". 
 that is not a private one is never sent to the page; it reads "a public IP address".
 
 **Where a step starts or restarts the printer connector,** it does not say how, which differs
-from one computer to the next: it links to the guide page "The printer connector: starting it,
-restarting it and checking that it is running" ([its text](../docs/guides/printer-connector.md)),
-served by the front server open to anyone, at its place for checking and starting it or its
-place for restarting it. The guide page is kept up to date when the way
-the printer connector is started changes, and the steps then need no change.
+from one computer to the next: it links to the documentation page "Keep the printer connector
+running" ([its source](../docs/user/pages/run-the-printer-connector.md)), served by the front
+server open to anyone, at its section for checking and starting it or its section for
+restarting it, in a new tab. The documentation page is kept up to date when the way the printer
+connector is started changes, and the steps then need no change.
 
 **A printer whose IP address changed** is found by the printer connector and reconnected by
 itself. For 24 hours after, the details say so first: "The printer's IP address changed from
@@ -2830,22 +2909,20 @@ PenguinSlicer, from any computer. The code is good for fifteen minutes and for o
 
 The **pairing form** is in one place only, the printer details, so that a printer can be
 paired from any step and before anything is sliced. The form is one field, "Pairing
-code", a **Pair** button, and a link, "How to pair a printer", to
-[the page of that name](../docs/guides/how-to-pair-a-printer.md), which says what a person
-does at the printer, at the computer running the printer connector and in PenguinSlicer, and which steps only
-the session at the real printer can confirm. Nothing serves that page; the link opens it on
-GitHub, in a new tab. The field takes the code in capitals or small letters, with
-or without its hyphen.
+code", a **Pair** button, and a link, "How to pair a printer", to the documentation page "Set
+up a printer" ([its source](../docs/user/pages/set-up-a-printer.md)), which says what a person
+does at the printer, at the computer running the printer connector and in PenguinSlicer, opened
+in a new tab. The field takes the code in capitals or small letters, with or without its
+hyphen.
 
 The Send step, where a user first finds that a printer is missing, has no form of its
 own, and says it shortly, as the owner worded it: the heading "Sliced file cannot be sent
 directly to printer." and one sentence, "Follow these instructions to pair a printer with
-PenguinSlicer.", the whole sentence a link to the same page of instructions on GitHub,
-opened in a new tab, with Download the sliced file beside it. The page tells the reader that
-the code is typed in the printer details, opened from the printer-status icon at the top
-right of the panel on every step. Until PenguinSlicer has a website of its own, the
-instructions live on GitHub. That message is the wizard's, since no printer paired is a
-state and not a failure.
+PenguinSlicer.", the whole sentence a link to the same documentation page, opened in a new tab,
+with Download the sliced file beside it. That message is the wizard's, since no printer paired
+is a state and not a failure. Pages loaded before the documentation site linked
+[a page on GitHub](../docs/guides/how-to-pair-a-printer.md), which stays as a pointer to the
+documentation page.
 
 What happens when a code is typed into the form:
 
@@ -2997,7 +3074,7 @@ storage, up to a full plate for each tab, and it is accepted. What a stored plat
 | Which slice is the plate's, and when the page submitted it | The same |
 | The step the user is on | The same |
 | The group the plate was made in, and the user it belongs to | The same |
-| From stage 2, the plate's target (a printer, with its name and model, or a printer type) and the nozzle chosen, so a plate taken up again knows its size before the printers are read | The same |
+| From stage 2, the plate's target (a printer, with its name and model, or a printer type) and the nozzle chosen, so a plate taken up again knows its size before the printers are read, with whether that nozzle is still only preselected, so that it goes on following the printer after a reload | The same |
 
 Beside the plates the storage keeps three small choices of the user's: how STL files are
 read, for a user in several groups outside Onshape the current group, and, from stage 2, the
@@ -4151,7 +4228,7 @@ joined suite runs it over the real chain (the last item below). Built:
   Download and changes what the button does without acting (by pointer and by keyboard); the busy
   card, the three amber messages with Download, the line of a printer not heard from yet, and with
   no printer paired the heading "Sliced file cannot be sent directly to printer." and the one
-  sentence linking to the pairing instructions on GitHub in a new tab, Download alone and nothing
+  sentence linking to the documentation page on setting up a printer in a new tab, Download alone and nothing
   naming a printer. A send refused is shown in printer delivery's
   sentences above what the printer's status then shows, and the page never sends again by itself.
   After too many sends, Send is off for the wait printer delivery names, with its sentence in red,
@@ -4270,9 +4347,9 @@ answer waits for the hosted service.
 What waits for the real printer. Everything else above is built and joined against the simulated
 printer, and unproven at the H2S. What a real printer reports while it heats, waits and fails, and
 so the words under the card's track, the sentences of a failure and the error codes its Details
-name, is known only once it is recorded. The page on how to pair a printer is
-written ([How to pair a printer](../docs/guides/how-to-pair-a-printer.md)) from the guides as built,
-and has not been tried at a real printer; its links lead to it on GitHub.
+name, is known only once it is recorded. How to pair a printer is the documentation page "Set
+up a printer" ([its source](../docs/user/pages/set-up-a-printer.md)), written from the code as
+built, and has not been followed at a real printer by someone new to it.
 
 Of stage 1 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
 which ships the configuration's new form and Orca's wider catalog before any screen to edit
@@ -4361,6 +4438,17 @@ the user's computer only the user sees. The joined suite does not carry Put back
 profile check through the real front server: each is held by the front server's suite against
 the contract's examples, from which the page's stand-ins are made.
 
+Of [the user documentation](../docs/plans/2026-12-21-documentation-plan.md), the page's part is
+built (Mon 2026-12-21) and not yet shipped, tested on Node against the rendered help texts, in
+Chromium at the three widths, and joined with the real front server for the help link: the help
+icon on the header, advanced settings and the configuration area; the help overlay with the
+help text of the screen the user is on and its link in a new tab; the two help lines on their
+own budget; the reload waiting while help is open; every link to a documentation page in one
+place; and the command that takes the documentation's pictures
+([The help icon and the help overlay](#the-help-icon-and-the-help-overlay)). What stays
+believed: the overlay and its new tab inside real Onshape's panel, which the help lines show at
+their first use there.
+
 | Phase | What of the wizard is built |
 |---|---|
 | 2, one machine | The page opened directly in a browser, signed in by the front server's development identity through the page's own sign-in trip. The stored work tied to its user, every stored plate cleared for a different user. The panel, the header naming the configuration in use, and all five steps: parts from binary STL files, with the switch that says how they are read, and Remove all parts; the Settings step and advanced settings; the Layout step with laying on a face, auto-orient, Arrange and the placement check; the Preview step with slicing, every slice failure and the layer preview; the Send step with Download as its one button. The workers. The browser's storage with a plate for each tab, sending each part once, coming back, progress streams, retrying, and reloading for a new version. The wizard's reports about itself. The mark on every request that changes something (checked by the front server from phase 3) |
@@ -4370,6 +4458,7 @@ the contract's examples, from which the page's stand-ins are made.
 | Before other Onshape groups, stage 1 | The configuration read in its new form and worked out from Orca's catalog for the H2S with its 0.6 mm High Flow nozzle, read again at every step move, on coming back to the page and when a menu opens; filaments by name with no colour; a new plate on PETG · Structural; the header always naming the group; the choice kept through a rename |
 | Before other Onshape groups, stage 2 | The gear and the configuration area with the Printers section and For download; the printers list; each plate's own target and nozzle chosen; the Settings step's Printer and Nozzle with the check of the profile; the Layout step's sizes and the move around the centre; the Send step's printer choice; the icon and its details for several printers. Not built: sliced files for other printer types kept beyond the page's memory |
 | Before other Onshape groups, stage 3 | A section for each filament with its profiles and its name, Remove this filament, Add a filament from the catalog; a profile's screen with its advanced settings, Add a profile and Remove this profile; the History with Download, Put back and Put back from a file, and the page's line for the file chooser; advanced settings' Filament tab and Save as profile; a profile holding a lost setting refused before the slice; a sliced plate keeping its sliced file when the configuration changes, with Slice again |
+| The user documentation | The help icon on every screen and the help overlay with eighteen help texts, its help lines, every link to a documentation page in one place, and the command that takes the documentation's pictures |
 
 ## What is undecided or unmeasured
 

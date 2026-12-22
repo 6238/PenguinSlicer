@@ -13,6 +13,7 @@ import urllib.parse
 from pathlib import Path
 
 import pytest
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
 from tests_browser.fake_front_server import FakeFrontServer
@@ -24,6 +25,37 @@ START = datetime.datetime(2026, 11, 28, 20, 0, tzinfo=datetime.timezone.utc)
 #: quiet machine; on a busy one the page and the fake front server are slower, and only a page
 #: that never gets there should meet this. Under pytest-timeout's 120 s for one test.
 HANG_GUARD_S = 60
+#: The page's fetches whose answer has not begun to arrive, counted by a wrapper put round
+#: `window.fetch` before the page loads (a stream counts until its first bytes): what Wizard waits
+#: to be none before it moves the page's clock on.
+FETCHES_IN_FLIGHT_NAME = "__penguinTestFetchesInFlight"
+FETCHES_IN_FLIGHT = f"""(() => {{
+  const fetch = window.fetch.bind(window);
+  window.{FETCHES_IN_FLIGHT_NAME} = 0;
+  window.fetch = (...args) => {{
+    window.{FETCHES_IN_FLIGHT_NAME} += 1;
+    const settle = () => {{ window.{FETCHES_IN_FLIGHT_NAME} -= 1; }};
+    const answer = fetch(...args);
+    answer.then(settle, settle);
+    return answer;
+  }};
+}})();"""
+
+
+def stop_clock_where_it_is(page):
+    """Pauses the page's running fake clock a second ahead of where it is, firing only the timers
+    due in that second. The clock runs on while Playwright is asked, and on a loaded machine the
+    asking can take longer than the second; Playwright then refuses to go back, and the pause is
+    asked again from the clock's new time, until the hang guard."""
+    guard = time.monotonic() + HANG_GUARD_S
+    while True:
+        try:
+            # (Playwright for Python reads a number as Unix time in seconds; the page's in ms)
+            page.clock.pause_at((page.evaluate("Date.now()") + 1000) / 1000)
+            return
+        except PlaywrightError as e:
+            if "to the past" not in str(e) or time.monotonic() > guard:
+                raise
 
 
 @pytest.fixture(scope="session")
@@ -93,13 +125,23 @@ class Wizard:
         page.on("pageerror", lambda e: self.problems.append(str(e)))
         page.add_init_script("Math.random = () => 0.5;")
         if fake_clock:
+            page.add_init_script(FETCHES_IN_FLIGHT)
             page.clock.install(time=START)
         page.set_viewport_size({"width": width, "height": height})
         page.goto(server.url)
         self.wait_opened()
-        if fake_clock:
-            page.clock.pause_at(START + datetime.timedelta(minutes=10))     # from here time moves only when a test moves it
         self.main = main_module()
+        if fake_clock:
+            # From here time moves only when a test moves it. The jump of about ten minutes fires
+            # every timer due before it, an attempt's time limit among them, so it waits for every
+            # request of the opening to be answered: the clock is first stopped where it is (no
+            # timer is due), and the jump comes once no request is on its way. Jumping at once left
+            # a request still on its way on a loaded machine timed out (test_printer_icon.py's
+            # badge test, its report taken as refused; its open_with, the printer's status never
+            # read).
+            stop_clock_where_it_is(page)
+            self.until(f"return window.{FETCHES_IN_FLIGHT_NAME} === 0;")
+            page.clock.pause_at(START + datetime.timedelta(minutes=10))
         self.opening_requests = len(server.request_headers)            # the requests the opening made
 
     def phase_2_printer(self, message):

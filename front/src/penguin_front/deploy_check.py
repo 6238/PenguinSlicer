@@ -29,6 +29,10 @@ an argument refused), so whatever runs it can tell the owner.
    site, is refused `403` `front.not_from_wizard`.
 5. `signed-out`: `GET /api/me` with no sign-in answers `401` `front.not_signed_in` as an
    error report, not a failure of the service.
+   `docs`, from the user documentation: `GET /docs` with no sign-in answers `200`, the
+   contents page, under the page policy (`docs.CSP`) and with the version; and the first
+   asset it names (its stylesheet, `/docs/assets/<name>.<hash>.<ext>`) answers `200` with
+   the year-long cache.
 6. `joints`: the front server's report of its joints (`GET /health/joints`, joints.py)
    shows, every moment compared being the front server's own clock as the report gives it
    (`joints_broken`):
@@ -56,10 +60,12 @@ owner's values, so a release can never quietly fall back.
 """
 
 import argparse
+import re
 from datetime import datetime
 
 import httpx
 
+from .docs import ASSET_CACHE as DOCS_ASSET_CACHE, CSP as DOCS_CSP
 from .version import is_version
 
 COMMAND = "penguin_front check-deploy"
@@ -81,6 +87,8 @@ LOG_DUE_S = 150
 JOINTS_PATH = "/health/joints"
 #: The small scripts the Connect page and the small window's last page load, with no sign-in.
 OPEN_SCRIPTS = ("connect.js", "window-end.js")
+#: The first asset the documentation's contents page names: its stylesheet, as rendered.
+DOCS_ASSET = re.compile(r'(?:href|src)="(/docs/assets/[a-z0-9-]+\.[0-9a-f]{12}\.[a-z0-9]+)"')
 
 
 class Check:
@@ -197,6 +205,37 @@ class Check:
         self.say("signed-out", answer.status_code == 401 and code == "front.not_signed_in",
                  f"GET /api/me with no sign-in answered {answer.status_code} {code}, "
                  "expected 401 front.not_signed_in")
+
+    def docs(self):
+        answer = self.ask("docs", "GET", "/docs")
+        if answer is None:
+            return
+        policy = answer.headers.get("Content-Security-Policy")
+        found = DOCS_ASSET.search(answer.text) if answer.status_code == 200 else None
+        if answer.status_code != 200 or policy != DOCS_CSP or found is None \
+                or not self._versioned(answer):
+            self.say("docs", False,
+                     f"GET /docs answered {answer.status_code}"
+                     + (", its policy not the page policy" if answer.status_code == 200
+                        and policy != DOCS_CSP else "")
+                     + (", naming no asset" if answer.status_code == 200 and found is None
+                        else "")
+                     + (", not of the version" if answer.status_code == 200
+                        and not self._versioned(answer) else "")
+                     + ", expected 200, the contents page under the page policy")
+            return
+        path = found.group(1)
+        asset = self.ask("docs", "GET", path)
+        if asset is None:
+            return
+        cache = asset.headers.get("Cache-Control")
+        ok = asset.status_code == 200 and cache == DOCS_ASSET_CACHE
+        self.say("docs", ok,
+                 f"GET /docs answered 200 under the page policy; GET {path} answered "
+                 f"{asset.status_code}"
+                 + (" with a year's cache" if ok else
+                    (f" with Cache-Control {cache!r}" if asset.status_code == 200 else "")
+                    + ", expected 200 with a year's cache"))
 
     def _versioned(self, answer):
         header = answer.headers.get("X-PenguinSlicer-Version")
@@ -381,7 +420,7 @@ def main(argv, *, environ, stdout, stderr, clock, wait=None, client=None):
         for what in reduced:
             stdout.write(f"WARNING  reduced: {REDUCED.get(what, what)}\n")
         for step in (check.health, check.page, check.file, check.onshape, check.mark,
-                     check.signed_out):
+                     check.signed_out, check.docs):
             step()
         rounds = max(1, int(args.wait_s // args.round_s) + 1)
         for turn in range(rounds):

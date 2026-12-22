@@ -27,7 +27,7 @@ async function open(records, { tab = new FakeTab(), user = USER, locks = new Fak
 
 test('a plate has no target, nozzle or slices until set, and the empty plate holds none of the keys', async () => {
   const { storage, plate } = await open(new FakeRecords());
-  assert.deepEqual(storage.plateTarget(), { target: null, nozzle: null, slices: {} });
+  assert.deepEqual(storage.plateTarget(), { target: null, nozzle: null, nozzle_preselected: false, slices: {} });
   for (const key of ['target', 'nozzle', 'slices']) assert.equal(key in plate, false);
 });
 
@@ -36,16 +36,16 @@ test('the target, the nozzle chosen and the slices per printer type and nozzle a
   const tab = new FakeTab();
   const locks = new FakeLocks();
   const first = await open(records, { tab, locks: locks.forTab('A') });
-  assert.equal(await first.storage.setPlateTarget({ target: TARGET, nozzle: NOZZLE }), true);
+  assert.equal(await first.storage.setPlateTarget({ target: TARGET, nozzle: NOZZLE, nozzle_preselected: true }), true);
   await first.storage.setPlateSlice('Bambu Lab H2S 0.6 nozzle|high_flow', 's1');
   await first.storage.setPlateSlice('Bambu Lab H2S 0.4 nozzle|standard', 's2');
   await first.storage.setPlateSlice('Bambu Lab H2S 0.4 nozzle|standard', null);
   // the user's choice on the Nozzle menu: the nozzle alone, the target kept
-  await first.storage.setPlateTarget({ nozzle: { diameter_mm: 0.4, flow: 'standard' } });
+  await first.storage.setPlateTarget({ nozzle: { diameter_mm: 0.4, flow: 'standard' }, nozzle_preselected: false });
   locks.closeTab('A');
   const again = await open(records, { tab, locks: locks.forTab('A') });
   assert.deepEqual(again.storage.plateTarget(), {
-    target: TARGET, nozzle: { diameter_mm: 0.4, flow: 'standard' }, slices: { 'Bambu Lab H2S 0.6 nozzle|high_flow': 's1' },
+    target: TARGET, nozzle: { diameter_mm: 0.4, flow: 'standard' }, nozzle_preselected: false, slices: { 'Bambu Lab H2S 0.6 nozzle|high_flow': 's1' },
   });
 });
 

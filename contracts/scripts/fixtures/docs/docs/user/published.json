@@ -1,0 +1,8 @@
+{
+  "about": "The fixture's published addresses.",
+  "addresses": [
+    "a-screen#the-list",
+    "first-steps",
+    "old-screen#the-list"
+  ]
+}

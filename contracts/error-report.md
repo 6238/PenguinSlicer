@@ -261,6 +261,8 @@ keeps reading them from a front server of before.
 | `delivery.storage_card_problem` | Can act on | "<name> reports a problem with its storage card." / "Check the card in the printer, then send again." |
 | `delivery.start_refused_unverified` | Can act on | A delivery job's final report: "<name> refused to start the print. It answered that it could not verify where the command came from." / "Check that LAN Only Mode and Developer Mode are on, then send again." |
 | `delivery.signed_commands_possible` | Can act on | A printer's warning (`printer_warnings`), never a refusal: "<name> may not take commands from PenguinSlicer.", and on the page "If the print does not start, check that LAN Only Mode and Developer Mode are on." |
+| `delivery.already_paired` | Can act on | Never shown: no relay of now sends it (the pairing routes of a front server of before) |
+| `delivery.unpair_while_printing` | Can act on | Never shown: no relay of now sends it (the pairing routes of a front server of before) |
 
 ### The wizard's own
 
@@ -325,7 +327,7 @@ itself, by these codes, so each is never renamed once released
 | `slice.rests_on_an_edge` | Back to Layout, as its action `choose_orientation` asks, and no Slice again, since the same plate would fail the same way. The wizard does not offer a hull face on which a part rests on no face of its own by the default first layer, but the code still comes for a plate it laid out: on a bounding-box patch, which that rule does not test; with a first layer set wider or lower than the default's; on a face within a few hundredths of a millimetre of the rule's threshold, where the wizard's measure and the slice service's differ; and from a plate laid out by another page version |
 | `slice.out_of_memory`, `slice.output_too_large` | Back to Parts, and no Slice again, since the same plate would fail the same way |
 | `slice.placement_off_plate`, `slice.placement_too_tall`, `slice.placement_too_close`, `slice.orca_too_close`, `slice.crosses_edge`, `slice.nothing_on_plate`, `slice.left_off_plate`, `slice.too_many_instances`, `slice.too_many_parts`, `slice.part_too_large` | Back to Layout |
-| `slice.unknown_printer`, `slice.profiles_not_offered`, `slice.bad_overrides` | Back to Settings |
+| `slice.unknown_printer`, `slice.profiles_not_offered`, `slice.bad_overrides`, `slice.bad_filament_overrides`, `slice.unknown_filament`, `slice.setting_past_printer_limit` | Back to Settings |
 | `slice.no_layers`, `slice.print_empty` | Back to Parts |
 | `front.sliced_file_too_large` | As `slice.output_too_large` |
 | Every failure of the service ([Every code and its kind](#every-code-and-its-kind)) on a slice | The service's words; **Slice again** when `retryable` is true, and no button when it is false; no Details |

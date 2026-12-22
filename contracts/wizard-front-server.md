@@ -53,6 +53,7 @@ This file refers to the data contracts by file and does not restate them:
 - [The last print's ending and the printer's state](#the-last-prints-ending-and-the-printers-state)
 - [The configuration format 2, its history and the catalog](#the-configuration-format-2-its-history-and-the-catalog)
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
+- [The user documentation](#the-user-documentation)
 
 ## The requests at a glance
 
@@ -111,7 +112,11 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `GET` | `/connector/<wheel>` | The printer connector's code, one wheel, which `connector.py` fetches; no sign-in | 5 |
 | `GET` | `/health` | Whether the front server serves, and its version, for the host's health check and the deploy check; no sign-in | 3 |
 | `GET` | `/health/joints` | The report of the front server's joints, for the deploy check; no sign-in | 3 |
-| `GET` | `/guides/<guide>` | A guide page, a document for people who use PenguinSlicer; no sign-in | 3 |
+| `GET` | `/guides/<guide>` | An address of before the documentation site: a permanent redirect to its documentation page; no sign-in | 3 |
+| `GET` | `/docs` | The documentation site's contents page ([the user documentation](#the-user-documentation)); no sign-in | documentation |
+| `GET` | `/docs/` | A redirect to `/docs`; no sign-in | documentation |
+| `GET` | `/docs/<page>` | A documentation page, or the page for a missing address; no sign-in | documentation |
+| `GET` | `/docs/assets/<file>` | The documentation's stylesheet or one of its pictures, `<file>` being `<name>.<hash>.<ext>`; no sign-in | documentation |
 | `GET` | `/favicon.ico` | The wizard's mark, which a browser asks of every site by itself; no sign-in | 3 |
 | `GET` | `/robots.txt` | `User-agent: *` and `Disallow: /`, for crawlers; no sign-in | 3 |
 | `POST` | `/api/onshape/parts` | Inside Onshape's panel: one pick turned into one part ([the Onshape integration and the front server](onshape-front-server.md#post-apionshapeparts--a-pick-into-a-part)) | 4 |
@@ -183,7 +188,8 @@ These hold for every request and every answer below, and are not repeated under 
 ### Signed in
 
 Every request needs a signed-in user, except `/`, `/signin`, `/signin/callback`,
-`/api/signout`, `/signed-out`, `/health`, `/health/joints`, `/guides/<guide>`,
+`/api/signout`, `/signed-out`, `/health`, `/health/joints`, `/guides/<guide>`, `/docs`,
+`/docs/`, `/docs/<page>`, `/docs/assets/<file>` ([the user documentation](#the-user-documentation)),
 `/favicon.ico` (the wizard's mark) and `/robots.txt` (`User-agent: *` and `Disallow: /`), and,
 from phase 4, `/open/<file>` and `/api/onshape/lines`, which each say what they do without one. The sign-in is the **cookie**, one
 encrypted cookie the front server sets and the page's code never reads
@@ -704,22 +710,6 @@ PenguinSlicer.", and one button, Sign in with Onshape, a link to `/signin`. Noth
 leaves for Onshape by itself. It needs no sign-in and holds none of the wizard's code.
 
 **Repeat:** safe. **Phase:** 3.
-
-### `GET /guides/<guide>` — a guide page
-
-**For:** a document for people who use PenguinSlicer, such as why the PETG profiles are set as
-they are, readable by anyone who is given its address. The page's code makes no request of
-it.
-
-**Answers.** `200`: the guide page named `<guide>`, one HTML file that is whole in itself:
-its stylesheet is in its head, its fonts are in the stylesheet, and it holds no script and
-fetches nothing. It carries a content security policy of its own, which allows exactly that
-(`default-src 'none'`, inline styles, fonts and images from `data:` addresses) and
-`frame-ancestors 'none'`, with `X-Content-Type-Options: nosniff` and
-`Referrer-Policy: no-referrer`. `404` `front.no_such_request`: no guide page has that name.
-
-**Signed in:** not needed. **Group:** none. **Repeat:** safe.
-**Phase:** 3.
 
 ## Who the user is
 
@@ -2479,16 +2469,20 @@ details or on the Send step).
 A front server of before drops a `what` it does not know with its line, as it does any field
 it does not list.
 
-### The guide page the steps link to
+### The documentation page the steps link to
 
-`GET /guides/printer-connector`, made from `docs/guides/printer-connector.md` ("The printer
-connector: starting it, restarting it and checking that it is running"). The page links to two
-places on it, whose anchors the guide's headings must give:
+The cases' steps link to the documentation page "Keep the printer connector running"
+(`GET /docs/run-the-printer-connector`, [the user documentation](#the-user-documentation)), at
+two places whose anchors the page's headings give:
 
 | The link's words | Address |
 |---|---|
-| "How to check and start the printer connector" | `https://penguinslicer.popcornpenguins.com/guides/printer-connector#check-that-it-is-running` |
-| "How to restart the printer connector" | `https://penguinslicer.popcornpenguins.com/guides/printer-connector#restart-it` |
+| "How to check and start the printer connector" | `/docs/run-the-printer-connector#check-that-it-is-running` |
+| "How to restart the printer connector" | `/docs/run-the-printer-connector#restart-it` |
+
+Each address is relative, so it reaches the front server that served the page, in a tab, in
+Onshape's panel and on one machine. Every link of the page's to the documentation site is in
+one module, `wizard/src/docs-links.js`, as such an address.
 
 ### The codes
 
@@ -3161,3 +3155,95 @@ profile catalog's details called the last `printer_profile_none` in Sentry's row
 
 `delivery.already_paired` and `delivery.unpair_while_printing` belong to the pairing routes of
 a front server of before ([the error report](error-report.md#printer-deliverys)).
+
+## The user documentation
+
+The documentation site's routes, the redirects of the addresses under `/guides/`, and the
+page's two help lines, as [the design of the user
+documentation](../docs/specs/2026-12-21-documentation-design.md) gives them. The pages
+themselves are made from `docs/user/` ([its README](../docs/user/README.md)).
+
+### `GET /docs`, `GET /docs/<page>` — a documentation page
+
+**For:** the documentation site, the pages for the people who use PenguinSlicer, readable by
+anyone given the address. The page's code makes no request of it; the help overlay and the
+page's other links open these addresses in a new tab.
+
+**Answers.**
+- `GET /docs`: `200` with the contents page.
+- `GET /docs/`: `308` to `/docs`.
+- `GET /docs/<page>`: `200` with the documentation page `<page>`, for a name of lower-case
+  letters, digits and single hyphens that is a page of this release other than `index` and
+  `not-found` (`/docs/index` is `404`).
+- Any other name of one path segment: `404`, with the page for a missing address (HTML, a link
+  to the contents, `Cache-Control: no-cache`, no `ETag`).
+- A deeper path, or a page's address with a trailing slash: `404` `front.no_such_request`, as
+  any path no route answers.
+- With `If-None-Match` equal to the page's `ETag` (compared weakly, a list or `*` included):
+  `304`, no body.
+
+Every page answer carries `text/html; charset=utf-8`,
+`Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+`Cache-Control: no-cache`, an `ETag` of the page's bytes, `X-Content-Type-Options: nosniff`
+and `Referrer-Policy: no-referrer`. A page holds no script and no form. The query is ignored
+but for `from=help`, which the front server's log line of the page records; a page is the same
+bytes with or without it.
+
+**Signed in:** not needed; no cookie is read or set. **Group:** none. **Repeat:** safe.
+
+### `GET /docs/assets/<name>.<hash>.<ext>` — the stylesheet and the pictures
+
+**Answers.** `200` with the file `<name>.<ext>` of the documentation's stylesheet or pictures
+when `<hash>` is the first 12 hexadecimal characters of that file's SHA-256 in this release,
+with `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`
+and `Referrer-Policy: no-referrer`. Any other hash, and any other name, is `404`
+`front.no_such_request` with `Cache-Control: no-store`, so no cache can keep one release's
+bytes under another release's address.
+
+**Signed in:** not needed. **Group:** none. **Repeat:** safe.
+
+### `GET /guides/<guide>` — a redirect to the documentation page
+
+Four addresses under `/guides/`, published before the documentation site, are permanent
+redirects with no end date, since their addresses are public:
+
+| Address | `Location` |
+|---|---|
+| `/guides/printer-connector` | `/docs/run-the-printer-connector` |
+| `/guides/bambu-lab-printer-ready` | `/docs/printer-models` |
+| `/guides/first-prints-on-a-new-model` | `/docs/printer-models#first-prints-on-a-new-model` |
+| `/guides/petg-profiles` | `/docs/built-in-profiles` |
+
+**Answers.** `301` with that `Location` and `Cache-Control: public, max-age=86400`. A
+`Location` carries no fragment but the one its row names, so a browser keeps the old address's
+fragment (`/guides/printer-connector#restart-it` lands on
+`/docs/run-the-printer-connector#restart-it`). Any other `<guide>` is `404`
+`front.no_such_request`. The rows, with the anchors each new page keeps, are
+`docs/user/redirects.json`. The front server holds the same rows in its own code, since its
+hosted image holds only the front server's folder, and its suite holds the two equal.
+
+**Signed in:** not needed. **Group:** none. **Repeat:** safe.
+
+The page's links to the documentation site are [the documentation page the steps link
+to](#the-documentation-page-the-steps-link-to) and the others of `wizard/src/docs-links.js`.
+
+### The page's help lines
+
+The help overlay writes two page lines through `POST /api/reports/failure`, with the fields
+every report carries and the ones below. Both are notes: the front server writes them to the
+log and sends nothing to Sentry. They are counted on a limit of their own, never on the reports'
+limit: 40 an hour from one page and 200 an hour from one user, over a sliding hour, a line
+beyond either refused `429` `front.too_many_reports`. A refused one is not counted, and one the
+user's limit refuses gives back its count on the page's limit. A body whose `help` or
+`docs_page` is not of its form, or whose `in_onshape` is not a boolean, is
+`400 front.bad_request`, as for every page line. A
+front server of before refuses both with `400 front.bad_request`; that refusal ends only the
+page's help lines, never its failure reports or printer lines.
+
+| `what` | Fields | Example |
+|---|---|---|
+| `screen_help_opened` | `help` (the help id of the help text shown: lower-case letters, digits and hyphens, at most 40 characters), `in_onshape` (whether the page is in Onshape's panel) | [report-failure-screen-help-opened.json](examples/wizard-front/report-failure-screen-help-opened.json) |
+| `screen_help_link_followed` | `help` (as above), `docs_page` (the page id of the documentation page the link opens, without its anchor: lower-case letters, digits and single hyphens, at most 64 characters) | [report-failure-screen-help-link-followed.json](examples/wizard-front/report-failure-screen-help-link-followed.json) |
+
+The page sends each at most once for each help id in a page load, on a budget of its own of
+four help lines a minute, apart from its failure reports' budget.

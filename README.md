@@ -24,8 +24,11 @@ and how the hosted service is set up, deployed and fixed in
 Phase 4, PenguinSlicer in Onshape's right panel, is built, joined on one machine against
 a fake Onshape, and first used in real Onshape on Sun 2026-12-06: adding the panel to the
 Onshape app and trying it is [the owner's guide](docs/guides/onshape-panel-setup.md).
-Why the PETG profiles are set as they are, for anyone who prints, is in
-[the PETG profiles guide](docs/guides/petg-profiles.md).
+The documentation for the people who use PenguinSlicer is public at
+`https://penguinslicer.popcornpenguins.com/docs`: how-to pages read in order, reference pages
+for every screen, message and figure, and a help icon on every screen of the wizard. Its
+sources and the commands that render, check and picture it are in
+[docs/user/](docs/user/README.md).
 
 The repository holds five components. Each is developed as its own project: it has its own
 folder, its own tests and its own guide, and it runs without the other four, but for the

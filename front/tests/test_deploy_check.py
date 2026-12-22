@@ -11,11 +11,15 @@ import pytest
 
 import relay_fake
 from front_helpers import VERSION, environ, nobody_listens
-from penguin_front import deploy_check
+from penguin_front import deploy_check, docs
 from penguin_front.pages import CSP_HOSTED, CSP_ONE_MACHINE
 
 #: The Connect page as far as the check reads it: its one button.
 CONNECT_PAGE = '<html><body><p><button id="connect" type="button">Connect</button></p>'
+#: The documentation's contents page as far as the check reads it: its stylesheet's address.
+DOCS_ASSET = "/docs/assets/docs.0123456789ab.css"
+DOCS_PAGE = f'<!DOCTYPE html><link rel="stylesheet" href="{DOCS_ASSET}"><main class="docs">'
+YEAR = "public, max-age=31536000, immutable"
 
 COMMIT = VERSION.rsplit("-", 1)[1]
 #: The slice service's version: of another commit, as after a release that changed one
@@ -93,7 +97,9 @@ def test_the_check_of_a_local_front_server(tmp_path, clock, monkeypatch, standin
     assert [line.split(":")[0] for line in report[:-1]] == [
         "ok    health", "ok    page", "ok    file", "ok    file", "ok    onshape",
         "ok    onshape", "ok    mark",
-        "ok    signed-out", "ok    joints"]
+        "ok    signed-out", "ok    docs", "ok    joints"]
+    # The local front server's own contents page and its stylesheet, as rendered.
+    assert "GET /docs answered 200 under the page policy; GET /docs/assets/docs." in report[-3]
     assert f"the slice service's {SLICE_VERSION} heard" in report[-2]
     assert report[-1] == f"The hosted service at {url} is healthy."
 
@@ -142,6 +148,11 @@ def answers(report=None, **overrides):
             status, body, headers = 200, CONNECT_PAGE, {"Content-Security-Policy": CSP_HOSTED}
         elif path in ("/open/connect.js", "/open/window-end.js"):
             status, body, headers = 200, "export {};", {}
+        elif path == "/docs":
+            status, body, headers = 200, DOCS_PAGE, {"Content-Security-Policy": docs.CSP,
+                                                     "Cache-Control": "no-cache"}
+        elif path == DOCS_ASSET:
+            status, body, headers = 200, "a {}", {"Cache-Control": YEAR}
         elif path == "/health/joints":
             status, body, headers = 200, reports.pop(0) if len(reports) > 1 else reports[0], {}
         elif path == "/health":
@@ -181,15 +192,17 @@ def test_every_request_carries_the_checks_own_user_agent(clock):
         return httpx.Response(503)
 
     check(args(), clock=clock, client=CLIENT(transport=httpx.MockTransport(handle)))
-    assert len(agents) == 11 and set(agents) == {"penguinslicer-check-deploy/1"}
+    assert len(agents) == 12 and set(agents) == {"penguinslicer-check-deploy/1"}
 
 
 def test_a_healthy_service_is_status_0_with_every_step_ok(clock):
     status, report, _err = check(args(), clock=clock, client=answers())
     assert status == 0 and all(line.startswith("ok") for line in report[:-1])
-    assert len(report) == 10 and report[-1] == (
+    assert len(report) == 11 and report[-1] == (
         "The hosted service at https://penguinslicer.example is healthy.")
     assert "not yet due" not in report[-2] and "started 30 s ago" in report[-2]
+    assert report[-3] == (f"ok    docs: GET /docs answered 200 under the page policy; "
+                          f"GET {DOCS_ASSET} answered 200 with a year's cache")
 
 
 @pytest.mark.parametrize("expect", [COMMIT, VERSION])
@@ -225,6 +238,16 @@ def test_a_whole_version_may_be_expected(clock):
     ({"/api/parts": (502, "<html>bad gateway", {})}, "mark"),
     ({"/api/me": (500, {"code": "front.unexpected"}, {})}, "signed-out"),
     ({"/api/me": (200, ["not", "a", "report"], {})}, "signed-out"),
+    # The documentation site: the contents page under its policy, and one of its assets.
+    ({"/docs": (404, {"code": "front.no_such_request"}, {})}, "docs"),
+    ({"/docs": (200, DOCS_PAGE, {})}, "docs"),
+    ({"/docs": (200, DOCS_PAGE, {"Content-Security-Policy": CSP_HOSTED})}, "docs"),
+    ({"/docs": (200, "<main>", {"Content-Security-Policy": docs.CSP})}, "docs"),
+    ({"/docs": (200, DOCS_PAGE, {"Content-Security-Policy": docs.CSP,
+                                 "X-PenguinSlicer-Version": "20261127T221405Z-9999999"})},
+     "docs"),
+    ({DOCS_ASSET: (404, {"code": "front.no_such_request"}, {})}, "docs"),
+    ({DOCS_ASSET: (200, "a {}", {"Cache-Control": "no-store"})}, "docs"),
     ({"/health/joints": (404, {"code": "front.no_such_request"}, {})}, "joints"),
     ({"/health/joints": (200, "<html>", {})}, "joints")])
 def test_each_step_that_fails_is_said_and_the_status_is_1(clock, overrides, step):
@@ -241,7 +264,28 @@ def test_a_service_that_does_not_answer_fails_each_step_it_asks(clock):
     status, report, _err = check(args(), clock=clock, client=client)
     assert status == 1
     assert sum(line.startswith("FAIL") and "had no answer: ConnectError" in line
-               for line in report) == 10
+               for line in report) == 11
+
+
+@pytest.mark.parametrize("overrides, said", [
+    ({"/docs": (404, {"code": "front.no_such_request"}, {})},
+     "FAIL  docs: GET /docs answered 404, expected 200, the contents page under the page "
+     "policy"),
+    ({"/docs": (200, DOCS_PAGE, {})},
+     "FAIL  docs: GET /docs answered 200, its policy not the page policy, expected 200, the "
+     "contents page under the page policy"),
+    ({"/docs": (200, "<main>", {"Content-Security-Policy": docs.CSP})},
+     "FAIL  docs: GET /docs answered 200, naming no asset, expected 200, the contents page "
+     "under the page policy"),
+    ({DOCS_ASSET: (404, {"code": "front.no_such_request"}, {})},
+     f"FAIL  docs: GET /docs answered 200 under the page policy; GET {DOCS_ASSET} answered "
+     "404, expected 200 with a year's cache"),
+    ({DOCS_ASSET: (200, "a {}", {"Cache-Control": "no-store"})},
+     f"FAIL  docs: GET /docs answered 200 under the page policy; GET {DOCS_ASSET} answered "
+     "200 with Cache-Control 'no-store', expected 200 with a year's cache")])
+def test_the_docs_step_says_what_it_saw(clock, overrides, said):
+    status, report, _err = check(args(), clock=clock, client=answers(**overrides))
+    assert status == 1 and said in report
 
 
 OTHER = "20261127T221405Z-9999999"

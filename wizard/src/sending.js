@@ -13,7 +13,8 @@ import { caseView, sendLines } from './outage-model.js';
 import { namesOf } from './outage-sentences.js';
 import { NEWS_WINDOW_MS, PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
 import { sentenceOf } from './pairing.js';
-import { PAIRING_GUIDE, filamentSourcesOf, forPlateOf, placeKey } from './printer-model.js';
+import { DOCS_LINKS } from './docs-links.js';
+import { filamentSourcesOf, forPlateOf, placeKey } from './printer-model.js';
 import * as T from './printer-sentences.js';
 import { DOWNLOAD } from './result-sentences.js';
 import { isConnected, sliceKey } from './printer-choice.js';
@@ -92,7 +93,7 @@ export function sendView(status, { now, filament, elsewhere = () => false, slice
   if (p.state === 'no_printer') {
     return {
       ...NONE, kind: 'unpaired',
-      message: { kind: 'warn', what: T.NO_PRINTER_WHAT, todo: null, link: { text: T.NO_PRINTER_LINK, href: PAIRING_GUIDE }, download: false },
+      message: { kind: 'warn', what: T.NO_PRINTER_WHAT, todo: null, link: { text: T.NO_PRINTER_LINK, href: DOCS_LINKS.pairPrinter }, download: false },
     };
   }
   const view = (kind, more = {}) => ({ ...NONE, kind, name: p.name, caret: true, sendOff: true, label: T.SEND_TO(p.name), ...more });
@@ -464,8 +465,9 @@ export function createSending({
       return;
     }
     setPending(null);
-    if (!previous && state.plate.target) previous = { target: state.plate.target, nozzle: state.plate.nozzle };
-    store.set({ plate: { target: targetOfEntry(entry), nozzle: state.plate.nozzle ?? entry.nozzle ?? null, targetGone: null } });
+    if (!previous && state.plate.target) previous = before(state);
+    // the nozzle chosen stays across the change, so it no longer follows a printer's report
+    store.set({ plate: { target: targetOfEntry(entry), nozzle: state.plate.nozzle ?? entry.nozzle ?? null, nozzlePreselected: !state.plate.nozzle, targetGone: null } });
     // the change's outcome is worked out at once, whoever draws it
     choiceView(null);
     tell();
@@ -475,8 +477,12 @@ export function createSending({
   // a sliced file is made for the plate (noteDone).
   function layOutFor(name, prevEntry) {
     const back = previous ?? null;
-    if (back && prevEntry) store.set({ plate: { laidOutFor: { name, fromName: entryName(prevEntry), from: { target: back.target, nozzle: back.nozzle } } } });
+    if (back && prevEntry) store.set({ plate: { laidOutFor: { name, fromName: entryName(prevEntry), from: back } } });
     goTo('layout');
+  }
+  // The plate's target and nozzle chosen before a change of printer, for Go back.
+  function before(state) {
+    return { target: state.plate.target, nozzle: state.plate.nozzle, nozzlePreselected: state.plate.nozzlePreselected === true };
   }
   // A row's plate target: a printer's, or a printer type's.
   function targetOfEntry(entry) {
@@ -492,7 +498,7 @@ export function createSending({
     const { entry } = pending;
     pending = null;
     const state = store.get();
-    if (!previous && state.plate.target) previous = { target: state.plate.target, nozzle: state.plate.nozzle };
+    if (!previous && state.plate.target) previous = before(state);
     store.set({ plate: { target: targetOfEntry(entry), heldTarget: null, targetGone: null } });
   }
   function goBack() {
@@ -500,13 +506,13 @@ export function createSending({
     if (!previous) return;
     const back = previous;
     previous = null;
-    store.set({ plate: { target: back.target, nozzle: back.nozzle, targetGone: null } });
+    store.set({ plate: { target: back.target, nozzle: back.nozzle, nozzlePreselected: back.nozzlePreselected, targetGone: null } });
     tell();
   }
   function sliceInstead(nozzle) {
     const state = store.get();
     tellChosenLine(state, { outcome: 'slice_instead' }, `instead ${nozzleKeyOf(nozzle)}`);
-    store.set({ plate: { nozzle, targetGone: null } });
+    store.set({ plate: { nozzle, nozzlePreselected: false, targetGone: null } });
     goTo('preview');
   }
 

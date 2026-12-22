@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="penguin-docs-inputs" content="e08f242486d9b8c472cf4c34e1d7801c16de8afd94d71fa53fd9fd8a9d3b1329">
+<title>Limits and figures · PenguinSlicer documentation</title>
+<link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
+</head>
+<body>
+<main class="docs">
+<p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
+<h1 id="limits-and-figures">Limits and figures</h1>
+<p>PenguinSlicer has a small number of fixed limits. Some keep one person's work from taking the
+slicer away from everyone else, some keep lists short enough to choose from, and a few protect your
+own work from being lost. Each row gives the figure and the reason, so that you can plan around a
+limit instead of meeting it by surprise.</p>
+<h2 id="the-limits">The limits</h2>
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Figure</th>
+<th>Why it exists</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/docs/glossary#instance">Instances</a> printed together</td>
+<td>150 <!-- figure: max_instances --></td>
+<td>Each instance is placed and checked on its own, and the slicer's time and memory grow with every one. A part with a quantity of 4 counts as four.</td>
+</tr>
+<tr>
+<td>Different parts printed together</td>
+<td>25 <!-- figure: max_parts --></td>
+<td>Every different part is a file the slicer reads and checks before it starts.</td>
+</tr>
+<tr>
+<td>A part's file size</td>
+<td>7.5 MB <!-- figure: part_bytes --></td>
+<td>A larger STL file is usually a part exported at a far finer resolution than a printer can show, and it slows every step that reads it.</td>
+</tr>
+<tr>
+<td>A <a href="/docs/glossary#sliced-file">sliced file</a>'s size</td>
+<td>50 MB <!-- figure: sliced_file_bytes --></td>
+<td>PenguinSlicer stores the sliced file on its server and sends it to the printer whole.</td>
+</tr>
+<tr>
+<td>How long a sliced file is kept</td>
+<td>2 hours <!-- figure: sliced_file_kept_h --></td>
+<td>PenguinSlicer keeps sliced files only while you are likely to send them. The two hours count from the end of the slice or from the end of its last print, whichever is later.</td>
+</tr>
+<tr>
+<td>Filaments in a configuration</td>
+<td>20 <!-- figure: filaments_max --></td>
+<td>Every filament is in the Settings step's Filament menu, which has to stay short enough to choose from.</td>
+</tr>
+<tr>
+<td>Profiles of one filament</td>
+<td>20 <!-- figure: profiles_max --></td>
+<td>The same, for the Profile menu.</td>
+</tr>
+<tr>
+<td>A name's length</td>
+<td>40 characters <!-- figure: name_chars --></td>
+<td>Names of printers, <a href="/docs/glossary#printer-connector">printer connectors</a>, filaments and profiles appear in the panel's menus and lines, which are narrow in Onshape's right panel.</td>
+</tr>
+<tr>
+<td>Nozzles listed for one printer</td>
+<td>8 <!-- figure: nozzles_max --></td>
+<td>Enough for every size and flow a printer can take.</td>
+</tr>
+<tr>
+<td>Printers on one printer connector</td>
+<td>10 <!-- figure: printers_per_connector --></td>
+<td>One printer connector stays connected to each of its printers all the time, from one computer.</td>
+</tr>
+<tr>
+<td>Printer connectors in an <a href="/docs/glossary#onshape-group">Onshape group</a></td>
+<td>20 <!-- figure: connectors_max --></td>
+<td>A bound well above what one Onshape group needs.</td>
+</tr>
+<tr>
+<td>Saved changes the History keeps</td>
+<td>100 <!-- figure: history_kept --></td>
+<td>The newest saves are the ones you are likely to want back; PenguinSlicer removes older ones.</td>
+</tr>
+<tr>
+<td>How long a print's ending stays news</td>
+<td>12 hours <!-- figure: news_window_h --></td>
+<td>For this long after a print ends, the <a href="/docs/glossary#printer-status-icon">printer-status icon</a> carries a <a href="/docs/glossary#badge">badge</a> until you have seen how it ended.</td>
+</tr>
+<tr>
+<td>Work kept in the browser with no tab open</td>
+<td>12 hours <!-- figure: part_wait_h --></td>
+<td>Parts you were working on stay in your browser for a new tab to pick up. After 12 hours with no tab using them, PenguinSlicer removes them to free the browser's space.</td>
+</tr>
+<tr>
+<td>How long a part's upload may take</td>
+<td>60 seconds <!-- figure: upload_s --></td>
+<td>An upload that has not finished by then is tried again, so a stalled connection does not hold the part for ever. At 7.5 MB, the largest part, it needs about 1 Mbit/s.</td>
+</tr>
+<tr>
+<td>How long one slice may take</td>
+<td>240 seconds <!-- figure: slice_s --></td>
+<td>The slicer is shared by everyone, so a slice that runs past this is stopped and fails, rather than holding everyone else's slices back.</td>
+</tr>
+<tr>
+<td>Slices running at once on the slicer</td>
+<td>1 <!-- figure: slices_running --></td>
+<td>One slice can take 1 to 2 GB of memory, so the slicer runs one at a time.</td>
+</tr>
+<tr>
+<td>Slices waiting behind it</td>
+<td>4 <!-- figure: slices_waiting --></td>
+<td>A longer queue would mean a long wait with no end in sight; past it, a slice is refused and you slice again in a minute.</td>
+</tr>
+<tr>
+<td>How long a print with no news is followed</td>
+<td>24 hours <!-- figure: quiet_print_h --></td>
+<td>When neither the printer connector nor the printer has said anything about a print for this long, PenguinSlicer stops following it and says it does not know how it ended.</td>
+</tr>
+<tr>
+<td>How long a sign-in lasts unused</td>
+<td>30 days <!-- figure: sign_in_days --></td>
+<td>Each visit extends the sign-in by another 30 days, so you sign in again only after a month away from that browser.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-each-limit-means-in-practice">What each limit means in practice</h2>
+<h3 id="instances-and-different-parts">Instances and different parts</h3>
+<p>The Parts step refuses a part that would take you past 25 different parts, and holds you on the
+Parts step while you have more than 150 instances. Lower some quantities and print the rest later.
+The slicer checks the same limits again, so a slice never starts past them. See
+<a href="/docs/parts-step#limits">The Parts step</a>.</p>
+<h3 id="a-parts-file-size">A part's file size</h3>
+<p>A file over 7.5 MB is refused when you add it, before anything is sent. Export it again at a
+coarser resolution.</p>
+<h3 id="a-sliced-files-size-and-how-long-it-is-kept">A sliced file's size and how long it is kept</h3>
+<p>A slice whose result would be larger than 50 MB fails at the Preview step. Remove some instances
+and slice again.</p>
+<p>Two hours after a slice ends, PenguinSlicer removes its sliced file from its server, and the
+Preview step says the slice has expired. Your parts, layout and settings stay; press
+<strong>Slice again</strong> to make a new one. A sliced file you sent to a printer stays until two hours after
+that print ends. A file you downloaded is yours to keep. See
+<a href="/docs/preview-step#two-hours-then-expired">The Preview step</a>.</p>
+<h3 id="filaments-profiles-and-names">Filaments, profiles and names</h3>
+<p><strong>Add a filament</strong> in the <a href="/docs/glossary#configuration-area">configuration area</a> is off once the configuration would hold more than 20
+filaments, counting the ones you ticked. A filament holds at most 20 profiles. A name of a printer,
+a printer connector, a filament or a profile has 1 to 40 characters, and what a profile is for has
+1 to 120. See <a href="/docs/filaments-section">Filaments and profiles</a>.</p>
+<h3 id="nozzles-printers-and-printer-connectors">Nozzles, printers and printer connectors</h3>
+<p>A printer lists at least 1 and at most 8 nozzles. A printer connector serves at most 10 printers:
+pair a second printer connector for more. An Onshape group pairs at most 20 printer connectors. See
+<a href="/docs/printers-section#limits">Printers, printer connectors and nozzles</a>.</p>
+<h3 id="the-history">The History</h3>
+<p>The History keeps the newest 100 saved changes. Download a save as a file if you want to keep it for
+longer. See <a href="/docs/configuration-area#the-history">The configuration area and the History</a>.</p>
+<h3 id="news-of-a-prints-ending">News of a print's ending</h3>
+<p>A print's ending is news for 12 hours from when it ended: the badge on the printer-status icon,
+and the line that leads the Send step. After that the
+<a href="/docs/glossary#printer-details">printer details</a> still show how the last print ended, in an older,
+grey line. See
+<a href="/docs/printer-status#the-badge">The printer-status icon and the printer details</a>.</p>
+<h3 id="work-kept-in-the-browser">Work kept in the browser</h3>
+<p>PenguinSlicer keeps your parts, layout and settings in the browser as you work, so a refresh or a
+closed tab does not lose them, with two exceptions:</p>
+<ul>
+<li>Work that no open tab has used for 12 hours is removed. A new tab picks up the most recently used
+work that no other tab has open, as long as it was used within those 12 hours.</li>
+<li>When a different person signs in on that browser, PenguinSlicer clears everything it kept there.</li>
+</ul>
+<p>See <a href="/docs/signing-in#what-the-browser-keeps">What the browser keeps</a>.</p>
+<h2 id="other-figures-you-may-meet">Other figures you may meet</h2>
+<p>These are not limits you plan around, but you may see them in a message:</p>
+<ul>
+<li>On the Layout step, instances must stand at least 5 mm apart, or 12 mm apart while supports are
+on, which they are in every profile of the <a href="/docs/glossary#built-in-default">built-in default</a>.
+Supports need room between parts. See
+<a href="/docs/layout-step#placement-rules">The Layout step</a>.</li>
+<li>You can follow at most four slices and prints at once across your browser's tabs. Close another
+tab that is slicing or printing to follow one more.</li>
+<li>When you add a printer, the printer connector waits up to 15 seconds for an answer at the IP
+address you typed, and the page follows the addition for up to 10 minutes.</li>
+<li>Put back from a file reads a file of at most 300 kB.</li>
+<li>The pairing code a printer connector shows is good for 15 minutes; it shows a new one when the
+old one runs out.</li>
+<li>PenguinSlicer counts a printer connector as offline when it has not heard from it for 2 minutes.</li>
+<li>When PenguinSlicer's server is slow or cannot be reached, PenguinSlicer retries by itself, waiting
+from 1 second up to 1 minute between tries, and says so on the line under the step tabs.</li>
+</ul>
+</main>
+</body>
+</html>

@@ -526,6 +526,7 @@ class FakeFrontServer:
         if keeps_configuration:
             self.keep_configuration()
         self.lines_arrived = threading.Condition(self.lock)   # told of each batch, for a test to wait on
+        self.request_arrived = threading.Condition(self.lock)  # told of each request recorded (until_body)
         self.window_report = None
         # the printer's requests (phase 5), and each delivery job's open streams: a queue each,
         # fed the job's reports, ended by the final one, by a restart or by the stop
@@ -573,6 +574,7 @@ class FakeFrontServer:
                     server.requests.append(self.path)
                     server.request_headers.append((method, self.path, {k.lower(): v for k, v in self.headers.items()}))
                     server.bodies.append((method, self.path, body))
+                    server.request_arrived.notify_all()
                     # a request refused for its sign-in never reaches the route, so it takes no
                     # scripted answer: the answer waits for the request made again after the trip
                     refused = server.sign_in_required and not self.signed_in() and not self.path.startswith("/signin")
@@ -879,6 +881,18 @@ class FakeFrontServer:
     def script(self, method, path, *answers):
         with self.lock:
             self.scripts.setdefault((method, path), []).extend(answers)
+
+    def until_body(self, holds, hang_guard_s=60):
+        """Waits for the event of a request arriving whose (method, path, body) makes `holds` true,
+        and returns every recorded (method, path, body); a request the page sends after what a test
+        can see on the page (a report sent once a redraw is told) is waited for here, never read at
+        once. `hang_guard_s` is a hang guard only."""
+        with self.request_arrived:
+            if not self.request_arrived.wait_for(lambda: any(holds(*b) for b in self.bodies), timeout=hang_guard_s):
+                seen = [f"{m} {p} {b[:80]!r}" if m == "POST" else f"{m} {p}" for m, p, b in self.bodies]
+                raise AssertionError(f"no such request arrived within the hang guard of {hang_guard_s} s; "
+                                     f"recorded: {seen}")
+            return list(self.bodies)
 
     def refuse_printers(self, method, path, file):
         """The next `method` request to `path` (stage 2's routes) is refused with that refusal

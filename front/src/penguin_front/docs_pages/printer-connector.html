@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="penguin-docs-inputs" content="66133fe3eacd27b46aff96fdffe53166b67fd97ce086f54e6bc6ce1c63e4c104">
+<title>The printer connector · PenguinSlicer documentation</title>
+<link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
+</head>
+<body>
+<main class="docs">
+<p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
+<h1 id="the-printer-connector">The printer connector</h1>
+<p>The <a href="/docs/glossary#printer-connector">printer connector</a> is the small program that links
+PenguinSlicer to your Bambu Lab printers. It runs on a computer on the same network as the
+printers, passes each print from PenguinSlicer to the right printer, and reports back what each
+printer is doing. To start, stop or restart it, follow
+<a href="/docs/run-the-printer-connector">Keep the printer connector running</a>; to set one up for the first
+time, <a href="/docs/set-up-a-printer">Set up a printer</a>.</p>
+<h2 id="what-it-is-and-why-it-exists">What it is and why it exists</h2>
+<p>PenguinSlicer runs on a server on the internet. Your printer sits on your own network, and with
+<a href="/docs/glossary#lan-only-mode">LAN Only Mode</a> on it does not talk to Bambu Lab's cloud at all: it takes
+commands only from programs on its own network. So PenguinSlicer's server cannot reach the printer directly. The printer connector
+closes that gap. It runs on a computer on the printer's network and makes only outgoing
+connections: to the printer over the local network, and to PenguinSlicer over the internet. Nothing
+on your network has to be opened to the internet for it.</p>
+<p>What it does, in order:</p>
+<ol>
+<li>It asks PenguinSlicer, every few seconds, whether there is anything for its printers.</li>
+<li>When someone presses Send in PenguinSlicer, it downloads the
+<a href="/docs/glossary#sliced-file">sliced file</a>, sends it to the printer, and starts the print, but only
+once it has checked that the printer is free.</li>
+<li>While the printer is on, it passes on what the printer reports: its state, the progress of a
+print, its nozzle, its <a href="/docs/glossary#filament-source">filament sources</a> (the external spool or
+the slots of an AMS) and any fault. PenguinSlicer reads those reports to show the
+<a href="/docs/glossary#printer-status-icon">printer-status icon</a>, the
+<a href="/docs/glossary#printer-details">printer details</a> and the print card.</li>
+<li>When someone presses <strong>Stop print</strong>, it tells the printer to stop.</li>
+</ol>
+<h3 id="why-the-access-code-never-leaves-it">Why the access code never leaves it</h3>
+<p>A printer's <a href="/docs/glossary#access-code">access code</a> is the code on its touchscreen that it asks for
+before it takes commands. PenguinSlicer's server never stores it. You type it in PenguinSlicer when
+you add the printer, and again only if it changes, on the printer's screen in the
+<a href="/docs/glossary#configuration-area">configuration area</a>. PenguinSlicer passes it straight to the
+printer connector, which keeps it in its files on its computer. You never type it into the printer
+connector itself. The printer connector removes the
+access code from every message it passes on. So nobody who can read PenguinSlicer's server, or its
+records, can send a command to your printer. The cost is that the access code is shown in
+PenguinSlicer only by asking the printer connector, and only while it is online.</p>
+<h3 id="one-or-several-printers">One or several printers</h3>
+<p>One printer connector can serve up to 10 printers on its network. An
+<a href="/docs/glossary#onshape-group">Onshape group</a> can pair up to 20 printer connectors, for example one per room or per site. Each
+printer belongs to exactly one printer connector.</p>
+<h3 id="when-it-is-not-running">When it is not running</h3>
+<p>PenguinSlicer cannot see its printers or send to them. The
+printer-status icon says Not connected, and the printer details say the printer connector is
+offline, with the steps to start it. Prints already going on the printer carry on: the printer
+does not need the printer connector to finish a print.</p>
+<h2 id="what-it-needs">What it needs</h2>
+<ul>
+<li>A computer that stays on, with Windows, macOS or Linux, on the same network as the printers,
+and connected to the internet. While the computer sleeps or is off, the printer connector does
+not work. A computer that is on all the time, or set not to sleep while plugged in, works best.</li>
+<li>uv, a free program that runs Python programs, version 0.8.14 or later. uv finds or installs the
+Python the printer connector needs (3.11 to 3.14) by itself; nothing else is installed by hand.</li>
+<li>A terminal window: PowerShell on Windows, Terminal on macOS, a terminal on Linux. The printer
+connector has no window or icon of its own: it is the text in that window.</li>
+<li>A folder of its own, not synced to a cloud service, since its files hold the printers' access
+codes.</li>
+</ul>
+<p>Nothing starts the printer connector by itself when the computer starts, unless someone sets the
+computer up to do that. See
+<a href="/docs/run-the-printer-connector#after-the-computer-restarts">After the computer restarts</a>.</p>
+<h2 id="its-file-and-its-code">Its file and its code</h2>
+<h3 id="one-file">One file</h3>
+<p>The printer connector is one file, <code>connector.py</code>. You download it from PenguinSlicer's address
+followed by <code>/connector.py</code>, with no sign-in. The file carries the address it came from, so
+you never type PenguinSlicer's address.</p>
+<h3 id="it-fetches-its-code-at-each-start">It fetches its code at each start</h3>
+<p>The file itself is small: the program it runs, the printer connector's code, comes from
+PenguinSlicer. Each time you start one of its commands, the file first fetches the latest version
+of that program from PenguinSlicer, and the Python packages it needs from the Python package index,
+and then runs it. That is how the printer
+connector is updated: stop it and start it again. There is no installer and no version to manage.</p>
+<p>When the code cannot be fetched, the file says so in one dated line and runs the copy already on
+the computer, so a printer connector that worked before keeps working while PenguinSlicer cannot be
+reached:</p>
+<p><code>Could not fetch the printer connector's latest code; running the copy on this computer.</code></p>
+<p>On a computer that has never run it from this folder there is no copy, and it stops with a line
+that says so and names the addresses it could not reach.</p>
+<h3 id="its-three-commands">Its three commands</h3>
+<p>You type them in the folder that holds <code>connector.py</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Windows</th>
+<th>macOS or Linux</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>run</td>
+<td><code>uv run connector.py run</code></td>
+<td><code>./connector.py run</code></td>
+<td>Starts the printer connector. Leave the window open.</td>
+</tr>
+<tr>
+<td>status</td>
+<td><code>uv run connector.py status</code></td>
+<td><code>./connector.py status</code></td>
+<td>The connection check of each printer, then what PenguinSlicer sees. Changes nothing.</td>
+</tr>
+<tr>
+<td>pair</td>
+<td><code>uv run connector.py pair</code></td>
+<td><code>./connector.py pair</code></td>
+<td>Shows a new <a href="/docs/glossary#pairing-code">pairing code</a>, keeping the printers. It asks nothing, and it does not run while <code>run</code> is running.</td>
+</tr>
+</tbody>
+</table>
+<p>On macOS and Linux the Windows form works too, and it is the one to use when the short form says
+permission denied (a downloaded file is not marked to run). A file saved under another name, such
+as <code>connector (1).py</code>, works under that name in quotes; the printer connector's own messages name
+the command in the form that works on that computer.</p>
+<h3 id="no-version-number">No version number</h3>
+<p>Instead of a version number, the program is named by a code id, twelve letters and digits, and by
+when it was built. Both appear on its first line, as in <code>The printer connector (code fd9f31483dc2, built Sat 2026-12-05 14:03 PST)</code>. Whoever helps you with a problem may ask for them. An older copy
+keeps working for what it knows, and PenguinSlicer says when it needs a restart to take an update.</p>
+<p>It is started by hand. It does not install itself as a service or start with the computer.</p>
+<h2 id="its-window">Its window</h2>
+<p>The printer connector's window on its computer shows only what a person needs to know, each line starting with
+the date and the time on that computer. A quiet window is normal: everything else goes to its log file. These are every kind
+of line it shows while it runs.</p>
+<h3 id="starting-and-stopping">Starting and stopping</h3>
+<ul>
+<li><code>The printer connector (code …, built …) is running for PenguinSlicer at …, for Shop H2S.</code> when it
+starts, naming its printer, or how many printers it serves.</li>
+<li><code>The printer connector is stopping.</code> after Ctrl-C.</li>
+<li><code>The printer connector is already running from this folder, in another window. Leave that one running, or stop it there first.</code> Only one copy runs in a folder at a time.</li>
+</ul>
+<h3 id="pairing">Pairing</h3>
+<ul>
+<li><code>Pairing code: ABCD-1234. Type it into PenguinSlicer, under Add a printer connector, within 15 minutes.</code> when it is not paired yet. It offers the pairing code to PenguinSlicer itself every 6 seconds,
+and shows a new pairing code if this one runs out.</li>
+<li><code>The printer connector is paired with PenguinSlicer as Shop.</code> once someone typed the pairing code.</li>
+<li><code>PenguinSlicer now names this printer connector Shop.</code> after a rename in the configuration area.</li>
+<li><code>PenguinSlicer no longer accepts this printer connector's pairing. Type the new pairing code into PenguinSlicer to pair it again. Its printers stay.</code> followed by a new pairing code.</li>
+<li><code>PenguinSlicer did not recognise this printer connector's pairing. It keeps trying. If this goes on, run uv run connector.py pair on this computer to pair it again.</code></li>
+<li><code>Someone removed this printer connector in PenguinSlicer. It no longer keeps the access codes of the printers it served there.</code></li>
+</ul>
+<h3 id="printers">Printers</h3>
+<ul>
+<li><code>Bench H2S is added. This printer connector now sends prints to it.</code></li>
+<li><code>Bench H2S was removed in PenguinSlicer. This printer connector no longer keeps its access code.</code></li>
+<li><code>PenguinSlicer has no record of the printer Bench H2S. Add it again on the page, or delete this printer connector's folder to remove its access code.</code></li>
+<li><code>The printer's IP address changed from 192.0.2.40 to 192.0.2.41 at 2:15 pm. PenguinSlicer found the printer by its serial number and reconnected.</code> The printer connector looks for a printer that
+stops answering on its own network, and follows it to a new address when the
+<a href="/docs/glossary#serial-number">serial number</a> matches.</li>
+</ul>
+<h3 id="silences">Silences</h3>
+<p>Each silence gets one line when it begins and one when it ends:</p>
+<ul>
+<li><code>PenguinSlicer has not answered since 8:51 pm.</code> then <code>PenguinSlicer is answering again, after 12 minutes.</code></li>
+<li><code>Shop H2S has not answered since 8:51 pm.</code> then <code>Shop H2S is answering again, after 40 seconds.</code></li>
+</ul>
+<h3 id="prints">Prints</h3>
+<ul>
+<li><code>A print arrived from PenguinSlicer.</code>, or with several printers <code>A print for Shop H2S arrived from PenguinSlicer.</code></li>
+<li><code>The print started.</code></li>
+<li><code>The print finished.</code>, <code>The print ended at the printer.</code> or <code>The printer connector lost sight of the print.</code></li>
+<li><code>Stopping the print, as asked in PenguinSlicer.</code>, or <code>Stopping the print on Shop H2S, as asked in PenguinSlicer.</code></li>
+<li><code>The print could not be sent to the printer.</code>, followed by the step that failed:
+<ul>
+<li><code>This computer could not download the file.</code></li>
+<li><code>The printer did not take the file.</code></li>
+<li><code>The printer was busy.</code></li>
+<li><code>The filament source was empty.</code> or <code>The filament source cannot be used.</code></li>
+<li><code>The printer did not respond.</code></li>
+<li><code>The printer did not start the print.</code></li>
+<li><code>This computer could not save a file.</code></li>
+<li><code>Someone cancelled it in PenguinSlicer.</code></li>
+<li><code>Something went wrong on this computer.</code></li>
+</ul>
+</li>
+</ul>
+<p>PenguinSlicer shows the same events in its own words on the print card and in the printer details,
+with what to do; see <a href="/docs/errors#the-send-step-and-a-print">Errors and warnings</a>.</p>
+<h2 id="the-connection-check">The connection check</h2>
+<p><code>status</code> runs the connection check for each printer: six steps that find the first thing keeping
+this computer from the printer, and say that one thing. It stops at the first step
+that fails and marks the rest not reached. <code>status</code> shows each step's outcome, then one line that
+begins <code>printer:</code>. When every step passed, that line reads
+<code>printer: answering; all six steps of the connection check passed</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Step, as <code>status</code> names it</th>
+<th>What it tests</th>
+<th>What it says when it fails</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>reach the printer's two ports</td>
+<td>Opens the printer's two network ports, each within 5 seconds</td>
+<td><code>This computer cannot reach the printer at that address: the printer is off, the address is wrong or has changed, or this computer is on a network other than the printer's (…).</code></td>
+</tr>
+<tr>
+<td>nothing on this computer in the way</td>
+<td>Asked only when the ports failed: whether the computer's own system is blocking the printer connector</td>
+<td>On a Mac, when macOS blocks it: <code>macOS is keeping the printer connector from reaching the printer. In System Settings, Privacy &amp; Security, Local Network, allow the app this window belongs to (Terminal or the one you use). If this window belongs to a session (tmux, screen) that was started before you allowed it, run the printer connector from a new window.</code></td>
+</tr>
+<tr>
+<td>the secure connection</td>
+<td>The printer's encrypted connection, and that the printer there has the serial number expected</td>
+<td><code>The secure connection to the printer failed: ….</code>, or <code>The device at that address is not the printer with that serial number: …. Check the serial number on the printer's screen, under Settings, then Device and Serial Number.</code></td>
+</tr>
+<tr>
+<td>the login</td>
+<td>The login with the access code, within 10 seconds</td>
+<td><code>The printer refused the access code. Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's screen in the configuration area, press Change beside Access code and type it there.</code> or, for any other failure, <code>The printer did not complete the login (…). Run uv run connector.py status again; if it goes on, turn the printer off and on.</code></td>
+</tr>
+<tr>
+<td>the first printer message</td>
+<td>Asks the printer for a report under its serial number; one must come within 10 seconds</td>
+<td><code>The printer accepted the access code and sent nothing under this serial number: check the serial number, then that the printer is in LAN-only mode with Developer Mode on.</code></td>
+</tr>
+<tr>
+<td>the file port</td>
+<td>The same login on the printer's file port, which a send uses to upload</td>
+<td><code>The printer's file port refused the same login: a send would fail at the upload (…).</code></td>
+</tr>
+</tbody>
+</table>
+<p>In the secure connection's line, the printer's screen is its touchscreen. After the access code is
+typed, press <strong>Save</strong>: see
+<a href="/docs/printers-section#changing-the-access-code-or-the-ip-address">Changing the access code or the IP address</a>.</p>
+<p>The check blames the computer's own system only when it has evidence. On a Mac, it tries the same
+connection with a tool macOS always lets reach the local network. If that tool gets through, macOS
+is blocking the printer connector. On Windows and Linux there is no such test yet, so a failure
+there is always reported as the first step's.</p>
+<p>These sentences appear only in the printer connector's window; PenguinSlicer's own screens never
+show them. When a printer cannot be connected to while the printer connector runs, the printer
+details in PenguinSlicer give the same diagnosis with steps: see
+<a href="/docs/errors#not-connected">Errors and warnings</a>.</p>
+<h3 id="what-status-also-says">What status also says</h3>
+<p>Before the check it lists the printer connector's code id, PenguinSlicer's
+address, the printer connector's id, the pairing code waiting (if any), whether it is paired, and
+for each printer its IP address, serial number and name. After the check, its last line begins
+<code>PenguinSlicer:</code> and says what PenguinSlicer sees:</p>
+<table>
+<thead>
+<tr>
+<th>The line</th>
+<th>What it means</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PenguinSlicer: answering; it hears the printer connector and shows the printer as online</code></td>
+<td>It is running and PenguinSlicer hears it.</td>
+<td>Nothing.</td>
+</tr>
+<tr>
+<td><code>…shows the printer as offline</code>, or <code>…has not yet heard the printer connector run since it started…</code></td>
+<td>It is not running, or has not reached PenguinSlicer for 2 minutes.</td>
+<td>Start it with <code>run</code>.</td>
+</tr>
+<tr>
+<td><code>PenguinSlicer: not reachable (…)</code></td>
+<td>This computer cannot reach PenguinSlicer at all.</td>
+<td>Check the computer's internet connection, then run <code>status</code> again.</td>
+</tr>
+<tr>
+<td><code>…it no longer accepts the printer connector's pairing…</code>, or <code>…someone removed this printer connector there…</code></td>
+<td>It must be paired again.</td>
+<td>Start it with <code>run</code>, and type the pairing code it shows under Add a printer connector.</td>
+</tr>
+<tr>
+<td><code>…it did not recognise this printer connector's pairing…</code></td>
+<td>It must be paired again, and cannot show a pairing code by itself.</td>
+<td>Run <code>pair</code>, then <code>run</code>, and type the pairing code.</td>
+</tr>
+<tr>
+<td><code>PenguinSlicer: not paired yet: waiting for the pairing code …</code></td>
+<td>The pairing code it shows has not been typed yet.</td>
+<td>Type it under Add a printer connector.</td>
+</tr>
+<tr>
+<td><code>PenguinSlicer: not paired: run … to show a pairing code</code></td>
+<td>It has never been paired from this folder.</td>
+<td>Start it with <code>run</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><code>status</code> does not stop or change a printer connector that is running, so it is always safe to run.
+It can take several seconds per printer when a printer does not answer, because each step waits
+before it gives up.</p>
+<h2 id="its-settings-file">Its settings file</h2>
+<p>Everything the printer connector keeps is in one folder named <code>printer-connector</code>, next to
+<code>connector.py</code>. It holds:</p>
+<ul>
+<li><code>config.toml</code>, its settings: PenguinSlicer's address, the printer connector's id and its pairing,
+and for each printer its id, IP address, serial number, access code, name and model;</li>
+<li>the pairing code being offered, until someone types it;</li>
+<li>a lock file while <code>run</code> is running, so that a second copy in the same folder refuses to start;</li>
+<li>the last connection to each printer, so it knows where to look when a printer stops answering;</li>
+<li>while a print is being started, a note that it sent the start, so that a restart at that moment
+never starts the print twice;</li>
+<li><code>logs/</code>, its log file.</li>
+</ul>
+<h3 id="why-its-files-hold-access-codes-and-what-that-means-for-you">Why its files hold access codes, and what that means for you</h3>
+<p>The access codes have to live
+somewhere the printer connector can read them, and keeping them on the computer on the printers'
+network is what keeps them off PenguinSlicer's server. They are plain files: this version of the
+printer connector does not use the operating system's protection for secrets. So:</p>
+<ul>
+<li>Keep the folder on a computer only trusted people can use, and not in a folder synced to a cloud.</li>
+<li>Do not delete the folder while the printer connector is in use: without it, it must be paired
+again and every printer added again.</li>
+<li>When a printer connector will not run again, delete its folder. The configuration area's question
+when you remove one says so too.</li>
+<li>To move it to another computer, copy <code>connector.py</code> and the folder together, then pair it again
+with <code>pair</code>. Its printers stay. See
+<a href="/docs/run-the-printer-connector#moving-the-printer-connector-to-another-computer">Moving the printer connector to another computer</a>.</li>
+</ul>
+<p>Only one command changes the settings at a time: <code>pair</code> refuses to run while <code>run</code> is running in
+the same folder, and says so.</p>
+<h2 id="how-many-printers">How many printers</h2>
+<ul>
+<li>One printer connector serves at most 10 printers. Adding an eleventh is refused with &quot;The printer
+connector Shop already serves 10 printers.&quot;</li>
+<li>An Onshape group pairs at most 20 printer connectors: &quot;This Onshape group already has 20 printer
+connectors.&quot;</li>
+<li>A printer belongs to one printer connector. To move a printer to another printer connector, remove
+it and add it again there.</li>
+</ul>
+<p>The printer connector stays connected to each of its printers all the time, so one computer serving
+many printers does more work; pair a second printer connector on another computer if the first
+struggles.</p>
+<h2 id="its-log">Its log</h2>
+<p>The printer connector writes every line it shows, and much more, to <code>connector.log</code> in the folder
+<code>logs</code> inside <code>printer-connector</code>: each try, each wait and each step of a print, and the details of
+any error. The log is at most five files of 2 MB each; the oldest is removed as a new one begins.
+<code>pair</code> and <code>status</code> write no log file.</p>
+<p>You do not usually need the log. The printer connector also sends what it reports to PenguinSlicer,
+along with the printer's own messages with the access code removed, so PenguinSlicer developers can
+usually see what went wrong without asking you for the file. Those records are also how they learn
+how printer models nobody has printed on yet really behave. To report a problem, see
+<a href="/docs/when-something-goes-wrong#reporting-a-problem">Reporting a problem</a>.</p>
+</main>
+</body>
+</html>

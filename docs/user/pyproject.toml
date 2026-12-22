@@ -1,0 +1,25 @@
+[project]
+name = "penguin-docs-user"
+version = "0.1.0"
+description = "PenguinSlicer's user documentation: its sources, the renderer and the export."
+requires-python = ">=3.12"
+# The Markdown library is pinned by the renderer itself, not here: render.py refuses to run
+# unless it imports markdown-it-py 3.0.0 and mdit-py-plugins 0.4.0 (PINNED in render.py), so
+# every machine renders the same bytes. The environment is made with the system's packages
+# visible (the Makefile's `install`), where the agent container's Python has both; on a machine
+# without them, install those two versions into .venv (README.md, "The environment").
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-randomly>=3.15",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["-p", "no:cacheprovider", "--strict-markers", "-q"]

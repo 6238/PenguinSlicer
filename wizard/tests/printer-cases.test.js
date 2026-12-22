@@ -31,7 +31,8 @@ const LC = 'The printer was last connected at 2:15 pm.';
 const COMPUTER = 'The printer connector runs on a Windows computer. Alex Chen paired the printer on Dec 5.';
 const WITHIN_1 = 'When it works, the printer\'s status appears here within 1 minute.';
 const WITHIN_2 = 'When it works, the printer\'s status appears here within 2 minutes.';
-const GUIDE = 'https://penguinslicer.popcornpenguins.com/guides/printer-connector';
+// the documentation page the steps link to (src/docs-links.js), a relative address
+const GUIDE = '/docs/run-the-printer-connector';
 const WLAN = 'On the printer\'s screen, open Settings, then WLAN. Read the name of the Wi-Fi network. It must be the network the computer running the printer connector uses. If the printer is on a guest network, the router may be keeping it apart from devices on the main network, or from other devices on the guest network.';
 const NO_ANSWER_STEPS = [
   'Check that the printer is turned on. Its screen lights up when touched.',
@@ -165,8 +166,8 @@ test('the steps that start or restart the printer connector link to the guide pa
   }
 });
 
-test('each link to the guide page resolves to a heading of the page the front server serves', () => {
-  const served = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'front', 'src', 'penguin_front', 'guide_pages', 'printer-connector.html'), 'utf8');
+test('each link to the documentation page resolves to a heading of the page the front server serves', () => {
+  const served = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'front', 'src', 'penguin_front', 'docs_pages', 'run-the-printer-connector.html'), 'utf8');
   const hrefs = CASES.flatMap((name) => view(EACH_CASE[name].printer).steps.map((s) => s.link?.href).filter(Boolean));
   assert.ok(hrefs.length >= 2);
   for (const href of hrefs) {

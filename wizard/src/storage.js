@@ -17,7 +17,11 @@
 //                                          from several printers, once set, the plate's target
 //                                          (`target`: {printer, name} or {printer_type: {printer,
 //                                          nozzle_flow}}), the nozzle chosen (`nozzle`:
-//                                          {diameter_mm, flow}) and its sliced plates per printer
+//                                          {diameter_mm, flow}), whether that nozzle is the one
+//                                          chosen by default, not picked by the user
+//                                          (`nozzle_preselected`: true, else absent or false; a
+//                                          plate stored before it was kept has none and keeps its
+//                                          nozzle) and its sliced plates per printer
 //                                          type and nozzle (`slices`: {"<printer>|<nozzle_flow>":
 //                                          <slice id>}); a plate without them has none yet
 //   lastPrinter/<group>                    the printer id of the user's last accepted send in
@@ -382,17 +386,21 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
     setSeenEndings: (value) => queue((r) => r.put(SEEN_ENDINGS, structuredClone(value))).then((outcome) => outcome === true),
 
     // Several printers: the plate's target, the nozzle chosen and its sliced plates per printer
-    // type and nozzle, {target, nozzle, slices}, each null (slices {}) until set.
+    // type and nozzle, {target, nozzle, nozzle_preselected, slices}, each null (slices {},
+    // nozzle_preselected false) until set.
     plateTarget: () => ({
       target: structuredClone(plate.target ?? null),
       nozzle: structuredClone(plate.nozzle ?? null),
+      nozzle_preselected: plate.nozzle_preselected === true,
       slices: structuredClone(plate.slices ?? {}),
     }),
     // Sets the target and the nozzle chosen together (the nozzle is set whenever the target is),
-    // or the nozzle alone (the user's choice on the Nozzle menu); written at once.
-    setPlateTarget({ target, nozzle }) {
+    // or the nozzle alone (the user's choice on the Nozzle menu), with whether the nozzle is
+    // preselected when given; written at once.
+    setPlateTarget({ target, nozzle, nozzle_preselected: preselected }) {
       const patch = { nozzle: structuredClone(nozzle ?? null) };
       if (target !== undefined) patch.target = structuredClone(target);
+      if (preselected !== undefined) patch.nozzle_preselected = preselected === true;
       plate = { ...plate, ...patch, last_used_ms: clock.now() };
       return writePlate();
     },

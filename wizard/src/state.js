@@ -20,8 +20,10 @@
 //                 changes}: parts and instances count the parts that have arrived, arriving and
 //                 arrivingInstances those still arriving (parts.js)
 //                 changes, the change details' lines (settings.js); from several printers also
-//                 target, nozzle, sliceFor and targetGone, the plate's target, the nozzle chosen,
-//                 the printer type and nozzle sliced for, and a target that went ({name, by}),
+//                 target, nozzle, nozzlePreselected, sliceFor and targetGone, the plate's target,
+//                 the nozzle chosen, whether that nozzle is preselected (the nozzle chosen by
+//                 default, following the target printer's report until the user picks one), the
+//                 printer type and nozzle sliced for, and a target that went ({name, by}),
 //                 which plate-target.js keeps in step with the stored plate (a step that changes
 //                 the target writes {target, nozzle, targetGone: null} here); and the Send
 //                 step's (sending.js), in memory only: laidOutFor ({name, fromName, from: {target,
@@ -62,6 +64,11 @@
 //                 the printer-status icon moves into its band while it is)
 //   configDirty   whether a form of the configuration area has changes not saved (config/area.js
 //                 sets it; reloading.js waits while it is true)
+//   configScreen  the screen the configuration area draws, {section, screen} (config/area.js tells
+//                 it at each draw), or null while it is closed: the help overlay's choice of help
+//                 text reads it (help/screen-help-choice.js)
+//   screenHelpOpen whether the help overlay is open (help/screen-help-overlay.js); reloading.js
+//                 waits while it is true
 //   configurationWaiting  a newer configuration read and not taken, {revision, default_version}, or
 //                 null (stage 3, the editing design's "A plate that is open"): opening.js holds it
 //                 back while configuration.js's waitsForSlice says so (unit 3W5 fills that rule),
@@ -91,6 +98,8 @@ export function createStore() {
     printerStatus: null,
     printers: null,
     configurationWaiting: null,
+    configScreen: null,
+    screenHelpOpen: false,
   };
   const listeners = new Set();
   return {

@@ -9,6 +9,7 @@
 // relay never sends, but a front server of before or a damaged answer might) is shown with
 // not_known's first sentence and its own steps. An age (`*_age_s`) is counted from the moment the
 // answer arrived; a time (`lost_at`, `paired.at`, `asked_at`) is the front server's.
+import { DOCS_LINKS } from './docs-links.js';
 import * as O from './outage-sentences.js';
 import { timeOfDay } from './time-words.js';
 
@@ -25,13 +26,12 @@ export const NEEDS_RESTART = 'connector_needs_restart';
 const SEARCHING = new Set(['no_answer', 'other_device', 'printer_not_accepting', 'connector_computer_moved']);
 // The cases that send the user to the computer running the printer connector.
 const TO_THE_COMPUTER = new Set(['connector_offline', 'connector_computer_moved', 'blocked_on_computer', 'connector_needs_restart']);
-// The guide page the steps link to, "The printer connector: starting it, restarting it and checking
-// that it is running", at its two places (the contract's "The guide page the steps link to").
-export const CONNECTOR_GUIDE = 'https://penguinslicer.popcornpenguins.com/guides/printer-connector';
-export const CHECK_AND_START_LINK = { text: O.HOW_TO_CHECK_AND_START, href: `${CONNECTOR_GUIDE}#check-that-it-is-running` };
-export const RESTART_LINK = { text: O.HOW_TO_RESTART, href: `${CONNECTOR_GUIDE}#restart-it` };
-// The guide's section "After the update: getting your printer back", for connector_needs_restart.
-export const AFTER_UPDATE_LINK = { text: O.HOW_TO_RESTART, href: `${CONNECTOR_GUIDE}#after-the-update-getting-your-printer-back` };
+// The documentation page the steps link to, "Keep the printer connector running", at its two places
+// (the contract's "The guide page the steps link to"), from docs-links.js.
+export const CHECK_AND_START_LINK = { text: O.HOW_TO_CHECK_AND_START, href: DOCS_LINKS.connectorCheckAndStart };
+export const RESTART_LINK = { text: O.HOW_TO_RESTART, href: DOCS_LINKS.connectorRestart };
+// The page's section "After the update: getting your printer back", for connector_needs_restart.
+export const AFTER_UPDATE_LINK = { text: O.HOW_TO_RESTART, href: DOCS_LINKS.connectorAfterUpdate };
 // A followed printer's notice is shown for 24 hours.
 export const FOLLOWED_NOTICE_S = 24 * 3600;
 

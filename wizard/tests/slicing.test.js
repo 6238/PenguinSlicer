@@ -672,7 +672,10 @@ const ROWS = [
   [['slice.placement_off_plate', 'slice.placement_too_tall', 'slice.placement_too_close', 'slice.crosses_edge', 'slice.nothing_on_plate', 'slice.left_off_plate', 'slice.too_many_instances', 'slice.too_many_parts', 'slice.part_too_large'], ['layout']],
   [['slice.empty_layers'], ['supports', 'layout']],
   [['slice.empty_layers_with_supports'], ['parts']],
-  [['slice.unknown_printer', 'slice.profiles_not_offered', 'slice.bad_overrides'], ['settings']],
+  // a filament, a filament setting or a change past the printer's limit, each fixed on the Settings
+  // step (the documentation's errors page and Preview step page say Back to Settings)
+  [['slice.unknown_printer', 'slice.profiles_not_offered', 'slice.bad_overrides', 'slice.bad_filament_overrides',
+    'slice.unknown_filament', 'slice.setting_past_printer_limit', 'wizard.plate_not_ready'], ['settings']],
   [['slice.orca_too_close'], ['layout']],
   [['slice.rests_on_an_edge'], ['layout']],
   [['slice.no_layers', 'slice.print_empty'], ['parts']],

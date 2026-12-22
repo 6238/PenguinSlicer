@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="penguin-docs-inputs" content="7e5277df8f74951c6ce53eef7c32d839657c2518f7b5bf192311dbe411b8658a">
+<title>Signing in, signing out and your Onshape group · PenguinSlicer documentation</title>
+<link rel="stylesheet" href="/docs/assets/docs.134812539f4d.css">
+</head>
+<body>
+<main class="docs">
+<p class="docs-nav">PenguinSlicer documentation › <a href="/docs">Contents</a></p>
+<h1 id="signing-in-signing-out-and-your-onshape-group">Signing in, signing out and your Onshape group</h1>
+<p>PenguinSlicer has no accounts or passwords of its own. You sign in with your Onshape account, and
+PenguinSlicer reads who you are and which Onshape companies you belong to. Each of those is an
+<a href="/docs/glossary#onshape-group">Onshape group</a>, and everyone in it shares one configuration: the same
+filaments, profiles and printers.</p>
+<h2 id="signing-in-with-onshape-in-a-tab">Signing in with Onshape in a tab</h2>
+<p>You can open PenguinSlicer at its address in a Chrome tab. The first time, PenguinSlicer sends the
+tab to Onshape, and Onshape asks you to allow PenguinSlicer to read three things: your name, the
+companies you belong to, and your documents. PenguinSlicer never asks to change anything in
+Onshape. Once you allow it, Onshape sends the tab back and PenguinSlicer opens on its first step,
+the Parts step.</p>
+<p>After that, PenguinSlicer does not ask again as long as you use it at least once every 30 days in
+that browser. Each visit extends the sign-in by another 30 days.</p>
+<p>If your sign-in runs out while a page is open, the page sends you to Onshape and back by itself. It
+waits for a quiet moment first: no mouse button held down, no menu or question open, nothing being
+typed. So it never takes you away in the middle of dragging a part. It comes back to the same step
+with your parts, layout and settings as they were, because those are kept in your browser
+(<a href="/docs/signing-in#what-the-browser-keeps">What the browser keeps</a>).</p>
+<h3 id="when-signing-in-fails">When signing in fails</h3>
+<p>You only see a message about signing in when the sign-in fails. That happens when you are signed
+out of Onshape and do not sign in there, when you refuse Onshape's request, or when Onshape does
+not answer. The tab then shows a plain page. It says &quot;PenguinSlicer could not sign you in with
+Onshape.&quot;, then what went wrong, then &quot;Your parts, layout and settings are kept in this browser.&quot;
+Its one button, <strong>Sign in with Onshape</strong>, tries again.</p>
+<p>What went wrong is one of these:</p>
+<table>
+<thead>
+<tr>
+<th>You see</th>
+<th>What it means</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&quot;You did not allow PenguinSlicer to read your account in your CAD program. It reads your name, the companies and classrooms you belong to, and your documents, and it never changes anything there.&quot;</td>
+<td>You refused PenguinSlicer on Onshape's page.</td>
+<td>&quot;Sign in again, and allow PenguinSlicer when you are asked.&quot;</td>
+</tr>
+<tr>
+<td>&quot;Your sign-in could not be finished.&quot;</td>
+<td>You came back from Onshape without a sign-in PenguinSlicer could use.</td>
+<td>&quot;Sign in again.&quot;</td>
+</tr>
+<tr>
+<td>&quot;Your CAD program did not answer when PenguinSlicer asked who you are.&quot;</td>
+<td>Onshape did not answer in time.</td>
+<td>&quot;Wait a moment, then sign in again.&quot;</td>
+</tr>
+<tr>
+<td>&quot;Too many sign-ins failed in the last minute.&quot;</td>
+<td>After many failed sign-ins in one minute, from your network or from everyone at once, PenguinSlicer stops asking Onshape until the minute is over.</td>
+<td>&quot;Wait a minute, then sign in again.&quot;</td>
+</tr>
+</tbody>
+</table>
+<p>These messages say &quot;your CAD program&quot; rather than Onshape because PenguinSlicer's server writes
+them, and the server cannot tell whether you are in Onshape's right panel or a tab.</p>
+<p>A fault inside PenguinSlicer shows &quot;Something went wrong inside PenguinSlicer.&quot; with &quot;Tell
+PenguinSlicer developers what you were doing when it happened.&quot;
+<a href="/docs/when-something-goes-wrong#reporting-a-problem">Reporting a problem</a> says what to send and to whom. <a href="/docs/errors#signing-in-and-onshape">Errors and warnings</a> lists the other messages about
+signing in.</p>
+<h2 id="in-onshapes-panel-connect">In Onshape's panel: Connect</h2>
+<p>Inside Onshape's right panel, PenguinSlicer cannot send the whole panel to Onshape and back. So the
+first time you open it in a browser, the panel shows a plain page with the word PenguinSlicer and
+one button, <strong>Connect</strong>.</p>
+<ol>
+<li>In Onshape's right panel, press <strong>Connect</strong>.</li>
+<li>A small window opens on Onshape's page. The first time, Onshape asks you to allow PenguinSlicer,
+as in a tab. Allow it.</li>
+<li>The small window closes by itself.</li>
+</ol>
+<p>The panel now shows the Parts step. From then on, opening Onshape's right panel shows the steps
+straight away, with nothing about signing in. There you stay signed in for as long as you
+stay signed in to Onshape.</p>
+<p>If the browser blocks the small window, the panel says &quot;Your browser blocked the sign-in window.&quot;
+and &quot;Allow pop-ups for Onshape (the icon at the right of the address bar) and press Connect again.&quot;
+Chrome keeps that permission for the Onshape tab, not for PenguinSlicer.</p>
+<p>If the small window closes without signing you in, the panel shows the same messages as the failed
+sign-in page above, in place of the step, with <strong>Connect</strong> under them. If PenguinSlicer does not
+answer once the window has closed, the panel says &quot;PenguinSlicer did not answer.&quot; and &quot;Wait a
+moment, then press Connect again.&quot;</p>
+<p>The panel waits for the small window for as long as it stays open, since a first approval in
+Onshape can take a while. It shows a failure only once the window has closed.</p>
+<p>If your sign-in runs out while the panel is open, <strong>Connect</strong> appears in place of the step's
+content. Press it. Once the small window closes with you signed in, the step comes back and
+PenguinSlicer repeats what it was doing.</p>
+<h3 id="a-different-person-at-the-same-computer">A different person at the same computer</h3>
+<p>PenguinSlicer follows Onshape. When the person signed in to Onshape is not the one PenguinSlicer
+has signed in, PenguinSlicer signs in again for the new person. The parts kept in the browser belong
+to the person who made them, so when a different person signs in, PenguinSlicer clears the previous
+person's stored parts. Nobody is shown another person's work.</p>
+<h2 id="browsers">Browsers</h2>
+<p>Chrome is the supported browser. Edge is tested and works. Firefox is not tested.</p>
+<p>PenguinSlicer refuses Safari, in a tab and in Onshape's right panel, because parts of it cannot be relied
+on there. Safari shows a plain page: &quot;PenguinSlicer needs Chrome.&quot; and &quot;It does not work in Safari.
+Open this address in Chrome; Edge works too.&quot;</p>
+<h2 id="sign-out">Sign out</h2>
+<p>In a browser tab, a quiet <strong>Sign out</strong> link sits at the foot of every step, under the Back and Next
+buttons. Inside Onshape's right panel there is none, since there you stay signed in for as long as you are
+signed in to Onshape.</p>
+<p><strong>Sign out</strong> ends your PenguinSlicer sign-in and shows a plain page: &quot;You are signed out of
+PenguinSlicer.&quot; with one button, <strong>Sign in with Onshape</strong>. Nothing on that page sends you to Onshape
+by itself, since that would sign you straight back in.</p>
+<p>Signing out leaves your work in the browser. PenguinSlicer shows it again only to you, the next time
+you sign in there. Like any stored work, it is dropped after 12 hours without use, and it is cleared
+if a different person signs in on that browser.</p>
+<h2 id="what-the-browser-keeps">What the browser keeps</h2>
+<p>Your work is kept in your browser's storage, not on PenguinSlicer's server. That is deliberate:
+PenguinSlicer's servers restart several times a day when new versions go out, and a restart never
+touches your work.</p>
+<p>For each browser tab, the browser keeps:</p>
+<ul>
+<li>the parts, each exactly as it arrived, with its name and its units;</li>
+<li>the layout: where each <a href="/docs/glossary#instance">instance</a> sits and how it is turned;</li>
+<li>the settings you chose: the filament, the profile and every change;</li>
+<li>which slice belongs to the parts, so a running slice can be found again;</li>
+<li>the step you are on;</li>
+<li>which printer the parts are for, and the nozzle chosen.</li>
+</ul>
+<p>It also keeps a few choices of yours: how STL files are read (inches or millimetres), the Onshape
+group you chose in a tab, and the printer you last sent to in each Onshape group.</p>
+<ul>
+<li>A refresh keeps your work. It has to: the page reloads itself after each new version of
+PenguinSlicer, and a reload that dropped your work would lose it several times a day.</li>
+<li>Each tab has its own work. A part added in one tab never appears in another. A new tab, or
+Onshape's right panel opened again, takes up your most recent work in its Onshape group, if you used that work in
+the last 12 hours and no other open tab holds it. Otherwise it starts empty.</li>
+<li>Work does not follow you to another computer or browser. Onshape's right panel and a Chrome tab on the
+same computer also keep their storage apart.</li>
+<li>Work left unused for 12 hours is dropped, unless an open tab is showing it. Remove all parts on the
+Parts step, or a change of Onshape group, also drops it.</li>
+<li>A different person signing in on that browser clears everything stored there.</li>
+</ul>
+<p>If the browser refuses to store a part, because its storage for the site is full, the part is still
+added and can be sliced, with an amber line on its row: &quot;This part could not be saved in this
+browser, so a refresh will lose it.&quot; <a href="/docs/parts-step#a-parts-row">A part's row</a> describes the row.</p>
+<h2 id="several-onshape-groups">Several Onshape groups</h2>
+<p>Nearly everyone belongs to one Onshape group and has nothing to choose. The header's second line
+names the configuration in use by the Onshape company's name, or by your own name if you belong to no
+company.</p>
+<p><img src="/docs/assets/group-details.3b23ff1578d0.png" alt="The Onshape group menu open in a browser tab, with two Onshape groups and the current one ticked" width="480" height="640"></p>
+<h3 id="in-a-browser-tab">In a browser tab</h3>
+<p>If you belong to more than one Onshape group, the name on the header's second line is a button. Its
+tooltip says &quot;Choose which configuration and printer to use&quot;. Press it to open the Onshape group
+menu: your Onshape groups, one to a row, with the current one ticked. Choose another to switch to it.
+Press elsewhere, press Escape or press the name again to close the menu.</p>
+<p>Changing the Onshape group clears your parts, layout, settings and slice, since all of them were made
+for the other Onshape group's configuration and printers. When there is work to lose, PenguinSlicer
+asks first: &quot;Change to Quillmont Makers? Your parts, layout and settings are cleared.&quot; with
+<strong>Change</strong> and <strong>Cancel</strong>. A print already sent keeps printing on its printer.</p>
+<p>Your choice is kept in the browser, and a new tab starts in that Onshape group. Tabs that are already
+open keep their own Onshape group and their own work.</p>
+<p>If PenguinSlicer finds that you are no longer in the Onshape group a tab was using, it switches to the
+first of your Onshape groups with empty work. A notification first says that you are no longer in
+that Onshape group, then &quot;PenguinSlicer now uses Quillmont Makers's configuration and printer.&quot;</p>
+<h3 id="in-onshapes-panel">In Onshape's panel</h3>
+<p>In Onshape's right panel there is nothing to choose: the Onshape group follows the document. When you
+open PenguinSlicer in a document that belongs to a company you are in, that company is the current Onshape
+group.</p>
+<p>When the document belongs to a company you are not in, or to none (a public document, or one shared
+from another company), the panel uses the Onshape group a tab would use: the one your most recent work
+was in, else your last choice in a tab, else the first of your Onshape groups.</p>
+<p>If you were just added to a company, you do not need to do anything: PenguinSlicer reads your list of
+Onshape groups again when a document names a company it has not seen for you. If you turn out not to
+be in that company, the browser remembers it and does not ask about that company again for 24 hours,
+since each such question costs PenguinSlicer one of a limited number of requests to Onshape.</p>
+<h2 id="when-the-configuration-changes">When the configuration changes</h2>
+<p>PenguinSlicer reads your Onshape group's configuration again whenever you move between steps, come
+back to the page from another tab or window, or open the Filament or Profile menu. So a change another
+user makes reaches you without a reload.</p>
+<p>If the filament or profile you chose is gone from the new configuration, PenguinSlicer chooses another,
+and an amber notification names both, for example &quot;PETG-CF is no longer in the configuration.&quot; and
+&quot;The parts now use PETG · Structural.&quot; A filament or profile that was only renamed stays chosen.</p>
+</main>
+</body>
+</html>
