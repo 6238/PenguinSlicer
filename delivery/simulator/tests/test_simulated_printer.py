@@ -1586,12 +1586,7 @@ def test_a_scenario_with_a_stop_in_another_form_is_refused(scenario, says):
         SimulatedPrinter(scenario)
 
 
-class TestAWarningAnswer(SimTestCase):
-    """The connector's own message, through the installed printer library and a real MQTT
-    connection: what no fake of the client shows is that a message at QoS 0 leaves and that the
-    printer's reply comes back."""
-    scenario = 'warning_answered'
-
+class WarningAnswerCase(SimTestCase):
     def answered(self, command, error):
         heard = self.link.warning_replies_heard
         self.assertTrue(self.link.answer_warning(command, error, '0'))
@@ -1602,6 +1597,26 @@ class TestAWarningAnswer(SimTestCase):
 
     def mark(self, mark):
         self.wait_until(lambda: self.link._merged.print.get('err') == mark, f'the pause {mark}')
+
+
+class TestAFailingPrintAnswered(WarningAnswerCase):
+    scenario = 'failing_print_answered'
+
+    def test_resume_goes_on_with_the_print_and_the_warning_does_not_come_back(self):
+        self.run_job()
+        self.step()
+        self.mark('403008003')
+        self.assertEqual(self.answered('resume', 0x03008003), 'SUCCESS')
+        self.mark('0')
+        self.step()
+        self.assertEqual(self.sim.status['gcode_state'], 'RUNNING')
+
+
+class TestAWarningAnswer(WarningAnswerCase):
+    """The connector's own message, through the installed printer library and a real MQTT
+    connection: what no fake of the client shows is that a message at QoS 0 leaves and that the
+    printer's reply comes back."""
+    scenario = 'warning_answered'
 
     def test_resume_brings_the_warning_back_and_ignore_passes_it(self):
         self.run_job()

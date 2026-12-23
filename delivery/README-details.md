@@ -3039,7 +3039,7 @@ A user's answer to the warning a paused print waits on
 
 | Module | Holds |
 |---|---|
-| `relay/…/pause_warnings.py` | The two sets of codes (`ANSWERABLE`), with the day each was seen passed at the H2S or None for one only believed; the relay's words; the models whose warnings may be answered (`ANSWERABLE_MODELS`), with the evidence that adds one; `pause_of`, which reads a pause from a report |
+| `relay/…/pause_warnings.py` | The three sets of codes (`ANSWERABLE`), with the day each was seen passed at the H2S or None for one only believed; what each set may be answered with, and what the connector is given for it (`ANSWERS`); the relay's words; the models whose warnings may be answered (`ANSWERABLE_MODELS`), with the evidence that adds one; `pause_of`, which reads a pause from a report |
 | `relay/…/warning_answers.py` | `WarningAnswers`: the answer in the printer record, its states, what a sync is given, what the page reads |
 | `relay/…/camera_pictures.py` | `relay.pictures`, [the camera](#camera-pictures), asked one thing, `can_take(group, printer)`: whether to offer a picture beside the warning |
 | `connector/…/warning_answer.py` | The connector's own look before it sends (`why_held`), and which pause a report shows or shows left; the run loop sends or holds (`_settle_warning_answer`) |
@@ -3069,7 +3069,18 @@ else in its report tells the two pauses apart but `err`. An answer without that 
 warning nobody has seen. A report with no `err` of that form therefore offers no buttons.
 
 **A `bed` warning** is answered like a `camera` one: the relay asks nothing about a picture, and the question
-is the page's. `pause_warning.picture` is `offered` for both sets while `pictures.can_take` says so.
+is the page's. `pause_warning.picture` is `offered` for every set while `pictures.can_take` says so.
+
+**A `failing` warning** is the printer's own detection of a failing print, `0300-8003`. Orca's and Bambu
+Studio's table for the H2S gives it the buttons 3, "Resume (defects acceptable)", and 5, "Stop Printing", and
+a button 1 neither program knows. Button 3 sends `resume`. So the page offers **Ignore and continue** alone,
+and the connector is given `try_again`, which it sends as `resume`. All of it is believed: no such pause was seen.
+
+Left for a person at the printer, though they stand near it: filament piled up in the waste chute (`0300-800A`,
+`0C00-8005`), a nozzle clogged, covered or clumped with filament (`0300-8016`, `0300-8014`, `0C00-8043`),
+filament that does not come out as it should (`0300-800D`, `0300-801A`, `0300-801C`, `0300-801E`, `0700-8016` and
+the same code of other units), and a skipped step of a motor (`0300-800C`). `0C00-C004`, "Possible spaghetti failure
+was detected.", is not listed either: no table gives it a button, so nothing says that it pauses a print.
 
 **Settings** (`RelaySettings`): `warning_answer_lapse_s` 60, `warning_not_answered_s` 30.
 
