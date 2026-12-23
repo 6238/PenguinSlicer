@@ -2,7 +2,7 @@
 
 The suite that runs the real front server and the real slice service together on one
 machine, beside printer delivery's connector and simulated printer, and drives the real wizard
-over them in a browser. It is a smoke run of nineteen tests: each shows what no fast suite can, that
+over them in a browser. It is a smoke run of twenty tests: each shows what no fast suite can, that
 the real parts agree with each other, start, and survive a stop or a restart. Every other
 behaviour is tested once, in the fast suite of the component that owns it. What the suite is
 for is in the front server's details file,

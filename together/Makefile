@@ -8,7 +8,7 @@ ORCA_LOCK ?= /var/tmp/penguin-locks/real-orca.lock
 # which a timeout would kill while leaving pytest running: a wall-clock limit for the whole run
 # and a limit on its address space. The servers the tests start are processes of their own,
 # outside this limit; each test stops its own, and pytest's own end stops any left.
-# Both limits are hang guards, never a check of speed. The run is nineteen tests that wait on no
+# Both limits are hang guards, never a check of speed. The run is twenty tests that wait on no
 # real interval (README.md, "No real waits"); it prints its ten slowest and names each test over
 # the target in tests/conftest.py (TEST_TARGET_S) as a finding, not a failure. Its figures are in
 # README.md.
