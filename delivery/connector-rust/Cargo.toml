@@ -40,6 +40,11 @@ name = "connections-program"
 path = "tests/programs/connections.rs"
 required-features = ["test-build"]
 
+[[bin]]
+name = "sends-its-reports"
+path = "tests/programs/sends_its_reports.rs"
+required-features = ["test-build"]
+
 [dependencies]
 base64 = "0.23"
 ctrlc = { version = "3.5", features = ["termination"] }
@@ -53,7 +58,8 @@ miniz_oxide = "0.9"
 regex-lite = "0.1"
 serde = { version = "1", default-features = false, features = ["std"] }
 # An object keeps the order of its keys, as in Python: a message is sent as an H2S was seen to take it.
-serde_json = { version = "1", features = ["preserve_order"] }
+# A float is read exactly, so the printer's messages are passed on as they came.
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 sha2 = "0.11"
 socket2 = "0.6"
 toml = { version = "1", default-features = false, features = ["std", "parse", "display", "serde"] }
@@ -64,7 +70,7 @@ ureq = { version = "3.6", default-features = false, features = ["rustls-no-provi
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_System_Time"] }
+windows-sys = { version = "0.61", features = ["Wdk_System_SystemServices", "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_System_Time"] }
 
 [profile.release]
 opt-level = "z"

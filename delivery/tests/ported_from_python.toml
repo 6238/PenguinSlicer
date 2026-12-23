@@ -3,7 +3,8 @@
 #
 # `hash` is git's hash of the file as ported (`git hash-object <file>`). `rust` names the files of
 # delivery/connector-rust that answer to it, a test file's being those that hold its tests, and
-# `not_ported` says why none does. The hashes are of Wed 2026-12-23, when the port began: which Rust
+# `not_ported` says why none does. `differs` names what the Rust connector does otherwise on purpose, with
+# the test that shows it. The hashes are of Wed 2026-12-23, when the port began: which Rust
 # modules are still empty is said in their first lines.
 
 ["connector.py"]
@@ -125,10 +126,17 @@ rust = [
     "src/connections/file_port.rs",
     "src/connections/announcements.rs",
 ]
+differs = """
+A whole report asked for while there is no connection is held until there is one. The Python connector
+sends it then, to nobody, and it uses up the gap:
+`printer_link.rs`, a_whole_report_asked_for_with_no_connection_is_held_until_there_is_one"""
 
 ["penguin_delivery_connector/printer_messages.py"]
 hash = "d537c46ab7a158a9cb9c34347addfe4b684108fc"
 rust = ["src/printer_messages.rs"]
+differs = """
+A message with a number past 64 bits or half a surrogate pair goes as its bytes, since it cannot be read
+exactly: `printer_messages.rs`, what_is_no_object_that_says_it_exactly_goes_as_its_bytes"""
 
 ["penguin_delivery_connector/printer_report.py"]
 hash = "353b21468dd7e09466d223a202f806a3b28161e1"
@@ -163,11 +171,23 @@ rust = ["src/system_check.rs"]
 
 ["penguin_delivery_connector/telemetry.py"]
 hash = "737b6ebf71736609ee946310d619ca84f382aaa3"
-rust = ["src/telemetry.rs"]
+rust = [
+    "src/telemetry.rs",
+    "src/watches.rs",
+    "src/secrets.rs",
+    "src/computer.rs",
+    "src/dates.rs",
+]
+differs = """
+A secret is found escaped and in pieces too: `secrets.rs`. An error has the place it came from and no
+trace. The computer having slept and a late wait are lines of the log file too: `watches.rs`"""
 
 ["penguin_delivery_connector/telling.py"]
 hash = "8374f236ec43997846d5296e48f577985bdd2023"
-rust = ["src/telling.rs", "src/screen.rs"]
+rust = ["src/telling.rs", "src/dates.rs", "src/screen.rs", "src/secrets.rs"]
+differs = """
+Every secret is taken out of the screen's lines and the log file's, the pairing code out of the log
+file's too: `telling.rs`, no_line_and_no_report_holds_a_secret_in_any_form"""
 
 ["penguin_delivery_connector/warning_answer.py"]
 hash = "503e8aba70255d970dcf63bcf7d37f0fce0b63ed"
@@ -409,7 +429,7 @@ rust = ["src/system_check.rs"]
 
 ["tests/test_connector_telemetry.py"]
 hash = "580fd050cbadcc773983ec5f2fbd987801203ec0"
-rust = ["src/telemetry.rs"]
+rust = ["src/telemetry.rs", "src/watches.rs", "src/secrets.rs", "src/computer.rs"]
 
 ["tests/test_connector_telling.py"]
 hash = "05d242913b1bd4de88b9ddcdb06d9271fd36b81f"
@@ -422,6 +442,7 @@ rust = ["src/warning_answer.rs", "src/printer_run.rs"]
 ["tests/test_connector_whole_report_gate.py"]
 hash = "7e2b4cb12d0523c6a2939170bddea06854b4b606"
 rust = ["src/printer_link.rs"]
+differs = "A request with no connection: see penguin_delivery_connector/printer.py"
 
 ["tests/test_forgetting.py"]
 hash = "40c45a61841a61fe7c7c37d63e1958f536daa9cd"

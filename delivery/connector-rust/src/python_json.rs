@@ -1,8 +1,8 @@
 //! JSON as Python's `json` writes and reads it: a space after each comma and colon, and nothing but
 //! ASCII. A printer is sent the same bytes by either connector, since those are the ones an H2S
 //! was seen to take, and a request to PenguinSlicer has the same size from either. An object's
-//! keys keep their order (serde_json's `preserve_order`). A float of 1e16 or more is written
-//! `1e16` where Python writes `1e+16`; the connector sends none.
+//! keys keep their order (serde_json's `preserve_order`), and a float is read exactly (its
+//! `float_roundtrip`).
 
 use std::io::{self, Write};
 
@@ -72,9 +72,26 @@ pub fn whole_number(value: &Value) -> Option<i64> {
     }
 }
 
+/// A float as Python shows it: an exponent has its sign and two digits, and begins at 1e16 and below
+/// 0.0001.
+pub fn float(number: f64) -> String {
+    let shown = format!("{number:?}").to_lowercase();
+    match shown.split_once('e') {
+        Some((digits, exponent)) => {
+            let (sign, exponent) = exponent.strip_prefix('-').map_or(('+', exponent), |rest| ('-', rest));
+            format!("{digits}e{sign}{exponent:0>2}")
+        }
+        None => shown,
+    }
+}
+
 struct AsPython;
 
 impl Formatter for AsPython {
+    fn write_f64<W: ?Sized + Write>(&mut self, out: &mut W, number: f64) -> io::Result<()> {
+        out.write_all(float(number).as_bytes())
+    }
+
     fn begin_array_value<W: ?Sized + Write>(&mut self, out: &mut W, first: bool) -> io::Result<()> {
         if first { Ok(()) } else { out.write_all(b", ") }
     }
@@ -115,6 +132,17 @@ mod tests {
             r#"{"b": [1, 2.0, null, true], "a": {}, "\u00e9": "\"\\\n\u0001\u007f\u00fc\ud83d\udc27/"}"#;
         assert_eq!(text(&value), python);
         assert_eq!(read(python.as_bytes()), Some(value));
+    }
+
+    #[test]
+    fn a_float_is_written_as_python_shows_it() {
+        let shown = [0.0, 1_766_500_000.5, 1e16, 2.5e-7, -1e300, 1e-5, 0.0001, 1e15, f64::INFINITY, f64::NAN];
+        let python =
+            ["0.0", "1766500000.5", "1e+16", "2.5e-07", "-1e+300", "1e-05", "0.0001", "1000000000000000.0"];
+        assert_eq!(shown.map(float)[..8], python);
+        assert_eq!(shown.map(float)[8..], ["inf", "nan"]);
+        // As an H2S sent it, and Python reads it back.
+        assert_eq!(text(&read(b"[0.6000000238418579, 1e-05]").unwrap()), "[0.6000000238418579, 1e-05]");
     }
 
     #[test]

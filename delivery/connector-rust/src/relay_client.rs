@@ -20,6 +20,7 @@ use sha2::{Digest, Sha256};
 use crate::abilities::{self, Abilities};
 use crate::ports::{Answer, Fault, Fields, Http, NoAnswer, Request, WarningAnswer};
 use crate::print_names::is_job_id;
+use crate::secrets::{Secret, Secrets};
 use crate::settings::{Pairing, Printer, is_id};
 use crate::{python_json, version};
 
@@ -483,6 +484,7 @@ struct Reply {
     retry_after_s: f64,
     body: Vec<u8>,
     sent: SentToken,
+    secrets: Arc<Secrets>,
 }
 
 impl Reply {
@@ -494,8 +496,10 @@ impl Reply {
     fn object(&self) -> Outcome<Value> {
         if !self.is_json() {
             let kind = if self.content_type.is_empty() { "no content type" } else { &self.content_type };
-            let page: String = String::from_utf8_lossy(&self.body).trim_start().chars().take(200).collect();
-            let page = if self.sent.0.is_empty() { page } else { page.replace(&self.sent.0, "[token]") };
+            let page = String::from_utf8_lossy(&self.body);
+            // Cleaned before it is cut, so that no piece of a secret is left at its end.
+            let page: String = page.trim_start().chars().take(1000).collect();
+            let page: String = self.secrets.line(&page).chars().take(200).collect();
             return Err(RelayError::Challenge(format!(
                 "expected JSON from PenguinSlicer, got {kind} ({page:?}). A web page here is usually a \
                  captive portal, a proxy or a bot challenge between the connector's computer and \
@@ -503,7 +507,10 @@ impl Reply {
             )));
         }
         match python_json::read(&self.body) {
-            Some(answer @ Value::Object(_)) => Ok(answer),
+            Some(answer @ Value::Object(_)) => {
+                self.secrets.add_answer(&answer);
+                Ok(answer)
+            }
             Some(_) => other("PenguinSlicer's reply was JSON of the wrong shape (not an object)".into()),
             None => other("could not parse PenguinSlicer's reply: it is not whole JSON".into()),
         }
@@ -587,12 +594,22 @@ pub struct RelayClient {
     held_sync_s: f64,
     /// The token, and what PenguinSlicer's last answer said it can do.
     state: Mutex<(String, Abilities)>,
+    secrets: Arc<Secrets>,
 }
 
 impl RelayClient {
     /// `request_s` and `held_sync_s` are `Timing`'s. No token is an empty one.
     pub fn new(http: Arc<dyn Http>, token: &str, request_s: f64, held_sync_s: f64) -> Self {
-        Self { http, request_s, held_sync_s, state: Mutex::new((token.to_owned(), Abilities::new())) }
+        let state = Mutex::new((token.to_owned(), Abilities::new()));
+        let client = Self { http, request_s, held_sync_s, state, secrets: Arc::default() };
+        client.secrets.add(Secret::Token, token);
+        client
+    }
+
+    /// Every secret that passed through here: the tokens, the pairing code offered, the access codes
+    /// and the download addresses that came. A line or a report is cleaned of them.
+    pub fn secrets(&self) -> &Arc<Secrets> {
+        &self.secrets
     }
 
     fn state(&self) -> MutexGuard<'_, (String, Abilities)> {
@@ -604,6 +621,7 @@ impl RelayClient {
     }
 
     pub fn set_token(&self, token: &str) {
+        self.secrets.add(Secret::Token, token);
         self.state().0 = token.to_owned();
     }
 
@@ -664,6 +682,7 @@ impl RelayClient {
             retry_after_s: retry_after(&answer),
             body,
             sent: SentToken(token),
+            secrets: self.secrets.clone(),
         })
     }
 
@@ -682,6 +701,7 @@ impl RelayClient {
         connector: &str,
         earlier: Option<&Pairing>,
     ) -> Outcome<Option<Paired>> {
+        self.secrets.add(Secret::PairingCode, code);
         let mut body = json!({"code": code});
         if !connector.is_empty() {
             body["connector"] = connector.into();
@@ -691,9 +711,7 @@ impl RelayClient {
             .map(|pairing| json!({"group": pairing.group, "paired_at": pairing.paired_at}))
             .into();
         let route = ("POST", "/printer/connector/pair", "pair");
-        let mut reply = self.ask(route, Some(body), String::new(), self.request_s)?;
-        // No error may hold the code either.
-        reply.sent = SentToken(code.to_owned());
+        let reply = self.ask(route, Some(body), String::new(), self.request_s)?;
         if reply.is_no("not paired")? {
             return Ok(None);
         }
@@ -840,6 +858,7 @@ impl RelayClient {
     /// Fetch a sliced file. Its path is the whole authority, so no token goes with it, and no error
     /// names it. The file takes its name only once it is whole and as described.
     pub fn download(&self, wanted: &Download) -> Outcome<()> {
+        self.secrets.add_download(wanted.path);
         let shown = "GET /printer/download/<token>";
         let answer = self
             .send("GET", wanted.path.to_owned(), None, "", self.request_s)
