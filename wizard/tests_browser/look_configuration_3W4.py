@@ -2,8 +2,9 @@
 the History, Download, Put back and Put back from a file, 3W4's rows of config_screens_stage3.py,
 each (name, the mockup's picture's name or None, what it shows, reach). Each reach keeps the Onshape
 group's configuration in the fake front server, with saves of three users and a printer's entry, and
-opens the History by the list from 480 px and by the band's menu below; test_config_history.py runs
-every reach, and the navigation test reaches the screens through them."""
+opens the History by the list from 480 px and by the band's menu below; the
+navigation test (test_config_area_navigation.py) runs every reach, and looks at each screen at every
+width."""
 import json
 
 from tests_browser.fake_front_server import example

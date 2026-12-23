@@ -52,9 +52,14 @@ test-page:
 test-tools:
 	$(PY) -m pytest $(CURDIR)/tests/python
 
-# The tests in Chromium, after the build.
+# The tests in Chromium, after the build: WORKERS tests side by side, each worker with a Chromium of
+# its own (`auto`: half of the processors, tests_browser/conftest.py; WORKERS=0 runs one test at a
+# time in pytest's own process), in random order (rerun one order with
+# PYTEST_FLAGS=--randomly-seed=<seed>), the ten slowest printed at the end.
+WORKERS ?= auto
+PYTEST_FLAGS ?=
 test-browser: build
-	$(PY) -m pytest $(CURDIR)/tests_browser
+	$(PY) -m pytest -n $(WORKERS) --dist worksteal --durations=10 --durations-min=1 $(PYTEST_FLAGS) $(CURDIR)/tests_browser
 
 # wizard/dist/ from wizard/src/ and wizard/vendor/.
 build:

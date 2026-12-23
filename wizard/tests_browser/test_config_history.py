@@ -12,7 +12,7 @@ import pytest
 
 from tests_browser.conftest import DIST, Wizard
 from tests_browser.fake_front_server import FakeFrontServer
-from tests_browser.look_configuration_3W4 import FIRST, GROUP, OWN_FILE, SCREENS, choose_file, history, history_put_back
+from tests_browser.look_configuration_3W4 import FIRST, GROUP, OWN_FILE, choose_file, history, history_put_back
 from tests_browser.test_panel import no_sideways_scroll
 
 
@@ -79,9 +79,10 @@ def test_a_save_in_a_filaments_section_after_put_back_is_based_on_the_put_back(p
     assert w.problems == []
 
 
-@pytest.mark.parametrize("name, reach", [(s[0], s[3]) for s in SCREENS], ids=[s[0] for s in SCREENS])
-def test_each_history_screen_is_reached_with_no_sideways_scroll(page, printer_server, name, reach):
+def test_the_history_is_reached_by_the_bands_menu_at_320_px_with_no_sideways_scroll(page, printer_server):
+    """By the band's menu, below 480 px; each screen of the History at 320 px, among the other
+    widths, is test_config_area_navigation.py's (`test_every_stage_3_screen_holds_the_six_rules`)."""
     w = Wizard(page, printer_server, 320, 720)
-    reach(w, 320)
+    history(w, 320)
     assert no_sideways_scroll(w.page) == []
     assert w.problems == []

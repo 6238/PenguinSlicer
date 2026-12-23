@@ -510,9 +510,8 @@ def test_a_hostile_file_name_is_shown_as_text(wizard):
     assert w.page.evaluate("window.hacked") is None
 
 
-@pytest.mark.parametrize("width", [320, 479, 480, 519, 520, 679, 680])
-def test_the_parts_step_with_long_names_a_warning_and_the_red_message_has_no_sideways_scroll(wizard, width):
-    w = wizard(width)
+def test_the_parts_step_with_long_names_a_warning_and_the_red_message_has_no_sideways_scroll(wizard):
+    w = wizard(320)
     data = box_stl(b"leaky")
     record = {**example("wizard-front/part-record.json"), "sha256": hashlib.sha256(data).hexdigest(), "units": "mm"}
     w.server.script("POST", "/api/parts", (201, record))
@@ -522,15 +521,17 @@ def test_the_parts_step_with_long_names_a_warning_and_the_red_message_has_no_sid
     w.page.locator("#parts-list .part-qty").nth(0).fill("150")
     w.page.locator("#parts-list .part-qty").nth(0).press("Tab")
     w.page.wait_for_selector(f"{PARTS} .step-holds .msg.error")
-    assert no_sideways_scroll(w.page) == []
-    # one column at every width, at most 480 px wide, held at the left (phase 2 review, item 3)
-    lists = w.page.locator("#parts-list").bounding_box()
-    rows = [w.page.locator("#parts-list .part-item").nth(i).bounding_box() for i in range(2)]
-    body = w.page.locator("#wiz-body").bounding_box()
-    assert rows[0]["x"] == rows[1]["x"] == lists["x"]
-    assert rows[1]["y"] > rows[0]["y"]
-    assert lists["width"] <= 480
-    assert lists["x"] - body["x"] == pytest.approx(16, abs=0.5)   # the panel's edge (type.css)
-    if width >= 680:
-        assert lists["width"] == 480
+    for width in (320, 479, 480, 519, 520, 679, 680):
+        w.width(width)
+        assert no_sideways_scroll(w.page) == [], width
+        # one column at every width, at most 480 px wide, held at the left (phase 2 review, item 3)
+        lists = w.page.locator("#parts-list").bounding_box()
+        rows = [w.page.locator("#parts-list .part-item").nth(i).bounding_box() for i in range(2)]
+        body = w.page.locator("#wiz-body").bounding_box()
+        assert rows[0]["x"] == rows[1]["x"] == lists["x"], width
+        assert rows[1]["y"] > rows[0]["y"], width
+        assert lists["width"] <= 480, width
+        assert lists["x"] - body["x"] == pytest.approx(16, abs=0.5), width   # the panel's edge (type.css)
+        if width >= 680:
+            assert lists["width"] == 480
     assert w.problems == []

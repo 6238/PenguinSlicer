@@ -13,6 +13,8 @@ page's fake clock a frame at a time, so that no figure is the machine's. Every w
 event, never a duration."""
 import json
 
+import pytest
+
 from tests_browser.conftest import Wizard
 from tests_browser.fake_front_server import progress_event, stream, version_event
 from tests_browser.test_layout_step import bracket, drag, open_layout, settle, spacer
@@ -168,6 +170,7 @@ LOSE_LAYOUT = """
 """
 
 
+@pytest.mark.draws
 def test_the_layout_view_draws_again_after_its_drawing_context_is_lost_twice_and_reports_each_loss(page, front_server):
     from tests_browser.test_layout_step import PIXELS
     w = open_layout(page, front_server, [spacer(), bracket()])

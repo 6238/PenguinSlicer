@@ -244,14 +244,15 @@ def test_an_unpairing_refused_shows_its_sentence_under_the_link_which_stays_off(
     assert not w.page.locator("#pstat-pop .pp-unpair-link").is_disabled()
 
 
-@pytest.mark.parametrize("width", [320, 480, 520, 680])
-def test_the_form_and_the_link_fit_the_details_at_each_width(page, printer_server, width):
-    w = open_with(page, printer_server, example("printer-no-printer.json"), width=width)
+def test_the_form_and_the_link_fit_the_details_at_each_width(page, printer_server):
+    w = open_with(page, printer_server, example("printer-no-printer.json"))
     open_details(w)
-    pop = w.page.locator("#pstat-pop").bounding_box()
-    for selector in ("#pp-code", "#pstat-pop .pp-pair button"):
-        b = w.page.locator(selector).bounding_box()
-        assert b["x"] >= pop["x"] and b["x"] + b["width"] <= pop["x"] + pop["width"] + 0.5, selector
-    assert no_sideways_scroll(w.page) == []
+    for width in (320, 480, 520, 680):
+        w.width(width)
+        pop = w.page.locator("#pstat-pop").bounding_box()
+        for selector in ("#pp-code", "#pstat-pop .pp-pair button"):
+            b = w.page.locator(selector).bounding_box()
+            assert b["x"] >= pop["x"] and b["x"] + b["width"] <= pop["x"] + pop["width"] + 0.5, (selector, width)
+        assert no_sideways_scroll(w.page) == [], width
     text = w.page.locator("#pstat-pop").inner_text().lower()
     assert "student" not in text and "mentor" not in text and "team" not in text

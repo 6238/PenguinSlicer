@@ -6996,7 +6996,7 @@ refused. Nothing else of `onshape/` is read: not `onshape/fake/`, not its tests
 |---|---|
 | `install` | The `uv` environment and Playwright's Chromium; fails naming the version when Node is older than 24 ("Node 22.3.0 is older than 24: the wizard's tests need Node 24 or later.") |
 | `test` | The tests without a browser window: the fast suite (Node's check, then `test-page`, the page's tests on Node, then `test-tools`, the tools' tests on pytest) |
-| `test-browser` | The tests in Chromium, after `build` |
+| `test-browser` | The tests in Chromium, after `build`: side by side, in random order, each worker with a Chromium of its own, `WORKERS` of them (`auto`, the default: half of the processors the container may use; `WORKERS=0` for one test at a time), the ten slowest named at the end; `PYTEST_FLAGS` goes to pytest (`PYTEST_FLAGS=--randomly-seed=<seed>` runs one order again) |
 | `build` | `wizard/dist/` from `wizard/src/`, `wizard/vendor/` and, from phase 4, `onshape/src/` (its `open/` folder also to `wizard/dist/open/`) |
 | `docs-pictures [CHECK=1] [ONLY="<name> …"]` | After `build`: the documentation's pictures of `docs/user/pictures.json`, each taken against the fake front server with the scene in front of it, its text checked, into `front/src/penguin_front/docs_pages/assets/pictures/` with `manifest.json`, writing only the pictures that show something else (`same_picture`); `CHECK=1` into a scratch folder it names, listing those pictures and writing nothing in the checkout; with `DISPLAY=:99` in the agent container, 41 pictures in about a minute with the build (`tests_browser/docs_pictures.py`, [The help icon and the help overlay](#the-help-icon-and-the-help-overlay)) |
 | `look` | After `build`: pictures of the panel as a whole beside the mockup's, at 320, 480, 520 and 680 px, into `docs/orchestration/phase-2/look/wizard-2/` with an `index.html` showing the pairs |
@@ -7048,6 +7048,14 @@ renders and report. A trial's script starts the trials' server itself with
 - **The 3D views are tested coarsely,** by Playwright in Chrome's engine on real sliced files, as
   [The layer preview](#the-layer-preview) says; whether they look right is a person's judgement of the
   test renders.
+- **A browser test draws in 3D only where the test is of the drawing.** Chromium here draws in software,
+  and the first drawing of each page costs about two seconds of a processor. The `page` fixture
+  therefore makes WebGL's draw calls do nothing (`DRAWS_NOTHING`, `tests_browser/conftest.py`): the
+  views still open, lay out, pick and count their frames. A test that reads the picture is marked
+  `@pytest.mark.draws` and draws for real; without the mark it sees an empty picture and fails.
+- **A screen looked at in several widths or states is loaded once,** and resized or given its next
+  state within one test, which names the width or state in what it says when it fails: the page's
+  load, about two hundred requests, is most of a short test's cost.
 - **The page measures itself in the tests as in real use.**
 - **No test passes or fails by how long it took.** A figure of the page's speed measured on the
   real clock in a browser test, the main thread's longest hold against `MAIN_THREAD_HOLD_MS`, is

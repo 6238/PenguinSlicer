@@ -108,6 +108,7 @@ def back_on_the_layout_step(w, how, front_server):
         assert any(p.startswith("/signin") for p in front_server.requests), "the page went on the sign-in trip"
 
 
+@pytest.mark.draws
 @pytest.mark.parametrize("how", ["reload", "sign-in trip"])
 def test_coming_back_on_the_layout_step_draws_and_checks_every_stored_instance(page, front_server, how):
     w, stored, before = stored_plate_breaking_a_rule(page, front_server)

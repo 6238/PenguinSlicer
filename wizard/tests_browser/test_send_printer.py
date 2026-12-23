@@ -15,7 +15,7 @@ import pytest
 
 from tests_browser.conftest import DIST
 from tests_browser.fake_front_server import FakeFrontServer, held
-from tests_browser.test_panel import no_sideways_scroll
+from tests_browser.test_panel import no_sideways_scroll, sideways_scroll_at
 from tests_browser.test_printer_icon import example
 from tests_browser.test_result_send import JOB, sliced_stream
 from tests_browser.test_preview_step import open_preview, until_drawn
@@ -115,10 +115,10 @@ def test_send_says_its_whole_label_again_when_the_panel_is_widened(page, printer
     body["printer"]["name"] = "Bambu Lab printer"
     w = open_send_with(page, printer_server, body, width=320)
     assert w.page.locator("#btn-do").inner_text() == "Send"
-    w.page.set_viewport_size({"width": 680, "height": 900})
+    w.width(680, 900)
     w.until("return document.getElementById('btn-do').textContent === 'Send to Bambu Lab printer';")
     assert w.page.locator("#btn-do").get_attribute("aria-label") is None
-    w.page.set_viewport_size({"width": 320, "height": 900})
+    w.width(320, 900)
     w.until("return document.getElementById('btn-do').textContent === 'Send';")
     # Download chosen from the menu is never shortened
     w.page.click("#btn-do-caret")
@@ -436,14 +436,13 @@ def test_a_send_refused_by_the_rate_limit_shows_its_sentence_where_the_button_is
     assert error.count() == 0
 
 
-@pytest.mark.parametrize("width", [320, 480, 520, 680])
-def test_the_send_step_with_a_printer_fits_each_width(page, printer_server, width):
-    w = open_send_with(page, printer_server, example("printer-waiting-for-person.json"), width=width)
-    assert no_sideways_scroll(w.page) == []
+def test_the_send_step_with_a_printer_fits_each_width(page, printer_server):
+    w = open_send_with(page, printer_server, example("printer-waiting-for-person.json"))
+    assert sideways_scroll_at(w, [320, 480, 520, 680]) == {}
     printer_server.set_printer(example("printer-free.json"))
     w.page.clock.run_for(10_000)
     w.until("return wizard.sending.model().view.kind === 'ready';")
-    assert no_sideways_scroll(w.page) == []
+    assert sideways_scroll_at(w, [320, 480, 520, 680]) == {}
     text = w.page.locator("#wizard").inner_text().lower()
     assert "student" not in text and "mentor" not in text and "team" not in text
 

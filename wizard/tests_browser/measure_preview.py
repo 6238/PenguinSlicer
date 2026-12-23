@@ -49,11 +49,17 @@ OPEN = """
     try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__longtasks.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true }); } catch {}
     const m = {};
     for (const [name, url] of Object.entries(arg.modules)) m[name] = await import(url);
-    for (const s of document.querySelectorAll('section.step')) s.hidden = s.dataset.step !== 'preview';
+    // A step of its own, the wizard's five out of sight by their style: the wizard's next drawing
+    // (the printer's status arriving late) sets `hidden` on its steps again, and a view in a step
+    // it then hid would draw nothing.
+    for (const s of document.querySelectorAll('section.step')) s.style.display = 'none';
+    const place = document.createElement('section');
+    place.className = 'step';
+    document.querySelector('section[data-step="preview"]').after(place);
     const host = document.createElement('div');
     host.className = 'gl-view';
     host.id = 'test-preview';
-    document.querySelector('section[data-step="preview"]').append(host);
+    place.append(host);
     const view = window.__preview = m['layer-preview'].createLayerPreview(host, {
         frames: m.frames.realFrames, clock: m.clock.realClock, startWorker: m['preview-worker'].startPreviewWorker, software: true });
     window.__colours = m.drawing;

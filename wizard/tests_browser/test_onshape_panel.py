@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from tests_browser.conftest import DIST, HANG_GUARD_S, main_module
+from tests_browser.conftest import DIST, HANG_GUARD_S, main_module, until_true
 from tests_browser.fake_front_server import FakeFrontServer, error_report, example
 
 FAKE = Path(__file__).resolve().parents[2] / "onshape" / "fake"
@@ -81,9 +81,7 @@ class Panel:
             [self.main, arg])
 
     def until(self, condition, arg=None):
-        self.frame.wait_for_function(
-            f"async ([url, arg]) => {{ const {{ wizard }} = await import(url); return (() => {{ {condition} }})(); }}",
-            arg=[self.main, arg], timeout=HANG_GUARD_S * 1000, polling=50)
+        until_true(self.frame, self.main, condition, arg, HANG_GUARD_S)
 
     def heard(self):
         """The messages the fake Onshape's page heard, in order."""

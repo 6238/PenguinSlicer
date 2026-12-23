@@ -7,6 +7,7 @@ random figure, the spread of the retry waits, is held at its middle, so the wait
 The running wizard is reached as the page's own entry module exports it
 (`(await import(<main.js>)).wizard`), never through a global."""
 import datetime
+import os
 import re
 import time
 import urllib.parse
@@ -14,6 +15,7 @@ from pathlib import Path
 
 import pytest
 from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 
 from tests_browser.fake_front_server import FakeFrontServer
@@ -25,6 +27,8 @@ START = datetime.datetime(2026, 11, 28, 20, 0, tzinfo=datetime.timezone.utc)
 #: quiet machine; on a busy one the page and the fake front server are slower, and only a page
 #: that never gets there should meet this. Under pytest-timeout's 120 s for one test.
 HANG_GUARD_S = 60
+#: How often a page waited for (`Wizard.until`) looks whether it is there yet.
+UNTIL_LOOK_MS = 10
 #: The page's fetches whose answer has not begun to arrive, counted by a wrapper put round
 #: `window.fetch` before the page loads (a stream counts until its first bytes): what Wizard waits
 #: to be none before it moves the page's clock on.
@@ -40,6 +44,37 @@ FETCHES_IN_FLIGHT = f"""(() => {{
     return answer;
   }};
 }})();"""
+
+
+#: The 3D views' draw calls made to draw nothing. Chromium draws WebGL in software on a machine
+#: without a graphics card, and compiles the view's shaders to machine code at the first draw of
+#: each page: up to two seconds of the processor for a picture that most tests of the Layout step
+#: never look at. Everything else of the view runs as in use (its context, shaders handed over,
+#: buffers, camera, picking, frames, overlays). A test that looks at what is drawn is marked
+#: `@pytest.mark.draws`; one that reads the pixels without the mark finds an empty view and fails.
+DRAWS_NOTHING = """for (const context of [WebGLRenderingContext, WebGL2RenderingContext]) {
+  for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
+    if (name in context.prototype) context.prototype[name] = () => {};
+  }
+}"""
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "draws: the 3D views draw for real, for a test that looks at the pixels")
+
+
+def pytest_xdist_auto_num_workers(config):
+    """How many tests run side by side with `-n auto` (`make test-browser` without WORKERS): half
+    of the processors this container may use, so that the machine's other work goes on. The count
+    is the container's own limit where it has one, since the operating system reports the machine's."""
+    cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 2
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+        if quota != "max":
+            cpus = min(cpus, int(quota) // int(period))
+    except (OSError, ValueError):
+        pass
+    return max(1, cpus // 2)
 
 
 def stop_clock_where_it_is(page):
@@ -77,9 +112,11 @@ def front_server():
 
 
 @pytest.fixture
-def page(browser):
+def page(browser, request):
     context = browser.new_context()
     page = context.new_page()
+    if request.node.get_closest_marker("draws") is None:
+        page.add_init_script(DRAWS_NOTHING)
     # File-chooser interception on for the page's whole life. Playwright for Python turns it on
     # at the first 'filechooser' listener and off at the last one's removal (the end of every
     # `expect_file_chooser`), each time without waiting for the browser; a key pressed just after
@@ -110,6 +147,22 @@ def zoom(page, factor, width, height):
 # Whether the drawing buffer of the canvas `arg[0]` is its box in CSS pixels at the pixel ratio `arg[1]`.
 DRAWING_BUFFER = ("const c = document.querySelector(arg[0]); "
                   "return c.width === Math.round(c.clientWidth * arg[1]) && c.height === Math.round(c.clientHeight * arg[1]);")
+
+
+def until_true(frame, main, condition, arg, hang_guard_s):
+    """Waits until `condition`, the body of a function of (wizard, arg), is true in `frame` (a page
+    or a frame of one), whose main module is `main`. The page is asked once and looks for itself
+    every UNTIL_LOOK_MS, by the browser's own timer, which the page's fake clock does not hold:
+    asked again and again from here, the asking took a good part of a processor from the page it
+    waited for. The function is no async one: Playwright takes a promise for true, whatever it
+    comes to, and the wait would end at once."""
+    frame.wait_for_function(
+        f"""([url, arg]) => {{
+            const wizard = window.__untilWizard;
+            if (!wizard) {{ import(url).then((m) => {{ window.__untilWizard = m.wizard; }}, () => {{}}); return false; }}
+            return Boolean((() => {{ {condition} }})());
+        }}""",
+        arg=[main, arg], polling=UNTIL_LOOK_MS, timeout=hang_guard_s * 1000)
 
 
 class Wizard:
@@ -157,9 +210,16 @@ class Wizard:
         return self.server.printer is None and path == "/api/printer"
 
     def wait_opened(self):
-        self.page.wait_for_selector('html[data-started="true"]', state="attached")
-        # Opened: who the user is, the tab's plate, the configuration and the table of settings.
-        self.page.wait_for_selector('html[data-opened="true"]', state="attached")
+        """Until the page has started and opened: who the user is, the tab's plate, the
+        configuration and the table of settings. A page that never does says how far it came."""
+        try:
+            self.page.wait_for_selector('html[data-started="true"]', state="attached")
+            self.page.wait_for_selector('html[data-opened="true"]', state="attached")
+        except PlaywrightTimeoutError as hung:
+            asked = list(self.server.requests)
+            raise AssertionError(
+                f"the page never opened, in the hang guard's {HANG_GUARD_S} s ({hung.message.splitlines()[-1].strip()}); "
+                f"the server was asked {len(asked)} times, last for {asked[-8:]}; its problems: {self.problems}") from None
 
     def reload(self):
         """A refresh of the tab: its sessionStorage kept, its locks released by the browser."""
@@ -167,17 +227,14 @@ class Wizard:
         self.wait_opened()
 
     def until(self, condition, arg=None, hang_guard_s=HANG_GUARD_S):
-        """Asks the page until `condition`, the body of a function of (wizard, arg), is true: each
-        ask is a round trip to the page, an event, and no time is waited. The asks go on until the
-        hang guard (`hang_guard_s`, longer only for a measurement's own long work), never for a
-        number of asks: how many fit before the page gets there depends on how busy the machine
-        is."""
-        guard = time.monotonic() + hang_guard_s
-        while True:
-            if self.run(f"return Boolean((() => {{ {condition} }})());", arg):
-                return
-            if time.monotonic() > guard:
-                raise AssertionError(f"the page never reached, in the hang guard's {hang_guard_s} s: {condition}")
+        """Waits until `condition`, the body of a function of (wizard, arg), is true (`until_true`).
+        The hang guard (`hang_guard_s`, longer only for a measurement's own long work) is met only
+        by a page that never gets there."""
+        try:
+            until_true(self.page, self.main, condition, arg, hang_guard_s)
+        except PlaywrightTimeoutError:
+            raise AssertionError(f"the page never reached, in the hang guard's {hang_guard_s} s: {condition}\n"
+                                 f"the page's problems: {self.problems}") from None
 
     def run(self, body, arg=None):
         """Runs `body`, the text of an async function of (wizard, arg), against the running wizard."""
@@ -189,9 +246,22 @@ class Wizard:
         self.run("wizard.store.set(arg);", patch)
 
     def width(self, width, height=720):
+        """Resizes the window, and waits until the page has followed. The page moves what it places
+        itself (the printer details among them) in its listeners for the window's size and its
+        ResizeObservers, which the browser calls on its next frame: read before that frame, a
+        place is still the old width's. An observer made last is called after all of those."""
         self.page.set_viewport_size({"width": width, "height": height})
+        self.page.evaluate("""(width) => new Promise((followed) => {
+            const last = new ResizeObserver(() => {
+                if (window.innerWidth !== width) return;
+                last.disconnect();
+                followed();
+            });
+            last.observe(document.documentElement);
+        })""", width)
 
 
+OVER_TARGET = "over_target"
 #: Each figure measured on the real clock that missed its target: (test, what, figure, target).
 _over_target = []
 
@@ -205,8 +275,14 @@ def over_target(request):
     a finding to confirm on a quiet machine."""
     def check(what, figure_ms, target_ms):
         if figure_ms >= target_ms:
-            _over_target.append((request.node.nodeid, what, figure_ms, target_ms))
+            # carried by the test's report, which reaches the process that prints the summary
+            request.node.user_properties.append((OVER_TARGET, (what, figure_ms, target_ms)))
     return check
+
+
+def pytest_runtest_logreport(report):
+    if report.when == "teardown":
+        _over_target.extend((report.nodeid, *value) for name, value in report.user_properties if name == OVER_TARGET)
 
 
 @pytest.hookimpl(trylast=True)

@@ -366,7 +366,7 @@ def test_every_stage_2_screen_holds_the_six_rules(page, printer_server, name, re
     w = Wizard(page, printer_server, 640, 720)
     reach(w, 640)
     for width in WIDTHS:
-        w.page.set_viewport_size({"width": width, "height": 720})
+        w.width(width)
         stage_2_holds_rules_1_to_5(w, width, name, kind)
     # rule 6 (the mockup's "Nothing opens below an item"): on the printer's screen, Add a nozzle
     # adds a row of its list and Change opens its field, each inside the one form, above its one
@@ -462,7 +462,7 @@ def test_every_stage_3_screen_holds_the_six_rules(page, printer_server, name, re
     w = Wizard(page, printer_server, 320 if menu else 640, 720)
     reach(w, 320 if menu else 640)
     for width in ([320, 479] if menu else WIDTHS):
-        w.page.set_viewport_size({"width": width, "height": 720})
+        w.width(width)
         holds_the_six_rules(w, width, name, kind, screen, state)
     assert w.problems == []
 
