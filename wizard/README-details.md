@@ -5209,16 +5209,14 @@ printed. Settled while building (each *proposed*):
   as `warning`, on the user's own print and on any other. The words are in `src/pause-warning-sentences.js`,
   but for `todo` and `risk`, which are the relay's. Buttons stand only for what `answers` lists. **Try again** on
   a camera warning is sent at once; every other press asks first. While buttons stand, `todo` takes the
-  place of `at_the_printer`. A `picture` of `needed` keeps the buttons off until a picture of that
-  very pause is shown, and the request then carries its id and `bed_checked`.
+  place of `at_the_printer`. A `picture` of `offered` puts **Take a picture** beside the buttons, which never wait
+  for it; the request says nothing of a picture.
   **The picture** comes from [the camera](#the-camera-view)'s `takePicture`, which `main.js` hands to
   `createPrinting`; without it `createPauseWarning` throws, so that a page can never quietly say there is no
-  camera. The card shows the picture with the camera view's own lines, and
-  puts it on the page in the same step as the buttons it turns on; an `error` of its `<img>`
-  (`pictureGone`) turns them off. A press carries the ids of the warning and the picture it was about, and
-  nothing is sent when the card has moved on to another. A picture that failed, or whose
-  `light` is `off`, leaves a bed warning's buttons off and adds `BED_AT_THE_PRINTER` to what is said; the
-  relay refuses a dark picture as well. An error report's "Try again" is written "Take a new picture." here,
+  camera. The card shows the picture of this very pause with the camera view's own
+  lines, that of a light that is off among them; an `error` of its `<img>` (`pictureGone`) takes the picture away and says
+  so. A press carries the id of the warning it was about, and nothing is sent when the card has moved on
+  to another. A picture that failed says so and changes no button. An error report's "Try again" is written "Take a new picture." here,
   since the card's **Try again** answers the printer.
   *Tests:* `tests/pause-warning.test.js`; in Chromium, `tests_browser/test_print_card.py`; and the whole
   path with the real parts, the second test of `together/tests/test_browser_camera.py`.

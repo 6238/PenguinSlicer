@@ -262,8 +262,6 @@ class FakePrinter:
             return ok(202, self.printer)
         if body["answer"] not in w["answers"]:
             return refuse("delivery.warning_gone")
-        if w["set"] == "bed" and not (isinstance(body.get("picture"), str) and body.get("bed_checked") is True):
-            return refuse("delivery.warning_needs_picture")
         answer = {"state": "asked", "answer": body["answer"], "by": {"name": ASKER, "you": True},
                   "asked_at": "2026-11-28T18:04:12Z", "error": None}
         self.printer = {"printer": {**printer, "current": {**current, "pause_warning": {**w, "answers": [], "answer": answer}}}}

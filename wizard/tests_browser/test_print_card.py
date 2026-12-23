@@ -540,7 +540,7 @@ def test_a_camera_warning_is_ignored_from_the_users_own_card_after_its_question(
 
 
 @pytest.mark.parametrize("width", [320, 480, 800])
-def test_a_bed_warnings_picture_fits_the_card_and_turns_its_buttons_on(page, printer_server, width):
+def test_a_bed_warnings_picture_fits_the_card_and_its_buttons_never_wait_for_it(page, printer_server, width):
     shown = example("printer-warning-bed.json")["printer"]["current"]
     asked = example("printer-picture-asked.json")
     pictures = f"/api/printer/printers/{asked['printer']}/pictures"
@@ -552,7 +552,7 @@ def test_a_bed_warnings_picture_fits_the_card_and_turns_its_buttons_on(page, pri
     printer_server.feed_delivery(ID, waiting(57, printer_fault=shown["printer_fault"]))
     w.until("return document.querySelectorAll('#send-live .pc-answer').length === 2;")
     ignore = card(w).get_by_role("button", name="Ignore and continue")
-    assert ignore.is_disabled()
+    assert not ignore.is_disabled()
     card(w).get_by_role("button", name="Take a picture").click()
     w.until("const i = document.querySelector('#send-live .pc-picture img'); return i !== null && i.complete && i.naturalWidth > 0;")
     assert not ignore.is_disabled()
@@ -560,8 +560,11 @@ def test_a_bed_warnings_picture_fits_the_card_and_turns_its_buttons_on(page, pri
     assert w.run("""const img = document.querySelector('#send-live .pc-picture img').getBoundingClientRect();
         const card = document.querySelector('#send-live .print-card').getBoundingClientRect();
         return img.left >= card.left && img.right <= card.right && Math.abs(img.width / img.height - 14 / 9) < 0.05;""") is True
-    # a picture the browser stops being able to show takes its buttons with it
+    # a picture the browser stops being able to show goes, and leaves the buttons
     w.run("document.querySelector('#send-live .pc-picture img').src = 'data:image/png;base64,AAAA';")
     w.until("return document.querySelector('#send-live .pc-picture') === null;")
-    assert ignore.is_disabled()
+    ignore.click()
+    confirm = w.page.locator(".confirm-pop")
+    assert confirm.locator("p").inner_text() == f"Is the build plate in place and clear? {shown['pause_warning']['risk']}"
+    assert no_sideways_scroll(w.page) == []
     assert w.problems == []

@@ -207,11 +207,9 @@ function shareOf(r, kind, uploaded = false) {
 
 // The amber message beside the parts of a warning that may be answered from the card
 // (pause-warning.js): while its buttons stand, the relay's words of what to do in place of
-// `at_the_printer`; with none for want of a picture, why, then `at_the_printer`.
+// `at_the_printer`.
 function withWarning(waiting, w) {
-  if (!waiting || !w) return waiting;
-  if (w.todo) return { ...waiting, todo: w.todo };
-  return w.also ? { ...waiting, todo: waiting.todo ? `${w.also} ${waiting.todo}` : w.also } : waiting;
+  return waiting && w && w.todo ? { ...waiting, todo: w.todo } : waiting;
 }
 
 // ---- Stop print (the contract's "Stopping a print")

@@ -45,7 +45,7 @@ ARGUMENTS = {"printer": {"plate": None},
              "stop_following": {"delivery_id": "j5b20e7c4"},
              "stop_print": {"print_id": "j5b20e7c4"},
              "answer_warning": {"print_id": "j5b20e7c4", "warning": "q5d0c3b7a91e2f486",
-                                "answer": "ignore", "picture": None, "bed_checked": False}}
+                                "answer": "ignore"}}
 #: The calls that name a delivery job, or a print, and so may raise `UnknownDelivery`.
 NAMING = ["delivery", "cancel", "stop_following", "stop_print"]
 #: Every answer of the examples' README that a call of these requests may give.
@@ -262,8 +262,7 @@ def test_a_print_stop_passes_a_watchs_id_as_the_page_sent_it(client, relay):
 
 
 @pytest.mark.parametrize("change, named", [
-    ({"answer": "resume"}, "'answer'"), ({"warning": 5}, "'warning'"), ({"print": None}, "'print'"),
-    ({"picture": 7}, "'picture'"), ({"bed_checked": "yes"}, "'bed_checked'")])
+    ({"answer": "resume"}, "'answer'"), ({"warning": 5}, "'warning'"), ({"print": None}, "'print'")])
 def test_a_warning_answer_of_another_form_never_reaches_the_relay(client, relay, change, named):
     body = {**REQUESTS["answer_warning"][2], **change}
     answer = ask(client, "answer_warning", data=json.dumps(body))
@@ -273,11 +272,11 @@ def test_a_warning_answer_of_another_form_never_reaches_the_relay(client, relay,
     assert relay.calls == []
 
 
-def test_a_warning_answer_passes_the_picture_and_the_users_word(client, relay):
+def test_a_warning_answer_takes_the_fields_of_an_earlier_page_and_passes_none_on(client, relay):
+    # The page once sent the picture it had shown; an answer needs none.
     ask(client, "answer_warning", data=json.dumps({
         **REQUESTS["answer_warning"][2], "picture": "c1", "bed_checked": True}))
-    (given,) = calls(relay, "answer_warning")
-    assert (given["picture"], given["bed_checked"]) == ("c1", True)
+    assert calls(relay, "answer_warning") == [{"asker": ASKER, **ARGUMENTS["answer_warning"]}]
 
 
 def test_the_last_ending_passes_through(client, relay):

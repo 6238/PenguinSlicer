@@ -32,8 +32,7 @@ over; no picture from a real printer has shown that yet.
 - **Reading the camera works at the real H2S:** a complete picture came every time, within a second and
   a half, and the wizard's own decoder shows it.
 - **What is left is what the picture shows.** Those of Wed 2026-12-23 were almost black with the lights
-  reported on. What the page should do with such a picture is
-  [an open choice](#an-open-choice-a-picture-that-shows-nothing).
+  reported on. The page [shows such a picture like any other](#a-picture-that-shows-nothing).
 
 ## What a user sees
 
@@ -179,54 +178,12 @@ If a printer stands in a home, or people often leave the group, C buys most of t
 **Not known:** when the app becomes public, how often people leave the groups that use PenguinSlicer, and
 how often they will use the camera.
 
-## An open choice: a picture that shows nothing
+## A picture that shows nothing
 
-**What happens as built.** The page counts a picture as dark only when the printer reports its light off or
-does not report it. A picture taken with the light reported on and almost black, like all of those of Wed
-2026-12-23, is shown like any other:
-
-- **Show the camera** shows the black picture, its time and "Look at the whole picture. Thin or clear plastic may
-  not show." Nothing says that the picture shows nothing.
-- **At a warning about the build plate** the black picture turns on **Try again** and **Ignore and continue**.
-  The question that follows asks whether the user looked at the picture, and whether the build plate is in place and
-  clear. Somebody who presses through it passes the warning without having seen the build plate. The server
-  accepts it: the picture is fresh, their own, and not dark by the light. **What stops them is only that
-  they see the black picture and answer the question honestly.**
-- **At a warning about a camera** no picture is needed, so nothing changes.
-
-**The figures.** Brightness from 0 to 255, worked out by the wizard's decoder in Chromium:
-
-| Picture | Average | Spread | 99 of 100 points are darker than |
-|---|---|---|---|
-| H2S, lights reported on (14 pictures) | 30 | 7 | 55 |
-| H2S, lights off (1 picture) | 27 | 4 | 38 |
-| The simulated printer's drawn plate | 68 | 37 | 236 |
-
-| Option | What it costs | What a user sees |
-|---|---|---|
-| **A. As built** | Nothing | A black picture, with the buttons on |
-| **B. The page says so.** It measures the picture it has just decoded and, when almost nothing can be made out in it, says that it shows almost nothing | A small change in the page | A line under the picture. The buttons of a warning about the build plate still turn on |
-| **C. The page says so, and the picture does not count** for a warning about the build plate, as a picture with the light off does not today | As B, and a little more in the print card. No change at the server or the printer connector | The line, **Take a new picture**, and to check the build plate and answer on the printer's screen. A picture that is dark but usable may be turned down too, and the user then goes to the printer |
-| **D. No answer to a warning about the build plate from PenguinSlicer** until a real picture has shown the plate | A small change in the relay's list | Those warnings are answered at the printer, as before. Warnings about a camera are not affected |
-
-The server cannot do the measuring in C: it never decodes a picture. As with the look itself, the rule guards against a
-careless press, not against somebody who means to pass over a warning. None of B and C finds a
-picture that is bright and blurred, or one that shows the wrong part of the printer.
-
-**Recommendation: C, and D until C is built.** The button rests on the picture, so a picture that shows nothing
-must not turn it on. A first limit could be: 99 of 100 points darker than 80, and a spread under 12. It turns
-down all fifteen of the H2S's pictures and keeps the drawn one. It should be set again once a picture shows the
-build plate.
-
-**Not known:**
-
-- **Why the pictures are black.** They stayed the same for the nine seconds of the longest look, so waiting
-  longer does not help. Switching the lights changed them by only 3 of 255. The H2S itself paused a
-  print on Fri 2026-12-18 and again on Tue 2026-12-22 with "Live View camera is blocked" (0500-8072) and
-  reported the camera "dirty or obstructed"
-  ([the messages](../research/2026-12-22-printer-warnings.md)), so something over the lens is the likely
-  cause (believed). A look at the printer settles it.
-- What a normal picture of this camera measures, with the lights on, and with a black build plate.
+A picture that is black, or that shows the wrong part of the printer, is shown like any other, with its time and
+"Look at the whole picture. Thin or clear plastic may not show." The page measures no picture. The user sees what it
+shows and decides. That is enough because nothing rests on a picture: Send works without one, and
+[a warning can be answered without one](2026-12-22-printer-warnings-design.md#rules).
 
 ## What is known about the camera
 
@@ -356,8 +313,20 @@ seconds for a picture, and four for the light. Two things differ from what was b
 picture is 1680 by 1080, and a reader who connects gets a complete picture at once instead of waiting for the
 next one.
 
-**All fifteen pictures are almost black,** with some light at the top right corner. What the page does with such a
-picture is [an open choice](#an-open-choice-a-picture-that-shows-nothing).
+**All fifteen pictures are almost black,** with some light at the top right corner. Brightness from 0 to 255, worked out by the
+wizard's decoder in Chromium:
+
+| Picture | Average | Spread | 99 of 100 points are darker than |
+|---|---|---|---|
+| H2S, lights reported on (14 pictures) | 30 | 7 | 55 |
+| H2S, lights off (1 picture) | 27 | 4 | 38 |
+| The simulated printer's drawn plate | 68 | 37 | 236 |
+
+They stayed the same for the nine seconds of the longest look, so waiting longer does not help. The H2S
+itself paused a print on Fri 2026-12-18 and again on Tue 2026-12-22 with "Live View camera is blocked"
+(0500-8072) and reported the camera "dirty or obstructed"
+([the messages](../research/2026-12-22-printer-warnings.md)), so something over the lens is the likely
+cause (believed).
 
 **Not yet known:**
 
@@ -387,26 +356,20 @@ Built as the contracts say; they hold the names and shapes.
 
 ### When a picture was taken
 
-An answer to a warning may ask for a look first, so the moment a picture was taken has to be
-trustworthy.
+The user judges by the time under the picture, so that time has to be trustworthy.
 
 - **It comes from the capture, not from the request.** The printer connector says how many seconds after
   it was given the ask it took the picture. The relay adds them to the moment it first gave out the ask.
 - **The two computers' clocks are never compared.** Any error makes the picture look older than it is, never
   newer.
-- **The relay remembers for ten minutes** who was given which picture, when it was asked for and when it was
-  taken. The picture itself is long gone. That it was given means that the server answered this user's request with it,
-  not that they looked; the page holds a picture's id only once the browser has decoded it. After a restart it remembers nothing, and the user looks again.
 - **Not covered:** a delay inside the camera itself, believed to be under a second.
 
 ### The work on warnings
 
 [It](2026-12-22-printer-warnings-design.md) decides which warnings a user may pass over and where. This
-design gives it two things. One is a picture of a named printer, in any printer state in which the printer
-connector reaches the printer, a paused print included; the print card shows it beside the warning. The
-other is the relay's answer to whether this user was given this picture of this printer, when it was first
-asked for and whether it may be dark. A warning about the build plate, such as the H2S's "Foreign
-objects detected on heatbed", is answered only after such a picture.
+design gives it a picture of a named printer, in any printer state in which the printer
+connector reaches the printer, a paused print included. The print card offers it beside the warning, and no
+answer waits for it.
 
 ### The Rust printer connector
 

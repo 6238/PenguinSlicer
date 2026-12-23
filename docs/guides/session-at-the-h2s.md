@@ -152,27 +152,27 @@ at the printer, and leave the build plate clear and in place throughout.
 - [ ] Ask an agent to read the lines `warning_answer_accepted`, `warning_answer_refused`,
       `warning_answer_no_effect`, `warning_answer_closed` and `warning_answer_held`, with the printer's messages around them.
 
-### A build plate warning, answered after a picture
+### A build plate warning, with a picture beside it
 
 What this settles: whether the picture shows enough to judge the build plate, and whether the H2S takes the
 answers to these warnings too. Stay at the printer. **Never answer from the page while the build plate is
-missing, or from a picture you cannot make the build plate out in.** The pictures of Wed 2026-12-23 were almost
-black, and the page turns the buttons on for such a picture too. LAN Only Liveview is on.
+missing.** The buttons are on from the start: the picture is there to help and nothing waits for it. The pictures
+of Wed 2026-12-23 were almost black. LAN Only Liveview is on.
 
 - [ ] First look at the lens of the Live View camera: is anything over it, or is it dirty? Note what you find,
       and clear it.
 - [ ] With nothing printing, press **Show the camera** in the printer details. Expected: a picture in which you
-      can see the build plate. If it is still black, note it and leave the rest of this section.
+      can see the build plate. If it is still black, note it and go on: you are at the printer and can look for yourself.
 - [ ] Take the build plate out and send the small print. The printer pauses on a warning about the build
-      plate, and the print card shows **Take a picture**, with **Try again** and **Ignore and continue** off.
+      plate, and the print card shows **Take a picture**, **Try again** and **Ignore and continue**, all on.
 - [ ] Press **Take a picture**. Expected: the light goes on and off again, and the card shows the printer
       without its build plate. Note whether you could tell from the picture alone.
-- [ ] Put the build plate back, clear. Press **Take a new picture**, then **Try again** and the same in the
-      question. Expected: the print goes on. Note whether the printer checks the build plate again first.
-- [ ] Do the same once more, and with the build plate back in place and a new picture taken, press **Ignore and
-      continue**. Expected: the print goes on.
+- [ ] Put the build plate back, clear. Press **Try again**. Expected: a question that asks whether the
+      build plate is in place and clear. Press **Try again** in it. Expected: the print goes on. Note whether the printer checks the build plate again first.
+- [ ] Do the same once more, and with the build plate back in place press **Ignore and continue**, then the same in the
+      question. Expected: the print goes on.
 - [ ] At a build plate warning, turn LAN Only Liveview off on the printer's screen. Expected: within about ten
-      seconds the card has no buttons and sends you to the printer's screen.
+      seconds **Take a picture** goes and the two other buttons stay.
 
 ### An ignore that names another warning
 

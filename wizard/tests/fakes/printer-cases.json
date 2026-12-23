@@ -199,13 +199,11 @@
      "requests": [
        {"method": "POST", "path": "/api/printer/warning-answer", "send_json": {"print": "j8c03a5f1", "warning": "q5d0c3b7a91e2f486", "answer": "ignore"}, "status": 202, "file": "printer-warning-answer-accepted.json"},
        {"method": "POST", "path": "/api/printer/warning-answer", "send_json": {"print": "j8c03a5f1", "warning": "q5d0c3b7a91e2f486", "answer": "try_again"}, "status": 202, "file": "printer-warning-answer-accepted.json"}]},
-    {"name": "warning answer: refused in the contract's order: a body of another form, a pause gone, and a bed warning with no picture",
+    {"name": "warning answer: refused in the contract's order: a body of another form, and a pause gone",
      "setup": {"printer": "printer-warning-bed.json"},
      "requests": [
        {"method": "POST", "path": "/api/printer/warning-answer", "send_json": {"print": "j8c03a5f1", "warning": "q2b8f60d4c7a913e5", "answer": "resume"}, "status": 400, "code": "front.bad_request"},
-       {"method": "POST", "path": "/api/printer/warning-answer", "send_json": {"print": "j8c03a5f1", "warning": "q5d0c3b7a91e2f486", "answer": "ignore"}, "status": 409, "code": "delivery.warning_gone"},
-       {"method": "POST", "path": "/api/printer/warning-answer", "send_json": {"print": "j8c03a5f1", "warning": "q2b8f60d4c7a913e5", "answer": "ignore"}, "status": 409, "code": "delivery.warning_needs_picture"},
-       {"method": "POST", "path": "/api/printer/warning-answer", "send_json": {"print": "j8c03a5f1", "warning": "q2b8f60d4c7a913e5", "answer": "ignore", "picture": "c1", "bed_checked": false}, "status": 409, "code": "delivery.warning_needs_picture"}]},
+       {"method": "POST", "path": "/api/printer/warning-answer", "send_json": {"print": "j8c03a5f1", "warning": "q5d0c3b7a91e2f486", "answer": "ignore"}, "status": 409, "code": "delivery.warning_gone"}]},
     {"name": "PR-13: a printer set with a verdict on a plate carries it only when asked with a slice",
      "setup": {"printer": "printer-paired.json", "printer_with": {"state": "free", "pairing": "complete",
        "nozzle": {"diameter_mm": 0.6, "flow": "high_flow"}, "filament_sources": null,

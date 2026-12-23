@@ -142,7 +142,6 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-warning-answer-refused.json](printer-warning-answer-refused.json) | The `200` answer to `GET /api/printer`: the printer refused the answer (`delivery.printer_refused_answer`) | 5 |
 | [printer-warning-answer-bad-request.json](printer-warning-answer-bad-request.json) | The `400` answer to `POST /api/printer/warning-answer` whose `answer` is neither of the two; the front server's own report | 5 |
 | [printer-warning-gone.json](printer-warning-gone.json) | The `409` answer to `POST /api/printer/warning-answer` naming a pause the printer has left | 5 |
-| [printer-warning-needs-picture.json](printer-warning-needs-picture.json) | The `409` answer to `POST /api/printer/warning-answer` for a warning of the set `bed` with no picture of this pause | 5 |
 | [printer-unreachable-no-answer.json](printer-unreachable-no-answer.json) | The `200` answer to `GET /api/printer`: the design's worked example 1, the incident of Sun 2026-12-06 at 2:20 pm, `no_answer` after the printer rejected the access code | 5 |
 | [printer-unreachable-access-code-rejected.json](printer-unreachable-access-code-rejected.json) | The `200` answer to `GET /api/printer`: the design's worked example 2, the printer back on its network and rejecting the access code | 5 |
 | [printer-unreachable-not-known.json](printer-unreachable-not-known.json) | The `200` answer to `GET /api/printer` for a printer connector of before: `unreachable` with the case `not_known`, its time "at least" | 5 |

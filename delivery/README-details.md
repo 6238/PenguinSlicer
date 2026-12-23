@@ -2597,7 +2597,6 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.print_stop_lapsed` | In `current.print_stop.error` (and a delivery job's report's `print_stop`): the connector did not say it sent the print stop within a minute of the asking | yes |
 | `delivery.printer_did_not_stop` | In the same place: the print still went or waited thirty seconds after the connector said it sent the print stop | yes |
 | `delivery.warning_gone` | A warning answer (`answer_warning`) for a pause the printer has left, or that cannot be answered now (`409`; [The warning answer](#the-warning-answer)) | no |
-| `delivery.warning_needs_picture` | A warning answer to a warning of the set `bed` without a picture of this pause this user was given, or without the user's word; `detail` says which (`409`) | no |
 | `delivery.warning_answer_lapsed` | In `current.pause_warning.answer.error`: the connector said that it held the answer, or did not say it sent it within a minute of the asking | yes |
 | `delivery.warning_closed` | There too: the pause takes no other answer, since a message for it went or may have gone, or a stop was sent | no |
 | `delivery.printer_refused_answer` | In the same place: the printer replied with a `result` other than `SUCCESS`; its `result` and `reason` in `detail` | no |
@@ -3038,7 +3037,7 @@ A user's answer to the warning a paused print waits on
 |---|---|
 | `relay/…/pause_warnings.py` | The two sets of codes (`ANSWERABLE`), with the day each was seen passed at the H2S or None for one only believed; the relay's words; the models whose warnings may be answered (`ANSWERABLE_MODELS`), with the evidence that adds one; `pause_of`, which reads a pause from a report |
 | `relay/…/warning_answers.py` | `WarningAnswers`: the answer in the printer record, its states, what a sync is given, what the page reads |
-| `relay/…/camera_pictures.py` | `relay.pictures`, [the camera](#camera-pictures), asked two things: `can_take(group, printer)`, and `given(group, printer, user_key, picture)`, with when the picture was first asked for and whether it may be dark |
+| `relay/…/camera_pictures.py` | `relay.pictures`, [the camera](#camera-pictures), asked one thing, `can_take(group, printer)`: whether to offer a picture beside the warning |
 | `connector/…/warning_answer.py` | The connector's own look before it sends (`why_held`), and which pause a report shows or shows left; the run loop sends or holds (`_settle_warning_answer`) |
 
 **To add or remove a code,** change `ANSWERABLE`. No new connector is needed.
@@ -3065,17 +3064,10 @@ the printer then compares its `err` with the warning it shows is not known
 else in its report tells the two pauses apart but `err`. An answer without that check could pass a
 warning nobody has seen. A report with no `err` of that form therefore offers no buttons.
 
-**A `bed` warning** is refused by the relay itself without the user's word and a picture asked for after
-`_Heard.pause["since"]`, the moment this process first heard of the pause. After a restart that moment is
-the first sync's, so an earlier picture no longer counts. The camera remembers a picture for
-`picture_given_s` (600); the answer's own limit, `warning_picture_fresh_s`, is counted from when the
-picture was first asked for. A picture that may be dark is refused
-too: the light could not be turned on, or the printer's report did not say that one was on (the connector's
-`as_it_was` covers both a light that was on and one not reported, so the relay reads its own last report
-as the picture comes). With no light reported, a `bed` warning has no buttons.
+**A `bed` warning** is answered like a `camera` one: the relay asks nothing about a picture, and the question
+is the page's. `pause_warning.picture` is `offered` for both sets while `pictures.can_take` says so.
 
-**Settings** (`RelaySettings`): `warning_answer_lapse_s` 60, `warning_not_answered_s` 30,
-`warning_picture_fresh_s` 120.
+**Settings** (`RelaySettings`): `warning_answer_lapse_s` 60, `warning_not_answered_s` 30.
 
 **Lines**, each with who pressed, the printer, the fault, the mark and the watch: `warning_answer_asked`,
 `_given`, `_sent`, `_accepted` and `_refused` (each with the printer's `result`, `reason` and `err_code`),
@@ -3227,7 +3219,7 @@ connector's requests over plain HTTP as over HTTPS, always, and no field changes
 `overlap_s` (120, [Two relays at once](#two-relays-at-once)),
 `connection_change_hold_s` (600, a connection change's or an addition's values held, and an
 addition's expiry), `values_wait_s` (15, [The three values](#the-three-values)), `pictures_per_minute`
-(20), `picture_hold_s` (10), `picture_wait_s` (45), `picture_kept_s` (120) and `picture_given_s` (600)
+(20), `picture_hold_s` (10), `picture_wait_s` (45) and `picture_kept_s` (120)
 ([Camera pictures](#camera-pictures)) and
 `stale_after_s` (40, `STALE_AFTER_SECONDS`), among others. No setting names a connector's code: no connector is refused
 for its code id or build time, and whether it is out of date is decided by its abilities
@@ -4361,9 +4353,8 @@ connector that lists `camera_picture`, and no sync is held while one waits; `ans
 connector's request; `fetch` hands the picture to each user who asked. `picture_wait_s` bounds the
 whole of it. A picture is held in memory only, `picture_kept_s` at most, 24 at once for all Onshape
 groups (`MAX_HELD`, held as each picture comes: the one that came first goes, never an ask still waited
-for), and goes once everyone who asked has it. `given_after` says whether a user was given
-a picture taken after a moment, and `given` whether a user was given this one, which
-[the warning answer](#the-warning-answer) asks. `_now` reads the clock for all of it and, when
+for), and goes once everyone who asked has it. `can_take` says whether one can be
+asked for now, which [the warning answer](#the-warning-answer) asks. `_now` reads the clock for all of it and, when
 the time of day was set back by more than `SET_BACK_S` (0.5), moves every moment held back with it. The camera's form, port and path are
 read from `ipcam.rtsp_url` by `printer_reading.camera`, a table row like every other reading.
 

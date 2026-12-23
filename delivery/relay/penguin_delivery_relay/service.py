@@ -3557,11 +3557,9 @@ class Relay:
         return Answer(202, {'printer': self._printer_object(asker, group, printer_id)})
 
     @_uncounted_on_store_failure
-    def answer_warning(self, asker, print_id, warning, answer, picture=None,
-                       bed_checked=False):
+    def answer_warning(self, asker, print_id, warning, answer):
         """`POST /api/printer/warning-answer` (warning_answers.WarningAnswers.answer)."""
-        return self.warning_answers.answer(asker, print_id, warning, answer, picture,
-                                           bed_checked)
+        return self.warning_answers.answer(asker, print_id, warning, answer)
 
     def stopping_print(self, printer):
         """Is a print stop of this printer (`(group, printer id)`) on its way?"""

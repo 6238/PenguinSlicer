@@ -50,14 +50,8 @@ RISKS = {
 TODO = {
     CAMERA: 'Clean or uncover the camera, then press Try again. To print without its checks, '
             'press Ignore and continue.',
-    BED: 'Take a picture and look at the build plate before you answer.',
+    BED: 'Check that the build plate is in place and clear before you answer.',
 }
-TODO_NO_PICTURE = ('This warning can be answered here only after a look at the build plate, and '
-                   'PenguinSlicer cannot take a picture of it. Answer it on the printer\'s '
-                   'screen.')
-TODO_LIGHT_UNKNOWN = ('This warning can be answered here only after a look at the build plate, and '
-                      'the printer does not say whether its light is on, so a picture may be '
-                      'dark. Answer it on the printer\'s screen.')
 
 _WATCH_ID = re.compile(r'w[0-9a-f]{16}')
 

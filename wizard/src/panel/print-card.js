@@ -57,8 +57,7 @@ export function createPrintCard(root, { printing, store, confirm }) {
   }
 
   // The parts of a warning that may be answered here, under the printer's own sentence: what was
-  // pressed and what became of it, the camera's picture, and the buttons. The picture and the buttons it
-  // turns on are put on the page in one step.
+  // pressed and what became of it, the camera's picture, and the buttons.
   function buildWarning(box, w) {
     if (w.lines.length) box.append(el('div', 'pc-note pc-warning-lines', w.lines.join(' ')));
     if (w.note) box.append(message({ kind: w.note.kind, what: w.note.what, todo: w.note.todo }));
@@ -77,7 +76,7 @@ export function createPrintCard(root, { printing, store, confirm }) {
     }
     if (!w.picture && !w.buttons.length) return;
     const acts = el('div', 'pc-acts pc-answers');
-    const about = { warning: w.warning, picture: w.picture && w.picture.shown ? w.picture.shown.id : null };
+    const about = { warning: w.warning };
     if (w.picture) {
       const b = button(w.picture.label, 'btn small pc-take', () => printing.warning.takePicture());
       b.disabled = w.picture.disabled;

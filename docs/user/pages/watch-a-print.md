@@ -111,15 +111,14 @@ printer then stops on another check, or on the same one again, the card asks aga
 A warning about a camera that is dirty, blocked or not working can be answered at once.
 
 A warning about the build plate, such as a plate that is missing or an object left on it, is different: if
-it is true, going on can damage the printer. So you look first:
+it is true, going on can damage the printer. So check the build plate first:
 
-1. Press **Take a picture**. The card shows the inside of the printer as it is now.
-2. Look at the whole picture. Is the build plate in place, and is there nothing on it? Thin or clear
-   plastic may not show.
-3. Press **Try again** or **Ignore and continue**, and confirm in the question that you looked.
+1. Look at the printer, or ask someone who is there. From elsewhere, press **Take a picture** when the card
+   offers it, and look at the whole picture. Thin or clear plastic may not show.
+2. Is the build plate in place, and is there nothing on it? Then press **Try again** or **Ignore and
+   continue**, and confirm in the question. The card then says that it is waiting for the printer.
 
-If you are not sure, do not answer: ask someone at the printer, or press **Stop print**. If no picture can be
-taken, or it may be dark, the card says why, and you answer the warning on the printer's touchscreen.
+If you are not sure, do not answer: ask someone at the printer, or press **Stop print**.
 
 Nobody has yet answered a warning from PenguinSlicer on a real printer. If the card says that the printer
 did not accept the answer or did not act on it, answer the warning on the printer's touchscreen.

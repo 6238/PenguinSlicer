@@ -557,10 +557,9 @@ class Relay:
     def stop_print(self, asker, print_id):
         return self._answer("stop_print", {"asker": asker, "print_id": print_id})
 
-    def answer_warning(self, asker, print_id, warning, answer, picture=None, bed_checked=False):
+    def answer_warning(self, asker, print_id, warning, answer):
         return self._answer("answer_warning", {
-            "asker": asker, "print_id": print_id, "warning": warning, "answer": answer,
-            "picture": picture, "bed_checked": bed_checked})
+            "asker": asker, "print_id": print_id, "warning": warning, "answer": answer})
 
     def connection_change(self, asker, printer, values, change=None, entered_age_s=0):
         # An access code is a secret: in no line and no answer of the front server.

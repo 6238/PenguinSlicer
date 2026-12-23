@@ -71,13 +71,11 @@ def test_the_browser_shows_the_picture_the_printer_connector_took(
 
 
 @pytest.mark.scenario("bed_warning_answered")
-def test_a_bed_warning_is_ignored_after_a_look_at_a_picture_and_the_print_goes_on(
+def test_a_picture_is_taken_beside_a_bed_warning_and_the_print_goes_on_once_it_is_ignored(
         wizard, wizard_front, wizard_connector, simulated_printer):
-    """What this shows that no faster test can: the real parts agree on one picture and one
-    pause. The id the real relay gave the page for a picture the real printer connector took is
-    the one the page sends back with the answer, the relay finds it newer than the pause it read
-    from the printer's own report, and the simulated printer goes on from the message that
-    follows. Each fast suite stands in for at least one of these."""
+    """What this shows that no faster test can: the real printer connector takes a picture
+    of a printer paused on a warning, and then sends the answer to that same pause, on which the
+    simulated printer goes on. Each fast suite stands in for at least one of these."""
     w = wizard()
     pair_and_add(w, wizard_front, wizard_connector, simulated_printer)
     sliced_to_send(w, [CLAMP_PLATE])
@@ -85,7 +83,7 @@ def test_a_bed_warning_is_ignored_after_a_look_at_a_picture_and_the_print_goes_o
     wait_card(w, "c && c.warning && c.warning.buttons.length === 2", "the warning's two buttons")
     card = w.page.locator("#send-live .print-card")
     ignore = card.get_by_role("button", name="Ignore and continue")
-    assert ignore.is_disabled()
+    assert not ignore.is_disabled()
     card.get_by_role("button", name="Take a picture").click()
     w.until(DRAWN, arg="#send-live .pc-picture img", what="the build plate's picture on the card")
     ignore.click()
@@ -93,8 +91,6 @@ def test_a_bed_warning_is_ignored_after_a_look_at_a_picture_and_the_print_goes_o
     assert last_print_note(w).startswith("Your print finished at ")
     wizard_front.stop()
     lines = wizard_front.gathered()
-    [given] = [line for line in lines if line["event"] == "picture_given"]
-    [asked] = [line for line in lines if line["event"] == "warning_answer_asked"]
-    assert asked["picture"] == given["picture"], (asked, given)
+    assert [line for line in lines if line["event"] == "picture_given"]
     assert [line for line in lines if line["event"] == "warning_answer_worked"]
     assert w.problems == []

@@ -348,7 +348,7 @@ WARNING_ANSWERS = ("try_again", "ignore")
 def warning_answer():
     """`POST /api/printer/warning-answer`: the user's answer to the warning a paused print waits
     on, to the relay's `answer_warning`, which any user of the group may ask. The relay holds
-    every rule of which warning, and of the picture; here only the body's form is held."""
+    every rule of which warning; here only the body's form is held."""
     who = asker()
     body = _body_with("print")
     if not isinstance(body.get("warning"), str):
@@ -356,13 +356,7 @@ def warning_answer():
     if body.get("answer") not in WARNING_ANSWERS:
         raise FrontError("front.bad_request",
                          "the body's 'answer' is neither 'try_again' nor 'ignore'")
-    if not isinstance(body.get("picture", ""), str):
-        raise FrontError("front.bad_request", "the body's 'picture' is not a string")
-    if not isinstance(body.get("bed_checked", False), bool):
-        raise FrontError("front.bad_request", "the body's 'bed_checked' is not a boolean")
-    return answered(call("answer_warning", who, body["print"], body["warning"], body["answer"],
-                         picture=body.get("picture"),
-                         bed_checked=body.get("bed_checked", False)))
+    return answered(call("answer_warning", who, body["print"], body["warning"], body["answer"]))
 
 
 #: The connection values a change may hold, and the longest of each the front server reads.

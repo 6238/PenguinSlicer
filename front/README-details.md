@@ -5148,9 +5148,8 @@ and then printer delivery's real one):
   `front.unexpected` with its trace. The send's `slice` and the print stop's `print` must be
   strings in a JSON object, or `400` `front.bad_request` before any call; the print stop's
   `print` passes to `stop_print` as the page sent it, opaque. The warning answer's `print` and
-  `warning` must be strings, its `answer` `try_again` or `ignore`, a `picture` a string and a
-  `bed_checked` a boolean, or the same `400`; which warning may be answered, and whether the
-  picture will do, is the relay's alone. The send's `printer`, the
+  `warning` must be strings, its `answer` `try_again` or `ignore`, or the same `400`; which warning may be
+  answered is the relay's alone. The send's `printer`, the
   requests of several printers and the retired pairing routes are under
   [Several printers: the front server's half](#several-printers-the-front-servers-half). No
   limit of the front server's own applies.

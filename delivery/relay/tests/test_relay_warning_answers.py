@@ -1,6 +1,6 @@
 """Answering a printer's warning from the page, the relay's side (warning_answers.py;
-docs/specs/2026-12-22-printer-warnings-design.md): which warnings, what a Bed warning needs first,
-and each row of the design's table "When things cross" that the relay decides. The fake clock
+docs/specs/2026-12-22-printer-warnings-design.md): which warnings, that
+a picture is offered and never required, and each row of the design's table "When things cross" that the relay decides. The fake clock
 moves every time; the pictures are the relay's own, asked for by a user, taken by the connector
 and fetched (camera_pictures.py)."""
 
@@ -196,137 +196,48 @@ def test_the_sentence_at_the_printer_says_a_listed_warning_can_be_ignored_there(
     assert pause_warnings.at_the_printer(None, True, 'H2S').endswith('press Stop print.')
 
 
-# -- a Bed warning: the server's conditions ------------------------------------------------------
+# -- a picture is offered beside a warning, and never required ------------------------------------
 
-def test_a_bed_warning_with_no_camera_has_no_buttons_and_says_why(bench, stopped_on):
-    job = stopped_on(BED)
-    shown = warned(bench)
-    assert (shown['answers'], shown['picture']) == ([], None)
-    assert 'cannot take a picture' in shown['todo']
-    for kind in BOTH:
-        refused(press(bench, job, kind, picture='c1', bed_checked=True),
-                'delivery.warning_needs_picture')
-    assert record(bench) is None
+def dark(camera):
+    camera.take(light='off')
+
+
+def old(camera):
+    camera.take()
+    camera.bench.clock.advance(300)
+
+
+def failed(camera):
+    bench = camera.bench
+    picture = bench.relay.ask_picture(ALEX, bench.printer_id).body['picture']
+    bench.sync_body(bench.body(bench.last))
+    assert bench.client.post('/printer/connector/picture', headers=bench.headers(), json={
+        'picture': picture, 'printer': bench.printer_id, 'light': 'as_it_was',
+        'failed': 'no_picture'}).status_code == 204
+    assert bench.relay.picture(ALEX, bench.printer_id, picture).status == 502
 
 
 @pytest.mark.parametrize('kind', BOTH)
-def test_a_bed_warning_is_answered_after_a_picture_and_the_users_word(bench, camera, stopped_on,
-                                                                   kind):
+@pytest.mark.parametrize('before', [lambda camera: None, dark, old, failed],
+                         ids=['none', 'dark', 'old', 'failed'])
+def test_a_bed_warning_is_answered_whatever_picture_the_user_has(bench, camera, stopped_on,
+                                                                 before, kind):
     job = stopped_on(BED)
-    assert (warned(bench)['answers'], warned(bench)['picture']) == (BOTH, 'needed')
-    bench.clock.advance(5)
-    picture = camera.take()
-    assert press(bench, job, kind, picture=picture, bed_checked=True).status == 202
-    assert record(bench)['picture'] == picture
+    before(camera)
+    sync(bench, paused(job, BED), job=job)
+    shown = warned(bench)
+    assert (shown['set'], shown['answers'], shown['picture']) == ('bed', BOTH, 'offered')
+    assert press(bench, job, kind).status == 202
+    assert sync(bench, paused(job, BED), job=job)['warning_answer']['answer'] == kind
 
 
-def test_a_camera_that_is_off_offers_no_picture_and_no_answer_to_a_bed_warning(bench, camera,
-                                                                             stopped_on):
+@pytest.mark.parametrize('code', [BED, CAMERA])
+def test_with_no_picture_to_be_had_none_is_offered_and_the_buttons_stand(bench, camera,
+                                                                       stopped_on, code):
     camera.share('disable')
-    job = stopped_on(BED)
-    shown = warned(bench)
-    assert (shown['answers'], shown['picture']) == ([], None)
-    assert 'cannot take a picture' in shown['todo']
-    refused(press(bench, job, bed_checked=True), 'delivery.warning_needs_picture')
-
-
-@pytest.mark.parametrize('lights', [None, [], [{'node': 'chamber_light', 'mode': 'flashing'}],
-                                    [{'node': 'work_light', 'mode': 'on'}]])
-def test_a_printer_that_does_not_say_whether_its_light_is_on_offers_no_answer_to_a_bed_warning(
-        bench, camera, stopped_on, lights):
-    bench.seen['lights_report'] = lights
-    job = stopped_on(BED)
-    shown = warned(bench)
-    assert (shown['answers'], shown['picture']) == ([], None)
-    assert 'does not say whether its light is on' in shown['todo']
-    # A picture the user took elsewhere on the page does not count either, nor once the printer
-    # says its light is on.
-    warning, picture = shown['id'], camera.take()
-    bench.seen['lights_report'] = [{'node': 'chamber_light', 'mode': 'on'}]
-    sync(bench, paused(job, BED), job=job)
-    assert warned(bench)['answers'] == BOTH
-    answer = press(bench, job, warning=warning, picture=picture, bed_checked=True)
-    refused(answer, 'delivery.warning_needs_picture')
-    assert 'may be dark' in answer.body['detail']
-
-
-def test_a_camera_warning_is_answered_whatever_the_printer_says_of_its_light(bench, camera,
-                                                                           stopped_on):
-    bench.seen['lights_report'] = None
-    stopped_on()
-    assert (warned(bench)['answers'], warned(bench)['picture']) == (BOTH, 'offered')
-
-
-def too_old(bench, camera):
-    """Older than two minutes, and still among the pictures the relay remembers."""
-    picture, job = camera.take(), current(bench)['delivery']
-    bench.clock.advance(100)
-    sync(bench, paused(job, BED), job=job)
-    bench.clock.advance(21)
-    assert bench.relay.pictures.given(ALEX.group, bench.printer_id, ALEX.user_key, picture)
-    return {'picture': picture, 'bed_checked': True}
-
-
-@pytest.mark.parametrize('prepare, why', [
-    (lambda b, c: {'picture': c.take()}, 'did not confirm'),
-    (lambda b, c: {'picture': c.take(), 'bed_checked': 'yes'}, 'did not confirm'),
-    (lambda b, c: c.take() and {'bed_checked': True}, 'no picture was named'),
-    (lambda b, c: c.take() and {'picture': 'i' + '9' * 16, 'bed_checked': True}, 'not one of'),
-    (lambda b, c: {'picture': c.take(SAM), 'bed_checked': True}, 'not one of'),
-    (lambda b, c: {'picture': c.take(printer=c.another()), 'bed_checked': True}, 'not one of'),
-    (lambda b, c: {'picture': c.take(light='off'), 'bed_checked': True}, 'may be dark'),
-    (too_old, 'too old'),
-], ids=['no word', 'word of another form', 'no picture', 'unknown picture', 'another user',
-        'another printer', 'dark', 'too old'])
-def test_no_fresh_picture_no_answer(bench, camera, stopped_on, prepare, why):
-    job = stopped_on(BED)
-    warning = warned(bench)['id']
-    answer = press(bench, job, warning=warning, **prepare(bench, camera))
-    refused(answer, 'delivery.warning_needs_picture')
-    assert why in answer.body['detail']
-    assert record(bench) is None
-
-
-def test_a_picture_asked_for_before_the_pause_does_not_answer_it(bench, camera, stopped_on):
-    sync(bench, reported(IDLE))
-    picture = camera.take()
-    bench.clock.advance(1)
-    job = stopped_on(BED)
-    answer = press(bench, job, picture=picture, bed_checked=True)
-    refused(answer, 'delivery.warning_needs_picture')
-    assert 'before this pause' in answer.body['detail']
-    assert record(bench) is None
-
-
-def test_a_picture_of_the_pause_before_does_not_answer_the_next(bench, camera, stopped_on):
-    job = stopped_on(BED)
-    picture = camera.take()
-    bench.clock.advance(5)
-    sync(bench, paused(job, BED, mark='5'), job=job)
-    refused(press(bench, job, picture=picture, bed_checked=True), 'delivery.warning_needs_picture')
-
-
-def test_a_lapse_while_a_request_is_answered_does_not_let_it_past_the_picture(bench, camera,
-                                                                              stopped_on):
-    # The minute ends between the request's reading and its write, on another thread.
-    job = stopped_on(BED)
-    press(bench, job, picture=camera.take(), bed_checked=True)
-    first = record(bench)
-    write = bench.relay.change_printer
-
-    def lapses_first(printer, change, what):
-        if what is None:
-            bench.relay.change_printer = write
-            bench.clock.advance(60)
-            bench.relay.warning_answers.step(*printer)
-            assert record(bench)['state'] == 'lapsed'
-        return write(printer, change, what)
-
-    warning = warned(bench)['id']
-    bench.relay.change_printer = lapses_first
-    refused(press(bench, job, asker=SAM, warning=warning), 'delivery.warning_needs_picture')
-    assert record(bench) == dict(first, state='lapsed')
-    assert 'warning_answers' not in sync(bench, paused(job, BED), job=job)
+    job = stopped_on(code)
+    assert (warned(bench)['answers'], warned(bench)['picture']) == (BOTH, None)
+    assert press(bench, job).status == 202
 
 
 # -- when things cross ----------------------------------------------------------------------------
@@ -509,16 +420,6 @@ def test_it_goes_on_across_a_restart_of_the_front_server(bench, stopped_on):
     after = bench.restarted()
     assert current(after)['pause_warning'] is None           # until the next sync
     assert sync(after, paused(job), job=job)['warning_answer']['id'] == record(bench)['id']
-
-
-def test_a_restart_asks_for_a_new_picture(bench, camera, stopped_on):
-    job = stopped_on(BED)
-    picture = camera.take()
-    bench.clock.advance(5)
-    after = bench.restarted()
-    after.seen = bench.seen
-    sync(after, paused(job, BED), job=job)
-    refused(press(after, job, picture=picture, bed_checked=True), 'delivery.warning_needs_picture')
 
 
 def test_a_print_stop_wins_over_an_answer_not_yet_sent(bench, stopped_on):

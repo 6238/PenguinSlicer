@@ -1443,7 +1443,7 @@ holds the list, in two sets:
 | `set` | Codes | Before an answer |
 |---|---|---|
 | `camera` | `0500-8072`, `0500-8084`, `0500-8085`, `0500-8086`, `0500-8092`, `0C00-8034` | Nothing |
-| `bed` | `0500-8051`, `0500-8061`, `0500-8062`, `0500-806E`, `0500-808C` | A picture of the build plate taken since the pause, and the user's word that it was looked at |
+| `bed` | `0500-8051`, `0500-8061`, `0500-8062`, `0500-806E`, `0500-808C` | The page asks whether the build plate is in place and clear |
 
 A code on neither list is never answered from the page, and no warning of a model whose pauses were not yet
 seen is: today every model but the H2S. `current.pause_warning` is then `null`.
@@ -1455,8 +1455,8 @@ another, with another `id`.
 |---|---|---|
 | `id` | string | The pause's id, `q` and sixteen lowercase hexadecimal digits, which an answer names. The page treats it as opaque |
 | `set` | string | `camera` or `bed` |
-| `answers` | list of strings | What may be pressed now: `["try_again", "ignore"]`, or `[]` while an answer is on its way, once the printer was sent one that changed nothing, while a print stop is on its way, and for the set `bed` when the relay cannot have a picture taken or the printer does not report whether its light is on |
-| `picture` | string or null | `needed`: the answer must name a picture. `offered`: a picture can be taken and is not needed. `null`: none can be taken, or, for the set `bed`, none would count |
+| `answers` | list of strings | What may be pressed now: `["try_again", "ignore"]`, or `[]` while an answer is on its way, once the printer was sent one that changed nothing, and while a print stop is on its way |
+| `picture` | string or null | `offered`: a picture can be taken, to look at before an answer. `null`: none can be taken. No answer waits for a picture |
 | `todo` | string | What to do, in the relay's words |
 | `risk` | string | What can go wrong if the warning is true, in the relay's words; the page's question says it |
 | `again` | boolean | `true` when the printer paused on the same warning after an answer to the pause before |
@@ -1478,7 +1478,7 @@ now.
 
 Examples: [printer-waiting-with-hint.json](examples/wizard-front/printer-waiting-with-hint.json) (the set
 `camera`), [printer-warning-bed.json](examples/wizard-front/printer-warning-bed.json) (`bed`, a picture
-needed), [printer-waiting-for-person.json](examples/wizard-front/printer-waiting-for-person.json) (`bed`, no
+offered), [printer-waiting-for-person.json](examples/wizard-front/printer-waiting-for-person.json) (`bed`, no
 picture to be had) and
 [printer-warning-answer-refused.json](examples/wizard-front/printer-warning-answer-refused.json).
 
@@ -2026,17 +2026,13 @@ unpairing, 10 a minute for each user.
 `current.pause_warning.answers` lists them ([Answering a warning](#answering-a-warning)).
 
 **Request.** `{"print": "<current.print>", "warning": "<pause_warning.id>", "answer": "try_again" or
-"ignore"}`, and for the set `bed` also `"picture"`, the id of the picture the user was shown, and
-`"bed_checked": true`, sent after the user confirmed the build plate. A body that is not a JSON object,
-a `print` or `warning` that is not a string, another `answer`, a `picture` that is not a string or a
-`bed_checked` that is not a boolean is `400` `front.bad_request` and never reaches the relay
+"ignore"}`. A body that is not a JSON object, a `print` or `warning` that is not a string, or another
+`answer` is `400` `front.bad_request` and never reaches the relay
 ([printer-warning-answer-bad-request.json](examples/wizard-front/printer-warning-answer-bad-request.json)).
 
 **What the relay does.** It writes the answer to the printer record, with who asked and when, before
 it answers. The first answer to a pause is the one kept: a second press, by the same user or another, is
-answered `202` with the first and changes nothing. For the set `bed` it takes an answer only with
-`bed_checked` `true` and a picture of this printer that this user was given, asked for after the relay
-first heard of the pause and at most two minutes ago, not dark: its `light` is not `off`, and the printer reported whether its light was on. The connector sends the printer the answer only
+answered `202` with the first and changes nothing. The connector sends the printer the answer only
 while the printer still shows that same pause ([a warning answer](connector-relay.md#a-warning-answer)).
 
 **Answers,** checked in this order after the front server's `400`:
@@ -2046,7 +2042,6 @@ while the printer still shows that same pause ([a warning answer](connector-rela
 | `202` | Accepted, or this pause already has an answer | `{"printer": <the printer object>}`, the answer in its `current` | [printer-warning-answer-accepted.json](examples/wizard-front/printer-warning-answer-accepted.json) |
 | `429` | The user's limit of changes, shared with print stops | `delivery.rate_limited`, with `Retry-After` | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
 | `409` | The printer no longer waits on that pause, `print` is not the print going on, the connector is silent or does not list `warning_answers`, or a print stop is on its way | `delivery.warning_gone`, `retryable` false | [printer-warning-gone.json](examples/wizard-front/printer-warning-gone.json) |
-| `409` | The set is `bed` and the picture or the user's word is missing, too old, dark or not of this pause, printer or user; `detail` says which | `delivery.warning_needs_picture`, `retryable` false | [printer-warning-needs-picture.json](examples/wizard-front/printer-warning-needs-picture.json) |
 | `503` | The relay's store could not be written | `front.state_bucket_unreachable`, `retryable` true | [printer-state-bucket-unreachable.json](examples/wizard-front/printer-state-bucket-unreachable.json) |
 
 **Repeat:** safe: one pause takes one answer, and the printer is told once. **Limit:** ten a minute with
@@ -2085,7 +2080,6 @@ delivery's and the page shows them as they are; a code not listed is shown and n
 | `delivery.nothing_printing` | `409` | print stop | false | The sentence on the print card; asks `GET /api/printer` |
 | `delivery.print_stop_unavailable` | `409` | print stop | false | The sentence on the print card; Stop print goes |
 | `delivery.warning_gone` | `409` | warning answer | false | The sentence on the print card; asks `GET /api/printer` |
-| `delivery.warning_needs_picture` | `409` | warning answer | false | The sentence on the print card; the picture shown no longer counts |
 | `delivery.warning_answer_lapsed`, `delivery.warning_closed`, `delivery.printer_refused_answer`, `delivery.printer_ignored_answer` | (in `pause_warning.answer.error`) | the printer's status | true, false, false, false | The sentences on the print card in amber; the buttons come back only with the first |
 | `delivery.print_stop_lapsed`, `delivery.printer_did_not_stop`, `delivery.printer_refused_stop` | (in `print_stop.error`) | the printer's status, a delivery job's report | true | The sentences on the print card in amber; Stop print comes back |
 
