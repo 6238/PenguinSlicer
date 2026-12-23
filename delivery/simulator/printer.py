@@ -91,6 +91,9 @@ FAILURES = {
     'tls': ('1.2', '1.3', 'fail'),
     # `refuse`: the file port refuses the access code the status port takes.
     'file_login': ('accept', 'refuse'),
+    # `resumed`: a data connection of the file port that does not resume its control
+    # connection's TLS session is refused, as a printer is BELIEVED to do.
+    'data_session': ('any', 'resumed'),
 }
 
 SOURCES = ('invented', 'from the log')
@@ -390,6 +393,11 @@ class SimulatedPrinter:
         self.removals = []
         self.published = []                # every message sent, whole: a dict, or bytes
         self.logins = []                   # (protocol, accepted)
+        #: For each data connection of the file port, whether it resumed a TLS session.
+        self.data_resumed = []
+        #: For each upload read to its end, whether that end was a TLS goodbye. Without one
+        #: the end of a file may be lost.
+        self.said_goodbye = []
         self.subscriptions = []            # every topic subscribed to, on any connection
         # A copy at every depth: what the printer plays never changes the scenario's idle.
         self.status = copy.deepcopy(self.scenario['idle'])
@@ -1066,6 +1074,11 @@ class SimulatedPrinter:
                 data_listener.close()
                 data_listener = None
                 data = self._tls.wrap_socket(data_raw, server_side=True)
+                self.data_resumed.append(data.session_reused)
+                if not data.session_reused and self.scenario.get('data_session') == 'resumed':
+                    data.close()
+                    reply('522 SSL connection failed: session reuse required.')
+                    continue
                 if verb == 'LIST':
                     for name, size in self.listing(argument):
                         data.sendall(f'-rw-rw-rw- 1 root root {size} Nov 19 18:00 '
@@ -1130,8 +1143,9 @@ class SimulatedPrinter:
                     # well-behaved server does, so the client's close completes.
                     try:
                         data.unwrap()
+                        self.said_goodbye.append(True)
                     except (OSError, ssl.SSLError, ValueError):
-                        pass
+                        self.said_goodbye.append(False)
                     break
                 received += chunk
                 if paced:
