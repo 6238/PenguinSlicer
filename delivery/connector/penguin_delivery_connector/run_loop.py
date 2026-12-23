@@ -2817,7 +2817,7 @@ class PrinterRun:
         self._stage(job_id, 'starting', start_sent=True)
         self._tell('start_accepted', f"job {job_id}: start accepted; waiting for the printer "
                    f"to report {remote_name}", delivery=job_id)
-        self._await_start(job_id, remote_name, hold)
+        self._await_start(job_id, remote_name, hold, looked)
 
     def _slot_empty(self, job_id, source, snapshot):
         """The one look after the gate for a chosen AMS slot: True only when the merged
@@ -2833,7 +2833,7 @@ class PrinterRun:
                        unit=source['unit'], slot=source['slot'])
         return look == printer_module.SLOT_EMPTY
 
-    def _await_start(self, job_id, remote_name, hold=None):
+    def _await_start(self, job_id, remote_name, hold=None, looked=None):
         """Hold the printer and wait for the evidence of what became of the start command
         (see "How a start is decided" in README-details.md): the print seen going, a proven end of
         ours, or START_SETTLE_SECONDS of whole, fresh pictures that do not show our print.
@@ -2844,7 +2844,9 @@ class PrinterRun:
         counted -- it may be printing our file -- and it is asked for a whole report every
         REPORT_REQUEST_SECONDS. A wait with no end is honest here: the relay marks the job
         stale, and the job goes on the moment the printer speaks. After START_SLOW_SECONDS
-        the stage says the printer has the file and has not shown the print yet."""
+        the stage says the printer has the file and has not shown the print yet.
+
+        `looked` is when this process last looked at the printer, before the command."""
         if hold is None:
             hold = self._rebuilt_hold(job_id, remote_name, None)
         if self.hold is None or self.hold.job_id == job_id:
@@ -2854,7 +2856,7 @@ class PrinterRun:
         last_slow_log = None
         last_hold_check = self.clock()
         asked_s = 0.0
-        looked = self.real_time.now()
+        looked = looked or self.real_time.now()
         while True:
             self._check_stop()
             snapshot = self.printer.snapshot()

@@ -168,21 +168,27 @@ def test_a_wall_clock_corrected_or_put_back_ends_no_healthy_job(world, step):
     assert world.relay.acks[0][1] is True
 
 
+@pytest.mark.parametrize('when', ['in the command', 'in the wait'])
 @pytest.mark.parametrize('how', SLEEPS)
-def test_a_print_that_ended_while_the_computer_slept_is_found(world, how):
+def test_a_print_that_ended_while_the_computer_slept_is_found(world, how, when):
     """The printer showed an earlier print finished before the start, and ours finished after
     the sleep: its main state never changed for the connector."""
     world.printer.starts_running = False
     world.printer.speaks(dict(IDLE, state=pr.FINISHED, file='an_earlier_print'))
 
-    def slept():
-        if world.printer.starts and world.printer.heard is not None:
-            if not world.printer._snapshot['file'].startswith('sample_part'):
-                world.computer.sleeps(HOURS, how)
-                world.printer.set(dict(IDLE, state=pr.FINISHED, file=SUFFIXED))
-            world.printer.speaks()
+    def sleeps():
+        world.computer.sleeps(HOURS, how)
+        world.printer.speaks(dict(IDLE, state=pr.FINISHED, file=SUFFIXED))
 
-    world.asleep = slept
+    def wait():
+        if when == 'in the wait' and world.printer._snapshot['file'] != SUFFIXED:
+            sleeps()
+        world.printer.speaks()
+
+    start = world.printer.start
+    if when == 'in the command':
+        world.printer.start = lambda name: (start(name), sleeps())[0]
+    world.asleep = wait
     world.send()
     assert world.printer.starts == [SUFFIXED]
     assert 'delivery.start_timeout' not in world.relay.ack_codes
