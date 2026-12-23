@@ -138,13 +138,7 @@ impl Tls {
         };
         let mut state = State { tls, came: Vec::new(), ended: false, broken: false };
         // A device may speak at once, and its first words come with the end of the handshake.
-        if std::env::var_os("PENGUIN_PROBE").is_some() {
-            let early = state.tls.process_new_packets().map_err(io::Error::other)?;
-            eprintln!("early {}", early.plaintext_bytes_to_read());
-        }
-        if std::env::var_os("PENGUIN_PROBE_OLD").is_none() {
-            state.unpack()?;
-        }
+        state.unpack()?;
         Ok(Secure { tcp, over: AtomicBool::new(false), state: Mutex::new(state), certificate, form })
     }
 
@@ -225,9 +219,6 @@ fn until_readable(tcp: &TcpStream, left: Option<Left>, over: &AtomicBool) -> io:
     use std::time::{Duration, Instant};
     use windows_sys::Win32::Networking::WinSock::{POLLRDNORM, WSAPOLLFD, WSAPoll};
     const LOOK: Duration = Duration::from_millis(100);
-    if std::env::var_os("PENGUIN_PROBE_OLD").is_some() {
-        return tcp.set_read_timeout(left.map(|left| left()).transpose()?);
-    }
     let end = left.map(|left| left()).transpose()?.map(|left| Instant::now() + left);
     loop {
         if over.load(Ordering::SeqCst) {
