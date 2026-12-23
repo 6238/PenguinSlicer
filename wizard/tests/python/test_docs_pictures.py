@@ -327,7 +327,7 @@ def test_the_source_hash_changes_with_any_file_of_the_wizards_source(tmp_path):
 
 def test_the_make_target_builds_then_runs_the_command_with_check_and_only():
     shown = subprocess.run(["make", "--no-print-directory", "-s", "-n", "-C", str(ROOT / "wizard"), "docs-pictures",
-                            "CHECK=1", "ONLY=header parts-rows"], capture_output=True, text=True, check=True, timeout=30).stdout
+                            "CHECK=1", "ONLY=header parts-rows"], capture_output=True, text=True, check=True).stdout
     build, command = [line for line in shown.splitlines() if line.strip()]
     assert build.endswith("build.py")
     assert command.startswith('CHECK="1" ONLY="header parts-rows" ') and command.endswith("tests_browser/docs_pictures.py")

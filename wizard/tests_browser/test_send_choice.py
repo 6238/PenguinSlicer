@@ -8,7 +8,6 @@ names and sends to, and the plate-clear line naming the printer connector. The f
 answers GET /api/printers with a list of two H2S printers on two printer connectors."""
 import copy
 import json
-import time
 
 import pytest
 
@@ -79,10 +78,7 @@ def test_the_send_step_picks_a_printer_from_the_menu_and_sends_to_it(page, serve
     page.locator("#send-summary .pick-item", has_text="Shop H2S").click()
     w.until("return document.querySelector('#btn-do').textContent === 'Send to Shop H2S';")
     page.click("#btn-do")
-    sent = []
-    guard = time.monotonic() + 60   # a hang guard: the request is an event, never waited out
-    while not sent and time.monotonic() < guard:
-        sent = [json.loads(b) for (m, p, b) in list(server.bodies) if m == "POST" and p == "/api/printer/deliveries"]
-        page.wait_for_timeout(0)
+    sent = [json.loads(b) for (m, p, b) in server.until_body(lambda m, p, b: m == "POST" and p == "/api/printer/deliveries")
+            if m == "POST" and p == "/api/printer/deliveries"]
     shop = next(p for p in two_printers()["printers"] if p["name"] == "Shop H2S")
     assert sent[-1]["printer"] == shop["id"]

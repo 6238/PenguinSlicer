@@ -65,6 +65,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from slow_and_stuck import waiting_for
 from tests_browser.fake_configuration import KeptConfiguration, parsed
 from tests_browser.fake_printer import FINAL, PRINTER_CODES, FakePrinter  # noqa: F401 (PRINTER_CODES for the tests)
 
@@ -927,16 +928,16 @@ class FakeFrontServer:
         with self.lock:
             self.scripts.setdefault((method, path), []).extend(answers)
 
-    def until_body(self, holds, hang_guard_s=60):
+    def until_body(self, holds):
         """Waits for the event of a request arriving whose (method, path, body) makes `holds` true,
         and returns every recorded (method, path, body); a request the page sends after what a test
         can see on the page (a report sent once a redraw is told) is waited for here, never read at
-        once. `hang_guard_s` is a hang guard only."""
-        with self.request_arrived:
-            if not self.request_arrived.wait_for(lambda: any(holds(*b) for b in self.bodies), timeout=hang_guard_s):
-                seen = [f"{m} {p} {b[:80]!r}" if m == "POST" else f"{m} {p}" for m, p, b in self.bodies]
-                raise AssertionError(f"no such request arrived within the hang guard of {hang_guard_s} s; "
-                                     f"recorded: {seen}")
+        once."""
+        def recorded():
+            seen = [f"{m} {p} {b[:80]!r}" if m == "POST" else f"{m} {p}" for m, p, b in self.bodies]
+            return f"a request that has not arrived; recorded: {seen}"
+        with waiting_for(recorded), self.request_arrived:
+            self.request_arrived.wait_for(lambda: any(holds(*b) for b in self.bodies))
             return list(self.bodies)
 
     def refuse_printers(self, method, path, file):

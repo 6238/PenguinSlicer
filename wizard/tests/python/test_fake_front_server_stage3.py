@@ -33,7 +33,7 @@ def ask(server, request):
     data = json.dumps(body[0]).encode() if body else None
     req = urllib.request.Request(server.url.rstrip("/") + path, method=method, data=data, headers=HEADERS)
     try:
-        with urllib.request.urlopen(req, timeout=10) as answer:
+        with urllib.request.urlopen(req) as answer:
             status, headers, raw = answer.status, answer.headers, answer.read()
     except urllib.error.HTTPError as error:
         status, headers, raw = error.code, error.headers, error.read()

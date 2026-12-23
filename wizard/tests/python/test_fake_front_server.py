@@ -30,7 +30,7 @@ def ask(server, method, path, headers=None):
     request = urllib.request.Request(server.url.rstrip("/") + path, method=method, data=b"{}" if method != "GET" else None,
                                      headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=10) as answer:
+        with urllib.request.urlopen(request) as answer:
             status, headers, body = answer.status, answer.headers, answer.read()
     except urllib.error.HTTPError as error:
         status, headers, body = error.code, error.headers, error.read()
@@ -64,7 +64,7 @@ def test_a_held_stream_is_written_at_once_and_ends_when_released(server):
     held = stream(progress_event({"job": "j", "state": "running", "sequence": 3}), hold=True)
     server.script("GET", "/api/slices/j/events", held)
     request = urllib.request.Request(server.url.rstrip("/") + "/api/slices/j/events")
-    with urllib.request.urlopen(request, timeout=10) as answer:
+    with urllib.request.urlopen(request) as answer:
         first = answer.readline()
         held.release()
         rest = answer.read()
@@ -75,7 +75,7 @@ def test_a_held_stream_is_written_at_once_and_ends_when_released(server):
 def test_an_upload_is_answered_with_the_record_of_the_bytes_sent(server):
     request = urllib.request.Request(server.url.rstrip("/") + "/api/parts?units=mm", method="POST", data=b"\x01\x02\x03",
                                      headers=MARK)
-    with urllib.request.urlopen(request, timeout=10) as answer:
+    with urllib.request.urlopen(request) as answer:
         status, body = answer.status, json.loads(answer.read())
     assert status == 201
     assert body == {**example("wizard-front/part-record.json"), "sha256": hashlib.sha256(b"\x01\x02\x03").hexdigest(),

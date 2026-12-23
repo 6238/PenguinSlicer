@@ -41,12 +41,12 @@ def test_no_vendored_file_is_ignored_by_git_even_under_a_global_build_rule(tmp_p
     global_excludes = tmp_path / "global-excludes"
     global_excludes.write_text("build/\n")
     git = ["git", "-c", f"core.excludesFile={global_excludes}", "-C", str(repo)]
-    subprocess.run(["git", "init", "-q", str(repo)], check=True, timeout=30)
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
     paths = [f"wizard/vendor/{path}" for path in listed()]
     for path in paths:
         (repo / path).parent.mkdir(parents=True, exist_ok=True)
         (repo / path).write_text("")
-    result = subprocess.run([*git, "check-ignore", "--", *paths], capture_output=True, text=True, timeout=30)
+    result = subprocess.run([*git, "check-ignore", "--", *paths], capture_output=True, text=True)
     assert result.stdout.split() == [], "ignored by git: " + " ".join(result.stdout.split())
     assert result.returncode == 1, result.stderr
 

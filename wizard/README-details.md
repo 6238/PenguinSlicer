@@ -6910,7 +6910,9 @@ style sheet to the type scale ([Type and spacing](#type-and-spacing)). The tools
 `wizard/tests/python/` run in the same target, on pytest in a random order (pytest-randomly
 prints the seed in pytest's header, `Using --randomly-seed=<seed>`, and passing that
 option repeats an order; the target runs pytest without `-q`, which would
-hide the header, and a test checks the seed is printed), each bounded at 120 seconds.
+hide the header, and a test checks the seed is printed). No test has a limit of time:
+`scripts/run_page_tests.py` runs Node's runner and ends one that never ends, as
+`test_support/slow_and_stuck.py` does on pytest.
 
 **Tests in a browser** use Playwright for Python in the project's `uv` environment, driving
 the Chromium build Playwright installs (`playwright install chromium`), headless, with a
@@ -7062,9 +7064,14 @@ renders and report. A trial's script starts the trials' server itself with
   reported, never asserted: the `over_target` fixture of `tests_browser/conftest.py` names each
   figure at or over its target in one line at the end of the run, as a finding to confirm on a
   quiet machine (`make -C wizard test-browser` with nothing else running); if it holds there, the
-  slowness is a defect to fix. A wait for the page to reach a state (`Wizard.until`) and each of
-  Playwright's waits for an event end when the event comes; their deadline (`HANG_GUARD_S`, 60 s)
-  is a hang guard, met only by a page that never gets there, never a check of speed.
+  slowness is a defect to fix. A test over 5 s is named the same way (`SLOW: …`). No wait has a
+  limit: the wait for the page to reach a state (`Wizard.until`) and each of Playwright's end when
+  the event comes, and a test in which nothing can move any more is ended by
+  `test_support/slow_and_stuck.py`, which says what was waited for.
+- **The page's time moves only when a test moves it,** from before the page loads. A test of what
+  the page draws or measures by itself leaves the page on the browser's clock, without its timers of
+  2 s or more (`NO_LONG_TIMERS`): each is a limit or a message's time on the screen, which a slow
+  machine would let run out in the middle of the test.
 - **The previous release's page runs against the new fake front server,** from the second release
   on (item 19 of [By phase](#by-phase)); until then, a page whose files the front server no longer
   serves is shown to draw its layer preview (`tests_browser/test_coming_back.py`).

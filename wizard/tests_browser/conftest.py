@@ -9,24 +9,22 @@ The running wizard is reached as the page's own entry module exports it
 import datetime
 import os
 import re
-import time
 import urllib.parse
 from pathlib import Path
 
 import pytest
 from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 
+from slow_and_stuck import waiting_for
 from tests_browser.fake_front_server import FakeFrontServer
 
 DIST = Path(__file__).resolve().parent.parent / "dist"
 START = datetime.datetime(2026, 11, 28, 20, 0, tzinfo=datetime.timezone.utc)
-#: The deadline on a wait for an event (each of Playwright's waits, and `Wizard.until`): a hang
-#: guard, never a check of speed. A wait ends when its event comes, in well under a second on a
-#: quiet machine; on a busy one the page and the fake front server are slower, and only a page
-#: that never gets there should meet this. Under pytest-timeout's 120 s for one test.
-HANG_GUARD_S = 60
+#: Playwright's word for no limit. No wait of these tests has one: a slow machine makes a test slow,
+#: never wrong. Every wait is for an event that must come, and a test in which nothing can move any
+#: more is ended by test_support/slow_and_stuck.py, which does not judge it by how long it took.
+NO_LIMIT = 0
 #: How often a page waited for (`Wizard.until`) looks whether it is there yet.
 UNTIL_LOOK_MS = 10
 #: The page's fetches whose answer has not begun to arrive, counted by a wrapper put round
@@ -43,6 +41,17 @@ FETCHES_IN_FLIGHT = f"""(() => {{
     answer.then(settle, settle);
     return answer;
   }};
+}})();"""
+
+
+#: For a page left on the browser's own clock: a timer of LONG_MS or more never fires. Each such timer
+#: of the page is a limit (an attempt's 15 s, a stream silent for 45 s, a message shown for 8 s), and
+#: beside a test on a slow machine one that ran out would change what the test sees. The page's rules
+#: of time are tested on the fake clock.
+LONG_MS = 2000
+NO_LONG_TIMERS = f"""(() => {{
+  const set = window.setTimeout.bind(window);
+  window.setTimeout = (run, ms, ...args) => set(run, ms >= {LONG_MS} ? 2 ** 31 - 1 : ms, ...args);
 }})();"""
 
 
@@ -81,16 +90,17 @@ def stop_clock_where_it_is(page):
     """Pauses the page's running fake clock a second ahead of where it is, firing only the timers
     due in that second. The clock runs on while Playwright is asked, and on a loaded machine the
     asking can take longer than the second; Playwright then refuses to go back, and the pause is
-    asked again from the clock's new time, until the hang guard."""
-    guard = time.monotonic() + HANG_GUARD_S
+    asked again from the clock's new time, twice as far ahead."""
+    ahead_ms = 1000
     while True:
         try:
             # (Playwright for Python reads a number as Unix time in seconds; the page's in ms)
-            page.clock.pause_at((page.evaluate("Date.now()") + 1000) / 1000)
+            page.clock.pause_at((page.evaluate("Date.now()") + ahead_ms) / 1000)
             return
         except PlaywrightError as e:
-            if "to the past" not in str(e) or time.monotonic() > guard:
+            if "to the past" not in str(e):
                 raise
+            ahead_ms *= 2
 
 
 @pytest.fixture(scope="session")
@@ -98,7 +108,7 @@ def browser():
     if not (DIST / "index.html").is_file():
         pytest.fail("wizard/dist/ is not built: run make -C wizard test-browser, which builds it first")
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
+        browser = playwright.chromium.launch(headless=True, timeout=NO_LIMIT)
         try:
             yield browser
         finally:
@@ -123,7 +133,7 @@ def page(browser, request):
     # could reach Chromium with interception off, and its chooser then opened unseen. A chooser
     # no test asks for is left unanswered, as a user leaves a dialog open.
     page.on("filechooser", lambda chooser: None)
-    page.set_default_timeout(HANG_GUARD_S * 1000)   # each of Playwright's waits for an event: a hang guard
+    page.set_default_timeout(NO_LIMIT)
     try:
         yield page
     finally:
@@ -149,28 +159,30 @@ DRAWING_BUFFER = ("const c = document.querySelector(arg[0]); "
                   "return c.width === Math.round(c.clientWidth * arg[1]) && c.height === Math.round(c.clientHeight * arg[1]);")
 
 
-def until_true(frame, main, condition, arg, hang_guard_s):
+def until_true(frame, main, condition, arg, limit_s=None):
     """Waits until `condition`, the body of a function of (wizard, arg), is true in `frame` (a page
     or a frame of one), whose main module is `main`. The page is asked once and looks for itself
     every UNTIL_LOOK_MS, by the browser's own timer, which the page's fake clock does not hold:
     asked again and again from here, the asking took a good part of a processor from the page it
     waited for. The function is no async one: Playwright takes a promise for true, whatever it
-    comes to, and the wait would end at once."""
-    frame.wait_for_function(
-        f"""([url, arg]) => {{
-            const wizard = window.__untilWizard;
-            if (!wizard) {{ import(url).then((m) => {{ window.__untilWizard = m.wizard; }}, () => {{}}); return false; }}
-            return Boolean((() => {{ {condition} }})());
-        }}""",
-        arg=[main, arg], polling=UNTIL_LOOK_MS, timeout=hang_guard_s * 1000)
+    comes to, and the wait would end at once. `limit_s` is for a tool run by hand, outside pytest."""
+    with waiting_for(f"the page to reach: {condition}"):
+        frame.wait_for_function(
+            f"""([url, arg]) => {{
+                const wizard = window.__untilWizard;
+                if (!wizard) {{ import(url).then((m) => {{ window.__untilWizard = m.wizard; }}, () => {{}}); return false; }}
+                return Boolean((() => {{ {condition} }})());
+            }}""",
+            arg=[main, arg], polling=UNTIL_LOOK_MS, timeout=NO_LIMIT if limit_s is None else limit_s * 1000)
 
 
 class Wizard:
     """The page with the wizard loaded at a width, its clock faked."""
 
     def __init__(self, page, server, width=320, height=720, fake_clock=True):
-        """`fake_clock` False leaves the page on the real clock, for a test that measures how long
-        the main thread is held while it waits for an event."""
+        """`fake_clock` False leaves the page on the browser's clock, without its long timers
+        (NO_LONG_TIMERS), for a test that measures how long the main thread is held while it waits
+        for an event, or whose drawing goes on by itself."""
         self.page = page
         self.server = server
         self.problems = []
@@ -180,19 +192,18 @@ class Wizard:
         if fake_clock:
             page.add_init_script(FETCHES_IN_FLIGHT)
             page.clock.install(time=START)
+            stop_clock_where_it_is(page)
+        else:
+            page.add_init_script(NO_LONG_TIMERS)
         page.set_viewport_size({"width": width, "height": height})
         page.goto(server.url)
         self.wait_opened()
         self.main = main_module()
         if fake_clock:
-            # From here time moves only when a test moves it. The jump of about ten minutes fires
-            # every timer due before it, an attempt's time limit among them, so it waits for every
-            # request of the opening to be answered: the clock is first stopped where it is (no
-            # timer is due), and the jump comes once no request is on its way. Jumping at once left
-            # a request still on its way on a loaded machine timed out (test_printer_icon.py's
-            # badge test, its report taken as refused; its open_with, the printer's status never
-            # read).
-            stop_clock_where_it_is(page)
+            # Time in the page moves only when a test moves it, from before the page loads: a clock
+            # that ran while the page opened let an attempt's limit pass on a slow machine. The jump
+            # of ten minutes fires every timer due before it, an attempt's limit among them, so it
+            # waits for every request of the opening to be answered.
             self.until(f"return window.{FETCHES_IN_FLIGHT_NAME} === 0;")
             page.clock.pause_at(START + datetime.timedelta(minutes=10))
         self.opening_requests = len(server.request_headers)            # the requests the opening made
@@ -212,29 +223,20 @@ class Wizard:
     def wait_opened(self):
         """Until the page has started and opened: who the user is, the tab's plate, the
         configuration and the table of settings. A page that never does says how far it came."""
-        try:
+        with waiting_for(lambda: f"the page to open; the server was asked {len(self.server.requests)} times, last for "
+                                 f"{list(self.server.requests)[-8:]}; the page's problems: {self.problems}"):
             self.page.wait_for_selector('html[data-started="true"]', state="attached")
             self.page.wait_for_selector('html[data-opened="true"]', state="attached")
-        except PlaywrightTimeoutError as hung:
-            asked = list(self.server.requests)
-            raise AssertionError(
-                f"the page never opened, in the hang guard's {HANG_GUARD_S} s ({hung.message.splitlines()[-1].strip()}); "
-                f"the server was asked {len(asked)} times, last for {asked[-8:]}; its problems: {self.problems}") from None
 
     def reload(self):
         """A refresh of the tab: its sessionStorage kept, its locks released by the browser."""
         self.page.reload()
         self.wait_opened()
 
-    def until(self, condition, arg=None, hang_guard_s=HANG_GUARD_S):
-        """Waits until `condition`, the body of a function of (wizard, arg), is true (`until_true`).
-        The hang guard (`hang_guard_s`, longer only for a measurement's own long work) is met only
-        by a page that never gets there."""
-        try:
-            until_true(self.page, self.main, condition, arg, hang_guard_s)
-        except PlaywrightTimeoutError:
-            raise AssertionError(f"the page never reached, in the hang guard's {hang_guard_s} s: {condition}\n"
-                                 f"the page's problems: {self.problems}") from None
+    def until(self, condition, arg=None, limit_s=None):
+        """Waits until `condition`, the body of a function of (wizard, arg), is true (`until_true`)."""
+        with waiting_for(lambda: f"the page, whose problems are {self.problems}"):
+            until_true(self.page, self.main, condition, arg, limit_s)
 
     def run(self, body, arg=None):
         """Runs `body`, the text of an async function of (wizard, arg), against the running wizard."""

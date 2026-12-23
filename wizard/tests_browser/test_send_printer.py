@@ -217,7 +217,7 @@ def test_the_plate_clear_line_goes_while_sending_shows_and_comes_back_when_the_p
     gate = printer_server.hold_printer_status()
     w.page.click("#btn-do")
     w.until("return wizard.sending.model().sent !== null;")
-    assert gate.arrived.wait(timeout=30), "the status is asked at once after the 202"
+    assert gate.arrived.wait(), "the status is asked at once after the 202"
     assert text_of(w, "#btn-do") == "Sending…"
     assert w.page.locator("#btn-do").is_disabled()
     assert w.page.locator("#send-printer .plate-clear-line").count() == 0
@@ -250,14 +250,14 @@ def test_the_plate_clear_line_stays_while_the_send_awaits_its_answer_and_goes_wi
     printer_server.script("POST", "/api/printer/deliveries", post)
     gate = printer_server.hold_printer_status()
     w.page.click("#btn-do")
-    assert post.arrived.wait(timeout=30), "the send reaches the front server"
+    assert post.arrived.wait(), "the send reaches the front server"
     w.until("return wizard.sending.model().busy === true;")
     assert w.page.locator("#send-printer .plate-clear-line").count() == 1
     assert w.page.locator("#btn-do").is_disabled()
     assert text_of(w, "#btn-do") == "Send to Shop H2S"
     post.release()
     w.until("return wizard.sending.model().sent !== null;")
-    assert gate.arrived.wait(timeout=30), "the status is asked at once after the 202"
+    assert gate.arrived.wait(), "the status is asked at once after the 202"
     w.until("return wizard.printing.live() === null;")
     assert text_of(w, "#btn-do") == "Sending…"
     assert w.page.locator("#send-printer .plate-clear-line").count() == 0

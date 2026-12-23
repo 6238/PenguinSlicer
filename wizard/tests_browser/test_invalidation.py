@@ -107,7 +107,7 @@ def test_a_part_still_arriving_when_the_preview_step_is_entered_is_waited_for_an
     upload = held(201, part_record_of("/api/parts?units=mm", ring))
     front_server.script("POST", "/api/parts", upload)
     choose(w, ("Ring.stl", ring))
-    upload.arrived.wait(10)
+    upload.arrived.wait()
     w.page.click("#stepbar li[data-step=preview]")
     w.until("return wizard.store.get().step === 'preview' && wizard.slicing.model().kind === 'card';")
     assert w.page.locator("#slice-stage").inner_text() == "Waiting for your parts to arrive"
