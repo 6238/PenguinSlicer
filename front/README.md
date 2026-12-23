@@ -438,7 +438,7 @@ there is PenguinCAM's, because it is known to work in production.
   offers PenguinSlicer in a tab of its own, where every browser signs in as usual. In such a
   browser the small window ends with a Continue button, since a browser gives the cookie only
   to a site the user has pressed something in. The cookie is the same for every browser
-  ([what each browser documents, and the open choice about Brave](../docs/research/2026-12-23-other-browsers.md)).
+  ([what each browser documents, and why Brave is left as it is](../docs/research/2026-12-23-other-browsers.md)).
 - **Only Onshape may show the pages in a frame.** Hosted, every page may be framed by any
   secure host under Onshape's own name (as PenguinCAM allows in production: a company on
   Onshape's Enterprise plan has a host of its own) and by nothing else. On one machine a

@@ -13,7 +13,7 @@ stated by one.
 |---|---|---|---|---|
 | The cookie in Onshape's panel | Safari | Cookies from other sites are blocked. The Storage Access API gives them after a click, once the user has pressed or typed something on the site itself in the last 30 days of use; passing through it does not count ([WebKit](https://webkit.org/blog/11545/updates-to-the-storage-access-api/)) | Yes | A Continue button in the small window, then a second press of Connect that asks the browser |
 | The same | Firefox | A page inside another site gets cookies and storage kept apart from those of its own tab; the same API gives the shared cookies ([MDN](https://developer.mozilla.org/en-US/docs/Web/Privacy/Guides/State_Partitioning)). Firefox asks the user only past a number of sites ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Storage_Access_API)) | Yes | The same |
-| The same | Brave | Cookies from other sites are blocked and "Brave disables the storage access API" ([Brave](https://brave.com/privacy-updates/24-google-sign-in-permission/)); its own test expects every request to be refused with no question ([Brave's source](https://github.com/brave/brave-core/blob/master/browser/storage_access_api/api_browsertest.cc)) | Yes | The panel says so and links to PenguinSlicer in its own tab. [An open choice](#open-choice-signing-in-inside-onshape-in-brave) |
+| The same | Brave | Cookies from other sites are blocked and "Brave disables the storage access API" ([Brave](https://brave.com/privacy-updates/24-google-sign-in-permission/)); its own test expects every request to be refused with no question ([Brave's source](https://github.com/brave/brave-core/blob/master/browser/storage_access_api/api_browsertest.cc)) | Yes | The panel says so and links to PenguinSlicer in its own tab. [Why it is left so](#signing-in-inside-onshape-in-brave) |
 | Keeping access when the panel loads again | All | A frame that loads itself again keeps its access ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Storage_Access_API)); in Safari, loading the whole Onshape page again ends it, and one click gives it back with no question ([WebKit](https://webkit.org/blog/11545/updates-to-the-storage-access-api/)) | Yes | The panel remembers that access was given, and one press asks for it with no window |
 | The API inside a frame with `sandbox` | All | The frame needs `allow-storage-access-by-user-activation` ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Storage_Access_API)). Whether Onshape's frame has `sandbox` is not known | Not known | If refused, the same message and link as in Brave |
 | Trackpad pinch on the 3D views | Safari on a Mac | Safari alone sends `gesturestart`, `gesturechange` and `gestureend` ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/GestureEvent)). That it sends no wheel with Ctrl is **believed** | Yes, **believed** | The gesture is turned into that wheel |
@@ -46,10 +46,10 @@ not support Internet Explorer
 Seen, in Chromium set to block cookies from other sites: the whole of the panel's way, both where the
 browser refuses and where it gives access.
 
-## Open choice: signing in inside Onshape in Brave
+## Signing in inside Onshape in Brave
 
 **What it is.** In Brave, as installed, the panel cannot sign in. The page can only change that by a
-change to the sign-in cookie, so it is left as it is and set out here.
+change to the sign-in cookie. The owner decided on Wed 2026-12-23 to leave it as it is (A below).
 
 **Today.** One cookie serves the tab and the panel. The browser decides whether the panel gets it. The
 Connect page asks by the standard call, and Brave refuses that call always.
@@ -70,5 +70,5 @@ Connect at each visit to Onshape. How many people use Brave with Onshape: the lo
 cannot tell Brave from Chrome, but `panel_storage_access` with `refused` counts the panels that
 could not sign in.
 
-**Recommendation: A.** The tab does everything but clicks from Onshape, and B adds a second way to be
+**Why A.** The tab does everything but clicks from Onshape, and B adds a second way to be
 signed in for a browser Onshape does not list. Look again if the log shows refused panels.
