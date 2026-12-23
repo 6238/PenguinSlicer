@@ -201,6 +201,42 @@ def test_the_sync_answer_with_a_job_is_the_one_the_connector_was_handed(exchange
     same_items(given, expected['connection_changes'], 'connection_changes')
 
 
+def test_the_reports_a_connector_sends_have_the_examples_shapes(tmp_path):
+    """The reports of a printer that refuses, is out of reach, and is given another address on
+    the page, as a connector's process sends them: the request, and each report whose event an
+    example shows."""
+    from test_connection_change_together import NEW_IP, PRINTER_IP, ChangeShop
+    shown = [example(name) for name in ('telemetry-request.json',
+                                        'telemetry-outage-reports.json')]
+    of_event = {report['event']: report for request in shown for report in request['reports']}
+    shop = ChangeShop(tmp_path).paired()
+    shop.printer.off = True
+    shop.network.devices[PRINTER_IP] = None
+    shop.tick()
+    shop.heard.more = [{'connecting': True},
+                       {'failed': 'timeout', 'detail': 'timed out', 'next_try_s': 1}]
+    shop.ticks(60)
+    assert shop.change({'address': NEW_IP}).status == 202
+    shop.ticks()
+    requests = [body for path, body in shop.sent if path.endswith('/telemetry')]
+    seen = set()
+    for request in requests:
+        same_shape({k: v for k, v in request.items() if k != 'printer_messages'},
+                   dict(shown[0], reports=request['reports']), 'telemetry request')
+        for report in request['reports']:
+            if report['event'] in of_event:
+                event, expected = report['event'], of_event[report['event']]
+                seen.add(event)
+                same_shape(dict(report, fields={}), dict(expected, n=1, fields={}), event)
+                # A field not read or not known is left out; `printer` came with several.
+                fields = {k: v for k, v in report['fields'].items() if k != 'printer'}
+                same_shape(fields, {k: v for k, v in expected['fields'].items() if k in fields},
+                           f'{event} fields')
+                if event != 'printer_probe':
+                    assert set(fields) == set(expected['fields']), event
+    assert seen == {'printer_connect_failed', 'printer_probe', 'connection_change'}
+
+
 @pytest.mark.parametrize('name', ['telemetry-request.json', 'telemetry-outage-reports.json'])
 def test_the_telemetry_request_has_the_examples_shape(tmp_path, name):
     """The connector's own events, and the five of a printer that cannot be connected to
