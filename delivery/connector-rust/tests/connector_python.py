@@ -50,3 +50,11 @@ def run_lock():
             pass
     exec(compile(tree, "pairing.py", "exec"), names)
     return names["RunLock"]
+
+
+def looking():
+    """The Python connector's modules that look at the network, by name."""
+    without = ("tomli_w", "requests", "bambulabs_api", "paho", "paho.mqtt", "paho.mqtt.client")
+    names = ("looking", "outage", "observe", "certificate", "connection_check", "connection_change", "system_check",
+             "last_connection", "config")
+    return types.SimpleNamespace(**{name: _module(name, *without) for name in names})
