@@ -5064,19 +5064,17 @@ left to the design of the single executable.
 `connector/tests/test_connector_abilities.py`, `connector/tests/test_connector_job_flow.py`,
 and those
 of the held wait in `relay/tests/test_relay_rhythms.py` and `tests/test_rhythms_together.py`):
-with the connector's real client and run loop, the stand-in printer and the contract's
+with the connector's process, the stand-in printer and the contract's
 `Relay`, a delivery job with no deploy is whole; then the front server is stopped and a new
 one started on the same store before each request the connector makes from the send to the
-print's end (43 moments, a printer off for 20 s when the job arrives, a fetch and an
+print's end (26 moments, a printer off for 8 s when the job arrives, a fetch and an
 upload of three seconds each, falling in `waiting_for_connector`, `waiting_for_printer`,
 `downloading`, `uploading`, `starting` and `printing`), and again with the stopping
 process answering that one request before the new one takes over: each time the print is
 started once and runs to its end, the record ends `done` with its moments, no record of the
 group is left unended, the connector keeps its token, the page told `None` follows the
 delivery job again to `done` with `sliced_file_kept`, its sequences rising within each
-stream, and the printer takes the next send; the same deploys, both ways, with the client
-that lists no abilities, each as whole, no request of its delivery carrying the header, and
-the connector called out of date; two deploys in one delivery job; a
+stream, and the printer takes the next send; two deploys in one delivery job; a
 replacement that answers nothing for 90 s, at four moments, waited for; a deploy while the
 connector's computer is off during the print, the connector following it to its end once back.
 On the connector: a relay that does not answer the fetch is waited for and counts no attempt;
