@@ -49,7 +49,10 @@ an argument refused), so whatever runs it can tell the owner.
      reason and since when); a report of a front server of before, with no `failing`, passes.
    A fresh start needs a minute or two to show all of it, so this step asks again every
    `--round-s` seconds (10) for at most `--wait-s` (150), then names each joint still broken.
-7. `whole`, with `--whole` only: the front server runs whole, nothing reduced.
+7. `connector`, with `--connector-version` only: `GET /connector/current` names the connector
+   version given, and each of its files is served with the size and SHA-256 said there; or,
+   given `none`, answers `404`.
+8. `whole`, with `--whole` only: the front server runs whole, nothing reduced.
 
 The reduced form (the owner's decision of Sat 2026-12-05: production brought up before the
 owner's values exist) is never silent: the report's first lines, before any step, are one
@@ -60,11 +63,13 @@ owner's values, so a release can never quietly fall back.
 """
 
 import argparse
+import hashlib
 import re
 from datetime import datetime
 
 import httpx
 
+from .connector_versions import CODE as CONNECTOR_CODE, DOWNLOADS
 from .docs import ASSET_CACHE as DOCS_ASSET_CACHE, CSP as DOCS_CSP
 from .version import is_version
 
@@ -237,6 +242,39 @@ class Check:
                     (f" with Cache-Control {cache!r}" if asset.status_code == 200 else "")
                     + ", expected 200 with a year's cache"))
 
+    def connector(self, expected):
+        """The connector version `expected`, a code id, or "none"."""
+        answer = self.ask("connector", "GET", "/connector/current")
+        if answer is None:
+            return
+        if expected == "none":
+            self.say("connector", answer.status_code == 404 and self._versioned(answer),
+                     f"GET /connector/current answered {answer.status_code}, expected 404: this "
+                     "release holds no connector version")
+            return
+        try:
+            said = answer.json() if answer.status_code == 200 else {}
+            code, files = said.get("code"), said.get("files")
+        except (ValueError, AttributeError):
+            code, files = None, None
+        if code != expected or not isinstance(files, dict) or not self._versioned(answer):
+            self.say("connector", False, f"GET /connector/current answered {answer.status_code} "
+                                         f"naming {code!r:.40}, expected {expected}")
+            return
+        wrong = []
+        for name in (download.address for download in DOWNLOADS):
+            file = self.ask("connector", "GET", f"/connector/{name}")
+            if file is None:
+                return
+            if file.status_code != 200 or files.get(name) != {
+                    "size": len(file.content),
+                    "sha256": hashlib.sha256(file.content).hexdigest()}:
+                wrong.append(name)
+        self.say("connector", not wrong,
+                 f"GET /connector/current names {expected}; "
+                 + (f"not served as it says: {', '.join(wrong)}" if wrong
+                    else f"its {len(DOWNLOADS)} files are served as it says"))
+
     def _versioned(self, answer):
         header = answer.headers.get("X-PenguinSlicer-Version")
         return header is not None and (header == self.version or self.expected(header))
@@ -390,6 +428,9 @@ def parser():
     parse.add_argument("--whole", action="store_true",
                        help="fail when the front server runs reduced (its owner's values not "
                             "given): the deploy command passes it once it holds them")
+    parse.add_argument("--connector-version",
+                       help="the connector version expected, by its code id, or none; not "
+                            "looked at when not given")
     parse.add_argument("--wait-s", type=float, default=150)
     parse.add_argument("--round-s", type=float, default=10)
     return parse
@@ -407,6 +448,11 @@ def main(argv, *, environ, stdout, stderr, clock, wait=None, client=None):
         if not _version_or_commit(given):
             print(f"{COMMAND}: {flag} {given!r} is neither a version nor a commit", file=stderr)
             return 2
+    given = args.connector_version
+    if given is not None and given != "none" and not CONNECTOR_CODE.fullmatch(given):
+        print(f"{COMMAND}: --connector-version {given!r} is neither a code id nor none",
+              file=stderr)
+        return 2
     if not args.url.startswith(("http://", "https://")):
         print(f"{COMMAND}: --url {args.url!r} is not an http or https address", file=stderr)
         return 2
@@ -422,6 +468,8 @@ def main(argv, *, environ, stdout, stderr, clock, wait=None, client=None):
         for step in (check.health, check.page, check.file, check.onshape, check.mark,
                      check.signed_out, check.docs):
             step()
+        if args.connector_version is not None:
+            check.connector(args.connector_version)
         rounds = max(1, int(args.wait_s // args.round_s) + 1)
         for turn in range(rounds):
             broken, seen, report = _joints(check, args)

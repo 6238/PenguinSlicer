@@ -19,7 +19,8 @@ below says which phase builds it, or **stage 1**, stage 1 of
 whose requests are in
 [The configuration format 2, its history and the catalog](#the-configuration-format-2-its-history-and-the-catalog),
 or **stage 2**, stage 2 of that plan, whose requests are in
-[Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models).
+[Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models),
+or **connector version**, [the printer connector as one executable](#the-printer-connector-as-one-executable).
 Everything here describes the code as built. What is marked phase 4 is built
 with phase 4, in the pull request that brings
 [the Onshape integration and the front server](onshape-front-server.md).
@@ -110,6 +111,12 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `POST` | `/api/printer/connection-change` | Change the access code or the IP address the printer connector uses for the printer ([a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)) | 5 |
 | `GET` | `/connector.py` | The printer connector's one file, naming this front server's address; no sign-in | 5 |
 | `GET` | `/connector/<wheel>` | The printer connector's code, one wheel, which `connector.py` fetches; no sign-in | 5 |
+| `GET` | `/connector/current` | Which connector version is served, and each file's size and SHA-256 ([the printer connector as one executable](#the-printer-connector-as-one-executable)); no sign-in | connector version |
+| `GET` | `/connector/mac` | The connector version's program for a Mac; no sign-in | connector version |
+| `GET` | `/connector/mac.zip` | The same program in a zip, for a browser's download; no sign-in | connector version |
+| `GET` | `/connector/windows` | Its program for Windows; no sign-in | connector version |
+| `GET` | `/connector/linux` | Its program for Linux; no sign-in | connector version |
+| `GET` | `/connector/names.json` | The function and type names of its source; no sign-in | connector version |
 | `GET` | `/health` | Whether the front server serves, and its version, for the host's health check and the deploy check; no sign-in | 3 |
 | `GET` | `/health/joints` | The report of the front server's joints, for the deploy check; no sign-in | 3 |
 | `GET` | `/guides/<guide>` | An address of before the documentation site: a permanent redirect to its documentation page; no sign-in | 3 |
@@ -168,7 +175,7 @@ own clock, `now` among them, so a reader compares no two clocks; a moment not ye
 | `log_file_written_at` | When this process last wrote a file of the log |
 | `failing` | The front server's failure check: one `{"work", "reason", "since"}` for each background work late or failing, empty when all is well. `work` is `sweep`, `log_file`, `slice_log` or `relay`; `reason` is `late` (not finished within its limit) or `failing` (its last run failed); `since` is the moment it entered the list. Always empty on a front server not doing the background work. The report still answers `200`, and the deploy check reads the list into its own report. A reader of before ignores it |
 
-`/connector.py` and `/connector/<wheel>` begin `/connector`; the relay's routes for a connector's own requests begin
+`/connector.py` and the addresses under `/connector/` begin `/connector`; the relay's routes for a connector's own requests begin
 `/printer/connector/` ([the connector and the relay](connector-relay.md)), one segment apart,
 and are not the page's
 ([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)).
@@ -2225,11 +2232,42 @@ wizard's mark, and neither is limited (each answer is a file held in memory). Bo
 - **`GET /connector/<wheel>`** answers `200` with the printer connector's code, one wheel
   packed at the front server's start, `Content-Type: application/octet-stream`. `<wheel>`
   is the one name `penguin_delivery_connector-1.1.0-py3-none-any.whl`, which every
-  `connector.py` names; any other name under `/connector/` is `404` `front.no_such_request`.
+  `connector.py` names; any other name under `/connector/` is `404` `front.no_such_request`,
+  but for those of [the printer connector as one executable](#the-printer-connector-as-one-executable).
   The `1.1.0` in it is a placeholder that never changes and is never shown: what tells one
   packing of the code from another is its code id and build time, inside the wheel
   ([the connector's code, as served](connector-relay.md#the-connectors-code-as-served)),
   which the front server's `start` line names.
+
+### The printer connector as one executable
+
+The front server also serves [one connector version](connector-relay.md#a-connector-version), the
+printer connector as an executable for each system. A front server that holds none answers `404`
+`front.no_such_request` at each address below, which an executable already on somebody's
+computer takes as "go on with the code you have". The rules above hold here too: offered only with
+a relay, no sign-in, no limit, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`.
+
+**`GET /connector/current`** answers `200` with
+([example](examples/connector-relay/connector-current.json)):
+
+| Field | What it is |
+|---|---|
+| `code` | The code id of the connector version served, twelve lowercase hexadecimal digits |
+| `built` | Its build time, RFC 3339 UTC to the second |
+| `files` | For each of the five addresses below, by the last part of its path: `size` in bytes and `sha256` in lowercase hexadecimal |
+
+| Address | Saved by a browser as | `Content-Type` |
+|---|---|---|
+| `/connector/mac` | `penguinslicer-connector` | `application/octet-stream` |
+| `/connector/mac.zip` | `penguinslicer-connector-mac.zip` | `application/zip` |
+| `/connector/windows` | `penguinslicer-connector.exe` | `application/octet-stream` |
+| `/connector/linux` | `penguinslicer-connector` | `application/octet-stream` |
+| `/connector/names.json` | (not named) | `application/json` |
+
+Every executable ever downloaded asks `/connector/current` at each start and then downloads its own
+system's file, so these addresses, the three fields and their meaning are never removed or
+changed; a new field may be added. None of these answers is ever a redirect, which the
+executable does not follow.
 
 ## The front server's error reports
 

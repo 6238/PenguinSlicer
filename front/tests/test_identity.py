@@ -121,10 +121,14 @@ def test_a_signed_in_browser_makes_the_trip_as_well_and_gets_a_fresh_cookie(clie
     assert client.get("/api/test-who").status_code == 200
 
 
+#: The printer connector as one executable, downloaded by a person or by itself.
+CONNECTOR_VERSION = {f"/connector/{name}" for name in (
+    "current", "mac", "mac.zip", "windows", "linux", "names.json")}
 #: The requests that need no signed-in user (README-details.md, "Which requests need a
 #: signed-in user"), each answering in its own way without one.
 NO_SIGN_IN = {"/", "/signin", "/signin/callback", "/api/signout", "/signed-out",
-              "/connector.py", "/connector/<wheel>", "/health", "/health/joints",
+              "/connector.py", "/connector/<wheel>", *CONNECTOR_VERSION, "/health",
+              "/health/joints",
               "/guides/<guide>",
               # The documentation site, open to anyone given its address.
               "/docs", "/docs/", "/docs/<page>", "/docs/assets/<file>",
@@ -148,7 +152,7 @@ def test_every_request_but_the_exceptions_refuses_one_without_a_cookie(tmp_path,
         "/health/joints", "/guides/<guide>", "/open/<file>", "/api/onshape/lines",
         "/favicon.ico", "/robots.txt", "/docs", "/docs/", "/docs/<page>",
         "/docs/assets/<file>"} | (
-        {"/connector.py", "/connector/<wheel>"} if relay else set())
+        {"/connector.py", "/connector/<wheel>", *CONNECTOR_VERSION} if relay else set())
     for method, rule in sorted(found):
         if rule in NO_SIGN_IN:
             continue

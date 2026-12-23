@@ -81,7 +81,8 @@ SEVERAL = {("GET", "/api/printers"), ("POST", "/api/printer/connectors"),
 def test_with_a_relay_of_several_printers_their_routes_are_offered_beside_the_built(app):
     from test_rules import BUILT, contract_requests, offered
 
-    phase_5 = {request for request, phase in contract_requests().items() if phase == "5"}
+    phase_5 = {request for request, phase in contract_requests().items()
+               if phase in ("5", "connector version")}
     assert offered(app) == BUILT | phase_5 | SEVERAL
     assert {(method, f"/api{path}") for method, path in _contract_paths()} == \
         {(method, path.replace("<connector>", "<id>").replace("<printer>", "<id>"))

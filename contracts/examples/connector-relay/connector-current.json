@@ -1,0 +1,26 @@
+{
+  "code": "3f9a1c2b7e04",
+  "built": "2026-12-23T16:20:11Z",
+  "files": {
+    "mac": {
+      "size": 3604480,
+      "sha256": "62c66a7a5dd70c3146618063c344e531e6d4b59e379808443ce962b3abd63c5a"
+    },
+    "mac.zip": {
+      "size": 1650213,
+      "sha256": "594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"
+    },
+    "windows": {
+      "size": 1929216,
+      "sha256": "50e721e49c013f00c62cf59f2163542a9d8df02464efeb615d31051b0fddc326"
+    },
+    "linux": {
+      "size": 2097152,
+      "sha256": "acac86c0e609ca906f632b0e2dacccb2b77d22b0621f20ebece1a4835b93f6f0"
+    },
+    "names.json": {
+      "size": 6120,
+      "sha256": "1b16b1df538ba12dc3f97edbb85caa7050d46c148134290feba80f8236c83db9"
+    }
+  }
+}

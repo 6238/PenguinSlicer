@@ -643,7 +643,9 @@ requests to the relay, which carry the relay's token instead, the offer of a pai
 code by a connector not yet paired, which carries neither
 ([printer delivery's details](../delivery/README-details.md#pairing)), and the printer
 connector's file and its code, `/connector.py` and `/connector/<wheel>`, which anyone may
-download ([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)).
+download ([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)),
+with the addresses of the printer connector as one executable
+([The connector version and its download addresses](#the-connector-version-and-its-download-addresses)).
 
 ### Tests
 
@@ -5712,6 +5714,40 @@ one the connector will use.
 **Hosted.** The front server's image holds `delivery/connector/` beside the front server's
 code, so a deploy serves the connector's code of the same commit; phase 3 builds the image.
 
+### The connector version and its download addresses
+
+Built Wed 2026-12-23 against made-up files ([the plan](../docs/plans/2026-12-23-rust-connector-plan.md),
+B3 and B4); no page links to these addresses, and no real connector version has been served yet. With a
+relay, the front server serves the printer connector as one executable, with no sign-in and no
+limit (`penguin_front.connector_versions`,
+[the contract](../contracts/wizard-front-server.md#the-printer-connector-as-one-executable)):
+`GET /connector/current` and the files at `/connector/mac`, `mac.zip`, `windows`, `linux` and
+`names.json`, each with `X-Content-Type-Options: nosniff` and, but for `names.json`, the name a
+browser saves it under.
+
+**The folder.** `PENGUIN_CONNECTOR_VERSION_DIR` holds one **connector version**
+([its files](../contracts/connector-relay.md#a-connector-version)), which the deploy command puts
+into the files it sends to Railway. `connector_versions.load` reads it once, at start, into
+memory, so a change of the folder changes nothing until the next start and no name in a request
+ever reaches the disk. A folder holding only its `README.md` holds none: each address answers
+`404 front.no_such_request` and the front server runs. A folder with half of a connector version, or
+one whose sizes, SHA-256 or `names.json` are not what `version.json` says, stops the start with a
+`SettingError` naming the file. The `start` line names the code id served, `connector_version`
+(`null` for none). The functions and classes in `names.json` join those kept in a connector's
+frames for Sentry.
+
+**The connector bucket.** `python -m penguin_front connector-bucket list`, `get <code id> <folder>`,
+`put <code id> <folder>` and `delete <code id>` (`penguin_front.connector_bucket`) are the deploy
+command's: the running front server never reads that bucket. They take `PENGUIN_R2_ENDPOINT`,
+`PENGUIN_R2_ACCESS_KEY_ID`, `PENGUIN_R2_SECRET_ACCESS_KEY` and `PENGUIN_CONNECTOR_BUCKET` from the
+environment and refuse any bucket but `penguinslicer-connector`. A connector version lies under
+`versions/<code id>/`; `put` writes `version.json` last and `delete` removes it first, so one
+without it counts as absent, and `put` leaves a stored one as it is. Both `get` and `put` hold the
+files to `connector_versions.load`. Status 0 done, 1 R2 or the files failed, 2 refused, 3 `get`
+found none. Each request waits at most 10 s (*proposed*).
+
+Tests: `tests/test_connector_versions.py` and `tests/test_connector_bucket.py`.
+
 ### Tests
 
 First against a stand-in relay that meets [the relay and its caller](../contracts/relay-caller.md)
@@ -6041,8 +6077,8 @@ Railway builds it when given the root and `RAILWAY_DOCKERFILE_PATH=front/Dockerf
   standard library: Node is not needed to build, only to run the wizard's tests);
 - the second, `python:3.12-slim-bookworm`, installs `uv` 0.8.14 from the package index and
   the front server with `uv sync --frozen --no-dev --project front` from `front/uv.lock`, in
-  the checkout's own layout (`/app/front`, `/app/delivery/relay`, `/app/delivery/connector`,
-  `/app/wizard/dist`), so the lock's path to the relay and the settings' defaults
+  the checkout's own layout (`/app/front`, `front/connector-version/` in it, `/app/delivery/relay`,
+  `/app/delivery/connector`, `/app/wizard/dist`), so the lock's path to the relay and the settings' defaults
   (`PENGUIN_WIZARD_DIST`, `PENGUIN_CONNECTOR_DIR`) hold unchanged; nothing of `contracts/` is
   read at run time, so none is held. The build's context is the repository's root under the
   root `.dockerignore` (lane slice's; it excludes `.git`, `.worktrees`, every `.venv` and the
@@ -6150,7 +6186,9 @@ its stylesheet as rendered, `200` with the year-long `docs.ASSET_CACHE`; it fail
 status, another policy, a page of another version, no asset named, or an asset without that
 cache, and prints when well `ok    docs: GET /docs answered 200 under the page policy;
 GET /docs/assets/docs.<hash>.css answered 200 with a year's cache`; the check makes 12 requests
-where it made 10, besides the joints' askings) and `joints`: the report of the
+where it made 10, besides the joints' askings), `connector` (only with `--connector-version`, which
+the deploy command gives: the code id `/connector/current` must name, each file then downloaded and
+held to its size and SHA-256 there; or `none`, a `404` from this release) and `joints`: the report of the
 joints asked every `--round-s` 10 s for at most `--wait-s` 150 s until
 `deploy_check.joints_broken` finds nothing broken, every moment compared being the report's
 own, so no two clocks are compared:
@@ -6264,6 +6302,7 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_RELAY_SECRET_KEY` (phase 5) | unset with the development identity on: a key made at start and kept in memory | required, 64 hexadecimal digits |
 | `PENGUIN_RELAY_SECRET_KEY_PREVIOUS` (phase 5) | unset | set during a replacement only, 64 hexadecimal digits |
 | `PENGUIN_CONNECTOR_DIR` (phase 5) | `delivery/connector/` of the checkout, an absolute path when set | the image's `delivery/connector/` |
+| `PENGUIN_CONNECTOR_VERSION_DIR` | `front/connector-version/` of the checkout, an absolute path when set | the image's `front/connector-version/`, filled by the deploy command |
 | `PENGUIN_LOG_GATHER_S` | unset: 5 s | unset |
 | `PENGUIN_RELAY_HELD_WAIT_S`, `PENGUIN_RELAY_STALE_AFTER_S` (phase 5) | unset: the relay's 55 s and 40 s | unset |
 | `PENGUIN_PRINTER_POLL_S` (phase 5) | unset: the page's 10 s | unset |

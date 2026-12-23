@@ -506,6 +506,38 @@ its `User-Agent`, and its `connector_started` telemetry report carries the code 
 runs the code this deploy serves; the front server's `start` line names the code id and build
 time it serves.
 
+### A connector version
+
+The printer connector as one executable ([the project](../delivery/connector-rust/README.md)) is
+built from one state of its folder, `delivery/connector-rust/`. The files built from it are one
+**connector version**:
+
+| File | What it is |
+|---|---|
+| `mac`, `windows.exe`, `linux` | The program for each system. The Mac's runs on both kinds of Mac |
+| `mac.zip` | The Mac's program in a zip, under the name `penguinslicer-connector` |
+| `names.json` | `functions`, each `module:function`, and `classes`: the names of the source, which the front server keeps when it passes a connector's error to Sentry |
+| `version.json` | The build's report of the other five ([example](examples/connector-relay/connector-version.json)) |
+
+`version.json` holds `format` (1), `code`, `built`, `commit` (the whole commit it was built from)
+and `files`, the size in bytes and the SHA-256 of each of the other five by its name. In the connector
+bucket the files lie under `versions/<code id>/` and `version.json` is written last, so a connector
+version without it counts as absent; one that has it is never written again.
+
+- **The code id** is the first twelve digits of git's hash of the folder at a commit,
+  `git rev-parse <commit>:delivery/connector-rust`. It is another number than the code id of the
+  connector's wheel, worked out another way; each says which code runs, and neither decides
+  anything at the relay.
+- **The build time** is the time of the last commit on the first-parent line that changed the
+  folder.
+- **Each program carries its mark,** the text `penguinslicer-connector code <code id>`, twice in the
+  Mac's. The command `version` prints it as its first line. An executable about to be replaced reads
+  that line from the new one, so its form never changes.
+
+The front server serves one connector version
+([the page's contract](wizard-front-server.md#the-printer-connector-as-one-executable)). The
+executable asks which at each start and takes it when it is not the one that runs.
+
 Since the connector's code comes from the front server it talks to, a connector meets an
 older relay only when the front server is rolled back; the rules below still hold, for the
 connector whose fetch failed and runs the copy it has.

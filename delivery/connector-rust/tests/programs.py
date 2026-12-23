@@ -62,8 +62,6 @@ class PenguinSlicer(http.server.ThreadingHTTPServer):
     """The two addresses an update asks, on loopback. `program` is what it serves, None for "not
     found". `answers` replaces an answer by path: a function given the request."""
 
-    daemon_threads = True
-
     def __init__(self):
         super().__init__(("127.0.0.1", 0), _Handler)
         self.asked, self.answers = [], {}
