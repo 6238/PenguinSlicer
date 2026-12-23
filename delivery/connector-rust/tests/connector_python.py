@@ -30,6 +30,11 @@ def printer():
     return _module("printer", "tomli_w", "requests", "bambulabs_api")
 
 
+def reports():
+    """The Python connector's `telemetry`, `telling`, `printer_messages` and `relay_client` modules."""
+    return [_module(name, "requests") for name in ("telemetry", "telling", "printer_messages", "relay_client")]
+
+
 def run_lock():
     """The Python connector's `RunLock`, with the system's calls it takes the lock by."""
     source = (PACKAGE / "penguin_delivery_connector" / "pairing.py").read_text(encoding="utf-8")

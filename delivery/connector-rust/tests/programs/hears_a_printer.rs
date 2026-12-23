@@ -8,6 +8,7 @@ use penguinslicer_connector::ports::{Place, Ports, PrinterEvent, Stop, WarningAn
 use penguinslicer_connector::printer_link::{Around, PrinterLink, Unheard};
 use penguinslicer_connector::python_json;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 fn main() {
     let clock = FakeClock::new();
@@ -50,9 +51,15 @@ fn main() {
             Told::Note { kind, text, fields } => json!([kind, text, fields]),
             _ => panic!("the link says nothing on the screen"),
         });
+        let digest = |value: &Value| {
+            let sum = Sha256::digest(python_json::text(value));
+            sum.iter().map(|byte| format!("{byte:02x}")).collect::<String>()
+        };
+        let current: Vec<_> =
+            link.current_report().iter().map(|(key, value)| (key.clone(), digest(value))).collect();
         let all = json!({
             "picture": picture,
-            "current": link.current_report().len(),
+            "current": current,
             "start_answer": link.start_answer("j8f3a2c1"),
             "stop_answers": link.stop_answers(),
             "warning_replies": link.warning_replies(),

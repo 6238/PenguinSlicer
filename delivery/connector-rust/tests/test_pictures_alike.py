@@ -1,8 +1,9 @@
 """Every scenario of the simulated printer, and messages no scenario has, played to the Python
 connector's `PrinterLink` and to the Rust one: after each step both give the same picture, the same
-replies and the same notes. The Python one runs over a library that only merges messages, as
-bambulabs_api does. Each expected value is the Python connector's own, so this holds the two together
-where a list of examples would not."""
+replies, the same notes and the same report to pass on, whole and in its order, compared by a digest of
+each of its parts. The Python one runs over a library that only merges messages, as bambulabs_api does.
+Each expected value is the Python connector's own, so this holds the two together where a list of
+examples would not."""
 
 import json
 import os
@@ -10,6 +11,7 @@ import subprocess
 import sys
 import types
 import unittest
+from hashlib import sha256
 from pathlib import Path
 
 import connector_python
@@ -180,7 +182,9 @@ class PythonLink:
 
     def all(self):
         link = self.link
-        return {"picture": link.snapshot(), "current": len(link.current_report()),
+        return {"picture": link.snapshot(), "current": [
+                    [key, sha256(json.dumps(value).encode()).hexdigest()]
+                    for key, value in link.current_report().items()],
                 "start_answer": link.start_answer("j8f3a2c1"), "stop_answers": list(link.stop_answers()),
                 "warning_replies": list(link.warning_replies()),
                 "replies_heard": link.stop_answers_heard + link.warning_replies_heard,

@@ -35,6 +35,11 @@ name = "hears-a-printer"
 path = "tests/programs/hears_a_printer.rs"
 required-features = ["test-build"]
 
+[[bin]]
+name = "sends-its-reports"
+path = "tests/programs/sends_its_reports.rs"
+required-features = ["test-build"]
+
 [dependencies]
 base64 = "0.23"
 ctrlc = { version = "3.5", features = ["termination"] }
