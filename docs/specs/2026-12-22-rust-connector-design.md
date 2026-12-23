@@ -112,6 +112,10 @@ What that cannot show is a real home or school network. The connector reads the 
 `ping`, `arp`, `netsh` and `route` to explain why a printer does not answer, and every one of those
 readings is still *believed* today. The port copies them as they are.
 
+No Mac or Windows file has been built yet. One attempt at a Linux file that needs nothing from the
+system it runs on failed to compile, and was not followed up; the build has to solve it or make the
+Linux file for named systems.
+
 ### 4. The parts with little risk
 
 - **Finding a printer.** Listening for the printers' announcements (UDP port 2021) and the search of
