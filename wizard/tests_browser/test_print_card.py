@@ -510,3 +510,29 @@ def test_another_user_stops_a_print_from_its_card(page, printer_server):
     w.until("return document.querySelector('#send-live .pc-halt')?.textContent === 'Stopping…';")
     assert stop_prints(printer_server) == [{"print": ID}]
     assert w.problems == []
+
+
+# ---- a warning answered from the card (the contract's "Answering a warning"): what the built page
+# draws and sends; its rules are tests/pause-warning.test.js's
+
+@pytest.mark.parametrize("width", [320, 680])
+def test_a_camera_warning_is_ignored_from_the_users_own_card_after_its_question(page, printer_server, width):
+    shown = example("printer-waiting-with-hint.json")["printer"]["current"]
+    w = sent(page, printer_server, width=width)
+    printer_server.set_printer(printing_status("waiting_for_person", **{
+        key: shown[key] for key in ("printer_fault", "at_the_printer", "pause_warning")}))
+    printer_server.feed_delivery(ID, waiting(57, printer_fault=shown["printer_fault"]))
+    w.until("return document.querySelectorAll('#send-live .pc-answer').length === 2;")
+    buttons = card(w).locator(".pc-answer")
+    assert buttons.all_inner_texts() == ["Try again", "Ignore and continue"]
+    assert no_sideways_scroll(w.page) == []
+    buttons.nth(1).click()
+    confirm = w.page.locator(".confirm-pop")
+    assert shown["pause_warning"]["risk"] in confirm.locator("p").inner_text()
+    confirm.get_by_role("button", name="Ignore and continue").click()
+    w.until("return document.querySelector('#send-live .pc-warning-lines') !== null;")
+    assert card(w).locator(".pc-warning-lines").inner_text() == "You pressed Ignore and continue. Waiting for the printer."
+    assert card(w).locator(".pc-answer").count() == 0
+    assert [json.loads(b) for (m, p, b) in printer_server.bodies if p == "/api/printer/warning-answer"] == [
+        {"print": ID, "warning": shown["pause_warning"]["id"], "answer": "ignore"}]
+    assert w.problems == []

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="46136365e9db597cba5f8829ad4cc1604f370a4ef92a3a7f5d7003877dd8f0c2">
+<meta name="penguin-docs-inputs" content="d9f98e06760ca6e21e62f1ff44c5df4faeb6ad397f106581f41f9859fe5637fc">
 <title>The Send step and the print card · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -327,7 +327,8 @@ the printer says, marked as the printer's, with the fault's error code. If the p
 sentence for the code, the message says so, for example &quot;The printer reports 0500-8061 and gives no
 description of it.&quot; A grey line marked as PenguinSlicer's note may add a hint under it. Then comes
 what to do at the printer. No expected finish is shown while it waits. This is a stage, not an end:
-once the person acts, the print goes on.</li>
+once the person acts, the print goes on. A warning about the printer's camera can also be answered on
+the card (<a href="/docs/send-step#try-again-and-ignore-and-continue">Try again and Ignore and continue</a>).</li>
 </ul>
 <p>The card leaves out a figure the printer has not given, rather than showing a blank. While the printer
 gives no time left, the card estimates it from the sliced file's print time, counted from the send,
@@ -349,8 +350,26 @@ within a minute, if the printer refused it, or if the printer still prints thirt
 told. Then stop the print on the printer's touchscreen.</li>
 </ul>
 <p>Anyone in the Onshape group may cancel or stop any of its prints: everyone in an Onshape group has the
-same rights. Pause and resume a print on the printer's touchscreen.</p>
-<p>Nobody has yet tried, on a real printer, a stop while the printer prepares or waits for a person.</p>
+same rights. Pause a print, and resume one you paused, on the printer's touchscreen.</p>
+<p>Nobody has yet tried, on a real printer, a stop while the printer prepares without a pause.</p>
+<h3 id="try-again-and-ignore-and-continue">Try again and Ignore and continue</h3>
+<p>These stand on the card while the print is paused on a warning about the printer's camera: error codes
+0500-8072, 0500-8084, 0500-8085, 0500-8086, 0500-8092 and 0C00-8034. They need a printer connector
+that is up to date; <a href="/docs/run-the-printer-connector#restart-it">restart it</a> to update it.</p>
+<ul>
+<li><strong>Try again</strong> has the printer make its check once more.</li>
+<li><strong>Ignore and continue</strong> goes on with the print without the check. It asks first, and names the risk:
+&quot;The printer's camera checks may miss a problem with this print.&quot;</li>
+</ul>
+<p>While the answer is on its way, a line says who pressed what, such as &quot;Sam Rivera pressed Try again.
+Waiting for the printer.&quot;, and the buttons go. If the same warning comes back, the card says &quot;The same
+warning came back after the last answer.&quot; and offers them again. If the answer does not reach the printer
+within a minute, the buttons come back. If the printer refuses the answer, or still shows the same warning
+thirty seconds later, they do not: answer the warning on the printer's touchscreen.</p>
+<p>For a warning about the build plate (0500-8051, 0500-8061, 0500-8062, 0500-806E and 0500-808C) the card
+offers no buttons and says why: PenguinSlicer cannot show you the build plate. Look at it, and answer on
+the printer's touchscreen. Every other warning is also answered there.</p>
+<p>Nobody has yet answered a warning from PenguinSlicer on a real printer.</p>
 <h3 id="a-print-that-has-gone-quiet">A print that has gone quiet</h3>
 <p>During a print, the printer connector reports about every ten seconds. If nothing arrives for 40
 seconds, the print has gone quiet: the card keeps its last figures, greyed, with a line such as &quot;No news

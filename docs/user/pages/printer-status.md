@@ -122,7 +122,7 @@ What a printer's details say depends on its state:
 | Free | "Nothing is printing.", then a message from the printer's touchscreen in amber if there is one ([The printer notice](printer-status.md#the-printer-notice)), then the last print's ending. |
 | Sending | What is being sent, who sent it, the share uploaded and a bar. The time left and the expected finish come once the printer reports them. |
 | Preparing or printing | Who sent it (with you for your own), the percent done (preparing while the printer prepares), the time left and the expected finish. For a print someone started on the printer's touchscreen: "Started at the printer, not from PenguinSlicer.", then the same figures. |
-| Waiting for a person | Who sent it, the percent done, and what to do at the printer, in amber. |
+| Waiting for a person | Who sent it, the percent done, and what to do at the printer, in amber. A warning about the camera can be answered on the print card ([Try again and Ignore and continue](send-step.md#try-again-and-ignore-and-continue)). |
 | A print gone quiet | The last figures, and when the last news came, for example "No news since 11:02 am." To stop following the print, use the print card on the Send step ([Stop following](send-step.md#stop-following)). |
 | Not connected, no print followed | The case's text and steps, as above, then the last print's ending. |
 | Not understood | "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen." The printer's screen here is its touchscreen. |

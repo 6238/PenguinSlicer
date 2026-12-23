@@ -207,6 +207,26 @@ of filament during a print, a slot that runs out, a spool with a tag, an AMS HT,
 refused because its slot was emptied before the start, the external spool chosen while the
 AMS is fitted, `tray_now` 254, and a message carrying part of `ams`.
 
+## Warnings passed at the printer's screen, read on Tue 2026-12-22
+
+A print started at the printer's screen on Fri 2026-12-18 at 16:23 Pacific paused on three warnings, and
+each was passed at the screen. The simulated printer holds it as `warnings_ignored_at_the_h2s`, cut from the
+log; [the research](../../research/2026-12-22-printer-warnings.md) has the whole account.
+
+| What | Seen |
+|---|---|
+| `resume` on `0500-8072` | Answered `SUCCESS`; `RUNNING`, then `PAUSE` on the same code within two seconds: the check was made again |
+| `ignore` | Answered `{"command": "ignore", "err_code": 0, "reason": "SUCCESS", "result": "SUCCESS", "sequence_id": "14109"}`; the print went on. Three times: `0500-8072`, `0500-806E`, `0500-8062` |
+| `err` in a status report | The code after hexadecimal digits that differ at each pause: `405008072`, `505008072`, `80500806E`, `B05008062`; `0` when there is no error. Read as the mark of a pause |
+| `job_attr` | 18, a plain print by Orca's reading of bits 4 to 7 (**believed**) |
+| A command the printer cannot do | A `pause` during a pause: `FAIL`, reason "ERROR STATE" |
+| A stop from PenguinSlicer while the print waits | Taken, on Tue 2026-12-22, during a pause on `0500-8072` |
+
+Still **believed**: that the printer takes `ignore` and `resume` from the network, in the form of
+`warning_answer.py`; that `err` is another at every pause; and `ignore` for the other codes of
+`pause_warnings.ANSWERABLE`. The first warning answered from PenguinSlicer settles the first: read the lines
+`warning_answer_accepted` and `warning_answer_refused`.
+
 ## PR-8 to PR-11, read on Sat 2026-12-05
 
 **The log held no printer message.** The log folder of the running copy,

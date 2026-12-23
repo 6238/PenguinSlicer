@@ -59,6 +59,7 @@ REQUESTS = {
     "mine": {("GET", "/api/printer/mine")},
     "subscribe": {("GET", "/api/printer/deliveries/<delivery>/events")},
     "stop_print": {("POST", "/api/printer/print-stop")},
+    "answer_warning": {("POST", "/api/printer/warning-answer")},
     "connection_change": {("POST", "/api/printer/connection-change")},
 }
 #: The calls that name a delivery job (or, for `stop_print`, a print), the only ones that
@@ -538,6 +539,11 @@ class Relay:
 
     def stop_print(self, asker, print_id):
         return self._answer("stop_print", {"asker": asker, "print_id": print_id})
+
+    def answer_warning(self, asker, print_id, warning, answer, picture=None, bed_checked=False):
+        return self._answer("answer_warning", {
+            "asker": asker, "print_id": print_id, "warning": warning, "answer": answer,
+            "picture": picture, "bed_checked": bed_checked})
 
     def connection_change(self, asker, printer, values, change=None, entered_age_s=0):
         # An access code is a secret: in no line and no answer of the front server.

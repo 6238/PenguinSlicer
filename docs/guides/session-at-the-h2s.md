@@ -89,7 +89,7 @@ from the AMS's first slot (slot 1 on the printer's screen). It showed:
 
 Each is made at the printer's own screen or from Bambu's own software, with the printer
 connector running. Nothing more needs building for these. Still unseen: a stop from
-PenguinSlicer while the printer prepares or waits for a person, a print that fails by itself
+PenguinSlicer while the printer prepares without a pause, a print that fails by itself
 (not stopped), and of the AMS everything but a print from its first slot: a print from
 another slot, a change of filament during a print, a slot that runs out, a spool with a tag,
 an AMS HT, and a print refused because its slot was emptied before the start.
@@ -125,10 +125,33 @@ an AMS HT, and a print refused because its slot was emptied before the start.
       seconds, put it back. This shows which presence field moves.
 
 What no print has shown yet, and so stays believed: a print stopped from PenguinSlicer
-while the printer prepares or waits for a person, a print that fails, a print stopped at the
+while the printer prepares without a pause, a print that fails, a print stopped at the
 printer's screen while it prints, and of the AMS everything but a print from its first
 slot, including a spool with a tag and an AMS HT. Each is a case above or a step of the
 walk below.
+
+## A warning answered from PenguinSlicer
+
+What this settles: whether the H2S takes `resume` and `ignore` from the network. Use a small print, stay
+at the printer, and leave the build plate clear and in place throughout.
+
+- [ ] Restart the printer connector, so that it runs the new code.
+- [ ] Cover the Live View camera with a piece of paper and send the small print. The printer pauses
+      on "Live View camera is blocked" (0500-8072), and the print card shows **Try again** and
+      **Ignore and continue** within about ten seconds.
+- [ ] With the camera still covered, press **Try again**. Expected: the same warning again, and the
+      card saying so.
+- [ ] Uncover the camera and press **Try again**. Expected: the print goes on. If the printer stops on
+      a warning about the build plate, the card shows no answer buttons: look at the plate and answer
+      on the printer's screen.
+- [ ] Stop the print. Cover the camera, send it again, and at the warning press **Ignore and
+      continue**, then the same in the question. Expected: the print goes on, or stops on another check.
+- [ ] At another such warning, answer on the printer's screen instead. Expected: the card follows by
+      itself, and nothing is sent twice.
+- [ ] If the card says that the printer did not accept the answer, or did not act on it, answer on the
+      printer's screen and go on. That is a result too.
+- [ ] Ask an agent to read the lines `warning_answer_accepted`, `warning_answer_refused`,
+      `warning_answer_no_effect` and `warning_answer_held`, with the printer's messages around them.
 
 ## The walk of what it is for
 

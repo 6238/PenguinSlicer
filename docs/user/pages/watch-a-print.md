@@ -34,7 +34,8 @@ from the slice and marks it as an estimate, such as about 1 h 40 min.
 If the printer stops to wait for someone, for example because its build plate is missing, the
 card's head reads Waiting for a person. An amber message quotes the printer's own words, with
 the printer's error code. Do what the printer's touchscreen asks, and the print goes on. It is a
-pause, not an end.
+pause, not an end. If the message is about the printer's camera, you may be able to answer it from
+here: see [Answer a warning](watch-a-print.md#answer-a-warning).
 
 While the print is on its way and the printer has not been told to start, the card offers
 **Cancel sending**. Cancelling stops everything before the printer begins, and the step says
@@ -86,12 +87,32 @@ touchscreen, and the icon reads Free.
 
 If the stop does not reach the printer within a minute, or the printer refuses it, the card says
 so in amber, such as "The print could not be stopped from here." with "Stop it on the printer's
-screen." That means the printer's touchscreen: stop it there. You also pause and resume a print on
-the touchscreen; PenguinSlicer does not offer them.
+screen." That means the printer's touchscreen: stop it there. You also pause a print, and resume one you
+paused, on the touchscreen; PenguinSlicer does not offer them.
 
-Nobody has yet stopped a print from PenguinSlicer while the printer was preparing, or while it
-waited for a person. If such a stop does not seem to take, stop the print on the printer's
-touchscreen.
+Nobody has yet stopped a print from PenguinSlicer while the printer was preparing without a pause. If
+such a stop does not seem to take, stop the print on the printer's touchscreen.
+
+## Answer a warning
+
+Before and during a print, the printer checks its cameras and its build plate, and it pauses when
+something looks wrong. Sometimes the check is mistaken. When the warning is about a camera that is
+dirty, blocked or not working, such as The printer says: "Live View camera is blocked", the print card
+offers two buttons:
+
+- **Try again** makes the printer check once more. Clean or uncover the camera first.
+- **Ignore and continue** goes on with the print without that check. A question names the risk first.
+  **Go back** closes it and changes nothing.
+
+Anyone in the Onshape group can answer, and the card names who did. One press answers one warning. If the
+printer then stops on another check, or on the same one again, the card asks again.
+
+A warning about the build plate, such as a plate that is missing or an object left on it, is different: if
+it is true, going on can damage the printer. Someone has to look at the build plate, so PenguinSlicer
+offers no buttons for it, and you answer it on the printer's touchscreen. **Stop print** is always there.
+
+Nobody has yet answered a warning from PenguinSlicer on a real printer. If the card says that the printer
+did not accept the answer or did not act on it, answer the warning on the printer's touchscreen.
 
 ## When a print ends
 

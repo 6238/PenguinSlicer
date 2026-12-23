@@ -2040,7 +2040,7 @@ while the printer still shows that same pause ([a warning answer](connector-rela
 
 | Status | When | Body | Example |
 |---|---|---|---|
-| `202` | Accepted, or this pause already has an answer | `{"printer": <the printer object>}`, the answer in its `current.pause_warning` | [printer-warning-answer-accepted.json](examples/wizard-front/printer-warning-answer-accepted.json) |
+| `202` | Accepted, or this pause already has an answer | `{"printer": <the printer object>}`, the answer in its `current` | [printer-warning-answer-accepted.json](examples/wizard-front/printer-warning-answer-accepted.json) |
 | `429` | The user's limit of changes, shared with print stops | `delivery.rate_limited`, with `Retry-After` | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
 | `409` | The printer no longer waits on that pause, `print` is not the print going on, the connector is silent or does not list `warning_answers`, or a print stop is on its way | `delivery.warning_gone`, `retryable` false | [printer-warning-gone.json](examples/wizard-front/printer-warning-gone.json) |
 | `409` | The set is `bed` and the picture or the user's word is missing, too old or not of this pause, printer or user; `detail` says which | `delivery.warning_needs_picture`, `retryable` false | [printer-warning-needs-picture.json](examples/wizard-front/printer-warning-needs-picture.json) |

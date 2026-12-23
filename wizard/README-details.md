@@ -5203,6 +5203,19 @@ printed. Settled while building (each *proposed*):
   `front.delivery_unknown` as for Cancel sending (on another user's card, the status asked);
   `429` `delivery.rate_limited` its sentence in red, Stop print off for the `Retry-After`; any
   other its sentence in red.
+- **A warning answered from the card** ([design](../docs/specs/2026-12-22-printer-warnings-design.md);
+  the contract's "Answering a warning"). `src/pause-warning.js`: `warningParts` works out what the card
+  shows of the status's `current.pause_warning`, and `createPauseWarning` sends the answer; the card holds it
+  as `warning`, on the user's own print and on any other. The words are in `src/pause-warning-sentences.js`,
+  but for `todo` and `risk`, which are the relay's. Buttons stand only for what `answers` lists. **Try again** on
+  a camera warning is sent at once; every other press asks first. While buttons stand, `todo` takes the
+  place of `at_the_printer`. A `picture` of `needed` keeps the buttons off until a picture of that
+  very pause is shown, and the request then carries its id and `bed_checked`.
+  **The camera's one place:** `createPrinting({takePicture})`, a call `takePicture(printerId)` that resolves to
+  `{ok: true, id, url, takenAt}` or `{ok: false, report}`. `main.js` gives none yet, so no picture button shows and
+  a bed warning has no answer buttons. Joining the camera is that one argument here, and `relay.pictures` at
+  [the relay](../delivery/README-details.md#the-warning-answer).
+  *Tests:* `tests/pause-warning.test.js`; in Chromium, one in `tests_browser/test_print_card.py`.
 - **Waiting for a person** (PR-9): an amber message, `faultLine(printer_fault)` (the printer's
   sentence quoted with its code, `T.PRINTER_SAYS`, or, when `message` is null, empty or blank,
   the code with our words that the printer gave no description of it, `T.PRINTER_REPORTS`, "The

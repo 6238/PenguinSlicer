@@ -14,6 +14,7 @@ import * as geometryErrors from '../src/geometry/errors.js';
 import * as layoutSentences from '../src/layout-sentences.js';
 import * as outageSentences from '../src/outage-sentences.js';
 import * as previewErrors from '../src/preview/preview-errors.js';
+import * as pauseWarningSentences from '../src/pause-warning-sentences.js';
 import * as printerSentences from '../src/printer-sentences.js';
 import * as resultSentences from '../src/result-sentences.js';
 import * as sentences from '../src/sentences.js';
@@ -25,6 +26,7 @@ export const SENTENCE_FILES = {
   'slicing-sentences.js': slicingSentences,
   'result-sentences.js': resultSentences,
   'printer-sentences.js': printerSentences,
+  'pause-warning-sentences.js': pauseWarningSentences,
   'outage-sentences.js': outageSentences,
   'layout-sentences.js': layoutSentences,
   'service-words.js': serviceWords,
