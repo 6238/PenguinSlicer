@@ -53,7 +53,9 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
     With `keep_files`, a folder, each file the printer receives is also written there
     whole under its own name, once received, so that whoever runs it can compare it with
     the file sent (the joined suite does). With `hold_end_while`, a path, the scenario's last
-    step is not played while that file exists (`end_held`).
+    step is not played while that file exists (`end_held`). While that step waits, or the print
+    is paused on a warning nobody answered, the printer reports its status unchanged every
+    `step_seconds`.
 
     Each round waits ROUND_SECONDS on `stop` and measures the steps on `clock`: a test
     passes a fake clock and that clock's event, and moves the rounds on itself."""
@@ -113,11 +115,13 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
                 continue
             if playing_since is None:
                 playing_since = clock()
-            if end_held(printer.steps, hold_end_while):
-                continue
-            after_s = printer.next_after_s() if as_recorded else None
+            held = end_held(printer.steps, hold_end_while)
+            after_s = printer.next_after_s() if as_recorded and not held else None
             if clock() - playing_since >= (step_seconds if after_s is None else after_s):
-                printer.step()
+                # A printer goes on reporting for as long as it prints or waits for an answer:
+                # silent past the printer connector's 15 s, it would be one lost sight of.
+                if held or not printer.step():
+                    printer.publish({})
                 playing_since = clock()
     except KeyboardInterrupt:
         pass
