@@ -9,5 +9,5 @@ python=$(command -v python3 || command -v python)
 cargo test -q --locked --offline --features test-build --lib
 cargo build -q --locked --offline --features test-build --bins
 target=$(cargo metadata --locked --offline --no-deps --format-version 1 |
-    "$python" -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+    "$python" -c 'import json, sys; print(json.load(sys.stdin)["target_directory"], end="")')
 PENGUIN_TEST_PROGRAMS="$target/debug" "$python" tests/run.py "$@"

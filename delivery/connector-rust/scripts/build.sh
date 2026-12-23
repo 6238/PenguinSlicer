@@ -50,16 +50,18 @@ if [ "$file" != here ] || "$python" scripts/identity.py code --release >/dev/nul
     export PENGUIN_CONNECTOR_CODE PENGUIN_CONNECTOR_BUILT
 fi
 
-for target in "${targets[@]}"; do
-    [ "$file" = here ] || rustup target add "$target"
-done
+if [ "$file" != here ]; then
+    compiler=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+    rustup toolchain install "$compiler" --profile minimal --no-self-update
+    rustup target add --toolchain "$compiler" "${targets[@]}"
+fi
 cargo fetch --locked
 scripts/test.sh
 
 mkdir -p out
 built=()
 folder=$(cargo metadata --locked --offline --no-deps --format-version 1 |
-    "$python" -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+    "$python" -c 'import json, sys; print(json.load(sys.stdin)["target_directory"], end="")')
 for target in "${targets[@]}"; do
     # Without the feature `test-build`: the end of the wire is in no released file.
     cargo build -q --release --locked --offline --target "$target" --bin penguinslicer-connector
@@ -83,9 +85,10 @@ chmod 755 "out/$file"
 sign
 
 # The file starts and says the code it is built of, and has no part of the test build.
-"out/$file" version
+said=$("out/$file" version)
+echo "$said"
 if [ -n "${PENGUIN_CONNECTOR_CODE:-}" ]; then
-    "out/$file" version | grep -q "^penguinslicer-connector code $PENGUIN_CONNECTOR_CODE"
+    [[ "$said" == "penguinslicer-connector code $PENGUIN_CONNECTOR_CODE"* ]]
 fi
 if grep -aq "the harness went away without close" "out/$file"; then
     echo "build.sh: out/$file holds the test build's end of the wire" >&2

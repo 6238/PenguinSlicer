@@ -46,6 +46,8 @@ def check(folder=FOLDER):
 
 
 def main(argv):
+    # The build script reads the line; Windows' own line end would stay in what it reads.
+    sys.stdout.reconfigure(newline="\n")
     try:
         if "--release" in argv:
             check()
