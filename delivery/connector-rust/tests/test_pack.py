@@ -106,7 +106,7 @@ class Pack(Scratch):
     def test_the_names_are_the_sources_own(self):
         found = pack.names(ROOT / "src")
         self.assertIn("update:fetch_new", found["functions"])
-        self.assertIn("RunLock", found["classes"])
+        self.assertLessEqual({"RunLock", "Panic", "RateLimited", "BadJob"}, set(found["classes"]))
         self.assertNotIn("settings:shown", found["functions"])  # a test's own
 
     def test_a_file_of_other_code_or_none_or_missing_is_refused(self):

@@ -126,13 +126,16 @@ pub fn fields(of: Value) -> Fields {
 
 /// The report's fields of something that was caught.
 pub fn error_fields(doing: &str, fault: &Fault, delivery: Option<&str>) -> Fields {
-    fields(json!({
+    let mut own = fields(json!({
         "doing": doing,
         "kind": fault.kind,
         "message": first_line(&fault.message),
         "where": fault.place.as_deref().unwrap_or("unknown"),
         "delivery": delivery,
-    }))
+    }));
+    // A program knows the place of a panic and not the function: the trace is that one place.
+    own.extend(fault.place.as_ref().map(|place| ("trace".to_owned(), json!(place))));
+    own
 }
 
 /// A lowercase word: `printer_sleeps`.
@@ -736,7 +739,7 @@ mod tests {
     fn something_caught_has_its_kind_its_first_line_and_its_place() {
         let fault = Fault { kind: "Panic".into(), message: "one\ntwo".into(), place: Some("job:12".into()) };
         let kept = kit().kept(ERROR, Value::Object(error_fields("uploading", &fault, Some("j1"))));
-        let expected = json!({"doing": "uploading", "kind": "Panic", "message": "one", "where": "job:12", "delivery": "j1"});
+        let expected = json!({"doing": "uploading", "kind": "Panic", "message": "one", "where": "job:12", "delivery": "j1", "trace": "job:12"});
         assert_eq!(kept, expected);
     }
 

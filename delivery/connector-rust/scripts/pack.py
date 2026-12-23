@@ -50,12 +50,15 @@ def zipped(path, data, built):
 
 def names(source):
     """The function and type names of the Rust source, which PenguinSlicer keeps when a
-    connector's error names them: names of this public code and never a value."""
+    connector's error names them, and the kinds its errors are given: names of this public code
+    and never a value."""
     functions, classes = set(), set()
     for file in sorted(source.rglob("*.rs")):
         text = file.read_text(encoding="utf-8").split("#[cfg(test)]\nmod tests")[0]
         module = "main" if file.parent.name == "bin" else file.stem
         functions |= {f"{module}:{name}" for name in re.findall(r"\bfn (\w+)", text)}
+        classes |= set(re.findall(r'\bkind: "(\w+)"', text))
+        classes |= set(re.findall(r'Self::\w+(?:\(_\)| \{ \.\. \})? => "([A-Z]\w+)"', text))
         classes |= set(re.findall(r"^\s*(?:pub(?:\(\w+\))? )?(?:struct|enum) (\w+)", text, re.M))
     return {"functions": sorted(functions), "classes": sorted(classes)}
 
