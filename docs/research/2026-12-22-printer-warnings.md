@@ -94,7 +94,7 @@ offered is Stop print. Neither the relay nor the connector has a command to resu
 
 **PenguinSlicer** can refuse a send for the reasons below. None applied on Tue 2026-12-22. No
 refusal looks at a warning: an idle printer is free whatever its screen shows
-([`service.py:2018`](../../delivery/relay/penguin_delivery_relay/service.py)), and an open door
+([`service.py:2019`](../../delivery/relay/penguin_delivery_relay/service.py)), and an open door
 blocks nothing.
 
 | Refusal at Send | Where (`delivery/relay/penguin_delivery_relay/`) |
