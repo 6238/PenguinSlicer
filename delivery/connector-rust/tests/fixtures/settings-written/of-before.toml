@@ -1,0 +1,16 @@
+backend_url = "https://penguinslicer.example"
+connector_id = ""
+token = "tok"
+
+[[printers]]
+printer = ""
+pairing = ""
+unknown = false
+name = "H2S"
+printer_ip = "192.0.2.5"
+printer_serial = "MADEUPSERIAL001"
+access_code = "12345678"
+printer_model = "H2S"
+printer_found_by = "entered"
+printer_found_at = 1766500000.0
+printer_mqtt_port = 18883

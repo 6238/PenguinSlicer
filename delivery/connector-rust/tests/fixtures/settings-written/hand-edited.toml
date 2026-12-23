@@ -1,0 +1,35 @@
+backend_url = ""
+connector_id = ""
+token = ""
+
+[[printers]]
+printer = ""
+pairing = ""
+unknown = false
+name = ""
+printer_ip = ""
+printer_serial = ""
+access_code = ""
+printer_model = ""
+
+[[printers]]
+printer = ""
+pairing = ""
+unknown = false
+name = ""
+printer_ip = ""
+printer_serial = ""
+access_code = ""
+printer_model = ""
+
+[[printers]]
+printer = ""
+pairing = ""
+unknown = false
+name = ""
+printer_ip = ""
+printer_serial = ""
+access_code = ""
+printer_model = ""
+printer_found_by = "discovered"
+printer_found_at = 0.0
