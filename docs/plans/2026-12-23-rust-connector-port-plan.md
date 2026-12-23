@@ -202,8 +202,8 @@ or is skipped for the Rust connector.
 **Owns:** `src/ports.rs`, `src/fakes.rs`, `src/printer_values.rs`, `src/timing.rs`, `src/system.rs` (the real clock,
 threads and chance), `src/python_json.rs` (JSON byte for byte as Python writes it), `src/lib.rs`, `Cargo.toml`, the port list and its test, `printer-values.json` and the test on each side.
 
-A change of `printer-values.json` alone does not start the build workflow, which looks at `delivery/connector-rust/` only.
-Unit J adds the files outside it that the Rust tests read.
+The build workflow starts for a change to `printer-values.json` too, and to every other file outside
+`delivery/connector-rust/` that the Rust tests read (unit J, held by `tests/test_workflow.py`).
 
 **Covers:** no module whole. The messages out of `printer.py`, `chamber_light.py` and `warning_answer.py`, and
 every constant in the tables above.
