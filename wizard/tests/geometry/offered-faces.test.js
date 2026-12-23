@@ -15,6 +15,13 @@ import { readRealPart } from './helpers.js';
 
 const written = offeredFaces();
 
+// The part as the geometry gives it, worked out once for the tests here (a part is only read).
+const analysed = new Map();
+function partOf(key) {
+  if (!analysed.has(key)) analysed.set(key, analysePart(readRealPart(`${key}.stl`)));
+  return analysed.get(key);
+}
+
 test('the committed poses are exactly what the wizard offers today', () => {
   assert.equal(readFileSync(OFFERED_FACES_FILE, 'utf8'), offeredFacesText(written));
 });
@@ -23,7 +30,7 @@ test('every patch of every real part is one pose, and nothing else is', () => {
   const keys = Object.keys(written.parts);
   assert.equal(keys.length, 8);
   for (const key of keys) {
-    const part = analysePart(readRealPart(`${key}.stl`));
+    const part = partOf(key);
     const poses = written.poses.filter((p) => p.instance.ref === key);
     assert.equal(poses.length, part.patches.length, key);
     assert.deepEqual(poses.map((p) => p.patch.index), part.patches.map((_, i) => i), key);
@@ -62,7 +69,7 @@ test('each pose has its own id, its part\'s ranks, and the part named as the con
 
 test('the ranks run the right way: by auto-orient\'s cost, cheapest first, and by area, largest first', () => {
   for (const key of Object.keys(written.parts)) {
-    const part = analysePart(readRealPart(`${key}.stl`));
+    const part = partOf(key);
     const costs = new Map(autoOrient(part).candidates.filter((c) => c.patch >= 0).map((c) => [c.patch, c.cost]));
     const poses = written.poses.filter((p) => p.instance.ref === key);
     const byRank = (field) => [...poses].sort((a, b) => a[field] - b[field]).map((p) => p.patch.index);
