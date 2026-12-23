@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="da7d7e119fbb9ec77e9ca8db1399853b0de555b6e0158e0f38340d2156644f55">
+<meta name="penguin-docs-inputs" content="115d7d35c50f9af09a7d544260e1bdc62daf9ebc6a666841b4d4c06146f1f723">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -932,7 +932,7 @@ where it cannot tell whether a print started, it says so and leaves the decision
 <h3 id="cancel-sending-stop-following-and-stop-print">Cancel sending, Stop following and Stop print</h3>
 <div class="table-wrap">
 <table>
-<colgroup><col class="w65"><col class="w35"></colgroup>
+<colgroup><col class="w60"><col class="w40"></colgroup>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
@@ -996,21 +996,37 @@ where it cannot tell whether a print started, it says so and leaves the decision
 <td class="cell-text">&quot;Alex Chen removed Shop H2S before the stop reached it.&quot; with &quot;Stop the print on the printer's screen.&quot;</td>
 <td class="cell-mid">Another user removed the printer.</td>
 </tr>
+<tr>
+<td class="cell-text">&quot;The printer is no longer waiting on this warning.&quot; with &quot;Look at what the printer shows now.&quot;</td>
+<td class="cell-mid">Someone answered the warning first, or the printer moved on. Your answer was not sent.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The answer did not reach the printer.&quot; with &quot;Answer again, or answer the warning on the printer's screen.&quot;</td>
+<td class="cell-mid">The printer connector could not pass the answer on, or had no recent word from the printer. Nothing was sent.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;This warning can no longer be answered from PenguinSlicer.&quot; with &quot;Answer it on the printer's screen.&quot;</td>
+<td class="cell-mid">An earlier answer may have reached the printer, or the printer was told to stop. Answer it on the printer's touchscreen.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The printer did not accept the answer.&quot; with &quot;Answer the warning on the printer's screen.&quot;</td>
+<td class="cell-mid">Answer it on the printer's touchscreen.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The printer did not act on the answer.&quot; with &quot;Answer the warning on the printer's screen.&quot;</td>
+<td class="cell-mid">Answer it on the printer's touchscreen.</td>
+</tr>
 </tbody>
 </table>
 </div>
-<p>| &quot;The printer is no longer waiting on this warning.&quot; with &quot;Look at what the printer shows now.&quot; | Someone answered the warning first, or the printer moved on. Your answer was not sent. |
-| &quot;The answer did not reach the printer.&quot; with &quot;Answer again, or answer the warning on the printer's screen.&quot; | The printer connector could not pass the answer on, or had no recent word from the printer. Nothing was sent. |
-| &quot;This warning can no longer be answered from PenguinSlicer.&quot; with &quot;Answer it on the printer's screen.&quot; | An earlier answer may have reached the printer, or the printer was told to stop. Answer it on the printer's touchscreen. |
-| &quot;The printer did not accept the answer.&quot; with &quot;Answer the warning on the printer's screen.&quot; | Answer it on the printer's touchscreen. |
-| &quot;The printer did not act on the answer.&quot; with &quot;Answer the warning on the printer's screen.&quot; | Answer it on the printer's touchscreen. |</p>
 <p>Nobody has yet seen, at a real printer, a stop while the printer prepares without a pause, or an answer to
 a warning from PenguinSlicer. Look at the printer's touchscreen after you press <strong>Stop print</strong>.</p>
 <h3 id="the-camera">The camera</h3>
 <!-- covers: codes delivery.camera_none delivery.camera_off delivery.picture_unknown delivery.picture_failed delivery.picture_format -->
 <p>These show where the picture would be, after you press <strong>Show the camera</strong> or <strong>Take a new picture</strong> in
-the <a href="/docs/glossary#printer-details">printer details</a> or on the Send step. None of them affects a print,
-and Send stays as it was. See <a href="/docs/printer-status#the-camera">The camera</a>.</p>
+the <a href="/docs/glossary#printer-details">printer details</a> or on the Send step, or <strong>Take a picture</strong> beside a
+printer's warning on the print card. None of them affects a print, an answer to a warning or Send.
+Where the text here says to try again, the print card says &quot;Take a new picture.&quot; See <a href="/docs/printer-status#the-camera">The camera</a>.</p>
 <div class="table-wrap">
 <table>
 <colgroup><col class="w45"><col class="w55"></colgroup>

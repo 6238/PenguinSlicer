@@ -1217,7 +1217,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Print from"
             },
             {
-              "text": ", choose the spool to print from."
+              "text": ", choose the spool."
             }
           ],
           [
@@ -1254,7 +1254,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
             "bold": "Stop print"
           },
           {
-            "text": " while it prints; the last-print card says how it ended. Send stays off while the printer is printing, since PenguinSlicer queues no prints, and while it reports another nozzle than one you picked. For a P2S, choose "
+            "text": " while it prints. On an H2S you can answer some printer warnings. The last-print card says how it ended. Send stays off while the printer is printing and while it reports another nozzle than one you picked. For a P2S, choose "
           },
           {
             "bold": "Download the sliced file"
@@ -1269,7 +1269,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Send step and the print card",
       "href": "/docs/send-step"
     },
-    "source": "5d74870a31a817126bb518b01e778f1457d1c2b0a9563697ac37c04f16bc909b"
+    "source": "928c20b729f37a1c44cbdc74e853a8ceec8d23eda8e2a8ae7f80e9e16a45f287"
   },
   "step-settings": {
     "title": "The Settings step",
