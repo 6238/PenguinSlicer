@@ -77,8 +77,9 @@ check-tests:
 test: check-tests test-guard wizard-build
 	$(PYTEST) --durations=10 $(addprefix $(CURDIR)/,$(TESTS))
 
-# The fast tests of this Makefile's TESTS guard (tests_guard/): dry runs of `make -n test`,
-# with no server and no build, ten cases in under a second; `test` runs them first.
+# The fast tests of the suite's own guards (tests_guard/), with no server and no build: this
+# Makefile's TESTS guard, by dry runs of `make -n test`, and the keeper, which stops the servers
+# of a run that is cut off; `test` runs them first.
 test-guard:
 	$(TIMED) $(PYTHON) $(PYTEST_ARGS) -q $(CURDIR)/tests_guard
 
