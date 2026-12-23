@@ -195,7 +195,7 @@ hash = "2ebc355d42b446d0c2649540ba3e46c037f93b7a"
 rust = ["src/retrying.rs", "src/timing.rs"]
 
 ["penguin_delivery_connector/run_loop.py"]
-hash = "8790ca436991145ecd9e0691e6f1fa0d6a5b3be3"
+hash = "33f2610c551002895b9509e6f58744d7e85bab6d"
 rust = [
     "src/run_loop.rs",
     "src/printer_run.rs",
@@ -304,8 +304,15 @@ hash = "443885fb36f4809654f76383968c0106e3456b83"
 rust = ["src/connections/certificate.rs", "src/looking/tests.rs"]
 
 ["tests/test_connector_cli.py"]
-hash = "e3e8a9bc63887d79ed647210d546fd5784e2a6b3"
-rust = ["src/commands.rs", "src/pair.rs", "src/status.rs", "tests/test_program.py", "tests/test_whole.py"]
+hash = "014b7a8758e2c0ba4fc302f52502e495eb113d69"
+rust = [
+    "src/commands.rs",
+    "src/pair.rs",
+    "src/status.rs",
+    "src/system.rs",
+    "tests/test_program.py",
+    "tests/test_whole.py",
+]
 
 ["tests/test_connector_closing_branches.py"]
 hash = "b9f0414cbf76a9671f511b6db2be69b92274af00"
@@ -475,7 +482,7 @@ hash = "16f920a8a6706e708b233c914aed283f3acba176"
 rust = ["src/run_lock.rs"]
 
 ["tests/test_connector_run_loop.py"]
-hash = "feb8e6025ce4ad8bc0c9d4a53943560f10b3bbb9"
+hash = "76be96ece9c1e84e59bebe624bea1666ba72e865"
 rust = [
     "src/run_loop/tests/jobs.rs",
     "src/run_loop/tests/evidence.rs",

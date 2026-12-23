@@ -272,6 +272,14 @@ mod tests {
         assert!(clock.now() >= before && clock.wall() > 1.7e9);
     }
 
+    /// `counting` falls back to `now`, which starts with the program; the computer's own started earlier.
+    #[test]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    fn the_clock_that_counts_a_sleep_is_the_computers_and_not_the_programs() {
+        let clock = SystemClock::new(Stop::default());
+        assert!(clock.counting() > clock.now());
+    }
+
     #[test]
     fn a_place_is_named_in_this_programs_own_code_alone() {
         assert_eq!(place_of("src/run_loop.rs", 1330).unwrap(), "run_loop:1330");

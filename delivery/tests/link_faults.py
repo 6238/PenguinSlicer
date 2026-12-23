@@ -60,7 +60,7 @@ UNHEARD = ('no_printer', 'not_heard_from', 'offline', 'not_understood')
 #: failing example is reported as it was found, at once. Hypothesis takes pytest-timeout's
 #: failure for a failing example too, so with shrinking on, one slow failing example could
 #: be shrunk for five minutes past the per-test limit; without it a test ends within that
-#: limit (30 s, pyproject.toml) plus one more run of the example that failed.
+#: limit (PROPERTY_GUARD_SECONDS) plus one more run of the example that failed.
 PROPERTY_SETTINGS = settings(
     deadline=None, derandomize=True, database=None, report_multiple_bugs=False,
     phases=(Phase.explicit, Phase.generate),

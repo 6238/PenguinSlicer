@@ -108,7 +108,7 @@ fn a_printer_gone_quiet_while_the_gate_was_asked_is_not_started_and_not_waited_f
 }
 
 #[test]
-fn the_last_start_that_penguinslicer_names_holds_the_printer_unless_it_ended() {
+fn the_last_start_that_penguinslicer_names_holds_the_printer_unless_it_ended_and_is_old() {
     let with_previous = |previous: Value| with_job(move |job| job["previous_start"] = previous.clone());
     let took = |world: &World| {
         let before = world.clock.now();
@@ -116,22 +116,28 @@ fn the_last_start_that_penguinslicer_names_holds_the_printer_unless_it_ended() {
         world.clock.now() - before
     };
     // A young one: the rest of its time is waited for first.
-    let world = with_previous(previous(false, 100));
-    let lasted = took(&world);
-    assert!((195.0..240.0).contains(&lasted), "{lasted}");
-    assert_eq!((world.code().as_str(), world.starts()), ("ok", 1));
+    // PenguinSlicer's word that it ended does not shorten that: the end may be one left over.
+    for ended in [false, true] {
+        let world = with_previous(previous(ended, 100));
+        let lasted = took(&world);
+        assert!((195.0..240.0).contains(&lasted), "{lasted}");
+        assert_eq!((world.code().as_str(), world.starts()), ("ok", 1));
+    }
     // One that ended, one long ago, and what is no start at all.
-    for given in [previous(true, 100), previous(false, 4000), json!({"id": 7}), json!("no")] {
+    for given in [previous(true, 300), previous(false, 4000), json!({"id": 7}), json!("no")] {
         let world = with_previous(given);
         assert!(took(&world) < 30.0);
         assert_eq!((world.code().as_str(), world.starts()), ("ok", 1));
     }
     // It shows itself: the printer is busy with it.
-    let world = with_previous(previous(false, 100));
-    world.after(20.0, |world| world.machine().shows("RUNNING", EARLIER));
-    world.tick(1.0);
-    assert_eq!((world.code().as_str(), world.starts()), ("delivery.printer_busy_at_start", 0));
-    assert_eq!(world.acks()[0]["fields"]["name"], "vase.gcode.3mf");
+    for ended in [false, true] {
+        let world = with_previous(previous(ended, 100));
+        world.machine().shows("FINISH", EARLIER);
+        world.after(20.0, |world| world.machine().shows("RUNNING", EARLIER));
+        world.tick(1.0);
+        assert_eq!((world.code().as_str(), world.starts()), ("delivery.printer_busy_at_start", 0));
+        assert_eq!(world.acks()[0]["fields"]["name"], "vase.gcode.3mf");
+    }
 }
 
 #[test]
