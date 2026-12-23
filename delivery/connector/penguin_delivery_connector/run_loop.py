@@ -64,6 +64,7 @@ from penguin_delivery_connector import retrying
 from penguin_delivery_connector import start_record
 from penguin_delivery_connector import telemetry as telemetry_module
 from penguin_delivery_connector import telling as telling_module
+from penguin_delivery_connector.real_time import RealTime
 from penguin_delivery_connector.relay_client import (
     Cancelled, ChallengeDetected, DownloadCorrupt, RateLimited, RelayError,
     RelayUnreachable, Removed, TokenRejected, Unpaired, is_printer_id,
@@ -114,6 +115,9 @@ START_SETTLE_SECONDS = 5 * 60.0
 #: such an end only once the command is START_SETTLE_SECONDS old.
 LEFTOVER_END_SECONDS = 2 * 60.0
 START_POLL_SECONDS = 2.0
+#: The start gate's yes is good for this long from the ask, sleep of the computer included.
+#: Far above the relay client's own limit of an answer: only a sleep passes it.
+GATE_YES_SECONDS = 60.0
 #: A report older than this is not the printer's word.
 FRESH_REPORT_SECONDS = 15.0
 #: A warning answer goes only on a report younger than this: the printer may have been answered at
@@ -445,7 +449,7 @@ class RunLoop:
                  retry_seconds=retrying.FIRST_WAIT_S,
                  commands=commands_module.DEFAULT, telling=None, looking=None,
                  writer=None, start_printer=None, start_record_for=None, check_addition=None,
-                 addition_executor=None, home=None, pictures=None):
+                 addition_executor=None, home=None, pictures=None, real_time=None):
         """`telling`: the one object that says everything (telling.py): the screen's lines
         and the notes of the log file and telemetry. None, which only a test may choose,
         makes one whose log file is `log`, called with every line's text (the screen's and
@@ -464,7 +468,10 @@ class RunLoop:
         ports, serial, access_code)` checks an addition at the printer (additions.py);
         `addition_executor` runs it off the loop (None: a thread of its own). `home` is the
         connector's folder, where a printer's files are renamed when the relay assigns the
-        printer of before its id (None: nothing is renamed)."""
+        printer of before its id (None: nothing is renamed). `real_time` ages what a command
+        to a printer rests on, a sleep of the computer included (real_time.py; None: `clock`
+        alone)."""
+        self.real_time = real_time or RealTime(clock)
         self.config = config
         if telling is None:
             telling = telling_module.Telling(
@@ -1583,6 +1590,7 @@ class RunLoop:
             self.pictures.tick()
         with self._answer_lock:
             for run in list(self.runs):
+                run._forget_left_pause()
                 run._settle_warning_answer()
         if self._blocked():
             return
@@ -1662,7 +1670,7 @@ class PrinterRun:
     SHARED = frozenset({'clock', 'sleep', 'stopping', 'rand', 'retry_seconds',
                         'tick_seconds', 'start_poll_seconds', 'instance', 'download_dir',
                         'acked_job_ids', 'pending_acks', 'commands', 'telemetry',
-                        '_jittered', '_relay_can', '_remember_acked'})
+                        '_jittered', '_relay_can', '_remember_acked', 'real_time'})
 
     @property
     def relay(self):
@@ -1678,7 +1686,8 @@ class PrinterRun:
         #: Says everything this printer's code says, each note naming the printer.
         self.telling = telemetry_module.PrinterTelling(loop.telling, entry.printer or None)
         #: What the main loop sees of a print going on the printer (print_sighting.py).
-        self.sighting = print_sighting.PrintSighting(self.telling, loop.clock)
+        self.sighting = print_sighting.PrintSighting(self.telling, loop.clock,
+                                                           loop.real_time)
         #: The print stops this process acted on (print_stop.py), in memory only.
         self.print_stops = print_stop_module.Acted()
         #: The last (print stop, why) said held back, so each is said once.
@@ -1691,7 +1700,7 @@ class PrinterRun:
         #: The same of the warning answers (warning_answer.py), and the watch whose print this
         #: process sent a stop to.
         self.warning_answers = print_stop_module.Acted()
-        #: The warning answer waiting for a recent report and when that wait ends; the one held
+        #: The warning answer waiting for a recent report and when that wait began; the one held
         #: last, `{"id", "why"}`; how many were held; and the pause last published for.
         self._warning_waits = None
         self._warning_held = None
@@ -1708,6 +1717,8 @@ class PrinterRun:
         #: What the looking had to say at the last sync (`Looking.news`).
         self._news_synced = None
         self._gate_yes_at = None
+        #: When the gate was asked for that yes, on `real_time`.
+        self._gate_asked = None
         self._first_status_seen = False
         self.running_job_id = None
         self._deferred_logged = set()
@@ -1779,9 +1790,6 @@ class PrinterRun:
         self.snapshot = snapshot
         self.sighting.sees(snapshot, whole=snapshot.get('whole') is not False,
                            fresh=self._fresh(snapshot))
-        if self._answered_pause is not None and self._fresh(snapshot) and warning_answer_module.left(
-                snapshot.get('printer_report') or {}, self._answered_pause):
-            self._answered_pause = None
         return snapshot.get('state') != self.last_state
 
     def model(self, marks):
@@ -1920,6 +1928,11 @@ class PrinterRun:
         start_record.save(self.start_record_path, job_id=job_id, remote_name=remote_name,
                           printer=self.entry.printer_serial, phase=phase)
 
+    def _clear_start_note(self):
+        """No start command went: nothing holds the printer, so the note goes."""
+        if self.start_record_path is not None:
+            start_record.clear(self.start_record_path)
+
     def _drop_hold(self, hold):
         """The evidence settled `hold`: no longer held, and its note goes."""
         if self.hold is hold:
@@ -2029,8 +2042,19 @@ class PrinterRun:
         if answer is None or answer['id'] in self.warning_answers:
             return
         if self._warning_waits is None:
-            self._warning_waits = (answer, self.clock() + WARNING_REPORT_WAIT_SECONDS)
+            self._warning_waits = (answer, self.real_time.now())
             self._settle_warning_answer(asks=True)
+
+    def _forget_left_pause(self):
+        """The pause last answered is remembered until a fresh report shows it left. That report is
+        taken here, under the lock of the syncs' answers: one taken before the lock may be from
+        before the pause, and would let it be answered again."""
+        if self._answered_pause is None:
+            return
+        snapshot = self.printer.snapshot()
+        if self._fresh(snapshot) and warning_answer_module.left(
+                snapshot.get('printer_report') or {}, self._answered_pause):
+            self._answered_pause = None
 
     def _settle_warning_answer(self, asks=False):
         """Send the waiting warning answer's message, once, while the printer's report, taken
@@ -2039,8 +2063,8 @@ class PrinterRun:
         report came in time. Called under the lock of the syncs' answers."""
         if self._warning_waits is None:
             return
-        answer, until = self._warning_waits
-        if self.clock() >= until:
+        answer, since = self._warning_waits
+        if self.real_time.since(since) >= WARNING_REPORT_WAIT_SECONDS:
             self._hold_warning_answer('not_known')
             return
         snapshot = self.printer.snapshot()
@@ -2079,7 +2103,7 @@ class PrinterRun:
     def _hold_warning_answer(self, why):
         """The waiting warning answer ends unsent: never sent later, and the next sync, due at
         once, says why."""
-        answer, _until = self._warning_waits
+        answer, _since = self._warning_waits
         self._warning_waits = None
         self.warning_answers.claim(answer['id'])
         self._say_warning_held(answer['id'], why)
@@ -2234,6 +2258,9 @@ class PrinterRun:
         except _JobEnded:
             pass
         except Exception as e:
+            if self.hold is None:
+                # The start command may have gone before the fault: its note holds the printer.
+                self._hold_from_note()
             # The traceback goes to the log file only; the report names the error.
             self.telling.note_error(self._doing(job_id), e, delivery=job_id,
                                     said=f"job {job_id} failed unexpectedly: {e!r}")
@@ -2794,6 +2821,7 @@ class PrinterRun:
             self._whole_report()
             self._stage(job_id, 'starting')
             asked = self.clock()
+            self._gate_asked = self.real_time.now()
             try:
                 outcome = self.relay.start_gate(job_id, self.instance)
             except Removed as e:
@@ -2846,7 +2874,11 @@ class PrinterRun:
         says the print was not started -- which is true.
 
         `source` is the job's `print_from` (None: the job named none, and the command is
-        sent as built). An AMS slot is looked for in the same picture (`_slot_empty`)."""
+        sent as built). An AMS slot is looked for in the same picture (`_slot_empty`).
+
+        The yes and the picture may be from before the computer slept: right before the
+        command both must still be young, by `real_time`."""
+        looked = self.real_time.now()       # before the look, so that no sleep falls between
         snapshot = self.printer.snapshot()
         # Started already (by another connector with the same pairing, say): never again.
         if self._acknowledge_if_going(
@@ -2891,6 +2923,16 @@ class PrinterRun:
                       'could not save the note of the start command, so it was not sent',
                       code='delivery.start_not_recorded',
                       detail=f'{self.start_record_path}: {self._one_line(e)}; not started')
+        yes_s = self.real_time.since(self._gate_asked)
+        report_s = int((snapshot.get('report_age_s') or 0) + self.real_time.since(looked))
+        if yes_s > GATE_YES_SECONDS or report_s > FRESH_REPORT_SECONDS:
+            self._clear_start_note()
+            self._remove_from_printer(job_id, remote_name)
+            self._end(job_id, False, 'too much time went by just before the start',
+                      code='delivery.printer_unreachable_at_start',
+                      detail=f"past the start gate, PenguinSlicer's yes was {int(yes_s)} s old and "
+                             f"the printer's report {report_s} s, as when the computer "
+                             'slept; not started')
         self._tell('starting', f"job {job_id}: starting the print", delivery=job_id)
         before_state = snapshot.get('state')
         try:
@@ -2906,8 +2948,7 @@ class PrinterRun:
             accepted = True
         if not accepted:
             # Refused: nothing holds the printer, so the note goes.
-            if self.start_record_path is not None:
-                start_record.clear(self.start_record_path)
+            self._clear_start_note()
             self._end(job_id, False, 'the printer refused the print start command',
                       code='delivery.start_refused')
         try:
@@ -2930,7 +2971,7 @@ class PrinterRun:
         self._stage(job_id, 'starting', start_sent=True)
         self._tell('start_accepted', f"job {job_id}: start accepted; waiting for the printer "
                    f"to report {remote_name}", delivery=job_id)
-        self._await_start(job_id, remote_name, hold)
+        self._await_start(job_id, remote_name, hold, looked)
 
     def _slot_empty(self, job_id, source, snapshot):
         """The one look after the gate for a chosen AMS slot: True only when the merged
@@ -2946,7 +2987,7 @@ class PrinterRun:
                        unit=source['unit'], slot=source['slot'])
         return look == printer_module.SLOT_EMPTY
 
-    def _await_start(self, job_id, remote_name, hold=None):
+    def _await_start(self, job_id, remote_name, hold=None, looked=None):
         """Hold the printer and wait for the evidence of what became of the start command
         (see "How a start is decided" in README-details.md): the print seen going, a proven end of
         ours, or START_SETTLE_SECONDS of whole, fresh pictures that do not show our print.
@@ -2957,7 +2998,9 @@ class PrinterRun:
         counted -- it may be printing our file -- and it is asked for a whole report every
         REPORT_REQUEST_SECONDS. A wait with no end is honest here: the relay marks the job
         stale, and the job goes on the moment the printer speaks. After START_SLOW_SECONDS
-        the stage says the printer has the file and has not shown the print yet."""
+        the stage says the printer has the file and has not shown the print yet.
+
+        `looked` is when this process last looked at the printer, before the command."""
         if hold is None:
             hold = self._rebuilt_hold(job_id, remote_name, None)
         if self.hold is None or self.hold.job_id == job_id:
@@ -2967,9 +3010,13 @@ class PrinterRun:
         last_slow_log = None
         last_hold_check = self.clock()
         asked_s = 0.0
+        looked = looked or self.real_time.now()
         while True:
             self._check_stop()
             snapshot = self.printer.snapshot()
+            if self.real_time.since(looked) >= LEFTOVER_END_SECONDS:
+                hold.unwatched = True       # the computer slept: the print may have ended
+            looked = self.real_time.now()
             now = self.clock()
             fresh = self._fresh(snapshot)
             self._note_first_status(job_id, remote_name, hold, snapshot, now, fresh)

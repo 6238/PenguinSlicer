@@ -134,6 +134,8 @@ pub(crate) struct State {
     /// The name the running job wrote, or may have written, on the printer.
     pub printer_file: Option<String>,
     pub gate_yes_at: Option<f64>,
+    /// When the gate was asked for that yes.
+    pub gate_asked: Option<Moment>,
     pub first_status_seen: bool,
 
     stops: Acted,
@@ -144,7 +146,7 @@ pub(crate) struct State {
 
     answers: Acted,
     /// The warning answer waiting for a recent report, and when that wait ends.
-    answer_waits: Option<(WarningAsked, f64)>,
+    answer_waits: Option<(WarningAsked, Moment)>,
     /// The one held last, with why, and how many were held.
     answer_held: Option<(String, &'static str)>,
     answers_held: u64,
@@ -260,6 +262,7 @@ impl PrinterRun {
                 sent_progress: None,
                 printer_file: None,
                 gate_yes_at: None,
+                gate_asked: None,
                 first_status_seen: false,
                 stops: Acted::default(),
                 stop_held_said: None,
@@ -359,11 +362,6 @@ impl PrinterRun {
         let fresh = is_fresh(&picture);
         self.sighting.sees(&picture, fresh);
         let mut state = self.state();
-        if let (true, Some(pause), Some(report)) = (fresh, &state.answered, &picture.printer_report)
-            && warning_answer::left(report, pause)
-        {
-            state.answered = None;
-        }
         let changed = state.last_state != Some(picture.state);
         state.picture = Some(picture);
         changed
@@ -525,7 +523,7 @@ impl PrinterRun {
     /// the printer has not shown what became of it. Its time counts from the first picture it watches,
     /// until PenguinSlicer tells the grant's age. A damaged note holds the printer too. Only one that
     /// names another printer is set aside.
-    fn hold_from_note(&self) {
+    pub(crate) fn hold_from_note(&self) {
         let (path, serial) = {
             let state = self.state();
             (state.start_note.clone(), state.entry.printer_serial.clone())
@@ -683,18 +681,30 @@ impl PrinterRun {
             if (state.answers.took(&answer.id) && !again) || state.answer_waits.is_some() {
                 return;
             }
-            let until = self.now() + self.shared.timing.warning_report_wait_seconds;
-            state.answer_waits = Some((answer.clone(), until));
+            state.answer_waits = Some((answer.clone(), self.shared.clock.moment()));
         }
         self.settle_warning_answer(true);
+    }
+
+    /// The pause last answered is remembered until a fresh report shows it left. That report is taken here,
+    /// with the lock that keeps two answers apart: one taken before the lock may be from before the pause,
+    /// and would let it be answered again.
+    pub(crate) fn forget_left_pause(&self) {
+        let Some(pause) = self.state().answered.clone() else { return };
+        let picture = self.picture();
+        if is_fresh(&picture)
+            && picture.printer_report.as_ref().is_some_and(|report| warning_answer::left(report, &pause))
+        {
+            self.state().answered = None;
+        }
     }
 
     /// Send the waiting answer's message, once, while the printer's report, taken again here and young
     /// enough, shows the pause it is for. Hold it for good on any other report, and when no such report
     /// came in time.
     pub(crate) fn settle_warning_answer(&self, asks: bool) {
-        let Some((answer, until)) = self.state().answer_waits.clone() else { return };
-        if self.now() >= until {
+        let Some((answer, since)) = self.state().answer_waits.clone() else { return };
+        if self.shared.clock.since(since) >= self.shared.timing.warning_report_wait_seconds {
             return self.hold_warning_answer("not_known");
         }
         let planted = &self.shared.planted;

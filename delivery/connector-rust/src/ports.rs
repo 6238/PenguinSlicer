@@ -3,8 +3,8 @@
 //! released program and the test build each give their own; `fakes.rs` holds one of each for
 //! tests.
 //!
-//! **No lock is held while one of these is called,** but for `Clock::now`, `Clock::wall`, `Tell`
-//! and `Chance`. In the test build a call asks the harness a question, and the harness may run a
+//! **No lock is held while one of these is called,** but for `Clock`'s readings, `Tell` and
+//! `Chance`. In the test build a call asks the harness a question, and the harness may run a
 //! whole pass of the main loop before it answers, on the same thread. The one exception is the
 //! lock that keeps two sync answers apart, which stays held across `ask_report`, `Command::Stop`
 //! and `Command::AnswerWarning`.
@@ -65,6 +65,38 @@ pub trait Clock: Send + Sync {
     fn sleep(&self, seconds: f64);
     /// Wait even while stopping: for the light, which is put back then too.
     fn pause(&self, seconds: f64);
+
+    /// `now`, or the computer's clock that also goes on while it sleeps, where `now` stands still.
+    fn counting(&self) -> f64 {
+        self.now()
+    }
+
+    /// This moment, for `since` alone.
+    fn moment(&self) -> Moment {
+        Moment { now: self.now(), counting: self.counting(), wall: self.wall() }
+    }
+
+    /// The seconds since `moment`, a sleep of the computer included: the longest that any of the three
+    /// clocks shows. Whatever a command to the printer rests on is aged by this, never by `now` alone.
+    ///
+    /// The wall clock counts only once it is more than `WALL_STEP_S` ahead: a time server's correction is
+    /// no time that went by, and a wall clock put back hides nothing that the other two show.
+    fn since(&self, moment: Moment) -> f64 {
+        let own = self.now() - moment.now;
+        let wall = self.wall() - moment.wall;
+        own.max(self.counting() - moment.counting).max(if wall - own > WALL_STEP_S { wall } else { own })
+    }
+}
+
+/// The wall clock ahead of `now` by at most this much is a correction, not a sleep.
+pub const WALL_STEP_S: f64 = 5.0;
+
+/// A moment on each of the three clocks.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Moment {
+    now: f64,
+    counting: f64,
+    wall: f64,
 }
 
 // -- PenguinSlicer ----------------------------------------------------------------------------

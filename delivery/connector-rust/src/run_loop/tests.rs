@@ -9,7 +9,9 @@ mod evidence;
 mod jobs;
 mod pairing;
 mod pictures;
+mod sleeps;
 mod syncs;
+mod threads;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
@@ -23,6 +25,7 @@ use crate::camera_pictures::{self, Held};
 use crate::fakes::*;
 use crate::printer_link::{self, Unheard};
 use crate::settings::{Pairing, Settings};
+use crate::system::Threads;
 
 pub const P1: &str = "p1111111111111111";
 pub const P2: &str = "p2222222222222222";
@@ -89,11 +92,15 @@ pub struct Making {
     pub settings: Settings,
     pub folder: Arc<Folder>,
     pub held_jobs: bool,
-    pub held_sync: Option<Arc<FakeRunner>>,
+    pub held_sync: Option<Arc<dyn Runner>>,
     pub numbers: Vec<f64>,
     pub timing: Timing,
     /// Takes the pictures PenguinSlicer asks for, with a camera that always has one.
     pub pictures: bool,
+    /// Runs the jobs on this, in place of `runners`. No pass is then made in a job's waits.
+    pub threads: Option<Arc<Threads>>,
+    pub points: Arc<FakePoints>,
+    pub looked: Arc<dyn Fn(&Picture) + Send + Sync>,
 }
 
 pub fn printer(id: &str, serial: &str, name: &str) -> Printer {
@@ -129,6 +136,9 @@ impl Default for Making {
             numbers: vec![0.5],
             timing: Timing::default(),
             pictures: false,
+            threads: None,
+            points: FakePoints::new(|_| Ok(())),
+            looked: Arc::new(|_| {}),
         }
     }
 }
@@ -234,15 +244,15 @@ impl World {
             chance,
             tell: tell.clone(),
             timing: making.timing,
-            runners: runners.clone(),
+            runners: making.threads.clone().map_or(runners.clone() as Arc<dyn Runners>, |threads| threads),
             check: check.clone(),
-            points: FakePoints::new(|_| Ok(())),
+            points: making.points,
             instance: "instance".into(),
             pair: "connector pair".into(),
             start_printer: Box::new(start_printer),
-            looked: Arc::new(|_| {}),
+            looked: making.looked,
             planted: Planted::default(),
-            held_sync: making.held_sync.map(|runner| runner as Arc<dyn Runner>),
+            held_sync: making.held_sync,
             run_facts: None,
             telemetry: None,
             messages: None,
@@ -262,9 +272,9 @@ impl World {
             pictures,
             then: Mutex::default(),
         });
-        let me: Weak<Self> = Arc::downgrade(&world);
+        let (me, on_threads): (Weak<Self>, _) = (Arc::downgrade(&world), making.threads.is_some());
         world.clock.in_sleep(move |_| {
-            if let Some(world) = me.upgrade() {
+            if let Some(world) = me.upgrade().filter(|_| !on_threads) {
                 world.meanwhile();
             }
         });

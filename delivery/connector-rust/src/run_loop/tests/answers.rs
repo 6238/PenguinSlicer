@@ -212,6 +212,21 @@ fn a_named_file_is_removed_only_while_the_printer_is_free() {
 }
 
 #[test]
+fn no_file_is_removed_while_a_delivery_job_runs() {
+    // The job is under way and has started nothing: the printer reads as free.
+    let world = World::made(Making { held_jobs: true, ..Making::default() });
+    world.answer(jobs(&[job(JOB)]));
+    world.tick(1.0);
+    world.answer(remove("vase-j7e2b1d0.gcode.3mf"));
+    (0..3).for_each(|_| world.tick(5.0));
+    assert_eq!(deletes(&world), 0);
+    assert!(world.runners.named("printer's jobs").release());
+    world.machine().shows("FINISH", OURS);
+    world.tick(5.0);
+    assert_eq!(deletes(&world), 1);
+}
+
+#[test]
 fn a_file_is_kept_while_a_start_is_unsettled_or_its_note_names_it() {
     use crate::start_record::{Note, Phase, save};
     let world = world();

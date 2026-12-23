@@ -54,9 +54,11 @@ from penguin_delivery_connector import printer as printer_module                
 from penguin_delivery_connector import print_stop, run_loop, start_record        # noqa: E402
 from penguin_delivery_connector import telemetry, warning_answer                 # noqa: E402
 from penguin_delivery_connector.printer_messages import PrinterMessages          # noqa: E402
+from penguin_delivery_connector.real_time import RealTime                        # noqa: E402
 from penguin_delivery_connector.relay_client import RelayClient                  # noqa: E402
 from penguin_delivery_connector.telling import Telling                           # noqa: E402
 
+REAL_TIME = RealTime(lambda: Clock.now, lambda: Clock.wall)
 #: The settings of time `open` may replace, by the run loop's names in lower case.
 SECONDS = ('start_slow_seconds', 'start_settle_seconds', 'leftover_end_seconds',
            'printer_wait_seconds', 'warning_report_wait_seconds')
@@ -444,7 +446,7 @@ class Printer(printer_module.PrinterLink):
                          printer_factory=lambda *_args: Library(wire,
                                                                         entry.printer_serial),
                          ports=entry.printer_ports(), clock=lambda: Clock.now,
-                         wall_clock=lambda: Clock.wall,
+                         wall_clock=lambda: Clock.wall, real_time=REAL_TIME,
                          sleep=lambda seconds: wire.ask('sleep', seconds=seconds), **heard)
 
     def snapshot(self):
@@ -792,7 +794,7 @@ class Build:
             addition_executor=(self.additions if additions_ == 'held'
                                else run_loop.InlineExecutor()),
             held_executor=self.held_syncs if message.get('held_sync') else None,
-            home=home.root)
+            home=home.root, real_time=REAL_TIME)
         if self.reports is not None:
             first = settings.first()
             telling.note('connector_started', 'the printer connector started',

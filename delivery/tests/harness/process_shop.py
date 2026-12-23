@@ -73,6 +73,11 @@ class ProcessShop(Shop):
         self.process.end()
         return False
 
+    def computer_sleeps(self, seconds):
+        """The connector's computer slept for so long: its wall clock went on, and the clock the
+        connector waits by stood still (Linux, macOS). Below zero, somebody put the clock back."""
+        self._clock_offset += seconds
+
     # -- the connector ---------------------------------------------------------------------
 
     def new_connector(self, instance=None):

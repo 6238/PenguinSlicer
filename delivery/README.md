@@ -1101,7 +1101,8 @@ front server; a store that does not take the write gives no yes.
 **A whole, fresh picture.** The printer may send only the fields that changed, so the
 connector keeps a merged **picture** of the printer. A picture is whole once a status
 document carrying the main state has arrived since the connector last connected to the
-printer, and fresh while the last status document is at most 15 seconds old. A picture
+printer, and fresh while the last status document is at most 15 seconds old, time in which
+the computer slept included. A picture
 that is not whole and fresh says nothing about whether a print is going on; the connector
 asks the printer for a complete status document every 10 seconds and waits.
 
@@ -1111,8 +1112,8 @@ upload. Both waits are before the gate, so a delivery job that is waiting can al
 cancelled. Only then does it ask the gate. On a yes it looks once more, without waiting:
 on a free printer it sends the start command, once; otherwise it sends nothing, removes
 the file from the printer and reports that the print was not started, which is true. A
-start command is never sent on an old or partial picture, on a picture that shows a print
-going on, or twice: a start command that fails on its way is not sent again, and the
+start command is never sent on an old or partial picture, on a yes from before the computer
+slept, on a picture that shows a print going on, or twice: a start command that fails on its way is not sent again, and the
 printer's status documents decide what became of it.
 
 **After the start command, the printer is held.** The connector sends that printer no other

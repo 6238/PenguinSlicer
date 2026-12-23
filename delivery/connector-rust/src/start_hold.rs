@@ -53,7 +53,7 @@ pub struct StartHold {
     last_state: Option<State>,
     state_changed: bool,
     /// The printer was out of sight for so long that a change may have been missed.
-    unwatched: bool,
+    pub unwatched: bool,
     last_at: Option<f64>,
     first_watch_at: Option<f64>,
     last_fresh_at: f64,

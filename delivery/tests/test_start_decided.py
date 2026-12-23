@@ -210,6 +210,75 @@ def test_a_printer_that_changes_while_the_gate_is_asked_is_not_started(tmp_path,
     assert_truthful(shop, job_id)
 
 
+# --- the computer sleeps ------------------------------------------------------------------
+
+HOURS = 3 * 3600
+
+
+def test_a_computer_that_sleeps_with_the_gates_yes_in_hand_starts_nothing(tmp_path):
+    """The clock the connector waits by stands still in the sleep, so the report it had would read
+    as seconds old: somebody may stand at the printer by now."""
+    shop = ProcessShop(tmp_path)
+    shop.online()
+    shop.link.before['start'] = lambda: shop.computer_sleeps(HOURS)
+    job_id = shop.send()
+    assert shop.drive(600, lambda: shop.final(job_id))
+    assert shop.printer.commanded == []
+    assert shop.report(job_id)['error']['code'] == 'delivery.printer_unreachable_at_start'
+    assert shop.relay_granted(job_id)
+    assert_truthful(shop, job_id)
+
+
+def test_a_computer_that_sleeps_between_the_look_and_the_command_starts_nothing(tmp_path):
+    """Shorter than the gate's yes is good for: the report alone is too old by then."""
+    shop = ProcessShop(tmp_path, points=('noted',))
+    shop.online()
+    shop.at_point('noted', lambda: shop.computer_sleeps(30))
+    job_id = shop.send()
+    assert shop.drive(600, lambda: shop.final(job_id))
+    assert shop.printer.commanded == []
+    assert shop.report(job_id)['error']['code'] == 'delivery.printer_unreachable_at_start'
+    assert_truthful(shop, job_id)
+    # Nothing holds the printer for a command that never went.
+    again = shop.send()
+    assert shop.drive(3600, lambda: shop.final(again))
+    assert shop.report(again)['state'] == 'done'
+
+
+@pytest.mark.parametrize('step', [4, -4, -HOURS])
+def test_a_clock_corrected_while_the_gate_is_asked_ends_no_healthy_job(tmp_path, step):
+    shop = ProcessShop(tmp_path)
+    shop.online()
+    shop.link.before['start'] = lambda: shop.computer_sleeps(step)
+    job_id = shop.send()
+    assert shop.drive(3600, lambda: shop.final(job_id))
+    assert len(shop.printer.commanded) == 1
+    assert shop.report(job_id)['state'] == 'done'
+
+
+def test_a_print_that_ended_while_the_computer_slept_is_found(tmp_path):
+    """The printer shows the print before this one finished; the computer sleeps right after the
+    start command and wakes to ours finished: the same main state, and never "not started"."""
+    shop = ProcessShop(tmp_path)
+    shop.online()
+    finished = dict(shop.printer._idle(), state='finished', percent=100)
+    shop.printer._snapshot = dict(finished, file=PREVIOUS, job_name=PREVIOUS)
+    start = shop.printer.start
+
+    def start_then_sleep(name):
+        accepted = start(name)
+        named = {key: shop.printer._snapshot[key] for key in ('file', 'job_name')}
+        shop.printer._snapshot, shop.printer.started_at = dict(finished, **named), None
+        shop.computer_sleeps(HOURS)
+        return accepted
+
+    shop.printer.start = start_then_sleep
+    job_id = shop.send()
+    assert shop.drive(1200, lambda: shop.final(job_id))
+    assert len(shop.printer.commanded) == 1
+    assert shop.report(job_id)['state'] == 'done'
+
+
 # --- defect 2: an end counts only if it is the end of this print -------------------------
 
 @pytest.mark.parametrize('lingering', ['finished', 'error', 'idle_error'])

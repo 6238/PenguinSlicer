@@ -13,6 +13,7 @@ from penguin_delivery_connector import printer as pr
 from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_connector import warning_answer as wa
 from penguin_delivery_connector.print_sighting import Watch
+from penguin_delivery_connector.real_time import RealTime
 from penguin_delivery_connector.relay_client import _read_warning_answers
 
 from connector_fakes import FakeBambuPrinter, FakeClock, FakeMqtt, running
@@ -154,6 +155,38 @@ class TestSentOnceForThatPauseAlone(WarningAnswerCase):
         self.printer.set(paused())
         self.loop.tick()
         assert self.answered == [] and self.held_answer('withdrawn')
+
+    def test_one_that_waited_through_a_sleep_of_the_computer_does_not_go(self):
+        """The waiting stands still on the connector's own clock (real_time.py)."""
+        wall = [0.0]
+        ages = RealTime(self.clock, lambda: self.clock() + wall[0])
+        self.loop.real_time = self.loop.sighting.real_time = ages
+        self.warn()
+        self.sync(dict(paused(), report_age_s=9))
+        wall[0] += 60                               # shorter than breaks the watch
+        self.printer.set(paused())
+        self.loop.tick()
+        assert self.answered == [] and self.held_answer('not_known')
+
+    def test_a_look_from_before_the_pause_does_not_forget_that_it_was_answered(self):
+        """The main loop took its picture, then the printer paused and the held sync's thread
+        answered that pause, then the main loop went on with its picture."""
+        plain = self.printer.snapshot
+
+        def answered_meanwhile():
+            self.printer.snapshot = plain
+            self.warn()
+            given = {'warning_answers': [dict(self.warned, printer=None)]}
+            self.loop._take_answer(given, {'changes': [], 'additions': None}, None)
+            return dict(running(OURS), printer_report={'gcode_state': 'RUNNING'})
+
+        self.printer.snapshot = answered_meanwhile
+        self.loop.runs[0].look()
+        assert len(self.answered) == 1
+        self.warn('try_again', answer_id=OTHER)
+        self.sync()
+        assert len(self.answered) == 1
+        assert self.held_answer('already_answered')
 
     def test_one_pause_is_sent_one_message_whatever_the_relay_gives(self):
         self.warn('try_again')

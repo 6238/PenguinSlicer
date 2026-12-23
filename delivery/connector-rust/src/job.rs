@@ -29,6 +29,9 @@ use crate::system::{fault_of, said};
 use crate::telemetry::{fields, round};
 use crate::{paths, printer_values, python_json, retrying};
 
+/// CHOICE: the start gate's yes is good for this long from the ask. Far above the time PenguinSlicer has to
+/// answer: only a sleep of the computer passes it.
+const GATE_YES_S: f64 = 60.0;
 const DOWNLOAD_ATTEMPTS: u32 = 3;
 const UPLOAD_ATTEMPTS: u32 = 3;
 
@@ -107,6 +110,10 @@ impl PrinterRun {
     pub(crate) fn handle_job(self: &Arc<Self>, job: &str, given: &Value) {
         let ended = catch_unwind(AssertUnwindSafe(|| JobRun { run: self, job, given }.go()));
         let broke = |fault: Fault| {
+            // The start command may have gone before the fault: its note holds the printer.
+            if self.state().hold.is_none() {
+                self.hold_from_note();
+            }
             let fault = Fault { message: one_line(&fault.message), ..fault };
             let doing = self.doing().unwrap_or("other");
             let line = format!("job {job} failed unexpectedly: {}", fault.message);
@@ -257,7 +264,8 @@ impl JobRun<'_> {
             // A start granted means that the file was uploaded.
             self.run.state().printer_file = Some(name.clone());
             self.stage("starting", json!({}));
-            return self.await_start(name, self.rebuilt_hold(self.job, name, granted_age_s));
+            let hold = self.rebuilt_hold(self.job, name, granted_age_s);
+            return self.await_start(name, hold, self.run.shared.clock.moment());
         }
         if self.given["cancel"] == true {
             return self.end_cancelled(None);
@@ -763,6 +771,7 @@ impl JobRun<'_> {
             self.run.link.whole_report();
             self.stage("starting", json!({}));
             let asked = self.run.now();
+            self.run.state().gate_asked = Some(shared.clock.moment());
             let answer = shared.relay.start_gate(self.job, &shared.instance);
             let took = ((self.run.now() - asked) * 1000.0) as i64;
             let answered =
@@ -819,14 +828,15 @@ impl JobRun<'_> {
                     answered("refused");
                     let text = "another connector holds the start of this job; not starting it here";
                     self.note("start_held_elsewhere", text, json!({}));
-                    self.await_start(name, self.rebuilt_hold(self.job, name, None))?;
+                    self.await_start(name, self.rebuilt_hold(self.job, name, None), shared.clock.moment())?;
                     return Err(Ended::Done);
                 }
             }
         }
     }
 
-    /// Past the gate: one look, no wait, then the start command or none at all.
+    /// Past the gate: one look, no wait, then the start command or none at all. The yes and the picture may
+    /// be from before the computer slept: right before the command, both must still be young.
     fn start(&self, name: &str, source: Option<Source>) -> Step {
         let run = self.run;
         let shared = &run.shared;
@@ -834,6 +844,8 @@ impl JobRun<'_> {
         if run.state().forgotten {
             return Err(Ended::Stopped);
         }
+        // Before the look, so that no sleep falls between.
+        let looked = shared.clock.moment();
         let picture = run.picture_after_the_gate();
         // Started already, by another connector with the same pairing: never again.
         let already = format!("the printer is already printing {name}; not starting it again");
@@ -878,6 +890,18 @@ impl JobRun<'_> {
             let detail = format!("{}: {}; not started", path.display(), one_line(&error.to_string()));
             let reason = "could not save the note of the start command, so it was not sent";
             return self.end(failure("delivery.start_not_recorded", reason, detail));
+        }
+        let yes_s = run.state().gate_asked.map_or(f64::INFINITY, |at| shared.clock.since(at));
+        let report_s = (picture.report_age_s as f64 + shared.clock.since(looked)).floor();
+        if yes_s > GATE_YES_S || !printer_values::fresh(report_s) {
+            let _ = paths::remove(&run.state().start_note.clone());
+            self.remove(name);
+            let detail = format!(
+                "past the start gate, PenguinSlicer's yes was {yes_s:.0} s old and the printer's report \
+                 {report_s:.0} s, as when the computer slept; not started"
+            );
+            let reason = "too much time went by just before the start";
+            return self.end(failure("delivery.printer_unreachable_at_start", reason, detail));
         }
         self.note("starting", "starting the print", json!({}));
         // A fault on the way out is one more way not to know whether the command went.
@@ -929,7 +953,7 @@ impl JobRun<'_> {
         self.stage("starting", json!({ "start_sent": true }));
         let text = format!("start accepted; waiting for the printer to report {name}");
         self.note("start_accepted", &text, json!({}));
-        self.await_start(name, hold)
+        self.await_start(name, hold, looked)
     }
 
     /// The look after the gate for an AMS slot. Only a slot that the report lists and shows empty refuses
@@ -962,8 +986,9 @@ impl JobRun<'_> {
     ///
     /// While the printer is silent nothing is counted, since it may be printing the file, and it is asked
     /// for a whole report. So this wait has no end of its own: PenguinSlicer marks the job stale, and it
-    /// goes on the moment the printer speaks.
-    fn await_start(&self, name: &str, mut hold: StartHold) -> Step {
+    /// goes on the moment the printer speaks. `looked` is this process's last look at the printer, before the
+    /// command.
+    fn await_start(&self, name: &str, mut hold: StartHold, mut looked: Moment) -> Step {
         let run = self.run;
         let timing = &run.shared.timing;
         let due = |last: Option<f64>, now: f64, every: f64| last.is_none_or(|at| now - at >= every);
@@ -978,9 +1003,13 @@ impl JobRun<'_> {
         let (mut last_request, mut last_log, mut last_slow_log) = (None, None, None);
         let mut last_hold_check = run.now();
         let mut asked_s = 0.0;
+        let clock = &run.shared.clock;
         loop {
             self.check_stop()?;
             let picture = run.picture();
+            // The computer slept: the print may have ended.
+            hold.unwatched |= clock.since(looked) >= timing.leftover_end_seconds;
+            looked = clock.moment();
             let now = run.now();
             let fresh = is_fresh(&picture);
             self.note_first_status(name, &hold, &picture, now, fresh);

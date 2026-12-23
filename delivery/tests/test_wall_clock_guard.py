@@ -194,7 +194,7 @@ def test_a_real_clock_default_deep_in_the_connector_is_caught_and_names_the_test
     link.snapshot()
     taken = GUARD.take()
     assert taken and {v.what for v in taken} == {'time.monotonic'}
-    assert taken[0].where.split(':')[0].endswith('printer.py')
+    assert taken[0].where.split(':')[0].endswith('real_time.py')    # it reads the link's clock
     assert taken[0].via.startswith('tests/test_wall_clock_guard.py:')
 
 
