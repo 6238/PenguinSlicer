@@ -122,6 +122,15 @@ impl Wire {
         if message.get("tell") != Some(&json!("hello")) && message.get("tell").is_some() {
             return;
         }
+        Self::write(&mut said);
+    }
+
+    /// What was told and waits for the next line that is answered.
+    fn write_told(&self) {
+        Self::write(&mut held(&self.said));
+    }
+
+    fn write(said: &mut String) {
         let mut out = io::stdout().lock();
         if out.write_all(said.as_bytes()).and_then(|()| out.flush()).is_err() {
             wrong("the harness went away");
@@ -280,6 +289,7 @@ fn open(wire: &Arc<Wire>, message: &Value) -> Connector {
 
     let home = PathBuf::from(text(message, "home"));
     let failed = |why: String| -> ! {
+        wire.write_told();
         eprintln!("{why}");
         exit(FAILED)
     };
