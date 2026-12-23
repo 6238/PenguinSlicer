@@ -366,8 +366,7 @@ fn open(wire: &Arc<Wire>, message: &Value) -> Connector {
     let tells = |reports, settings: &settings::Settings| -> Arc<dyn Tell> {
         let screen = wire.clone();
         let shown = move |line: &str| screen.tell(json!({"tell": "line", "text": line, "screen": true}));
-        let teller =
-            Teller::new(Box::new(shown), None, reports, clock.clone(), secrets.clone(), settings);
+        let teller = Teller::new(Box::new(shown), None, reports, clock.clone(), secrets.clone(), settings);
         Arc::new(Lines { teller, wire: wire.clone(), secrets: secrets.clone() })
     };
     // The reports name the connector, so its id is settled before there are any.

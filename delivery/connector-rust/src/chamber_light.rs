@@ -20,6 +20,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value, json};
 
 use crate::ports::Clock;
+use crate::printer_link::PrinterLink;
 use crate::printer_values::{
     LIGHT_AGAIN_S, LIGHT_OFF, LIGHT_OFF_S, LIGHT_ON, LIGHT_ON_S, LIGHT_OWED_S, LIGHT_SETTLE_S, LIGHT_TRIES,
     LIGHTS,
@@ -35,6 +36,17 @@ pub trait Lamp: Send + Sync {
     fn report(&self) -> Option<Map<String, Value>>;
     /// Send the light's command, `Command::Light`. True when it left.
     fn switch_light(&self, light: &'static str, on: bool) -> bool;
+}
+
+impl Lamp for PrinterLink {
+    fn report(&self) -> Option<Map<String, Value>> {
+        let report = self.current_report();
+        (!report.is_empty()).then(|| (*report).clone())
+    }
+
+    fn switch_light(&self, light: &'static str, on: bool) -> bool {
+        PrinterLink::switch_light(self, light, on).left()
+    }
 }
 
 /// The light of a picture, in the contract's words.

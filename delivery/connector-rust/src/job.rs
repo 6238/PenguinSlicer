@@ -120,7 +120,7 @@ impl PrinterRun {
             Ok(Ok(()) | Err(Ended::Done)) => {}
             Ok(Err(Ended::Broken(why))) => {
                 broke(Fault { kind: "BadJob".into(), message: why, place: None });
-            },
+            }
             Ok(Err(Ended::Stopped)) => {
                 let (kind, text) = if self.state().forgotten {
                     let text =

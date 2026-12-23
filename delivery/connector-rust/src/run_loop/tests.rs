@@ -8,16 +8,18 @@ mod answers;
 mod evidence;
 mod jobs;
 mod pairing;
+mod pictures;
 mod syncs;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 
 use serde_json::{Value, json};
 
 use super::*;
 use crate::abilities;
+use crate::camera_pictures::{self, Held};
 use crate::fakes::*;
 use crate::printer_link::{self, Unheard};
 use crate::settings::{Pairing, Settings};
@@ -77,6 +79,8 @@ pub struct World {
 
     pub machines: Arc<Mutex<BTreeMap<String, Arc<Machine>>>>,
     pub run_loop: Arc<RunLoop>,
+    /// The answers to the asks for a picture.
+    pub pictures: Arc<Mutex<Vec<Value>>>,
     /// To be done in a wait, once the clock is there.
     then: Mutex<Vec<(f64, Then)>>,
 }
@@ -88,6 +92,8 @@ pub struct Making {
     pub held_sync: Option<Arc<FakeRunner>>,
     pub numbers: Vec<f64>,
     pub timing: Timing,
+    /// Takes the pictures PenguinSlicer asks for, with a camera that always has one.
+    pub pictures: bool,
 }
 
 pub fn printer(id: &str, serial: &str, name: &str) -> Printer {
@@ -122,6 +128,7 @@ impl Default for Making {
             held_sync: None,
             numbers: vec![0.5],
             timing: Timing::default(),
+            pictures: false,
         }
     }
 }
@@ -197,6 +204,26 @@ impl World {
             };
             Serving { link: PrinterLink::new(around, printer.place(), None, None), looks: None }
         };
+        let pictures: Arc<Mutex<Vec<Value>>> = Arc::default();
+        let its_loop: Arc<OnceLock<Weak<RunLoop>>> = Arc::default();
+        let taken = making.pictures.then(|| {
+            let (sent, its_loop) = (pictures.clone(), its_loop.clone());
+            CameraPictures::new(camera_pictures::Around {
+                clock: clock.clone(),
+                tell: tell.clone(),
+                runners: runners.clone(),
+                home: home.clone(),
+                printer: Box::new(move |id| {
+                    let run = its_loop.get()?.upgrade()?.run_for(Some(id))?;
+                    Some(Held { place: run.link.place(), lamp: run.link.clone() })
+                }),
+                send: Box::new(move |body, _| {
+                    lock(&sent).push(body);
+                    Ok(())
+                }),
+                take: Box::new(|_, clock, _, _| Ok((b"picture".to_vec(), clock.now()))),
+            })
+        });
         let token = making.settings.token.clone();
         let run_loop = RunLoop::new(Around {
             writer: Arc::new(SettingsWriter::new(&home, making.settings)),
@@ -219,8 +246,9 @@ impl World {
             run_facts: None,
             telemetry: None,
             messages: None,
-            pictures: None,
+            pictures: taken,
         });
+        its_loop.set(Arc::downgrade(&run_loop)).unwrap();
         let world = Arc::new(Self {
             folder: making.folder,
             clock,
@@ -231,6 +259,7 @@ impl World {
 
             machines,
             run_loop,
+            pictures,
             then: Mutex::default(),
         });
         let me: Weak<Self> = Arc::downgrade(&world);

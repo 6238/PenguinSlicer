@@ -24,10 +24,12 @@ use crate::watches::PrinterWatch;
 
 const TYPED: &str = "typed";
 
+type MakePort = dyn Fn(&Printer) -> Arc<dyn PrinterPort> + Send + Sync;
+
 /// What every printer's link and looking stand on.
 pub struct Around {
     /// Makes the connections to a printer, not yet begun.
-    pub port: Box<dyn Fn(&Printer) -> Arc<dyn PrinterPort> + Send + Sync>,
+    pub port: Box<MakePort>,
     pub clock: Arc<dyn Clock>,
     pub stop: Stop,
     pub chance: Arc<dyn Chance>,
