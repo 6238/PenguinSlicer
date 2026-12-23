@@ -189,6 +189,7 @@ CONNECT_PAGE = """<!doctype html>
 <p id="connect-message" hidden></p>
 <p id="connect-remedy" hidden></p>
 <p><button id="connect" type="button">Connect</button></p>
+<p><a id="connect-tab" href="/" target="_blank" rel="noopener" hidden>Open PenguinSlicer in its own tab</a></p>
 </main>
 <script type="module" src="/open/connect.js"></script>
 </body></html>
@@ -203,10 +204,14 @@ WINDOW_END_PAGE = """<!doctype html>
 </body></html>
 """
 SIGNED_IN_SENTENCE = "You are signed in to PenguinSlicer. This window closes by itself."
+PRESS_SENTENCE = "You are signed in to PenguinSlicer. Press Continue to go back to Onshape."
+CONTINUE = '<p><button id="window-end-continue" type="button">Continue</button></p>'
 
 
-def window_end_page(report=None):
-    """The small window's last page: signed in, or failed with `report`."""
+def window_end_page(report=None, press=False):
+    """The small window's last page: signed in (closed by a press when `press`), or failed with `report`."""
+    if report is None and press:
+        return WINDOW_END_PAGE.format(outcome="signed_in", sentences=f"<p>{PRESS_SENTENCE}</p>{CONTINUE}", report="")
     if report is None:
         return WINDOW_END_PAGE.format(outcome="signed_in", sentences=f"<p>{SIGNED_IN_SENTENCE}</p>", report="")
     sentences = "".join(f"<p>{html.escape(s)}</p>" for s in (report["message"], report["remedy"]))
@@ -578,6 +583,9 @@ class FakeFrontServer:
         # answered 401 front.not_signed_in, while `/signin` and the page load as usual, so the page's
         # trip comes back still not signed in.
         self.withhold_cookie = False
+        # How the small window's cookie is marked: as on one machine, or as hosted ("SameSite=None;
+        # Secure"), which a browser sends to a page inside another site when it sends any.
+        self.same_site = "SameSite=Lax"
         # The front server's check of the wizard's mark, from phase 3: a changing request without
         # `X-PenguinSlicer-Wizard: 1` is answered 403 front.not_from_wizard. BELIEVED: the
         # contract's rule, built by the front server's own lane; the joined run shows it.
@@ -640,8 +648,8 @@ class FakeFrontServer:
                     if report is not None:
                         self.answer(401, TYPES[".html"], window_end_page(report).encode("utf-8"), page=True)
                     else:
-                        self.answer(200, TYPES[".html"], window_end_page().encode("utf-8"), page=True, headers={
-                            "Set-Cookie": f"penguinslicer={server.cookie}; HttpOnly; Path=/; SameSite=Lax"})
+                        self.answer(200, TYPES[".html"], window_end_page(press=query.get("press") == ["1"]).encode("utf-8"), page=True, headers={
+                            "Set-Cookie": f"penguinslicer={server.cookie}; HttpOnly; Path=/; {server.same_site}"})
                     return
                 if method == "GET" and route == "/" and query.get("in") == ["onshape"]:
                     # Inside Onshape's panel (phase 4): a page id for every load, written into the

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="0f2dbd1edb3bd4c9bc0a2e24116f0a575ea3c96369f9e85bd6f4ef5a2af87d01">
+<meta name="penguin-docs-inputs" content="232e37885488fd1f436f84a47652a0b2671f6f5cb6f8a20526042dd0d816224c">
 <title>Signing in, signing out and your Onshape group · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -139,7 +139,7 @@ as in a tab. Allow it.</li>
 straight away, with nothing about signing in. There you stay signed in for as long as you
 stay signed in to Onshape.</p>
 <p>If the browser blocks the small window, the panel says &quot;Your browser blocked the sign-in window.&quot;
-and &quot;Allow pop-ups for Onshape (the icon at the right of the address bar) and press Connect again.&quot;
+and &quot;Allow pop-ups for Onshape in your browser and press Connect again.&quot;
 Chrome keeps that permission for the Onshape tab, not for PenguinSlicer.</p>
 <p>If the small window closes without signing you in, the panel shows the same messages as the failed
 sign-in page above, in place of the step, with <strong>Connect</strong> under them. If PenguinSlicer does not
@@ -150,16 +150,38 @@ Onshape can take a while. It shows a failure only once the window has closed.</p
 <p>If your sign-in runs out while the panel is open, <strong>Connect</strong> appears in place of the step's
 content. Press it. Once the small window closes with you signed in, the step comes back and
 PenguinSlicer repeats what it was doing.</p>
+<h3 id="connect-in-safari-firefox-and-brave">Connect in Safari, Firefox and Brave</h3>
+<p>These browsers keep a panel inside another site signed out until you allow it. Chrome does the same
+if you block cookies from other sites. So <strong>Connect</strong> takes one step more there:</p>
+<ol>
+<li>Press <strong>Connect</strong> and sign in as above. The small window says &quot;You are signed in to
+PenguinSlicer. Press Continue to go back to Onshape.&quot; Press it.</li>
+<li>The panel says &quot;Your browser keeps this panel signed out.&quot; and &quot;Press Connect again, and press
+Allow if your browser asks.&quot; Do so. The Parts step opens.</li>
+</ol>
+<p>Next time, the panel opens by itself or after one press of <strong>Connect</strong>. If it says &quot;You are not
+signed in to PenguinSlicer.&quot; and &quot;Press Connect again.&quot;, your sign-in ran out or the browser took its
+permission back.</p>
+<p>Some browsers refuse, and Brave is expected to. The panel then says &quot;Your browser does not let
+PenguinSlicer sign in inside Onshape.&quot; and &quot;Open PenguinSlicer in its own tab and upload your parts
+there. Or allow cookies from other sites for Onshape in your browser's settings, then open this panel
+again.&quot; The link under it, <strong>Open PenguinSlicer in its own tab</strong>, opens the tab. It does everything
+the panel does except take clicks from Onshape.</p>
 <h3 id="a-different-person-at-the-same-computer">A different person at the same computer</h3>
 <p>PenguinSlicer follows Onshape. When the person signed in to Onshape is not the one PenguinSlicer
 has signed in, PenguinSlicer signs in again for the new person. The parts kept in the browser belong
 to the person who made them, so when a different person signs in, PenguinSlicer clears the previous
 person's stored parts. Nobody is shown another person's work.</p>
 <h2 id="browsers">Browsers</h2>
-<p>Chrome is the supported browser. Edge is tested and works. Firefox is not tested.</p>
-<p>PenguinSlicer refuses Safari, in a tab and in Onshape's right panel, because parts of it cannot be relied
-on there. Safari shows a plain page: &quot;PenguinSlicer needs Chrome.&quot; and &quot;It does not work in Safari.
-Open this address in Chrome; Edge works too.&quot;</p>
+<p>Chrome is the supported browser. Edge is tested and works.</p>
+<p>Safari, Firefox and Brave are expected to work, going by what their makers document, but nobody has
+tested them. In a tab they work like Chrome. In Onshape's right panel, Safari and Firefox need
+<a href="/docs/signing-in#connect-in-safari-firefox-and-brave">one more press</a>, and Brave needs you to allow cookies from
+other sites for Onshape. If something does not work in one of them, use Chrome, and
+<a href="/docs/when-something-goes-wrong#reporting-a-problem">report it</a>.</p>
+<p>Internet Explorer cannot run PenguinSlicer, and neither can an old version of another browser.
+You see &quot;PenguinSlicer does not work in this browser. Use a current version of Chrome, Edge,
+Firefox, Safari or Brave.&quot;</p>
 <h2 id="sign-out">Sign out</h2>
 <p>In a browser tab, a quiet <strong>Sign out</strong> link sits at the foot of every step, under the Back and Next
 buttons. Inside Onshape's right panel there is none, since there you stay signed in for as long as you are

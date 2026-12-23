@@ -789,8 +789,8 @@ goes on watching for as long as the window stays open, since a first approval of
 may take longer; it shows a failure only once the window has closed. The window is opened
 in the press itself, before anything else, so that the browser counts it as the user's
 own act. When the browser blocks it anyway, the panel says so in place: "Your browser
-blocked the sign-in window." and "Allow pop-ups for Onshape (the icon at the right of the
-address bar) and press Connect again." The browser keeps that permission for the Onshape
+blocked the sign-in window." and "Allow pop-ups for Onshape in your browser and press
+Connect again." The browser keeps that permission for the Onshape
 tab, not for PenguinSlicer. Every step of this, from the press to the answer, is recorded
 in the server's log, so that a sign-in that goes wrong in someone's Onshape can be
 understood without them.
@@ -812,7 +812,7 @@ session to expire.
 **When the trip fails,** and only then, the user reads something about signing in. The
 user is signed out of Onshape and does not sign in, or refuses Onshape's request, or
 Onshape does not answer. What the user then sees is a plain page that the front server
-serves, as for Safari below, since the wizard's code cannot run without a sign-in: in the
+serves, since the wizard's code cannot run without a sign-in: in the
 wizard's look, with the header's first line and no printer-status icon, and one message,
 with the front server's sentences, of this kind: "PenguinSlicer could not sign you in with Onshape.",
 then what is specific ("You did not allow PenguinSlicer to read your Onshape account. It
@@ -847,11 +847,18 @@ so a user who opens PenguinSlicer at least once in thirty days is not asked to s
 again in that browser. It can also end early for everyone at once, when the key that protects it is replaced in an emergency; the page then makes the
 trip as above.
 
-**A browser that is not supported.** Chrome is the supported browser and Safari is not
-supported ([Browsers other than Chrome](#browsers-other-than-chrome)). What a user of
-Safari is shown is the front server's to serve, since the wizard's code cannot be relied
-on there: a plain page saying that PenguinSlicer needs Chrome
-([the front server's guide](../front/README.md#signing-in)).
+**A browser that keeps the sign-in from the panel.** Safari, Firefox and Brave do not send the
+sign-in to a page inside another site, and Chrome does not when its user blocks cookies from
+other sites. In a tab nothing changes. In the panel the small window ends with a Continue
+button, and the panel then says "Your browser keeps this panel signed out." and asks for a
+second press of Connect, at which it asks the browser for the sign-in. Where the browser gives
+it, the wizard opens, and later panels need one press or none. Where it refuses, as Brave does,
+the panel says "Your browser does not let PenguinSlicer sign in inside Onshape." with a link,
+**Open PenguinSlicer in its own tab**. The page never tries again unasked, so it cannot load
+without end.
+
+**A browser that cannot run the wizard,** such as Internet Explorer, shows one sentence in place
+of the wizard ([Browsers other than Chrome](#browsers-other-than-chrome)).
 
 What of this section can only be confirmed inside real Onshape, and what follows if it
 cannot, is under
@@ -3759,15 +3766,22 @@ designed for a mouse.
 
 ### Browsers other than Chrome
 
-Chrome is supported: the current stable version, on a desktop or laptop. The design
-inside Onshape's panel depends on a browser that lets a page embedded in another site
-keep a cookie and storage of its own, which is how Chrome behaves and what the sign-in
-and the stored plates were designed around; Chrome is also the browser every measurement
-in this guide is made in. Edge is tested, since it is built on the same engine as Chrome
-and schools issue it, which costs a second run of the checks that need a real browser.
-Safari is not supported, in the panel or outside it: nothing is designed or tested for
-it, and a user of Safari is shown a plain page by the front server
-([Signing in](#signing-in)). Any other browser is neither tested nor blocked.
+Chrome is supported: the current stable version, on a desktop or laptop, and every
+measurement in this guide is made in it. Edge is tested, since it is built on the same
+engine as Chrome and schools issue it, which costs a second run of the checks that need a
+real browser.
+
+Safari, Firefox and Brave are expected to work, from their documentation. Nobody has tried
+them. The sign-in inside Onshape's panel is where they differ, and it is tested in Chromium
+set to block cookies from other sites ([Signing in](#signing-in)). In Brave the panel is
+expected to stay signed out unless its user allows those cookies; the tab does the whole job.
+What each browser documents about everything the page uses, and what was changed for it, is in
+[PenguinSlicer in browsers other than Chrome](../docs/research/2026-12-23-other-browsers.md).
+
+The oldest versions that have all the page needs are Chrome 105, Edge 105, Firefox 113 and
+Safari 16.4. An older one, and Internet Explorer in any version, shows "PenguinSlicer does not
+work in this browser. Use a current version of Chrome, Edge, Firefox, Safari or Brave." The
+page finds this out by trying what it needs, never from the browser's name.
 
 ## Accessibility
 

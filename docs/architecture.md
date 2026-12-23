@@ -381,8 +381,7 @@ The whole of this, with the allowance, the routes that need no sign-in and the p
 against requests from other sites, is in
 [the front server's guide](../front/README.md#signing-in), and what a user sees is in
 [the wizard's guide](../wizard/README.md#signing-in). Chrome is the supported browser and
-Edge is tested; Safari is not supported, and the front server shows a user of Safari a
-plain page saying that PenguinSlicer needs Chrome
+Edge is tested; Safari, Firefox and Brave are expected to work from their documentation
 ([Browsers other than Chrome](../wizard/README.md#browsers-other-than-chrome)).
 
 ## Printers

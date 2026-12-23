@@ -14,7 +14,7 @@ const OWN = 'https://penguinslicer.popcornpenguins.com';
 const FAILED = { code: 'front.sign_in_refused', message: 'refused', remedy: 'again', retryable: false, detail: 'd' };
 const NOT_SIGNED_IN = { code: 'front.not_signed_in', message: 'not', remedy: 'connect', retryable: false, detail: 'd' };
 
-function make({ blocked = false, answers = [] } = {}) {
+function make({ blocked = false, answers = [], restricted = false } = {}) {
   const clock = new FakeClock();
   const lines = recordingLines();
   const events = [];
@@ -30,6 +30,7 @@ function make({ blocked = false, answers = [] } = {}) {
     record: (kind, fields) => lines.add(kind, fields),
     pageId: PAGE_ID,
     origin: OWN,
+    restricted: () => restricted,
   });
   trip.subscribe((e) => events.push(e));
   const hear = (data, { origin = OWN, source = window } = {}) => handler({ data, origin, source });
@@ -172,4 +173,23 @@ test('no code, token or report detail of a trip reaches a line: only the report\
   await clock.advance(WATCH_MS);
   const text = JSON.stringify(lines.lines);
   for (const secret of ['SECRETCODE', 'SECRETSTATE', 'SECRETTOKEN']) assert.equal(text.includes(secret), false, secret);
+});
+
+test('the window said signed in and the panel is not: the browser withheld the cookie', async () => {
+  const { trip, events, hear, clock, window } = make();
+  trip.press();
+  hear({ penguinslicer: 'signed_in' });
+  await settle();
+  window.closed = true;
+  await clock.advance(WATCH_MS);
+  assert.deepEqual(events, [{ outcome: 'failed', report: NOT_SIGNED_IN, withheld: true }]);
+});
+
+test('in a browser that keeps the panel\'s cookies from it, the window asks for a press, and a trip with no message counts as withheld', async () => {
+  const { trip, order, events, clock, window } = make({ restricted: true });
+  trip.press();
+  assert.deepEqual(order[0], ['open', `/signin?window=1&page=${PAGE_ID}&press=1&return=%2F`]);
+  window.closed = true;
+  await clock.advance(WATCH_MS);
+  assert.equal(events[0].withheld, true);
 });

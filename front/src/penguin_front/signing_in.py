@@ -16,7 +16,8 @@ here calls Onshape (`identity.sign_in_dev_identity`).
 
 The callback's two endings are each one function, `_signed_in` and `_failed`. From phase 4 a
 trip made in the small window that the Connect button opens (`/signin?window=1&page=<page
-id>`) keeps `window` and `page` in the trip's cookie, and every ending of it, the
+id>`, with `press=1` when the browser keeps the sign-in out of the panel) keeps `window`,
+`page` and `press` in the trip's cookie, and every ending of it, the
 development identity's and a front server not set up for signing in included, is the small
 window's last page (`plain_pages.window_end`) with the status that ending has; the trip's
 lines (`sign_in_trip`, `sign_in`, `error`) then carry `window` and the `page_id`.
@@ -118,19 +119,20 @@ def _window_of_request():
     return window, page if is_page_id(page) else None
 
 
-def _trip_fields(window, page_id):
+def _trip_fields(window, page_id, press=False):
     """The fields of the trip's lines: `window`, and `page_id` when known."""
     return {"window": window, **({"page_id": page_id} if page_id else {})}
 
 
 def signin():
-    """`GET /signin?return=<path>[&window=1&page=<page id>]`: the trip's start."""
+    """`GET /signin?return=<path>[&window=1&page=<page id>[&press=1]]`: the trip's start."""
     ctx = context()
     window, page_id = _window_of_request()
-    g.penguin_trip = {"window": window, "page_id": page_id}
+    press = window and request.args.get("press") == "1"
+    g.penguin_trip = {"window": window, "page_id": page_id, "press": press}
     if ctx["settings"].dev_identity:
         if window:
-            return _dev_identity_in_window(ctx, page_id)
+            return _dev_identity_in_window(ctx, page_id, press)
         return sign_in_dev_identity()
     return_to = safe_return(request.args.get("return", ""))
     if ctx["onshape"] is None:
@@ -141,6 +143,8 @@ def signin():
         fields["window"] = True
         if page_id:
             fields["page"] = page_id
+        if press:
+            fields["press"] = True
     trip = ctx["cookie_key"].seal_fields(fields)
     response = redirect(ctx["onshape"].approval_address(state), 302)
     name, attributes = _trip_cookie(ctx)
@@ -150,11 +154,11 @@ def signin():
     return response
 
 
-def _dev_identity_in_window(ctx, page_id):
+def _dev_identity_in_window(ctx, page_id, press):
     """`/signin?window=1` with the development identity on: its cookie, and the small
     window's last page, signed in, at once."""
     identity = DEV_IDENTITY.used(ctx["clock"].now())
-    response = plain_pages.window_end(None)
+    response = plain_pages.window_end(None, press=press)
     set_cookie_for(response, identity)
     ctx["log"].write("sign_in", user_key=identity.user_id, user_name=identity.user_name,
                      groups=[{"id": gid, "name": name} for gid, name in identity.groups],
@@ -179,7 +183,8 @@ def callback():
     return_to = trip["return"] if trip is not None else "/"
     page = trip.get("page") if trip is not None else None
     g.penguin_trip = {"window": trip is not None and trip.get("window") is True,
-                      "page_id": page if is_page_id(page) else None}
+                      "page_id": page if is_page_id(page) else None,
+                      "press": trip is not None and trip.get("press") is True}
     address = address_key(client_of(request.environ, ctx["settings"])[0])
     try:
         # Counted first, given back below when the sign-in succeeds: what stays counted is
@@ -277,7 +282,8 @@ def _signed_in(ctx, identity, return_to, calls):
     """The ending of a sign-in: the cookie, the `sign_in` line, and back to `return`; in the
     small window, its last page in place of going back."""
     trip = g.get("penguin_trip") or {"window": False, "page_id": None}
-    response = plain_pages.window_end(None) if trip["window"] else redirect(return_to, 302)
+    response = plain_pages.window_end(None, press=trip.get("press", False)) \
+        if trip["window"] else redirect(return_to, 302)
     set_cookie_for(response, identity)
     cookie = response.penguin_cookie
     ctx["sign_ins_failing"].finished()

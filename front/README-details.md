@@ -74,8 +74,7 @@ the signed-out page; [the two cookie keys](#two-cookie-keys-and-replacing-one) a
 procedure for replacing the cookie key and the Onshape app's secret; every
 [call to Onshape](#calls-to-onshape) counted, with
 [the calibration run](#the-calibration-run) of the stand-in; the defences against
-[requests from other sites](#requests-from-other-sites); the plain page for Safari
-([Serving the wizard's pages](#serving-the-wizards-pages)); and
+[requests from other sites](#requests-from-other-sites); and
 [the development identity](#the-development-identity)'s refusal to start on Railway or on an
 `https` address. And of phase 3's review fixes: the limit on failed sign-ins
 ([Signing in](#signing-in)), the cookie keys held to the relay's keys' form and the Onshape
@@ -430,11 +429,8 @@ followed by `-0000000`. A hosted release's image holds the built folder.
   immutable`; `401` `front.not_signed_in` without a sign-in, so that no browser without a
   signed-in user receives the wizard's code; `404` `front.no_such_request` for a name this
   release does not have.
-- **Safari** (phase 3). `GET /` from Safari, in a tab or in the panel, signed in or not,
-  answers `200` with a plain page saying that PenguinSlicer needs Chrome, and none of the
-  wizard's code. *Proposed:* Safari is recognised by a user agent that names `Safari` and
-  none of `Chrome`, `Chromium`, `CriOS` or `Edg`. Chrome is the supported browser and Edge
-  is tested ([the wizard's guide](../wizard/README.md#browsers-other-than-chrome)).
+- **Every browser gets the same page.** Chrome is the supported browser and Edge is tested; what
+  the others need is the page's own ([the wizard's details](../wizard/README-details.md#browsers)).
 - **The content security policy.** Every page answer carries the contract's whole
   `Content-Security-Policy` ([The wizard's built files](../contracts/wizard-front-server.md#the-wizards-built-files)),
   whose `frame-ancestors` is `'self'` on one machine and, hosted, from phase 4
@@ -468,14 +464,11 @@ otherwise, the fake Onshape's origin after either when `PENGUIN_ONSHAPE_EXTRA_OR
 given (one machine only) (`CSP_HOSTED`, `CSP_ONE_MACHINE`, `pages.policy`,
 `panel_rules.frame_ancestors`), on the plain pages too. From phase 4 `GET /` with
 `in=onshape` is `panel.panel_page`'s, and `load_pages` also reads the folder `open/`
-([Inside Onshape's panel](#inside-onshapes-panel-phase-4)). The Safari
-page (phase 3, `plain_pages.needs_chrome`) is decided before the sign-in, on the proposed
-rule (`plain_pages.is_safari`), and says "PenguinSlicer needs Chrome." and that it does not
-work in Safari, Edge working too.
+([Inside Onshape's panel](#inside-onshapes-panel-phase-4)).
 
 ### Tests
 
-Built: `tests/test_pages.py`, the Safari page among them (phase 3); the Connect page
+Built: `tests/test_pages.py`; the Connect page
 (phase 4) in `tests/test_panel_page.py`.
 
 - `GET /` with no cookie answers `302` to `/signin` with `return`, and the answer holds no
@@ -483,8 +476,7 @@ Built: `tests/test_pages.py`, the Safari page among them (phase 3); the Connect 
   `front.not_signed_in`.
 - With a cookie, `GET /` answers the page with the version in its `meta` and
   `private, no-cache`; an asset answers with `immutable`; an unknown asset `404`.
-- A Safari user agent receives the plain page, signed in and not, with no wizard code; a
-  Chrome and an Edge user agent receive the wizard (phase 3).
+- A Chrome, Edge, Safari and Firefox user agent, and none, receive the wizard.
 - Every page answer carries the contract's whole content security policy, with
   `frame-ancestors` Onshape's hosts alone hosted and `'self'` on one machine.
 - The page is served with the placeholder replaced by the version, from a built folder the
@@ -1141,7 +1133,7 @@ Onshape's panel, panel context, pick, resolving, export, call, page id.
 
 `GET /` with `in=onshape` (`panel.panel_page`, reached from `pages.page`) makes a page id
 (`panel_rules.new_page_id`, a version 4 UUID in lowercase) whatever it answers, and writes
-`panel_page`: `page_id`, `answer` (`wizard`, `connect` or `needs_chrome`), `cookie` (`none`,
+`panel_page`: `page_id`, `answer` (`wizard` or `connect`), `cookie` (`none`,
 `unreadable`, `read`), `user_key` when read, `parameters` (at most 24, each `name` cut to 40
 with its shape, `panel_rules.shape`, and `value`, cut to 100, only for a value of Onshape's id
 form, a parameter of `VALUES_KEPT` (`in`, `workspaceOrVersion`, `locale`, `after`) or a
@@ -1151,8 +1143,8 @@ id's form. The wizard's page gets the panel's tags written just after the versio
 settings' tags (`Pages.panel_at`): `<meta name="penguinslicer-page-id">`, and when given the
 settings' `penguinslicer-onshape-extra-origin` and `penguinslicer-panel-lines-s`. No
 readable cookie answers the **Connect page** (`panel.CONNECT_PAGE`), the contract's markup
-exactly, `Cache-Control: private, no-cache`, under the policy of every page answer. Safari
-gets its plain page, without a page id in it. `GET /open/<file>` (`panel.open_file`) serves
+exactly, `Cache-Control: private, no-cache`, under the policy of every page answer.
+`GET /open/<file>` (`panel.open_file`) serves
 the files of the wizard's built folder `open/`, read once at start like the assets
 (`Pages.open_files`), with `Cache-Control: no-cache` and `nosniff`, no sign-in; any other
 name is `404` `front.no_such_request`. Tests: `tests/test_panel_page.py`,
@@ -1161,10 +1153,10 @@ name is `404` `front.no_such_request`. Tests: `tests/test_panel_page.py`,
 ### The small window (phase 4)
 
 `/signin?window=1&page=<page id>` keeps `window` and `page` (in a page id's form, else
-ignored) in the trip's cookie (`signing_in._window_of_request`), and every ending of that
+ignored), and `press=1`, in the trip's cookie (`signing_in._window_of_request`), and every ending of that
 trip, the development identity's and a front server not set up for signing in included, is
 the small window's last page (`plain_pages.window_end`) with the status that ending has:
-signed in, the one sentence; failed, the failed sign-in page's four sentences and the report
+signed in, the one sentence, or with `press` `WINDOW_PRESS` and `CONTINUE`; failed, the failed sign-in page's four sentences and the report
 in `<script type="application/json" id="window-end-report">` with every `<` written
 `<`. A callback whose trip's cookie cannot be read cannot know the trip was the
 window's, and answers the failed sign-in page. `sign_in_trip`, `sign_in` and the `error` of a
@@ -1402,7 +1394,7 @@ false), `page_version` when `X-PenguinSlicer-Page` has the version's form, and t
 own fields as `KINDS` checks them (a string cut to its length, a field of the wrong type or
 off its list left out, a field not named dropped; a `message` over 16,384 characters cut
 and marked `cut`). Without a readable cookie only `UNSIGNED_KINDS` (`opened`,
-`signin_window`, `signin_check`, `script_fault`, `message_sent`, the last for the Connect
+`signin_window`, `signin_check`, `storage_access`, `script_fault`, `message_sent`, the last for the Connect
 page's `applicationInit`) are kept; a cookie whose user is not the
 panel's is taken as signed in. The limits, each over an hour of the front server's clock
 (`RateLimit` with `window_s`): `PANEL_LINES_PER_PAGE_PER_HOUR` 600 for the user and the page
@@ -7117,7 +7109,7 @@ First, before anything else of this phase,
   hosting's to set);
 - signing in with Onshape outside Onshape: `/signin` and `/signin/callback`, the failed
   sign-in page, the three permissions, the thirty days extended by use, every call counted,
-  signing out and `/signed-out`, and the plain page for Safari (built against the stand-in for
+  signing out and `/signed-out` (built against the stand-in for
   Onshape, with [the calibration run](#the-calibration-run) for when the app's credentials
   exist; unproven against real Onshape);
 - the defences against requests from other sites: the wizard's mark, the origin check, and

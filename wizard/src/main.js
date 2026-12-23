@@ -50,7 +50,7 @@ import { SCREEN_HELP_TEXTS } from './help/screen-help-texts.js';
 import { createReloader } from './reloading.js';
 import { retryFirstWaitOf, retryWaitS, setRetryFirstWaitS, windowOpensAt } from './retry.js';
 import { realClock, steadyClock } from './seams/clock.js';
-import { goTo, pageAddress, reloadPage } from './seams/location.js';
+import { goTo, pageAddress, reloadPage, reloadWhenBroughtBack } from './seams/location.js';
 import { createSignInTrip, quietMoments } from './signing-in.js';
 import { createSignOut } from './signing-out.js';
 import { createGroups } from './groups.js';
@@ -88,6 +88,8 @@ const version = meta ? meta.content : '';
 // PENGUIN_RETRY_FIRST_WAIT_S, for a joined run that waits on no real time).
 const retryMeta = document.querySelector('meta[name="penguinslicer-retry-first-wait-s"]');
 setRetryFirstWaitS(retryFirstWaitOf(retryMeta ? retryMeta.content : null));
+
+reloadWhenBroughtBack(window);
 
 const store = createStore();
 const metaOf = (name) => {

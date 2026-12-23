@@ -407,7 +407,6 @@ writes the line `panel_page`, whatever it answers.
 
 | Status | When | Body |
 |---|---|---|
-| `200` | The browser is Safari, in a tab or in the panel, signed in or not | A plain page saying that PenguinSlicer needs Chrome, with none of the wizard's code (phase 3) |
 | `200` | Signed in | The wizard's page: an HTML file naming its code and style files under `/assets/`, with its version in `<meta name="penguinslicer-version" content="…">` |
 | `302` | Not signed in, outside Onshape's panel | To `/signin?return=<this path and query>`. In phase 2 the trip signs in the development identity at once |
 | `200` | Not signed in, inside Onshape's panel (`in=onshape`, phase 4) | The **Connect page**: a plain page with the header's first line and one button, Connect, and none of the wizard's code; its one script is the Onshape integration's ([the Connect page](onshape-front-server.md#the-connect-page)) |
@@ -416,7 +415,7 @@ The page answer is `Cache-Control: private, no-cache`: a browser may keep it but
 every load, so a reload always finds the newest version, and no proxy keeps it.
 
 **Signed in:** no, as above. **Group:** none. **Mark:** none (a `GET`). **Repeat:** safe,
-changes nothing. **Phase:** 2; the Safari page 3; the Connect page 4.
+changes nothing. **Phase:** 2; the Connect page 4. The answer does not depend on the browser.
 
 ### `GET /assets/<file>` — one file of the wizard
 
@@ -476,7 +475,7 @@ the content security policy).*
   UTC, then `-0000000`: `20261127T221405Z-0000000`. So each start on one machine is a newer
   version, and an open page reloads itself as it would after a deploy.
 - **The content security policy.** Every page answer (`/`, the Connect page, the failed
-  sign-in page, the Safari page and the signed-out page) carries exactly:
+  sign-in page and the signed-out page) carries exactly:
 
   ```
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'
@@ -532,6 +531,7 @@ sequenceDiagram
 | `return` | no | The path, with its query, to come back to. It must start with a single `/`; anything else (another site, `//…`) is ignored and `/` used |
 | `window` | no | `1` when the trip is made in the small window that the Connect button opens (phase 4). The trip keeps it, with `page`, in its short-lived cookie |
 | `page` | no | With `window=1`: [the page id](onshape-front-server.md#the-page-id) of the page that opened the window, written in the trip's lines. A value not in a page id's form is ignored (phase 4) |
+| `press` | no | With `window=1`: `1` asks that the window, once signed in, close at a press of Continue and not by itself ([A browser that keeps the sign-in from the panel](onshape-front-server.md#a-browser-that-keeps-the-sign-in-from-the-panel)). The trip keeps it as it keeps `window` |
 
 **Answers.**
 
@@ -558,7 +558,7 @@ Onshape.
 | Status | When | Body |
 |---|---|---|
 | `302` | The value is the one sent out and Onshape answered both calls (who the user is, and their companies and classrooms) | Sets the cookie; to `return` |
-| `200` | The same, in the small window (`window=1`) | Sets the cookie; [the small window's last page](onshape-front-server.md#the-small-windows-last-page), which tells its opener, by a message to the front server's own address only, `{"penguinslicer": "signed_in"}` ([examples/wizard-front/signin-window-signed-in.json](examples/wizard-front/signin-window-signed-in.json)), and closes itself |
+| `200` | The same, in the small window (`window=1`) | Sets the cookie; [the small window's last page](onshape-front-server.md#the-small-windows-last-page), which tells its opener, by a message to the front server's own address only, `{"penguinslicer": "signed_in"}` ([examples/wizard-front/signin-window-signed-in.json](examples/wizard-front/signin-window-signed-in.json)), and closes itself, or at a press of Continue when the trip was given `press=1` |
 | `401` | The user refused Onshape's request | The **failed sign-in page**, with `front.sign_in_refused` |
 | `401` | The value is not the one sent out, or Onshape refused the code | The failed sign-in page, with `front.sign_in_failed` |
 | `429` | Too many failed sign-ins in the last minute from the client's address or from every address; Onshape is not asked | The failed sign-in page, with `front.sign_in_limited` and `Retry-After` |
@@ -606,6 +606,8 @@ page whose request is answered `front.not_signed_in` shows Connect in place of t
   failure only once the window has closed.
 - Signed in, the Connect page loads its own address again, and an open page goes on with
   the request that was refused.
+- In a browser that keeps the sign-in from the panel, the Connect page asks the browser for
+  it ([how](onshape-front-server.md#a-browser-that-keeps-the-sign-in-from-the-panel)).
 
 **The headers.** Every request of a page in Onshape's panel carries
 `X-PenguinSlicer-In: onshape`, `X-PenguinSlicer-Page-Id`, the document and the user
