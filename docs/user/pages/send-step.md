@@ -242,7 +242,9 @@ step.
 - Sending covers the waits for the printer connector, for the printer and for an earlier print, then
   fetching the sliced file and uploading it. When the upload reaches 100%, the printer connector may
   wait a few seconds for the printer before it starts the print; the line then begins "The file is on
-  the printer."
+  the printer." If the printer connector was restarted less than 5 minutes after an earlier print
+  started, the next print may wait until those 5 minutes are over, even when the earlier print has
+  already ended. You can cancel it while it waits.
 - Starting: the printer connector has told the printer to start, and the printer has not yet reported
   the print.
 - Preparing lasts from the start until the printer prints its first layer: homing, changing filament,
