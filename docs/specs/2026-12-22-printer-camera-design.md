@@ -1,19 +1,20 @@
 # The printer's camera: design
 
-**Draft, Tue 2026-12-22.** Nothing here is built. Four choices are the owner's, under
-[Choices for the owner](#choices-for-the-owner); the rest of the text is written as their
-recommendations would have it.
+**Tue 2026-12-22, with the owner's choices of Wed 2026-12-23.** Built so far:
+[the debug mode](#the-debug-mode) and the scripts for [the calibration run](#the-calibration-run).
+The camera picture itself is built after that run.
 
 **Terms.** A **camera picture** is one still picture from the printer's camera. A **picture
 request** is one user asking for one. **LAN Only Liveview** is the setting on the printer's
-touchscreen that lets programs on its network see the camera. The **camera switch** is
-PenguinSlicer's own on or off for one printer's camera. The **printer connector** and the
+touchscreen that lets programs on its network see the camera. The
+**debug mode** is a temporary way to run **test scripts** at one printer connector. The **printer connector** and the
 **relay** are as in [the architecture](../architecture.md#printers).
 
 ## Short answer
 
 A user presses **Show the camera** and sees one camera picture, taken at that moment, with its
-time. It is enough to judge whether the plate is clear and whether a warning can be passed over.
+time. If the printer's light is off, it is turned on for the picture and off again afterwards. The
+picture is enough to judge whether the plate is clear and whether a warning can be passed over.
 
 - **The H2S allows it now.** It serves its camera on the local network by a standard protocol,
   with the access code the printer connector already holds. The owner's H2S
@@ -23,9 +24,9 @@ time. It is enough to judge whether the plate is clear and whether a warning can
   camera's video and passes it on as it is. The user's browser, which can already show such
   video, turns it into a picture.
 - **It is a small addition to either printer connector,** Python or Rust, and costs almost
-  nothing to run.
+  nothing to run: 1,000 pictures cost about 1 cent to send.
 - **The riskiest part is untested:** nobody has yet read a picture from the real H2S this way.
-  One run at the printer settles it, [before anything is built](#the-calibration-run).
+  [The calibration run](#the-calibration-run) settles it before the feature is built.
 
 ## What a user sees
 
@@ -39,18 +40,18 @@ fetched until someone presses, and the picture goes when the user closes it.
 
 Under the picture: "Look at the whole plate. Thin or clear plastic may not show."
 
-When the printer reports that its light is off, the page adds: "The printer's light is off, so
+When the light was off and could not be turned on, the page adds: "The printer's light is off, so
 the picture may be dark."
 
 | When there is no picture | What the page says |
 |---|---|
 | LAN Only Liveview is off | "The printer is not sharing its camera. On the printer's touchscreen, turn on LAN Only Liveview." |
-| The camera switch is off | "The camera is turned off for Shop H2S. You can turn it on in the Printers section." |
 | The printer connector is of an earlier version | "Restart the printer connector to use the camera." |
 | The picture did not arrive | "The printer connector could not get a picture from the printer." and **Try again** |
 | The browser cannot show it | "This browser cannot show the picture. Try Chrome." |
 
-A model whose camera PenguinSlicer cannot read shows no button. A failed picture never blocks a
+Every printer whose camera PenguinSlicer can read has the button, with nothing to turn on in
+PenguinSlicer. A model whose camera it cannot read shows none. A failed picture never blocks a
 print: Send works as it does without the camera.
 
 **What a camera picture can and cannot settle.** It should show a finished part left on the plate, a
@@ -90,26 +91,29 @@ sequenceDiagram
 - **A deploy loses at most a request.** Picture requests are kept only in the relay's memory. When
   a request is lost, the page asks again by itself, once.
 
-### Still, repeated stills or live video
+## The light
 
-| | One picture on request | A new picture every 5 seconds | Live video |
-|---|---|---|---|
-| Is the plate clear? Can I pass over this warning? | Yes | Yes | Yes |
-| Is the print going wrong right now? | Yes, by asking again | Yes | Yes |
-| Is something moving, or how did it happen? | No | Hardly | Yes |
-| Delay while idle | A few seconds | A few seconds, then up to 5 s old | A few seconds to start, then about a second |
-| Data for 10 minutes of watching | 0.25 MB a picture | 30 MB | 300 to 600 MB |
-| Cost at Railway's $0.05 a GB sent | 1,000 pictures: about 1 cent | About 0.2 cents | 1.5 to 3 cents for each viewer |
-| Load on the shop's internet connection | Nothing to notice | 0.4 Mbit/s | 4 to 8 Mbit/s going out the whole time |
-| Added to the printer connector | One small camera reader | The same | The reader, plus a lasting stream to the relay |
-| Added to the server | One request each way | The same | A new kind of long connection, which every deploy breaks |
+A picture taken in the dark is useless, so the printer connector lights the plate for it.
 
-The sizes are estimates: a test picture made for this design, 1920 by 1080, took 0.06 to 0.28 MB,
-and the video figures assume 4 to 8 Mbit/s. The H2S's own figures come from
-[the calibration run](#the-calibration-run).
+- **Off before the picture:** the printer connector turns on each chamber light the printer reports as
+  off, waits until the printer reports it on, takes the picture, and turns those same lights
+  off again.
+- **On already:** it is left alone. A light whose state the printer does not report is left alone too.
+- **It cannot be switched:** the picture is taken anyway, and the page says that it may be dark.
+- **Two requests at once** share one picture and one switching of the light. A request that comes
+  while the light is being put back waits until the printer reports it off, so that the light
+  the printer connector turned on is never taken for one that was on before.
+- **The connection to the printer is lost in the middle:** the lights to put back are kept, and put
+  back when the printer answers again.
+- **The printer connector is stopped in the middle:** it puts the light back before it ends. If it is
+  killed or its computer loses power, a note beside its settings, written before the light was
+  switched, lets its next start put the light back.
 
-Money decides nothing here. Live video costs build effort and a connection that does not fit
-continuous deployment, and it answers neither of the two questions better.
+What remains possible: a printer connector killed and never started again leaves the light on. A person
+who turns the light on at the printer in the seconds of the picture sees it go off again.
+
+The light's command is the one new thing the printer connector sends the printer. Its form is
+believed, not seen; [the calibration run](#the-calibration-run) tries it.
 
 ## Who may see it, and what is kept
 
@@ -117,12 +121,10 @@ A camera in a workshop or a home may show people.
 
 - **Who:** signed-in users of the printer's Onshape group, the same people who may send to the
   printer and stop its prints. There are no permissions within a group.
-- **Consent:** the camera switch is off until a user of the group turns it on for that printer, in
-  the Printers section. The screen says: "Everyone in your Onshape group will be able to see what this
-  printer's camera sees." Turning it on or off is recorded in the configuration's history with
-  the user's name.
+- **Always available:** there is no switch in PenguinSlicer. Every user of the group can ask for a
+  picture whenever the printer shares its camera.
 - **The person at the printer has the last word.** With LAN Only Liveview off on the
-  touchscreen, no picture can be taken, whatever PenguinSlicer's switch says.
+  touchscreen, no picture can be taken.
 - **Kept:** no camera picture is stored. The relay holds one in memory until it is fetched, at most
   two minutes (*proposed*). No picture goes to the log, Sentry or the state bucket.
 - **Recorded:** each picture request writes a log line: who asked, for which printer, how long it took,
@@ -131,68 +133,6 @@ A camera in a workshop or a home may show people.
   to an address read from a message, and only after the camera's certificate names the right
   serial number.
 
-## Choices for the owner
-
-### 1. What the first version shows
-
-What it is: which column of [the table above](#still-repeated-stills-or-live-video) is built.
-Today PenguinSlicer shows no picture at all.
-
-- **One picture on request.** The user presses for each picture. Least to build.
-- **A new picture every 5 seconds while the view is open.** The user can watch. It uses the same
-  parts, with a timer in the page and a stop after a few minutes. It opens the printer's camera
-  again and again, and whether the H2S minds that is not known.
-- **Live video.** The user sees movement. It is by far the most to build and keep working.
-
-**Recommendation: one picture on request.** Repeated pictures can be added later without changing the printer
-connector.
-
-### 2. Whether the camera starts on or off
-
-What it is: what happens for a printer already set up, on the day this ships. The owner's H2S has
-LAN Only Liveview on, so its pictures would be available at once.
-
-- **Off until a user turns it on, for each printer.** Nobody's workshop appears without someone in the
-  group deciding it. A remote user who meets a warning may first have to turn it on, which any user of
-  the group can do from anywhere, including without asking the person at the printer.
-- **On wherever the printer shares its camera.** Nothing to set up. A person who turned on LAN Only Liveview
-  for another program would now be showing the camera to the whole Onshape group, perhaps unaware.
-- **Turned on only at the printer connector's computer.** The strongest consent, since a remote
-  user cannot do it. It needs a step at that computer for each printer.
-
-**Recommendation: off until a user turns it on.** If printers in people's homes are the main worry, the
-third is the safer choice.
-
-### 3. Whether pictures are kept
-
-What it is: PenguinSlicer's rule is to record everything until there is a reason not to. Here
-privacy is a reason.
-
-- **Never kept.** Nothing to leak and nothing to explain. If a user passes over a warning and the
-  print fails, nobody can look at what they saw.
-- **Kept for a few days in the log bucket.** Such a case can be looked into, and real pictures would
-  improve the fake camera. Anyone who can read the bucket, the coding agents included, could
-  see people in them, and the page must say that pictures are kept.
-- **Kept only when a user sends one with a problem report.** Consent each time, but there is no
-  such report to attach it to today.
-
-**Recommendation: never kept,** with the log line of who asked and when.
-
-### 4. The printer's light
-
-What it is: with the light off the picture may be useless. The printer reports whether its light is on,
-and other programs switch it by a message to the printer. PenguinSlicer never does. On the
-owner's H2S the light was reported on in every message of the last four days.
-
-- **Say that it is off.** Nothing more to build. A remote user can do nothing about it.
-- **A button, Turn on the light.** The remote user can see. The printer connector learns a new command,
-  and the light stays on until someone turns it off.
-- **Turn it on for each picture, then off again.** No button, but the light flashes in a room where someone may
-  be, and a lost connection could leave it on.
-
-**Recommendation: say that it is off,** and add the button if dark pictures turn out to be common. How
-dark they are is one of the calibration run's questions.
-
 ## What is known about the camera
 
 "Seen" is from the owner's H2S. "Believed" names its source.
@@ -200,9 +140,10 @@ dark they are is one of the calibration run's questions.
 | Fact | Standing |
 |---|---|
 | The H2S's status messages hold an `ipcam` part with the camera's address, `rtsps://<printer>:322/streaming/live/1`, and `1080p` | Seen, in [the first print's messages](../../delivery/simulator/scenarios/first_print_at_the_h2s.json), Sat 2026-12-05, and in the log up to Tue 2026-12-22 |
-| The same messages say whether the lights are on | Seen, same places. The chamber's lights read on in every message from Sat 2026-12-19 to Tue 2026-12-22, idle included |
+| The same messages say whether the lights are on, two chamber lights by name | Seen, same places. The chamber's lights read on in every message from Sat 2026-12-19 to Tue 2026-12-22, idle included |
 | With LAN Only Liveview off, that address reads `disable` and the port closes at once | Believed: [OpenBambuAPI](https://github.com/Doridian/OpenBambuAPI/blob/main/video.md), from an H2S and an H2D. OrcaSlicer reads `disable` the same way and tells the user to turn the setting on |
 | LAN Only Liveview does not need LAN Only Mode | Believed: [ha-bambulab](https://github.com/greghesp/ha-bambulab). PenguinSlicer needs LAN Only Mode in any case |
+| A message to the printer switches each chamber light | Believed: OpenBambuAPI. PenguinSlicer has never sent it |
 | Whether Developer Mode matters to the camera | Not known. The owner's H2S has it on |
 | Login is the user `bblp` with the access code, over an encrypted connection | Believed: OpenBambuAPI, ha-bambulab |
 | 1920 by 1080, up to 30 pictures a second | Believed: Bambu Lab's H2S questions page, read only as a search result |
@@ -231,8 +172,10 @@ H2S. The Rust version was not tried.
 
 ## The fake camera
 
-The simulated printer gains a camera beside its status port and file port. It serves a short fixed video of a drawn
-plate, with no real room in it. Its scenarios are:
+The simulated printer has a camera (`delivery/simulator/camera.py`), for now with the login, a wrong
+access code, a closed port and a certificate with another serial number, and made-up video that no
+program can show. The feature adds a short fixed video of a drawn plate, with no real room in it. Its
+scenarios are then:
 
 - LAN Only Liveview off;
 - a wrong access code;
@@ -250,22 +193,63 @@ can read what the printer connector sends.
 The tests' browser must be able to show H.264. The Chromium the wizard's tests are pinned to (version
 159) does; the older one also in the agent container (version 151) does not.
 
+## The debug mode
+
+A temporary way to try camera readers at the owner's H2S. The owner restarts the printer connector once;
+after that, test scripts are sent from here, run at the printer connector, and their output and
+pictures come back, as often as needed.
+
+PenguinSlicer hands the same printer connector to other Onshape groups, so for everyone else running
+sent code must be impossible:
+
+- **Off unless asked for.** Only the command-line option `--debug-mode` turns it on. Without it the
+  printer connector never asks for a script and has no path that runs one. The option is not
+  remembered. The mode ends after 24 hours, or when the printer connector stops. The window
+  says that it is on and until when, and shows each script as it runs.
+- **Only the holder of PenguinSlicer's production credentials can send a script.** The key that signs
+  scripts comes from the key that already seals every sign-in, so there is no new credential. No page,
+  user or sign-in can send one.
+- **The printer connector checks the signature itself.** It covers the printer connector, this one start
+  of it, the printer, the time limit and the script. A fault in the relay's rules alone
+  therefore runs nothing, and a script cannot be sent twice.
+- **A script cannot get in the way.** It runs in a program of its own, one at a time, for at most five
+  minutes, and is ended if it prints too much. None begins while a print is on its way to the printer.
+- **A script reads the camera and switches the light, and nothing else.** It gets no way to send another
+  command. A fence in its program refuses other addresses, other files on the computer and other programs.
+  The light is put back when the script ends, however it ends.
+- **The access code, serial number and address are replaced** in what comes back, and a file that
+  holds one of them is not sent. A copy of each script stays beside the printer connector's settings.
+- **Pictures** pass through the relay's memory and are dropped as soon as they are fetched, or after
+  15 minutes. They go to no log, bucket or Sentry.
+
+What remains possible: whoever controls PenguinSlicer's server, or holds its production credentials,
+could send a script while the mode is on. They could already change the code every printer
+connector fetches at its start. The fence stops mistakes, not a script written to get round it: such a script could
+send the printer any command, since it is given the access code. A printer connector killed during a
+script can leave the light changed.
+
+**It is taken out when the calibration ends,** and is not carried into the Rust printer connector. Its
+code is in files of its own; [the list](../../delivery/README-details.md#the-debug-mode-temporary)
+says what to delete.
+
 ## The calibration run
 
-One run, before the build, because everything above depends on it. It needs the owner's H2S and a
-computer on its network. The camera reader from the trial becomes one command, which takes a few pictures and prints the
-figures. The person there presses Enter between these:
+The owner's one step is to start the printer connector with the debug mode on. Then one command here,
+`make -C deploy camera-calibration OUT=<folder>`, takes the series:
 
-1. An empty plate, light on.
-2. The same, light off.
-3. A small part on the plate, then a thin strip of plastic.
-4. LAN Only Liveview off, then on again.
-5. During a print, whenever one next runs.
+1. one picture with the light as it is, and 12 seconds of video measured;
+2. five pictures, one after another;
+3. one picture with the lights off, then one with them on;
+4. if the printer is printing, step 1 is the picture during a print, and step 3 is left out.
 
-It answers: the video's format, the wait for a complete picture, a picture's size, the certificate's serial number, how
-much of the plate is in view, how dark a picture is with the light off, whether taking pictures disturbs a print, and
-whether several pictures in a row work. The pictures stay on that computer unless the owner passes
-them on.
+It answers: the video's format, the wait for a complete picture, a picture's size, how the camera logs in,
+whether its certificate names the serial number, whether the light's command works and how soon the
+printer reports it, how dark a picture is with the light off, how much of the plate is in view, and
+whether several pictures in a row work. The pictures go to a folder outside the repository and
+are deleted once judged.
+
+**Not yet known, because it needs hands at the printer:** whether a small part or a thin strip of plastic can be
+seen, and what the camera does with LAN Only Liveview off.
 
 If the format is not H.264, or no complete picture comes within a few seconds, the conversion in the browser is the part of the
 design to look at again.
@@ -283,6 +267,8 @@ design to look at again.
   answered at once for one. The relay reads the form, port and path from the printer's report; the connector
   adds the printer's address, which it alone holds, and refuses a form it does not know. `jpeg` is
   the form kept for the P1 and A1 families.
+- The printer connector decides about the light from the printer's own report. The picture's request
+  carries `light`: `as_it_was`, `turned_on` or `off` (it could not be switched).
 - A new route, `POST /printer/connector/pictures/<id>`, takes the picture as
   `video/h264` (one complete picture with what is needed to decode it) or `image/jpeg`, at most
   2 MB, or a JSON body with the reason there is none: `camera_off`, `login_refused`,
@@ -296,7 +282,7 @@ id. Both follow the rules of every printer request, with a limit on asks for eac
 **[The architecture](../architecture.md#security).** Camera pictures join the list of what never
 goes to Sentry. Security says who may see the camera.
 
-**The documentation.** Setting up a printer gains LAN Only Liveview and the camera switch.
+**The documentation.** Setting up a printer gains LAN Only Liveview.
 
 **[Known future work](../plans/penguin-slicer-plan.md#known-future-work).** The entry on whether the plate is clear
 when a print starts says the camera is not verified; the calibration run changes that.

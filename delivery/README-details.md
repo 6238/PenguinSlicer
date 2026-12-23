@@ -744,6 +744,25 @@ command's outcome is not yet known, a start note for each printer (`start-<print
 The connector is started by hand. Not in this version: running it as a service or at
 start-up, and protection of the stored token and access code by the operating system.
 
+## The debug mode (temporary)
+
+For the camera's calibration only
+([the design](../docs/specs/2026-12-22-printer-camera-design.md#the-debug-mode)), and taken out
+when it ends. `run --debug-mode`, which the help does not show, makes a `debug_mode.DebugMode`
+on a thread of its own; without the option none is made and no code that runs a sent script is
+reached. It asks `POST /printer/connector/debug` every `ASK_EVERY_S` (5 s) and ends after
+`LASTS_S` (24 h) by whichever of the two clocks gets there first. A script runs only when its
+signature holds (`debug_signature.py`), in a child process (`debug_child.py`), one at a time,
+for at most 300 s, 100,000 bytes of output and 4 MB of files, and never begins while a delivery
+job is on its way to a printer (`running_job_id`). The relay's half is its own `debug_mode.py`; the
+front server's, `connector_debug.py`, derives the key; the scripts are in `scripts/camera/`; the
+simulated camera is `simulator/camera.py`, which stays.
+
+**To take it out:** delete those files but the simulated camera, their tests
+(`test_connector_debug_mode.py`, `test_relay_debug_mode.py`, the front server's and the hosting
+commands' `test_connector_debug.py`), and every place marked `TEMPORARY` (`grep -rn TEMPORARY`),
+the contract's two routes among them.
+
 ## The connection check
 
 What `pair` and `status` run to find the first thing that keeps the printer connector from

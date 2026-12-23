@@ -62,7 +62,7 @@ _FRONT_TYPES = {
     ("GET", "/api/printer/deliveries/<delivery>/events"): "stream_first"}
 #: The connector's routes (the relay's), as templates, with the held sync left out.
 _CONNECTOR_ROUTES = (
-    (re.compile(r"/printer/connector/(pair|telemetry|ping)"), None),
+    (re.compile(r"/printer/connector/(pair|telemetry|ping|debug)"), None),
     (re.compile(r"/printer/connector/jobs/[^/]+/(ack|start)"), "/printer/connector/jobs/<job_id>/"),
     (re.compile(r"/printer/download/[^/]+/[^/]+"), "/printer/download/<delivery_id>/<download>"))
 _SYNC = "/printer/connector/sync"
