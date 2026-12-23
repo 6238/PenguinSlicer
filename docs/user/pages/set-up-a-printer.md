@@ -69,6 +69,11 @@ On an H2S:
 
 The page LAN Only now shows both switches on.
 
+If you want to see the inside of the printer from PenguinSlicer, also switch on
+[LAN Only Liveview](glossary.md#lan-only-liveview) on the touchscreen. It is not needed for printing.
+With it on, everyone in your Onshape group can take a picture with the printer's camera
+([The camera](printer-status.md#the-camera)).
+
 The menus differ on other models, and printers of the P1 and A1 families print only from a
 microSD card, which must be in the printer.
 [Turning the two modes on](printer-models.md#turning-the-two-modes-on) gives the steps for each

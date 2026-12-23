@@ -14,3 +14,6 @@
 #wizard .camera-said .camera-taken { margin-top: 8px; color: var(--ink); }
 #wizard .camera-said .camera-dark { color: var(--warn); }
 #wizard .camera-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+/* the printer details with a picture can be taller than a short panel: they scroll inside themselves
+   (panel/printer-icon.js sets how tall they may be) */
+#wizard .pstat-pop { overflow-y: auto; }

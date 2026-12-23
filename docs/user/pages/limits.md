@@ -105,6 +105,7 @@ These are not limits you plan around, but you may see them in a message:
 - When you add a printer, the printer connector waits up to 15 seconds for an answer at the IP
   address you typed, and the page follows the addition for up to 10 minutes.
 - Put back from a file reads a file of at most 300 kB.
+- You can take at most 20 pictures a minute with a printer's camera.
 - The pairing code a printer connector shows is good for 15 minutes; it shows a new one when the
   old one runs out.
 - PenguinSlicer counts a printer connector as offline when it has not heard from it for 2 minutes.

@@ -355,6 +355,26 @@ where it cannot tell whether a print started, it says so and leaves the decision
 Nobody has yet seen a stop while the printer prepares, or while it waits for a person, at a real
 printer. Look at the printer's touchscreen after you press **Stop print**.
 
+### The camera
+
+<!-- covers: codes delivery.camera_none delivery.camera_off delivery.picture_unknown delivery.picture_failed delivery.picture_format -->
+
+These show where the picture would be, after you press **Show the camera** or **Take a new picture** in
+the [printer details](glossary.md#printer-details) or on the Send step. None of them affects a print,
+and Send stays as it was. See [The camera](printer-status.md#the-camera).
+
+| What you see | What it means and what to do |
+|---|---|
+| "Shop H2S is not sharing its camera." with "On the printer's touchscreen, turn on LAN Only Liveview." | [LAN Only Liveview](glossary.md#lan-only-liveview) is off. Someone at the printer turns it on, then you press **Try again**. |
+| "The printer connector could not get a picture from Shop H2S." with "Try again in a moment." | The printer connector reached the printer, and its camera sent no picture in time. If it happens again, check that the printer is on and that LAN Only Liveview is on. |
+| "The printer connector Shop needs a restart before it can take pictures." with "Restart it on its computer, then try again." | The printer connector was started before PenguinSlicer could show the camera. See [Restart it](run-the-printer-connector.md#restart-it). |
+| "This picture is no longer kept." with "Take a new picture." | PenguinSlicer keeps a picture only until your page has it. Press **Try again**. |
+| "PenguinSlicer cannot show the camera of Lab P1S." with "Check the printer in person." | PenguinSlicer cannot read this model's camera, or the printer has just gone offline. |
+| "The camera of Shop H2S sends pictures PenguinSlicer cannot show yet." with "Check the printer in person." | The printer's camera sends another kind of video than PenguinSlicer can read. Nothing you change will fix it. |
+| "This browser cannot show the picture." | The picture arrived, and your browser cannot read the camera's video. Open PenguinSlicer in Chrome. |
+| "The picture arrived damaged." | The picture arrived, and your browser could not read it. Press **Try again**. |
+| "The printer's light is off, so the picture may be dark." | The printer connector could not turn the light on. Turn it on at the printer if you cannot see enough. |
+
 ### How a print ended
 
 | What you see | What it means and what to do |

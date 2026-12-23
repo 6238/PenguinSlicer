@@ -502,6 +502,8 @@ export function createPrinterIcon(root, {
     pop.style.top = `${b.bottom - host.top - 1}px`;
     pop.style.right = `${Math.max(0, host.right - b.right)}px`;
     pop.style.left = 'auto';
+    // (a camera picture under a long list, in a short panel: the details scroll inside themselves)
+    pop.style.maxHeight = `${Math.max(0, window.innerHeight - b.bottom - DETAILS_LEFT_GAP_PX)}px`;
     pop.style.width = `${Math.min(b.right - host.left - DETAILS_LEFT_GAP_PX, DETAILS_MAX_PX)}px`;
   }
 

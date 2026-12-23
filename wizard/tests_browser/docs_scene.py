@@ -40,7 +40,7 @@ import urllib.parse
 from pathlib import Path
 
 from tests_browser.fake_configuration import KeptConfiguration, parsed
-from tests_browser.fake_front_server import EXAMPLES, progress_event, version_event
+from tests_browser.fake_front_server import EXAMPLES, camera_picture, printers_example, progress_event, version_event
 from tests_browser.fake_front_server import VERSION as VERSION_OF_SCENE   # the streams name the fake's: no reload
 
 WIZARD = Path(__file__).resolve().parent.parent
@@ -113,6 +113,8 @@ def printer_object(p, **fields):
         "printer_notice": None, "printer_connector": {"id": CONNECTOR_ID, "name": CONNECTOR_NAME},
         "model": p["model"], "nozzles": copy.deepcopy(p["nozzles"]), "revision": 3,
         "model_standing": p["standing"], "printer_warnings": [],
+        # the P1 family's camera is one PenguinSlicer cannot read
+        "camera": {"can_ask": True, "why": None} if p is H2S else None,
     }
     body.update(fields)
     return body
@@ -279,6 +281,7 @@ def _default_configuration():
 
 
 _VALUES_PATH = re.compile(r"/api/printer/printers/(p[0-9a-f]{16})/values")
+_PICTURE_PATH = re.compile(r"/api/printer/printers/p[0-9a-f]{16}/pictures(/i[0-9a-f]{16})?")
 _SLICE_PATH = re.compile(r"/api/slices/([0-9a-z]+)(?:/(summary|events|file))?")
 _DELIVERY_PATH = re.compile(r"/api/printer/deliveries/([0-9a-z]+)(?:/(events))?")
 _ENTRY_PATH = re.compile(r"/api/configuration/history/([a-z0-9]{20})(?:/(file))?")
@@ -353,7 +356,7 @@ class Scene:
 
     def not_connected(self):
         """Shop H2S cannot be connected to: the printer refused the access code."""
-        self.printer(H2S["name"]).update({"state": "unreachable", "nozzle": None, "outage": {
+        self.printer(H2S["name"]).update({"state": "unreachable", "nozzle": None, "camera": None, "outage": {
             "case": "access_code_rejected", "case_age_s": 25, "lost_at": ago(9), "lost_at_least": False,
             "last_message_from": "run", "tries": 41, "last_try_age_s": 20, "last_try_took_s": 0,
             "last_reason": "access_code", "rejected_age_s": 20, "ports": {"status_port": "open", "file_port": "open"},
@@ -497,6 +500,10 @@ class Scene:
         if method == "GET" and found:
             [p] = [p for p in PRINTERS if p["id"] == found.group(1)] or [None]
             return (200, {"serial": p["serial"], "address": p["address"], "access_code": p["access_code"]}) if p else None
+        found = _PICTURE_PATH.fullmatch(route)
+        if found and method == ("GET" if found.group(1) else "POST"):
+            # the simulated printer's drawn picture: nothing of a real room
+            return (200, camera_picture()) if found.group(1) else (202, printers_example("printer-picture-asked.json"))
         found = _DELIVERY_PATH.fullmatch(route)
         if method == "GET" and found and found.group(1) == DELIVERY_ID and self.delivery:
             if found.group(2) == "events":

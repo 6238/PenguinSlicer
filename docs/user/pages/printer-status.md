@@ -174,6 +174,40 @@ That is why the icon itself says Free, and the badge and these lines tell the en
 Nobody has yet seen, on a real printer, a print that fails by itself, or an ending given between two
 times or before a time.
 
+## The camera
+
+![The camera in the printer details, showing a drawn picture in place of a real one](picture:camera-picture)
+
+A printer whose camera PenguinSlicer can read has a **Show the camera** button in its own details, and
+on [the Send step](send-step.md#the-plate-clear-line) while the printer is free. Press it to see what
+is on the printer when you are not in the room with it.
+
+One press takes one picture, not a video. The page says "Taking a picture…", usually for a few seconds,
+then shows the picture and when it was taken. **Take a new picture** takes another. **Close the
+camera** puts the picture away; so does closing the printer details.
+
+If the printer's light is off, the printer connector turns it on for the picture and then turns it off
+again. When it cannot, the page says "The printer's light is off, so the picture may be dark."
+
+Look at the whole picture before you trust it. It can show a part someone left on the plate or a print
+that has come loose. It cannot show a thin line of clear plastic, a dirty plate, or anything outside
+the camera's view.
+
+- Everyone in your Onshape group can take a picture at any time, whoever is
+  printing. The camera may show the room behind the printer too.
+- No picture is kept. It goes from the printer connector to PenguinSlicer to your browser, and
+  PenguinSlicer does not store it or write it in its records.
+- To stop everyone from using the camera, turn off
+  [LAN Only Liveview](glossary.md#lan-only-liveview) on the printer's touchscreen. PenguinSlicer then cannot take a picture, and
+  says so when someone presses the button.
+
+PenguinSlicer can read the camera of the H2S and of other models whose camera works the same way. The
+P1 and A1 families have a camera of another kind, so those printers have no **Show the camera**
+button. A failed picture never affects a print, and Send works the same without the camera.
+
+Nobody has yet taken a picture from a real printer through PenguinSlicer, so the first one may show a
+problem this page does not describe. [Errors and warnings](errors.md#the-camera) lists the messages.
+
 ## The printer notice
 
 Sometimes the printer's touchscreen shows a serious message for a person while no print is going, such

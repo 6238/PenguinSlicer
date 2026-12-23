@@ -778,6 +778,13 @@ def reach_printer_details_several(scene, open_page):
     details(open_page(), "return document.querySelectorAll('#pstat-pop .pp-row-btn').length === 2;")
 
 
+def reach_camera_picture(scene, open_page):
+    panel = open_page()
+    details(panel, "return document.querySelector('#pstat-pop .camera-show') !== null;", docs_scene.H2S["name"])
+    panel.page.click("#pstat-pop .camera-show")
+    panel.until("const i = document.querySelector('#pstat-pop .camera-frame img'); return i !== null && i.complete && i.naturalWidth > 0;")
+
+
 def reach_last_ending_note(scene, open_page):
     scene.last_ending(25)
     details(open_page(), "return document.querySelector('#pstat-pop').textContent.includes('finished');", docs_scene.H2S["name"])
@@ -990,6 +997,7 @@ REACHES = {
     "print_card_printing": reach_print_card_printing,
     "printer_details_printing": reach_printer_details_printing,
     "printer_details_several": reach_printer_details_several,
+    "camera_picture": reach_camera_picture,
     "last_ending_note": reach_last_ending_note,
     "printer_not_connected": reach_printer_not_connected,
     "panel_line_retrying": reach_panel_line_retrying,

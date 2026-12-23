@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="70f8033f7925f0ebd77e03fc259f947b6d3661617f074acd5edfac7c6157ea69">
+<meta name="penguin-docs-inputs" content="09f4e6a10ebe36f75359b4d668f84cc6ba916f5b0a1fa6e1d6b652d968f52ed7">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -1001,6 +1001,60 @@ where it cannot tell whether a print started, it says so and leaves the decision
 </div>
 <p>Nobody has yet seen a stop while the printer prepares, or while it waits for a person, at a real
 printer. Look at the printer's touchscreen after you press <strong>Stop print</strong>.</p>
+<h3 id="the-camera">The camera</h3>
+<!-- covers: codes delivery.camera_none delivery.camera_off delivery.picture_unknown delivery.picture_failed delivery.picture_format -->
+<p>These show where the picture would be, after you press <strong>Show the camera</strong> or <strong>Take a new picture</strong> in
+the <a href="/docs/glossary#printer-details">printer details</a> or on the Send step. None of them affects a print,
+and Send stays as it was. See <a href="/docs/printer-status#the-camera">The camera</a>.</p>
+<div class="table-wrap">
+<table>
+<colgroup><col class="w45"><col class="w55"></colgroup>
+<thead>
+<tr>
+<th class="cell-text">What you see</th>
+<th class="cell-text">What it means and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="cell-text">&quot;Shop H2S is not sharing its camera.&quot; with &quot;On the printer's touchscreen, turn on LAN Only Liveview.&quot;</td>
+<td class="cell-text"><a href="/docs/glossary#lan-only-liveview">LAN Only Liveview</a> is off. Someone at the printer turns it on, then you press <strong>Try again</strong>.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The printer connector could not get a picture from Shop H2S.&quot; with &quot;Try again in a moment.&quot;</td>
+<td class="cell-text">The printer connector reached the printer, and its camera sent no picture in time. If it happens again, check that the printer is on and that LAN Only Liveview is on.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The printer connector Shop needs a restart before it can take pictures.&quot; with &quot;Restart it on its computer, then try again.&quot;</td>
+<td class="cell-text">The printer connector was started before PenguinSlicer could show the camera. See <a href="/docs/run-the-printer-connector#restart-it">Restart it</a>.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;This picture is no longer kept.&quot; with &quot;Take a new picture.&quot;</td>
+<td class="cell-text">PenguinSlicer keeps a picture only until your page has it. Press <strong>Try again</strong>.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;PenguinSlicer cannot show the camera of Lab P1S.&quot; with &quot;Check the printer in person.&quot;</td>
+<td class="cell-text">PenguinSlicer cannot read this model's camera, or the printer has just gone offline.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The camera of Shop H2S sends pictures PenguinSlicer cannot show yet.&quot; with &quot;Check the printer in person.&quot;</td>
+<td class="cell-text">The printer's camera sends another kind of video than PenguinSlicer can read. Nothing you change will fix it.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;This browser cannot show the picture.&quot;</td>
+<td class="cell-text">The picture arrived, and your browser cannot read the camera's video. Open PenguinSlicer in Chrome.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The picture arrived damaged.&quot;</td>
+<td class="cell-text">The picture arrived, and your browser could not read it. Press <strong>Try again</strong>.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The printer's light is off, so the picture may be dark.&quot;</td>
+<td class="cell-text">The printer connector could not turn the light on. Turn it on at the printer if you cannot see enough.</td>
+</tr>
+</tbody>
+</table>
+</div>
 <h3 id="how-a-print-ended">How a print ended</h3>
 <div class="table-wrap">
 <table>

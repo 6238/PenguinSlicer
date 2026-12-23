@@ -125,6 +125,12 @@ network only, without Bambu Lab's cloud. PenguinSlicer needs it on, together wit
 [Developer Mode](glossary.md#developer-mode). See
 [Printer models and nozzles](printer-models.md#what-this-changes-on-the-printer).
 
+## LAN Only Liveview
+
+LAN Only Liveview is a switch on a Bambu Lab printer's touchscreen that lets programs on the printer's
+own network see its camera. PenguinSlicer needs it on to show the camera, and prints without it. See
+[The printer-status icon and the printer details](printer-status.md#the-camera).
+
 ## last-print card
 
 The last-print card is the card on your Send step that says how your last print ended, such as Print

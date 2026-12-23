@@ -1192,7 +1192,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Here you send the sliced parts to a printer, or download the file."
+            "text": "Send the sliced parts to a printer, or download the file."
           }
         ]
       },
@@ -1206,7 +1206,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Printer"
             },
             {
-              "text": " row. If it is of another printer type or lacks the nozzle chosen, the step says what must happen first."
+              "text": " row. If it is of another printer type or lacks the nozzle, the step says what comes first."
             }
           ],
           [
@@ -1228,7 +1228,13 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Send"
             },
             {
-              "text": ". The print starts at once."
+              "text": ". The print starts at once. "
+            },
+            {
+              "bold": "Show the camera"
+            },
+            {
+              "text": " takes a picture of the plate."
             }
           ]
         ]
@@ -1236,7 +1242,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "After Send, the print card here follows the print, with "
+            "text": "After Send, the print card follows the print, with "
           },
           {
             "bold": "Cancel sending"
@@ -1248,13 +1254,13 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
             "bold": "Stop print"
           },
           {
-            "text": " while it prints; the last-print card then says how it ended. Send stays off while the printer is printing, since PenguinSlicer queues no prints, and while it reports another nozzle than one you picked. For a P2S, choose "
+            "text": " while it prints; the last-print card says how it ended. Send stays off while the printer is printing, since PenguinSlicer queues no prints, and while it reports another nozzle than one you picked. For a P2S, choose "
           },
           {
             "bold": "Download the sliced file"
           },
           {
-            "text": " from the menu on the Send button."
+            "text": " from the Send button's menu."
           }
         ]
       }
@@ -1263,7 +1269,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Send step and the print card",
       "href": "/docs/send-step"
     },
-    "source": "41d38f869fb4cba5224685fcb79b5981508e304422318c8fc237c5b4d82c91f9"
+    "source": "5d74870a31a817126bb518b01e778f1457d1c2b0a9563697ac37c04f16bc909b"
   },
   "step-settings": {
     "title": "The Settings step",
