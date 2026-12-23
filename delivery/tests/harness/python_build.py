@@ -538,7 +538,7 @@ class Network:
 
     def login(self, host, port, _access_code, timeout_s, *, context=None):
         answer = self._wire.ask('login', host=host, port=port, serial=context.expected(),
-                                timeout=timeout_s)['answer']
+                                timeout=timeout_s)['login']
         if answer == 'refused':
             raise connection_check.LoginRefused('Not authorized')
         if answer != 'accepted':

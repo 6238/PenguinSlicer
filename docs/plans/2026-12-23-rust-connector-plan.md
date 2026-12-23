@@ -144,7 +144,7 @@ What the process does as `run` does, and what it leaves out:
 | `run_tool` | `argv`, `timeout` | `output`: what the system's tool printed, or null for one that did not run |
 | `own_address` | `host` | `address`: the computer's own toward `host`, or null |
 | `system_opens` | `host`, `port` | `opens`: true, false, or null where the system has no tool for it |
-| `login` | `host`, `port`, `serial`, `timeout` | `answer`: `accepted`, `refused` or `silent`. A try of an access code. The certificate must name `serial` first. The access code is not on the wire |
+| `login` | `host`, `port`, `serial`, `timeout` | `login`: `accepted`, `refused` or `silent`. A try of an access code. The certificate must name `serial` first. The access code is not on the wire |
 | `point` | `point`, `file` | `go`, or `fail` for a note that cannot be written. To end the process here the harness gives no answer and kills it |
 
 `sequence_id` is the text the message to the printer carries. The printer's reply carries it back, and
