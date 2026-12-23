@@ -1004,6 +1004,11 @@ class PrinterRelay:
                                   else 'preparing')
                 # The printer may not have shown it yet: it has its five minutes.
                 delivery.vanish_after_s = dl.RESTORED_VANISH_SECONDS
+                # The connector's acknowledgement, given once the print is seen, wrote
+                # `printer_file`; a stage is marked only while the printer shows the print.
+                if not (delivery.seen.stages or (marks or {}).get('printer_file')):
+                    allowed_at = now if start_allowed_at is None else start_allowed_at
+                    delivery.left_over_until = allowed_at + dl.RESTORED_VANISH_SECONDS
             delivery.sequence = int(sequence)
             # Its next progress line says it was taken up after a restart.
             delivery.progress_restored = True

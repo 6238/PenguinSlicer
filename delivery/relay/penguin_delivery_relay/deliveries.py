@@ -234,6 +234,10 @@ class Delivery:
         #: PRINT_VANISH_SECONDS, or RESTORED_VANISH_SECONDS for a print taken up from its
         #: record after a restart until this process has seen it under way.
         self.vanish_after_s = PRINT_VANISH_SECONDS
+        #: Taken up from its record after a restart with its start command said sent and
+        #: nothing that says the print was ever seen: until this moment an end naming its file
+        #: may be the previous print's, left over (print_report). None once the print is seen.
+        self.left_over_until = None
         #: When the printer's report last showed this print going (`running` or `paused`), in
         #: this process: the last end's `ended_after`; None until it has (after a restart, an
         #: ending learned in a silence is a bound).
@@ -509,6 +513,8 @@ class Delivery:
                     detail=f"printer reports state {state!r}, file "
                            f"{snapshot.get('job_name') or snapshot.get('file')!r}"))
             return
+        if self._may_be_left_over(state, now):
+            return
         self.not_seen_since = None
         self.last_shown_at = now
         self.vanish_after_s = PRINT_VANISH_SECONDS          # seen: the usual rule from here
@@ -516,6 +522,7 @@ class Delivery:
             # Going again: an end shown before is no end, and its moment goes with it.
             self.going_at = now
             self.end_read_at = None
+            self.left_over_until = None
         elif self.end_read_at is None:
             self.end_read_at = now
         if reading is not None:
@@ -581,6 +588,15 @@ class Delivery:
         # Going, or waiting for a person: an end held is no end.
         self.held_end = None
         self._going_or_waiting(now, fault, waiting, extras, snapshot, under_way)
+
+    def _may_be_left_over(self, state, now):
+        """Is this end, which names our file, perhaps the previous print's with our name
+        already on it? After a restart the relay cannot ask the connector, whose wait for the
+        start it no longer holds, so it keeps the connector's own rule for a start nobody
+        watched ("How a start is decided"): such an end counts only once the start is five
+        minutes old. A print the connector told to stop was seen."""
+        return (self.left_over_until is not None and now < self.left_over_until
+                and state not in _GOING and self.print_stop_by is None)
 
     def _ended(self, now, end, extras, detail=''):
         """The print ended as `end` (an Ending) says: the report's final state, with the

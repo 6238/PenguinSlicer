@@ -1187,7 +1187,8 @@ restart fell between the gate's yes and the connector's word that the command we
 record still says the start was allowed, and it is never allowed again. A print whose
 start command the connector had said was sent, and which the printer had not shown yet, is
 given the printer's five minutes to show it before the relay takes it as vanished, since
-the record cannot say whether the printer had shown it. Across such a restart the limits
+the record cannot say whether the printer had shown it; in those five minutes the previous
+print's end, shown with this print's name already on it, is not taken for this print's. Across such a restart the limits
 of 3 minutes to be collected and 15 minutes to the start gate run on, from the times in
 the delivery job's record, and the day of staleness starts again; that is the
 recommendation of an item still open to the owner
