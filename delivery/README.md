@@ -1145,6 +1145,13 @@ connector that has no note rebuilds the hold from that. A connector that died be
 gate's yes and the command cannot know whether the command went; it never claims that it
 did, and the user goes on being told that the command may have been sent.
 
+**The relay's word that a print ended counts once its start is five minutes old.** When the
+relay followed the last print to its end it says so, and a restarted connector then holds
+nothing for it. For a younger start that word is not enough: the end may have been left over
+from the print before. So when a print ends within five minutes of its start and the
+connector was restarted since, the next print waits for the rest of the five minutes, in the
+stage "waiting for an earlier print", and can be cancelled.
+
 **An end counts only if it is the end of this print.** A printer that has just been sent
 a start command may, for a moment, still show the previous print's "finished" with the
 new file's name already on it. Taking that for the new print's end would report a print

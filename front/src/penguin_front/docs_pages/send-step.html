@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="90ab0a31774ea5935fc969d75e63b23ef4a4e00f3619b93b0617502a617a0ad2">
+<meta name="penguin-docs-inputs" content="8879f08f8a7a7d7b34061e7ccef23051fbd994c19ccb6ebece501e839f0c14f4">
 <title>The Send step and the print card · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -318,7 +318,9 @@ step.</p>
 <li>Sending covers the waits for the printer connector, for the printer and for an earlier print, then
 fetching the sliced file and uploading it. When the upload reaches 100%, the printer connector may
 wait a few seconds for the printer before it starts the print; the line then begins &quot;The file is on
-the printer.&quot;</li>
+the printer.&quot; If the printer connector was restarted less than 5 minutes after an earlier print
+started, the next print may wait until those 5 minutes are over, even when the earlier print has
+already ended. You can cancel it while it waits.</li>
 <li>Starting: the printer connector has told the printer to start, and the printer has not yet reported
 the print.</li>
 <li>Preparing lasts from the start until the printer prints its first layer: homing, changing filament,
