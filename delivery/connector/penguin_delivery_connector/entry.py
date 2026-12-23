@@ -31,7 +31,7 @@ MODULES = tuple(f'penguin_delivery_connector.{name}' for name in (
     'connection_check', 'debug_child', 'debug_mode', 'debug_signature', 'entry', 'file_removal',
     'last_connection', 'log_file', 'looking',
     'observe', 'outage', 'pairing',
-    'paths', 'print_sighting', 'print_stop', 'printer',
+    'paths', 'print_sighting', 'print_stop', 'printer', 'real_time',
     'printer_messages', 'printer_report', 'relay_client', 'retrying', 'run_loop', 'start_record',
     'system_check',
     'telemetry', 'telling', 'warning_answer', '__main__')) + ('penguin_delivery_connector', 'bambulabs_api')

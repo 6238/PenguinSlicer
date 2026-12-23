@@ -46,6 +46,7 @@ from penguin_delivery_connector import certificate as certificate_module
 from penguin_delivery_connector import chamber_light
 from penguin_delivery_connector import printer_report as report_module
 from penguin_delivery_connector import warning_answer as warning_module
+from penguin_delivery_connector.real_time import RealTime
 from penguin_delivery_connector.telemetry import connect_reason
 from penguin_delivery_connector.telling import SECRET_MARK
 
@@ -606,7 +607,8 @@ class PrinterLink:
     def __init__(self, ip, serial, access_code, *, model=None, name=None,
                  printer_factory=None, clock=time.monotonic, log=None, ports=None,
                  on_printer_message=None, wall_clock=time.time,
-                 whole_report_seconds=None, sleep=time.sleep, before_start_wait_s=None):
+                 whole_report_seconds=None, sleep=time.sleep, before_start_wait_s=None,
+                 real_time=None):
         self.ip = ip
         #: The least gap between two requests for a whole report (`run
         #: --whole-report-seconds`, hidden from --help), until a sync answer names the
@@ -655,13 +657,15 @@ class PrinterLink:
         #: The TLS version of the last upload's data connection, or None (not yet, or none).
         self.upload_tls_version = None
         self._clock = clock
+        #: What the report's age is measured on (real_time.RealTime): a sleep counts.
+        self._real_time = real_time or RealTime(clock)
         self._log = log
         self._ports = ports or {}
         self._on_printer_message = on_printer_message
         self._wall_clock = wall_clock
         self._last_report = None
         self._last_change_at = None
-        # When the printer last sent a status document, on `clock`; set by the library's
+        # When the printer last sent a status document, on `_real_time`; set by the library's
         # message callback. None until one arrives, or when the library offers no callback.
         self._document_at = None
         # Whether a document carrying the main state (`gcode_state`) has arrived since the
@@ -713,7 +717,7 @@ class PrinterLink:
         """The library's message callback: the printer has just spoken. The library hands
         the MQTT message last; a document that names the main state makes the picture whole
         for this connection."""
-        self._document_at = self._clock()
+        self._document_at = self._real_time.now()
         if self._merged is None and _carries_main_state(args[-1] if args else None):
             # No message hook of its own (`_hearing` counts there): counted here.
             self._main_state_seq += 1
@@ -876,7 +880,7 @@ class PrinterLink:
 
     def _disconnected(self, *args):
         code = args[4] if len(args) > 4 else None
-        age = None if self._document_at is None else int(self._clock() - self._document_at)
+        age = None if self._document_at is None else int(self._real_time.since(self._document_at))
         self._tell('lost', reason='other', last_document_age_s=age,
                    detail=f'the connection to the printer closed: {_one_line(code)}'
                    if code is not None else 'the connection to the printer closed')
@@ -1213,7 +1217,7 @@ class PrinterLink:
         in what the library holds, where an unreachable spell in between is no change."""
         self._tick()
         report = self.raw_report()
-        now = self._clock()
+        now = self._real_time.now()
         if report and (report != self._last_report or self._last_change_at is None):
             self._last_report = report
             self._last_change_at = now
@@ -1222,7 +1226,7 @@ class PrinterLink:
         spoke_at = self._document_at if self._document_at is not None else self._last_change_at
         merged = self._merged.print if self._merged is not None else None
         snapshot = map_status(report, printer=self.identity, printer_report=merged)
-        snapshot['report_age_s'] = max(0, int(now - spoke_at))
+        snapshot['report_age_s'] = max(0, int(self._real_time.since(spoke_at)))
         if self._whole_since_connect is False:
             snapshot['whole'] = False
         self._say_cut(snapshot['printer_report_cut'], report if merged is None else merged)
