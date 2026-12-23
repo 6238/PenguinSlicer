@@ -2733,6 +2733,28 @@ free, since a plate cannot be checked against it.
 The printer details for several printers were never drawn in a mockup; they are designed in
 the spec and drawn from it.
 
+### The camera
+
+Built Wed 2026-12-23 from [the camera's design](../docs/specs/2026-12-22-printer-camera-design.md),
+against the simulated printer; no picture from a real printer has been shown yet.
+
+A printer whose camera PenguinSlicer can read has a button, Show the camera, at the end of its details
+and, on the Send step, under the line that asks for a clear plate. One press takes one picture. The
+button gives way to "Taking a picture…", then to the picture with when it was taken, a line that says
+what a picture cannot settle, and two buttons, Take a new picture and Close the camera.
+
+- **It holds nothing.** Send stays as it is while a picture is on its way and when none comes.
+- **A failure is said where the picture would be,** with what to do and Try again. A camera that is
+  switched off still has its button, since what the page knows may be a few seconds old and the person
+  at the printer may have just switched it on.
+- **The browser turns the camera's video into the picture,** with the decoder it already has. A browser
+  without one says so. A camera that sends another kind of video is said plainly too. Both leave a line
+  in the log, so that support can see it.
+- **The page keeps no picture.** Closing the camera or the printer details, or leaving the step, lets it go.
+- **The picture is as wide as the space it is in,** about 250 to 480 pixels, with no larger view.
+- **In a short panel** the printer details scroll inside themselves.
+- **The same view can stand elsewhere,** for a named printer: beside a warning, for one.
+
 ### The last print's ending
 
 Built from [the design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md),

@@ -69,6 +69,12 @@ def test_the_browser_decodes_the_picture_in_the_printer_details(page, printer_se
     w.run("wizard.store.set({ printers: { ...wizard.store.get().printers } });")
     assert w.run(SHOWN) is True
     assert w.run("return document.activeElement.classList.contains('camera-again');") is True
+    # in a panel too short for the details they scroll inside themselves
+    w.width(width, 360)
+    w.page.locator("#pstat-pop .camera-again").scroll_into_view_if_needed()
+    assert w.run("""const at = (s) => document.querySelector(s).getBoundingClientRect().bottom;
+        return at('#pstat-pop') <= innerHeight && at('#pstat-pop .camera-again') <= at('#pstat-pop');""") is True
+    w.width(width, 720)
     # closing the details closes the camera
     w.page.click("#pstat-pop .pp-close")
     w.page.click("#pstat")

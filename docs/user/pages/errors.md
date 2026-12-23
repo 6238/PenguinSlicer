@@ -366,7 +366,7 @@ and Send stays as it was. See [The camera](printer-status.md#the-camera).
 | What you see | What it means and what to do |
 |---|---|
 | "Shop H2S is not sharing its camera." with "On the printer's touchscreen, turn on LAN Only Liveview." | [LAN Only Liveview](glossary.md#lan-only-liveview) is off. Someone at the printer turns it on, then you press **Try again**. |
-| "The printer connector could not get a picture from Shop H2S." with "Try again in a moment." | The printer connector reached the printer, and its camera sent no picture in time. If it happens again, check that the printer is on and that LAN Only Liveview is on. |
+| "The printer connector could not get a picture from Shop H2S." with "Try again in a moment." | The printer connector tried the printer's camera and no picture came in time. If it happens again, check that the printer is on and that LAN Only Liveview is on. |
 | "The printer connector Shop needs a restart before it can take pictures." with "Restart it on its computer, then try again." | The printer connector was started before PenguinSlicer could show the camera. See [Restart it](run-the-printer-connector.md#restart-it). |
 | "This picture is no longer kept." with "Take a new picture." | PenguinSlicer keeps a picture only until your page has it. Press **Try again**. |
 | "PenguinSlicer cannot show the camera of Lab P1S." with "Check the printer in person." | PenguinSlicer cannot read this model's camera, or the printer has just gone offline. |

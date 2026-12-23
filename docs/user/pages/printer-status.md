@@ -182,16 +182,16 @@ A printer whose camera PenguinSlicer can read has a **Show the camera** button i
 on [the Send step](send-step.md#the-plate-clear-line) while the printer is free. Press it to see what
 is on the printer when you are not in the room with it.
 
-One press takes one picture, not a video. The page says "Taking a picture…", usually for a few seconds,
-then shows the picture and when it was taken. **Take a new picture** takes another. **Close the
+One press takes one picture, not a video. The page says "Taking a picture…" for up to 45
+seconds, then shows the picture and when it was taken. **Take a new picture** takes another. **Close the
 camera** puts the picture away; so does closing the printer details.
 
 If the printer's light is off, the printer connector turns it on for the picture and then turns it off
 again. When it cannot, the page says "The printer's light is off, so the picture may be dark."
 
 Look at the whole picture before you trust it. It can show a part someone left on the plate or a print
-that has come loose. It cannot show a thin line of clear plastic, a dirty plate, or anything outside
-the camera's view.
+that has come loose. A thin line of clear plastic or a dirty plate may not show, and nothing outside
+the camera's view does.
 
 - Everyone in your Onshape group can take a picture at any time, whoever is
   printing. The camera may show the room behind the printer too.

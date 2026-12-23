@@ -5609,6 +5609,37 @@ mockup's rules appended to `src/css/config.css` (`panel.css` stays the version 8
 byte). Tests: `tests/printer-icon-several.test.js`. The printer details for several printers have
 no mockup picture; `look-printer-choice` draws them.
 
+### The camera view
+
+Built Wed 2026-12-23 against the fake front servers, and joined with the real front server, relay and
+printer connector against the simulated printer. The shapes are
+[the contract's](../contracts/wizard-front-server.md#a-camera-picture); the reasons are
+[the design's](../docs/specs/2026-12-22-printer-camera-design.md).
+
+- **`src/camera.js`.** `hasCamera(printer)`: the printer object's `camera` is an object; `can_ask`
+  false still shows the button. `createCamera({api, clock, decoder, notShown})` gives
+  `takePicture(printerId, {signal})`, which posts the ask, fetches until the answer is not `202`, asks
+  once more after `delivery.picture_unknown`, and never throws: `{ok: true, id, url, takenAt, light}`
+  or `{ok: false, report: {message, remedy}}`. `takenAt` is the page's clock less the answer's `age_s`,
+  so the two clocks are never compared.
+- **`src/picture-decoding.js`.** `createPictureDecoder({clock, env})`: `h264` through the browser's
+  `VideoDecoder`, its codec name read from the stream (`codecOf`), one frame drawn on a canvas,
+  `PICTURE_DECODE_S` (10) at most; `jpeg` as it is; any other format, `NOT_SHOWN.format`.
+- **`src/panel/camera-view.js`.** `createCameraView({takePicture, clock, offsetMin, changed})` gives
+  `{node, show(printer), close()}`. `show` with the same printer keeps the picture and the focus, with
+  another one closes it, with none hides the view. A picture asked for before a close is dropped when
+  it arrives. `main.js` makes one for the printer details and one for the Send step (`#send-camera`,
+  shown with the plate-clear line); the work on warnings makes its own with the same `takePicture`.
+- **Sentences** in `src/sentences/camera-sentences.js`, style in `src/css/camera.css`.
+- **The printer details' height.** `printer-icon.js` `place()` bounds them to the window, and they
+  scroll inside themselves.
+- **The page's line `camera_picture_not_shown`** (`printer`, `picture`, `reason` `browser`, `format` or
+  `damaged`): a note to the log, never to Sentry.
+
+*Tests:* `tests/camera.test.js`, `tests/picture-decoding.test.js`, `tests/camera-view.test.js`;
+`tests_browser/test_camera_view.py` (what only a browser shows); and the joined
+`together/tests/test_browser_camera.py`.
+
 ### The last print's ending
 
 Built Tue 2026-12-08 against the fake front servers (item 23 of [By phase](#by-phase)), from
@@ -6620,7 +6651,7 @@ writes, component `wizard`, is routed by its `what`'s kind (`reports.WHAT_KINDS`
 | `part_not_drawable`, `storage_refused`, `storage_cleared`, `drawing_context_lost` | Can act on | Log line `user_failure`, warning |
 | `layout_failed`, `page_failed` | The service's | Error `Page failed: <what> on the <step> step (page)`, fingerprint `[page, <what>, <step>]` |
 | `loop_guard_tripped` | Its own row | Error `Loop guard tripped: <step> (page)`, fingerprint `[page, loop_guard_tripped, <step>]` |
-| `printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`, from stage 3 `config_file_chosen`, and from the user documentation `screen_help_opened` and `screen_help_link_followed` | A note | Nothing |
+| `printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, `camera_picture_not_shown`, from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`, from stage 3 `config_file_chosen`, and from the user documentation `screen_help_opened` and `screen_help_link_followed` | A note | Nothing |
 
 A `drawing_report` sends nothing, nor do the page's lines in Onshape's panel
 (`POST /api/onshape/lines`). An error carries the report's fields after the front server's gate:
