@@ -95,6 +95,9 @@ def _reading_order(order, titles):
     for group in order["reference"]:
         lines += ["", group["group"]]
         lines += [f"  {titles[page]}  {page}.html" for page in group["pages"]]
+    if order.get("unlinked"):
+        lines += ["", "Pages no other page links to, for whoever is given the address"]
+        lines += [f"  {titles[page]}  {page}.html" for page in order["unlinked"]]
     return "\n".join(lines) + "\n"
 
 
@@ -124,7 +127,8 @@ def export(root, out):
         raise ExportFault(f"export: {out} is not empty; give an empty or new folder")
     order = json.loads((render.user_dir(root) / "order.json").read_text(encoding="utf-8"))
     names = [order["contents"], *order["how_to"],
-             *(page for group in order["reference"] for page in group["pages"])]
+             *(page for group in order["reference"] for page in group["pages"]),
+             *order.get("unlinked", [])]
     source = render.pages_dir(root)
     html = {}
     for name in names:

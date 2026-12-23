@@ -35,7 +35,7 @@ def files_of(folder):
 
 
 def test_it_holds_every_page_the_assets_and_the_two_lists_and_nothing_else(exported):
-    pages = ["index", *ORDER["how_to"], *REFERENCE]
+    pages = ["index", *ORDER["how_to"], *REFERENCE, *ORDER["unlinked"]]
     pictures = sorted(path.name for path in render.pictures_dir(CHECKOUT).glob("*.png"))
     assert files_of(exported) == sorted(
         [f"{page}.html" for page in pages] + ["assets/docs.css"]
@@ -75,7 +75,7 @@ def test_the_reading_order_lists_the_how_to_pages_then_the_reference_pages_in_gr
     text = (exported / "READING-ORDER.txt").read_text(encoding="utf-8")
     files = re.findall(r"([a-z0-9-]+\.html)", text)
     assert files == ["index.html", *(f"{page}.html" for page in ORDER["how_to"]),
-                     *(f"{page}.html" for page in REFERENCE)]
+                     *(f"{page}.html" for page in [*REFERENCE, *ORDER["unlinked"]])]
     for group in ORDER["reference"]:
         assert f"\n{group['group']}\n" in text
     assert "1. Getting started" in text and "7. When something goes wrong" in text
