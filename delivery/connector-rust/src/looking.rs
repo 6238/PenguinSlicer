@@ -365,7 +365,7 @@ impl Looking {
             return Some(Box::new(Self::write_file));
         }
         if let Some(seen) = self.state().announced.pop_front() {
-            return Some(Box::new(move |own| own.announced(&seen)));
+            return Some(Box::new(move |own| own.check_announced(&seen)));
         }
         if self.outage().probe_due() {
             return Some(Box::new(Self::probe));
@@ -401,16 +401,21 @@ impl Looking {
                 if let Some(seen) = seen
                     && !ended.load(Ordering::SeqCst)
                 {
-                    let mut state = own.state();
-                    state.announced.push_back(seen);
-                    if state.announced.len() > MOST_ANNOUNCED {
-                        state.announced.pop_front();
-                    }
+                    own.announced(seen);
                 }
             }
         };
         // Without a thread nothing is heard, as without the port.
         let _ = std::thread::Builder::new().name("announcements".into()).spawn(hear);
+    }
+
+    /// An announcement heard, any printer's. It is looked at in a later piece of work.
+    pub fn announced(&self, seen: Announced) {
+        let mut state = self.state();
+        state.announced.push_back(seen);
+        if state.announced.len() > MOST_ANNOUNCED {
+            state.announced.pop_front();
+        }
     }
 
     /// Its thread ends after the short wait in hand.
@@ -578,7 +583,7 @@ impl Looking {
 
     // -- following --------------------------------------------------------------------------------
 
-    fn announced(&self, seen: &Announced) {
+    fn check_announced(&self, seen: &Announced) {
         let place = self.around.link.place();
         let same = |serial: &str| serial.trim().to_uppercase();
         if same(&seen.serial) != same(&place.serial) || seen.host.is_empty() {
