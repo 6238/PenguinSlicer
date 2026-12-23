@@ -1,8 +1,8 @@
 """Answering a printer's warning from the page (docs/specs/2026-12-22-printer-warnings-design.md;
 README-details.md, "The warning answer").
 
-A print paused on a warning of the two lists of pause_warnings.py, a **pause warning**, can be
-answered by any user of the group: `try_again` (the printer's command `resume`) or `ignore`. The
+A print paused on a warning of the lists of pause_warnings.py, a **pause warning**, can be
+answered by any user of the group with what its set offers: `try_again` or `ignore`. The
 **warning answer** is kept in the printer record as `warning_answer`, given to the connector at
 each sync until its outcome is known, and judged by what the printer shows next.
 
@@ -23,12 +23,10 @@ from . import faults
 from . import records as rec
 from .contract import Answer
 from .model_families import record_model
-from .pause_warnings import RISKS, TODO, pause_of, shown_by, warning_set
+from .pause_warnings import ANSWERS, RISKS, TODO, pause_of, shown_by, warning_set
 
 #: The ability a connector lists to be given a warning answer.
 ABILITY = 'warning_answers'
-TRY_AGAIN, IGNORE = 'try_again', 'ignore'
-KINDS = (TRY_AGAIN, IGNORE)
 #: The states of a warning answer on its way.
 LIVE = ('asked', 'given', 'sent')
 #: Those in which it did not reach the printer.
@@ -276,8 +274,10 @@ class WarningAnswers:
             if changed is None:
                 return None                 # another by now, or not written: the next sync
             self._line('warning_answer_given', printer, changed)
+        kind = answer['answer']
+        told = ANSWERS.get(warning_set(answer['code']), {}).get(kind, kind)
         return {'id': answer['id'], 'printer': printer[1], 'watch': answer['watch'],
-                'answer': answer['answer'], 'print_error': answer['print_error'],
+                'answer': told, 'print_error': answer['print_error'],
                 'mark': answer['mark']}
 
     # -- the page --------------------------------------------------------------------------------
@@ -316,7 +316,7 @@ class WarningAnswers:
             and answer['code'] == pause['code']
         return {
             'id': pause['id'], 'set': which,
-            'answers': list(KINDS) if open_ else [],
+            'answers': list(ANSWERS[which]) if open_ else [],
             'picture': 'offered' if self._relay.pictures.can_take(asker.group, printer_id) else None,
             'todo': TODO[which], 'risk': RISKS[which], 'again': again,
             'answer': self._shown(mine, asker) if mine is not None else None}
@@ -343,9 +343,9 @@ class WarningAnswers:
 
     def answer(self, asker, print_id, warning, kind):
         """`POST /api/printer/warning-answer`. In order: the limit of changes; a print not
-        known; the warning gone; an answer already kept for it, answered with it; then written,
-        before the call answers. The last two are one decision on one reading of the record, the
-        one the write is made from."""
+        known; the warning gone, or not to be answered so; an answer already kept for it, answered
+        with it; then written, before the call answers. The last two are one decision on one reading
+        of the record, the one the write is made from."""
         relay = self._relay
         call = 'answer_warning'
         limited = relay._changes_limited(call, asker)
@@ -368,6 +368,8 @@ class WarningAnswers:
         if pause is None or pause['id'] != warning or relay.stopping_print(printer):
             return self._gone(asker, f'the printer now shows {pause["id"] if pause else None}, '
                                      f'the page answered {str(warning)[:32]}', printer=printer[1])
+        if kind not in ANSWERS[warning_set(pause['code'])]:
+            return self._gone(asker, f'{kind} is no answer to that warning', printer=printer[1])
         now = relay.clock.now()
         made = []
         answer = {

@@ -518,7 +518,7 @@ pause takes no other answer.
 | `warning` | string | The pause's id, `q` and sixteen lowercase hexadecimal digits, worked out from the watch, the code and the mark, so that every front server gives one pause the same id |
 | `watch`, `job` | string; string or null | The connector's watch of the print, and its delivery job when it has one |
 | `code`, `print_error`, `mark` | string; number; string | The warning's key (`05008072`), its number in the printer's report, and the report's `err` at that pause |
-| `answer` | string | `try_again` or `ignore` |
+| `answer` | string | `try_again` or `ignore`, as the user pressed it; [what the connector is given](connector-relay.md#a-warning-answer) can differ |
 | `asked_by` | object | `{"user_key", "name"}` |
 | `asked_at`, `given_at`, `sent_at` | string; string or null | When it was asked, first given to the connector, and first said to be sent |
 | `reply` | object or null | The printer's reply to the connector's message, `{"result", "reason", "err_code", "sequence_id"}`, those given |
