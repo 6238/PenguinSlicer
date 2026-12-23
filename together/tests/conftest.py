@@ -55,6 +55,7 @@ def pytest_configure(config):
                                        "between the status documents of a print")
     config.addinivalue_line("markers", "upload_rate(bytes_per_second): the simulated printer "
                                        "reads an upload no faster")
+    config.addinivalue_line("markers", "draws: the 3D views draw for real (DRAWS_NOTHING)")
     config.addinivalue_line("markers", "printer_camera: the simulated printer has a camera")
 
 
@@ -153,10 +154,10 @@ def shared_page(shared_front, shared_slice_service):
 
 
 @pytest.fixture
-def shared_wizard(browser, shared_front, shared_slice_service):
+def shared_wizard(request, browser, shared_front, shared_slice_service):
     """`shared_wizard(width=…)`: a tab of a fresh browser profile with the wizard opened on the
     shared front server."""
-    yield from _tabs(browser, shared_front)
+    yield from _tabs(request, browser, shared_front)
 
 
 # A test's own servers.
@@ -262,14 +263,26 @@ def wizard_front(tmp_path, slice_service):
 
 
 @pytest.fixture
-def wizard(browser, wizard_front):
+def wizard(request, browser, wizard_front):
     """`wizard(width=…)`: a tab of a fresh browser profile with the wizard opened in it. A
     second call opens a second tab in the same profile."""
-    yield from _tabs(browser, wizard_front)
+    yield from _tabs(request, browser, wizard_front)
 
 
-def _tabs(browser, front):
+#: WebGL's draw calls made to do nothing. Chromium draws in software here, and each page's first
+#: drawing takes about two seconds of a processor; what the 3D views draw is tested in the wizard's
+#: browser tests. They still open, lay out and count their frames.
+DRAWS_NOTHING = """for (const context of [WebGLRenderingContext, WebGL2RenderingContext]) {
+  for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
+    if (name in context.prototype) context.prototype[name] = () => {};
+  }
+}"""
+
+
+def _tabs(request, browser, front):
     context = browser.new_context(accept_downloads=True)
+    if not request.node.get_closest_marker("draws"):
+        context.add_init_script(DRAWS_NOTHING)
 
     def open_tab(**size):
         return Wizard(context, front, **size).open()

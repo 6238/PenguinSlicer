@@ -120,7 +120,7 @@ card.
 
 At these rhythms a connector syncs and a page asks the printer's status about twenty times a
 second, and a connector offers its pairing code as often: past the relay's counts a minute (120
-syncs, 120 asks of the status, ten offers from one address). Those counts are a floor that would
+syncs, 120 asks of the status, ten offers from one address and 60 from all). Those counts are a floor that would
 otherwise keep an interval long, so the run raises them instead, with the front server's
 `PENGUIN_RELAY_RATE_LIMITS`; production keeps the relay's own.
 
@@ -252,12 +252,24 @@ address-space limit of 4 GB that the suite gives it (`JOINED_SERVER_AS_BYTES`); 
 has none, since Chromium cannot start under one. The real-Orca run gives none, since the
 slice service sets Orca's own.
 
+**A run cut off leaves nothing behind.** Each server is started in one place
+(`joined/processes.py`, `Running`), which names it to the run's keeper (`joined/keeper.py`): one
+small process that reads a pipe only the run holds open. When the run is gone, whatever ended it
+(its time limit, a kill, memory running out), the pipe ends and the keeper kills every server
+still named, with all it started. `tests_guard/test_keeper.py` cuts a run off and sees nothing
+left.
+
+**The 3D views draw in one test,** the walk of `tests/test_browser_walk.py`, marked `draws`. In the
+others WebGL's draw calls do nothing (`DRAWS_NOTHING`, `tests/conftest.py`), as in the wizard's
+own browser tests, where what the views draw is tested: Chromium draws in software here, and
+each page's first drawing takes about two seconds of a processor.
+
 ## Where the tests are
 
 | Folder | What |
 |---|---|
 | `joined/` | The fixtures: the servers, the page, the wizard in the browser, the printer's processes, the plates |
 | `tests/` | The joined suite, `make -C together test`: the HTTP tests, and the browser tests (`test_browser_*.py`) |
-| `tests_guard/` | The fast tests of the Makefile's guard on `TESTS` (`make -C together test-guard`, ten dry runs of `make -n`, under a second), which `make -C together test` runs before the joined run: no word of `TESTS` can make pytest collect `tests_orca/` and run the real Orca without its lock |
+| `tests_guard/` | The fast tests of the suite's own guards (`make -C together test-guard`): that a run cut off leaves no server behind, and the Makefile's guard on `TESTS` (ten dry runs of `make -n`, under a second), which `make -C together test` runs before the joined run: no word of `TESTS` can make pytest collect `tests_orca/` and run the real Orca without its lock |
 | `tests_orca/` | The three walks with the real Orca, `make -C together test-orca`: over HTTP, in the browser to a download, and in the browser from pairing to a finished print on the simulated printer; beside them the deploy command's walk ([deploy/README.md](../deploy/README.md#the-walk)) with the real Orca, which slices its tiny part in about 0.2 s; the browser walks are marked `keep_sliced`, the wrapper running the pinned Orca as its child and keeping a copy of the sliced file to compare with the download and with the file the printer received (`SliceService.sliced_files`, which leaves out the sliced file of the slice service's start-up slice). The printer walk (`test_real_orca_printer.py`) pairs a printer connector and adds the simulated printer through the Printers section with the joined suite's helper (`pair_and_add`), the printer playing `nozzle_new_form` |
 | `look_printer_walk.py` | The walk from pairing to a finished print with a picture of each step, against the five processes run by hand ([its pictures](../docs/orchestration/printer/look/final/index.html)) |

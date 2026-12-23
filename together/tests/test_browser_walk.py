@@ -2,13 +2,16 @@
 them out, slices them through the slice service, inspects the preview and downloads the sliced
 file from the Send step. The real wizard in Chromium, the real front server serving it with the
 development identity, the real slice service with the stand-in Orca: the run's shared servers
-(`shared_wizard`), which the walk stops neither."""
+(`shared_wizard`), which the walk stops neither. The one joined test whose 3D views draw."""
 
 import re
+
+import pytest
 
 from joined.plates import CLAMP_PLATE, PULLEY
 
 
+@pytest.mark.draws
 def test_a_user_adds_parts_lays_them_out_slices_inspects_the_preview_and_downloads(
         shared_wizard, shared_slice_service, shared_front):
     slice_service, wizard_front = shared_slice_service, shared_front
