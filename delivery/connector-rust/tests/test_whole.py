@@ -135,15 +135,6 @@ class Whole(ProgramCase):
         printer.publish_message({"print": {"command": "push_status", "said": f"<{CODE}>"}})
         printer.publish_message({"info": {"command": "get_version", "module": [
             {"name": "ota", "product_name": "Bambu Lab X1", "sn": SERIAL, "said": str(self.home)}]}})
-        message = self.server.wait_for(
-            "telemetry", lambda body: "said" in json.dumps(body.get("printer_messages")),
-            process=process)
-        self.assertNotIn(CODE, json.dumps(message))
-        self.assertIn("access_code_found", json.dumps(message))
-        told = self.server.wait_for(
-            "telemetry", lambda body: "believed_model_answer" in json.dumps(body), process=process)
-        self.assertNotIn(self.folder.name, json.dumps(told["reports"]))
-        self.assertIn("<home>", json.dumps(told["reports"]))
 
         def light():
             return {entry["node"]: entry["mode"] for entry in printer.status["lights_report"]}
@@ -155,6 +146,16 @@ class Whole(ProgramCase):
         self.until(printer, lambda: light() != before, "the light was not turned on")
         status, said = self.stop(process)
         self.assertEqual((status, light()), (0, before), said)
+        # The last reports, sent at the stop: what the printer said came before its light's word.
+        told = [body for route, body in self.server.heard if route == "telemetry"]
+        messages = json.dumps([body.get("printer_messages") for body in told])
+        self.assertIn("said", messages)
+        self.assertNotIn(CODE, messages)
+        self.assertIn("access_code_found", messages)
+        reports = json.dumps([body["reports"] for body in told])
+        self.assertIn("believed_model_answer", reports)
+        self.assertNotIn(self.folder.name, reports)
+        self.assertIn("<home>", reports)
 
         printer.stop()
         # It never searches: that would ask this computer's own network.
