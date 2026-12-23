@@ -180,7 +180,8 @@ times or before a time.
 
 A printer whose camera PenguinSlicer can read has a **Show the camera** button in its own details, and
 on [the Send step](send-step.md#the-plate-clear-line) while the printer is free. Press it to see what
-is on the printer when you are not in the room with it.
+is on the printer when you are not in the room with it. While a print waits for someone, and after one has failed, the
+print card has the same as **Take a picture** ([Take a picture](send-step.md#take-a-picture)).
 
 One press takes one picture, not a video. The page says "Taking a picture…" for up to 45
 seconds, then shows the picture and when it was taken. **Take a new picture** takes another. **Close the

@@ -403,6 +403,7 @@ const sending = createSending({
 const sendStep = createSendStep(document.querySelector('section.step[data-step="send"]'), {
   slicing, result, store, root: document.getElementById('wizard'), sending,
   openPrinterDetails: () => printerIcon.open(), caseShown, camera: cameraView(),
+  cardHasPicture: () => { const { outcome } = printing.model(); return Boolean(outcome && outcome.picture); },
   // (stage 3: the line "The configuration changed after these parts were sliced." with Slice again
   // comes from result.changed(), which takes the configuration waiting)
 });

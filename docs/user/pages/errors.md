@@ -365,8 +365,8 @@ a warning from PenguinSlicer. Look at the printer's touchscreen after you press 
 <!-- covers: codes delivery.camera_none delivery.camera_off delivery.picture_unknown delivery.picture_failed delivery.picture_format -->
 
 These show where the picture would be, after you press **Show the camera** or **Take a new picture** in
-the [printer details](glossary.md#printer-details) or on the Send step, or **Take a picture** beside a
-printer's warning on the print card. None of them affects a print, an answer to a warning or Send.
+the [printer details](glossary.md#printer-details) or on the Send step, or **Take a picture** on
+the print card. None of them affects a print, an answer to a warning or Send.
 Where the text here says to try again, the print card says "Take a new picture." See [The camera](printer-status.md#the-camera).
 
 | What you see | What it means and what to do |
