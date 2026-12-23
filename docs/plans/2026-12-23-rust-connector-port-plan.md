@@ -245,11 +245,11 @@ old report, a warning answer sent for another pause.
 ## Unit E: the run loop
 
 **Owns:** `run_loop.rs`, `printer_run.rs`, `job.rs`, `start_hold.rs`, `start_record.rs`,
-`print_stop.rs`, `warning_answer.rs`, `print_sighting.rs`, `file_removal.rs`, `additions.rs`, `retrying.rs`, `wire.rs`
+`print_stop.rs`, `warning_answer.rs`, `print_sighting.rs`, `file_removal.rs`, `additions.rs`, `wire.rs`
 and the test build.
 
 **Covers:** `run_loop.py` (3,160 lines, cut into the first four files), `start_record.py`, `print_stop.py`,
-`warning_answer.py`, `print_sighting.py`, `file_removal.py`, `additions.py` without its check at the printer, `retrying.py`.
+`warning_answer.py`, `print_sighting.py`, `file_removal.py`, `additions.py` without its check at the printer.
 
 **The order inside it,** riskiest first: `start_hold.rs` and `job.rs` with their rules on fakes; one print
 through the wire; the kill points; stops and warning answers; then syncs, pairing,
@@ -269,7 +269,7 @@ What is easy to miss:
 
 **Tests that prove it:** the 66 of unit D with `PENGUIN_TEST_CONNECTOR` naming the Rust test build, and the
 harness's recorded examples. In Rust: `test_connector_run_loop`, `_job_flow`, `_rhythms`, `_start_record`, `_print_stop`, `_warning_answer`,
-`_print_sighting`, `_remove_files`, `_additions`, `_retrying`, `_several_printers`, `_seams_2a`,
+`_print_sighting`, `_remove_files`, `_additions`, `_several_printers`, `_seams_2a`,
 `_review_fixes`, `_closing_branches`, `_keys`, `test_forgetting`, `test_pairing_again` and `test_printer_values_answer`.
 
 **Finished means:** those pass; the wire's recorded examples play to the Rust test build line for
@@ -315,13 +315,14 @@ same messages as from the Python connector; and it does so on Mac and Windows in
 
 1. `printer_link.rs`, `printer_report.rs`, `print_names.rs`, `relay_client.rs`, `abilities.rs`,
    `settings.rs` with the new `settings_writer.rs`, `pairing.rs`, `last_connection.rs`, `paths.rs`;
-2. `telling.rs`, `telemetry.rs`, `log_file.rs`;
+2. `telling.rs`, `telemetry.rs` with the new `watches.rs` and `computer.rs`, `log_file.rs`, and the new
+   `secrets.rs` and `dates.rs`, and `retrying.rs`, whose waits the reports keep first;
 3. `printer_messages.rs`.
 
 **Covers:** the half of `printer.py` that only reads (the picture, the names, the filament slots, the
 gap between whole reports, the wait before a start, the printer's answers), `printer_report.py`, `relay_client.py`,
 `abilities.py`, `config.py`, `pairing.py`, `last_connection.py`, `paths.py`, `telling.py`, `telemetry.py`,
-`log_file.py`, `printer_messages.py`.
+`log_file.py`, `printer_messages.py`, `retrying.py`.
 
 What is easy to miss:
 
@@ -331,14 +332,15 @@ What is easy to miss:
 - lists in a report are merged by `id` or replaced whole, by the kind of message;
 - the settings file gains no key, is written whole through a second file with mode 600, and has one writer;
 - a size limit counts the bytes as sent: `Request::body_text` gives them, written as Python writes them;
-- every text is cleaned of the access codes, the token, the pairing codes and the folders before it leaves;
+- every text is cleaned of the access codes, the tokens, the pairing codes and the folders before it leaves. `Secrets`
+  does it, and there is one, `RelayClient::secrets`. Whoever makes a pairing code (E) adds it there before saying it;
 - `runtime` says `Rust` and its version, which is how the owner sees who has moved.
 
 **Tests that prove it:** shared data first: `events.json`, `exchanges.json`, `scripted-run.json`, the contract's examples,
 the settings files, the scenarios. In Rust: `test_connector_relay_client`,
 `_relay_client_printers`, `_abilities`, `_config`, `_settings_file`, `_pairing`, `_last_connection`, `_printer` (its reading part),
 `_printer_report`, `_merge_by_model`, `_merge_properties`, `_filament_source`, `_before_start`, `_whole_report_gate`, `test_start_message`,
-`_telemetry`, `_telling`, `_log_file`, `_printer_messages`, `_printer_messages_by_printer`.
+`_telemetry`, `_telling`, `_log_file`, `_retrying`, `_printer_messages`, `_printer_messages_by_printer`.
 
 **Finished means:** those pass; one test plays every scenario of the simulated printer to both connectors'
 readers and compares the pictures, field by field; and a settings folder written by the Rust connector is

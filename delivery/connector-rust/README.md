@@ -17,7 +17,7 @@ open.
 | Command | What it does |
 |---|---|
 | `make install` | Fetches the libraries of `Cargo.lock` once. It is the only one of these that reaches the network, but for `make build` |
-| `make test` | The fast suite, in random order, in about two seconds once built. `SEED=<n>` runs one order again |
+| `make test` | The fast suite, in random order, in about ten seconds once built. `SEED=<n>` runs one order again |
 | `make lint` | The formatter's and the linter's check, a warning being a fault |
 | `make build` | This computer's file in `out/here`, built as the released files are |
 
@@ -35,6 +35,11 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/settings_writer.rs`, `src/paths.rs`, `src/pairing.rs`, `src/last_connection.rs` | Writing the settings folder's files, in the bytes the Python connector writes. The settings file has one writer |
 | `src/relay_client.rs`, `src/relay_client/over_https.rs` | Everything asked of and sent to PenguinSlicer, over an interface, and that interface over HTTPS |
 | `src/printer_link.rs`, `src/printer_report.rs`, `src/print_names.rs` | The picture of one printer, merged from its messages, and the commands sent to it |
+| `src/telling.rs`, `src/screen.rs`, `src/log_file.rs`, `src/dates.rs` | What the connector says: the screen, the log file, and a report of each note |
+| `src/telemetry.rs`, `src/watches.rs`, `src/computer.rs` | The reports to PenguinSlicer, what becomes one only over time, and what they say of the computer |
+| `src/printer_messages.rs` | The printer's messages, held until PenguinSlicer has them |
+| `src/secrets.rs` | Every secret seen, and lines, reports and messages cleaned of them |
+| `src/retrying.rs` | The waits between tries |
 | `src/abilities.rs` | What this connector says it can do |
 | `src/run_lock.rs` | The lock on `run.lock`, the same one the Python connector takes |
 | `src/update.rs`, `src/swap.rs` | The update: asking, downloading, checking and trying the new file, then putting it in the place of the one that runs |
@@ -54,6 +59,9 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 - **The update is the one part a later connector version cannot mend** in a program that is already
   on somebody's computer, with reading the settings and taking the lock, which come before it.
   They stay small, and a change to them needs a test of each way it can fail.
+- **No secret leaves in a line, a report or a printer's message.** Each is known to `Secrets` before it is
+  used: `RelayClient` adds what passes through it, `Teller` what the settings hold, and `Tell::add_secret`
+  a new access code. A new pairing code is added before it is said. Only the screen shows it.
 - **A failed update never stops the connector.** It says why in one line and goes on as it is.
 - **One start makes at most one update.** The new program is started with
   `PENGUIN_CONNECTOR_FROM_UPDATE` set, and asks nothing.
