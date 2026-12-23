@@ -47,7 +47,9 @@ time.sleep = _no_sleep
 import requests                                                                  # noqa: E402
 
 from penguin_delivery_connector import __main__ as connector_main                # noqa: E402
-from penguin_delivery_connector import config, pairing, paths                    # noqa: E402
+from penguin_delivery_connector import certificate, config, connection_check    # noqa: E402
+from penguin_delivery_connector import last_connection, looking, observe, outage # noqa: E402
+from penguin_delivery_connector import pairing, paths                            # noqa: E402
 from penguin_delivery_connector import printer as printer_module                 # noqa: E402
 from penguin_delivery_connector import print_stop, run_loop, start_record        # noqa: E402
 from penguin_delivery_connector import telemetry, warning_answer                 # noqa: E402
@@ -483,6 +485,67 @@ class Printer(printer_module.PrinterLink):
         return answer['accepted']
 
 
+# --- the network -----------------------------------------------------------------------------
+
+LOOK_ERRORS = {
+    'refused': lambda: ConnectionRefusedError(errno.ECONNREFUSED, 'Connection refused'),
+    'silent': lambda: TimeoutError('timed out'),
+    'no_route': lambda: OSError(errno.EHOSTUNREACH, 'No route to host'),
+}
+
+
+class _Nothing:
+    def close(self):
+        pass
+
+
+class Network:
+    """The looks at the network (observe.Tools) and the try of an access code, each a
+    question."""
+
+    def __init__(self, wire, os_name):
+        self._wire = wire
+        self.os_name = os_name
+
+    def tools(self):
+        return observe.Tools(
+            open_port=self._open_port, read_certificate=self._read_certificate,
+            run=lambda argv, timeout_s: self._wire.ask(
+                'run_tool', argv=list(argv), timeout=timeout_s)['output'],
+            own_address=lambda host: self._wire.ask('own_address', host=host)['address'],
+            system_opens=lambda host, port: self._wire.ask('system_opens', host=host,
+                                                           port=port)['opens'],
+            clock=lambda: Clock.now, os_name=self.os_name, pool=self)
+
+    def map(self, look, addresses):
+        """A search's batch, one look after another."""
+        return [look(address) for address in addresses]
+
+    def shutdown(self, wait=True):
+        pass
+
+    def _open_port(self, host, port, timeout_s):
+        outcome = self._wire.ask('open_port', host=host, port=port, timeout=timeout_s)['outcome']
+        if outcome != 'open':
+            raise LOOK_ERRORS[outcome]()
+        return _Nothing()
+
+    def _read_certificate(self, host, port, timeout_s):
+        answer = self._wire.ask('read_certificate', host=host, port=port, timeout=timeout_s)
+        if 'certificate' not in answer:
+            raise LOOK_ERRORS[answer['outcome']]()
+        return certificate.read(base64.b64decode(answer['certificate']))
+
+    def login(self, host, port, _access_code, timeout_s, *, context=None):
+        answer = self._wire.ask('login', host=host, port=port, serial=context.expected(),
+                                timeout=timeout_s)['answer']
+        if answer == 'refused':
+            raise connection_check.LoginRefused('Not authorized')
+        if answer != 'accepted':
+            raise TimeoutError('the printer did not answer the login')
+        return _Nothing()
+
+
 # --- planted faults --------------------------------------------------------------------------
 
 def _look_after_the_gate():
@@ -657,7 +720,7 @@ class Build:
         self.faults = faults
         self.additions = SetAside()
         self.held_syncs = SetAside()
-        self.reports = self.running = self.telling = None
+        self.reports = self.running = self.telling = self.searcher = None
         self.loop = None
         wire.commands = {'open': self.open, 'tick': self.tick,
                          'addition': self.additions.run_next, 'held': self.held_syncs.run_next,
@@ -702,7 +765,9 @@ class Build:
                 link.on_connection = telemetry.PrinterWatch(
                     told, lambda: Clock.now, address=entry.printer_ip,
                     found_by=entry.printer_found_by or 'typed', name=entry.name)
-            return link, None
+            if message.get('network') is None:
+                return link, None
+            return link, self._looking(message['network'], entry, link, told, settings, home)
 
         def start_record_for(entry):
             return (home.start_record if not entry.printer
@@ -712,6 +777,7 @@ class Build:
             return self.wire.ask('check_addition', address=host, ports=ports,
                                  serial=serial)['result']
 
+        self.writer = config.SettingsWriter(settings)
         self.loop = run_loop.RunLoop(
             settings, relay, None, clock=lambda: Clock.now,
             sleep=lambda seconds: self.wire.ask('sleep', seconds=seconds),
@@ -719,7 +785,7 @@ class Build:
             download_dir=connector_main._ensure_download_dir(home.downloads),
             start_record_path=home.start_record, pairing_code_path=home.pairing_code,
             new_code=lambda: next(codes), telling=telling,
-            writer=config.SettingsWriter(settings), start_printer=start_printer,
+            writer=self.writer, start_printer=start_printer,
             start_record_for=start_record_for, check_addition=check_addition,
             addition_executor=(self.additions if additions_ == 'held'
                                else run_loop.InlineExecutor()),
@@ -737,6 +803,41 @@ class Build:
             self.running = home.running
         self.loop.preflight()
         self.loop.connect()
+
+    def _looking(self, about, entry, link, told, settings, home):
+        """The looking of one printer, as `run` makes it (`__main__._start_printer`), its work
+        done on this thread."""
+        network = Network(self.wire, about['os'])
+        if self.searcher is None:
+            self.searcher = looking.Searcher()
+        last = last_connection.path_in(home.root, entry.printer or None)
+        clock, wall = (lambda: Clock.now), (lambda: Clock.wall)
+
+        def add_secret(code):
+            if self.reports is not None:
+                self.reports.add_secret(code)
+                self.reports.printer_messages.add_access_code(code)
+
+        looker = looking.Looking(
+            entry, link, told, tools=network.tools(),
+            outage=outage.Outage(clock=clock, wall=wall, settings=outage.OutageSettings(),
+                                 last_file=last_connection.load(last)),
+            clock=clock, wall=wall, save_settings=self.writer.save_entry, last_path=last,
+            connector_id=settings.connector_id, os_name=network.os_name,
+            ports=entry.printer_ports() or {}, login=network.login,
+            found_by=entry.printer_found_by or 'typed',
+            found_at=connector_main._found_at(entry, clock=clock, wall=wall),
+            add_secret=add_secret, printer_id=lambda: entry.printer or None,
+            searcher=self.searcher)
+        watch = link.on_connection or telemetry.PrinterWatch(
+            told, clock, address=entry.printer_ip, found_by=entry.printer_found_by or 'typed',
+            name=entry.name)
+        link.on_connection = connector_main.Both(watch, looker.on_connection)
+        link.on_document = looker.heard
+        link.on_certificate = looker.certificate
+        link.on_other_serial = looker.other_serial
+        link.on_secure = looker.secured
+        return looker
 
     @staticmethod
     def _reports(about, relay, settings, home, rand):

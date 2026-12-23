@@ -28,7 +28,9 @@ WIRE = 1
 MOST_OPEN = 4
 #: The questions a connector may ask with a lock held (the plan's stack rule): a command sent
 #: before their answer could wait for that lock for ever.
-NO_COMMAND_INSIDE = frozenset({'stop', 'answer_warning', 'ask_report'})
+NO_COMMAND_INSIDE = frozenset({'stop', 'answer_warning', 'ask_report', 'open_port',
+                               'read_certificate', 'run_tool', 'own_address', 'system_opens',
+                               'login'})
 #: A hang guard, not a time any test waits: the longest the harness waits for one line of a
 #: process. Under pytest-timeout's 30 s, so that the test fails naming the silent process.
 GUARD_SECONDS = 20.0
