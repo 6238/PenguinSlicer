@@ -72,6 +72,17 @@ The connector reads and writes its real files in `home`: `config.toml`, `start.j
 address or the printers held reads them there. There is no command that shows the inside of the
 connector, and none is to be added.
 
+What the process does as `run` does, and what it leaves out:
+
+- It takes `run`'s lock on `home`, reads a pairing code stored there before it offers `code`, and
+  names the note of a start as `run` does: `start-<printer>.json` for a printer with an id.
+- It sends no telemetry, asks for no held sync, and does not look at the network. A question none of
+  those would need is not on the wire.
+- It asks no question for the printer's model. The answer to the model question is among the messages
+  the harness gives after each `connected`.
+- An exception out of a pass of the main loop, which `run` logs and goes on from, ends the process
+  with a status other than 0, so that no test passes over one.
+
 ### Questions
 
 | `ask` | Carries | The answer |
@@ -94,7 +105,8 @@ An event of `hear` is `{"connected": true}`, `{"connected": false}` or `{"messag
 a whole message of the printer's report topic as the printer sends it. **The connector asks `hear`
 each time it is about to read the printer's state,** and at no other time. So both connectors make their
 picture of the printer from the same messages at the same moments, and the code that reads messages is under
-test too.
+test too. While a job waits for a report before the start, each of its looks is such a moment: it asks
+`sleep`, then `hear`.
 
 ### Kill points
 
@@ -111,7 +123,7 @@ test too.
 |---|---|
 | `hello` | `wire` (1), `connector` (`python` or `rust`). The first line of all |
 | `read` | `printer`, `state`, `whole`, `report_age_s`, `job_name`, `file`: the picture the connector made after a `hear`. The invariants of the start path need the evidence a start was sent on |
-| `line` | `text`, `screen` (true for the screen, false for the log file only) |
+| `line` | `text`, `screen` (true for the screen, false for the log file only). A line of the screen is written to the log file too, and is told once |
 
 ### An example
 
