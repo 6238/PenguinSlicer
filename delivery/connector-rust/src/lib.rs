@@ -50,6 +50,7 @@ pub mod connections;
 
 // What the connector hears, keeps and sends.
 pub mod abilities;
+pub mod computer;
 pub mod dates;
 pub mod last_connection;
 pub mod log_file;
@@ -63,6 +64,7 @@ pub mod relay_client;
 pub mod settings_writer;
 pub mod telemetry;
 pub mod telling;
+pub mod watches;
 
 // Looking at the network.
 pub mod connection_change;
