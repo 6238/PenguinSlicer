@@ -154,6 +154,8 @@ class Looking:
         self._file = last_connection.load(last_path) if last_path else None
         self._facts_this_connection = False
         self._announced = []
+        #: Each port's connection form as last told (`secured`).
+        self._secure_said = {}
         self._watch = None
         self._printer_answered = False
         #: Another printer's pass searched for this one before its own search fell due.
@@ -203,6 +205,17 @@ class Looking:
                    f'issuer {said}, key {found.key_digest}',
                    port=port, serial_end=found.serial_end, issuer=issuer or None,
                    key_digest=found.key_digest)
+
+    def secured(self, port, form):
+        """The form of a working connection (certificate.secure_form): the note `printer_tls`,
+        once for each port and again only when it changed. It names no serial number and no
+        address."""
+        if self._secure_said.get(port) == form:
+            return
+        self._secure_said[port] = dict(form)
+        self._tell('printer_tls', 'printer_tls: ' + ', '.join(
+            f'{name} {value}' for name, value in {'port': port, **form}.items()),
+            port=port, **form)
 
     def announced(self, seen):
         """An announcement heard on the network (the listener's thread): `{serial, model,

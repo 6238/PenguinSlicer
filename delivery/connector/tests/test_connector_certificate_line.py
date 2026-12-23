@@ -60,3 +60,29 @@ def test_the_reduction_looks_for_the_configured_serial_and_the_certificates_own(
     assert certificate.reduced_issuer('', [SERIAL]) == ('', False)
     # a value too short to be a serial number is never looked for
     assert certificate.reduced_issuer('BBL CA', ['CA', None, '']) == ('BBL CA', False)
+
+
+def test_how_each_port_is_secured_is_told_once_per_change_and_names_nothing(tmp_path):
+    """`printer_tls`: the TLS version, the cipher and the certificate's form, for the port."""
+    cert, _key = _make_certificate(str(tmp_path), SIM_SERIAL)
+    with open(cert, encoding='ascii') as handle:
+        found = certificate.read(ssl.PEM_cert_to_DER_cert(handle.read()))
+
+    class Secure:
+        def version(self):
+            return 'TLSv1.3'
+
+        def cipher(self):
+            return ('TLS_AES_256_GCM_SHA384', 'TLSv1.3', 256)
+
+    form = certificate.secure_form(Secure(), found)
+    assert form == {'tls_version': 'TLSv1.3', 'cipher': 'TLS_AES_256_GCM_SHA384',
+                    'certificate_version': 3, 'key_type': 'RSA 2048'}
+    looker, notes = looking_for(SIM_SERIAL)
+    for port, said in (('status', form), ('status', form), ('file', form), ('status', {**form, 'cipher': 'X'}),
+                       ('file', form)):
+        looker.secured(port, said)
+    told_of = [note for note in notes.notes if note[0] == 'printer_tls']
+    assert [(fields['port'], fields['cipher']) for _kind, _text, fields in told_of] == [
+        ('status', form['cipher']), ('file', form['cipher']), ('status', 'X')]
+    assert SIM_SERIAL not in repr(told_of) and '192.168.1.40' not in repr(told_of)

@@ -2057,6 +2057,14 @@ connector, on one machine with the simulated printer, sends its reports through 
 front server into the log folder; no connector on another machine, and none beside a real
 printer, has sent one yet.
 
+### The debug mode, for the camera's calibration
+
+For a short time the printer connector can be started in a debug mode, in which PenguinSlicer's
+developers can send it test scripts for the printer's camera. It is off for everyone who does
+not ask for it when starting the printer connector, it ends by itself after a day, and it is
+taken out when the calibration ends. What it allows and what guards it are in
+[the camera's design](../docs/specs/2026-12-22-printer-camera-design.md#the-debug-mode).
+
 ### Connector telemetry
 
 **What it is for.** The connector's own log is on a computer the owner cannot see, and the

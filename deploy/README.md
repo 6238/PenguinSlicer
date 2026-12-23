@@ -128,6 +128,26 @@ PenguinSlicer's and the organisation's together, with a warning past 2,500. Sent
 answering never stops a deploy or changes a step's status: it prints `sentry: not sent: no
 DSN` or `sentry: month's use not read` and goes on.
 
+## The printer connector's debug mode
+
+**Temporary**, for [the camera's calibration](../docs/specs/2026-12-22-printer-camera-design.md#the-debug-mode),
+and taken out when it ends. Both commands read the cookie key at Railway, as the walk does, and
+give it on standard input to the front server's own code (`penguin_front.connector_debug`),
+which signs; the key is never printed. They reach a printer connector only while the person at
+its computer has started it with `--debug-mode`.
+
+- `make -C deploy connector-debug` lists the printer connectors in debug mode.
+- `make -C deploy connector-debug ARGS="--script <file> --out <folder>"` sends a test script,
+  prints its output and writes its files. `--script` may be given again (the files are joined in
+  their order); `--name`, `--time-limit` (120 s, at most 300), `--connector` and `--printer` too.
+- `make -C deploy camera-calibration OUT=<folder>` sends the camera's series
+  (`delivery/scripts/camera/`).
+
+The folder must be outside the checkout: pictures never go into the repository. A script is
+held to what the calibration needs, camera reads and the light
+([debug_child.py](../delivery/connector/penguin_delivery_connector/debug_child.py)); anything else
+that would be sent to the printer needs the owner's word first.
+
 ## The walk
 
 After every deploy, once the deploy check passes, the deploy command runs **the walk**
