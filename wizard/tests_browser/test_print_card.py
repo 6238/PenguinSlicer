@@ -539,6 +539,34 @@ def test_a_camera_warning_is_ignored_from_the_users_own_card_after_its_question(
     assert w.problems == []
 
 
+@pytest.mark.parametrize("width", [320, 680])
+def test_a_failed_prints_card_has_the_steps_one_camera_button_and_its_picture_fits(page, printer_server, width):
+    asked = example("printer-picture-asked.json")
+    pictures = f"/api/printer/printers/{asked['printer']}/pictures"
+    printer_server.script("POST", pictures, (202, asked))
+    printer_server.script("GET", f"{pictures}/{asked['picture']}", (200, camera_picture()))
+    w = sent(page, printer_server, width=width)
+    free = example("printer-free-news-failed.json")
+    free["printer"].update(id=asked["printer"], camera={"can_ask": True, "why": None})
+    for ending in (free["printer"]["last_ending"], free["printer"]["last_print"]):
+        ending.update(delivery=ID, sender={"name": "Alex Chen", "you": True})
+    printer_server.set_printer(free)
+    printer_server.feed_delivery(ID, {
+        **report(70, printer_stages_seen=STAGES, printer_fault=FAULT), "state": "failed", "sliced_file_kept": KEPT,
+        "error": {"code": "delivery.print_failed", "retryable": True, "detail": "printer error", "message": "The print failed.",
+                  "remedy": "Look at the printer and clear its screen, then send the print again."}})
+    w.until("return document.querySelector('#send-ended .pc-take') !== null;")
+    camera = w.page.locator("#send-camera .camera-show")
+    assert camera.count() == 1 and camera.is_hidden(), "one camera button on the step"
+    w.page.locator("#send-ended .pc-take").click()
+    w.until("const i = document.querySelector('#send-ended .pc-picture img'); return i !== null && i.complete && i.naturalWidth > 0;")
+    assert w.page.locator("#send-ended .pc-answers button").all_inner_texts() == ["Take a new picture", "Close the camera"]
+    assert no_sideways_scroll(w.page) == []
+    w.page.locator("#send-ended .pc-close").click()
+    assert w.run("return document.activeElement.textContent;") == "Take a picture"
+    assert w.problems == []
+
+
 @pytest.mark.parametrize("width", [320, 480, 800])
 def test_a_bed_warnings_picture_fits_the_card_and_its_buttons_never_wait_for_it(page, printer_server, width):
     shown = example("printer-warning-bed.json")["printer"]["current"]
@@ -547,8 +575,10 @@ def test_a_bed_warnings_picture_fits_the_card_and_its_buttons_never_wait_for_it(
     printer_server.script("POST", pictures, (202, asked))
     printer_server.script("GET", f"{pictures}/{asked['picture']}", (200, camera_picture()))
     w = sent(page, printer_server, width=width)
-    printer_server.set_printer(printing_status("waiting_for_person", **{
-        key: shown[key] for key in ("printer_fault", "at_the_printer", "pause_warning")}))
+    status = printing_status("waiting_for_person", **{
+        key: shown[key] for key in ("printer_fault", "at_the_printer", "pause_warning")})
+    status["printer"].update(id=asked["printer"], camera={"can_ask": True, "why": None})
+    printer_server.set_printer(status)
     printer_server.feed_delivery(ID, waiting(57, printer_fault=shown["printer_fault"]))
     w.until("return document.querySelectorAll('#send-live .pc-answer').length === 2;")
     ignore = card(w).get_by_role("button", name="Ignore and continue")

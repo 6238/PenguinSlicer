@@ -173,7 +173,7 @@ on.
 If you cannot see the printer from where you are, press **Show the camera** under the line. It takes one
 picture of the inside of the printer. The picture helps you find a part someone left there, but the front edge of
 the plate may be out of view and thin or clear plastic may not show, so it does not replace a look at the plate. The button is there for a
-printer whose camera PenguinSlicer can read, and it never holds Send
+printer whose camera PenguinSlicer can read, and it never holds Send. When the last-print card has [Take a picture](send-step.md#take-a-picture), use that instead
 ([The camera](printer-status.md#the-camera)).
 
 ## Send and Download
@@ -242,7 +242,9 @@ step.
 - Sending covers the waits for the printer connector, for the printer and for an earlier print, then
   fetching the sliced file and uploading it. When the upload reaches 100%, the printer connector may
   wait a few seconds for the printer before it starts the print; the line then begins "The file is on
-  the printer."
+  the printer." If the printer connector was restarted less than 5 minutes after an earlier print
+  started, the next print may wait until those 5 minutes are over, even when the earlier print has
+  already ended. You can cancel it while it waits.
 - Starting: the printer connector has told the printer to start, and the printer has not yet reported
   the print.
 - Preparing lasts from the start until the printer prints its first layer: homing, changing filament,
@@ -258,6 +260,7 @@ step.
   what to do at the printer. No expected finish is shown while it waits. This is a stage, not an end:
   once the person acts, the print goes on. A warning about the printer's camera or build plate, or that
   the print seems to be failing, can also be answered on the card ([Try again and Ignore and continue](send-step.md#try-again-and-ignore-and-continue)).
+  Whatever the message, [Take a picture](send-step.md#take-a-picture) shows you the printer.
 
 The card leaves out a figure the printer has not given, rather than showing a blank. While the printer
 gives no time left, the card estimates it from the sliced file's print time, counted from the send,
@@ -307,13 +310,23 @@ later, they do not. Nor do they when an earlier answer to the same warning may h
 example because the printer connector was restarted. Then answer the warning on the printer's touchscreen.
 
 For a warning about the build plate, both buttons ask first whether the build plate is in place and clear, and
-name the risk. Check that before you answer. **Take a picture** shows the inside of the printer on the card, when
-PenguinSlicer can take a picture of this printer. It is there to help you decide, and you can answer without one, for
+name the risk. Check that before you answer. [Take a picture](send-step.md#take-a-picture)
+is there to help you decide, and you can answer without one, for
 example when someone at the printer has looked. PenguinSlicer does not judge the picture.
 
 Every warning that is not in the list above is answered on the printer's touchscreen.
 
 Nobody has yet answered a warning from PenguinSlicer on a real printer.
+
+### Take a picture
+
+This button stands on the card while the print waits for a person, whatever the reason, and on
+[the last-print card](send-step.md#the-last-print) of a print that failed, until the printer begins another print. It needs a
+printer whose camera PenguinSlicer can read. It takes one picture of the inside of the printer.
+
+The picture stays on the card, with the time it was taken, when the warning changes, when you answer it and when the print goes
+on. **Take a new picture** replaces it once the new one has come. **Close the camera** puts it away. When no picture can
+be taken, the card says why. [The camera](printer-status.md#the-camera) says what a picture shows and what it can miss.
 
 ### A print that has gone quiet
 

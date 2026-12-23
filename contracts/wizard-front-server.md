@@ -1462,7 +1462,7 @@ another, with another `id`.
 | `id` | string | The pause's id, `q` and sixteen lowercase hexadecimal digits, which an answer names. The page treats it as opaque |
 | `set` | string | `camera`, `bed` or `failing` |
 | `answers` | list of strings | What may be pressed now: those of its set in the table above, or `[]` while an answer is on its way, once the printer was sent one that changed nothing, and while a print stop is on its way |
-| `picture` | string or null | `offered`: a picture can be taken, to look at before an answer. `null`: none can be taken. Neither changes what may be answered: what a picture shows is the user's to judge |
+| `picture` | string or null | `offered`: a picture can be taken, to look at before an answer. `null`: none can be taken. Neither changes what may be answered: what a picture shows is the user's to judge. For pages loaded before Wed 2026-12-23: a page of now offers a picture at every wait for a person, by the printer object's [`camera`](#a-camera-picture) |
 | `todo` | string | What to do, in the relay's words |
 | `risk` | string | What can go wrong if the warning is true, in the relay's words; the page's question says it |
 | `again` | boolean | `true` when the printer paused on the same warning after an answer to the pause before |
@@ -3347,7 +3347,8 @@ wizard's mark, check the current group and follow
 
 **The printer object's `camera`** ([printers.json](examples/wizard-front/printers.json), the printer Shop H2S):
 `null` when PenguinSlicer knows of no camera it can read: the printer is not connected, has not
-reported yet, or is a model whose camera has another form. The page then shows no button. Otherwise:
+reported yet, or is a model whose camera has another form. The page then shows no button. Otherwise the page offers one in the printer details, on the Send step while the
+printer is free, and on the print card whenever the print waits for a person or has failed, whatever `can_ask` says:
 
 | Field | Type | Meaning |
 |---|---|---|

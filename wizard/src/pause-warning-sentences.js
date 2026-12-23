@@ -1,6 +1,6 @@
 // The sentences of a printer's warning answered from the print card (pause-warning.js). What to do
 // and what can go wrong are the relay's words, in `current.pause_warning`; what is said of a picture
-// is the camera view's (sentences/camera-sentences.js).
+// (print-picture.js) is the camera view's (sentences/camera-sentences.js).
 export const TRY_AGAIN = 'Try again';
 export const IGNORE = 'Ignore and continue';
 export const ANSWER = { try_again: TRY_AGAIN, ignore: IGNORE };

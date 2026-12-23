@@ -172,8 +172,8 @@ Liveview is on.
       build plate is in place and clear. Press **Try again** in it. Expected: the print goes on. Note whether the printer checks the build plate again first.
 - [ ] Do the same once more, and with the build plate back in place press **Ignore and continue**, then the same in the
       question. Expected: the print goes on.
-- [ ] At a build plate warning, turn LAN Only Liveview off on the printer's screen. Expected: within about ten
-      seconds **Take a picture** goes and the two other buttons stay.
+- [ ] At a build plate warning, turn LAN Only Liveview off on the printer's screen. Then press
+      **Take a picture**. Expected: the card says that the printer is not sharing its camera, and the two other buttons stay.
 
 ### An ignore that names another warning
 

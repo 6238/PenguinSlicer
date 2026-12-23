@@ -2449,7 +2449,12 @@ class PrinterRun:
             return
         name = printer_module.suffixed_name(
             printer_module.safe_file_name(previous['filename']), previous_id)
-        if previous.get('ended') is True:
+        age = previous.get('age_s')
+        settled = (isinstance(age, (int, float)) and not isinstance(age, bool)
+                   and age >= START_SETTLE_SECONDS)
+        # The word that a younger start ended is not enough: the end the relay read may be the
+        # previous print's, left over, and the print still to come. It holds like any other.
+        if previous.get('ended') is True and settled:
             # The relay followed that print to the printer's own report of its end: it is
             # settled, and a hold this process rebuilt for it goes too. So does a hold from
             # a note naming another start: the relay's last start is the note's or a later
@@ -2466,7 +2471,6 @@ class PrinterRun:
             if self._note_overtaken(previous_id, name, previous.get('age_s')):
                 return
             # The note already holds the printer for that start: take the gate's age.
-            age = previous.get('age_s')
             if (self.hold.job_id == previous_id and not self.hold.sent_here
                     and isinstance(age, (int, float)) and not isinstance(age, bool)
                     and age >= 0):

@@ -18,6 +18,9 @@ import { el, message } from './telling.js';
 
 const DOT_COLOUR = { failed: 'var(--danger)', sending: 'var(--accent)', starting: 'var(--accent)', waiting: 'var(--warn-line)' };
 
+// A picture part without the line of its time, which grows older by itself.
+const timeless = (p) => (p && p.shown ? { ...p, shown: { ...p.shown, taken: null } } : p);
+
 // createPrintCard(root, {printing, store, confirm}): `root` the panel; `confirm(anchor, spec)` the
 // panel's confirmation, which Stop print and Stop following ask first.
 export function createPrintCard(root, { printing, store, confirm }) {
@@ -56,39 +59,57 @@ export function createPrintCard(root, { printing, store, confirm }) {
     else if (anchor.isConnected) anchor.focus();
   }
 
-  // The parts of a warning that may be answered here, under the printer's own sentence: what was
-  // pressed and what became of it, the camera's picture, and the buttons.
-  function buildWarning(box, w) {
-    if (w.lines.length) box.append(el('div', 'pc-note pc-warning-lines', w.lines.join(' ')));
-    if (w.note) box.append(message({ kind: w.note.kind, what: w.note.what, todo: w.note.todo }));
-    if (w.picture && w.picture.error) box.append(message(w.picture.error));
-    if (w.picture && w.picture.shown) {
+  // The camera's picture on a card (print-picture.js): what is said of one that failed, the picture
+  // with its time, and its buttons. With nothing to put away, Take a picture is returned for the
+  // row of the answers. `taken` is the line of its time, which changes in place; `place` the element the
+  // card stands in, where the focus goes back to after Close the camera.
+  function buildPicture(box, p, place) {
+    if (p.error) box.append(message(p.error));
+    let taken = null;
+    if (p.shown) {
       const shown = el('figure', 'pc-picture');
       const img = el('img');
-      img.src = w.picture.shown.url;
+      img.src = p.shown.url;
       img.alt = W.PICTURE_ALT;
-      img.addEventListener('error', () => printing.warning.pictureGone(w.picture.shown.id));
+      img.addEventListener('error', () => printing.picture.gone(p.shown.id));
       const said = el('figcaption', 'camera-said');
-      said.append(el('div', 'camera-taken', w.picture.shown.taken));
-      if (w.picture.shown.dark) said.append(el('div', 'camera-dark', w.picture.shown.dark));
+      taken = el('div', 'camera-taken', p.shown.taken);
+      said.append(taken);
+      if (p.shown.dark) said.append(el('div', 'camera-dark', p.shown.dark));
       shown.append(img, said);
       box.append(shown);
     }
-    if (!w.picture && !w.buttons.length) return;
     const acts = el('div', 'pc-acts pc-answers');
+    const take = button(p.take.label, 'btn small pc-take', () => printing.picture.take(p.of));
+    take.disabled = p.take.disabled;
+    acts.append(take);
+    box.append(acts);
+    if (!p.close) return { taken, acts };
+    acts.append(button(p.close, 'btn small pc-close', () => {
+      printing.picture.close();
+      const again = place.querySelector('.pc-take');
+      if (again) again.focus({ preventScroll: true });
+    }));
+    return { taken, acts: null };
+  }
+
+  // A warning that may be answered here, under the printer's own sentence: what was pressed and what
+  // became of it; then, after the picture, its buttons, beside Take a picture in `row` or in their own.
+  function buildWarning(box, w) {
+    if (w.lines.length) box.append(el('div', 'pc-note pc-warning-lines', w.lines.join(' ')));
+    if (w.note) box.append(message({ kind: w.note.kind, what: w.note.what, todo: w.note.todo }));
+  }
+  function buildAnswers(box, w, row) {
+    if (!w.buttons.length) return;
+    const acts = row ?? el('div', 'pc-acts pc-answers');
     const about = { warning: w.warning };
-    if (w.picture) {
-      const b = button(w.picture.label, 'btn small pc-take', () => printing.warning.takePicture());
-      b.disabled = w.picture.disabled;
-      acts.append(b);
-    }
     for (const spec of w.buttons) {
       const b = button(spec.label, 'btn small pc-answer', (event) => { event.stopPropagation(); answer(b, spec, about); });
       b.dataset.answer = spec.answer;
       b.disabled = spec.disabled;
       acts.append(b);
     }
-    box.append(acts);
+    if (!row) box.append(acts);
   }
 
   // The one line for how the user's print ended, in the place of the last-print note: the line, the
@@ -129,6 +150,7 @@ export function createPrintCard(root, { printing, store, confirm }) {
   // the first thing the eye meets. Built afresh only when it changes.
   const MARK = { done: '✓', failed: '✕', stopped: '■' };
   let endedKey = null;
+  let endedTaken = null;
   function drawOutcome(o) {
     root.classList.toggle('print-ended', Boolean(o));
     if (again) {
@@ -136,9 +158,13 @@ export function createPrintCard(root, { printing, store, confirm }) {
       again.textContent = !o || !o.samePlate ? T.NEXT_PRINT : o.printed ? T.PRINT_AGAIN : T.SEND_AGAIN;
     }
     if (!endedBox) return;
-    const k = o ? JSON.stringify(o) : null;
-    if (k === endedKey) return;
+    const k = o ? JSON.stringify({ ...o, picture: timeless(o.picture) }) : null;
+    if (k === endedKey) {
+      if (endedTaken) endedTaken.textContent = o.picture.shown.taken;
+      return;
+    }
     endedKey = k;
+    endedTaken = null;
     if (!o) { endedBox.replaceChildren(); return; }
     const box = el('div', `print-card ended ${o.kind}`);
     const head = el('div', 'pc-head');
@@ -165,6 +191,7 @@ export function createPrintCard(root, { printing, store, confirm }) {
     // ending is never a red box)
     if (o.fault) box.append(message({ kind: 'warn', what: o.fault }));
     if (o.todo) box.append(el('div', 'pc-todo', o.todo));
+    if (o.picture) endedTaken = buildPicture(box, o.picture, endedBox).taken;
     if (o.details.length) {
       const folded = el('details');
       folded.append(el('summary', null, T.DETAILS));
@@ -220,6 +247,8 @@ export function createPrintCard(root, { printing, store, confirm }) {
     if (c.refusal) box.append(message({ kind: c.refusal.kind, what: c.refusal.what, todo: c.refusal.todo }));
     if (c.waiting) box.append(message({ kind: 'warn', what: c.waiting.what, hint: c.waiting.hint, todo: c.waiting.todo }));
     if (c.warning) buildWarning(box, c.warning);
+    const picture = c.picture ? buildPicture(box, c.picture, live) : null;
+    if (c.warning) buildAnswers(box, c.warning, picture && picture.acts);
     if (c.stopNote) box.append(message({ kind: c.stopNote.kind, what: c.stopNote.what, todo: c.stopNote.todo }));
     if (c.cancel.offered || c.printStop.offered || c.stop.offered) {
       const acts = el('div', 'pc-acts');
@@ -241,7 +270,7 @@ export function createPrintCard(root, { printing, store, confirm }) {
       box.append(acts);
     }
     live.replaceChildren(box);
-    figures = { pct, fill, strongs };
+    figures = { pct, fill, strongs, taken: picture && picture.taken };
   }
 
   function draw() {
@@ -253,10 +282,11 @@ export function createPrintCard(root, { printing, store, confirm }) {
       if (key !== null) { live.replaceChildren(); key = null; figures = null; }
       return;
     }
-    const k = JSON.stringify({ ...c, pct: Boolean(c.pct), bar: null, cells: c.cells.map((x) => x[1]) });
+    const k = JSON.stringify({ ...c, pct: Boolean(c.pct), bar: null, cells: c.cells.map((x) => x[1]), picture: timeless(c.picture) });
     if (k === key && figures) {
       figures.pct.textContent = c.pct;
       figures.fill.style.width = `${c.bar * 100}%`;
+      if (figures.taken) figures.taken.textContent = c.picture.shown.taken;
       c.cells.forEach(([value], i) => { if (figures.strongs[i]) figures.strongs[i].textContent = value; });
       return;
     }

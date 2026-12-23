@@ -3,7 +3,9 @@
 // showable. Used by the camera view (panel/camera-view.js) and by whatever else shows a picture of a
 // printer. Nothing is asked until it is called, and the page keeps no picture of its own.
 import { NOT_SHOWN } from './picture-decoding.js';
-import { CAMERA_DAMAGED, CAMERA_NOT_FETCHED, CAMERA_NOT_THIS_BROWSER, CAMERA_NOT_THIS_FORMAT } from './sentences/camera-sentences.js';
+import { hoursMinutes } from './printer-model.js';
+import { timeWithSeconds } from './time-words.js';
+import { CAMERA_DAMAGED, CAMERA_NOT_FETCHED, CAMERA_NOT_THIS_BROWSER, CAMERA_NOT_THIS_FORMAT, CAMERA_TAKEN, CAMERA_TAKEN_AGO } from './sentences/camera-sentences.js';
 
 const NOT_SHOWN_SAYS = {
   [NOT_SHOWN.browser]: CAMERA_NOT_THIS_BROWSER,
@@ -18,6 +20,15 @@ const PICTURE_UNKNOWN = 'delivery.picture_unknown';
 // (`can_ask` false) is offered all the same, and the answer to the ask says why: what the printer
 // object says may be some seconds old, and the user may have just put it right.
 export const hasCamera = (printer) => Boolean(printer && typeof printer.id === 'string' && printer.camera && typeof printer.camera === 'object');
+
+export const MINUTE_MS = 60_000;
+
+// The line of when a picture was taken: from a minute old, how old it is.
+export function takenLine(takenAt, now, offsetMin) {
+  const time = timeWithSeconds(takenAt, offsetMin);
+  const minutes = Math.floor((now - takenAt) / MINUTE_MS);
+  return minutes >= 1 ? CAMERA_TAKEN_AGO(time, hoursMinutes(minutes)) : CAMERA_TAKEN(time);
+}
 
 // createCamera({api, clock, decoder, notShown}):
 //   takePicture(printerId, {signal}) resolves to

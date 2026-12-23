@@ -79,6 +79,9 @@ def test_a_picture_is_taken_beside_a_bed_warning_and_the_print_goes_on_once_it_i
     w = wizard()
     pair_and_add(w, wizard_front, wizard_connector, simulated_printer)
     sliced_to_send(w, [CLAMP_PLATE])
+    # The print's end waits until the relay has heard that the printer left its pause: one that
+    # ended first is a print the relay no longer watches, whose answer it rightly drops.
+    simulated_printer.hold_end()
     press_send(w)
     wait_card(w, "c && c.warning && c.warning.buttons.length === 2", "the warning's two buttons")
     card = w.page.locator("#send-live .print-card")
@@ -88,9 +91,10 @@ def test_a_picture_is_taken_beside_a_bed_warning_and_the_print_goes_on_once_it_i
     w.until(DRAWN, arg="#send-live .pc-picture img", what="the build plate's picture on the card")
     ignore.click()
     w.page.locator(".confirm-pop").get_by_role("button", name="Ignore and continue").click()
+    wizard_front.running.wait_for_event("warning_answer_worked")
+    simulated_printer.let_end()
     assert last_print_note(w).startswith("Your print finished at ")
     wizard_front.stop()
     lines = wizard_front.gathered()
     assert [line for line in lines if line["event"] == "picture_given"]
-    assert [line for line in lines if line["event"] == "warning_answer_worked"]
     assert w.problems == []
