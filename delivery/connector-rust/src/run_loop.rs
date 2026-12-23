@@ -32,7 +32,7 @@ use crate::relay_client::{Ack, Paired, RelayClient, RelayError, SyncAnswer, Valu
 use crate::secrets::Secret;
 use crate::settings::{MAX_PRINTERS, Printer, is_id};
 use crate::settings_writer::{Changed, Key, SettingsWriter};
-use crate::system::said;
+use crate::system::fault_of;
 use crate::telemetry::{Telemetry, fields, round};
 use crate::telling::PrinterTell;
 use crate::timing::Timing;
@@ -865,16 +865,15 @@ impl RunLoop {
         runner.run(Box::new(move || {
             let done = catch_unwind(AssertUnwindSafe(|| me.post_sync(body, carried, true)));
             if let Err(panic) = done {
-                me.broke("syncing", &said(&*panic));
+                me.broke("syncing", &fault_of(&*panic));
             }
             me.state().held_in_flight = false;
         }));
     }
 
-    fn broke(&self, doing: &str, why: &str) {
-        self.fail("unexpected", why, None);
-        let fault = Fault { kind: "Panic".into(), message: why.to_owned(), place: None };
-        self.around.tell.error(doing, &fault, None, None);
+    fn broke(&self, doing: &str, fault: &Fault) {
+        self.fail("unexpected", &fault.message, None);
+        self.around.tell.error(doing, fault, None, None);
     }
 
     /// The sync's body: an entry for each printer held, the connection changes' and additions' results, and
@@ -1331,7 +1330,7 @@ impl RunLoop {
     pub fn run_forever(&self) {
         while !self.around.stop.asked() {
             if let Err(panic) = catch_unwind(AssertUnwindSafe(|| self.tick())) {
-                self.broke(self.doing(), &said(&*panic));
+                self.broke(self.doing(), &fault_of(&*panic));
             }
             let look = self.loop_watch.before();
             let tick = self.around.timing.tick_seconds;

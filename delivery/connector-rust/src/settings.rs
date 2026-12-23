@@ -220,6 +220,16 @@ pub fn normalized(address: &str) -> &str {
     address.trim().trim_end_matches('/')
 }
 
+/// The host of an address the connector may talk to, without its port.
+pub fn host(address: &str) -> String {
+    let rest = normalized(address).split_once("://").map_or("", |(_, rest)| rest);
+    let host = match rest.strip_prefix('[') {
+        Some(rest) => rest.split(']').next(),
+        None => rest.split(':').next(),
+    };
+    host.unwrap_or_default().to_lowercase()
+}
+
 /// Whether this is an address the connector may talk to: `http` or `https`, a host of letters,
 /// digits, dots and hyphens or an IPv6 address in brackets, perhaps a port, and no path.
 pub fn is_address(address: &str) -> bool {
@@ -337,6 +347,14 @@ mod tests {
             assert!(!is_address(wrong), "{wrong}");
         }
         assert!(is_address(BUILT_IN_ADDRESS));
+        for (address, name) in [
+            ("https://Penguinslicer.example/", "penguinslicer.example"),
+            ("http://127.0.0.1:5000", "127.0.0.1"),
+            ("http://[::1]:5000", "::1"),
+            ("nowhere", ""),
+        ] {
+            assert_eq!(host(address), name);
+        }
     }
 
     #[test]

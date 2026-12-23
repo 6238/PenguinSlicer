@@ -1,5 +1,6 @@
 //! The computer's own clock, threads and chance, for the released program (`ports.rs`).
 
+use std::any::Any;
 use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
@@ -8,7 +9,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{Builder, JoinHandle};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use crate::ports::{Chance, Clock, Point, Points, Runner, Runners, Stop, Work, length};
+use crate::ports::{Chance, Clock, Fault, Point, Points, Runner, Runners, Stop, Work, length};
 
 pub struct SystemClock {
     began: Instant,
@@ -54,10 +55,20 @@ impl Threads {
 }
 
 /// What a panic said, in one line.
-pub fn said(panic: &(dyn std::any::Any + Send)) -> String {
+pub fn said(panic: &(dyn Any + Send)) -> String {
+    fault_of(panic).message
+}
+
+/// A panic as the report `error` has it: one thrown as a `Fault` is that fault, any other of the kind
+/// `Panic`.
+pub fn fault_of(panic: &(dyn Any + Send)) -> Fault {
+    if let Some(fault) = panic.downcast_ref::<Fault>() {
+        return fault.clone();
+    }
     let text = panic.downcast_ref::<String>().map(String::as_str);
     let text = text.or_else(|| panic.downcast_ref::<&str>().copied()).unwrap_or("no words");
-    text.lines().next().unwrap_or_default().to_owned()
+    let message = text.lines().next().unwrap_or_default().to_owned();
+    Fault { kind: "Panic".into(), message, place: None }
 }
 
 /// Do `work`; a panic in it is told and goes no further.
