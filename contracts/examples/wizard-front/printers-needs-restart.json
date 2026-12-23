@@ -44,7 +44,8 @@
       "nozzles": [{"diameter_mm": 0.6, "flow": "high_flow"}],
       "revision": 1,
       "model_standing": "seen",
-      "printer_warnings": []
+      "printer_warnings": [],
+      "camera": null
     }
   ],
   "connectors": [

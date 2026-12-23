@@ -25,6 +25,7 @@ MAX_REMOVE = 200
 MAX_LISTED = 50
 _PRINTER_ID = re.compile(r'p[0-9a-f]{16}')
 _ASK_ID = re.compile(r'v[0-9a-f]{16}')
+_PICTURE_ID = re.compile(r'i[0-9a-f]{16}')
 #: A serial number's first three characters, and a model's short form, as `model_marks` holds
 #: them.
 _MARK = re.compile(r'[0-9A-Za-z]{1,8}')
@@ -103,6 +104,25 @@ def _read_asks(value):
     return [{'ask': item['ask'], 'printer': item['printer']} for item in value[:MAX_LISTED]
             if isinstance(item, dict) and isinstance(item.get('ask'), str)
             and _ASK_ID.fullmatch(item['ask']) and is_printer_id(item.get('printer'))]
+
+
+def _read_pictures(value):
+    """The asks for a camera picture, each `{"picture", "printer", "camera"}`; one of another
+    shape is dropped. The camera's form and path are judged where they are used, which can
+    answer (camera_pictures.py)."""
+    read = []
+    for item in value[:MAX_LISTED] if isinstance(value, list) else ():
+        camera = item.get('camera') if isinstance(item, dict) else None
+        if not isinstance(camera, dict) or not isinstance(item.get('picture'), str) \
+                or not _PICTURE_ID.fullmatch(item['picture']) \
+                or not is_printer_id(item.get('printer')):
+            continue
+        form, port, path = camera.get('form'), camera.get('port'), camera.get('path')
+        if isinstance(form, str) and isinstance(path, str) and type(port) is int \
+                and 0 < port < 65536:
+            read.append({'picture': item['picture'], 'printer': item['printer'],
+                         'camera': {'form': form, 'port': port, 'path': path}})
+    return read
 
 
 def _read_jobs(value):
@@ -410,7 +430,7 @@ class RelayClient:
         `connection_changes`, `checking`, `printers`) and read its whole answer, each list
         checked item by item: {"jobs", "print_stops", "print_stops_dropped", "remove",
         "connection_changes", "printers", "forget", "assign", "connector_name",
-        "model_marks", "values_asked", "holds", "stopping", "printer_messages",
+        "model_marks", "values_asked", "pictures_asked", "holds", "stopping", "printer_messages",
         "printer_messages_filter", "token"}. With `hold`, the sync asks to be held (`"hold":
         true`) and waits up to HELD_SYNC_TIMEOUT for its answer. `token` is a new token when
         the relay hands one, else None. `holds` is true when the relay says it holds an idle
@@ -461,6 +481,7 @@ class RelayClient:
                 if isinstance(name, str) else None,
                 'model_marks': _read_marks(payload.get('model_marks')),
                 'values_asked': _read_asks(payload.get('values_asked')),
+                'pictures_asked': _read_pictures(payload.get('pictures_asked')),
                 'token': token if isinstance(token, str) and token else None}
 
     #: The most bytes of the answer for a printer's three values (the contract's figure).
@@ -487,6 +508,21 @@ class RelayClient:
         if self._relays_404(response, 'printer-values', 'unknown ask'):
             return False
         return True
+
+    def picture(self, body, *, timeout):
+        """Hand over a camera picture, or why there is none (camera_pictures.py). True when the
+        relay took it; False when it will never take it (`404 unknown picture`, or a body it
+        refuses), so it is not sent again."""
+        sent = self.token
+        response = self._request('POST', '/printer/connector/picture', json=body,
+                                 timeout=timeout)
+        self._refused(response, 'picture', sent)
+        if response.status_code in (200, 204):
+            return True
+        if response.status_code in (400, 413):
+            return False
+        self._check(response, 'picture', handled=(404,))
+        return not self._relays_404(response, 'picture', 'unknown picture')
 
     def ack(self, job_id, ok, error=None, *, code=None, detail=None, fields=None,
             printer_file=None, start_answer=None):

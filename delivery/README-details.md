@@ -708,7 +708,7 @@ PenguinSlicer in its `User-Agent`, `penguin_delivery_connector.user_agent()`:
 build time, and `penguinslicer-connector/unpacked` without a code id. Its code id and build
 time decide nothing (abilities do); the telemetry body's `version` is retired, never sent.
 Every request it sends, the fetch of a sliced file and telemetry included, lists its
-abilities in `X-PenguinSlicer-Abilities` (`abilities.OURS`: `connection_change`,
+abilities in `X-PenguinSlicer-Abilities` (`abilities.OURS`: `camera_picture`, `connection_change`,
 `connection_value_access_code`, `connection_value_address`, `fault_codes`,
 `filament_sources`, `print_stop`, `printer_messages`, `printer_values`, `remove_files` and
 `several_printers`, written by
@@ -2555,6 +2555,11 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.connector_offline` | `add_printer` and `printer_values`: the printer connector has not synced within `online_s` (120 s), or not since this relay started (`409`). "The printer connector <name> is offline.", "Start it, then press Add printer again." | yes |
 | `delivery.nozzles_invalid` | `update_printer`: a list of nozzles that would be empty, longer than 8, or hold a size other than 0.2, 0.4, 0.6 or 0.8 mm or a High Flow 0.2 mm nozzle (`422`) | no |
 | `delivery.values_no_answer` | `printer_values`: no answer within `values_wait_s` (15 s), the connector's `missing`, or an answer not of the contract's form (`504`). "<name> did not answer.", "Try again in a moment." | yes |
+| `delivery.camera_none` | `ask_picture`: the printer's last report names no camera the relay can read, or there is no report (`409`). "PenguinSlicer cannot show the camera of <name>.", "Look at the printer itself." ([Camera pictures](#camera-pictures)) | no |
+| `delivery.camera_off` | `ask_picture`, and `picture` when the printer refused the connection to its camera: LAN Only Liveview is off (`409`). "<name> is not sharing its camera.", "On the printer's touchscreen, turn on LAN Only Liveview." | no |
+| `delivery.picture_unknown` | `picture`: this relay holds no such picture for this user (`404`): already handed over, too old, or lost with a restart. "This picture is no longer kept.", "Take a new picture." | yes |
+| `delivery.picture_failed` | `picture`: the connector answered with another reason, or not within `picture_wait_s` (`502`); `detail` has the reason. "The printer connector could not get a picture from <name>.", "Try again in a moment." | yes |
+| `delivery.picture_format` | `picture`: the camera's video is not H.264 (`502`). "The camera of <name> sends pictures PenguinSlicer cannot show yet.", "Look at the printer itself." | no |
 | `delivery.printer_removed` | The final report of a live delivery job whose printer, or whose printer's connector, was removed; recorded `ended` `failed`; its sentence by how far the job had gone, `detail` naming which (`errors.VARIANTS`: `not_started`, `starting`, `printing`) | no |
 | `delivery.stop_after_removal` | A print stop the connector had not taken when its printer was removed: on the delivery job's final report, its `print_stop` in state `lapsed` with this code. "<remover> removed <name> before the stop reached it.", "Stop the print on the printer's screen." | no |
 | `delivery.printer_was_removed` | `send`, `update_printer`, a repeat of `add_printer`: a printer a user removed (`404`), carrying its id in `where.printer` (`errors.VARIANTS`: `send`, `list`) | no |
@@ -3099,7 +3104,9 @@ connector's requests over plain HTTP as over HTTPS, always, and no field changes
 (600, [What the front server's Sentry sender reads](#what-the-front-servers-sentry-sender-reads)),
 `overlap_s` (120, [Two relays at once](#two-relays-at-once)),
 `connection_change_hold_s` (600, a connection change's or an addition's values held, and an
-addition's expiry), `values_wait_s` (15, [The three values](#the-three-values)) and
+addition's expiry), `values_wait_s` (15, [The three values](#the-three-values)), `pictures_per_minute`
+(20), `picture_hold_s` (10), `picture_wait_s` (45), `picture_kept_s` (120) and `picture_given_s` (600)
+([Camera pictures](#camera-pictures)) and
 `stale_after_s` (40, `STALE_AFTER_SECONDS`), among others. No setting names a connector's code: no connector is refused
 for its code id or build time, and whether it is out of date is decided by its abilities
 (`abilities.RELAYS`).
@@ -4207,6 +4214,50 @@ addition (through `add_printer`), has an exception raised while they pass, and s
 store, every line, the printed output and the Sentry stand-in; the request on one relay with
 the sync on the other; the answer reaching the other relay; an answer after the 15 s; Try
 again after each.
+
+### Camera pictures
+
+One picture from a printer's camera, taken when a user asks: the shapes are
+[the connector and the relay's](../contracts/connector-relay.md#a-camera-picture) and
+[the relay and its caller's](../contracts/relay-caller.md#camera-pictures), the reasons
+[the design's](../docs/specs/2026-12-22-printer-camera-design.md). Built Wed 2026-12-23 against the
+simulated printer; no picture from a real H2S has passed through it yet.
+
+**The relay** (`camera_pictures.py`, held as `Relay.pictures`). `ask` makes a picture's record or
+joins the one being taken of the same printer; `asks_for` puts it in each sync answer to a
+connector that lists `camera_picture`, and no sync is held while one waits; `answer` takes the
+connector's request; `fetch` hands the picture to each user who asked. `picture_wait_s` bounds the
+whole of it. A picture is held in memory only, `picture_kept_s` at most, 24 at once for all Onshape
+groups (`MAX_HELD`), and goes once everyone who asked has it. `given_after` says whether a user was given
+a picture taken after a moment, for the work on warnings. The camera's form, port and path are
+read from `ipcam.rtsp_url` by `printer_reading.camera`, a table row like every other reading.
+
+**The connector** (three modules, all of them given their clock):
+
+- `camera_reader.py` reads one complete H.264 picture over RTSP inside TLS with the standard library.
+  It sends `DESCRIBE`, `SETUP`, `PLAY` and `TEARDOWN`, and the access code only after the
+  certificate named the serial number. `USER`, `FORMAT` and `PICTURE_WAIT_S` (15) are its believed
+  values.
+- `chamber_light.py` turns on the chamber lights the printer reports `off` and puts those same ones
+  back. The lights it owes are written to `light-<printer id>.json` in the home before the first
+  command goes, so that the next start can put them back. With no way to write that note it
+  switches nothing. `light_message`, `LIGHTS`, `LIGHT_ON_S` (4) and `SETTLE_S` (1) are its believed
+  values.
+- `camera_pictures.py` takes each ask once, on one thread for each printer, and sends the answer
+  with a relay client of its own, three times at most. The run loop only hands asks over
+  (`CameraPictures.asked`) and lets it look for a light still owed (`tick`), so no sync, print or
+  print stop waits for it. A stop ends the reading and puts the light back before the printers'
+  links end.
+
+Its lines in the log file are `picture_taken`, `picture_not_taken`, `light_not_put_back`,
+`picture_not_sent` and `picture_fault`; none holds the picture, an address or a value of the printer.
+
+**What a calibration run changes.** The believed values above, the row of `printer_reading.py`, and the
+simulated camera ([The simulated camera](#the-simulated-camera)), together.
+
+*Tests* (`relay/tests/test_relay_camera_pictures.py`, `connector/tests/test_connector_camera_pictures.py`).
+That a browser can show what the connector sends is the joined suite's
+(`together/tests/test_browser_camera.py`).
 
 ### The upgrade of the paired-printer record
 
@@ -6037,6 +6088,16 @@ scenario says `"tls": "1.3"`; which the H2S speaks is on the
 Most of the suite's time is the library's MQTT client connecting and its certificate being
 made. `PrinterLink.disconnect` sends the MQTT DISCONNECT before stopping the library's
 network thread, which otherwise sat out its one-second poll in every test.
+
+### The simulated camera
+
+`simulator/camera.py` serves RTSP over TLS on a port the system picks. `SimulatedPrinter(camera={})`, or
+`python -m simulator --camera`, opens one beside the printer: its report then holds `ipcam.rtsp_url`
+and `lights_report` with both chamber lights off, and `ledctrl` switches them. Its key picture,
+`simulator/camera_picture.h264`, is a drawn plate that a browser can show;
+`simulator/draw_camera_picture.py` draws it. `login` is `digest` or `basic`, `listening` false is
+LAN Only Liveview off, `serial` another printer's certificate, and `video` one of `pictures`, `silent`,
+`changes`, `large` and `other_format`. The module's opening text says which of this was seen at the H2S.
 
 ## A printer that cannot be connected to: the connector's half
 

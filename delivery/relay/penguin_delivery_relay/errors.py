@@ -208,6 +208,21 @@ CODES = {
     'delivery.values_no_answer': Code(
         '[{name} did not answer.|The printer connector did not answer.]',
         'Try again in a moment.', True),
+    # -- a camera picture (camera_pictures.py) ------------------------------------------
+    'delivery.camera_none': Code(
+        'PenguinSlicer cannot show the camera of [{name}|this printer].',
+        'Look at the printer itself.', False),
+    'delivery.camera_off': Code(
+        '[{name}|The printer] is not sharing its camera.',
+        'On the printer\'s touchscreen, turn on LAN Only Liveview.', False),
+    'delivery.picture_unknown': Code(
+        'This picture is no longer kept.', 'Take a new picture.', True),
+    'delivery.picture_failed': Code(
+        'The printer connector could not get a picture from [{name}|the printer].',
+        'Try again in a moment.', True),
+    'delivery.picture_format': Code(
+        'The camera of [{name}|this printer] sends pictures PenguinSlicer cannot show yet.',
+        'Look at the printer itself.', False),
     'delivery.printer_removed': Code(
         '[{remover} removed {name}|This printer was removed] before the print started.',
         'Choose another printer, then send again.', False),
@@ -383,6 +398,12 @@ VARIANTS = {
                  CODES['delivery.connector_needs_restart'].remedy),
         'values': ('[The printer connector {name}|The printer connector] needs a restart to take '
                    'PenguinSlicer\'s update.', 'Restart it on its computer, then try again.'),
+        'camera': ('[The printer connector {name}|The printer connector] needs a restart before '
+                   'it can take pictures.', 'Restart it on its computer, then try again.'),
+    },
+    'delivery.connector_offline': {
+        'picture': (CODES['delivery.connector_offline'].message,
+                    'Start it, then take the picture again.'),
     },
     'delivery.printer_was_removed': {
         'send': (CODES['delivery.printer_was_removed'].message,

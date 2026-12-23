@@ -22,6 +22,7 @@ PRINTER = "p2179899153f1b1a3"
 ADDITION = "c4b8e1d0a93f2c756"
 SAVE = "k7p2x9m4q1w8n3b6v0zc"
 PAIRING = "2026-11-28T18:12:30Z"
+PICTURE = "i7c1e9a04b6d2f835"
 #: An addition's values: not the example's, whose access code "12345678" is also part of the
 #: examples' Onshape group id, which the secret watch would then find in an answer.
 VALUES = {"serial": "0938TESTSERIAL01", "address": "192.0.2.141", "access_code": "TESTCODE9"}
@@ -56,6 +57,10 @@ ROUTES = {
                        {"printer": PRINTER}),
     "printer_values": ("GET", f"/api/printer/printers/{PRINTER}/values", None,
                        {"printer": PRINTER}),
+    "ask_picture": ("POST", f"/api/printer/printers/{PRINTER}/pictures", None,
+                    {"printer": PRINTER}),
+    "picture": ("GET", f"/api/printer/printers/{PRINTER}/pictures/{PICTURE}", None,
+                {"printer": PRINTER, "picture": PICTURE}),
 }
 STAGE_2_ANSWERS = sorted((call, file) for call, file in relay_fake.STAGE_2_ANSWERS
                          if call in ROUTES)
@@ -76,13 +81,16 @@ SEVERAL = {("GET", "/api/printers"), ("POST", "/api/printer/connectors"),
            ("PATCH", "/api/printer/printers/<printer>"),
            ("DELETE", "/api/printer/printers/<printer>"),
            ("GET", "/api/printer/printers/<printer>/values")}
+#: A camera picture's (the contract's "A camera picture").
+CAMERA = {("POST", "/api/printer/printers/<printer>/pictures"),
+          ("GET", "/api/printer/printers/<printer>/pictures/<picture>")}
 
 
 def test_with_a_relay_of_several_printers_their_routes_are_offered_beside_the_built(app):
     from test_rules import BUILT, contract_requests, offered
 
     phase_5 = {request for request, phase in contract_requests().items() if phase == "5"}
-    assert offered(app) == BUILT | phase_5 | SEVERAL
+    assert offered(app) == BUILT | phase_5 | SEVERAL | CAMERA
     assert {(method, f"/api{path}") for method, path in _contract_paths()} == \
         {(method, path.replace("<connector>", "<id>").replace("<printer>", "<id>"))
          for method, path in SEVERAL}
@@ -234,6 +242,9 @@ def test_a_body_of_another_shape_is_refused(client, relay, call, body):
     ("update_printer", "/api/printer/printers/p2179899153f1b1a3x"),
     ("remove_printer", "/api/printer/printers/p217"),
     ("printer_values", "/api/printer/printers/P2179899153F1B1A3/values"),
+    ("ask_picture", "/api/printer/printers/p217/pictures"),
+    ("picture", f"/api/printer/printers/p217/pictures/{PICTURE}"),
+    ("picture", f"/api/printer/printers/{PRINTER}/pictures/i7C1E9A04B6D2F835"),
 ])
 def test_an_id_not_of_its_form_is_refused(client, relay, call, path):
     refused(client, relay, call, path=path)
@@ -246,8 +257,8 @@ def test_a_connectors_removal_without_one_pairing_is_refused(client, relay, quer
             path=f"/api/printer/connectors/{CONNECTOR}{query}")
 
 
-@pytest.mark.parametrize("call", ["remove_connector", "remove_printer"])
-def test_a_removal_with_a_body_is_refused(client, relay, call):
+@pytest.mark.parametrize("call", ["remove_connector", "remove_printer", "ask_picture"])
+def test_a_removal_or_a_pictures_ask_with_a_body_is_refused(client, relay, call):
     refused(client, relay, call, body={"removed": True})
 
 

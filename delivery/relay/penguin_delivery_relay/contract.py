@@ -187,6 +187,15 @@ class RelaySettings:
     #: answer (printer_values.py), then `504 delivery.values_no_answer`. The front server
     #: does not set it; the relay's suite moves the fake clock past it.
     values_wait_s: float = 15.0
+    #: Camera pictures (camera_pictures.py): a user's asks a minute; how long one of the page's
+    #: fetches waits for a picture being taken; how long an ask waits for its connector (a
+    #: connector following a print syncs every 10 s, then has 15 s for the picture); how long a
+    #: picture nobody fetched is held; and how long it is remembered that a user was given one.
+    pictures_per_minute: int = 20
+    picture_hold_s: float = 10.0
+    picture_wait_s: float = 45.0
+    picture_kept_s: float = 120.0
+    picture_given_s: float = 600.0
     #: Connector telemetry's limits (README-details.md, "Connector telemetry"). A paired connector:
     #: requests a minute (`429` past them), reports kept a minute (the rest sent later) and
     #: reports kept a day (the rest dropped, with one line).

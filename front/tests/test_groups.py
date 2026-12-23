@@ -49,6 +49,8 @@ PRINTER = {
     ("DELETE", "/api/printer/connectors/<connector>"), ("POST", "/api/printer/printers"),
     ("PATCH", "/api/printer/printers/<printer>"), ("DELETE", "/api/printer/printers/<printer>"),
     ("GET", "/api/printer/printers/<printer>/values"),
+    ("POST", "/api/printer/printers/<printer>/pictures"),
+    ("GET", "/api/printer/printers/<printer>/pictures/<picture>"),
 }
 
 

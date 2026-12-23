@@ -50,6 +50,7 @@ from . import plate_fit
 from . import printer_reading as pr
 from . import printer_records as prc
 from . import printer_values as pv
+from .camera_pictures import Pictures
 from . import records as rec
 from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, PlateNeeds,
                        RelaySettings, SliceUse, StoreUnavailable, UnknownDelivery)
@@ -519,6 +520,8 @@ class Relay:
         #: TEMPORARY: the printer connector's debug mode (debug_mode.py), off until the front
         #: server gives it its key.
         self.debug = DebugMode(clock, self.log)
+        #: The camera pictures asked for and held, in memory (camera_pictures.py).
+        self.pictures = Pictures(self)
         self._lock = threading.RLock()
         self._groups = {}               # group -> _Group, once its records are read
         self._deliveries = {}           # delivery id -> _Delivery
@@ -781,6 +784,7 @@ class Relay:
             self.telemetry.flush(now)
             return
         self.engine.tick()
+        self.pictures.tick()
         self.telemetry.flush(now)
         if not self._all_read:
             self._read_every_group()
@@ -1916,6 +1920,8 @@ class Relay:
         reading = self.engine.printer_reading((asker.group, printer_id))[0] \
             if paired is not None else None
         printer.update(mf.printer_fields(paired, reading=reading))
+        printer['camera'] = self.pictures.camera(asker.group, printer_id) \
+            if paired is not None else None
         if listed:
             printer.pop('address', None)
             printer['outage'] = og.listed_outage(printer['outage'])
@@ -4558,7 +4564,8 @@ class Relay:
             if any(gid == group_id and a.connector == connector_id
                    for (gid, _pid), a in self._additions.items()):
                 return False
-        if self.forget_for(connector) or self.values_asked(connector):
+        if self.forget_for(connector) or self.values_asked(connector) \
+                or self.pictures.waiting(*connector):
             return False
         return not any(self.change_waiting((group_id, pid))
                        for pid in self._printers_of(group_id, connector_id))
@@ -5398,6 +5405,38 @@ class Relay:
         """The code a printer's answer to the start ends its delivery job with
         (model_families.start_refusal), or None."""
         return mf.start_refusal(answer)
+
+    @_uncounted_on_store_failure
+    def ask_picture(self, asker, printer):
+        """`POST /api/printer/printers/<id>/pictures` (contracts/relay-caller.md, "Camera
+        pictures"): the user's asks a minute, the printer's record, then camera_pictures."""
+        retry = self._hit('pictures', asker, self.settings.pictures_per_minute)
+        if retry is not None:
+            return self._limited('ask_picture', asker, retry, 'Too many camera pictures.',
+                                 f'{self.settings.pictures_per_minute} pictures asked for by '
+                                 'this user in the last minute, the limit')
+        self._group(asker.group)
+        record = self._fresh_printer(asker.group, printer) if isinstance(printer, str) else None
+        if record is None or record.get('state') != 'added':
+            shown = printer[:MAX_ID_CHARS] if isinstance(printer, str) else None
+            return self._refused('ask_picture', asker, 404, errors.report_for_code(
+                'delivery.printer_unknown',
+                detail=f'printer {shown} is no printer of Onshape group {asker.group} that is added'))
+        name = (self._connector_record(asker.group, record['connector']) or {}).get('name')
+        return self.pictures.ask(asker, record, name)
+
+    def picture(self, asker, printer, picture):
+        """`GET /api/printer/printers/<id>/pictures/<picture>`: camera_pictures, for the asker
+        only."""
+        limited = self._status_limited('picture', asker)
+        return limited if limited is not None else self.pictures.fetch(asker, printer, picture)
+
+    def connector_online(self, group_id, connector):
+        """Whether this relay heard a sync of the connector within `online_s`, in memory."""
+        with self._lock:
+            heard = self._heard.get((group_id, connector))
+            last_sync = heard.last_sync if heard is not None else None
+        return last_sync is not None and self.clock.now() - last_sync <= self.settings.online_s
 
     def connector_can(self, connector_id: str, ability: str) -> bool:
         """Did this connector list `ability` in the last request the relay heard from it? False

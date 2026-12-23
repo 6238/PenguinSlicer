@@ -329,12 +329,17 @@ class SimulatedPrinter:
 
     def __init__(self, scenario, *, serial='0930SIM00000001', access_code='12345678',
                  upload_bytes_per_second=None, clock=None, wait=None,
-                 certificate_serial=None, host='127.0.0.1', status_port_late=False):
+                 certificate_serial=None, host='127.0.0.1', status_port_late=False,
+                 camera=None):
         """`certificate_serial`: the serial number its certificate names, when it is not its
         own (another printer at the paired printer's address, or a replaced main board);
         `host`: the loopback address it listens on (127.0.0.2 stands for a second address
         on the network); `status_port_late`: its status port refuses until
-        `open_status_port()`, as a printer that is still starting."""
+        `open_status_port()`, as a printer that is still starting; `camera`: None for no word of
+        a camera in its report, or the settings of its SimulatedCamera (camera.py), `{}` for
+        one that works: its report then names the camera and its two chamber lights, both off,
+        which `ledctrl` switches (the command and the answer to it BELIEVED)."""
+        self.camera_settings, self.camera = camera, None
         self.certificate_serial = certificate_serial or serial
         self.host = host
         self.status_port_late = status_port_late
@@ -434,8 +439,34 @@ class SimulatedPrinter:
             self._tls.minimum_version = ssl.TLSVersion.TLSv1_3
         else:
             self._tls.maximum_version = ssl.TLSVersion.TLSv1_2
+        if self.camera_settings is not None:
+            self._open_camera()
         self._listen_both(mqtt_port, ftps_port)
         return self
+
+    def _open_camera(self):
+        from simulator.camera import SimulatedCamera
+        with tempfile.TemporaryDirectory(prefix='simulated-camera-') as folder:
+            self.camera = SimulatedCamera(folder, **{
+                'serial': self.certificate_serial, 'access_code': self.access_code,
+                **self.camera_settings})
+        # The address is one of the documents' own (RFC 5737): the connector uses the one it
+        # holds, never this.
+        self.status['ipcam'] = {
+            'rtsp_url': f'rtsps://192.0.2.10:{self.camera.port}/streaming/live/1',
+            'resolution': '1080p'}
+        self.status['lights_report'] = [{'node': 'chamber_light', 'mode': 'off'},
+                                        {'node': 'chamber_light2', 'mode': 'off'},
+                                        {'node': 'work_light', 'mode': 'flashing'}]
+        self.lights_switched = []           # (light, mode) of every `ledctrl` heard
+
+    def _switch_light(self, command):
+        light, mode = command.get('led_node'), command.get('led_mode')
+        self.lights_switched.append((light, mode))
+        self.publish({'lights_report': [
+            {**entry, 'mode': mode} if entry['node'] == light else entry
+            for entry in self.status['lights_report']]})
+        self._note()
 
     def _listen_both(self, mqtt_port, ftps_port):
         self._held = None
@@ -490,6 +521,8 @@ class SimulatedPrinter:
 
     def stop(self):
         self._stopping.set()
+        if self.camera is not None:
+            self.camera.close()
         for sock in list(self._sockets):
             # shutdown, not only close: it is what wakes a thread blocked in accept or recv.
             try:
@@ -919,6 +952,9 @@ class SimulatedPrinter:
                 'command': 'get_version', 'sequence_id': str(info.get('sequence_id', '0')),
                 'module': [{'name': 'ota', 'product_name': self.model_answer,
                             'sw_ver': '01.00.00.00'}]}})
+        system = document.get('system')
+        if isinstance(system, dict) and system.get('command') == 'ledctrl' and self.camera:
+            self._switch_light(system)
         command = document.get('print')
         if not isinstance(command, dict):
             return

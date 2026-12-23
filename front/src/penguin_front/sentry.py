@@ -794,6 +794,9 @@ ROUTES = {
             # several printers and other models: lines the log keeps, read by its reports;
             # the Sentry design gives them no row of their own
             "printer_values_asked", "printer_values_dropped",
+            # camera pictures: the page's two calls and each picture's story
+            "ask_picture", "picture", "picture_asked", "picture_ended", "picture_given",
+            "picture_dropped",
             "printer_listed_by_other_connector", "printer_model_disagrees",
             "printer_model_unlisted", "paired_printer_record_removed",
             "printer_messages_day",

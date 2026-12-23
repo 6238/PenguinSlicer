@@ -37,7 +37,8 @@ AFTER_ABILITIES = {'watching', 'print_stops_sent', 'print_stop_answers', 'remove
 #: The keys of a sync answer left out when there is nothing to give (contracts/connector-
 #: relay.md, "Several printers and other Bambu Lab models"), and `token`, given only with a
 #: renewed one.
-LEFT_OUT_WHEN_EMPTY = {'print_stops', 'remove', 'values_asked', 'assign', 'token'}
+LEFT_OUT_WHEN_EMPTY = {'print_stops', 'remove', 'values_asked', 'pictures_asked', 'assign',
+                       'token'}
 
 
 def example(name):

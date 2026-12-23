@@ -437,7 +437,7 @@ class RunLoop:
                  retry_seconds=retrying.FIRST_WAIT_S,
                  commands=commands_module.DEFAULT, telling=None, looking=None,
                  writer=None, start_printer=None, start_record_for=None, check_addition=None,
-                 addition_executor=None, home=None):
+                 addition_executor=None, home=None, pictures=None):
         """`telling`: the one object that says everything (telling.py): the screen's lines
         and the notes of the log file and telemetry. None, which only a test may choose,
         makes one whose log file is `log`, called with every line's text (the screen's and
@@ -477,6 +477,8 @@ class RunLoop:
         #: The asks for a printer's three values not yet answered, and the asks answered.
         self._asks = deque()
         self._asked = deque(maxlen=200)
+        #: The camera pictures (camera_pictures.py), on threads of their own; None takes none.
+        self.pictures = pictures
         #: A bare `403` was said on the screen; said again only after an answer.
         self._not_recognised_said = False
         #: Jobs named for a printer this connector does not hold, said once each.
@@ -670,6 +672,8 @@ class RunLoop:
     def _drop_run(self, run, *, said=None):
         if run in self.runs:
             self.runs.remove(run)
+        if self.pictures is not None and run.id:
+            self.pictures.forget(run.id)
         run.forget()
         if said:
             self._say(said)
@@ -1290,6 +1294,8 @@ class RunLoop:
         for ask in answer.get('values_asked') or []:
             if ask['ask'] not in self._asked and ask not in self._asks:
                 self._asks.append(ask)
+        if self.pictures is not None:
+            self.pictures.asked(answer.get('pictures_asked') or ())
         jobs = answer.get('jobs') or []
         for job in jobs:
             run = self.run_for(job.get('printer') if is_printer_id(job.get('printer'))
@@ -1554,6 +1560,8 @@ class RunLoop:
                 run.looking.tick()
         # An addition's check runs on a thread of its own, one at a time.
         self.additions.work()
+        if self.pictures is not None:
+            self.pictures.tick()
         if self._blocked():
             return
         if not self.relay.token:

@@ -14,8 +14,9 @@ client for Onshape make through their `timer`.
 page's first load and the sign-in trip), `transfer` (a part's upload, a sliced file served),
 `stream_first`, `page` (every other request of the page's), `connector`, `connector_fetch` (the
 connector's fetch of a sliced file), `call` (the slice service, R2 records), `store` (a file
-written to R2: a sliced file or a log file) and `onshape`. The health routes and the
-connector's held sync are not timed at all.
+written to R2: a sliced file or a log file) and `onshape`. The health routes, the
+connector's held sync and the page's fetch of a camera picture, held while it is being taken,
+are not timed at all.
 
 **A slow-request line** (`slow_request`): `direction` (`in` or `out`), `type`, `route` (a
 route's template, never the path: Flask's for the page's, a fixed table for the connector's,
@@ -54,7 +55,8 @@ SLOW_P90_MIN_COUNT = 10
 FIXED_PREFIXES = ("api", "assets", "printer", "signin", "guides", "docs", "open", "connector",
                   "health")
 #: The requests not timed at all.
-UNTIMED = {("GET", "/health"), ("GET", "/health/joints")}
+UNTIMED = {("GET", "/health"), ("GET", "/health/joints"),
+           ("GET", "/api/printer/printers/<printer>/pictures/<picture>")}
 _FRONT_TYPES = {
     ("GET", "/"): "entry", ("GET", "/signin"): "entry", ("GET", "/signin/callback"): "entry",
     ("POST", "/api/parts"): "transfer", ("GET", "/api/slices/<slice>/file"): "transfer",
@@ -62,7 +64,7 @@ _FRONT_TYPES = {
     ("GET", "/api/printer/deliveries/<delivery>/events"): "stream_first"}
 #: The connector's routes (the relay's), as templates, with the held sync left out.
 _CONNECTOR_ROUTES = (
-    (re.compile(r"/printer/connector/(pair|telemetry|ping|debug)"), None),
+    (re.compile(r"/printer/connector/(pair|telemetry|ping|debug|picture)"), None),
     (re.compile(r"/printer/connector/jobs/[^/]+/(ack|start)"), "/printer/connector/jobs/<job_id>/"),
     (re.compile(r"/printer/download/[^/]+/[^/]+"), "/printer/download/<delivery_id>/<download>"))
 _SYNC = "/printer/connector/sync"

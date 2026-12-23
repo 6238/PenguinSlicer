@@ -460,6 +460,9 @@ class Reading:
     #: that says so (`fun` or `flag3`); None when not known.
     signed_only: Optional[bool] = None
     signed_field: Optional[str] = None
+    #: The printer's camera: a Camera, CAMERA_OFF, or None when the report names none that can
+    #: be read.
+    camera: object = None
 
 
 NOTHING = Reading()
@@ -504,6 +507,7 @@ def read(printer_report, serial, log: Callable[[str, object], None]) -> Reading:
     found = sources(printer_report, log)
     values['card'], values['card_field'] = card(printer_report, log)
     values['signed_only'], values['signed_field'] = signed_only(printer_report, log)
+    values['camera'] = camera(printer_report, log)
     return Reading(
         stage=stage, stage_number=number, main=main,
         waiting=main in PAUSED_MAIN_STATES or number in WAITING_STAGES,
@@ -1123,6 +1127,49 @@ def signed_only(report, log: Callable[[str, object], None] = lambda path, value:
     if _int(flag3) and flag3 >= 0:
         return bool(flag3 & FLAG3_SIGNED_BIT), 'flag3'
     return None, None
+
+
+# -- the camera ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Camera:
+    """Where the printer's camera answers, less the printer's address: `form` is the camera's
+    form in the contract with the connector."""
+
+    form: str
+    port: int
+    path: str
+
+
+#: The report says that the printer does not share its camera (LAN Only Liveview off).
+CAMERA_OFF = 'off'
+#: What `ipcam.rtsp_url` reads then. BELIEVED (OpenBambuAPI, from an H2S and an H2D, and how
+#: OrcaSlicer reads it); never seen from the owner's H2S, whose camera is shared.
+CAMERA_OFF_WORDS = frozenset({'disable'})
+#: The address of a camera that is shared, `rtsps://<address>:322/streaming/live/1`: SEEN from
+#: the H2S in every report since Sat 2026-12-05. That the X1, P2S and other H2 models give the
+#: same is BELIEVED. A P1 or an A1 gives none: its camera has another form, not read here.
+_CAMERA_URL = re.compile(r'(rtsps)://(?:\[[0-9a-fA-F:.]+\]|[^/:\[\]@\s]+)(?::([0-9]{1,5}))?'
+                         r'(/[A-Za-z0-9_./-]{0,100})')
+_CAMERA_PORT = 322
+
+
+def camera(report, log: Callable[[str, object], None] = lambda path, value: None):
+    """The camera the report names: a Camera, CAMERA_OFF, or None. An address of a form not
+    known makes a line that holds its scheme only, never the address."""
+    about = report.get('ipcam') if isinstance(report, dict) else None
+    url = about.get('rtsp_url') if isinstance(about, dict) else None
+    if url is None or url == '':
+        return None
+    if isinstance(url, str) and url in CAMERA_OFF_WORDS:
+        return CAMERA_OFF
+    found = _CAMERA_URL.fullmatch(url) if isinstance(url, str) else None
+    port = int(found[2] or _CAMERA_PORT) if found else 0
+    if not 1 <= port <= 65535:
+        log('print.ipcam.rtsp_url',
+            url.partition(':')[0][:16] if isinstance(url, str) else type(url).__name__)
+        return None
+    return Camera(found[1], port, found[3])
 
 
 # -- only this print's figures ------------------------------------------------------------

@@ -1133,16 +1133,21 @@ For the rule that a warning about the build plate needs a look first. The relay 
 | Call | Answer |
 |---|---|
 | `can_take(group, printer)` | Whether a picture can be asked for now: the printer's connector is online and lists `camera_picture`, and the printer's last report shares a camera the relay knows. The printer object's `camera.can_ask` is this |
-| `given_after(group, printer, user_key, moment, picture=None)` | `None`, or the latest picture of this printer that **this user was given** and that was **taken after** `moment`: `Given(picture, taken_at)`, its id and when it was taken, both times in seconds on the relay's clock (`clock.now()`). With `picture`, only that one counts |
+| `given_after(group, printer, user_key, moment, picture=None)` | `None`, or the latest picture of this printer that **this user was given** and that was **asked for and taken after** `moment`: `Given(picture, asked_at, taken_at)`, its id, when it was first asked for and when it was taken, every time in seconds on the relay's clock (`clock.now()`). With `picture`, only that one counts |
+| `asked_at(group, printer, picture, user_key)` | `None`, or when this picture of this printer was first asked for, if this user was given it: the earliest moment it can show, and so the one an answer to a warning is held to |
 
+- **The stricter moment.** A picture is asked for, given out and then taken, so one asked for after a
+  pause was also taken after it. Users who ask while a picture is being taken share it, and it then keeps
+  the moment of its first ask: a user who joins after the pause a picture asked for before it must take
+  another.
 - **Given** means the relay answered this user's own request with the whole picture. An ask, a
   failure, or a picture given only to somebody else does not count.
 - **How long it is remembered.** `RelaySettings.picture_given_s` (600 s) after the picture was taken, in memory, for each
   user, long after the picture itself is dropped. A caller sets its own shorter limit from
-  `taken_at`.
+  `asked_at`.
 - **After a restart, and between the two relays of a deploy,** the answer is `None`: the user takes a new picture. The
   relay never answers that a user has looked when it does not know it.
-- Neither call reads the store, waits or raises.
+- None of these calls reads the store, waits or raises.
 
 ### The log, for camera pictures
 

@@ -298,6 +298,8 @@ STAGE_2_REQUESTS = {
     "update_printer": {("PATCH", "/api/printer/printers/<id>")},
     "printer_values": {("GET", "/api/printer/printers/<id>/values")},
     "remove_printer": {("DELETE", "/api/printer/printers/<id>")},
+    "ask_picture": {("POST", "/api/printer/printers/<id>/pictures")},
+    "picture": {("GET", "/api/printer/printers/<id>/pictures/<picture>")},
 }
 STAGE_2_ANSWERS = {
     ("printers", "printers.json"): 200, ("printers", "printers-for-plate.json"): 200,
@@ -332,6 +334,14 @@ STAGE_2_ANSWERS = {
     ("printer_values", "printer-values-needs-restart.json"): 409,
     ("remove_printer", "printer-removed.json"): 200,
     ("remove_printer", "printer-remove-nothing.json"): 200,
+    ("ask_picture", "printer-picture-asked.json"): 202,
+    ("ask_picture", "printer-camera-none.json"): 409,
+    ("ask_picture", "printer-camera-off.json"): 409,
+    ("picture", "printer-picture.json"): 200,
+    ("picture", "printer-picture-taking.json"): 202,
+    ("picture", "printer-picture-unknown.json"): 404,
+    ("picture", "printer-picture-failed.json"): 502,
+    ("picture", "printer-picture-format.json"): 502,
     ("send", "printer-was-removed.json"): 404,
     ("send", "printer-send-printer-not-named.json"): 409,
     ("send", "printer-send-model-cannot-be-sent-to.json"): 409,
@@ -523,6 +533,13 @@ class Relay:
 
     def remove_printer(self, asker, printer):
         return self._answer("remove_printer", {"asker": asker, "printer": printer})
+
+    def ask_picture(self, asker, printer):
+        return self._answer("ask_picture", {"asker": asker, "printer": printer})
+
+    def picture(self, asker, printer, picture):
+        return self._answer("picture", {"asker": asker, "printer": printer,
+                                        "picture": picture})
 
     def delivery(self, asker, delivery_id):
         return self._answer("delivery", {"asker": asker, "delivery_id": delivery_id})

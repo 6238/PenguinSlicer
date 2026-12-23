@@ -43,6 +43,7 @@ import time
 import bambulabs_api
 
 from penguin_delivery_connector import certificate as certificate_module
+from penguin_delivery_connector import chamber_light
 from penguin_delivery_connector import printer_report as report_module
 from penguin_delivery_connector.telemetry import connect_reason
 from penguin_delivery_connector.telling import SECRET_MARK
@@ -1184,6 +1185,12 @@ class PrinterLink:
         except Exception:
             return {}
 
+    def current_report(self):
+        """The printer's report as merged, or {} while there is no connection to it: what a
+        light says now (chamber_light.py)."""
+        report = self.raw_report()
+        return dict(self._merged.print) if report and self._merged is not None else report
+
     def snapshot(self):
         """The status snapshot the connector posts in every sync, with `report_age_s`: how
         long ago the printer last sent a status document. A printer whose status stream
@@ -1417,6 +1424,21 @@ class PrinterLink:
                 self._stop_answers = []
             info = paho.publish(client.command_topic, json.dumps(form),
                                 qos=1 if STOP_FORM == 'orca' else 0)
+            info.wait_for_publish(timeout=STOP_PUBLISH_LIMIT_S)
+            return bool(info.is_published())
+        except Exception:
+            return False
+
+    def switch_light(self, light, mode):
+        """Send the printer the one message that switches a chamber light, `on` or `off`
+        (chamber_light.light_message). True when it left; never raises."""
+        try:
+            printer = self._require_printer()
+            if not printer.mqtt_client_connected():
+                return False
+            client = printer.mqtt_client
+            info = client._client.publish(client.command_topic, json.dumps(
+                chamber_light.light_message(light, mode, self._next_sequence())), qos=0)
             info.wait_for_publish(timeout=STOP_PUBLISH_LIMIT_S)
             return bool(info.is_published())
         except Exception:

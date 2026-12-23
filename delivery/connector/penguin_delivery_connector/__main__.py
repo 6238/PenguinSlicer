@@ -36,6 +36,7 @@ from penguin_delivery_connector import CODE_OF, code_words
 from penguin_delivery_connector import additions as additions_module
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import commands as commands_module
+from penguin_delivery_connector import camera_pictures
 from penguin_delivery_connector import debug_mode as debug_mode_module
 from penguin_delivery_connector import connection_check, pairing, paths, printer_report
 from penguin_delivery_connector import last_connection, looking, observe
@@ -567,6 +568,7 @@ def _run_locked(args, config, *, telling, download_dir, clock, wall, boot, home)
                        read_certificate=tools.read_certificate,
                        serial_check_s=args.serial_check_seconds,
                        first_status_s=args.first_status_seconds))
+    loop.pictures = _camera_pictures(loop, config, telling, home, clock=clock)
     # TEMPORARY: the debug mode (debug_mode.py), only for a start with its option.
     debug = _debug_mode(loop, config, telling, home, clock=clock, wall=wall) \
         if args.debug_mode else None
@@ -612,6 +614,7 @@ def _run_locked(args, config, *, telling, download_dir, clock, wall, boot, home)
     finally:
         # Ends the job threads' waits at once; no file is started after this.
         loop.stop()
+        loop.pictures.stop()                # before the links end: it puts the light back
         if debug is not None:
             debug.stop()                    # before the links end: it puts the light back
         loop.shutdown()
@@ -622,6 +625,21 @@ def _run_locked(args, config, *, telling, download_dir, clock, wall, boot, home)
         telemetry.flush()
         telemetry_module.mark_run(args.running, telemetry_module.STOPPED)
     return status
+
+
+def _camera_pictures(loop, config, telling, home, *, clock):
+    """The camera pictures PenguinSlicer asks for, with relay clients of their own."""
+    def printer(printer_id):
+        run = loop.run_for(printer_id)
+        if run is None or run.entry.unknown:
+            return None
+        return (run.entry.printer_ip, run.entry.printer_serial, run.entry.access_code,
+                run.printer)
+
+    return camera_pictures.CameraPictures(
+        relay=lambda token: RelayClient(config.backend_url, token=token),
+        token=lambda: loop.relay.token, printer=printer, note=telling.note, home=home,
+        clock=clock)
 
 
 def _debug_mode(loop, config, telling, home, *, clock, wall):

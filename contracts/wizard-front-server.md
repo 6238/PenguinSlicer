@@ -3256,7 +3256,7 @@ A user asks for one picture from the printer's camera, and the page shows it. Th
 wizard's mark, check the current group and follow
 [the rules for every printer request](#rules-for-every-printer-request).
 
-**The printer object's `camera`** ([printer-free.json](examples/wizard-front/printer-free.json)):
+**The printer object's `camera`** ([printers.json](examples/wizard-front/printers.json), the printer Shop H2S):
 `null` when PenguinSlicer knows of no camera it can read: the printer is not connected, has not
 reported yet, or is a model whose camera has another form. The page then shows no button. Otherwise:
 

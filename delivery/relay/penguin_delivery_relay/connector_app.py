@@ -35,6 +35,7 @@ from flask import Flask, Response, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from . import abilities
+from . import camera_pictures
 from . import debug_mode
 from . import printer_reading
 from . import telemetry as tm
@@ -221,11 +222,12 @@ def make_connector_app(relay):
         decides its own limit from its token before it reads its body."""
         if request.endpoint in ('telemetry', 'debug', 'debug_operator'):
             return None
-        limit = MAX_SYNC_BYTES if request.endpoint == 'sync' else MAX_REQUEST_BYTES
+        limit = {'sync': MAX_SYNC_BYTES, 'picture': camera_pictures.MAX_REQUEST_BYTES}.get(
+            request.endpoint, MAX_REQUEST_BYTES)
         if (request.content_length or 0) > limit:
             return too_large(None, limit)
         if request.endpoint != 'sync':
-            request.max_content_length = MAX_REQUEST_BYTES
+            request.max_content_length = limit
         return None
 
     @app.before_request
@@ -424,6 +426,11 @@ def make_connector_app(relay):
         asked = relay.values_asked(own)
         if asked:
             answer['values_asked'] = asked
+        # `pictures_asked`: the camera pictures to take, likewise.
+        pictures = relay.pictures.asks_for(group, connector) if 'camera_picture' in listed \
+            else None
+        if pictures:
+            answer['pictures_asked'] = pictures
         # `printer_messages`: whether the connector is to send the printer's messages, said
         # only to a connector whose request lists the ability (left out means false). With a
         # yes, `printer_messages_filter` (printer_reading.UNCHANGED_IGNORED).
@@ -562,6 +569,24 @@ def make_connector_app(relay):
         line('printer_values', 204 if taken else 404, connector=connector, group=group)
         if not taken:
             return jsonify({'error': 'unknown ask'}), 404
+        return Response(status=204)
+
+    @app.route('/printer/connector/picture', methods=['POST'])
+    def picture():
+        """The connector's answer to an ask for a camera picture (camera_pictures.py). Its body
+        is never written to a line."""
+        connector, group, refusal = gate('picture', 'connector',
+                                         settings.connector_requests_per_minute)
+        if refusal is not None:
+            return refusal
+        try:
+            taken = relay.pictures.answer(group, connector, json_object())
+        except camera_pictures.BadPicture as error:
+            line('picture', 400, connector=connector, group=group, error=str(error))
+            return jsonify({'error': str(error)}), 400
+        line('picture', 204 if taken else 404, connector=connector, group=group)
+        if not taken:
+            return jsonify({'error': 'unknown picture'}), 404
         return Response(status=204)
 
     @app.route('/printer/connector/telemetry', methods=['POST'])

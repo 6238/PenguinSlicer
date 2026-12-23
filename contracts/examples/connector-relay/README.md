@@ -25,6 +25,8 @@ to each (`delivery/tests/test_connector_relay_contract.py` and the tests each ro
 | [start-gate-answer.json](start-gate-answer.json) | The start gate's yes |
 | [printer-values-answer.json](printer-values-answer.json) | The connector's answer for a printer's three values |
 | [printer-values-missing.json](printer-values-missing.json) | The same for a printer the connector does not hold |
+| [picture-taken.json](picture-taken.json) | The connector's answer with a camera picture, its data shortened |
+| [picture-failed.json](picture-failed.json) | The same when there is no picture |
 | [telemetry-request.json](telemetry-request.json) | The body of a telemetry request carrying one telemetry report, a failed attempt to connect to the printer |
 | [telemetry-printers.json](telemetry-printers.json) | Telemetry whose printer event and printer messages name `printer` |
 | [telemetry-printer-messages.json](telemetry-printer-messages.json) | The body of a telemetry request holding both lists, `reports` and `printer_messages`: a message that is a JSON object, one that is not, and one in which the connector replaced its access code, passed on after 58 messages left out as unchanged (`unchanged_left_out`) |

@@ -108,6 +108,10 @@ def _register_several(app):
                      methods=["DELETE"])
     app.add_url_rule("/api/printer/printers/<printer>/values", "printer_values",
                      printer_values, methods=["GET"])
+    app.add_url_rule("/api/printer/printers/<printer>/pictures", "printer_ask_picture",
+                     ask_picture, methods=["POST"])
+    app.add_url_rule("/api/printer/printers/<printer>/pictures/<picture>", "printer_picture",
+                     camera_picture, methods=["GET"])
 
 
 # Values the request holds: never in a line, never in Sentry.
@@ -694,3 +698,28 @@ def printer_values(printer):
     if answer.status < 300 and isinstance(answer.body, dict):
         _hold(lambda: [answer.body.get(name) for name in ADDITION_VALUES])
     return answered(answer)
+
+
+#: A camera picture's id.
+PICTURE_ID = re.compile(r"i[0-9a-f]{16}")
+
+
+@acts_for_group
+def ask_picture(printer):
+    """`POST /api/printer/printers/<id>/pictures`: ask for one picture from the printer's
+    camera."""
+    who = asker()
+    _id(printer, PRINTER_ID, "printer's id")
+    _no_body()
+    return answered(call("ask_picture", who, printer))
+
+
+@acts_for_group
+def camera_picture(printer, picture):
+    """`GET /api/printer/printers/<id>/pictures/<picture>`: the picture, held by the relay while
+    it is being taken. It passes through this answer only: no line and nothing sent to Sentry
+    holds an answer's body."""
+    who = asker()
+    _id(printer, PRINTER_ID, "printer's id")
+    _id(picture, PICTURE_ID, "picture's id")
+    return answered(call("picture", who, printer, picture))

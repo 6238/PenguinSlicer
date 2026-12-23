@@ -39,12 +39,14 @@ import json
 LIMIT = 49_152
 
 #: The keys kept when the report is cut: the contract's keep list, in its order, then the
-#: three the relay reads a model's storage card and signing from (`fun`, `home_flag`, `aux`).
+#: three the relay reads a model's storage card and signing from (`fun`, `home_flag`, `aux`) and
+#: the two of a camera picture: where the camera is, and whether the chamber light is on.
 KEEP = ('gcode_state', 'stg_cur', 'mc_print_stage', 'mc_print_sub_stage', 'print_error',
         'mc_print_error_code', 'hms', 'mc_percent', 'mc_remaining_time', 'layer_num',
         'total_layer_num', 'gcode_file_prepare_percent', 'subtask_name', 'subtask_id',
         'task_id', 'job_id', 'print_type', 'nozzle_diameter', 'nozzle_type', 'flag3', 'device',
-        'ams', 'vt_tray', 'vir_slot', 'command', 'result', 'reason', 'fun', 'home_flag', 'aux')
+        'ams', 'vt_tray', 'vir_slot', 'command', 'result', 'reason', 'fun', 'home_flag', 'aux',
+        'ipcam', 'lights_report')
 
 #: The `command` of a status message; a message with no `command` is read as one.
 PUSH_STATUS = 'push_status'

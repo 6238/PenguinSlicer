@@ -46,6 +46,7 @@
     "last_ending": null,
     "printer_notice": null,
     "model_standing": "seen",
-    "printer_warnings": []
+    "printer_warnings": [],
+    "camera": null
   }
 }

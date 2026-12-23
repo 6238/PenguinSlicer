@@ -1,0 +1,7 @@
+{
+  "code": "delivery.picture_failed",
+  "message": "The printer connector could not get a picture from Shop H2S.",
+  "remedy": "Try again in a moment.",
+  "retryable": true,
+  "detail": "picture i7c1e9a04b6d2f835 of printer p2179899153f1b1a3: no_picture (the camera sent nothing more)"
+}

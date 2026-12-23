@@ -14,7 +14,7 @@ HEADER = 'X-PenguinSlicer-Abilities'
 
 #: The connector's own abilities, listed on every request. Each pull request that builds one
 #: adds its name here.
-OURS: tuple[str, ...] = ('connection_change', 'connection_value_access_code',
+OURS: tuple[str, ...] = ('camera_picture', 'connection_change', 'connection_value_access_code',
                          'connection_value_address', 'fault_codes', 'filament_sources',
                          'print_stop', 'printer_messages', 'printer_values', 'remove_files',
                          'several_printers')
