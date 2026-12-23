@@ -215,9 +215,9 @@ def simulated_printer(tmp_path, request):
 def connector(tmp_path, front_server, simulated_printer):
     """A connector beside the simulated printer, its home a fresh folder, relaying to the front
     server; not yet paired or started."""
-    from joined.printer import Connector
+    from joined.printer import connector_for
 
-    connector = Connector(tmp_path / "connector-home", front_server.url, simulated_printer)
+    connector = connector_for(tmp_path / "connector-home", front_server.url, simulated_printer)
     try:
         yield connector
     finally:
@@ -228,9 +228,9 @@ def connector(tmp_path, front_server, simulated_printer):
 def wizard_connector(tmp_path, wizard_front, simulated_printer):
     """A connector beside the simulated printer relaying to the front server that serves the
     wizard's build; not yet paired or started."""
-    from joined.printer import Connector
+    from joined.printer import connector_for
 
-    connector = Connector(tmp_path / "connector-home", wizard_front.url, simulated_printer)
+    connector = connector_for(tmp_path / "connector-home", wizard_front.url, simulated_printer)
     try:
         yield connector
     finally:
