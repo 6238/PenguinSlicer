@@ -61,7 +61,8 @@ class Whole(ProgramCase):
             "id": "c0123456789abcdef", "printer": PRINTER, "add": True, "values": {
                 "serial": SERIAL, "access_code": CODE,
                 "address": f"127.0.0.1:{printer.mqtt_port},{printer.ftps_port}"}}])
-        self.of_printer(process, lambda entry: entry.get("report_age_s") is not None)
+        # `report_age_s` is there before any report is, counted from the first look.
+        self.of_printer(process, lambda entry: entry.get("whole"))
         return process
 
     def of_printer(self, process, test):

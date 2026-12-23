@@ -22,6 +22,8 @@ const SETTINGS_FOLDER: &str = "printer-connector";
 pub const FAILED: u8 = 1;
 const REFUSED: u8 = 2;
 
+/// The longest a `pair` that has written the settings takes to end, far more than it needs.
+const PAIR_ENDS_S: f64 = 10.0;
 /// The Python connector's words when another run holds the lock.
 pub const RUN_TWICE: &str = "The printer connector is already running from this folder, in \
     another window. Leave that one running, or stop it there first.";
@@ -273,7 +275,21 @@ fn settings_to_run(
     else {
         return Ok(None);
     };
-    Ok(Some((settings, take_lock(home, RUN_TWICE)?)))
+    Ok(lock_after_pair(home, look_s, clock, stop)?.map(|lock| (settings, lock)))
+}
+
+/// The lock again, once the settings can be read. `pair` wrote them holding it, and holds it until it ends a
+/// moment later: only a lock held for longer is another run's. None when the connector was stopped.
+fn lock_after_pair(home: &Path, look_s: f64, clock: &dyn Clock, stop: &Stop) -> Result<Option<RunLock>, u8> {
+    let began = clock.now();
+    while !stop.asked() {
+        match RunLock::take(home) {
+            Err(NotTaken::HeldElsewhere) if clock.now() - began < PAIR_ENDS_S => clock.sleep(look_s.min(0.5)),
+            Ok(lock) => return Ok(Some(lock)),
+            Err(not) => return Err(say_not_taken(home, RUN_TWICE, not)),
+        }
+    }
+    Ok(None)
 }
 
 fn show_a_new_code(asked: Asked, _: &[OsString], program: PathBuf) -> u8 {
@@ -322,18 +338,23 @@ pub fn cannot_write(home: &Path, error: &std::io::Error) -> String {
 /// The lock of the settings folder, or the status to end with, its reason said: `held` when another run
 /// holds it.
 fn take_lock(home: &Path, held: &str) -> Result<RunLock, u8> {
-    RunLock::take(home).map_err(|not| {
-        match not {
-            NotTaken::HeldElsewhere => say(held),
-            NotTaken::CannotOpen(error) => say(&format!("error: {}", cannot_write(home, &error))),
-        }
-        FAILED
-    })
+    RunLock::take(home).map_err(|not| say_not_taken(home, held, not))
+}
+
+fn say_not_taken(home: &Path, held: &str, not: NotTaken) -> u8 {
+    match not {
+        NotTaken::HeldElsewhere => say(held),
+        NotTaken::CannotOpen(error) => say(&format!("error: {}", cannot_write(home, &error))),
+    }
+    FAILED
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use super::*;
+    use crate::fakes::{FakeClock, Folder};
 
     fn parsed(typed: &[&str]) -> Result<Asked, String> {
         parse(&typed.iter().map(|word| word.to_string()).collect::<Vec<_>>())
@@ -344,6 +365,25 @@ mod tests {
     fn the_settings_folder_is_beside_the_program_under_the_name_both_connectors_use() {
         let program = Path::new("folder").join("penguinslicer-connector");
         assert_eq!(home_of(&Asked::default(), &program), Path::new("folder").join("printer-connector"));
+    }
+
+    /// A `pair` writes the settings and holds the lock until it ends.
+    #[test]
+    fn a_run_that_waited_for_settings_lets_the_pair_that_wrote_them_end() {
+        let folder = Folder::new();
+        let clock = FakeClock::new();
+        let of_pair = Mutex::new(Some(RunLock::take(folder.path()).unwrap()));
+        clock.in_sleep(move |_| drop(of_pair.lock().unwrap().take()));
+        assert!(matches!(lock_after_pair(folder.path(), 5.0, &*clock, &clock.stop), Ok(Some(_))));
+        assert_eq!(clock.slept(), [0.5]);
+
+        // Another run does not end.
+        let _held = RunLock::take(folder.path()).unwrap();
+        let clock = FakeClock::new();
+        assert!(matches!(lock_after_pair(folder.path(), 5.0, &*clock, &clock.stop), Err(FAILED)));
+        assert_eq!(clock.slept().iter().sum::<f64>(), PAIR_ENDS_S);
+        clock.stop.ask();
+        assert!(matches!(lock_after_pair(folder.path(), 5.0, &*clock, &clock.stop), Ok(None)));
     }
 
     #[test]
