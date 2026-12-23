@@ -177,13 +177,11 @@ fn cannot_write(error: &std::io::Error) -> Reason {
 /// PenguinSlicer named.
 fn try_new(new: &Path, code: &str, limit: Duration) -> Result<(), Reason> {
     let refused = |error: std::io::Error| format!("this computer did not start the new one: {error}");
-    let mut child = Command::new(new)
-        .arg("version")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(refused)?;
+    let mut command = Command::new(new);
+    command.arg("version").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    #[cfg(unix)]
+    swap::never_by_a_shell(&mut command).map_err(refused)?;
+    let mut child = command.spawn().map_err(refused)?;
     let until = Instant::now() + limit;
     let (tell, told) = sync_channel(1);
     if let Some(out) = child.stdout.take() {

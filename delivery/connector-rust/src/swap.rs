@@ -8,6 +8,7 @@
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 /// Set for the new program: it comes from an update and makes none itself in that start. A
 /// variable and not an option, since a program that does not know it takes no harm from it.
@@ -89,12 +90,71 @@ pub fn swap_back(program: &Path, new: &Path, aside: &Path, rename: Rename) -> Re
 #[cfg(unix)]
 pub fn start(program: &Path, given: &[OsString]) -> io::Error {
     use std::os::unix::process::CommandExt;
-    std::process::Command::new(program).args(given).env(FROM_UPDATE, "1").exec()
+    let mut command = Command::new(program);
+    command.args(given).env(FROM_UPDATE, "1");
+    match never_by_a_shell(&mut command) {
+        Ok(()) => command.exec(),
+        Err(error) => error,
+    }
+}
+
+/// Have the system itself start this command's program, whose path is whole. The calls Rust makes
+/// for it otherwise (`execvp`, and `posix_spawnp` on a Mac) hand a file the system refuses to
+/// `/bin/sh`, which would run whatever was downloaded as a script.
+#[cfg(unix)]
+pub fn never_by_a_shell(command: &mut Command) -> io::Result<()> {
+    use std::collections::BTreeMap;
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStringExt;
+    use std::os::unix::process::CommandExt;
+
+    struct Given {
+        texts: Vec<CString>,
+        ends_with_null: Vec<*const libc::c_char>,
+    }
+    // SAFETY: the pointers are into `texts`, which moves with them and never changes.
+    unsafe impl Send for Given {}
+    unsafe impl Sync for Given {}
+    impl Given {
+        fn new(texts: impl Iterator<Item = OsString>) -> io::Result<Given> {
+            let texts: Vec<_> = texts.map(|t| CString::new(t.into_vec())).collect::<Result<_, _>>()?;
+            let ends_with_null = texts.iter().map(|t| t.as_ptr()).chain([std::ptr::null()]).collect();
+            Ok(Given { texts, ends_with_null })
+        }
+    }
+
+    let mut variables: BTreeMap<OsString, OsString> = std::env::vars_os().collect();
+    for (name, value) in command.get_envs() {
+        match value {
+            Some(value) => variables.insert(name.to_owned(), value.to_owned()),
+            None => variables.remove(name),
+        };
+    }
+    let words = [command.get_program()].into_iter().chain(command.get_args()).map(OsString::from);
+    let words = Given::new(words)?;
+    let variables = Given::new(variables.into_iter().map(|(mut name, value)| {
+        name.push("=");
+        name.push(value);
+        name
+    }))?;
+    // SAFETY: between the fork and the start only `execve` is called, on what was made before.
+    unsafe {
+        command.pre_exec(move || {
+            let (words, variables) = (&words, &variables);
+            libc::execve(
+                words.texts[0].as_ptr(),
+                words.ends_with_null.as_ptr(),
+                variables.ends_with_null.as_ptr(),
+            );
+            Err(io::Error::last_os_error())
+        });
+    }
+    Ok(())
 }
 
 #[cfg(windows)]
 pub fn start(program: &Path, given: &[OsString]) -> io::Error {
-    let mut child = match std::process::Command::new(program).args(given).env(FROM_UPDATE, "1").spawn() {
+    let mut child = match Command::new(program).args(given).env(FROM_UPDATE, "1").spawn() {
         Ok(child) => child,
         Err(error) => return error,
     };
@@ -189,6 +249,22 @@ mod tests {
         })
         .unwrap();
         assert_eq!(folder.holds(), held(&[("new", "new"), ("program", "old")]));
+    }
+
+    #[test]
+    fn a_file_the_system_refuses_is_never_run_as_a_script() {
+        let folder = Folder::new();
+        let bad = folder.at(&format!("bad{}", std::env::consts::EXE_SUFFIX));
+        let marker = folder.at("marker");
+        fs::write(&bad, format!("\necho run > '{}'\nexit 1\n", marker.display())).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&bad, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        // Were a shell to run it, this process would become that shell and end with its 1.
+        let error = start(&bad, &[]);
+        assert!(error.raw_os_error().is_some() && !marker.exists(), "{error}");
     }
 
     #[test]
