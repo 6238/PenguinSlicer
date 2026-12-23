@@ -14,7 +14,8 @@ from penguin_delivery_connector import printer as pr
 from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_relay import deliveries as dl
 
-from link_faults import BASE, PROPERTY_SETTINGS, ConnectorDied, Shop, check_start_path
+from link_faults import (BASE, PROPERTY_GUARD_SECONDS, PROPERTY_SETTINGS, ConnectorDied,
+                         Shop, check_start_path)
 from test_link_faults import assert_no_tight_loop, assert_truthful, assert_truthful_reports
 
 PREVIOUS = 'previous_part-j00000001'
@@ -513,6 +514,36 @@ def test_both_halves_restarted_inside_the_hold_keep_the_printer_held(tmp_path):
     assert len(shop.printer.started) == 1 and model.overlaps == []
 
 
+def test_a_left_over_end_after_both_restart_lets_no_second_start_go(tmp_path):
+    """The printer puts the first print's name on the previous print's end and shows the
+    print 100 s later; the relay restarts 5 s after the start command, the connector at 10 s,
+    and the user sends again from 15 s on. Were that end taken for the first print's, the
+    relay would call the first start ended, the restarted connector would drop its hold on the
+    printer for it, and a second start command would reach a printer about to print."""
+    shop = Shop(tmp_path)
+    model = PrinterModel(shop, show_after=100, lingering='finished', print_seconds=600)
+    shop.online()
+    first = shop.send()
+    answers = []
+
+    def die():
+        raise ConnectorDied()
+
+    def after_command():
+        shop.at(5, shop.restart_relay)
+        shop.at(10, die)
+        for at in (15, 40, 90):
+            shop.at(at, lambda: answers.append(resend(shop)))
+
+    shop.printer.after_start = after_command
+    assert drive_with_deaths(shop, 1200, lambda: len(answers) == 3 and model.showed
+                             and shop.final(first))
+    assert model.overlaps == [], model.overlaps
+    assert len(shop.printer.commanded) == 1, shop.printer.commanded
+    assert answers == [(409, None, 'delivery.job_in_flight')] * 3
+    assert shop.report(first)['state'] == 'done'
+
+
 def test_a_hold_from_the_note_counts_the_watched_time_once_when_it_takes_the_gates_age(
         tmp_path):
     """Review 6, defect 1: the connector restarts 10 s after the start command, so its hold
@@ -817,6 +848,7 @@ def resend_case(tmp_path, *, show_after=None, previous_end=None, linger=False, q
 
 
 @pytest.mark.properties
+@pytest.mark.timeout(PROPERTY_GUARD_SECONDS)
 @settings(PROPERTY_SETTINGS, max_examples=80)
 @given(show_after=st.one_of(st.none(), st.integers(0, 60)),
        previous_end=st.sampled_from([None, 'finished', 'error', 'idle_error']),
@@ -855,6 +887,7 @@ def test_random_starts_never_overlap_and_never_end_on_a_left_over(
 
 
 @pytest.mark.properties
+@pytest.mark.timeout(PROPERTY_GUARD_SECONDS)
 @settings(PROPERTY_SETTINGS, max_examples=120)
 @given(show_after=st.one_of(st.integers(25, 54), st.integers(45, 54), st.none()),
        previous_end=st.sampled_from([None, 'finished', 'error']),

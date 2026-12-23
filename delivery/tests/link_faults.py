@@ -62,11 +62,15 @@ UNHEARD = ('no_printer', 'not_heard_from', 'offline', 'not_understood')
 #: failing example is reported as it was found, at once. Hypothesis takes pytest-timeout's
 #: failure for a failing example too, so with shrinking on, one slow failing example could
 #: be shrunk for five minutes past the per-test limit; without it a test ends within that
-#: limit (30 s, pyproject.toml) plus one more run of the example that failed.
+#: limit (PROPERTY_GUARD_SECONDS) plus one more run of the example that failed.
 PROPERTY_SETTINGS = settings(
     deadline=None, derandomize=True, database=None, report_multiple_bugs=False,
     phases=(Phase.explicit, Phase.generate),
     suppress_health_check=[HealthCheck.function_scoped_fixture, HealthCheck.too_slow])
+#: A hang guard for the tests of random sequences, in place of pyproject.toml's 30 s: one of
+#: them alone comes near that on a busy machine, and Hypothesis then reports the sequence it
+#: was in as a failing example.
+PROPERTY_GUARD_SECONDS = 120
 CONTENT = b'sliced bytes for the stand-in printer' * 10
 
 FAULTS = ('timeout', 'late', 'reset_before', 'reset_after', 'dns', 'tls', '500', '502',

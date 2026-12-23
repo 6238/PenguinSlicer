@@ -320,6 +320,8 @@ class _Delivery:
     group: str
     record: dict
     marker: Optional[str]
+    #: How many times `record` was replaced (as `_Group.moves`).
+    moves: int = 0
     notified: int = 0
     stopped_following_asked: bool = False
     ended_logged: bool = False
@@ -364,6 +366,10 @@ class _Delivery:
         return self.record.get('ended')
 
 
+#: The most times a reading that was overtaken is made again in one call.
+READ_TRIES = 5
+
+
 @dataclass
 class _Group:
     """A group's records as this relay holds them: each printer connector record and each
@@ -374,6 +380,9 @@ class _Group:
     printers: dict = field(default_factory=dict)
     printer_markers: dict = field(default_factory=dict)
     deliveries: set = field(default_factory=set)
+    #: (kind, id) -> how many times that record in memory was changed or taken out: a
+    #: reading or a write that finds it moved since it began was overtaken (`_take`).
+    moves: dict = field(default_factory=dict)
     legacy: Optional[dict] = None
     legacy_marker: Optional[str] = None
 
@@ -553,8 +562,9 @@ class Relay:
         #: offers was first offered, so its fifteen minutes count from then.
         self._first_offers = {}
         #: code hash -> (group, connector) of each printer connector record whose pairing
-        #: waits for its token, once scanned.
+        #: waits for its token, once scanned; and how many times it was dropped.
         self._hashes = None
+        self._hashes_dropped = 0
         #: Whether a round has read every group's records since the start, so that its
         #: sweeps reach the groups nobody has asked about since.
         self._all_read = False
@@ -1197,15 +1207,17 @@ class Relay:
                     return True
             return self.engine.facts(delivery_id) is not None
 
+        with self._lock:
+            seen = dict(group.moves)
         try:
             connectors, printers, legacy = self._load_records(group_id)
             found = self._load_deliveries(group_id, skip=held)
+            self._take_records(group_id, group, connectors, printers, legacy, seen)
         except StoreUnavailable as error:
             self.log('records_unread', group=group_id, error=str(error),
                      why='reading again what another front server may have written; the '
                          'relay goes on from what it holds')
             return False
-        self._take_records(group_id, group, connectors, printers, legacy)
         restore = self._take_deliveries(group_id, group, found)
         for record, _marker in found:
             self.log('record_found', group=group_id, delivery=record['id'],
@@ -1216,37 +1228,25 @@ class Relay:
             self._settle([d.id for d in restore])
         return True
 
-    def _take_records(self, group_id, group, connectors, printers, legacy):
+    def _take_records(self, group_id, group, connectors, printers, legacy, seen):
         """Hold the records read from the store wherever their marker is not the one held,
         with the index of code hashes kept to them; a print stop another relay said sent is
-        told to the engine."""
+        told to the engine. `seen`: the group's `moves` before the reading. A record that moved
+        since is read once more on its own."""
         found = []
+        for kind, held, read in (('connector', group.connectors, connectors),
+                                 ('printer', group.printers, printers)):
+            with self._lock:
+                keys = set(held) | set(read)
+            for key in sorted(keys):
+                before = seen.get((kind, key), 0)
+                taken = self._take(group_id, group, kind, key, before,
+                                   *read.get(key, (None, None)))
+                if taken is None:
+                    self._read_held(group_id, group, kind, key)
+                elif taken:
+                    found.append((kind, key, read.get(key) is not None))
         with self._lock:
-            for connector in set(group.connectors) | set(connectors):
-                record, marker = connectors.get(connector, (None, None))
-                if marker == group.connector_markers.get(connector):
-                    continue
-                current = group.connectors.pop(connector, None)
-                group.connector_markers.pop(connector, None)
-                if record is not None:
-                    group.connectors[connector] = record
-                    group.connector_markers[connector] = marker
-                if self._hashes is not None:
-                    if current is not None and current.get('code_hash'):
-                        self._hashes.pop(current['code_hash'], None)
-                    if record is not None and record.get('code_hash'):
-                        self._hashes[record['code_hash']] = (group_id, connector)
-                found.append(('connector', connector, record is not None))
-            for printer_id in set(group.printers) | set(printers):
-                record, marker = printers.get(printer_id, (None, None))
-                if marker == group.printer_markers.get(printer_id):
-                    continue
-                group.printers.pop(printer_id, None)
-                group.printer_markers.pop(printer_id, None)
-                if record is not None:
-                    group.printers[printer_id] = record
-                    group.printer_markers[printer_id] = marker
-                found.append(('printer', printer_id, record is not None))
             group.legacy, group.legacy_marker = legacy
             stops = [record.get('print_stop') for record in group.printers.values()]
         for kind, which, there in found:
@@ -1264,7 +1264,7 @@ class Relay:
         to give is tried again at the next round."""
         with self._lock:
             groups = list(self._groups.items())
-            self._hashes = None
+            self._drop_index()
         read = [self._read_group_again(group_id, group) for group_id, group in groups]
         self._reread_after_overlap = all(read)
 
@@ -1317,24 +1317,51 @@ class Relay:
         name = rec.delivery_name(delivery.group, delivery.id)
         for _attempt in range(3):
             with self._lock:
-                current, marker = delivery.record, delivery.marker
+                current, marker, seen = delivery.record, delivery.marker, delivery.moves
             new = change(copy.deepcopy(current))
             if new is None:
                 return current
             try:
                 written = self.store.put(name, rec.encode(new), if_marker=marker)
             except ConditionFailed:
-                fresh, fresh_marker = self._read(name, 'delivery job\'s record')
-                if fresh is None:
-                    self._record_gone(delivery)
+                if self._read_delivery(delivery) is None:
                     raise RecordGone(f'{name} is gone') from None
-                with self._lock:
-                    delivery.record, delivery.marker = fresh, fresh_marker
                 continue
-            with self._lock:
-                delivery.record, delivery.marker = new, written
+            if not self._take_delivery(delivery, seen, new, written):
+                # Overtaken, as `_written`.
+                try:
+                    self._read_delivery(delivery)
+                except StoreUnavailable:
+                    with self._lock:
+                        delivery.record, delivery.marker = new, written
+                        delivery.moves += 1
             return new
         raise StoreUnavailable(f'{name} kept changing under the relay')
+
+    def _take_delivery(self, delivery, seen, record, marker):
+        """`_take` of a delivery job's record: whether it is now what is held."""
+        with self._lock:
+            if marker != delivery.marker:
+                if delivery.moves != seen:
+                    return False
+                delivery.record, delivery.marker = record, marker
+                delivery.moves += 1
+            return True
+
+    def _read_delivery(self, delivery):
+        """`_read_held` of a delivery job's record; None when it is gone, the delivery job
+        then forgotten."""
+        for _attempt in range(READ_TRIES):
+            with self._lock:
+                seen = delivery.moves
+            record, marker = self._read(rec.delivery_name(delivery.group, delivery.id),
+                                        'delivery job\'s record')
+            if record is None:
+                self._record_gone(delivery)
+                return None
+            if self._take_delivery(delivery, seen, record, marker):
+                break
+        return record
 
     def _record_gone(self, delivery):
         """A delivery job's record has gone from the store (removed by another front server
@@ -1354,6 +1381,76 @@ class Relay:
         for subscription in subscriptions:
             subscription._give(None)
 
+    # -- a record in memory and in the store --------------------------------------------------
+    #
+    # A record changes in memory only here (and at a group's first reading, before anything
+    # else can hold it). A reading of the store, or a write to it, is done some time before its
+    # outcome is held, and another thread may hold a later one in between; the store's markers
+    # say that two contents differ, not which is later. So whoever reads or writes notes first
+    # how often the record moved in memory, and holds the outcome only when it has not moved
+    # since; else the record is read again (README-details.md, "A reading that was overtaken").
+
+    @staticmethod
+    def _place(group_id, group, kind, key):
+        """(name in the store, label, records held, markers held) of a record."""
+        if kind == 'connector':
+            return prc.connector_name(group_id, key), 'printer connector record', \
+                group.connectors, group.connector_markers
+        return prc.printer_name(group_id, key), 'printer record', \
+            group.printers, group.printer_markers
+
+    def _hold(self, group_id, group, kind, key, record, marker):
+        """Hold the record (None: hold none), the index of code hashes kept to it. Caller
+        holds the lock."""
+        _name, _label, held, markers = self._place(group_id, group, kind, key)
+        current = held.pop(key, None)
+        markers.pop(key, None)
+        if record is not None:
+            held[key], markers[key] = record, marker
+        if kind == 'connector' and self._hashes is not None:
+            if current is not None and current.get('code_hash'):
+                self._hashes.pop(current['code_hash'], None)
+            if record is not None and record.get('code_hash'):
+                self._hashes[record['code_hash']] = (group_id, key)
+        group.moves[(kind, key)] = group.moves.get((kind, key), 0) + 1
+
+    def _take(self, group_id, group, kind, key, seen, record, marker):
+        """Hold what the store gave or took, when the record has not moved in memory since
+        `seen`. True when that changed the memory, False when it held it already, None when it
+        was overtaken: nothing is held then."""
+        markers = self._place(group_id, group, kind, key)[3]
+        with self._lock:
+            if marker == markers.get(key):
+                return False
+            if group.moves.get((kind, key), 0) != seen:
+                return None
+            self._hold(group_id, group, kind, key, record, marker)
+            return True
+
+    def _read_held(self, group_id, group, kind, key):
+        """The record read from the store at this moment, taken into memory; None when there
+        is none. Overtaken READ_TRIES times, the reading is given and the memory left to those
+        that overtook it."""
+        name, label, _held, _markers = self._place(group_id, group, kind, key)
+        for _attempt in range(READ_TRIES):
+            with self._lock:
+                seen = group.moves.get((kind, key), 0)
+            record, marker = self._read(name, label)
+            if self._take(group_id, group, kind, key, seen, record, marker) is not None:
+                break
+        return record
+
+    def _written(self, group_id, group, kind, key, seen, record, marker):
+        """Hold what this relay just wrote (None: removed). Overtaken, the store says what is
+        latest; a store that fails that reading leaves what was written, for the write is done."""
+        if self._take(group_id, group, kind, key, seen, record, marker) is not None:
+            return
+        try:
+            self._read_held(group_id, group, kind, key)
+        except StoreUnavailable:
+            with self._lock:
+                self._hold(group_id, group, kind, key, record, marker)
+
     def _update_record(self, group_id, kind, key, change):
         """Write a change to one of the group's printer connector records (`kind`
         'connector') or printer records ('printer'): `change(record)` gives the new record,
@@ -1361,17 +1458,11 @@ class Relay:
         kept apart from another writer by the store's marker: on a conflict the record is
         read again and the change worked out again. _Abort('gone') when there is no record."""
         group = self._group(group_id)
-        if kind == 'connector':
-            name, held, markers = prc.connector_name(group_id, key), group.connectors, \
-                group.connector_markers
-            label = 'printer connector record'
-        else:
-            name, held, markers = prc.printer_name(group_id, key), group.printers, \
-                group.printer_markers
-            label = 'printer record'
+        name, _label, held, markers = self._place(group_id, group, kind, key)
         for _attempt in range(4):
             with self._lock:
                 current, marker = held.get(key), markers.get(key)
+                seen = group.moves.get((kind, key), 0)
             if current is None:
                 raise _Abort('gone')
             new = change(copy.deepcopy(current))
@@ -1381,21 +1472,9 @@ class Relay:
             try:
                 written = self.store.put(name, rec.encode(new), if_marker=marker)
             except ConditionFailed:
-                fresh, fresh_marker = self._read(name, label)
-                with self._lock:
-                    if fresh is None:
-                        held.pop(key, None)
-                        markers.pop(key, None)
-                    else:
-                        held[key], markers[key] = fresh, fresh_marker
+                self._read_held(group_id, group, kind, key)
                 continue
-            with self._lock:
-                held[key], markers[key] = new, written
-                if kind == 'connector' and self._hashes is not None:
-                    if current.get('code_hash'):
-                        self._hashes.pop(current['code_hash'], None)
-                    if new.get('code_hash'):
-                        self._hashes[new['code_hash']] = (group_id, key)
+            self._written(group_id, group, kind, key, seen, new, written)
             return new
         raise StoreUnavailable(f'{name} kept changing under the relay')
 
@@ -1409,26 +1488,15 @@ class Relay:
         """Write a record that must not exist yet (`if_absent`): True when written, False when
         one was there (then read into memory)."""
         group = self._group(group_id)
-        if kind == 'connector':
-            name, held, markers = prc.connector_name(group_id, key), group.connectors, \
-                group.connector_markers
-            label = 'printer connector record'
-        else:
-            name, held, markers = prc.printer_name(group_id, key), group.printers, \
-                group.printer_markers
-            label = 'printer record'
+        name, _label, _held, _markers = self._place(group_id, group, kind, key)
+        with self._lock:
+            seen = group.moves.get((kind, key), 0)
         try:
             marker = self.store.put(name, rec.encode(record), if_absent=True)
         except ConditionFailed:
-            fresh, fresh_marker = self._read(name, label)
-            with self._lock:
-                if fresh is not None:
-                    held[key], markers[key] = fresh, fresh_marker
+            self._read_held(group_id, group, kind, key)
             return False
-        with self._lock:
-            held[key], markers[key] = record, marker
-            if kind == 'connector' and self._hashes is not None and record.get('code_hash'):
-                self._hashes[record['code_hash']] = (group_id, key)
+        self._written(group_id, group, kind, key, seen, record, marker)
         return True
 
     def _fresh_printer(self, group_id, printer_id):
@@ -1438,26 +1506,11 @@ class Relay:
         group = self._group(group_id)
         if not isinstance(printer_id, str) or not prc.PRINTER_ID_RE.fullmatch(printer_id):
             return None
-        record, marker = self._read(prc.printer_name(group_id, printer_id), 'printer record')
-        with self._lock:
-            if record is None:
-                group.printers.pop(printer_id, None)
-                group.printer_markers.pop(printer_id, None)
-            elif marker != group.printer_markers.get(printer_id):
-                group.printers[printer_id], group.printer_markers[printer_id] = record, marker
-            return copy.deepcopy(record)
+        return copy.deepcopy(self._read_held(group_id, group, 'printer', printer_id))
 
     def _fresh_connector(self, group_id, connector):
         group = self._group(group_id)
-        record, marker = self._read(prc.connector_name(group_id, connector),
-                                    'printer connector record')
-        with self._lock:
-            if record is None:
-                group.connectors.pop(connector, None)
-                group.connector_markers.pop(connector, None)
-            elif marker != group.connector_markers.get(connector):
-                group.connectors[connector], group.connector_markers[connector] = record, marker
-            return copy.deepcopy(record)
+        return copy.deepcopy(self._read_held(group_id, group, 'connector', connector))
 
     def _code_hashes(self):
         return self._index()
@@ -1466,23 +1519,33 @@ class Relay:
         """code hash -> (group, connector): the code hash of every printer connector record
         whose pairing waits for its token. Read from the store once, then kept by this relay's
         own writes and readings."""
-        with self._lock:
-            if self._hashes is not None:
-                return dict(self._hashes)
-        hashes = {}
-        for name in self.store.list(prc.CONNECTORS_PREFIX):
-            record, _marker = self._read(name, 'printer connector record')
-            if (record is not None and isinstance(record.get('group'), str)
-                    and record.get('code_hash') and connector_key(record.get('connector'))):
-                hashes[record['code_hash']] = (record['group'], record['connector'])
-        with self._lock:
-            if self._hashes is None:
-                self._hashes = hashes
-            for group_id, group in self._groups.items():
-                for record in group.connectors.values():
-                    if record.get('code_hash'):
-                        self._hashes[record['code_hash']] = (group_id, record['connector'])
-            return dict(self._hashes)
+        for _attempt in range(READ_TRIES):
+            with self._lock:
+                if self._hashes is not None:
+                    return dict(self._hashes)
+                dropped = self._hashes_dropped
+            hashes = {}
+            for name in self.store.list(prc.CONNECTORS_PREFIX):
+                record, _marker = self._read(name, 'printer connector record')
+                if (record is not None and isinstance(record.get('group'), str)
+                        and record.get('code_hash') and connector_key(record.get('connector'))):
+                    hashes[record['code_hash']] = (record['group'], record['connector'])
+            with self._lock:
+                for group_id, group in self._groups.items():
+                    for record in group.connectors.values():
+                        if record.get('code_hash'):
+                            hashes[record['code_hash']] = (group_id, record['connector'])
+                if self._hashes_dropped == dropped:
+                    if self._hashes is None:
+                        self._hashes = hashes
+                    return dict(self._hashes)
+        return hashes
+
+    def _drop_index(self):
+        """Have the index read afresh at its next need: a reading of it begun before this is
+        not kept. Caller holds the lock."""
+        self._hashes = None
+        self._hashes_dropped += 1
 
     # -- records: what the calls share -----------------------------------------------------
 
@@ -4659,12 +4722,10 @@ class Relay:
                         return restored
                     self._update_connector(group_id, connector, change)
                 else:
-                    self.store.delete(prc.connector_name(group_id, connector))
                     with self._lock:
-                        group.connectors.pop(connector, None)
-                        group.connector_markers.pop(connector, None)
-                        if self._hashes is not None and record.get('code_hash'):
-                            self._hashes.pop(record['code_hash'], None)
+                        seen = group.moves.get(('connector', connector), 0)
+                    self.store.delete(prc.connector_name(group_id, connector))
+                    self._written(group_id, group, 'connector', connector, seen, None, None)
             except (_Abort, StoreUnavailable) as error:
                 self.log('record_remove_failed', group=group_id, connector=connector,
                          error=str(error))
@@ -4700,10 +4761,10 @@ class Relay:
                     at = rec.seconds_of(record.get('removed_at')) \
                         or rec.seconds_of(record.get('result_at'))
                     if at is None or now - at >= prc.ENDED_KEEP_S:
-                        self.store.delete(prc.printer_name(group_id, printer_id))
                         with self._lock:
-                            group.printers.pop(printer_id, None)
-                            group.printer_markers.pop(printer_id, None)
+                            seen = group.moves.get(('printer', printer_id), 0)
+                        self.store.delete(prc.printer_name(group_id, printer_id))
+                        self._written(group_id, group, 'printer', printer_id, seen, None, None)
                         self.log('printer_record_removed', group=group_id, printer=printer_id,
                                  why='a day after it ended')
                 if record.get('state') in ('added', 'removing') and (
@@ -5566,7 +5627,7 @@ class Relay:
             # A pairing made through another front server alive at the same time (a deploy)
             # is in the store, not in the index: it is read afresh before the answer.
             with self._lock:
-                self._hashes = None
+                self._drop_index()
             found = self._index().get(hashed)
         if found is None or found[1] != connector:
             return None, connector, None, 'not_paired'
