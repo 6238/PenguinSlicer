@@ -36,6 +36,7 @@ from penguin_delivery_connector import CODE_OF, code_words
 from penguin_delivery_connector import additions as additions_module
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import commands as commands_module
+from penguin_delivery_connector import debug_mode as debug_mode_module
 from penguin_delivery_connector import connection_check, pairing, paths, printer_report
 from penguin_delivery_connector import last_connection, looking, observe
 from penguin_delivery_connector import outage as outage_module
@@ -505,6 +506,7 @@ def _start_printer(args, telling, *, clock, wall, home, os_name, writer, printer
         link.on_document = looker.heard
         link.on_certificate = looker.certificate
         link.on_other_serial = looker.other_serial
+        link.on_secure = looker.secured
         # The notes for a believed model (unit 2N), naming the printer.
         link.on_note = told.note
         link.on_report_cut = lambda size: told.note(
@@ -565,6 +567,9 @@ def _run_locked(args, config, *, telling, download_dir, clock, wall, boot, home)
                        read_certificate=tools.read_certificate,
                        serial_check_s=args.serial_check_seconds,
                        first_status_s=args.first_status_seconds))
+    # TEMPORARY: the debug mode (debug_mode.py), only for a start with its option.
+    debug = _debug_mode(loop, config, telling, home, clock=clock, wall=wall) \
+        if args.debug_mode else None
     code = code_words()
     log(f"The printer connector ({code}) is running for PenguinSlicer at "
         f"{config.backend_url}, for {_printers_named(config)}.")
@@ -586,6 +591,8 @@ def _run_locked(args, config, *, telling, download_dir, clock, wall, boot, home)
     why = 'error'
     try:
         loop.connect()
+        if debug is not None:
+            debug.start()
         loop.run_forever()
         why = 'signal'
     except ValueError as e:
@@ -605,6 +612,8 @@ def _run_locked(args, config, *, telling, download_dir, clock, wall, boot, home)
     finally:
         # Ends the job threads' waits at once; no file is started after this.
         loop.stop()
+        if debug is not None:
+            debug.stop()                    # before the links end: it puts the light back
         loop.shutdown()
         telling.note('connector_stopping', f'stopping ({why}) after {round(clock() - began, 1)} s',
                      why=why, ran_s=round(clock() - began, 1))
@@ -613,6 +622,24 @@ def _run_locked(args, config, *, telling, download_dir, clock, wall, boot, home)
         telemetry.flush()
         telemetry_module.mark_run(args.running, telemetry_module.STOPPED)
     return status
+
+
+def _debug_mode(loop, config, telling, home, *, clock, wall):
+    """TEMPORARY: the debug mode of a start with `--debug-mode` (debug_mode.py)."""
+    def printer(printer_id):
+        run = loop.run_for(printer_id) if printer_id else None
+        entry = run.entry if run is not None else None
+        if entry is None or entry.unknown:
+            return None
+        return ({'address': entry.printer_ip, 'serial': entry.printer_serial,
+                 'access_code': entry.access_code}, run.printer)
+
+    return debug_mode_module.DebugMode(
+        relay=RelayClient(config.backend_url), token=lambda: loop.relay.token,
+        connector=config.connector_id, printer=printer,
+        printers=lambda: [run.id for run in list(loop.runs) if run.id],
+        busy=lambda: any(run.running_job_id is not None for run in list(loop.runs)),
+        say=telling.say, note=telling.note, home=home, clock=clock, wall=wall)
 
 
 def cmd_status(args, *, out=None, clock=time.monotonic, sleep=time.sleep, wall=time.time):
@@ -818,6 +845,10 @@ def build_parser(prog=None):
              additions_module.FIRST_STATUS_SECONDS)):
         run.add_argument(option, type=kind, default=default, metavar='SECONDS',
                          help=argparse.SUPPRESS)
+
+    # TEMPORARY: the debug mode (debug_mode.py), for the owner's own connector during the
+    # camera's calibration; no other person has a use for it, so the help does not show it.
+    run.add_argument('--debug-mode', action='store_true', help=argparse.SUPPRESS)
 
     status = sub.add_parser('status', help='report on the config, the printer and PenguinSlicer')
     _common(status)

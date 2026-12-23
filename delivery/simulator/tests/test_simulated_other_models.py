@@ -231,7 +231,13 @@ class TestAP1PrintOfChangesOnly(OtherModel):
     def test_the_changes_merge_into_the_whole_report_and_the_file_goes_to_the_card(self):
         self.until(lambda: self.link.model == 'P1S', 'the model answer')
         self.assertIn('believed_model_answer', [kind for kind, _ in self.notes])
+        # The file port's connection is a real one: its form is told (`printer_tls`).
+        secured = []
+        self.link.on_secure = lambda port, form: secured.append((port, form))
         self.link.upload(self.sliced(), 'part-j8f3a2c1.gcode.3mf')
+        port, form = secured[0]
+        self.assertEqual((port, form['key_type'], form['certificate_version']), ('file', 'RSA 2048', 3))
+        self.assertTrue(form['tls_version'].startswith('TLSv1.') and form['cipher'])
         self.assertIn('sdcard/part-j8f3a2c1.gcode.3mf', self.sim.files)
         self.assertTrue(self.link.start('part-j8f3a2c1.gcode.3mf'))
         self.assertTrue(self.sim.wait_for(lambda: self.sim.started))

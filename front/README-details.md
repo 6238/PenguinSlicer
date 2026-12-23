@@ -1764,6 +1764,15 @@ slow-request and summary lines count them as `slice:other`.
 - The stand-in not answering gives `503` `front.slice_unreachable` on each request that
   calls it.
 
+## The printer connector's debug mode (temporary)
+
+For [the camera's calibration](../docs/specs/2026-12-22-printer-camera-design.md#the-debug-mode), and
+taken out with it. `connector_debug.arm` gives the relay the public half of an Ed25519 key
+derived (HKDF-SHA256, a purpose of its own) from the cookie key the settings give; without that
+setting the relay's two debug routes answer `404`. `python -m penguin_front.connector_debug`,
+run by [the hosting commands](../deploy/README.md#the-printer-connectors-debug-mode) with the
+cookie key on its standard input, is the only code that signs (`tests/test_connector_debug.py`).
+
 ## Parts
 
 Guide: [A part](README.md#a-part).

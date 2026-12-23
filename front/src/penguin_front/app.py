@@ -25,8 +25,8 @@ import traceback
 from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
-from . import (asking, catalog_routes, configuration, connector_files, connector_routes,
-               docs, failure_check, from_wizard, groups_again, guides, history_routes, hosting,
+from . import (asking, catalog_routes, configuration, connector_debug, connector_files,
+               connector_routes, docs, failure_check, from_wizard, groups_again, guides, history_routes, hosting,
                identity, joints, pages, panel, panel_lines, parts, picks, printer, reports,
                requests_timing, sentry, settings_table, signing_in, slices, streams)
 from .log import Log
@@ -126,6 +126,8 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         make_relay(relay_package, settings=settings, bucket=ctx["state_bucket"], clock=clock,
                    log=log)
     ctx["relay_package"] = relay_package
+    # TEMPORARY: the printer connector's debug mode, for the camera's calibration.
+    connector_debug.arm(ctx["relay"], settings.cookie_key)
     # The reduced form is never silent: once nothing more can refuse the start, one warning
     # line for each thing this front server runs without (settings.reductions), printed and
     # in the log, at every start.

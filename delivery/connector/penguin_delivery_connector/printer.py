@@ -697,6 +697,8 @@ class PrinterLink:
         #: that failed. Read at each connection, so they may be set after the link is made.
         self.on_certificate = None
         self.on_other_serial = None
+        #: `on_secure(port, form)`: the form of each connection whose check passed.
+        self.on_secure = None
         #: Whether the model was asked of the printer at this connection.
         self._model_asked = False
 
@@ -991,7 +993,8 @@ class PrinterLink:
         return certificate_module.CheckedContext(
             inner, lambda: self.serial, port,
             on_certificate=lambda p, c: self.on_certificate and self.on_certificate(p, c),
-            on_other=lambda p, e: self.on_other_serial and self.on_other_serial(p, e))
+            on_other=lambda p, e: self.on_other_serial and self.on_other_serial(p, e),
+            on_secure=lambda p, form: self.on_secure and self.on_secure(p, form))
 
     def move_to(self, ip, found_by=None):
         """Use the printer at another address from now on: the connection is made again
