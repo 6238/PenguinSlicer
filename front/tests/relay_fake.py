@@ -44,7 +44,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import secret_watch
-from front_fakes import BACKSTOP_S
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "wizard-front"
 
@@ -694,7 +693,7 @@ class Relay:
         if holding:
             # The real relay's held wait: answered at once when it stops.
             self.held.set()
-            assert self._stopped_event.wait(BACKSTOP_S), "the held request was never answered"
+            assert self._stopped_event.wait(), "the held request was never answered"
             answer = ("200 OK", [("Content-Type", "application/json")],
                       b'{"job": null, "holds": true, "stopping": true}')
         if isinstance(answer, BaseException):

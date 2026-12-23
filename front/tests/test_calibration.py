@@ -11,7 +11,7 @@ import threading
 import pytest
 
 import relay_fake
-from front_fakes import BACKSTOP_S, loopback_client
+from front_fakes import loopback_client
 from front_helpers import a_free_port
 from onshape_standin import CLIENT_ID, OnshapeStandIn, query_of
 from penguin_front import calibration
@@ -80,7 +80,7 @@ def calibrate(tmp_path, onshape, refuse=False):
         settings_file=settings_file(tmp_path))))
     worker.start()
     try:
-        assert said.ready.wait(BACKSTOP_S), said.getvalue()
+        assert said.ready.wait(), said.getvalue()
         onshape.refuse_approval = refuse
         with loopback_client(base) as browser:
             approval = browser.get("/signin").headers["Location"]
@@ -88,7 +88,7 @@ def calibrate(tmp_path, onshape, refuse=False):
                 back = at_onshape.get(approval[len(onshape.url):]).headers["Location"]
             browser.get("/signin/callback", params=query_of(back))
     finally:
-        worker.join(BACKSTOP_S)
+        worker.join()
     assert not worker.is_alive()
     return status[0], said.getvalue(), json.loads(out.read_text()), out
 

@@ -40,12 +40,9 @@ packages = ["src/penguin_front"]
 testpaths = ["tests"]
 pythonpath = ["tests"]
 addopts = ["-p", "no:cacheprovider", "--strict-markers"]
-# The hard limit for one test, from outside it: a test that hangs fails where it stands
-# instead of holding the run. The slowest fast test takes well under a second. By a SIGALRM,
-# which fails the one test and lets the run go on: the other method ends the whole run, and
-# starts and stops a thread for every test.
-timeout = 30
-timeout_method = "signal"
+# No limit of time on a test: test_support/slow_and_stuck.py, taken in by the suite's conftest.py,
+# names a test over this target, which passes, and ends one that is stuck.
+slow_test_s = "5"
 
 [tool.coverage.run]
 branch = true

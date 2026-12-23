@@ -162,17 +162,6 @@ def test_a_sleeper_wakes_when_stopped():
     assert result == [True]
 
 
-def test_waiting_for_sleepers_that_never_come_fails():
-    clock = FakeClock()
-    clock_backstop = pytest.MonkeyPatch()
-    clock_backstop.setattr("front_fakes.BACKSTOP_S", 0)
-    try:
-        with pytest.raises(AssertionError, match="1 sleeper"):
-            clock.wait_for_sleepers(1)
-    finally:
-        clock_backstop.undo()
-
-
 def test_a_clock_moved_without_end_fails():
     clock = FakeClock()
     clock.STEP_LIMIT = 3

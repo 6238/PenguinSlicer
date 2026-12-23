@@ -68,7 +68,7 @@ def test_the_check_of_a_local_front_server(tmp_path, clock, monkeypatch, standin
         stdout=io.StringIO(), stderr=io.StringIO(), clock=clock, on_listening=ready,
         relay_package=relay_fake)))
     thread.start()
-    assert listening.wait(10)
+    assert listening.wait()
     app, _log = built[0]
     gatherer = app.extensions["penguin_front"]["gatherer"]
 
@@ -88,7 +88,7 @@ def test_the_check_of_a_local_front_server(tmp_path, clock, monkeypatch, standin
              "--wait-s", "600", "--round-s", "15"], clock=clock, wait=a_round_passes)
     finally:
         server_module.stop_server(servers[0])
-        thread.join(10)
+        thread.join()
     assert result == [0]
     assert status == 0, report
     # Hosted on folders, the front server runs reduced, and the report says so first.

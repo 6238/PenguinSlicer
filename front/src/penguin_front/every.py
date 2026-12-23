@@ -12,8 +12,6 @@ import traceback
 
 from .errors import frames_of
 
-#: The longest `wait_for_runs` waits: a backstop against a hang in a test.
-BACKSTOP_S = 10.0
 
 
 class Every:
@@ -79,7 +77,7 @@ class Every:
             return True
         return self._ended.is_set() or self._clock.sleep(bound_s, self._ended)
 
-    def wait_for_runs(self, count, backstop_s=BACKSTOP_S):
+    def wait_for_runs(self, count, backstop_s=None):
         with self._ran:
             if not self._ran.wait_for(lambda: self.runs >= count, backstop_s):
                 raise AssertionError(f"{self._name} ran {self.runs} times, not {count}")

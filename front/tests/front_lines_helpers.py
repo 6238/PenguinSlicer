@@ -11,6 +11,7 @@ from penguin_front.app import create_app
 from penguin_front.buckets import BucketUnavailable, FolderBucket, noting_writes
 from penguin_front.context import EXTENSION
 from penguin_front.settings import Settings
+from slow_and_stuck import waiting_for
 
 
 class Refusing(FolderBucket):
@@ -80,12 +81,10 @@ def context_of(app):
     return app.extensions[EXTENSION]
 
 
-def wait_for_count(log, event, count, timeout_s=30):
-    """Block until `count` lines of `event` are written (by another thread); the time-out is a
-    hang guard only."""
-    with log._written:
-        if not log._written.wait_for(lambda: len(log.events(event)) >= count, timeout_s):
-            raise AssertionError(f"{len(log.events(event))} {event} lines, not {count}")
+def wait_for_count(log, event, count):
+    """Block until `count` lines of `event` are written (by another thread)."""
+    with log._written, waiting_for(lambda: f"{count} lines {event}, where {len(log.events(event))} are"):
+        log._written.wait_for(lambda: len(log.events(event)) >= count)
 
 
 def of_work(log, event, work):

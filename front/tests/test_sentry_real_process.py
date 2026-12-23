@@ -6,8 +6,7 @@ log lines, and waitress's threads, together. A request that raises, with planted
 query string, a header, a cookie and its body, reaches the ingest as an error with none of
 them and no `request`; a line written from a background thread after the answer reaches it
 through the batcher, at the interval `PENGUIN_SENTRY_LOG_FLUSH_S` gives (0.05 s, never the
-library's 5 s); and an ingest that never answers holds no request. Every wait is on an event;
-the bound on each is a hang guard only."""
+library's 5 s); and an ingest that never answers holds no request. Every wait is on an event."""
 
 import threading
 
@@ -32,7 +31,7 @@ def _ask(port):
                       headers={"Authorization": f"Bearer {PLANTED['header']}",
                                "Cookie": f"penguin={PLANTED['cookie']}",
                                "X-PenguinSlicer-Wizard": "1"},
-                      content=PLANTED["body"].encode(), timeout=10)
+                      content=PLANTED["body"].encode(), timeout=None)
 
 
 def test_the_error_and_a_background_line_reach_the_ingest_with_nothing_planted(
@@ -76,10 +75,10 @@ def test_an_ingest_that_never_answers_holds_no_request(tmp_path, clock, monkeypa
                             PENGUIN_SENTRY_LOG_FLUSH_S="0.05") as (port, app, _stop, _lines):
             _raising(app)
             assert _ask(port).status_code == 500
-            assert ingest.received.wait(10)                    # its send is held there
+            assert ingest.received.wait()                    # its send is held there
             answers = [_ask(port).status_code for _ in range(3)]
             assert answers == [500, 500, 500]
-            assert httpx.get(f"http://127.0.0.1:{port}/health", timeout=10).status_code == 200
+            assert httpx.get(f"http://127.0.0.1:{port}/health", timeout=None).status_code == 200
             ingest.release()
     finally:
         ingest.stop()

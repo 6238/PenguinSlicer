@@ -27,12 +27,15 @@ import pytest
 # Imported before any test replaces `time.sleep`: the library binds `sleep` when it is
 # first imported (its background worker), and must bind the real one.
 import penguin_front.sentry  # noqa: F401
-from front_fakes import FakeClock
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "test_support"))
-import routes_once  # noqa: E402  (found through the path above)
+pytest.register_assert_rewrite("slow_and_stuck")      # a plugin, imported by the helpers first
+import no_real_limits  # noqa: E402  (found through the path above)
+import routes_once  # noqa: E402
+from front_fakes import FakeClock  # noqa: E402
 
 routes_once.install()     # before any application is made
+no_real_limits.install()
+pytest_plugins = ["slow_and_stuck"]      # no limit of time on a test
 
 
 def _read_the_certificates_once():

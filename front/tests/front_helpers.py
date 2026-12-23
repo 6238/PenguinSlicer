@@ -10,6 +10,7 @@ from pathlib import Path
 import secret_watch
 from penguin_front.app import create_app
 from penguin_front.settings import Settings
+from slow_and_stuck import waiting_for
 
 VERSION = "20261127T221405Z-1a2b3c4"
 #: A cookie key only the tests use; never a real one.
@@ -58,12 +59,10 @@ class Lines:
     def events(self, event):
         return [line for line in self.lines if line["event"] == event]
 
-    def wait_for(self, event, timeout_s=30):
-        """Block until a line of `event` is written (a line written by another thread); the
-        time-out is a hang guard only."""
-        with self._written:
-            if not self._written.wait_for(lambda: self.events(event), timeout_s):
-                raise AssertionError(f"no {event} line written")
+    def wait_for(self, event):
+        """Block until a line of `event` is written (a line written by another thread)."""
+        with self._written, waiting_for(f"a line {event}"):
+            self._written.wait_for(lambda: self.events(event))
 
 
 def make_dist(folder, *, index=True, placeholder=True):
@@ -171,7 +170,7 @@ def health_checked(port):
     server claims its background work (README-details.md, "Two front servers at once")."""
     import httpx
 
-    assert httpx.get(f"http://127.0.0.1:{port}/health", timeout=10).status_code == 200
+    assert httpx.get(f"http://127.0.0.1:{port}/health", timeout=None).status_code == 200
 
 
 def environ(tmp_path, **extra):

@@ -10,13 +10,10 @@ import selectors
 import socket
 import threading
 
+from slow_and_stuck import waiting_for
+
 #: 2026-11-27T22:14:05Z, the moment the contracts' examples use.
 START = 1_795_817_645.0
-
-#: The longest any test waits for an event before failing. A backstop against a hang, never
-#: a time a test relies on: every event a test waits for happens within milliseconds.
-BACKSTOP_S = 10.0
-
 
 class ClockRanAway(BaseException):
     """A fake clock passed its step limit. A BaseException, so that no `except Exception`
@@ -81,8 +78,8 @@ class FakeClock:
     def wait_for_sleepers(self, count):
         """Block until at least `count` threads are blocked in `sleep`."""
         with self._cond:
-            if not self._cond.wait_for(lambda: self._sleepers >= count, BACKSTOP_S):
-                raise AssertionError(f"{count} sleeper(s) expected, {self._sleepers} found")
+            with waiting_for(lambda: f"{count} sleeper(s) on the clock, where {self._sleepers} sleep"):
+                self._cond.wait_for(lambda: self._sleepers >= count)
 
 
 class LoopbackServer:
@@ -137,7 +134,7 @@ def loopback_client(url):
     without a TLS context: making one reads the system's certificates, about 8 ms a client."""
     import httpx
 
-    return httpx.Client(base_url=url, timeout=BACKSTOP_S, verify=False)
+    return httpx.Client(base_url=url, timeout=None, verify=False)
 
 
 class Announcer:
@@ -152,8 +149,7 @@ class Announcer:
             self._cond.notify_all()
 
     def wait_for(self, predicate, what):
-        """Return once `predicate()` is true; fail the test, naming `what`, if no change
-        announced within the backstop makes it true."""
-        with self._cond:
-            if not self._cond.wait_for(predicate, BACKSTOP_S):
-                raise AssertionError(f"never happened: {what}")
+        """Return once `predicate()` is true. A test for which it never comes is stuck, and fails
+        naming `what` (test_support/slow_and_stuck.py)."""
+        with self._cond, waiting_for(what):
+            self._cond.wait_for(predicate)

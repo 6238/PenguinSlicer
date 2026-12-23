@@ -170,7 +170,7 @@ def test_a_picks_read_holds_the_users_tokens_in_hand_in_its_own_thread(
     read = SimpleNamespace(done=threading.Event(), renewed=None, error=None)
     thread = threading.Thread(target=picks._read_pick, args=(app, Pick(), identity, read))
     thread.start()
-    thread.join(10)                                  # a hang guard only
+    thread.join()
     text = repr(sentry_sent)
     assert sentry_sent and "PLANTEDACCESS7f3a" not in text and "PLANTEDRENEWED7f3a" not in text
 

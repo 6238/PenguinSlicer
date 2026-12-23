@@ -4194,8 +4194,8 @@ test releases it):
 - No DSN: starts, sends nothing, everything before the send still runs; a DSN not of its form
   printed once (`tests/test_sentry_no_dsn.py`). The excepthooks (`tests/test_sentry_hooks.py`).
   The router's own fault, the transport's drops, and a stuck library whose transport waits on
-  an event the test releases while requests are answered and a sweep finishes, its `HANG_S`
-  guarding only a broken test (`tests/test_sentry_faults.py`). The four ceilings
+  an event the test releases while requests are answered and a sweep finishes
+  (`tests/test_sentry_faults.py`). The four ceilings
   (`tests/test_sentry_ceilings.py`). The front server's kinds and attributes equal the
   contract's example for `front`, both ways (`tests/test_sentry_events_contract.py`, one of
   the three contract tests, J4).
@@ -6794,9 +6794,14 @@ calibration run against a real R2 bucket; `test-hosted`, the deploy check, run
 against the hosted service after each deploy; `log`, the command that reads the log bucket;
 `image`, `image-check` and `image-check-local`, the front server's image; and
 `measure-hosted`, the measurements only the hosted service can make. Each target that runs pytest runs it from the project's
-environment, bounded on pytest's own process by `timeout` (`RUN_LIMIT_S`, 600) and by
-`prlimit` on its address space (`RUN_MEMORY`, 4G); each test is bounded to 30 seconds by
-pytest-timeout, by a signal, so a test that hangs fails and the run goes on. The targets set `MALLOC_ARENA_MAX=2`: glibc reserves 64 MB of address
+environment, bounded on pytest's own process by `prlimit` on its address space (`RUN_MEMORY`,
+4G). No test passes or fails by how long it took: one over `slow_test_s` (`pyproject.toml`, 5 s)
+passes and is named at the end of the run on a line that begins `SLOW:`, and
+`test_support/slow_and_stuck.py` fails a test that is stuck, one in which for 60 s nothing could
+run or which has used 900 s of processor time, saying what it waited for, and the run goes on.
+The front server's own limits on a wait for another process are out in the suite
+(`test_support/no_real_limits.py`), so an answer that comes late on a busy machine is still an
+answer; each limit is tested by the time-out raised in its place. The targets set `MALLOC_ARENA_MAX=2`: glibc reserves 64 MB of address
 space for each thread's own allocation arena, up to eight for each processor, and the test
 of forty progress streams holds about seventy threads, which with an arena each passed the
 4G limit and failed to start threads (seen on an aarch64 Linux machine, Fri 2026-11-27,
@@ -6832,8 +6837,7 @@ order, any number of times. A test that fails once is fixed at its cause, never 
   end); `Announcer`, on which fakes announce each change so a test waits by being told;
   `LoopbackServer`, which serves a fake on the loopback address and can stop listening and
   listen again on the same port (its serving loop looks for a stop every 2 ms);
-  `loopback_client`, an HTTP client for a stand-in made without a TLS context; and
-  `BACKSTOP_S`, the bound after which a wait fails the test, never a time a test relies on.
+  and `loopback_client`, an HTTP client for a stand-in made without a TLS context.
 - `sliced_helpers.py`: the contract's example slice job `3f9a1c2b` and its reports, the
   records the following writes (`write_stored`, `write_failed`, `write_submitted`), a state
   bucket a test can make refuse reads or writes (`Failing`), and the application on it with
