@@ -2,9 +2,9 @@
 
 **Tue 2026-12-22, with the owner's choices of Wed 2026-12-23.** Built:
 [the debug mode](#the-debug-mode), the scripts for [the calibration run](#the-calibration-run) and, on
-Wed 2026-12-23, the camera picture itself, against the simulated printer. The calibration run of the
-same day read pictures from the owner's H2S this way. **They were almost black, so no picture has yet
-shown the build plate** ([what it found](#what-the-calibration-run-found)). What the H2S has not shown is
+Wed 2026-12-23, the camera picture itself, against the simulated printer. **Seen at the owner's H2S on Wed 2026-12-23:** pictures
+taken with the page's own button inside Onshape show the build plate clearly
+([what they show](#what-the-first-pictures-from-the-page-show)). What the H2S has not shown is
 marked believed and kept in few places.
 
 **Terms.** A **camera picture** is one still picture from the printer's camera. A **picture
@@ -17,8 +17,8 @@ touchscreen that lets programs on its network see the camera. The
 
 A user presses **Show the camera** and sees one camera picture, taken at that moment, with its
 time. If the printer's light is off, it is turned on for the picture and off again afterwards. The
-picture is meant to be enough to judge whether the plate is clear and whether a warning can be passed
-over; no picture from a real printer has shown that yet.
+picture helps the user judge whether the plate is clear and whether a warning can be passed
+over. On the H2S it shows about the back two thirds of the plate, not the front edge.
 
 - **The H2S allows it now.** It serves its camera on the local network by a standard protocol,
   with the access code the printer connector already holds. The owner's H2S
@@ -31,8 +31,8 @@ over; no picture from a real printer has shown that yet.
   nothing to run: 1,000 pictures cost about 1 cent to send.
 - **Reading the camera works at the real H2S:** a complete picture came every time, within a second and
   a half, and the wizard's own decoder shows it.
-- **What is left is what the picture shows.** Those of Wed 2026-12-23 were almost black with the lights
-  reported on. The page [shows such a picture like any other](#a-picture-that-shows-nothing).
+- **A picture reaches the page within about 2 seconds of the press** (seen, Wed 2026-12-23). An almost black one can
+  come too, as earlier that day. The page [shows it like any other](#a-picture-that-shows-nothing).
 
 ## What a user sees
 
@@ -60,8 +60,8 @@ print: Send works as it does without the camera.
 
 **What a camera picture can and cannot settle.** It should show a finished part left on the plate, a
 large loose object, or a print that has come loose. It cannot show whether the plate is clean,
-whether a thin line of plastic is left, or anything outside the camera's view. How much of the
-H2S's plate is in view while the printer is idle is not known.
+whether a thin line of plastic is left, or anything outside the camera's view. On the H2S
+the front edge of the plate is outside it: about the back two thirds is in view (seen).
 
 ## How a picture reaches the user
 
@@ -323,13 +323,25 @@ wizard's decoder in Chromium:
 They stayed the same for the nine seconds of the longest look, so waiting longer does not help. The H2S
 itself paused a print on Fri 2026-12-18 and again on Tue 2026-12-22 with "Live View camera is blocked"
 (0500-8072) and reported the camera "dirty or obstructed"
-([the messages](../research/2026-12-22-printer-warnings.md)), so something over the lens is the likely
-cause (believed).
+([the messages](../research/2026-12-22-printer-warnings.md)). What darkened the pictures is not known.
+
+### What the first pictures from the page show
+
+On Wed 2026-12-23 between 13:02 and 13:04 PT the page's own button was pressed three times in the panel in Onshape.
+Each picture was taken in 1.4 to 1.5 seconds and given to the page within about 2 seconds (the log's
+`picture_asked`, `picture_ended` and `picture_given`). Since 13:03 PT the pictures show the build plate clearly:
+
+| Picture | Average | Spread | Size |
+|---|---|---|---|
+| The calibration run, lights reported on | 30 | 7 | |
+| From the page, since 13:03 PT | 113 | 72 | 43 KB |
+
+The camera looks down from a front corner. About the back two thirds of the plate is in view and its front edge is
+not. The tool head hangs at the top left.
 
 **Not yet known:**
 
-- why the pictures are black, and whether a picture shows the build plate, how much of it, and how
-  sharply. This needs somebody to look at the lens of the Live View camera, then one more look from here;
+- what had darkened the earlier pictures;
 - whether a small part or a thin strip of plastic can be seen;
 - a picture during a print;
 - what the camera does with LAN Only Liveview off.

@@ -240,6 +240,9 @@ A user's answer to one warning a paused print waits on. The relay decides which 
 answered and what must come first; the connector acts on what it is given, with these rules:
 
 - It takes each id once, for the life of its process.
+- Its `answer` names the message to send, which is not always the button the user pressed: **Ignore and
+  continue** on a warning of the set `failing` is given as `try_again`, since the printer goes on with
+  such a print on `resume`.
 - It reads the printer's report again just before it sends, and sends only when the report is whole
   and younger than 3 seconds, `gcode_state` is `PAUSE`, `print_error` is the answer's `print_error`,
   `err` is its `mark`, and the connector is watching a print under its `watch`. With an older report it

@@ -1234,7 +1234,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Show the camera"
             },
             {
-              "text": " takes a picture of the plate."
+              "text": " shows part of the plate."
             }
           ]
         ]
@@ -1269,7 +1269,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Send step and the print card",
       "href": "/docs/send-step"
     },
-    "source": "928c20b729f37a1c44cbdc74e853a8ceec8d23eda8e2a8ae7f80e9e16a45f287"
+    "source": "e29df99794bff58c9ecf6a317a7e1b34dc3b6f556fe2ac9104ac3efa47a413cd"
   },
   "step-settings": {
     "title": "The Settings step",

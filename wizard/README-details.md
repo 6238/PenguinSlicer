@@ -5209,8 +5209,9 @@ printed. Settled while building (each *proposed*):
   the contract's "Answering a warning"). `src/pause-warning.js`: `warningParts` works out what the card
   shows of the status's `current.pause_warning`, and `createPauseWarning` sends the answer; the card holds it
   as `warning`, on the user's own print and on any other. The words are in `src/pause-warning-sentences.js`,
-  but for `todo` and `risk`, which are the relay's. Buttons stand only for what `answers` lists. **Try again** on
-  a camera warning is sent at once; every other press asks first. While buttons stand, `todo` takes the
+  but for `todo` and `risk`, which are the relay's. Buttons stand only for what `answers` lists: for the set `failing`, **Ignore and continue** alone. **Try again** on
+  a camera warning is sent at once; every other press asks first. Any set but `bed` asks the one question, whose
+  `risk` says what fits it. While buttons stand, `todo` takes the
   place of `at_the_printer`. A `picture` of `offered` puts **Take a picture** beside the buttons, which never wait
   for it; the request says nothing of a picture.
   **The picture** comes from [the camera](#the-camera-view)'s `takePicture`, which `main.js` hands to

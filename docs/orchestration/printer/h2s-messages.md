@@ -223,8 +223,9 @@ log; [the research](../../research/2026-12-22-printer-warnings.md) has the whole
 | A stop from PenguinSlicer while the print waits | Taken, on Tue 2026-12-22, during a pause on `0500-8072` |
 
 Still **believed**: that the printer takes `ignore` and `resume` from the network, in the form of
-`warning_answer.py`; that `err` is another at every pause; and `ignore` for the other codes of
-`pause_warnings.ANSWERABLE`. The first warning answered from PenguinSlicer settles the first: read the lines
+`warning_answer.py`; that `err` is another at every pause; `ignore` for the other codes of the
+sets `camera` and `bed` in `pause_warnings.ANSWERABLE`; and the whole of a pause on `0300-8003`, the printer's
+detection of a failing print, which goes on at `resume`. The first warning answered from PenguinSlicer settles the first: read the lines
 `warning_answer_accepted` and `warning_answer_refused`.
 
 ## PR-8 to PR-11, read on Sat 2026-12-05
