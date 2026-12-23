@@ -1,4 +1,7 @@
+use std::sync::Barrier;
+
 use super::*;
+use crate::relay_client::PrintStop;
 
 const STOP: &str = "s0123456789abcdef";
 const ANSWER: &str = "a0123456789abcdef";
@@ -420,4 +423,52 @@ fn what_an_earlier_run_left_of_its_fetches_is_removed() {
     let _world = World::made(making);
     let left: Vec<_> = std::fs::read_dir(downloads).unwrap().map(|file| file.unwrap().file_name()).collect();
     assert_eq!(left, ["notes.txt"]);
+}
+
+/// The held sync's answer and the loop's own are taken on two threads. The second waits for the whole of
+/// the first, and a stop counts as sent from before its message goes.
+#[test]
+fn a_stop_given_by_two_answers_of_one_moment_is_sent_once() {
+    let runner = FakeRunner::held();
+    let world = World::made(Making { held_sync: Some(runner.clone()), ..Making::default() });
+    world.answer(json!({"holds": true}));
+    world.tick(1.0);
+    world.tick(1.0);
+    world.machine().shows("RUNNING", OURS);
+    world.tick(1.0);
+    let asked = world.sent("sync").len();
+
+    let given = PrintStop {
+        id: STOP.into(),
+        printer: Some(P1.into()),
+        watch: Some(watch(&world)),
+        job: Some(JOB.into()),
+    };
+    let (of, kept_apart) = (Arc::downgrade(&world), Arc::new(Mutex::new(vec![])));
+    let seen = kept_apart.clone();
+    world.machine().port.on_send(move |command| {
+        if let (Command::Stop { .. }, Some(world)) = (command, of.upgrade()) {
+            lock(&seen).push(world.run_loop.answering.try_lock().is_err());
+            if lock(&seen).len() == 1 {
+                world.run().on_print_stop(Some(&given));
+            }
+        }
+        Sent::Left
+    });
+
+    world.answer(json!({"holds": true, "print_stops": stop(watch(&world).into())}));
+    let (relay, both) = (world.relay.clone(), Barrier::new(2));
+    world.http.answers(move |request| {
+        let answer = answered(&relay, request);
+        both.wait();
+        answer
+    });
+    std::thread::scope(|scope| {
+        scope.spawn(|| assert!(runner.release()));
+        world.tick(10.0);
+    });
+    assert_eq!(world.sent("sync").len(), asked + 2);
+    assert!(matches!(commands(&world)[..], [Command::Stop { .. }]), "{:?}", commands(&world));
+    assert_eq!(*lock(&kept_apart), [true]);
+    assert_eq!(world.tell.noted("print_stop_sent").len(), 1);
 }

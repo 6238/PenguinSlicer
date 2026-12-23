@@ -25,7 +25,7 @@ use crate::printer_run::{PrinterRun, Progress, io_fault, is_fresh, one_line};
 use crate::relay_client::{Ack, Download, Gate, RelayError};
 use crate::start_hold::{Outcome, StartHold, Started};
 use crate::start_record::Phase;
-use crate::system::said;
+use crate::system::{fault_of, said};
 use crate::telemetry::{fields, round};
 use crate::{paths, printer_values, python_json, retrying};
 
@@ -106,18 +106,21 @@ impl PrinterRun {
     /// Run one job, and free the printer for the next however it ends.
     pub(crate) fn handle_job(self: &Arc<Self>, job: &str, given: &Value) {
         let ended = catch_unwind(AssertUnwindSafe(|| JobRun { run: self, job, given }.go()));
-        let broke = |kind: &str, why: &str| {
-            let fault = Fault { kind: kind.into(), message: one_line(why), place: None };
+        let broke = |fault: Fault| {
+            let fault = Fault { message: one_line(&fault.message), ..fault };
             let doing = self.doing().unwrap_or("other");
             let line = format!("job {job} failed unexpectedly: {}", fault.message);
             self.tell.error(doing, &fault, Some(job), Some(&line));
             if !self.run_loop().has_acknowledged(job) {
-                self.acknowledge(job, failure("delivery.job_failed", one_line(why), one_line(why)));
+                let why = fault.message;
+                self.acknowledge(job, failure("delivery.job_failed", why.clone(), why));
             }
         };
         match ended {
             Ok(Ok(()) | Err(Ended::Done)) => {}
-            Ok(Err(Ended::Broken(why))) => broke("BadJob", &why),
+            Ok(Err(Ended::Broken(why))) => {
+                broke(Fault { kind: "BadJob".into(), message: why, place: None });
+            }
             Ok(Err(Ended::Stopped)) => {
                 let (kind, text) = if self.state().forgotten {
                     let text =
@@ -130,7 +133,7 @@ impl PrinterRun {
                 };
                 self.note(kind, &format!("job {job}: {text}"), json!({ "delivery": job }));
             }
-            Err(panic) => broke("Panic", &said(&*panic)),
+            Err(panic) => broke(fault_of(&*panic)),
         }
         let mut state = self.state();
         (state.progress, state.printer_file) = (None, None);

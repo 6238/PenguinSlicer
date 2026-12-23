@@ -1,8 +1,9 @@
 //! The Rust end of the wire between the harness and a connector's process
 //! (docs/plans/2026-12-23-rust-connector-plan.md, "The wire"). Only the test build has it.
 //!
-//! The connector is made here as `run` makes it, but for what the wire leaves out: telemetry, the held
-//! sync, the pictures and the looking at the network. Each interface of `ports.rs` asks the harness.
+//! The connector is made here as `run` makes it, but for what the wire leaves out: the pictures always, and
+//! the reports, the held sync and the looking at the network where `open` does not turn them on. Each
+//! interface of `ports.rs` asks the harness, and so does the network of `observe.rs`.
 //! Everything runs on one thread: a question carries out whatever the harness commands before it answers,
 //! so a job's wait has the passes of the main loop inside it, and nothing here holds a lock while it asks.
 //!
@@ -10,7 +11,9 @@
 //! pass of the main loop, so that no test passes over one.
 
 use std::collections::{BTreeMap, VecDeque};
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, ErrorKind, Write};
+use std::net::IpAddr;
+use std::panic::resume_unwind;
 use std::path::{Path, PathBuf};
 use std::process::exit;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -20,20 +23,26 @@ use base64::engine::general_purpose::STANDARD;
 use serde_json::{Map, Value, json};
 
 use crate::commands::RUN_TWICE;
+use crate::connections::certificate::{self, Certificate};
+use crate::connections::{Failure, LOGIN_LIMIT_S};
+use crate::observe::Network;
 use crate::pairing;
 use crate::paths::{self, Home};
 use crate::planted::Planted;
 use crate::ports::*;
-use crate::printer_link::{self, PrinterLink, Unheard};
+use crate::printer_messages::PrinterMessages;
 use crate::printer_values;
 use crate::relay_client::RelayClient;
 use crate::run_lock::RunLock;
-use crate::run_loop::{Around, RunLoop, Serving};
+use crate::run_loop::{Around, RunLoop};
 use crate::secrets::Secrets;
 use crate::settings;
 use crate::settings_writer::SettingsWriter;
+use crate::starting::{self, Looks, tell_started, tell_stopped};
 use crate::system::SystemChance;
-use crate::telling::{PrinterTell, Teller};
+use crate::system_check::System;
+use crate::telemetry::{Sender, Telemetry};
+use crate::telling::Teller;
 use crate::timing::Timing;
 
 const WIRE: u64 = 1;
@@ -205,12 +214,7 @@ impl Wire {
             let Some(hear) = held(&self.listeners).get(printer).cloned() else {
                 wrong(format!("an event of a printer that is not connected: {event}"));
             };
-            hear(match (event.get("message"), &event["connected"]) {
-                (Some(message), _) => PrinterEvent::Message(message.to_string().into_bytes()),
-                (None, Value::Bool(true)) => PrinterEvent::Connected { tls_version: None },
-                (None, Value::Bool(false)) => PrinterEvent::Lost { detail: "the connection was lost".into() },
-                _ => wrong(format!("an unknown event: {event}")),
-            });
+            hear(event_of(&event));
         }
     }
 
@@ -235,17 +239,51 @@ impl Wire {
             ("open", Some(_)) => wrong("a second open"),
             ("tick", Some(connector)) => connector.run_loop.tick(),
             ("addition", Some(connector)) => done["ran"] = connector.additions.run_next().into(),
+            ("held", Some(connector)) => done["ran"] = connector.held_syncs.run_next().into(),
             ("close", Some(connector)) => {
-                connector.run_loop.stop();
-                connector.run_loop.shutdown();
+                connector.close(held(&self.time).now);
                 self.tell(done);
                 // The system lets the lock go with the process.
                 exit(0);
             }
-            ("tick" | "addition" | "close", None) => wrong(format!("{command} before open")),
+            ("tick" | "addition" | "held" | "close", None) => wrong(format!("{command} before open")),
             _ => wrong(format!("no command {command}")),
         }
         self.tell(done);
+    }
+}
+
+/// What a connected printer did, as its connection says it.
+fn event_of(event: &Value) -> PrinterEvent {
+    let words = |key: &str| event[key].as_str().map(str::to_owned);
+    if let Some(message) = event.get("message") {
+        return PrinterEvent::Message(message.to_string().into_bytes());
+    }
+    if let Some(raw) = event.get("raw") {
+        let bytes = raw.as_str().and_then(|raw| STANDARD.decode(raw).ok());
+        return PrinterEvent::Message(bytes.unwrap_or_else(|| wrong("a message that is not base64")));
+    }
+    if event["connecting"] == true {
+        return PrinterEvent::Attempting;
+    }
+    if let Some(failed) = event.get("failed") {
+        let (reason, detail) = match failed.as_str() {
+            Some("refused") => (ConnectReason::Refused, "[Errno 111] Connection refused"),
+            Some("timeout") => (ConnectReason::Timeout, "timed out"),
+            Some("no_route") => (ConnectReason::NoRoute, "[Errno 113] No route to host"),
+            Some("access_code") => (ConnectReason::AccessCode, "Not authorized"),
+            _ => wrong(format!("an unknown reason of a failed try: {event}")),
+        };
+        let detail = words("detail").unwrap_or_else(|| detail.to_owned());
+        return PrinterEvent::Failed { reason, detail, next_try_s: event["next_try_s"].as_u64() };
+    }
+    match event["connected"].as_bool() {
+        Some(true) => PrinterEvent::Connected { tls_version: words("tls_version") },
+        Some(false) => {
+            let why = words("why").map(|why| format!(": {why}")).unwrap_or_default();
+            PrinterEvent::Lost { detail: format!("the connection to the printer closed{why}") }
+        }
+        None => wrong(format!("an unknown event: {event}")),
     }
 }
 
@@ -254,7 +292,22 @@ impl Wire {
 struct Connector {
     run_loop: Arc<RunLoop>,
     additions: Arc<InTurn>,
+    held_syncs: Arc<InTurn>,
+    tell: Arc<dyn Tell>,
+    reports: Option<Arc<Telemetry>>,
+    home: PathBuf,
     _lock: RunLock,
+}
+
+impl Connector {
+    /// As Ctrl-C ends it.
+    fn close(&self, now: f64) {
+        self.run_loop.stop();
+        self.run_loop.shutdown();
+        if let Some(reports) = &self.reports {
+            tell_stopped(&*self.tell, "stopping", reports, &self.home, "signal", now);
+        }
+    }
 }
 
 /// The connector of the settings folder that `open` names, as `run` starts it.
@@ -309,53 +362,73 @@ fn open(wire: &Arc<Wire>, message: &Value) -> Connector {
         timing.request_seconds,
         timing.held_sync_seconds,
     ));
-    let screen = wire.clone();
-    let shown = move |line: &str| screen.tell(json!({"tell": "line", "text": line, "screen": true}));
     let secrets = relay.secrets().clone();
-    let teller = Teller::new(Box::new(shown), None, None, clock.clone(), secrets.clone(), &settings);
-    let tell: Arc<dyn Tell> = Arc::new(Lines { teller, wire: wire.clone(), secrets });
-    pairing::settle_connector_id(&home, &mut settings, &*chance, &*tell);
+    let tells = |reports, settings: &settings::Settings| -> Arc<dyn Tell> {
+        let screen = wire.clone();
+        let shown = move |line: &str| screen.tell(json!({"tell": "line", "text": line, "screen": true}));
+        let teller = Teller::new(Box::new(shown), None, reports, clock.clone(), secrets.clone(), settings);
+        Arc::new(Lines { teller, wire: wire.clone(), secrets: secrets.clone() })
+    };
+    // The reports name the connector, so its id is settled before there are any.
+    let first = tells(None, &settings);
+    pairing::settle_connector_id(&home, &mut settings, &*chance, &*first);
+    let about = message.get("reports").filter(|about| !about.is_null());
+    let messages = about.map(|_| Arc::new(PrinterMessages::new(secrets.clone(), clock.clone())));
+    let reports = about.map(|about| {
+        let sender = Sender {
+            connector: &settings.connector_id,
+            boot: text(about, "boot").to_owned(),
+            platform: about["platform"].as_object().cloned().unwrap_or_default(),
+            homes: vec![home.clone()],
+            folders: vec![Home(home.clone()).downloads()],
+        };
+        let chance = Arc::new(FromRand(chance.clone()));
+        Arc::new(Telemetry::new(relay.clone(), messages.clone(), clock.clone(), chance, sender))
+    });
+    let tell = tells(reports.clone(), &settings);
     if let Err(error) = paths::own_folder(&Home(home.clone()).downloads()) {
         failed(format!("no folder for the downloads: {error}"));
     }
 
     let stop = Stop::default();
     let additions = Arc::new(InTurn { at_once, waiting: Mutex::default() });
-    let link = {
-        let (wire, clock, stop, chance) = (wire.clone(), clock.clone(), stop.clone(), chance.clone());
-        let (whole_report_s, printer_wait_s) = (timing.whole_report_seconds, timing.printer_wait_seconds);
-        move |_, printer: &settings::Printer, tell: Arc<PrinterTell>| {
-            let around = printer_link::Around {
-                port: Arc::new(Printer { wire: wire.clone(), serial: printer.printer_serial.clone() }),
-                clock: clock.clone(),
-                stop: stop.clone(),
-                chance: chance.clone(),
-                tell,
-                hears: Arc::new(Unheard),
-                whole_report_s,
-                printer_wait_s,
-            };
-            let said = |text: &String| Some(text.clone()).filter(|text| !text.is_empty());
-            let link =
-                PrinterLink::new(around, printer.place(), said(&printer.printer_model), said(&printer.name));
-            Serving { link, looks: None }
-        }
-    };
+    let held_syncs = Arc::new(InTurn { at_once: false, waiting: Mutex::default() });
+    let writer = Arc::new(SettingsWriter::new(&home, settings.clone()));
+    let runners: Arc<dyn Runners> = Arc::new(Turns(additions.clone()));
+    let looks = message.get("network").filter(|about| !about.is_null()).map(|about| Looks {
+        network: Arc::new(OnNetwork { wire: wire.clone(), system: system(text(about, "os")) }),
+        runner: runners.each_its_own("looking"),
+        listen: None,
+    });
+    let ports = wire.clone();
+    let start_printer = starting::start_printer(starting::Around {
+        port: Box::new(move |printer| {
+            Arc::new(Printer { wire: ports.clone(), serial: printer.printer_serial.clone() })
+        }),
+        clock: clock.clone(),
+        stop: stop.clone(),
+        chance: chance.clone(),
+        timing: timing.clone(),
+        home: home.clone(),
+        writer: writer.clone(),
+        messages: messages.clone(),
+        looks,
+    });
     let looked = wire.clone();
     let run_loop = RunLoop::new(Around {
-        writer: Arc::new(SettingsWriter::new(&home, settings)),
+        writer,
         relay,
         clock,
         stop,
-        tell,
+        tell: tell.clone(),
         timing,
-        runners: Arc::new(Turns(additions.clone())),
+        runners,
         check: Arc::new(OnWire(wire.clone())),
         points: Arc::new(AtPoints { wire: wire.clone(), points }),
         instance: chance.hex16(),
         chance,
         pair: "penguinslicer-connector pair".into(),
-        start_printer: Box::new(link),
+        start_printer,
         looked: Arc::new(move |picture| {
             looked.tell(json!({
                 "tell": "read", "printer": picture.printer.serial, "state": picture.state.word(),
@@ -364,14 +437,20 @@ fn open(wire: &Arc<Wire>, message: &Value) -> Connector {
             }));
         }),
         planted: held(&wire.planted).clone(),
-        held_sync: None,
-        run_facts: None,
-        telemetry: None,
-        messages: None,
+        held_sync: (message["held_sync"] == true).then(|| held_syncs.clone() as Arc<dyn Runner>),
+        run_facts: about.map(|about| {
+            let os = about["platform"]["os"].as_str().map(str::to_owned);
+            (text(about, "boot").to_owned(), os)
+        }),
+        telemetry: reports.clone(),
+        messages,
         pictures: None,
-        home,
+        home: home.clone(),
     });
-    Connector { run_loop, additions, _lock: lock }
+    if reports.is_some() {
+        tell_started(&*tell, "the printer connector started", &settings, &home, Fields::new());
+    }
+    Connector { run_loop, additions, held_syncs, tell, reports, home, _lock: lock }
 }
 
 // -- each interface, as questions ---------------------------------------------------------------------
@@ -441,6 +520,86 @@ impl CheckPrinter for OnWire {
     }
 }
 
+/// The system whose tools the connector asks for.
+fn system(name: &str) -> System {
+    match name {
+        "Windows" => System::Windows,
+        "Darwin" | "macOS" => System::Mac,
+        "Linux" => System::Linux,
+        _ => System::Other,
+    }
+}
+
+/// The network of the connector's computer. A search's looks come one after another.
+struct OnNetwork {
+    wire: Arc<Wire>,
+    system: System,
+}
+
+/// What a look at a device found, but for an open port.
+fn not_open(outcome: &Value) -> Failure {
+    Failure::Io(match outcome.as_str() {
+        Some("refused") => ErrorKind::ConnectionRefused.into(),
+        Some("silent") => ErrorKind::TimedOut.into(),
+        Some("no_route") => ErrorKind::HostUnreachable.into(),
+        _ => wrong(format!("no outcome {outcome} of a look at a device")),
+    })
+}
+
+impl Network for OnNetwork {
+    fn system(&self) -> System {
+        self.system
+    }
+
+    fn open(&self, host: &str, port: u16, limit_s: f64) -> Result<(), Failure> {
+        let answer = self.wire.ask("open_port", json!({"host": host, "port": port, "timeout": limit_s}));
+        if answer["outcome"] == "open" { Ok(()) } else { Err(not_open(&answer["outcome"])) }
+    }
+
+    fn run(&self, argv: &[String], limit_s: f64) -> Option<String> {
+        let answer = self.wire.ask("run_tool", json!({"argv": argv, "timeout": limit_s}));
+        answer["output"].as_str().map(str::to_owned)
+    }
+
+    fn own_address(&self, host: &str) -> Option<IpAddr> {
+        let answer = self.wire.ask("own_address", json!({ "host": host }));
+        let address = answer["address"].as_str()?;
+        Some(address.parse().unwrap_or_else(|_| wrong(format!("no address: {address}"))))
+    }
+
+    fn system_opens(&self, host: &str, port: u16) -> bool {
+        self.wire.ask("system_opens", json!({"host": host, "port": port}))["opens"] == true
+    }
+
+    fn certificate(&self, host: &str, port: u16, limit_s: f64) -> Option<Certificate> {
+        let asked = json!({"host": host, "port": port, "timeout": limit_s});
+        let answer = self.wire.ask("read_certificate", asked);
+        let Some(shown) = answer.get("certificate") else {
+            not_open(&answer["outcome"]);
+            return None;
+        };
+        let der = shown.as_str().and_then(|shown| STANDARD.decode(shown).ok());
+        let der = der.unwrap_or_else(|| wrong("a certificate that is not base64"));
+        certificate::read(&der).map(|(read, _)| read)
+    }
+
+    fn certificates(&self, hosts: &[String], port: u16, limit_s: f64) -> Vec<Option<Certificate>> {
+        hosts.iter().map(|host| self.certificate(host, port, limit_s)).collect()
+    }
+
+    /// The access code stays here.
+    fn log_in(&self, place: &Place) -> Result<(), Failure> {
+        let asked = json!({"host": place.host, "port": place.ports.status(), "serial": place.serial,
+                           "timeout": LOGIN_LIMIT_S});
+        match text(&self.wire.ask("login", asked), "login") {
+            "accepted" => Ok(()),
+            "refused" => Err(Failure::AccessCode("Not authorized".into())),
+            "silent" => Err(Failure::Io(ErrorKind::TimedOut.into())),
+            other => wrong(format!("no end {other} of a login")),
+        }
+    }
+}
+
 /// A printer, by its serial number.
 struct Printer {
     wire: Arc<Wire>,
@@ -488,6 +647,14 @@ impl PrinterPort for Printer {
     fn upload(&self, upload: &Upload, watching: &Watching) -> Uploaded {
         let size = std::fs::metadata(upload.file).map_or(0, |file| file.len());
         let answer = self.ask("upload", json!({"name": upload.name, "file": upload.file, "size": size}));
+        if let Some(fault) = answer.get("fault") {
+            // The job catches it, as it does any panic.
+            resume_unwind(Box::new(Fault {
+                kind: text(fault, "kind").to_owned(),
+                message: text(fault, "message").to_owned(),
+                place: None,
+            }));
+        }
         let outcome = match answer.get("failed") {
             Some(why) => Err(UploadError::Failed {
                 sentence: why.as_str().unwrap_or("it failed").to_owned(),
@@ -580,9 +747,9 @@ impl Runners for Turns {
         Arc::new(InTurn { at_once: true, waiting: Mutex::default() })
     }
 
-    /// The additions' only: the wire has no other work of that kind.
-    fn each_its_own(&self, _: &str) -> Arc<dyn Runner> {
-        self.0.clone()
+    /// The checks of added printers may be held; any other work is done at once.
+    fn each_its_own(&self, name: &str) -> Arc<dyn Runner> {
+        if name == "addition" { self.0.clone() } else { self.worker(name) }
     }
 }
 
@@ -610,11 +777,35 @@ impl Chance for Given {
     }
 }
 
-/// The screen's lines and those of the log file, each told once.
+/// The reports' waits, which draw from `rand` too: `below` is a number of `rand` so far on the way to `end`.
+struct FromRand(Arc<Given>);
+
+impl Chance for FromRand {
+    fn number(&self) -> f64 {
+        self.0.number()
+    }
+
+    fn below(&self, end: u64) -> u64 {
+        ((self.number() * end as f64) as u64).min(end.saturating_sub(1))
+    }
+
+    fn code(&self) -> String {
+        self.0.code()
+    }
+}
+
+/// The screen's lines and those of the log file, each told once, and the reports.
 struct Lines {
     teller: Arc<Teller>,
     wire: Arc<Wire>,
     secrets: Arc<Secrets>,
+}
+
+impl Lines {
+    /// Of the log file only.
+    fn line(&self, text: &str) {
+        self.wire.tell(json!({"tell": "line", "text": self.secrets.line(text), "screen": false}));
+    }
 }
 
 impl Tell for Lines {
@@ -622,13 +813,14 @@ impl Tell for Lines {
         self.teller.say(text);
     }
 
-    fn note(&self, _: &str, text: &str, _: Fields) {
-        self.wire.tell(json!({"tell": "line", "text": self.secrets.line(text), "screen": false}));
+    fn note(&self, kind: &str, text: &str, fields: Fields) {
+        self.line(text);
+        self.teller.note(kind, text, fields);
     }
 
-    fn error(&self, doing: &str, fault: &Fault, _: Option<&str>, said: Option<&str>) {
-        let text = format!("{}: {}: {}", said.unwrap_or(doing), fault.kind, fault.message);
-        self.note(doing, &text, Fields::new());
+    fn error(&self, doing: &str, fault: &Fault, delivery: Option<&str>, said: Option<&str>) {
+        self.line(&format!("{}: {}: {}", said.unwrap_or(doing), fault.kind, fault.message));
+        self.teller.error(doing, fault, delivery, said);
     }
 
     fn lasting(&self, key: &str, began: &str, ended: Ended) -> Arc<dyn Lasting> {

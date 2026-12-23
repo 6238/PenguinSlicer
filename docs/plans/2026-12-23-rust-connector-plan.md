@@ -44,8 +44,8 @@ A fifth, `tell`, from the process, needs no answer. `n` counts up from 1 on each
 carries it out whole, with questions of its own, and answers `done` before the first question is
 answered. This is how the main loop goes on while a job waits: the job asks `sleep`, the harness
 moves the clock and sends `tick` inside it. At most four commands are open at once. A process must
-therefore hold no lock of its state while it asks. The Rust test build runs the job and the main
-loop on threads of their own and lets only one of them go on at a time.
+therefore hold no lock of its state while it asks. Both test builds
+do all of this on the one thread that reads the wire.
 
 Three questions are asked by a connector that may hold the lock of its sync answers: `stop`,
 `answer_warning` and `ask_report`. The harness sends no command before their answer, and fails the

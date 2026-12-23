@@ -424,6 +424,18 @@ It joins the parts into `run`, `pair` and `status`. It adds:
   [the design lists](../specs/2026-12-22-rust-connector-design.md#what-must-change-elsewhere) for before the trial, and the owner's report of who runs
   which connector.
 
+What the run loop leaves to `run`:
+
+- `starting.rs` makes each printer's link and looking (`start_printer`, with `looking::announcements` to listen
+  and a runner of `each_its_own`) and the reports of the start and the stop (`tell_started`, `tell_stopped`).
+  The reports name the connector, so its id is settled before `Telemetry` is made.
+- The held sync has a runner of its own, never the one of the checks of added printers.
+- `CameraPictures` finds a printer through the run loop that holds it, as `World::made` in
+  `run_loop/tests.rs` does; `PrinterLink` is its `Lamp`. The wire has no question for a picture, so the harness shows none.
+- Nothing notes the place of a panic yet: a report `error` says `where` `unknown`, and Rust's own hook prints the panic on
+  the screen. A panic hook of the program's mends both.
+- The sentence for a pairing that is not recognised is given the command `pair` as the program is started.
+
 **Tests that prove it:** the above, and in Rust `test_connector_cli`, `_run_wiring`, `_screen`, `_portability` where it still applies.
 
 The connector's remaining test files are not rewritten, and the port list says why: `_code_id`, `_entry`, `_file` and
