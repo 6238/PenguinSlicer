@@ -88,6 +88,17 @@ pub fn words() -> String {
     }
 }
 
+/// The code as a person reads it on the screen and in the log file.
+pub fn code_words() -> String {
+    match code_id() {
+        None => "code not packed, built by hand".to_owned(),
+        Some(code) => match build_time().as_deref().and_then(crate::dates::built) {
+            Some(built) => format!("code {code}, built {built}"),
+            None => format!("code {code}, build time not known"),
+        },
+    }
+}
+
 /// The User-Agent every request carries, in the Python connector's form.
 pub fn user_agent() -> String {
     match (code_id(), build_time()) {

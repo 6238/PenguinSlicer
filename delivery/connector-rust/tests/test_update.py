@@ -3,11 +3,10 @@ renames that fail are in src/swap.rs, where they can be made to."""
 
 import json
 import os
-import signal
 import threading
 import unittest
 
-from programs import (ENDS, EXE, MAC, NAME, NOT_UPDATED, OTHER, OWN, RUN_TWICE, SYSTEM, THIRD, WINDOWS,
+from programs import (RUNS, EXE, MAC, NAME, NOT_UPDATED, OTHER, OWN, RUN_TWICE, SYSTEM, THIRD, WINDOWS,
                       ProgramCase, connector, stand_in)
 
 CURRENT, FILE = "/connector/current", "/connector/" + SYSTEM
@@ -25,8 +24,8 @@ class Update(ProgramCase):
     def test_a_new_one_takes_the_place_and_runs(self):
         self.serve(OTHER, connector(OTHER))
         status, said = self.run_it()
-        self.assertEqual(status, 69)
-        self.assertEqual(said.count(ENDS), 1)
+        self.assertEqual(status, 0)
+        self.assertEqual(said.count(RUNS), 1)
         self.assertEqual(self.program.read_bytes(), self.server.program)
         self.assertEqual(self.run_it("version")[1].split()[2], OTHER)
         # The old one goes when the new one starts; on Windows, where it still runs, at the next.
@@ -54,9 +53,9 @@ class Update(ProgramCase):
 
         self.server.answers[CURRENT] = current
         status, said = self.run_it()
-        self.assertEqual(status, 69)
+        self.assertEqual(status, 0)
         self.assertEqual(self.server.asked, [CURRENT, FILE])
-        self.assertEqual(said.count(ENDS), 1)
+        self.assertEqual(said.count(RUNS), 1)
 
     def test_a_deploy_between_the_question_and_the_download_is_asked_about_once_more(self):
         self.serve(OTHER, connector(OTHER))
@@ -272,10 +271,6 @@ class Update(ProgramCase):
             (self.folder / name).write_text("left")
         self.run_it()
         self.assertEqual(self.files(), sorted([NAME, f"{stem}.old-notes.txt", "connector.py"]))
-
-    def interrupt(self, process):
-        # On Windows the group's Ctrl-C is off, and Ctrl-Break takes the same way in.
-        process.send_signal(signal.CTRL_BREAK_EVENT if WINDOWS else signal.SIGINT)
 
     def test_ctrl_c_during_an_update_stops_it_and_the_connector_is_still_there(self):
         self.serve(OTHER, connector(OTHER))

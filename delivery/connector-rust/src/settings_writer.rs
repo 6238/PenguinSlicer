@@ -338,18 +338,17 @@ impl SettingsWriter {
     }
 }
 
-/// How often the settings are looked for, and the reason said again.
-const LOOK_S: f64 = 5.0;
+/// How often the reason is said again.
 const SAY_AGAIN_S: f64 = 60.0;
 
 /// Wait until the settings can be read, since only a person at this computer can mend that. `pair` is
-/// the command to type, as a sentence names it. `say` is given a line at the start and at each new
+/// the command to type, as a sentence names it, and `look_s` how often to look. `say` is given a line at the start and at each new
 /// reason, and then once a minute with true. None when the connector stops first.
 pub fn wait_for_settings(
     home: &Path,
     clock: &dyn Clock,
     stop: &Stop,
-    pair: &str,
+    (pair, look_s): (&str, f64),
     say: &dyn Fn(&str, bool),
 ) -> Option<Settings> {
     let path = home.join(settings::FILE);
@@ -378,7 +377,7 @@ pub fn wait_for_settings(
                 last = Some((reason, now));
             }
         }
-        clock.sleep(LOOK_S);
+        clock.sleep(look_s);
     }
     None
 }
@@ -739,7 +738,7 @@ mod tests {
         });
         let said = Mutex::new(Vec::new());
         let say = |line: &str, again: bool| said.lock().unwrap().push((line.to_owned(), again));
-        let got = wait_for_settings(folder.path(), &*clock, &clock.stop, "`connector pair`", &say);
+        let got = wait_for_settings(folder.path(), &*clock, &clock.stop, ("`connector pair`", 5.0), &say);
         (got, said.into_inner().unwrap())
     }
 
@@ -776,7 +775,7 @@ mod tests {
         let stop = clock.stop.clone();
         clock.in_sleep(move |_| stop.ask());
         let folder = Folder::new();
-        assert_eq!(wait_for_settings(folder.path(), &*clock, &clock.stop, "pair", &|_, _| {}), None);
-        assert_eq!(clock.slept(), [LOOK_S]);
+        assert_eq!(wait_for_settings(folder.path(), &*clock, &clock.stop, ("pair", 5.0), &|_, _| {}), None);
+        assert_eq!(clock.slept(), [5.0]);
     }
 }

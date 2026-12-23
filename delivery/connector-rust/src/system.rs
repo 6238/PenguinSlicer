@@ -1,6 +1,7 @@
 //! The computer's own clock, threads and chance, for the released program (`ports.rs`).
 
 use std::any::Any;
+use std::cell::RefCell;
 use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
@@ -59,6 +60,31 @@ pub fn said(panic: &(dyn Any + Send)) -> String {
     fault_of(panic).message
 }
 
+thread_local! {
+    /// Where this thread last panicked, `module:line`.
+    static PLACE: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Keep panics off the screen, and note where each happened, for `fault_of`. Whoever catches one tells it.
+pub fn note_panics() {
+    std::panic::set_hook(Box::new(|panic| {
+        let place = panic.location().and_then(|at| place_of(at.file(), at.line()));
+        let _ = PLACE.try_with(|last| *last.borrow_mut() = place);
+    }));
+}
+
+/// `run_loop:1330` for a place in this program's own code, None in a library's.
+fn place_of(file: &str, line: u32) -> Option<String> {
+    let parts: Vec<_> = file.split(['/', '\\']).collect();
+    let name = parts.last()?.strip_suffix(".rs").filter(|_| parts[0] == "src")?;
+    Some(format!("{name}:{line}"))
+}
+
+/// Where this thread last panicked: for whoever is told of a panic in words alone.
+pub fn last_place() -> Option<String> {
+    PLACE.with(|last| last.borrow().clone())
+}
+
 /// A panic as the report `error` has it: one thrown as a `Fault` is that fault, any other of the kind
 /// `Panic`.
 pub fn fault_of(panic: &(dyn Any + Send)) -> Fault {
@@ -68,7 +94,7 @@ pub fn fault_of(panic: &(dyn Any + Send)) -> Fault {
     let text = panic.downcast_ref::<String>().map(String::as_str);
     let text = text.or_else(|| panic.downcast_ref::<&str>().copied()).unwrap_or("no words");
     let message = text.lines().next().unwrap_or_default().to_owned();
-    Fault { kind: "Panic".into(), message, place: None }
+    Fault { kind: "Panic".into(), message, place: last_place() }
 }
 
 /// Do `work`; a panic in it is told and goes no further.
@@ -228,6 +254,15 @@ mod tests {
         clock.sleep(3600.0);
         clock.pause(0.0);
         assert!(clock.now() >= before && clock.wall() > 1.7e9);
+    }
+
+    #[test]
+    fn a_place_is_named_in_this_programs_own_code_alone() {
+        assert_eq!(place_of("src/run_loop.rs", 1330).unwrap(), "run_loop:1330");
+        assert_eq!(place_of("src\\connections\\port.rs", 7).unwrap(), "port:7");
+        for other in ["/rustc/0123/library/core/src/option.rs", "/home/x/ureq-3.6/src/run.rs", ""] {
+            assert_eq!(place_of(other, 1), None);
+        }
     }
 
     #[test]

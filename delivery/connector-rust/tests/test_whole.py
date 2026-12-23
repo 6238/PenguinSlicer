@@ -1,0 +1,122 @@
+"""The whole program against the simulated printer: paired, given a printer, printing, answering a
+warning, taking a camera picture and stopping a print, on this computer's own threads, clock and
+sockets. The wire's tests hold each of these rules on the harness's clock: what only this shows is
+that the parts `run` joins agree with each other and with this system."""
+
+import base64
+import json
+import os
+import re
+import unittest
+
+import test_connections as connections
+from programs import HANG_GUARD_S, OWN, ProgramCase
+from relay_stand_in import FAMILY, Relay
+
+PRINTER = "p0123456789abcdef"
+SERIAL, CODE = connections.SERIAL, connections.CODE
+#: Short, so that the run waits on no interval (src/timing.rs).
+INTERVALS = ("--pairing-offer-seconds=0.05", "--tick-seconds=0.02", "--sync-taking-seconds=0.05",
+             "--start-poll-seconds=0.02", "--sync-printing-seconds=0.05",
+             "--restart-jitter-seconds=0.05", "--retry-seconds=0.05")
+WARNING, MARK = 83918962, "405008072"
+
+
+class Whole(ProgramCase):
+    server_class = Relay
+
+    def printer(self, scenario, **more):
+        certificate = connections.mock.patch.object(connections.simulated, "_make_certificate",
+                                                    connections.CERTIFICATES)
+        with certificate:
+            printer = connections.simulated.SimulatedPrinter(
+                scenario, serial=SERIAL, access_code=CODE, **more).start()
+        self.addCleanup(printer.stop)
+        return printer
+
+    def run_whole(self):
+        return self.start("run", *INTERVALS)
+
+    def stop(self, process):
+        """Ctrl-C; (the status, what it said)."""
+        self.interrupt(process)
+        said = process.communicate(timeout=HANG_GUARD_S)[0]
+        return process.returncode, said
+
+    def until(self, printer, test, what):
+        self.assertTrue(printer.wait_for(test, HANG_GUARD_S), what)
+
+    def pair_and_add(self, printer):
+        """The connector paired by the code it shows, and the printer added from the page."""
+        (self.home / "config.toml").unlink()
+        self.server.serve(OWN, self.installed)
+        status, said = self.run_it("pair", "--backend", self.server.address)
+        self.assertEqual(status, 0, said)
+        self.server.typed = re.search(r"Pairing code:  (\w{4}-\w{4})\n", said)[1].replace("-", "")
+        process = self.run_whole()
+        self.server.wait_for("sync", process=process)
+        self.server.printers = [{"printer": PRINTER, "name": "Shop H2S", "printer_family": FAMILY}]
+        self.server.say(connection_changes=[{
+            "id": "c0123456789abcdef", "printer": PRINTER, "add": True, "values": {
+                "serial": SERIAL, "access_code": CODE,
+                "address": f"127.0.0.1:{printer.mqtt_port},{printer.ftps_port}"}}])
+        self.of_printer(process, lambda entry: entry.get("report_age_s") is not None)
+        return process
+
+    def of_printer(self, process, test):
+        """The printer's entry in the first sync where `test` takes it."""
+        def entry(body):
+            return next((e for e in body.get("printers", ()) if e.get("printer") == PRINTER), None)
+
+        return entry(self.server.wait_for("sync", lambda body: entry(body) and test(entry(body)),
+                                          process=process))
+
+    def test_a_picture_a_print_a_warning_answer_and_a_stop(self):
+        printer = self.printer("warning_answered", camera={})
+        process = self.pair_and_add(printer)
+        self.server.say(pictures_asked=[{
+            "picture": "i0123456789abcdef", "printer": PRINTER, "camera": {
+                "form": "rtsps", "port": printer.camera.port, "path": "/streaming/live/1"}}])
+        picture = self.server.wait_for("picture", process=process)
+        self.assertEqual((picture.get("failed"), picture["light"]), (None, "turned_on"), picture)
+        self.assertEqual(base64.b64decode(picture["data"]), connections.PICTURE)
+
+        data = b"PK" + os.urandom(100_000)
+        self.server.job("j01234567", PRINTER, data)
+        self.until(printer, lambda: printer.started, "no print started")
+        ack = self.server.wait_for("jobs/j01234567/ack", process=process)
+        self.assertTrue(ack["ok"], ack)
+        self.assertEqual(printer.files, {ack["printer_file"]: data})
+        watch = self.of_printer(process, lambda entry: entry.get("watching"))["watching"]
+        self.assertEqual(watch["job"], "j01234567")
+
+        printer.step()  # it pauses on a warning
+        self.server.say(warning_answers=[{
+            "id": "a0123456789abcdef", "printer": PRINTER, "watch": watch["id"], "answer": "ignore",
+            "print_error": WARNING, "mark": MARK}])
+        self.until(printer, lambda: printer.warnings_answered, "no warning answer came")
+
+        self.server.say(print_stops=[{"id": "s0123456789abcdef", "printer": PRINTER,
+                                      "watch": watch["id"], "job": "j01234567"}])
+        self.until(printer, lambda: printer.stops, "no stop came")
+        status, said = self.stop(process)
+        self.assertEqual(status, 0, said)
+        self.assertEqual((len(printer.started), len(printer.stops), len(printer.warnings_answered)),
+                         (1, 1, 1))
+        # The light is as it was, and the run ended as one that stopped on purpose.
+        self.assertEqual({entry["mode"] for entry in printer.status["lights_report"]},
+                         {"off", "flashing"})
+        self.assertIn("The printer connector is stopping.", said)
+        events = {report["event"]: report["fields"] for report in self.server.events()}
+        self.assertEqual(events["connector_stopping"]["why"], "signal")
+        started = events["connector_started"]
+        self.assertEqual((started["code_of"], started["fetched"], started["previous_run"]),
+                         (OWN, True, "first"))
+        self.assertNotIn("error", events)
+        log = (self.home / "logs" / "connector.log").read_text(encoding="utf-8")
+        for secret in (CODE, self.server.typed):
+            self.assertNotIn(secret, log + said + json.dumps(self.server.events()))
+
+
+if __name__ == "__main__":
+    unittest.main()

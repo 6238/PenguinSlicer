@@ -8,9 +8,7 @@ import unittest
 from pathlib import Path
 
 import connector_python
-from programs import ENDS, EXE, HANG_GUARD_S, NOT_UPDATED, OWN, RUN_TWICE, ProgramCase
-
-NOT_BUILT = 69
+from programs import EXE, HANG_GUARD_S, NOT_UPDATED, OWN, RUN_TWICE, RUNS, ProgramCase
 
 
 class Program(ProgramCase):
@@ -24,19 +22,18 @@ class Program(ProgramCase):
         for given in ((), ("run",)):
             with self.subTest(given):
                 status, said = self.run_it(*given)
-                self.assertEqual(status, NOT_BUILT)
-                self.assertIn(ENDS, said)
+                self.assertEqual(status, 0)
+                self.assertIn(RUNS, said)
                 self.assertNotIn(NOT_UPDATED, said)
 
     def serve_own(self):
         self.server.serve(OWN, self.installed)
 
-    def test_what_is_not_built_or_not_known_says_so(self):
-        for given, status in ((["pair"], NOT_BUILT), (["status"], NOT_BUILT), (["walk"], 2),
-                              (["run", "--backend", "nowhere"], 2)):
+    def test_what_is_not_known_says_so(self):
+        for given in (["walk"], ["run", "--backend", "nowhere"], ["pair", "--tick-seconds", "0"]):
             with self.subTest(given):
-                got, said = self.run_it(*given)
-                self.assertEqual(got, status)
+                status, said = self.run_it(*given)
+                self.assertEqual(status, 2)
                 self.assertIn("error: ", said)
         self.assertEqual(self.server.asked, [])
 
@@ -48,25 +45,47 @@ class Program(ProgramCase):
 
     def test_a_backend_that_is_the_settings_own_is_taken(self):
         self.serve_own()
-        self.assertEqual(self.run_it("--backend", self.server.address + "/")[0], NOT_BUILT)
+        self.assertEqual(self.run_it("--backend", self.server.address + "/")[0], 0)
         self.assertEqual(self.server.asked, ["/connector/current"])
 
-    def test_with_no_settings_the_backend_given_is_asked(self):
+    def test_with_no_settings_the_backend_given_is_asked_and_kept(self):
         self.serve_own()
         (self.home / "config.toml").unlink()
-        self.assertEqual(self.run_it("--backend", self.server.address)[0], NOT_BUILT)
+        self.assertEqual(self.run_it("--backend", self.server.address)[0], 0)
         self.assertEqual(self.server.asked, ["/connector/current"])
-        # It writes no settings yet.
-        self.assertEqual([f.name for f in self.home.iterdir()], ["run.lock"])
+        # The next start needs no address, and shows the same code.
+        status, said = self.run_it()
+        self.assertEqual(status, 0)
+        self.assertIn(self.server.address, said)
+        self.assertEqual(self.server.asked, ["/connector/current"] * 2)
 
-    def test_damaged_settings_still_let_it_update_and_then_say_so(self):
+    def test_with_damaged_settings_it_updates_and_waits_for_pair_to_write_new_ones(self):
         self.serve_own()
         self.settings('token = "cut short')
-        status, said = self.run_it("--backend", self.server.address)
-        self.assertEqual(status, 2)
-        self.assertIn("cannot be read", said)
+        process = self.start("--backend", self.server.address, "--settings-look-seconds", "0.02")
+        said = self.read_until(process, "cannot read it")
         self.assertNotIn("cut short", said)
         self.assertEqual(self.server.asked, ["/connector/current"])
+        status, shown = self.run_it("pair", "--backend", self.server.address)
+        self.assertEqual(status, 0, shown)
+        self.assertIn(RUNS, self.read_until(process, RUNS))
+        # It holds the settings folder again.
+        status, said = self.run_it("pair")
+        self.assertEqual(status, 1)
+        self.assertIn("running in another window", said)
+        self.interrupt(process)
+        self.assertEqual(process.wait(HANG_GUARD_S), 0)
+
+    def test_status_beside_a_run_says_what_is_held_and_sends_no_token(self):
+        self.serve_own()
+        process = self.start()
+        self.read_until(process, RUNS)
+        status, said = self.run_it("status")
+        self.assertEqual(status, 0)
+        for words in (f"PenguinSlicer's address: {self.server.address}", "token: set",
+                      "printer: none yet", "PenguinSlicer: "):
+            self.assertIn(words, said)
+        self.assertNotIn("made-up", said)
 
     def test_it_does_not_run_beside_the_python_connector(self):
         lock = connector_python.run_lock()(str(self.home / "run.lock"))
@@ -79,7 +98,7 @@ class Program(ProgramCase):
         self.assertIn(RUN_TWICE, said)
         self.assertEqual(self.server.asked, [])
         self.serve_own()
-        self.assertEqual(self.run_it()[0], NOT_BUILT)
+        self.assertEqual(self.run_it()[0], 0)
 
     @unittest.skipIf(os.name == "nt" or os.geteuid() == 0, "folder modes hold no one here")
     def test_a_settings_folder_that_cannot_be_written_is_told_from_a_second_run(self):

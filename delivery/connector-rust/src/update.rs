@@ -85,26 +85,28 @@ struct Current {
     sha256: String,
 }
 
+/// A start that goes on with the program as it is.
+pub struct GoesOn {
+    pub lock: RunLock,
+    /// Whether PenguinSlicer said that this program is the one it serves, or why not. None when the
+    /// program has no code id and asked nothing.
+    pub fetched: Option<Result<(), String>>,
+}
+
 /// Bring the program at `program` up to date from `address`. On success the new program runs
 /// and this never comes back. Otherwise it gives the lock back, or None when another start took
 /// it meanwhile.
-pub fn run(
-    address: &str,
-    program: &Path,
-    given: &[OsString],
-    waits: Waits,
-    lock: RunLock,
-) -> Option<RunLock> {
-    let Some(own) = version::code_id() else { return Some(lock) };
+pub fn run(address: &str, program: &Path, given: &[OsString], waits: Waits, lock: RunLock) -> Option<GoesOn> {
+    let Some(own) = version::code_id() else { return Some(GoesOn { lock, fetched: None }) };
     let new = match fetch_new(address, program, &own, waits) {
-        Ok(None) => return Some(lock),
+        Ok(None) => return Some(GoesOn { lock, fetched: Some(Ok(())) }),
         Ok(Some(new)) => new,
-        Err(reason) => return not_updated(&reason, Some(lock)),
+        Err(reason) => return not_updated(reason, Some(lock)),
     };
     match change_over(program, &new, given, lock) {
         Ok((lock, reason)) => {
             let _ = std::fs::remove_file(&new);
-            not_updated(&reason, lock)
+            not_updated(reason, lock)
         }
         Err(at) => {
             say(&format!(
@@ -112,14 +114,15 @@ pub fn run(
                  Rename it back before the next start, or download the printer connector again.",
                 at.display()
             ));
+            crate::screen::keep_window();
             std::process::exit(1);
         }
     }
 }
 
-fn not_updated(reason: &str, lock: Option<RunLock>) -> Option<RunLock> {
+fn not_updated(reason: Reason, lock: Option<RunLock>) -> Option<GoesOn> {
     say(&format!("Could not update the printer connector ({reason}); running the one on this computer."));
-    lock
+    lock.map(|lock| GoesOn { lock, fetched: Some(Err(reason)) })
 }
 
 /// The new program, downloaded beside `program`, checked and tried; None when PenguinSlicer

@@ -160,6 +160,9 @@ pub fn start(program: &Path, given: &[OsString]) -> io::Error {
     };
     crate::interrupt::ignore();
     let ended = child.wait().ok().and_then(|status| status.code());
+    if ended != Some(0) {
+        crate::screen::keep_window();
+    }
     std::process::exit(ended.unwrap_or(1));
 }
 

@@ -18,3 +18,23 @@ pub fn show(line: &str) {
     let _ = writeln!(out, "{line}");
     let _ = out.flush();
 }
+
+/// Keep the window of a program that a double-click started until Enter is pressed, so that what it
+/// said last can be read: Windows closes it with the program. In a window that was there before, and
+/// on the other systems, it does nothing.
+pub fn keep_window() {
+    #[cfg(windows)]
+    if alone_in_its_window() {
+        crate::interrupt::ends();
+        show("Press Enter to close this window.");
+        let _ = std::io::stdin().lines().next();
+    }
+}
+
+/// No other program is in this window: the system made it for this one.
+#[cfg(windows)]
+fn alone_in_its_window() -> bool {
+    use windows_sys::Win32::System::Console::GetConsoleProcessList;
+    let mut programs = [0u32; 2];
+    unsafe { GetConsoleProcessList(programs.as_mut_ptr(), 2) == 1 }
+}
