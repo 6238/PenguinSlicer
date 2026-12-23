@@ -348,9 +348,9 @@ def test_the_print_stop_moved_out_of_to_be_built_is_read_and_offered(client):
 
 
 def stage_2_rows():
-    """The files of the README's rows of stage 2, the examples of several printers, whose
+    """The files of the README's rows of stage 2 (several printers) and of camera pictures, whose
     answers the stand-in relay's table of several printers holds (relay_fake.STAGE_2_ANSWERS)."""
-    return set(re.findall(r"^\| \[([\w.-]+)\]\([^)]+\) \| .+ \| stage 2 \|$",
+    return set(re.findall(r"^\| \[([\w.-]+)\]\([^)]+\) \| .+ \| (?:stage 2|camera pictures) \|$",
                           (EXAMPLES / "README.md").read_text(), re.M))
 
 
