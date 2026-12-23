@@ -53,6 +53,7 @@ test that makes it. Nor does it send one inside the six questions about the netw
 
 **The clock.** Every `do` and every `answer` carries `now` (seconds, monotonic, a float) and `wall`
 (seconds since 1970). Between two of them time stands still, and the process reads no other clock.
+`wall` moved further than `now` is a sleep of the computer (`ProcessShop.computer_sleeps`).
 
 **The printer's events.** Every `do` and every `answer` also carries `events`, what the connected
 printers did since the last line, in order; the key is left out when there is nothing. An event is

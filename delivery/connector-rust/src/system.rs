@@ -12,6 +12,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use crate::ports::{Chance, Clock, Fault, Point, Points, Runner, Runners, Stop, Work, length};
 
 pub struct SystemClock {
+    /// It stands still while a computer that runs Linux or macOS sleeps, and goes on in Windows.
     began: Instant,
     stop: Stop,
 }
@@ -37,6 +38,21 @@ impl Clock for SystemClock {
 
     fn pause(&self, seconds: f64) {
         std::thread::sleep(length(seconds));
+    }
+
+    /// By their documentation, CLOCK_BOOTTIME on Linux and CLOCK_MONOTONIC on macOS count a sleep.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    fn counting(&self) -> f64 {
+        #[cfg(target_os = "linux")]
+        const COUNTS_SLEEP: libc::clockid_t = libc::CLOCK_BOOTTIME;
+        #[cfg(target_os = "macos")]
+        const COUNTS_SLEEP: libc::clockid_t = libc::CLOCK_MONOTONIC;
+        let mut time = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+        // SAFETY: the call writes to `time` alone.
+        if unsafe { libc::clock_gettime(COUNTS_SLEEP, &mut time) } != 0 {
+            return self.now();
+        }
+        time.tv_sec as f64 + time.tv_nsec as f64 / 1e9
     }
 }
 

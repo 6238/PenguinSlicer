@@ -92,6 +92,11 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
   few places where the Rust one says "not read" and the Python one guesses.
 - **No lock is held while an interface of `src/ports.rs` is called,** but for the few it names. The
   harness runs a whole pass of the main loop inside one such call.
+- **What a command to a printer rests on is aged by `Clock::since`,** never by `now` alone, which stands
+  still while a Linux computer or a Mac sleeps
+  ([How a start is decided](../README-details.md#how-a-start-is-decided)).
+- **The run loop runs on real threads in `src/run_loop/tests/threads.rs`,** put in order by signals. A
+  lock held too long, or not at all, shows only there.
 - **A change to the Python connector fails a test until it is carried over here.**
   `../tests/test_ported_from_python.py` says how.
 - **An interval is an option the help does not show,** as in the Python connector.
@@ -136,6 +141,8 @@ which cipher it takes. What else is believed is marked in `src/printer_values.rs
   10 and 11;
 - what a browser, Gatekeeper, SmartScreen or a virus scanner does with the file, and that any look they take
   at a new program is shorter than the 30 seconds it is given;
+- that `CLOCK_BOOTTIME` on Linux and `CLOCK_MONOTONIC` on a Mac go on in a sleep, and Windows' own
+  monotonic clock too, as their documentation says. The wall clock stands in if one does not;
 - that a Mac keeps no quarantine on a file the connector downloaded itself;
 - that the system's own certificates let it reach the hosted address: every test talks to loopback
   over plain HTTP.

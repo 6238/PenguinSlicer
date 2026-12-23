@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::json;
 
-use crate::ports::{Chance, Clock, Tell};
+use crate::ports::{Chance, Clock, Moment, Tell};
 use crate::print_names::{job_in_name, strip_job_suffix};
 use crate::printer_link::{Picture, State};
 use crate::python_json::float;
@@ -21,6 +21,12 @@ pub const STARTED: &str = "The print started.";
 pub const FINISHED: &str = "The print finished.";
 pub const ENDED_AT_THE_PRINTER: &str = "The print ended at the printer.";
 pub const LOST_SIGHT: &str = "The printer connector lost sight of the print.";
+/// CHOICE: a look at the printer is what is known now for this long. The main loop looks far oftener:
+/// only a sleep of the computer, or a loop that hangs, passes it.
+const SIGHT_S: f64 = 15.0;
+/// CHOICE: a watch whose last look is longer ago than this is broken: the print seen now may be another of
+/// the same name. Far above the time that a request to PenguinSlicer can keep the loop.
+const WATCH_GAP_S: f64 = 120.0;
 /// The most jobs whose first watch is remembered.
 const STARTED_KEPT: usize = 50;
 
@@ -57,6 +63,8 @@ pub struct PrintSighting {
 #[derive(Default)]
 struct Inside {
     sight: Sight,
+    /// When the last picture was taken.
+    seen_at: Option<Moment>,
     /// The jobs this process sent the start command of, not seen printing yet.
     started: BTreeSet<String>,
 }
@@ -80,7 +88,9 @@ impl PrintSighting {
     }
 
     pub fn sight(&self) -> Sight {
-        self.state().sight.clone()
+        let state = self.state();
+        let recent = state.seen_at.is_some_and(|at| self.clock.since(at) <= SIGHT_S);
+        Sight { known: state.sight.known && recent, ..state.sight.clone() }
     }
 
     pub fn watching_ours(&self) -> bool {
@@ -105,9 +115,11 @@ impl PrintSighting {
         let ended = {
             let mut state = self.state();
             state.sight.known = known;
+            let long_ago = |at| self.clock.since(at) > WATCH_GAP_S;
+            let gap = state.seen_at.replace(self.clock.moment()).is_some_and(long_ago);
             let same = state.sight.watch.as_ref().is_some_and(|watch| watch.name == *name);
             let how = match picture.state {
-                _ if !known => Some(LOST),
+                _ if !known || gap => Some(LOST),
                 State::Finished if same => Some(("finished", FINISHED)),
                 State::Error if same => Some(("ended_at_the_printer", ENDED_AT_THE_PRINTER)),
                 state if same && is_going(state) => None,

@@ -12,8 +12,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use serde_json::{Map, Value, json};
 
 use crate::ports::{
-    Chance, Clock, Command, Fields, Place, PrinterEvent, PrinterPort, Removal, Sent, Source, StartAddress,
-    Stop, Tell, Upload, Uploaded, WarningAnswer, Watching,
+    Chance, Clock, Command, Fields, Moment, Place, PrinterEvent, PrinterPort, Removal, Sent, Source,
+    StartAddress, Stop, Tell, Upload, Uploaded, WarningAnswer, Watching,
 };
 use crate::print_names::job_in_name;
 use crate::printer_report::{self, Merged, Report, carries_main_state};
@@ -474,8 +474,8 @@ struct Inside {
     figures: Report,
     whole: bool,
     /// When the last status came, and when the first picture was taken.
-    status_at: Option<f64>,
-    first_look_at: Option<f64>,
+    status_at: Option<Moment>,
+    first_look_at: Option<Moment>,
     cut_said: bool,
     gate: WholeReportGate,
     /// None until a sync answer names one, be it as not known. A PenguinSlicer that names none knows
@@ -527,8 +527,8 @@ impl Inside {
         self.sequence
     }
 
-    fn age_s(&self, now: f64) -> Option<u64> {
-        self.status_at.map(|at| (now - at).max(0.0) as u64)
+    fn age_s(&self, clock: &dyn Clock) -> Option<u64> {
+        self.status_at.map(|at| clock.since(at).max(0.0) as u64)
     }
 
     /// A note, its texts cleaned of the access code.
@@ -714,7 +714,7 @@ impl PrinterLink {
                 }
                 _ => {}
             }
-            (state.age_s(now), connected && state.ask(now))
+            (state.age_s(&*self.around.clock), connected && state.ask(now))
         };
         self.around.hears.event(&event, age_s);
         if connected {
@@ -750,7 +750,7 @@ impl PrinterLink {
             }
             let status = state.take_figures(&document);
             if status {
-                state.status_at = Some(now);
+                state.status_at = Some(self.around.clock.moment());
                 state.whole |= main_state;
             }
             (asks, status)
@@ -826,10 +826,10 @@ impl PrinterLink {
     /// The printer now. Its age goes on across a loss, so old figures never come back as new.
     pub fn picture(&self) -> Picture {
         self.tick();
-        let now = self.around.clock.now();
+        let clock = &self.around.clock;
         let mut note = None;
         let mut state = self.state();
-        let first_look_at = *state.first_look_at.get_or_insert(now);
+        let first_look_at = *state.first_look_at.get_or_insert_with(|| clock.moment());
         let mut picture = Picture::default();
         if state.connected && !state.figures.is_empty() {
             let merged = state.merged.report().clone();
@@ -854,7 +854,7 @@ impl PrinterLink {
             name: state.name.clone(),
             serial: state.place.serial.clone(),
         };
-        picture.report_age_s = (now - state.status_at.unwrap_or(first_look_at)).max(0.0) as u64;
+        picture.report_age_s = clock.since(state.status_at.unwrap_or(first_look_at)).max(0.0) as u64;
         drop(state);
         self.tell(note);
         picture

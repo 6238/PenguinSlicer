@@ -1305,7 +1305,10 @@ impl RunLoop {
         }
         {
             let _answering = held(&self.answering);
-            self.runs().iter().for_each(|run| run.settle_warning_answer(false));
+            for run in self.runs() {
+                run.forget_left_pause();
+                run.settle_warning_answer(false);
+            }
         }
         let blocked = self.state().backoff_until;
         if blocked.is_some_and(|until| self.now() < until) {

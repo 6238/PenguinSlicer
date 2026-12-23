@@ -65,6 +65,8 @@ const MOST_STEPS: u32 = 1_000_000;
 pub struct FakeClock {
     /// (now, wall, steps)
     time: Mutex<(f64, f64, u32)>,
+    /// How far `counting` is ahead of `now`.
+    asleep: Mutex<f64>,
     pub stop: Stop,
     slept: Mutex<Vec<f64>>,
     in_sleep: Shared<dyn Fn(f64) + Send + Sync>,
@@ -74,6 +76,7 @@ impl FakeClock {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
             time: Mutex::new((1000.0, 1_766_500_000.0, 0)),
+            asleep: Mutex::default(),
             stop: Stop::default(),
             slept: Mutex::default(),
             in_sleep: Mutex::new(Arc::new(|_| {})),
@@ -89,6 +92,14 @@ impl FakeClock {
     /// Set the computer's own clock, which `now` does not follow.
     pub fn set_wall(&self, wall: f64) {
         held(&self.time).1 = wall;
+    }
+
+    /// The computer sleeps, and these of its clocks go on in it: `now`, `counting`, the wall clock.
+    pub fn computer_sleeps(&self, seconds: f64, (now, counting, wall): (bool, bool, bool)) {
+        let mut time = held(&self.time);
+        time.0 += if now { seconds } else { 0.0 };
+        time.1 += if wall { seconds } else { -seconds };
+        *held(&self.asleep) += if counting && !now { seconds } else { 0.0 };
     }
 
     /// Do this in each `sleep` and `pause`, before the time moves on.
@@ -109,6 +120,10 @@ impl Clock for FakeClock {
 
     fn wall(&self) -> f64 {
         held(&self.time).1
+    }
+
+    fn counting(&self) -> f64 {
+        self.now() + *held(&self.asleep)
     }
 
     fn sleep(&self, seconds: f64) {

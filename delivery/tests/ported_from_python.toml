@@ -17,7 +17,7 @@ hash = "d3d421ab6cf482dd6d979de2216c10c6f44c0383"
 rust = ["src/version.rs", "src/relay_client.rs"]
 
 ["penguin_delivery_connector/__main__.py"]
-hash = "0844de442ece4c6f208d0ae02756bc6cc26fcb96"
+hash = "d49314f8f8b4460ac921af79b857c9b47e919d1e"
 rust = ["src/commands.rs", "src/main.rs", "src/timing.rs", "src/starting.rs"]
 
 ["penguin_delivery_connector/abilities.py"]
@@ -76,7 +76,7 @@ hash = "19190de962cb819298d53eaeabc4a1988ea4519f"
 not_ported = "The temporary debug mode is not ported"
 
 ["penguin_delivery_connector/entry.py"]
-hash = "052ecb9c16ab1e5533ee9b8abd4041e71f3a3852"
+hash = "8aaa43adb2ab63b1dd8d2e9cf040ab753372cf93"
 rust = ["src/commands.rs"]
 
 ["penguin_delivery_connector/file_removal.py"]
@@ -128,7 +128,7 @@ hash = "d5285214a5e85769d92a1562e9712985d1c64df5"
 rust = ["src/paths.rs"]
 
 ["penguin_delivery_connector/print_sighting.py"]
-hash = "31925b59bcea00169efbe9788c3e93cd1a0d07fd"
+hash = "861da6c505435cee78dc92998924889478531089"
 rust = ["src/print_sighting.rs"]
 
 ["penguin_delivery_connector/print_stop.py"]
@@ -136,7 +136,7 @@ hash = "85cb9f48295f45812625af04856f50efb1bc718a"
 rust = ["src/print_stop.rs"]
 
 ["penguin_delivery_connector/printer.py"]
-hash = "cb8c4e109838f4f05786c23eb0af0d8dd55952b2"
+hash = "bc0dee73babb073b36717b75a2cc30b66b22e439"
 rust = [
     "src/printer_link.rs",
     "src/print_names.rs",
@@ -163,6 +163,10 @@ exactly: `printer_messages.rs`, what_is_no_object_that_says_it_exactly_goes_as_i
 hash = "353b21468dd7e09466d223a202f806a3b28161e1"
 rust = ["src/printer_report.rs"]
 
+["penguin_delivery_connector/real_time.py"]
+hash = "a5cbc6e810731e2317638003be0694755116b55f"
+rust = ["src/ports.rs", "src/system.rs"]
+
 ["penguin_delivery_connector/relay_client.py"]
 hash = "6815b59feb7b5645a0c67527abb374226e7cf488"
 rust = ["src/relay_client.rs", "src/relay_client/over_https.rs"]
@@ -175,7 +179,7 @@ hash = "2ebc355d42b446d0c2649540ba3e46c037f93b7a"
 rust = ["src/retrying.rs", "src/timing.rs"]
 
 ["penguin_delivery_connector/run_loop.py"]
-hash = "b9296158983ea84ac5cc86b9793cb7e86e40b180"
+hash = "8790ca436991145ecd9e0691e6f1fa0d6a5b3be3"
 rust = [
     "src/run_loop.rs",
     "src/printer_run.rs",
@@ -197,7 +201,12 @@ KeyError, TypeError and the like) and `StartInDoubt` for a start command that ma
 whatever was raised). A file that cannot be written stays `OSError`, and a failed request keeps the name of its
 class. A line of the log file ends with the fault's word and message where Python's ends with a trace.
 A download that broke says so in words, "the connection to PenguinSlicer was reset", where Python names the
-class of its library, `ConnectionError`, and so do the detail and the error of its acknowledgement"""
+class of its library, `ConnectionError`, and so do the detail and the error of its acknowledgement.
+Past the gate, a job whose printer was removed ends before the look, where Python looks first and finds the
+printer out of reach. A start and the wait before it take only an idle, finished or failed printer as free,
+and end the job on any other state they are shown; Python ends it on a print going and on a state it does
+not know, which are all the others today. An upload cut off because its printer was removed ends the job
+stopped, unacknowledged, where Python acknowledges it cancelled"""
 
 ["penguin_delivery_connector/start_record.py"]
 hash = "421b46ec96238b9843ae5a33cb26f945189b7bac"
@@ -279,7 +288,7 @@ hash = "443885fb36f4809654f76383968c0106e3456b83"
 rust = ["src/connections/certificate.rs", "src/looking/tests.rs"]
 
 ["tests/test_connector_cli.py"]
-hash = "f2c9ad52e1abd30a22c0ec6beca5ce6f5487c5eb"
+hash = "e3e8a9bc63887d79ed647210d546fd5784e2a6b3"
 rust = ["src/commands.rs", "src/main.rs"]
 
 ["tests/test_connector_closing_branches.py"]
@@ -298,6 +307,11 @@ not_ported = "Python packaging: the wheel, the code id and the entry that connec
 ["tests/test_connector_config.py"]
 hash = "63a843a3b8242e74a1422974ef38fda9d3a6244f"
 rust = ["src/settings.rs", "src/settings_writer.rs"]
+
+["tests/test_connector_computer_sleep.py"]
+hash = "4baece04caed99726fc4c9511d3e01d53b5609b7"
+rust = ["src/run_loop/tests/sleeps.rs"]
+harness = ["test_start_decided.py", "test_print_stop_together.py"]
 
 ["tests/test_connector_connection_change.py"]
 hash = "73f07de689da5bc4519e0c564de04ae5f7a828eb"
@@ -371,7 +385,7 @@ hash = "9b7d85cb0f82bc9d176a3f62cce3b5fd79a89826"
 rust = ["src/commands.rs", "src/paths.rs"]
 
 ["tests/test_connector_print_sighting.py"]
-hash = "515602c8567499ed2b644795eea7f90be02aee47"
+hash = "011cbf601873c67068330e6d96170bbce23ba5c1"
 rust = ["src/print_sighting.rs"]
 
 ["tests/test_connector_print_stop.py"]
@@ -512,8 +526,8 @@ hash = "05d242913b1bd4de88b9ddcdb06d9271fd36b81f"
 rust = ["src/telling.rs"]
 
 ["tests/test_connector_warning_answer.py"]
-hash = "66e885c41957545b3cbca8047438e8c7df5df481"
-rust = ["src/warning_answer.rs", "src/run_loop/tests/answers.rs"]
+hash = "ffbd395cb1680c873aee7c805eef2d97c7b6b4dd"
+rust = ["src/warning_answer.rs", "src/run_loop/tests/answers.rs", "src/run_loop/tests/sleeps.rs"]
 harness = ["test_warning_answer_together.py"]
 
 ["tests/test_connector_whole_report_gate.py"]

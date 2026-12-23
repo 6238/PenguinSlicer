@@ -107,6 +107,18 @@ def test_a_break_in_the_watch_is_another_print_and_is_never_stopped(tmp_path):
     assert shop.printer.stops == 0
 
 
+def test_a_stop_answered_as_the_computer_falls_asleep_stops_nothing_when_it_wakes(tmp_path):
+    # Hours later the print of that name may be another one: the connector's last look at the
+    # printer is old by then, and so is its watch.
+    shop = ProcessShop(tmp_path)
+    job_id = to_printing(shop)
+    assert shop.drive(30, lambda: shop.synced['watching'] is not None)
+    ask(shop, job_id)
+    shop.link.before['sync'] = lambda: shop.computer_sleeps(3 * 3600)
+    assert shop.drive(90, lambda: print_stop_state(shop) == 'lapsed')
+    assert shop.printer.stops == 0
+
+
 def test_a_printer_that_ignores_the_stop_is_said_not_to_have_stopped(tmp_path):
     shop = ProcessShop(tmp_path)
     job_id = to_printing(shop)
