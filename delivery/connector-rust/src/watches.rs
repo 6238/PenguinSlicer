@@ -84,7 +84,7 @@ impl RelayWatch {
 }
 
 /// `last_reason` of the report `relay_unreachable`.
-fn relay_reason(error: &RelayError) -> &'static str {
+pub fn relay_reason(error: &RelayError) -> &'static str {
     if matches!(error, RelayError::Challenge(_)) {
         return "challenge";
     }
