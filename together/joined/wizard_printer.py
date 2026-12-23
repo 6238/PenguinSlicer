@@ -109,7 +109,7 @@ def pair_and_add(w, front, connector, printer, name="Shop H2S"):
     pair_in_the_printers_section(w, front, connector)
     printer_id = add_in_the_printers_section(w, front, "Shop", printer, name)
     close_printers(w)
-    # The icon follows the printers list at the page's next ask (every 50 ms in the run,
+    # The icon follows the printers list at the page's next ask (every 0.2 s in the run,
     # `PENGUIN_PRINTER_POLL_S`).
     wait_icon(w, "t === 'Free'", "the icon saying Free")
     return name, printer_id

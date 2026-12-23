@@ -12,15 +12,15 @@ know when something has settled. Every other case of the printer's page (a busy 
 sending, a refresh, a print gone quiet, a failed print, unpairing) is held by the wizard's own
 suites against the fake front server, and the relay's rules by printer delivery's.
 
-Every wait is on an event behind the suite's backstop, and every interval waited on is tens of
-milliseconds: the page asks the printer's status every 50 ms (the front server's
+Every wait is on an event behind the suite's backstop, and every interval waited on is a
+fraction of a second: the page asks the printer's status every 0.2 s (the front server's
 `PENGUIN_PRINTER_POLL_S`, `joined.servers.FRONT_INTERVALS`), so the icon follows a print at
 that rhythm; the print card follows the delivery job's progress stream. The simulated printer
 plays its print one status document every tenth of a second (`joined.printer.STEP_S`, several
 of the connector's looks at the printer, `joined.printer.CONNECTOR_INTERVALS`), and reads an
 upload at a pace (`upload_rate`) on the plate whose sliced file is padded to a size
 (`pad_sliced_files`), so that its share sent is seen on its way. The connector offers its
-pairing code every 50 ms (`joined.printer.OFFER_S`)."""
+pairing code every 0.2 s (`joined.printer.OFFER_S`)."""
 
 import json
 
@@ -34,9 +34,9 @@ from joined.wizard_printer import (add_in_the_printers_section, close_details, c
                                    press_send, seen, sliced_to_send, wait_card, wait_icon, watch)
 
 #: The padded sliced file and the pace of the simulated printer's upload: about a quarter of a
-#: second on its way, several of the page's asks of the printer's status and of the connector's
-#: syncs of a delivery job's progress (each 50 ms apart), and a file larger than the kernel's
-#: buffers on loopback hold, so the share sent rises.
+#: second on its way, several of the connector's syncs of a delivery job's progress (each 50 ms
+#: apart), and a file larger than the kernel's buffers on loopback hold, so the share sent
+#: rises.
 PADDED_BYTES = 8 * 1024 * 1024
 PACE = 32 * 1024 * 1024
 #: The simulated printer's whole print, reporting its nozzle as the H2S does (a 0.6 mm High

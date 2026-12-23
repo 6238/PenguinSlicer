@@ -95,11 +95,11 @@ prints under a hundred lines.
 |---|---|---|---|
 | The page's batches of lines in Onshape's panel | 2 s | 0.05 s | front server, `PENGUIN_PANEL_LINES_S`, written into the page it serves |
 | The front server's gathering of the slice service's lines, which a stopping slice service waits for | 5 s | 0.05 s | front server, `PENGUIN_LOG_GATHER_S` |
-| The relay's hold of an idle connector's sync | 55 s | 0.05 s | front server, `PENGUIN_RELAY_HELD_WAIT_S` |
-| The page's asks of the printer's status | 10 s | 0.05 s | front server, `PENGUIN_PRINTER_POLL_S`, written into the page it serves |
+| The relay's hold of an idle connector's sync | 55 s | 0.5 s | front server, `PENGUIN_RELAY_HELD_WAIT_S` |
+| The page's asks of the printer's status | 10 s | 0.2 s | front server, `PENGUIN_PRINTER_POLL_S`, written into the page it serves |
 | The page's first wait before it tries a failed request again or opens a closed progress stream again, as across a restart of the front server | 1 s, doubling | 0.05 s, doubling | front server, `PENGUIN_RETRY_FIRST_WAIT_S`, written into the page it serves |
 | The page's loop guard's ceilings (not a wait: raised because the intervals above make the page ask far more often than a person's page does) | 300 requests of one path, 60 messages, 300 lines of one kind a minute | twenty times those | front server, `PENGUIN_LOOP_GUARD_TIMES`, written into the page it serves |
-| The connector's offer of its pairing code | 6 s | 0.05 s | connector, `run --pairing-offer-seconds` |
+| The connector's offer of its pairing code | 6 s | 0.2 s | connector, `run --pairing-offer-seconds` |
 | The connector's look at the printer and at the relay's answers (its loop's tick) | 1 s | 0.02 s | connector, `run --tick-seconds` |
 | The connector's sync while it takes a delivery job | 1 s | 0.05 s | connector, `run --sync-taking-seconds` |
 | The connector's look at the printer after the start command | 2 s | 0.02 s | connector, `run --start-poll-seconds` |
@@ -118,8 +118,13 @@ suites only: its help shows none of them, and every person's connector runs at t
 of the connector's looks long, so that every stage of a print reaches the relay and the print
 card.
 
-At these rhythms a connector syncs and a page asks the printer's status about twenty times a
-second, and a connector offers its pairing code as often: past the relay's counts a minute (120
+The three that repeat for as long as a test runs (the relay's hold, the page's asks, the
+offers) are not the shortest that would work: at 0.05 s each they kept the processors busy with
+requests that carried nothing new, and the tests took more than twice the processor time. News
+ends a hold at once, so no test waits a hold out.
+
+At these rhythms a connector with a print going syncs about twenty times a second, a page asks
+the printer's status five times and a connector offers its pairing code as often: past the relay's counts a minute (120
 syncs, 120 asks of the status, ten offers from one address and 60 from all). Those counts are a floor that would
 otherwise keep an interval long, so the run raises them instead, with the front server's
 `PENGUIN_RELAY_RATE_LIMITS`; production keeps the relay's own.

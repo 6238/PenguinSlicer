@@ -50,7 +50,7 @@ STEP_S = 0.1
 #: EXCHANGE_INTERVAL), so that a pairing waits at most that long for the offer after the code is
 #: typed. The relay's ten offers a minute from one address are raised for the run
 #: (joined.servers.FRONT_INTERVALS).
-OFFER_S = 0.05
+OFFER_S = 0.2
 #: This machine's `uv`, which runs a downloaded `connector.py` (`$UV`, else `uv` on the path).
 UV = os.environ.get("UV") or "uv"
 #: The folder `make -C together install` fills with the wheels of the printer connector's

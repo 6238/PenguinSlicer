@@ -12,7 +12,7 @@ show is that the real connector's telemetry reaches the real front server's log 
 the real relay, and that no secret of any of them is written there.
 
 Every wait is on an event (a line a process writes, a report on a progress stream) behind
-the backstop. The connector offers its pairing code every 50 ms (`joined.printer.OFFER_S`) and
+the backstop. The connector offers its pairing code every 0.2 s (`joined.printer.OFFER_S`) and
 sends its telemetry at its stop, so the test waits on no interval of its own."""
 
 import json
