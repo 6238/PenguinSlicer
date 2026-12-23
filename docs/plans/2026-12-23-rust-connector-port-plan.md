@@ -208,7 +208,7 @@ among `seconds`, the printer's replies among the events, and the names of
 
 | Test file | Tests | What it holds |
 |---|---|---|
-| `test_start_decided.py` | 22 | The start rules, the kill points, and a printer that changes while the start gate is asked |
+| `test_start_decided.py` | 23 | The start rules, the kill points, the start gate's no, and a printer that changes while the start gate is asked |
 | `test_link_faults.py` | 36 | Every fault of the link round one print, and restarts |
 | `test_print_stop_together.py` | 8 | The print stop |
 | `test_warning_answer_together.py` | 14 | The warning answers |
@@ -258,7 +258,7 @@ What is easy to miss:
 - `warning_answers_held` and the printer's replies make a sync due at once;
 - the order of things in one pass of the main loop.
 
-**Tests that prove it:** the 80 of unit D, and `test_harness.py`, with `PENGUIN_TEST_CONNECTOR` naming the Rust test build, and the
+**Tests that prove it:** the 81 of unit D, and `test_harness.py`, with `PENGUIN_TEST_CONNECTOR` naming the Rust test build, and the
 harness's recorded examples. In Rust: `test_connector_run_loop`, `_job_flow`, `_rhythms`, `_start_record`, `_print_stop`, `_warning_answer`,
 `_print_sighting`, `_remove_files`, `_additions`, `_retrying`, `_several_printers`, `_seams_2a`,
 `_review_fixes`, `_closing_branches`, `_keys`, `test_forgetting`, `test_pairing_again` and `test_printer_values_answer`.

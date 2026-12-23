@@ -6406,15 +6406,14 @@ relay's url map, and no other.
 
 **The property tests are not in the fast suite.** The three of them (the two random ones
 of `test_start_decided.py` and the random faults of `test_link_faults.py`, marker
-`properties`) run 260 random sequences in about 25 s on two workers, about half as long as
+`properties`) run 260 random sequences in about 75 s on two workers, near the time of
 the whole fast suite, so `make -C delivery test-properties` runs them, before a commit and in
 every review. The fast suite keeps, in `tests/test_fixed_sequences.py`, one sequence written out by
 hand for each of nine known faults (its docstring names them), run through the same
-functions with the same invariants. Seven of the nine (G2, G9, G12, G13, N1, N2, N7) are
+functions with the same invariants. Eight of the nine (G2, G4, G9, G12, G13, N1, N2, N7) are
 caught by the random sequences as well, as seen on Wed 2026-12-23 with each fault put back.
-The fast suite alone catches the other two: G4 (no wait for a free printer before the start
-gate is asked) and N3 (a hold rebuilt from a `sending` note claims the command went), so
-with either of them put back `make -C delivery test-properties` passes. Which sequences are
+The fast suite alone catches the other: N3 (a hold rebuilt from a `sending` note claims the
+command went), so with it put back `make -C delivery test-properties` passes. Which sequences are
 drawn follows from the text of the property tests, so a change to one can change this list.
 
 **A real bug fails the properties target within about a minute.** A failing sequence is
