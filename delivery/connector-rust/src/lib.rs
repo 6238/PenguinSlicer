@@ -19,7 +19,7 @@ pub mod version;
 pub mod wire;
 
 // What the parts below stand on.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-build"))]
 pub mod fakes;
 pub mod ports;
 pub mod printer_values;

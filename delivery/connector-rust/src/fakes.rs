@@ -5,7 +5,8 @@
 
 use std::collections::{BTreeMap, VecDeque};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
@@ -23,6 +24,36 @@ type Shared<F> = Mutex<Arc<F>>;
 /// The function of now, with the lock let go.
 fn current<F: ?Sized>(function: &Shared<F>) -> Arc<F> {
     held(function).clone()
+}
+
+/// A folder of the test's own, gone with it.
+pub struct Folder(PathBuf);
+
+impl Default for Folder {
+    fn default() -> Self {
+        static MADE: AtomicU64 = AtomicU64::new(0);
+        let number = MADE.fetch_add(1, Ordering::Relaxed);
+        let name = format!("connector-test-{}-{number}", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        std::fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Folder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
 }
 
 // -- time -------------------------------------------------------------------------------------
@@ -542,7 +573,7 @@ impl Chance for FakeChance {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::atomic::AtomicU32;
 
     use serde_json::json;
 
