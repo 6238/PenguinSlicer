@@ -21,7 +21,7 @@ use md5::{Digest, Md5};
 use regex_lite::Regex;
 
 use crate::connections::secure::{Secure, Tls};
-use crate::connections::{Failure, each, reach};
+use crate::connections::{Failure, each, of_a_connection, reach};
 use crate::ports::{Clock, length};
 use crate::printer_values::{CAMERA_FORMAT, CAMERA_LOGINS, MAX_PICTURE_BYTES, USER};
 
@@ -143,12 +143,14 @@ pub fn take(
     picture
 }
 
-/// A failure's kind and number, never its text, which may hold an address.
+/// The connector's words for a failure, or its kind and number: never its own text, which may hold
+/// an address.
 fn words(failure: &Failure) -> String {
     match failure {
-        Failure::Io(error) => match error.raw_os_error() {
-            Some(number) => format!("{:?} {number}", error.kind()),
-            None => format!("{:?}", error.kind()),
+        Failure::Io(error) => match (of_a_connection(error), error.raw_os_error()) {
+            (Some(said), _) => said.into(),
+            (None, Some(number)) => format!("{:?} {number}", error.kind()),
+            (None, None) => format!("{:?}", error.kind()),
         },
         Failure::Name(_) => "the address leads nowhere".into(),
         Failure::Tls(why) => why.clone(),
@@ -604,7 +606,9 @@ mod tests {
     #[test]
     fn a_failures_words_hold_no_address() {
         let error = io::Error::new(ErrorKind::HostUnreachable, "no route to 192.0.2.1");
-        assert_eq!(words(&error.into()), "HostUnreachable");
+        assert_eq!(words(&error.into()), "no route to the address");
+        let error = io::Error::new(ErrorKind::InvalidData, "192.0.2.1 sent it");
+        assert_eq!(words(&error.into()), "InvalidData");
         assert!(!words(&Failure::Name("192.0.2.1 leads nowhere".into())).contains("192"));
     }
 

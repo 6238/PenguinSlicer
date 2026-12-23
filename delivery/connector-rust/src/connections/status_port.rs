@@ -8,7 +8,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::secure::{Secure, Tls, Unsent};
-use super::{Failure, Heard, Left, Waits, one_line, reach, within};
+use super::{Failure, Heard, Left, Waits, in_words, reach, within};
 use crate::ports::{ConnectReason, Place, PortName, PrinterEvent, Sent, Stop, length};
 use crate::printer_values as values;
 
@@ -248,7 +248,7 @@ impl Session {
         talk.last_sent = Instant::now();
         let outcome = match (sent, number) {
             (Err(Unsent::Nothing), _) => Sent::No,
-            (Err(Unsent::Perhaps(error)), _) => Sent::MayHaveLeft(one_line(error)),
+            (Err(Unsent::Perhaps(error)), _) => Sent::MayHaveLeft(in_words(&error)),
             (Ok(()), None) => Sent::Left,
             (Ok(()), Some(number)) => {
                 let waits = |talk: &mut Talk| talk.waited.get(&number) == Some(&false) && talk.over.is_none();
@@ -432,7 +432,7 @@ impl StatusPort {
         let why = loop {
             match session.message(&topic, None) {
                 Ok(message) => self.heard.say(PrinterEvent::Message(message)),
-                Err(error) => break one_line(error),
+                Err(error) => break in_words(&error),
             }
         };
         let why = session.over(why);
