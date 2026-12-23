@@ -6299,8 +6299,10 @@ put back `make -C delivery test-properties` passes and only the fast suite fails
 reported as it was found, never shrunk (`PROPERTY_SETTINGS` in `tests/link_faults.py`):
 Hypothesis takes pytest-timeout's failure for a failing example too, and shrinking it could
 run for five minutes past the limit. So each property test ends within the per-test limit
-of 30 s (`timeout` in `pyproject.toml`) plus one more run of the sequence that failed, a
-few seconds at most, and the target, three tests on two workers, within about a minute.
+of 120 s (`PROPERTY_GUARD_SECONDS`) plus one more run of the sequence that failed, a
+few seconds at most, and the target, three tests on two workers, within about a minute
+unless one hangs. The limit is far above what a test takes (up to 28 s, on Wed 2026-12-23):
+reaching it on a busy machine would look like a failing sequence.
 
 The three property tests hear the printer through the real `PrinterLink`, over
 `ShopLibrary` in `tests/link_faults.py`: a stand-in for the printer library that merges
