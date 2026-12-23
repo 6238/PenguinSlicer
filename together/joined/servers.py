@@ -272,18 +272,21 @@ def page_files(folder):
 #: does across a restart of the front server (1 s, doubling); each 50 ms.
 #: At that rhythm a connector syncs and a page asks about twenty times a second, past the
 #: relay's counts a minute (120 syncs, 120 asks of the status, ten offers of a pairing code
-#: from one address, joined.printer), so the run raises those counts rather than wait
-#: (`PENGUIN_RELAY_RATE_LIMITS`). The relay's 40 s before a running print is stale is left as it
-#: is: it is a threshold, not a wait, so no test waits on it; and it must stay longer than the
-#: connector's silence while a front server restarts (a process's start-up, which no setting
-#: shortens), or the restart during a print would show the print gone quiet. The page's loop
-#: guard (300 requests of one path a minute) would stop a poll every 50 ms (1,200 a minute), so
-#: the run raises its ceilings twenty times (`PENGUIN_LOOP_GUARD_TIMES`).
+#: from one address and 60 from all, joined.printer), so the run raises those counts rather than
+#: wait (`PENGUIN_RELAY_RATE_LIMITS`): a connector past the 60 waits out the rest of the minute,
+#: which a pairing met whenever its code was typed more than about three seconds after the start.
+#: The relay's 40 s before a running print is stale is left as it is: it is a threshold, not a
+#: wait, so no test waits on it; and it must stay longer than the connector's silence while a
+#: front server restarts (a process's start-up, which no setting shortens), or the restart during
+#: a print would show the print gone quiet. The page's loop guard (300 requests of one path a
+#: minute) would stop a poll every 50 ms (1,200 a minute), so the run raises its ceilings twenty
+#: times (`PENGUIN_LOOP_GUARD_TIMES`).
 FRONT_INTERVALS = {"PENGUIN_LOG_GATHER_S": "0.05", "PENGUIN_RELAY_HELD_WAIT_S": "0.05",
                    "PENGUIN_PRINTER_POLL_S": "0.05", "PENGUIN_RETRY_FIRST_WAIT_S": "0.05",
                    "PENGUIN_LOOP_GUARD_TIMES": "20",
                    "PENGUIN_RELAY_RATE_LIMITS": "syncs_per_minute=100000,status_per_minute=100000,"
-                                                "offers_per_address_per_minute=100000"}
+                                                "offers_per_address_per_minute=100000,"
+                                                "offers_per_minute=100000"}
 
 
 class FrontServer:
