@@ -145,7 +145,7 @@ fn said(report: &Report, key: &str) -> String {
 }
 
 /// A text as Python's `repr` shows it, for the line the relay reads.
-fn quoted(text: &str) -> String {
+pub fn quoted(text: &str) -> String {
     let quote = if text.contains('\'') && !text.contains('"') { '"' } else { '\'' };
     let mut out = String::from(quote);
     for one in text.chars() {

@@ -92,11 +92,11 @@ class Program(ProgramCase):
 
 
 class Wire(ProgramCase):
-    def exchange(self, *lines):
+    def exchange(self, *lines, faults=()):
         test_build = Path(os.environ["PENGUIN_TEST_PROGRAMS"]) / ("connector-test-build" + EXE)
         text = "".join((line if isinstance(line, str) else json.dumps(line)) + "\n"
                        for line in lines)
-        done = subprocess.run([str(test_build)], input=text, capture_output=True, text=True,
+        done = subprocess.run([str(test_build), *faults], input=text, capture_output=True, text=True,
                               encoding="utf-8", timeout=HANG_GUARD_S)
         return done.returncode, [json.loads(line) for line in done.stdout.splitlines()], \
             done.stderr
@@ -113,11 +113,22 @@ class Wire(ProgramCase):
 
     def test_open_tick_and_close(self):
         status, said, errors = self.exchange(
-            self.open(later="ignored"), self.do("tick", 2, 1001.0), self.do("addition", 3, 1001.0),
-            self.do("close", 4, 1002.0))
+            self.open(later="ignored"), self.do("tick", 2, 1001.0),
+            {"answer": 1, "now": 1001.0, "wall": 1766501001.0, "status": 200,
+             "headers": {"Content-Type": "application/json"}, "chunks": ["e30="]},
+            self.do("addition", 3, 1001.0), self.do("close", 4, 1002.0))
         self.assertEqual((status, errors), (0, ""))
-        self.assertEqual(said, [self.HELLO, {"done": 1}, {"done": 2}, {"done": 3, "ran": False},
-                                {"done": 4}])
+        asked = said.pop(2)
+        self.assertEqual((asked["ask"], asked["n"], asked["path"]),
+                         ("http", 1, "/printer/connector/sync"))
+        answers = [message for message in said if message.get("tell") != "line"]
+        self.assertEqual(answers, [self.HELLO, {"done": 1}, {"done": 2}, {"done": 3, "ran": False},
+                                   {"done": 4}])
+
+    def test_a_planted_fault_that_is_not_known_ends_it(self):
+        status, said, errors = self.exchange(self.open(), faults=("skip-the-note", "nonsense"))
+        self.assertEqual((status, said), (70, []))
+        self.assertIn("nonsense", errors)
 
     def test_a_mistake_ends_the_process_at_once(self):
         for lines in ([self.do("jump", 1)], [self.do("tick", 1)], [self.open(wire=2)],

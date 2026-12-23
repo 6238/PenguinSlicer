@@ -567,7 +567,8 @@ impl Chance for FakeChance {
     fn code(&self) -> String {
         let mut drawn = held(&self.drawn);
         drawn.2 += 1;
-        format!("CODE{:04}", drawn.2)
+        // Of a pairing code's own letters, or the code under test would not take it for one.
+        format!("CAFE{:04}", drawn.2)
     }
 }
 
@@ -752,7 +753,7 @@ mod tests {
         let chance = FakeChance::new(&[0.0, 1.0]);
         assert_eq!([(); 3].map(|()| chance.number()), [0.0, 1.0, 0.0]);
         assert_eq!([(); 3].map(|()| chance.below(2)), [0, 1, 0]);
-        assert_eq!([chance.code(), chance.code()], ["CODE0001", "CODE0002"]);
+        assert_eq!([chance.code(), chance.code()], ["CAFE0001", "CAFE0002"]);
         assert_ne!(chance.hex16(), chance.hex16());
     }
 }

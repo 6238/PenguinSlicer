@@ -282,7 +282,9 @@ class _Paho:
         command = message.get('print') or {}
         sequence = command.get('sequence_id')
         if message == printer_module.PUSHALL_MESSAGE:
-            self._library.pushall()
+            # Not by the library's `pushall`, which `PrinterLink` has replaced by one that only
+            # holds the request.
+            self._library.asks('ask_report')
         elif message == printer_module.MODEL_QUESTION:
             # Needs no asking: its answer is among the messages the harness gives after each
             # connection.
