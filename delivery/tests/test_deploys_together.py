@@ -25,7 +25,8 @@ from penguin_delivery_connector.config import ConnectorConfig, PrinterSettings, 
 import connector_fakes
 import joined_steps
 from harness import Connector, Messages
-from link_faults import BASE, CountingPrinter, FaultyLink
+from harness.python_build import on_one_chunk
+from link_faults import BASE, PROPERTY_GUARD_SECONDS, CountingPrinter, FaultyLink
 from service_fakes import ALEX, CONNECTOR, GROUP, Bench, sliced_file
 
 #: The print's length and how long the printer is out of reach when the job arrives: a few
@@ -228,6 +229,7 @@ class DeployShop:
         return self.bench.record(self.page.delivery)['ended'] is not None
 
 
+@on_one_chunk
 def one_delivery(tmp_path, deploy_before=None, how='restart'):
     shop = DeployShop(tmp_path)
     shop.link.deploy_before = deploy_before
@@ -278,6 +280,7 @@ def test_a_delivery_with_no_deploy_is_whole(tmp_path):
     assert shop.deploys == []
 
 
+@pytest.mark.timeout(PROPERTY_GUARD_SECONDS)       # 27 deliveries, each with its processes
 @pytest.mark.parametrize('how', ['restart', 'stop_first'])
 def test_a_deploy_before_any_request_of_a_delivery_leaves_it_whole(tmp_path, how, subtests):
     clean, _ = one_delivery(tmp_path / 'clean')
