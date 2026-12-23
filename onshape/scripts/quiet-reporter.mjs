@@ -4,22 +4,28 @@
 // run read by a person or an agent costs a few lines, not a line per test. A failing run
 // prints, for each failed test, its name with the names around it, its file and line, the
 // whole error as Node shows it (message, diff, stack) and whatever its file wrote to standard
-// output and standard error, then the same summary.
+// output and standard error, then the same summary. A test over SLOW_S is named, slowest first, and
+// passes: the time is a warning, never a failure.
 import { inspect } from 'node:util';
 
 const SUMMARY = /^(Randomized test order seed:|tests|suites|pass|fail|cancelled|skipped|todo|duration_ms) /;
+
+const SLOW_S = 5;
 
 export default async function* quiet(source) {
   const failures = [];
   const written = new Map();   // file -> what its tests wrote, kept for a failed file only
   const summary = [];
   const path = [];
+  const slow = [];
   for await (const { type, data } of source) {
     if (type === 'test:start') {
       path[data.nesting] = data.name;
     } else if (type === 'test:stdout' || type === 'test:stderr') {
       const file = data.file ?? '';
       written.set(file, (written.get(file) ?? '') + data.message);
+    } else if (type === 'test:pass' && data.details?.type !== 'suite' && data.details.duration_ms > SLOW_S * 1000) {
+      slow.push([data.details.duration_ms / 1000, [...path.slice(0, data.nesting), data.name].join(' > ')]);
     } else if (type === 'test:fail') {
       const error = data.details?.error;
       // A suite fails because a test inside it failed; that test is reported itself.
@@ -43,6 +49,9 @@ export default async function* quiet(source) {
     if (out) yield `\nWritten by ${file}:\n${indent(out)}\n`;
   }
   if (failures.length) yield `\n${failures.length} failed\n`;
+  for (const [took, name] of slow.sort((a, b) => b[0] - a[0]).slice(0, 10)) {
+    yield `SLOW: ${name} took ${took.toFixed(1)} s, over the target of ${SLOW_S} s for one test. It passed: the time is a warning, never a failure.\n`;
+  }
   yield `${summary.join(', ')}\n`;
 }
 

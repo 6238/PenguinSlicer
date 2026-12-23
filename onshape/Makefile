@@ -4,8 +4,10 @@
 # on Node's own test runner, as the wizard's does (wizard/Makefile), and needs Node 24 or later.
 NODE ?= node
 ROOT := $(abspath $(CURDIR)/..)
-# A bound on each test, so that a test that hangs fails instead of holding the suite.
-NODE_TEST_TIMEOUT_MS ?= 60000
+# No limit of time on a test: one whose promise nothing can settle any more is ended by
+# scripts/stuck.mjs, and one that loops for ever by this limit on its file's processor time, which a
+# busy machine does not bring nearer. A test over 5 s is named and passes (quiet-reporter.mjs).
+NODE_PROCESSOR_S ?= 300
 NODE_TEST_FLAGS ?=
 # A passing run prints Node's summary only (scripts/quiet-reporter.mjs); NODE_TEST_REPORTER=spec
 # prints a line for every test.
@@ -19,7 +21,7 @@ check-node:
 	@python3 $(CURDIR)/scripts/check_node.py $(NODE)
 
 test-page:
-	$(NODE) --test --test-randomize --test-reporter=$(NODE_TEST_REPORTER) --test-timeout=$(NODE_TEST_TIMEOUT_MS) $(NODE_TEST_FLAGS) '$(CURDIR)/tests/**/*.test.js'
+	prlimit --cpu=$(NODE_PROCESSOR_S) $(NODE) --import $(CURDIR)/scripts/stuck.mjs --test --test-randomize --test-reporter=$(NODE_TEST_REPORTER) $(NODE_TEST_FLAGS) '$(CURDIR)/tests/**/*.test.js'
 
 contracts:
 	@python3 $(ROOT)/contracts/scripts/check_user_words.py

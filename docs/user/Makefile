@@ -3,8 +3,9 @@
 UV ?= uv
 PYTHON = $(CURDIR)/.venv/bin/python
 # Every run of pytest bounded on pytest's own process (CLAUDE.md, "Bound anything that might
-# hang"): a wall-clock limit and a limit on its address space.
-BOUNDED = timeout --kill-after=10 120 prlimit --as=$$(numfmt --from=iec 2G) --
+# hang"): a limit on its address space. No limit of time: test_support/slow_and_stuck.py ends a
+# stuck test.
+BOUNDED = prlimit --as=$$(numfmt --from=iec 2G) --
 PYTEST = $(BOUNDED) $(PYTHON) -m pytest -c $(CURDIR)/pyproject.toml --rootdir=$(CURDIR)
 
 # The renderer's environment: the test tools from uv.lock, in an environment that sees the
