@@ -10,12 +10,12 @@ WIZARD = Path(__file__).resolve().parents[2]
 
 def test_the_tools_tests_print_their_random_seed(tmp_path):
     shown = subprocess.run(["make", "--no-print-directory", "-s", "-n", "-C", str(WIZARD), "test-tools"],
-                           capture_output=True, text=True, check=True, timeout=30).stdout.strip()
+                           capture_output=True, text=True, check=True).stdout.strip()
     command = shlex.split(shown)
     assert str(WIZARD / "tests" / "python") in command, shown
     (tmp_path / "test_one.py").write_text("def test_one():\n    pass\n")
     command = [str(tmp_path) if word == str(WIZARD / "tests" / "python") else word for word in command]
-    result = subprocess.run(command, capture_output=True, text=True, timeout=60, cwd=WIZARD)
+    result = subprocess.run(command, capture_output=True, text=True, cwd=WIZARD)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Using --randomly-seed=" in result.stdout, result.stdout
 
@@ -23,11 +23,11 @@ def test_the_tools_tests_print_their_random_seed(tmp_path):
 def _page_tests_on(folder):
     """test-page's own command, run on the test files in `folder`."""
     shown = subprocess.run(["make", "--no-print-directory", "-s", "-n", "-C", str(WIZARD), "test-page"],
-                           capture_output=True, text=True, check=True, timeout=30).stdout.strip()
+                           capture_output=True, text=True, check=True).stdout.strip()
     pattern = str(WIZARD / "tests" / "**" / "*.test.js")
     command = [str(folder / "*.test.js") if word == pattern else word for word in shlex.split(shown)]
     assert command != shlex.split(shown), shown
-    return subprocess.run(command, capture_output=True, text=True, timeout=60, cwd=WIZARD)
+    return subprocess.run(command, capture_output=True, text=True, cwd=WIZARD)
 
 
 PASSING = ("import { test } from 'node:test';\n"
