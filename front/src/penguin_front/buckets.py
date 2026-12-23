@@ -274,13 +274,13 @@ class FolderBucket:
         try:
             for folder, folders, files in os.walk(start, onerror=_raise):
                 folders[:] = [f for f in folders if not f.startswith(".")]
+                under = Path(folder).relative_to(self.root).as_posix()
                 for file in files:
                     if file.startswith("."):
                         continue
-                    path = Path(folder, file)
-                    name = path.relative_to(self.root).as_posix()
+                    name = file if under == "." else f"{under}/{file}"
                     if name.startswith(prefix):
-                        info = path.stat()
+                        info = os.stat(os.path.join(folder, file))
                         entries.append(Entry(name, info.st_size, info.st_mtime_ns / 1e9))
         except (FileNotFoundError, NotADirectoryError):
             return []  # nothing there, or a file where the prefix's folder would be
