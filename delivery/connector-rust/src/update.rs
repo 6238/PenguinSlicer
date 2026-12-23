@@ -1,0 +1,452 @@
+//! Bringing the program up to date, at the start of `run` and while the lock is held
+//! (the design's "Updating at each start").
+//!
+//! One start makes at most one update. Whatever fails, the program that runs goes on as it is
+//! and says why in one line. This module, reading the settings and taking the lock are what no
+//! later connector version can mend, so they stay small.
+
+use std::ffi::OsString;
+use std::fs::OpenOptions;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+
+use crate::run_lock::RunLock;
+use crate::screen::say;
+use crate::swap::{self, NotSwapped};
+use crate::{interrupt, version};
+
+/// This system's name in the download addresses.
+const SYSTEM: &str = if cfg!(windows) {
+    "windows"
+} else if cfg!(target_os = "macos") {
+    "mac"
+} else {
+    "linux"
+};
+/// How a program of this system begins: a Mac program for one or for both kinds of Mac, one
+/// for Windows, one for Linux. Anything else is never started.
+const BEGINNINGS: &[&[u8]] = if cfg!(windows) {
+    &[b"MZ"]
+} else if cfg!(target_os = "macos") {
+    &[&[0xca, 0xfe, 0xba, 0xbe], &[0xcf, 0xfa, 0xed, 0xfe]]
+} else {
+    &[b"\x7fELF"]
+};
+/// The answer to "which connector version" is small, and a program is never larger than this.
+const MAX_ANSWER: u64 = 64 * 1024;
+const MAX_PROGRAM: u64 = 200 * 1024 * 1024;
+const PIECE: usize = 64 * 1024;
+
+/// The waits, as settings the tests shorten.
+#[derive(Clone, Copy, Debug)]
+pub struct Waits {
+    /// Without an answer or a byte for this long, a request is given up.
+    pub silence: Duration,
+    /// How long the new program may take to say what it is. A Mac or a virus scanner may look
+    /// at it first (believed).
+    pub first_start: Duration,
+}
+
+impl Default for Waits {
+    fn default() -> Waits {
+        Waits { silence: Duration::from_secs(10), first_start: Duration::from_secs(30) }
+    }
+}
+
+/// Why there was no update, in words for the screen.
+type Reason = String;
+
+/// What PenguinSlicer serves this system now.
+#[derive(Debug, PartialEq)]
+struct Current {
+    code: String,
+    size: u64,
+    sha256: String,
+}
+
+/// Bring the program at `program` up to date from `address`. On success the new program runs
+/// and this never comes back. Otherwise it gives the lock back, or None when another start took
+/// it meanwhile.
+pub fn run(
+    address: &str,
+    program: &Path,
+    given: &[OsString],
+    waits: Waits,
+    lock: RunLock,
+) -> Option<RunLock> {
+    let Some(own) = version::code_id() else { return Some(lock) };
+    let new = match fetch_new(address, program, &own, waits) {
+        Ok(None) => return Some(lock),
+        Ok(Some(new)) => new,
+        Err(reason) => return not_updated(&reason, Some(lock)),
+    };
+    match change_over(program, &new, given, lock) {
+        Ok((lock, reason)) => {
+            let _ = std::fs::remove_file(&new);
+            not_updated(&reason, lock)
+        }
+        Err(at) => {
+            say(&format!(
+                "The printer connector could not be updated, and its file is now named {}. \
+                 Rename it back before the next start, or download the printer connector again.",
+                at.display()
+            ));
+            std::process::exit(1);
+        }
+    }
+}
+
+fn not_updated(reason: &str, lock: Option<RunLock>) -> Option<RunLock> {
+    say(&format!("Could not update the printer connector ({reason}); running the one on this computer."));
+    lock
+}
+
+/// The new program, downloaded beside `program`, checked and tried; None when PenguinSlicer
+/// serves the one that runs.
+fn fetch_new(address: &str, program: &Path, own: &str, waits: Waits) -> Result<Option<PathBuf>, Reason> {
+    let mut asked_again = false;
+    loop {
+        let current = ask_current(address, waits.silence)?;
+        if current.code == own {
+            return Ok(None);
+        }
+        let new = swap::new_name(program).map_err(|error| cannot_write(&error))?;
+        match download(address, &current, &new, waits).and_then(|matches| {
+            if matches { try_new(&new, &current.code, waits.first_start).map(|()| true) } else { Ok(false) }
+        }) {
+            Ok(true) => return Ok(Some(new)),
+            // A deploy between the question and the download: ask once more.
+            Ok(false) if !asked_again => asked_again = true,
+            Ok(false) => {
+                let _ = std::fs::remove_file(&new);
+                return Err("the file that arrived is not the one PenguinSlicer named".to_owned());
+            }
+            Err(reason) => {
+                let _ = std::fs::remove_file(&new);
+                return Err(reason);
+            }
+        }
+        let _ = std::fs::remove_file(&new);
+    }
+}
+
+/// Swap the two and start the new program. Comes back when that failed, with the old program in
+/// its place again and the lock when it could be taken again; `Err` names the old program's file
+/// when it could not be put back.
+fn change_over(
+    program: &Path,
+    new: &Path,
+    given: &[OsString],
+    lock: RunLock,
+) -> Result<(Option<RunLock>, Reason), PathBuf> {
+    let mut rename = |from: &Path, to: &Path| std::fs::rename(from, to);
+    let lost = |error: NotSwapped| match error {
+        NotSwapped::Kept(error) => Ok(cannot_write(&error)),
+        NotSwapped::Lost(at) => Err(at),
+    };
+    let aside = match swap::old_name(program) {
+        Ok(aside) => aside,
+        Err(error) => return Ok((Some(lock), cannot_write(&error))),
+    };
+    if let Err(error) = interrupt::held_off(|| swap::swap(program, new, &aside, &mut rename)) {
+        return Ok((Some(lock), lost(error)?));
+    }
+    let home = lock.home().to_owned();
+    drop(lock);
+    let error = swap::start(program, given);
+    let reason = format!("the new one did not start: {error}");
+    if let Err(error) = interrupt::held_off(|| swap::swap_back(program, new, &aside, &mut rename)) {
+        // `Kept` here is the new program in the old one's place, which the next start tries.
+        lost(error)?;
+    }
+    Ok((RunLock::take(&home).ok(), reason))
+}
+
+fn cannot_write(error: &std::io::Error) -> Reason {
+    format!("its folder cannot be written to: {error}")
+}
+
+/// Start the new program for a moment: this computer lets it run, and it says it is the code
+/// PenguinSlicer named.
+fn try_new(new: &Path, code: &str, limit: Duration) -> Result<(), Reason> {
+    let refused = |error: std::io::Error| format!("this computer did not start the new one: {error}");
+    let mut child = Command::new(new)
+        .arg("version")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(refused)?;
+    let until = Instant::now() + limit;
+    let (tell, told) = sync_channel(1);
+    if let Some(out) = child.stdout.take() {
+        std::thread::spawn(move || {
+            let mut said = Vec::new();
+            let _ = out.take(MAX_ANSWER).read_to_end(&mut said);
+            let _ = tell.send(said);
+        });
+    }
+    let said = told.recv_timeout(limit);
+    // It has said all it says, so it is about to end: a short wait at most.
+    let ended = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Some(status),
+            Ok(None) if said.is_ok() && Instant::now() < until => {
+                std::thread::sleep(Duration::from_millis(5))
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break None;
+            }
+        }
+    };
+    match (said, ended) {
+        (Ok(said), Some(status)) if status.success() => {
+            if String::from_utf8_lossy(&said).lines().next() == Some(version::mark(code).as_str()) {
+                Ok(())
+            } else {
+                Err("the new one is not the one PenguinSlicer named".to_owned())
+            }
+        }
+        (Ok(_), Some(_)) => Err("the new one stopped with an error".to_owned()),
+        _ => Err("the new one did not say what it is in time".to_owned()),
+    }
+}
+
+fn ask_current(address: &str, silence: Duration) -> Result<Current, Reason> {
+    let mut body = Vec::new();
+    twice(|| {
+        body.clear();
+        fetch(&format!("{address}/connector/current"), silence, &mut |piece| {
+            body.extend_from_slice(piece);
+            if body.len() as u64 > MAX_ANSWER { Err(not_as_expected()) } else { Ok(()) }
+        })
+    })?;
+    read_current(&body).ok_or_else(not_as_expected)
+}
+
+fn not_as_expected() -> Reason {
+    "PenguinSlicer's answer was not of the form expected".to_owned()
+}
+
+/// `GET /connector/current` for this system; None for anything of another form.
+fn read_current(body: &[u8]) -> Option<Current> {
+    let answer: Value = serde_json::from_slice(body).ok()?;
+    let code = answer.get("code")?.as_str().filter(|code| version::is_code_id(code))?;
+    let file = answer.get("files")?.get(SYSTEM)?;
+    let size = file.get("size")?.as_u64().filter(|size| (1..=MAX_PROGRAM).contains(size))?;
+    let sha256 = file
+        .get("sha256")?
+        .as_str()
+        .filter(|text| text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))?;
+    Some(Current { code: code.to_owned(), size, sha256: sha256.to_owned() })
+}
+
+/// Download the program to `new`; whether its size, its SHA-256 and its beginning are right.
+fn download(address: &str, current: &Current, new: &Path, waits: Waits) -> Result<bool, Reason> {
+    say("Updating the printer connector.");
+    let mut matches = false;
+    twice(|| {
+        let _ = std::fs::remove_file(new);
+        let mut file = create(new).map_err(|error| NotFetched::Final(cannot_write(&error)))?;
+        let (mut sum, mut size, mut beginning) = (Sha256::new(), 0u64, Vec::new());
+        let done = fetch(&format!("{address}/connector/{SYSTEM}"), waits.silence, &mut |piece| {
+            size += piece.len() as u64;
+            if size > current.size {
+                return Ok(()); // of the wrong size: read on, keep nothing more
+            }
+            if beginning.len() < 4 {
+                beginning.extend_from_slice(&piece[..piece.len().min(4)]);
+            }
+            sum.update(piece);
+            file.write_all(piece).map_err(|error| cannot_write(&error))
+        });
+        done?;
+        file.sync_all().map_err(|error| NotFetched::Final(cannot_write(&error)))?;
+        let digest: String = sum.finalize().iter().map(|b| format!("{b:02x}")).collect();
+        matches = size == current.size
+            && digest == current.sha256
+            && BEGINNINGS.iter().any(|begins| beginning.starts_with(begins));
+        Ok(())
+    })?;
+    Ok(matches)
+}
+
+/// A new file that may be run, never one that is there.
+fn create(path: &Path) -> std::io::Result<std::fs::File> {
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o755);
+    options.open(path)
+}
+
+enum NotFetched {
+    /// Worth one more try.
+    Passing(Reason),
+    Final(Reason),
+}
+
+/// Once, and once more when the first failure may pass.
+fn twice(mut attempt: impl FnMut() -> Result<(), NotFetched>) -> Result<(), Reason> {
+    match attempt() {
+        Err(NotFetched::Passing(_)) => attempt(),
+        other => other,
+    }
+    .map_err(|(NotFetched::Passing(reason) | NotFetched::Final(reason))| reason)
+}
+
+enum Heard {
+    Status(u16),
+    Piece(Vec<u8>),
+    End,
+    Failed(String),
+}
+
+/// `GET` an address, giving `keep` each piece of a `200` answer. The request runs on a thread of
+/// its own, so that one rule covers all of it, from finding the host to the last byte: nothing
+/// heard for `silence` gives it up. A thread given up on only waits, and ends with the program.
+fn fetch(
+    url: &str,
+    silence: Duration,
+    keep: &mut dyn FnMut(&[u8]) -> Result<(), Reason>,
+) -> Result<(), NotFetched> {
+    let (tell, heard) = sync_channel(4);
+    let url = url.to_owned();
+    std::thread::spawn(move || {
+        let last = request(&url, &tell).unwrap_or_else(Heard::Failed);
+        let _ = tell.send(last);
+    });
+    listen(&heard, silence, keep)
+}
+
+fn listen(
+    heard: &Receiver<Heard>,
+    silence: Duration,
+    keep: &mut dyn FnMut(&[u8]) -> Result<(), Reason>,
+) -> Result<(), NotFetched> {
+    loop {
+        match heard.recv_timeout(silence) {
+            Ok(Heard::Status(200)) => {}
+            Ok(Heard::Status(404)) => {
+                return Err(NotFetched::Final("PenguinSlicer has no printer connector to give".to_owned()));
+            }
+            Ok(Heard::Status(status)) => {
+                let reason = format!("PenguinSlicer answered {status}");
+                return Err(if status >= 500 {
+                    NotFetched::Passing(reason)
+                } else {
+                    NotFetched::Final(reason)
+                });
+            }
+            Ok(Heard::Piece(piece)) => keep(&piece).map_err(NotFetched::Final)?,
+            Ok(Heard::End) => return Ok(()),
+            Ok(Heard::Failed(error)) => {
+                return Err(NotFetched::Passing(format!("PenguinSlicer could not be reached: {error}")));
+            }
+            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
+                return Err(NotFetched::Passing("PenguinSlicer did not answer in time".to_owned()));
+            }
+        }
+    }
+}
+
+/// The request itself. No redirect is followed: the address is the one in the settings.
+fn request(url: &str, tell: &SyncSender<Heard>) -> Result<Heard, String> {
+    use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
+    // Marked deprecated only for lacking post-quantum key exchange; the library with it needs
+    // more tools to build on each system.
+    #[allow(deprecated)]
+    let provider = rustls::crypto::ring::default_provider();
+    let tls = TlsConfig::builder()
+        .provider(TlsProvider::Rustls)
+        .root_certs(RootCerts::PlatformVerifier)
+        .unversioned_rustls_crypto_provider(Arc::new(provider))
+        .build();
+    let agent = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .max_redirects(0)
+        .max_redirects_will_error(false)
+        .user_agent(version::user_agent())
+        .tls_config(tls)
+        .build()
+        .new_agent();
+    let answer = agent.get(url).call().map_err(|error| error.to_string())?;
+    if tell.send(Heard::Status(answer.status().as_u16())).is_err() {
+        return Ok(Heard::End);
+    }
+    let mut body = answer.into_body().into_reader();
+    loop {
+        let mut piece = vec![0; PIECE];
+        match body.read(&mut piece) {
+            Ok(0) => return Ok(Heard::End),
+            Ok(n) => {
+                piece.truncate(n);
+                if tell.send(Heard::Piece(piece)).is_err() {
+                    return Ok(Heard::End);
+                }
+            }
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn what_is_served_now_is_read_only_in_its_own_form() {
+        let right = json!({"code": "0123456789ab", "built": "2026-12-23T16:00:00Z", "later": 1,
+                           "files": {SYSTEM: {"size": 5, "sha256": "a".repeat(64)}}});
+        let read = |value: &Value| read_current(value.to_string().as_bytes());
+        assert_eq!(
+            read(&right),
+            Some(Current { code: "0123456789ab".to_owned(), size: 5, sha256: "a".repeat(64) })
+        );
+        let changes = [
+            ("/code", json!("0123456789AB")),
+            ("/code", json!(7)),
+            ("/files", json!({})),
+            (&format!("/files/{SYSTEM}/size"), json!(0)),
+            (&format!("/files/{SYSTEM}/size"), json!(MAX_PROGRAM + 1)),
+            (&format!("/files/{SYSTEM}/size"), json!("5")),
+            (&format!("/files/{SYSTEM}/sha256"), json!("a".repeat(63))),
+        ];
+        for (at, value) in changes {
+            let mut wrong = right.clone();
+            *wrong.pointer_mut(at).unwrap() = value;
+            assert_eq!(read(&wrong), None, "{wrong}");
+        }
+        assert_eq!(read_current(b"<!doctype html><title>Sign in</title>"), None);
+    }
+
+    #[test]
+    fn silence_gives_a_request_up_however_much_came_before() {
+        let (tell, heard) = sync_channel(4);
+        tell.send(Heard::Status(200)).unwrap();
+        tell.send(Heard::Piece(vec![1])).unwrap();
+        let mut kept = 0;
+        let ended = listen(&heard, Duration::from_millis(1), &mut |piece| {
+            kept += piece.len();
+            Ok(())
+        });
+        assert!(matches!(ended, Err(NotFetched::Passing(_))));
+        assert_eq!(kept, 1);
+    }
+
+    #[test]
+    fn the_waits_a_person_has() {
+        assert_eq!(Waits::default().silence, Duration::from_secs(10));
+        assert_eq!(Waits::default().first_start, Duration::from_secs(30));
+    }
+}
