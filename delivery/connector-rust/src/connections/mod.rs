@@ -104,7 +104,13 @@ impl fmt::Display for Failure {
             Self::Name(text) | Self::Tls(text) | Self::AccessCode(text) | Self::TurnedDown(text) => {
                 f.write_str(text)
             }
-            Self::Io(error) if matches!(error.kind(), io::ErrorKind::WouldBlock) => f.write_str("timed out"),
+            // Each system has its own words, a paragraph of them on Windows.
+            Self::Io(error)
+                if error.kind() == io::ErrorKind::WouldBlock
+                    || error.kind() == io::ErrorKind::TimedOut && error.get_ref().is_none() =>
+            {
+                f.write_str("timed out")
+            }
             Self::Io(error) => f.write_str(&one_line(error)),
             Self::OtherSerial(end) => {
                 f.write_str("the device's certificate names another serial number, ")?;

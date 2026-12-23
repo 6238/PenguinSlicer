@@ -410,9 +410,14 @@ class SerialCheck(ConnectionsCase):
         received = []
 
         def script(connection, _number):
-            with contextlib.suppress(OSError):
+            try:
                 received.append(connection.recv(1000))
+            except OSError as error:
+                received.append(error)
         other = self.device(script, serial=OTHER_SERIAL, version=version)
+        # A ticket left unread turns the connector's end into a reset, which on Windows takes
+        # what arrived before it from the device too, and it would show nothing.
+        other.context.num_tickets = 0
         program = self.program(reconnect_second_s=60)
         program.do("connect", **self.place(mqtt=other.port, ftps=other.port))
         told, _ = program.until("other_serial")
@@ -433,8 +438,8 @@ class SerialCheck(ConnectionsCase):
         # The check first tries whether its two ports open, with no handshake.
         for _ in range(8):
             self.assertTrue(other.ended.acquire(timeout=HANG_GUARD_S))
-        self.assertEqual(set(received) - {b""}, set())
-        self.assertGreaterEqual(len(received), 1)
+        # Each of the six that became secure ended with nothing in it.
+        self.assertEqual(received, [b""] * 6)
 
     def test_a_certificate_of_any_kind_a_printer_may_have_is_read(self):
         with tempfile.TemporaryDirectory(prefix="certificates-") as folder:

@@ -47,6 +47,7 @@ import socket
 import ssl
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -507,7 +508,10 @@ class SimulatedPrinter:
         held, self._held = self._held, None
         if held is None:
             return
-        self._serve_on(held, self._serve_mqtt)
+        if held.fileno() == -1:                     # let go, on a Mac
+            self._listen(self._serve_mqtt, self.mqtt_port)
+        else:
+            self._serve_on(held, self._serve_mqtt)
 
     def move_to(self, host, *, status_port_late=False):
         """The printer restarts at another address (`127.0.0.2`), on the same ports: every
@@ -598,13 +602,18 @@ class SimulatedPrinter:
     def _listen(self, handler, port=0, *, listening=True):
         """Bind a port on the printer's host (127.0.0.1 unless it was given another). Not
         `listening`, it is held bound and never listens, so that every connection to it is
-        refused and no other program takes it meanwhile."""
+        refused and, but on a Mac, no other program takes it meanwhile."""
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         server.bind((self.host, port))
         self._sockets.append(server)
         if not listening:
-            return server.getsockname()[1]
+            port = server.getsockname()[1]
+            if sys.platform == 'darwin':
+                # A Mac does not answer at all on a port that is bound and does not listen, so
+                # there the port is let go, and refuses as a free one does.
+                server.close()
+            return port
         self._serve_on(server, handler)
         return server.getsockname()[1]
 

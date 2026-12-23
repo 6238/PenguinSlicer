@@ -70,7 +70,7 @@ ureq = { version = "3.6", default-features = false, features = ["rustls-no-provi
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Wdk_System_SystemServices", "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_System_Time"] }
+windows-sys = { version = "0.61", features = ["Wdk_System_SystemServices", "Win32_Foundation", "Win32_Networking_WinSock", "Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_System_Time"] }
 
 [profile.release]
 opt-level = "z"
