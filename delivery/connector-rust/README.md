@@ -52,6 +52,7 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/ports.rs`, `src/fakes.rs` | What the run loop needs from outside itself, as interfaces, and a fake of each for the tests. [The plan for the port](../../docs/plans/2026-12-23-rust-connector-port-plan.md#the-interfaces-fixed-first) says who implements which |
 | `src/printer_values.rs` | What is known or believed of a printer: every message whole, limits, waits and names, each marked seen, believed or a choice. `../connector/tests/fixtures/printer-values.json` holds both connectors to the same values |
 | `src/timing.rs` | The connector's own intervals, with the options of `run` the help does not show |
+| `src/faults.rs` | A panic on a thread of its own, told or handed to the thread that waits |
 | `src/system.rs` | The computer's clock, threads and chance, and where a panic happened |
 | `src/connections/` | The connections to a printer. `secure.rs` is the only file that names the TLS library, and gives a connection only once the certificate has named the printer's serial number (`certificate.rs`), so the access code goes to no other device. `status_port.rs` is a small MQTT client that never sends a command twice, `file_port.rs` the visits to the file port, `port.rs` the two as one interface, and `announcements.rs` hears a printer announce itself |
 | `src/connection_check.rs` | The six steps of the connection check with their sentences, and the check of a printer to be added |
@@ -103,7 +104,17 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 - **A change to the Python connector fails a test until it is carried over here.**
   `../tests/test_ported_from_python.py` says how.
 - **A fault nobody foresaw ends no more than what it was in.** A panic is caught where the work was given, told as the
-  report `error` with its module and line, and the connector goes on.
+  report `error` with its module and line, and the connector goes on. A thread that no runner started tells its own
+  (`src/faults.rs`): one of a printer's connection ends that connection, which is then made anew. The screen says
+  once a run that something went wrong, and its words are cleaned of secrets.
+- **Every request to PenguinSlicer has an end,** also when its answer comes a byte at a time (`Request::whole_s`):
+
+  | Request | In all | Why |
+  |---|---|---|
+  | An ordinary one | 20 s, and a second for each 16 KB sent | The run loop and Ctrl-C wait for one at most |
+  | The reports | 10 s, and the same for what is sent | One with the printer's messages may be of 1 MB, so up to 74 s on a slow line |
+  | The held sync | 75 s, and the same | PenguinSlicer holds it on purpose. It has a thread of its own, which nothing waits for at the end |
+  | A sliced file | No end, 20 s for each piece | A large file on a slow line takes long. A cancel and a stop end it at the next piece, and it ends at the size the job names |
 - **A window that Windows opened for this program alone stays open** when the program ends with a
   fault, until Enter is pressed. After Ctrl-C it closes.
 - **An interval is an option the help does not show,** as in the Python connector.

@@ -7,6 +7,7 @@ use super::Network;
 use crate::connection_check;
 use crate::connections::certificate::Certificate;
 use crate::connections::{Failure, reach, secure, within};
+use crate::faults::{carried, take};
 use crate::ports::Place;
 use crate::printer_values::STATUS_PORT;
 use crate::system_check::{System, in_the_way, run_tool};
@@ -55,12 +56,12 @@ impl Network for ThisComputer {
                 .iter()
                 .map(|host| {
                     let thread = Builder::new().name("search".into());
-                    (host, thread.spawn_scoped(threads, move || look(host)))
+                    (host, thread.spawn_scoped(threads, move || carried(|| look(host))))
                 })
                 .collect();
             // Without a thread it is looked at here: an address is never passed over in silence.
             let ended = |(host, thread): (_, std::io::Result<_>)| match thread {
-                Ok(thread) => std::thread::ScopedJoinHandle::join(thread).ok().flatten(),
+                Ok(thread) => std::thread::ScopedJoinHandle::join(thread).ok().and_then(take),
                 Err(_) => look(host),
             };
             started.into_iter().map(ended).collect()

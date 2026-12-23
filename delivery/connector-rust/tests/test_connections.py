@@ -534,6 +534,19 @@ class FilePort(ConnectionsCase):
         uploaded = program.do("upload", file=self.file(), name="part.3mf")
         self.assertEqual(uploaded["failed"], "the printer refused the upload: timed out")
 
+    def test_a_file_port_whose_line_has_no_end_is_not_heard_out(self):
+        def endless(connection, _):
+            with contextlib.suppress(OSError):
+                for _ in range(1000):
+                    connection.sendall(b"x" * 1024)
+
+        device = self.device(endless)
+        program = self.program(reconnect_second_s=60)
+        program.do("connect", **self.place(mqtt=device.port, ftps=device.port))
+        uploaded = program.do("upload", file=self.file(), name="part.3mf")
+        self.assertEqual(uploaded["failed"],
+                         "the printer refused the upload: the printer sent a line with no end")
+
     def test_without_a_printer_nothing_is_reached(self):
         program = self.program()
         uploaded = program.do("upload", file=self.file(), name="part.3mf")

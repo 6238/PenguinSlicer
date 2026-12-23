@@ -325,6 +325,14 @@ impl Session {
 
 // -- a printer's connection, kept up ----------------------------------------------------------
 
+/// Why a connection ended that a panic ended.
+const FAULT: &str = "a fault in the printer connector";
+
+/// The seconds before the next try, after a wait of `last`.
+fn next(last: Option<u64>) -> u64 {
+    last.map_or(values::FIRST_RECONNECT_S, |last| (last * 2).min(values::MOST_RECONNECT_S))
+}
+
 /// The connection to one printer's status port, made again after each failure and each loss
 /// until it is closed.
 pub struct StatusPort {
@@ -342,7 +350,7 @@ impl StatusPort {
         let own = port.clone();
         std::thread::Builder::new()
             .name("printer".into())
-            .spawn(move || own.keep_up())
+            .spawn(move || own.keep_up(Self::once))
             .expect("a thread starts");
         port
     }
@@ -367,33 +375,55 @@ impl StatusPort {
         }
     }
 
-    fn keep_up(&self) {
+    /// One connection after another, each by `once`. A panic in one ends that one alone.
+    fn keep_up(&self, once: impl Fn(&Self, Option<u64>) -> u64) {
         let mut wait = None;
         while !self.closing.asked() {
-            self.heard.say(PrinterEvent::Attempting);
-            let next = |wait: Option<u64>| {
-                wait.map_or(values::FIRST_RECONNECT_S, |last| (last * 2).min(values::MOST_RECONNECT_S))
-            };
-            match self.connect() {
-                Ok(session) => {
-                    wait = Some(next(None));
-                    let detail = self.hear(&session);
-                    self.heard.say(PrinterEvent::Lost { detail });
-                }
-                Err(failure) => {
-                    wait = Some(next(wait));
-                    let detail = match &failure {
-                        Failure::AccessCode(why) | Failure::TurnedDown(why) => {
-                            format!("the printer refused the connection: {why}")
-                        }
-                        other => other.to_string(),
-                    };
-                    let (reason, next_try_s): (ConnectReason, _) = (failure.reason(), wait);
-                    self.heard.say(PrinterEvent::Failed { reason, detail, next_try_s });
-                }
-            }
-            if self.closing.wait(wait.unwrap_or_default() as f64 * self.waits.reconnect_second_s) {
+            let ended = self.heard.caught(|| once(self, wait));
+            let next = ended.unwrap_or_else(|| {
+                let next_try_s = next(wait);
+                let held = self.session().take();
+                let detail = FAULT.to_owned();
+                self.heard.say(match held {
+                    Some(session) => {
+                        session.over(detail.clone());
+                        PrinterEvent::Lost { detail }
+                    }
+                    None => {
+                        let (reason, next_try_s) = (ConnectReason::Other, Some(next_try_s));
+                        PrinterEvent::Failed { reason, detail, next_try_s }
+                    }
+                });
+                next_try_s
+            });
+            wait = Some(next);
+            if self.closing.wait(next as f64 * self.waits.reconnect_second_s) {
                 return;
+            }
+        }
+    }
+
+    /// Connect and hear the printer until the connection is over; the seconds to the next try, which
+    /// `wait` had before this one.
+    fn once(&self, wait: Option<u64>) -> u64 {
+        self.heard.say(PrinterEvent::Attempting);
+        match self.connect() {
+            Ok(session) => {
+                let detail = self.hear(&session);
+                self.heard.say(PrinterEvent::Lost { detail });
+                next(None)
+            }
+            Err(failure) => {
+                let detail = match &failure {
+                    Failure::AccessCode(why) | Failure::TurnedDown(why) => {
+                        format!("the printer refused the connection: {why}")
+                    }
+                    other => other.to_string(),
+                };
+                let next_try_s = next(wait);
+                let reason: ConnectReason = failure.reason();
+                self.heard.say(PrinterEvent::Failed { reason, detail, next_try_s: Some(next_try_s) });
+                next_try_s
             }
         }
     }
@@ -425,7 +455,14 @@ impl StatusPort {
     fn hear(&self, session: &Arc<Session>) -> String {
         let (own, every) = (session.clone(), length(self.waits.keep_alive_s));
         let keeper = std::thread::Builder::new().name("printer-alive".into());
-        keeper.spawn(move || own.keep_alive(every)).expect("a thread starts");
+        let heard = self.heard.clone();
+        let keep = move || {
+            // With nobody to ask a silent printer, the connection would never be made anew.
+            if heard.caught(|| own.keep_alive(every)).is_none() {
+                own.over(FAULT.into());
+            }
+        };
+        keeper.spawn(keep).expect("a thread starts");
         let tls_version = session.secure.form().tls_version.clone();
         self.heard.say(PrinterEvent::Connected { tls_version });
         let topic = values::report_topic(&self.place.serial);
@@ -483,6 +520,41 @@ mod tests {
         }
         assert_eq!(read(0, b"\x00\x01am"), Some((b"a".to_vec(), None, b"m".to_vec())));
         assert_eq!(read(2, b"\x00\x01a\x00\x09m"), Some((b"a".to_vec(), Some(9), b"m".to_vec())));
+    }
+
+    #[test]
+    fn a_panic_ends_one_try_and_the_next_is_made() {
+        let (tell, told) = std::sync::mpsc::channel();
+        let (events, faults) = (tell.clone(), tell);
+        let heard = Heard::new(
+            Arc::new(move |event| events.send(format!("{event:?}")).unwrap()),
+            Arc::new(move |name, said| faults.send(format!("{name}: {said}")).unwrap()),
+        );
+        let port = StatusPort {
+            place: Place {
+                host: "127.0.0.1".into(),
+                ports: Default::default(),
+                serial: "S".into(),
+                access_code: "x".into(),
+            },
+            waits: Waits { reconnect_second_s: 0.0, ..Waits::default() },
+            heard: Arc::new(heard),
+            closing: Stop::default(),
+            session: Mutex::default(),
+        };
+        let tries = std::cell::Cell::new(0);
+        port.keep_up(|port, _| {
+            tries.set(tries.get() + 1);
+            if tries.get() < 3 {
+                panic!("a fault");
+            }
+            port.closing.ask();
+            0
+        });
+        let told: Vec<_> = told.try_iter().collect();
+        assert_eq!((tries.get(), told.len()), (3, 4), "{told:?}");
+        assert_eq!(told[0], "printer: a fault");
+        assert!(told[1].contains("Failed") && told[1].contains(FAULT), "{}", told[1]);
     }
 
     #[test]

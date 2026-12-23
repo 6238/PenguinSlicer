@@ -2,9 +2,23 @@
 //! connector writes them.
 
 use std::io::Write;
+use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::dates::stamp;
+use crate::secrets::Secrets;
+
+/// What a fault's own words are cleaned of, once a command knows it.
+static SECRETS: OnceLock<Arc<Secrets>> = OnceLock::new();
+
+pub fn hide(secrets: &Arc<Secrets>) {
+    let _ = SECRETS.set(secrets.clone());
+}
+
+/// A text with a fault's own words in it, which may hold anything, as it may be shown.
+pub fn cleaned(text: &str) -> String {
+    SECRETS.get().map_or_else(|| text.to_owned(), |secrets| secrets.screen(text))
+}
 
 /// Say one line. A window that is gone stops nothing.
 pub fn say(line: &str) {

@@ -430,8 +430,9 @@ fn jobs(value: &Value) -> Outcome<Vec<Value>> {
         Value::Array(jobs) => jobs,
         _ => return other("sync answered jobs of the wrong shape (not a list)".into()),
     };
-    if jobs.iter().any(|job| text(job, "id").is_none_or(str::is_empty)) {
-        return other("sync answered a job of the wrong shape (one with no id)".into());
+    // The id goes into the file's name here and on the printer, and into addresses.
+    if jobs.iter().any(|job| !text(job, "id").is_some_and(is_job_id)) {
+        return other("sync answered a job of the wrong shape (one with no id of a job's form)".into());
     }
     Ok(jobs.iter().take(MAX_LISTED).cloned().collect())
 }
@@ -639,13 +640,14 @@ impl RelayClient {
         body: Option<Value>,
         token: &str,
         timeout_s: f64,
+        file: bool,
     ) -> Result<Answer, NoAnswer> {
         let mut headers =
             vec![("User-Agent".into(), version::user_agent()), (abilities::HEADER.into(), abilities::ours())];
         if !token.is_empty() {
             headers.push(("Authorization".into(), format!("Bearer {token}")));
         }
-        self.http.send(&Request { method, path, headers, body, timeout_s })
+        self.http.send(&Request { method, path, headers, body, timeout_s, file })
     }
 
     /// An answer that came: a redirect is an error, and any other says what PenguinSlicer can do.
@@ -670,7 +672,8 @@ impl RelayClient {
     ) -> Outcome<Reply> {
         let shown = format!("{method} {path}");
         let unreachable = |error| RelayError::Unreachable(format!("{shown} failed: {}", in_words(error)));
-        let mut answer = self.send(method, path.to_owned(), body, &token, timeout_s).map_err(unreachable)?;
+        let mut answer =
+            self.send(method, path.to_owned(), body, &token, timeout_s, false).map_err(unreachable)?;
         let pieces = std::mem::replace(&mut answer.body, Box::new(std::iter::empty()));
         let body = whole(pieces).map_err(unreachable)?;
         self.hear(&shown, &answer)?;
@@ -859,9 +862,13 @@ impl RelayClient {
     /// names it. The file takes its name only once it is whole and as described.
     pub fn download(&self, wanted: &Download) -> Outcome<()> {
         self.secrets.add_download(wanted.path);
+        // Written after the address, any other text could name another host.
+        if !wanted.path.starts_with('/') {
+            return other("the job's path to its file is of the wrong form".into());
+        }
         let shown = "GET /printer/download/<token>";
         let answer = self
-            .send("GET", wanted.path.to_owned(), None, "", self.request_s)
+            .send("GET", wanted.path.to_owned(), None, "", self.request_s, true)
             .map_err(|error| RelayError::Unreachable(format!("{shown} failed: {}", in_words(error))))?;
         self.hear(shown, &answer)?;
         failed("download", answer.status, retry_after(&answer))?;
@@ -901,6 +908,7 @@ fn take(answer: Answer, wanted: &Download, part: &Path, received: &mut u64) -> R
     if let Some(folder) = part.parent() {
         fs::create_dir_all(folder)?;
     }
+    let corrupt = |said: String| Err(NotTaken::Relay(RelayError::Corrupt(said)));
     let mut file = File::create(part)?;
     let mut sum = Sha256::new();
     for piece in answer.body {
@@ -911,12 +919,15 @@ fn take(answer: Answer, wanted: &Download, part: &Path, received: &mut u64) -> R
         if piece.is_empty() {
             continue;
         }
+        *received += piece.len() as u64;
+        // Before it is written, so that an answer with no end never fills the disk.
+        if let Some(size) = wanted.size.filter(|size| *received > *size) {
+            return corrupt(format!("the download gave more than the {size} bytes PenguinSlicer said"));
+        }
         file.write_all(&piece)?;
         sum.update(&piece);
-        *received += piece.len() as u64;
         (wanted.progress)(*received);
     }
-    let corrupt = |said: String| Err(NotTaken::Relay(RelayError::Corrupt(said)));
     if let Some(size) = wanted.size.filter(|size| size != received) {
         return corrupt(format!("the download gave {received} bytes; PenguinSlicer said {size}"));
     }
@@ -1018,6 +1029,9 @@ mod tests {
                 _ => 20.0,
             };
             assert_eq!(request.timeout_s, timeout_s, "{what}");
+            // Only the sliced file may take as long as its bytes come.
+            let whole_s = (what != "download").then_some(timeout_s + 1.0);
+            assert_eq!(request.whole_s(16_384), whole_s, "{what}");
         }
         let (client, http) = answering(200, json!({}));
         client.set_token("");
@@ -1146,7 +1160,7 @@ mod tests {
         assert!(answer == expected, "{answer:?}");
         assert_eq!(synced(json!({"remove": vec![json!({"file": "a"}); 300]})).remove.len(), MAX_REMOVE);
         assert_eq!(synced(json!({"forget": vec![P1; 60]})).forget.len(), MAX_LISTED);
-        assert_eq!(synced(json!({"jobs": vec![json!({"id": "j"}); 60]})).jobs.len(), MAX_LISTED);
+        assert_eq!(synced(json!({"jobs": vec![json!({"id": "j0123456"}); 60]})).jobs.len(), MAX_LISTED);
     }
 
     /// Whether an item is read once `change` made it another, for each of the changes.
@@ -1253,9 +1267,13 @@ mod tests {
 
     #[test]
     fn jobs_of_another_form_fail_the_sync_and_are_not_shown() {
-        for wrong in
-            [json!({}), json!([{"id": ""}]), json!([{"id": "j1"}, {"download": "/SECRET"}]), json!(["x"])]
-        {
+        for wrong in [
+            json!({}),
+            json!([{"id": ""}]),
+            json!([{"id": "j0123456"}, {"download": "/SECRET"}]),
+            json!(["x"]),
+            json!([{"id": "j../../SECRET"}]),
+        ] {
             let error = answering(200, json!({"jobs": wrong})).0.sync(Fields::new(), false).unwrap_err();
             assert!(
                 error.to_string().contains("of the wrong shape") && !error.to_string().contains("SECRET")
@@ -1560,6 +1578,28 @@ mod tests {
             (other, files),
             (corrupt("the download's checksum does not match PenguinSlicer's"), vec![])
         );
+    }
+
+    #[test]
+    fn a_file_longer_than_described_is_ended_at_once() {
+        let (long, seen, files) = downloaded(&["abc", "defg", "h"], None, Some(6), None, 0);
+        let said = "the download gave more than the 6 bytes PenguinSlicer said";
+        assert_eq!((long, seen, files), (Err(RelayError::Corrupt(said.into())), vec![3], vec![]));
+    }
+
+    #[test]
+    fn a_download_is_from_penguinslicers_own_address() {
+        let (client, http) = answering(200, json!({}));
+        let folder = Folder::new();
+        let asked = Download {
+            path: "@another.example/file",
+            to: &folder.path().join("a.3mf"),
+            size: None,
+            sha256: None,
+            progress: &|_| {},
+            cancelled: &|| false,
+        };
+        assert!(client.download(&asked).is_err() && http.asked().is_empty());
     }
 
     #[test]

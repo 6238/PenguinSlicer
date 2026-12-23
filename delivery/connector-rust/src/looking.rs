@@ -23,6 +23,7 @@ use crate::connections::Failure;
 use crate::connections::announcements::{self, Announced};
 use crate::connections::certificate::{Certificate, reduced_issuer};
 use crate::dates::time_of_day;
+use crate::faults::told;
 use crate::last_connection::{self, By, LastConnection};
 use crate::observe::{self, Asked, Network, Probe, Search, digest, travelling};
 use crate::outage::{Case, Outage};
@@ -32,6 +33,7 @@ use crate::printer_values::ANNOUNCED_PORT;
 use crate::python_json;
 use crate::settings::Printer;
 use crate::settings_writer::{Changed, Key, SettingsWriter};
+use crate::system::{OnFault, last_place};
 use crate::telemetry::fields;
 use crate::timing::Timing;
 use crate::watches::PrinterWatch;
@@ -394,6 +396,11 @@ impl Looking {
         // A slicer on the same computer, or a firewall, may have the port: then without a word.
         let Ok(mut next) = listen() else { return };
         let me = Arc::downgrade(self);
+        let (name, tell) = ("announcements", self.around.tell.clone());
+        let on_fault: OnFault = Arc::new(move |name: &str, said: &str| {
+            let fault = Fault { kind: "Panic".into(), message: said.to_owned(), place: last_place() };
+            tell.error("other", &fault, None, Some(&format!("a fault in the work of {name}")));
+        });
         let hear = move || {
             while !ended.load(Ordering::SeqCst) {
                 let Ok(seen) = next() else { return };
@@ -405,8 +412,11 @@ impl Looking {
                 }
             }
         };
-        // Without a thread nothing is heard, as without the port.
-        let _ = std::thread::Builder::new().name("announcements".into()).spawn(hear);
+        // Without a thread nothing is heard, as without the port. After a panic nothing more is until
+        // the next outage: the search goes on without it.
+        let _ = std::thread::Builder::new().name(name.into()).spawn(move || {
+            let _ = told(name, &on_fault, hear);
+        });
     }
 
     /// An announcement heard, any printer's. It is looked at in a later piece of work.

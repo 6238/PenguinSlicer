@@ -18,6 +18,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::connections::one_line;
+use crate::faults::carried;
 use crate::relay_client::{in_words, over_https};
 use crate::run_lock::RunLock;
 use crate::screen::say;
@@ -345,7 +346,7 @@ fn fetch(
     let (tell, heard) = sync_channel(4);
     let url = url.to_owned();
     std::thread::spawn(move || {
-        let last = request(&url, &tell).unwrap_or_else(Heard::Failed);
+        let last = carried(|| request(&url, &tell)).flatten().unwrap_or_else(Heard::Failed);
         let _ = tell.send(last);
     });
     listen(&heard, limits, keep)

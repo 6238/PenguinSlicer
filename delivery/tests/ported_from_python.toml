@@ -184,7 +184,11 @@ hash = "6815b59feb7b5645a0c67527abb374226e7cf488"
 rust = ["src/relay_client.rs", "src/relay_client/over_https.rs"]
 differs = """
 The sentence of an answer that is no whole JSON, or JSON of another shape, does not name the place in the text
-or the Python type"""
+or the Python type. A request has an end to the whole of it, where Python's has one for each wait: `over_https.rs`,
+an_answer_that_trickles_in_has_an_end_and_a_file_has_none. A download ends at the size the job names, not after it,
+and only from a path; a job's id has the form of one, or the sync fails, where Python takes any text:
+`relay_client.rs`, a_file_longer_than_described_is_ended_at_once, a_download_is_from_penguinslicers_own_address,
+jobs_of_another_form_fail_the_sync_and_are_not_shown"""
 
 ["penguin_delivery_connector/retrying.py"]
 hash = "2ebc355d42b446d0c2649540ba3e46c037f93b7a"

@@ -339,6 +339,13 @@ mod tests {
         parse(&typed.iter().map(|word| word.to_string()).collect::<Vec<_>>())
     }
 
+    /// Both connectors keep it there: with another name a user of the Python one would pair again.
+    #[test]
+    fn the_settings_folder_is_beside_the_program_under_the_name_both_connectors_use() {
+        let program = Path::new("folder").join("penguinslicer-connector");
+        assert_eq!(home_of(&Asked::default(), &program), Path::new("folder").join("printer-connector"));
+    }
+
     #[test]
     fn the_options_of_a_start() {
         let asked = parsed(&[

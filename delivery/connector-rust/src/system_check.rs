@@ -13,6 +13,7 @@ use std::thread::Builder;
 use std::time::Duration;
 
 use crate::connections::{Failure, Left, within};
+use crate::faults::{carried, take};
 
 /// The longest a system's tool may take before it counts as saying nothing.
 pub const TOOL_LIMIT_S: f64 = 5.0;
@@ -99,12 +100,12 @@ pub fn run_tool(argv: &[String], limit_s: f64) -> Option<Ran> {
     #[cfg(unix)]
     crate::swap::never_by_a_shell(&mut command).ok()?;
     let mut child = command.spawn().ok()?;
-    let ran = heard(&mut child, &within(limit_s));
-    if ran.is_none() {
+    let ran = carried(|| heard(&mut child, &within(limit_s)));
+    if !matches!(ran, Ok(Some(_))) {
         let _ = child.kill();
         let _ = child.wait();
     }
-    ran
+    take(ran)
 }
 
 fn heard(child: &mut Child, left: Left) -> Option<Ran> {
@@ -113,11 +114,12 @@ fn heard(child: &mut Child, left: Left) -> Option<Ran> {
     let read = move || {
         let mut bytes = Vec::new();
         let whole = printed.take(MOST_OUTPUT + 1).read_to_end(&mut bytes).is_ok();
-        let _ = give.send((whole && bytes.len() as u64 <= MOST_OUTPUT).then_some(bytes));
+        (whole && bytes.len() as u64 <= MOST_OUTPUT).then_some(bytes)
     };
     // Apart, since a read waits for as long as the tool stays silent.
+    let read = move || drop(give.send(carried(read)));
     Builder::new().name("tool".into()).spawn(read).ok()?;
-    let bytes = given.recv_timeout(left().ok()?).ok()??;
+    let bytes = take(given.recv_timeout(left().ok()?).ok()?)?;
     let status = loop {
         if let Some(status) = child.try_wait().ok()? {
             break status.code();

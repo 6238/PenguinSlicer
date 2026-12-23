@@ -627,6 +627,7 @@ mod tests {
             headers: vec![],
             body: Some(json!({"a": [1, 2]})),
             timeout_s: 20.0,
+            file: false,
         };
         let http = FakeHttp::new(|request| match request.path.as_str() {
             "/late" => Err(NoAnswer::ReadTimeout),

@@ -33,23 +33,27 @@ impl Https {
         }
         match request.body_text() {
             Some(text) => {
-                self.run(asked.header("Content-Type", "application/json").body(text)?, request.timeout_s)
+                let whole_s = request.whole_s(text.len());
+                let asked = asked.header("Content-Type", "application/json").body(text)?;
+                self.run(asked, request.timeout_s, whole_s)
             }
-            None => self.run(asked.body(())?, request.timeout_s),
+            None => self.run(asked.body(())?, request.timeout_s, request.whole_s(0)),
         }
     }
 
-    /// Each wait is limited for itself, so that a file may take as long as it likes while its bytes
-    /// come.
+    /// Each wait is limited for itself, and the whole by `whole_s`.
     fn run<S: AsSendBody>(
         &self,
         asked: http::Request<S>,
         timeout_s: f64,
+        whole_s: Option<f64>,
     ) -> Result<http::Response<ureq::Body>, Error> {
-        let most = Some(length(timeout_s).max(Duration::from_millis(1)));
+        let at_most = |seconds| length(seconds).max(Duration::from_millis(1));
+        let most = Some(at_most(timeout_s));
         let asked = self
             .agent
             .configure_request(asked)
+            .timeout_global(whole_s.map(at_most))
             .timeout_resolve(most)
             .timeout_connect(most)
             .timeout_recv_response(most)
@@ -165,7 +169,14 @@ mod tests {
     fn ask(address: &str, body: Option<serde_json::Value>, timeout_s: f64) -> Result<Answer, NoAnswer> {
         let method = if body.is_some() { "POST" } else { "GET" };
         let headers = vec![("User-Agent".into(), "me/1".into()), ("X-One".into(), "1".into())];
-        Https::new(address).send(&Request { method, path: "/a?b=c".into(), headers, body, timeout_s })
+        Https::new(address).send(&Request {
+            method,
+            path: "/a?b=c".into(),
+            headers,
+            body,
+            timeout_s,
+            file: false,
+        })
     }
 
     fn read(answer: Answer) -> Result<Vec<u8>, NoAnswer> {
@@ -230,6 +241,37 @@ mod tests {
             drop(over);
             serves.join().unwrap();
         }
+    }
+
+    /// A byte at a time, each well within the wait for one. Without an end to the whole request it
+    /// would last ten seconds, and then be taken for an answer.
+    #[test]
+    fn an_answer_that_trickles_in_has_an_end_and_a_file_has_none() {
+        let trickles = |bytes: usize| {
+            server(move |mut stream| {
+                let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {bytes}\r\n\r\n");
+                let _ = stream.write_all(head.as_bytes());
+                for _ in 0..bytes {
+                    if stream.write_all(b"x").is_err() {
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            })
+        };
+        let fetch = |address: &str, whole_s| {
+            let https = Https::new(address);
+            let asked = http::Request::builder().uri(format!("{address}/")).body(()).unwrap();
+            https.run(asked, 20.0, whole_s).map_err(|error| failure(&error)).and_then(|answer| {
+                pieces(answer.into_body()).collect::<Result<Vec<_>, _>>().map(|all| all.concat().len())
+            })
+        };
+        let (address, serves) = trickles(2000);
+        assert_eq!(fetch(&address, Some(0.1)), Err(NoAnswer::ReadTimeout));
+        serves.join().unwrap();
+        let (address, serves) = trickles(30);
+        assert_eq!(fetch(&address, None), Ok(30));
+        serves.join().unwrap();
     }
 
     #[test]

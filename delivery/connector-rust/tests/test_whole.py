@@ -10,7 +10,7 @@ import re
 import unittest
 
 import test_connections as connections
-from programs import HANG_GUARD_S, MAC, OWN, SYSTEM, ProgramCase
+from programs import HANG_GUARD_S, Hung, MAC, OWN, SYSTEM, ProgramCase
 from relay_stand_in import FAMILY, Relay
 
 PRINTER = "p0123456789abcdef"
@@ -34,8 +34,8 @@ class Whole(ProgramCase):
         self.addCleanup(printer.stop)
         return printer
 
-    def run_whole(self):
-        return self.start("run", *INTERVALS)
+    def run_whole(self, *more):
+        return self.start("run", *INTERVALS, *more)
 
     def stop(self, process):
         """Ctrl-C; (the status, what it said)."""
@@ -44,9 +44,10 @@ class Whole(ProgramCase):
         return process.returncode, said
 
     def until(self, printer, test, what):
-        self.assertTrue(printer.wait_for(test, HANG_GUARD_S), what)
+        if not printer.wait_for(test, HANG_GUARD_S):
+            raise Hung(what)
 
-    def pair_and_add(self, printer):
+    def pair_and_add(self, printer, family=FAMILY):
         """The connector paired by the code it shows, and the printer added from the page."""
         (self.home / "config.toml").unlink()
         self.server.serve(OWN, self.installed)
@@ -55,7 +56,7 @@ class Whole(ProgramCase):
         self.server.typed = re.search(r"Pairing code:  (\w{4}-\w{4})\n", said)[1].replace("-", "")
         process = self.run_whole()
         self.server.wait_for("sync", process=process)
-        self.server.printers = [{"printer": PRINTER, "name": "Shop H2S", "printer_family": FAMILY}]
+        self.server.printers = [{"printer": PRINTER, "name": "Shop H2S", "printer_family": family}]
         self.server.say(connection_changes=[{
             "id": "c0123456789abcdef", "printer": PRINTER, "add": True, "values": {
                 "serial": SERIAL, "access_code": CODE,
@@ -118,6 +119,52 @@ class Whole(ProgramCase):
             self.assertNotIn(secret, log + said + json.dumps(self.server.events()))
         self.the_next_process_is_another_to_the_start_gate(printer)
         self.status_and_a_new_code()
+
+    def test_what_run_joins_beside_a_print(self):
+        """The harness's wiring (src/wire.rs) is another, so only this holds that `run` gives the held
+        sync a thread of its own, passes the printer's messages on cleaned, takes the folders out of
+        its reports, puts a light back at the stop, and looks at the network in an outage."""
+        printer = self.printer("nozzle_new_form", camera={"video": "silent"})
+        # Of a model not seen yet the printer's own answer goes into a report.
+        process = self.pair_and_add(printer, {**FAMILY, "standing": "believed"})
+
+        self.server.wait_until(lambda: self.server.holding, "no sync was held")
+        printer.publish({"gcode_state": "RUNNING", "gcode_file": "other.gcode.3mf"})
+        self.server.wait_until(lambda: self.server.beside, "a held sync held up the next one")
+
+        printer.publish_message({"print": {"command": "push_status", "said": f"<{CODE}>"}})
+        printer.publish_message({"info": {"command": "get_version", "module": [
+            {"name": "ota", "product_name": "Bambu Lab X1", "sn": SERIAL, "said": str(self.home)}]}})
+
+        def light():
+            return {entry["node"]: entry["mode"] for entry in printer.status["lights_report"]}
+
+        before = light()
+        self.server.say(pictures_asked=[{
+            "picture": "i0123456789abcdef", "printer": PRINTER, "camera": {
+                "form": "rtsps", "port": printer.camera.port, "path": "/streaming/live/1"}}])
+        self.until(printer, lambda: light() != before, "the light was not turned on")
+        status, said = self.stop(process)
+        self.assertEqual((status, light()), (0, before), said)
+        # The last reports, sent at the stop: what the printer said came before its light's word.
+        told = [body for route, body in self.server.heard if route == "telemetry"]
+        messages = json.dumps([body.get("printer_messages") for body in told])
+        self.assertIn("said", messages)
+        self.assertNotIn(CODE, messages)
+        self.assertIn("access_code_found", messages)
+        reports = json.dumps([body["reports"] for body in told])
+        self.assertIn("believed_model_answer", reports)
+        self.assertNotIn(self.folder.name, reports)
+        self.assertIn("<home>", reports)
+
+        printer.stop()
+        # It never searches: that would ask this computer's own network.
+        process = self.run_whole("--search-after-seconds=1000000", "--no-status-seconds=0.1",
+                                 "--first-status-seconds=0.1", "--port-seconds=1")
+        entry = self.of_printer(process, lambda entry: (entry.get("outage") or {}).get(
+            "case", "not_known") != "not_known")
+        self.assertEqual(entry["state"], "unreachable")
+        self.assertEqual(self.stop(process)[0], 0)
 
     def the_next_process_is_another_to_the_start_gate(self, printer):
         """The start gate tells two connectors with one token apart by `instance` alone, so two

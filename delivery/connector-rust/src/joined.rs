@@ -4,6 +4,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock, Weak};
 
 use serde_json::{Value, json};
@@ -90,6 +91,7 @@ pub fn run(start: Start) -> Result<(), String> {
     };
     let relay = Arc::new(client(&settings.token));
     let secrets = relay.secrets().clone();
+    screen::hide(&secrets);
     let teller = |telemetry, settings: &Settings| {
         let log_file = LogFile::new(Home(home.clone()).logs());
         Teller::new(
@@ -133,7 +135,7 @@ pub fn run(start: Start) -> Result<(), String> {
     let failed = |fault: Fault| {
         tell.error("starting", &fault, None, None);
         stopped("error");
-        format!("could not start: {}", fault.message)
+        format!("could not start: {}", screen::cleaned(&fault.message))
     };
     paths::own_folder(&downloads).map_err(|error| crate::commands::cannot_write(&home, &error))?;
 
@@ -156,8 +158,15 @@ pub fn run(start: Start) -> Result<(), String> {
     tell_started(&*tell, &text, &settings, &home, more);
 
     let on_fault = {
-        let tell = tell.clone();
+        let (tell, shown) = (tell.clone(), AtomicBool::new(false));
         Arc::new(move |name: &str, said: &str| {
+            // Once a run, since a fault may come again at each try.
+            if !shown.swap(true, Ordering::SeqCst) {
+                tell.say(
+                    "Something went wrong inside the printer connector. It goes on. Its log file says what \
+                     happened.",
+                );
+            }
             let fault = Fault { kind: "Panic".into(), message: said.to_owned(), place: last_place() };
             tell.error("other", &fault, None, Some(&format!("a fault in the work of {name}")));
         })

@@ -12,7 +12,7 @@ fn main() -> ExitCode {
         let place = fault.place.map(|place| format!(" ({place})")).unwrap_or_default();
         screen::say(&format!(
             "error: the printer connector stopped, because of a fault in it: {}{place}",
-            fault.message
+            screen::cleaned(&fault.message)
         ));
         commands::FAILED
     });
