@@ -78,6 +78,10 @@ class Wire:
         self._read = b''
         self._said = []
         self._asks = 0
+        #: What takes the events of each connected printer, by its serial number.
+        self.listeners = {}
+        self._events = deque()
+        self._taking = False
 
     def tell(self, what, **fields):
         """Kept until the next question or `done`, which go in the same write."""
@@ -128,7 +132,24 @@ class Wire:
         line, _, self._read = self._read.partition(b'\n')
         message = json.loads(line)
         Clock.now, Clock.wall = message['now'], message['wall']
+        self._take(message.get('events') or ())
         return message
+
+    def _take(self, events):
+        """The events that came with a line, before anything is done about the line itself. One
+        that comes while another is taken (which may ask a question) is taken after it."""
+        self._events.extend(events)
+        if self._taking:
+            return
+        self._taking = True
+        try:
+            while self._events:
+                event = self._events.popleft()
+                if event.get('printer') not in self.listeners:
+                    raise Mistake(f'an event of a printer that is not connected: {event}')
+                self.listeners[event['printer']](event)
+        finally:
+            self._taking = False
 
 
 # --- the relay's transport -------------------------------------------------------------------
@@ -235,10 +256,12 @@ class _MqttClient:
 
 
 class Library:
-    """bambulabs_api.Printer as `PrinterLink` meets it, fed by the answers to `hear`."""
+    """bambulabs_api.Printer as `PrinterLink` meets it, fed by the events of the wire."""
 
-    def __init__(self, ask_report):
-        self.mqtt_client = _MqttClient(ask_report)
+    def __init__(self, wire, serial):
+        self._wire = wire
+        self._serial = serial
+        self.mqtt_client = _MqttClient(lambda: wire.ask('ask_report', printer=serial))
         self._connected = False
 
     def take(self, event):
@@ -252,13 +275,15 @@ class Library:
             self._connected = False
             client.on_disconnect_handler(client, None, None, None, None, None)
         else:
-            raise Mistake(f'unknown event of hear: {event}')
+            raise Mistake(f'unknown event: {event}')
 
     def mqtt_start(self):
-        pass
+        self._wire.listeners[self._serial] = self.take
+        self._wire.ask('connect', printer=self._serial)
 
     def mqtt_stop(self):
-        pass
+        if self._wire.listeners.pop(self._serial, None) is not None:
+            self._wire.tell('disconnect', printer=self._serial)
 
     def mqtt_client_connected(self):
         return self._connected
@@ -273,24 +298,14 @@ class Printer(printer_module.PrinterLink):
 
     def __init__(self, wire, entry, log):
         self._wire = wire
-        self._library = Library(lambda: wire.ask('ask_report', printer=entry.printer_serial))
         super().__init__(entry.printer_ip, entry.printer_serial, entry.access_code,
                          model=entry.printer_model or None, log=log,
-                         printer_factory=lambda *_args: self._library,
+                         printer_factory=lambda *_args: Library(wire,
+                                                                        entry.printer_serial),
                          ports=entry.printer_ports(), clock=lambda: Clock.now,
-                         wall_clock=lambda: Clock.wall, sleep=self._sleep_and_hear)
-
-    def _hear(self):
-        for event in self._wire.ask('hear', printer=self.serial)['events']:
-            self._library.take(event)
-
-    def _sleep_and_hear(self, seconds):
-        # `before_start` waits for a report without taking a picture.
-        self._wire.ask('sleep', seconds=seconds)
-        self._hear()
+                         wall_clock=lambda: Clock.wall, sleep=lambda seconds: wire.ask('sleep', seconds=seconds))
 
     def snapshot(self):
-        self._hear()
         picture = super().snapshot()
         self._wire.tell('read', printer=self.serial, state=picture['state'],
                         whole=picture.get('whole') is not False,

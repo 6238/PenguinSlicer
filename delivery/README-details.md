@@ -6273,15 +6273,16 @@ relay's url map, and no other.
 
 **The property tests are not in the fast suite.** The three of them (the two random ones
 of `test_start_decided.py` and the random faults of `test_link_faults.py`, marker
-`properties`) run 260 random sequences in about 25 s on two workers,
-more than the rest of the fast suite together, so `make -C delivery test-properties` runs them, before a commit and in every
-review. The fast suite keeps, in `tests/test_fixed_sequences.py`, one sequence written out by
+`properties`) run 260 random sequences in about 25 s on two workers, about half as long as
+the whole fast suite, so `make -C delivery test-properties` runs them, before a commit and in
+every review. The fast suite keeps, in `tests/test_fixed_sequences.py`, one sequence written out by
 hand for each of nine known faults (its docstring names them), run through the same
-functions with the same invariants. Seven of the nine (G2, G9, G12, G13, N1, N3, N7) are
-caught by the random sequences as well. Two are caught only by the fixed sequences: G4
-(no wait for a free printer before the start gate is asked) and N2 (the note written only
-after the start command): the random sequences no longer reach them, so with either fault
-put back `make -C delivery test-properties` passes and only the fast suite fails.
+functions with the same invariants. Seven of the nine (G2, G9, G12, G13, N1, N2, N7) are
+caught by the random sequences as well, as seen on Wed 2026-12-23 with each fault put back.
+The fast suite alone catches the other two: G4 (no wait for a free printer before the start
+gate is asked) and N3 (a hold rebuilt from a `sending` note claims the command went), so
+with either of them put back `make -C delivery test-properties` passes. Which sequences are
+drawn follows from the text of the property tests, so a change to one can change this list.
 
 **A real bug fails the properties target within about a minute.** A failing sequence is
 reported as it was found, never shrunk (`PROPERTY_SETTINGS` in `tests/link_faults.py`):
@@ -6493,7 +6494,7 @@ is killed leaves only its files behind, and whatever it does is seen only from o
 
 | File | Holds |
 |---|---|
-| `wire.py` | The harness's end of the wire: `Process`, which starts a connector, sends it commands and answers its questions, and the guard that ends a silent one after `GUARD_SECONDS` |
+| `wire.py` | The harness's end of the wire, on Python's standard library alone, since the Rust project's tests use it too: `Process`, which starts a connector, sends it commands and answers its questions, and the guard that ends a silent one after `GUARD_SECONDS` |
 | `python_build.py` | The Python test build: the real run loop, relay client, settings file, note of a start and `PrinterLink`, over the wire |
 | `process_shop.py` | `ProcessShop`, a `Shop` whose connector is such a process |
 | `recording.py`, `examples/` | Whole recorded exchanges, and what records and plays them |
@@ -6510,14 +6511,19 @@ state in its folder, on the relay or at the printer. There is no way to look ins
 
 **What it costs.** One Python with the connector imported starts at the first process of a test
 run and forks each connector from itself: about 0.1 s once, then 2 to 4 ms for each connector and
-0.05 ms for each question or command. The tests of `test_start_decided.py` take about twice
-as long as with the run loop in pytest's process. That Python and every process it forked end
+0.05 ms for each question or command. The tests of `test_start_decided.py` take about 1.7 times
+as long as with the run loop in pytest's process (8.8 s against 5.1 s on a quiet machine). That Python and every process it forked end
 with the test run, and `tests/conftest.py` ends the ones a test left.
 
 **When the wire changes, or what a connector asks changes,** `test_harness.py` fails at the
 recorded exchange that differs. Read the difference, and when it is meant, record the exchanges
 again with `.venv/bin/python tests/harness/recording.py` in `delivery/`. The ids and times of the relay's
 answers change with each recording.
+
+**The Rust test build** speaks the wire only as far as `open`, a `tick` that does nothing, and
+`close`. `test_the_two_ends_of_the_wire_agree` plays those three to it and is skipped unless
+`PENGUIN_TEST_CONNECTOR` names one; `make -C delivery/connector-rust test` plays the same to
+the test build it makes, and so does the build workflow.
 
 **A planted fault.** `python_connector('skip-the-note')` is the Python test build without the
 note written before the start command. `test_harness.py` shows that the tests which must see it fail.
