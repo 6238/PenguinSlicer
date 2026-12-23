@@ -6787,8 +6787,8 @@ collects the result.
 Guide: [How it is tested](README.md#how-it-is-tested).
 
 The front server is its own `uv` project in `front/`, whose commands run with
-`make -C front ...`: `install`, `test` (random order on each run), `test-parallel`
-(`WORKERS`, default 2) and `coverage` (branch coverage, failing under 100%), built; and
+`make -C front ...`: `install`, `test` (random order on each run, on `WORKERS` processes,
+half the machine's processors unless set, `workers.mk`; `test-parallel` is the same) and `coverage` (branch coverage, failing under 100%), built; and
 outside the fast suite, built in phase 3 ([Running hosted](#running-hosted)): `test-r2`, the
 calibration run against a real R2 bucket; `test-hosted`, the deploy check, run
 against the hosted service after each deploy; `log`, the command that reads the log bucket;
@@ -6796,7 +6796,7 @@ against the hosted service after each deploy; `log`, the command that reads the 
 `measure-hosted`, the measurements only the hosted service can make. Each target that runs pytest runs it from the project's
 environment, bounded on pytest's own process by `timeout` (`RUN_LIMIT_S`, 600) and by
 `prlimit` on its address space (`RUN_MEMORY`, 4G); each test is bounded to 30 seconds by
-pytest-timeout. The targets set `MALLOC_ARENA_MAX=2`: glibc reserves 64 MB of address
+pytest-timeout, by a signal, so a test that hangs fails and the run goes on. The targets set `MALLOC_ARENA_MAX=2`: glibc reserves 64 MB of address
 space for each thread's own allocation arena, up to eight for each processor, and the test
 of forty progress streams holds about seventy threads, which with an arena each passed the
 4G limit and failed to start threads (seen on an aarch64 Linux machine, Fri 2026-11-27,
@@ -6922,8 +6922,13 @@ order, any number of times. A test that fails once is fixed at its cause, never 
   suite went from about 10 s on one worker (6 s on two) to about 3.8 s (2.7 s on two), Fri
   2026-11-27, Pacific time, on 776 tests; on 1,028 tests, with the search for secrets after
   each, it was 7 to 12 s on one worker and 5 to 6 s on two, Fri 2026-11-27, Pacific time,
-  on a machine shared with three other builds. What remains of an application's cost is mostly the web
-  framework compiling its routes, about 2.5 ms. A test of the following
+  on a machine shared with three other builds. By Wed 2026-12-23 an application's cost was mostly
+  the web framework compiling a small function for each of its routes, two fifths of the suite's
+  time: `test_support/routes_once.py`, which the suites of `front/`, `slice/` and `delivery/` install,
+  now keeps those functions for the run. The suite also reads the certificates once, makes the
+  wizard's built folder and the stand-in printer connector's once and read only
+  (`front_helpers.SHARED`; a test that changes one makes its own under its `tmp_path` first),
+  and its stand-ins (`front_fakes.LoopbackServer`) stop at once instead of at their next look. A test of the following
   waits for its next wait on the fake clock by a clock that notes each wait
   (`Recording.next_wait` in `tests/test_following.py`), never by counting sleepers, which
   can still count a sleeper that has just been woken.

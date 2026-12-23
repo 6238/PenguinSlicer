@@ -4270,9 +4270,8 @@ only, and the reviewers read them without running them):
 
 | Target | What it runs |
 |---|---|
-| `make test` | The fast suite, in random order: no Orca, no network, no waiting, each test in its own temporary folder. |
-| `make test-parallel` | The fast suite on `WORKERS` worker processes (default 2). |
-| `make test-flakes` | The fast suite `RUNS` times (default 10) on `WORKERS` workers, each run with a new random seed, which it prints first. |
+| `make test` | The fast suite, in random order, on `WORKERS` processes (half the machine's processors unless set, `workers.mk`): no Orca, no network, no waiting, each test in its own temporary folder. `make test-parallel` is the same. |
+| `make test-flakes` | The fast suite `RUNS` times (default 10) on `WORKERS` processes, each run with a new random seed, which it prints first. |
 | `make coverage` | Branch coverage of the package under the fast suite; fails under 100%. |
 | `make test-upstream` | The upstream check: the tests that run the real Orca (`tests_orca/`), one at a time, with each test's time, after `make orca-source`. `make test-orca` is the same. |
 | `make orca-source` | Fetches and verifies the pinned Orca's source into `tools/orca-source/` (see [The table of settings](#the-table-of-settings)). |

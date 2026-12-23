@@ -2,8 +2,8 @@
 
 UV ?= uv
 PYTEST = $(UV) run --project $(CURDIR) pytest
-# Parallel test workers (this machine's rules allow two) and the runs of test-flakes.
-WORKERS ?= 2
+include $(CURDIR)/../workers.mk
+# The runs of test-flakes.
 RUNS ?= 10
 
 # The Python environment and Orca Slicer (slice/tools/orca, pinned in scripts/install-orca.sh).
@@ -26,14 +26,11 @@ settings-table: orca-source
 
 # The fast suite: no Orca, no network, no waiting. Random order on every run (rerun one order
 # with `--randomly-seed=<seed>`). Quiet (-q), so a passing run stays under a hundred lines; the
-# seed is printed here, since -q hides pytest-randomly's own header.
-test:
+# seed is printed here, since -q hides pytest-randomly's own header. On WORKERS processes
+# (workers.mk).
+test test-parallel:
 	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
-	$(PYTEST) -q -p randomly --randomly-seed=$$seed $(CURDIR)/tests
-
-# The fast suite on WORKERS worker processes.
-test-parallel:
-	$(PYTEST) -q -n $(WORKERS) $(CURDIR)/tests
+	$(PYTEST) -q -n $(WORKERS) $(SLOWEST) -p randomly --randomly-seed=$$seed $(CURDIR)/tests
 
 # The fast suite RUNS times on WORKERS workers, each run in a new random order: the seed is
 # drawn fresh from /dev/urandom and printed, so a failing order can be rerun with

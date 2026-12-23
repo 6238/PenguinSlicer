@@ -53,23 +53,21 @@ previous-connector:
 UV := uv run --project $(CURDIR)
 FAST := -m "not threads and not simulator and not properties and not uv"
 REPEATS ?= 10
+include $(CURDIR)/../workers.mk
 
 install:
 	uv sync --project $(CURDIR)
 
 # Random order; -q hides pytest-randomly's own header, so the seed is drawn and printed here
-# (rerun one order with `--randomly-seed=<seed>`).
-test:
+# (rerun one order with `--randomly-seed=<seed>`). On WORKERS processes (workers.mk).
+test test-parallel:
 	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
-	$(UV) pytest -q $(FAST) -p randomly --randomly-seed=$$seed
-
-test-parallel:
-	$(UV) pytest -q $(FAST) -n 2
+	$(UV) pytest -q $(FAST) -n $(WORKERS) $(SLOWEST) -p randomly --randomly-seed=$$seed
 
 test-repeat:
 	@for run in $$(seq 1 $(REPEATS)); do \
 		echo "== run $$run of $(REPEATS)"; \
-		$(UV) pytest -q $(FAST) -p randomly || exit 1; \
+		$(UV) pytest -q $(FAST) -n $(WORKERS) -p randomly || exit 1; \
 	done
 
 slowest:

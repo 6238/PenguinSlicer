@@ -2,8 +2,7 @@
 	image-check image-check-local measure-hosted profile-to-default
 
 UV ?= uv
-# Parallel test workers: this machine's rules allow two.
-WORKERS ?= 2
+include $(CURDIR)/../workers.mk
 # Every run of pytest is bounded on pytest's own process, never on a wrapper such as
 # `uv run`, which a timeout would kill while leaving pytest running: a wall-clock limit for
 # the whole run and a limit on its address space, so a test looping on a fake clock fails
@@ -26,14 +25,10 @@ install:
 # Random order on every run (pytest-randomly prints the seed; rerun one order with
 # `--randomly-seed=<seed>`).
 # Quiet (-q), so a passing run stays under a hundred lines; the seed is printed here, since -q
-# hides pytest-randomly's own header.
-test:
+# hides pytest-randomly's own header. On WORKERS processes (workers.mk).
+test test-parallel:
 	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
-	$(PYTEST) -q -p randomly --randomly-seed=$$seed $(CURDIR)/tests
-
-# The fast suite on WORKERS worker processes.
-test-parallel:
-	$(PYTEST) -q -n $(WORKERS) $(CURDIR)/tests
+	$(PYTEST) -q -n $(WORKERS) $(SLOWEST) -p randomly --randomly-seed=$$seed $(CURDIR)/tests
 
 # The calibration run of the stand-in for Onshape, outside every suite, run by hand once the
 # PenguinSlicer Onshape app exists: its client identifier filled in deploy/settings.toml and

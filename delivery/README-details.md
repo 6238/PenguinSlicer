@@ -5995,10 +5995,9 @@ test's end.
 
 Beyond the sentences, the connector's old name is in no tracked file of the repository, in
 its text or its name, in any letter case: `contracts/scripts/check_no_old_name.py`, which
-`tests/test_words.py` runs
-(`test_no_tracked_file_holds_the_connectors_name_of_before_the_rename`, and its
-`--self-test` in `test_the_check_of_the_old_name_fails_on_each_name_it_plants`), as every
-other fast suite does. It passes over the dated records under `docs/`, the words tests that
+the front server's fast suite runs (`front/tests/test_words.py`,
+`test_no_tracked_file_holds_the_connectors_name_of_before_the_rename`, and its
+`--self-test` in `test_the_check_of_the_old_name_fails_on_each_name_it_plants`). It passes over the dated records under `docs/`, the words tests that
 spell the old name in their patterns, `relay/tests/records_before_the_rename.py` and
 Python's thread flag ([contracts/README.md](../contracts/README.md#rules)).
 
@@ -6427,8 +6426,8 @@ listener that binds nothing, unless the test gives its own.
 
 ```
 make -C delivery install          # uv sync
-make -C delivery test             # the fast suite: no socket, no real waiting
-make -C delivery test-parallel    # on two workers, the most a shared machine should run
+make -C delivery test             # the fast suite: no socket, no real waiting; on half the
+                                  # machine's processors, or WORKERS=<n> (test-parallel is the same)
 make -C delivery test-repeat      # ten runs in a row, each in a new random order
 make -C delivery coverage         # branch coverage per module
 make -C delivery test-properties  # the random sequences: before a commit, and by reviewers
