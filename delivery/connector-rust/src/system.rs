@@ -1,0 +1,234 @@
+//! The computer's own clock, threads and chance, for the released program (`ports.rs`).
+
+use std::io;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::Path;
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::thread::{Builder, JoinHandle};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+use crate::ports::{Chance, Clock, Point, Points, Runner, Runners, Stop, Work, length};
+
+pub struct SystemClock {
+    began: Instant,
+    stop: Stop,
+}
+
+impl SystemClock {
+    pub fn new(stop: Stop) -> Self {
+        Self { began: Instant::now(), stop }
+    }
+}
+
+impl Clock for SystemClock {
+    fn now(&self) -> f64 {
+        self.began.elapsed().as_secs_f64()
+    }
+
+    fn wall(&self) -> f64 {
+        SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
+    }
+
+    fn sleep(&self, seconds: f64) {
+        self.stop.wait(seconds);
+    }
+
+    fn pause(&self, seconds: f64) {
+        std::thread::sleep(length(seconds));
+    }
+}
+
+/// Told of a fault in a piece of work: the runner's name, and what the panic said.
+pub type OnFault = Arc<dyn Fn(&str, &str) + Send + Sync>;
+
+/// Real threads. A thread that cannot be started is a fault of whoever gives the work.
+pub struct Threads {
+    on_fault: OnFault,
+}
+
+impl Threads {
+    pub fn new(on_fault: OnFault) -> Self {
+        Self { on_fault }
+    }
+}
+
+/// What a panic said, in one line.
+pub fn said(panic: &(dyn std::any::Any + Send)) -> String {
+    let text = panic.downcast_ref::<String>().map(String::as_str);
+    let text = text.or_else(|| panic.downcast_ref::<&str>().copied()).unwrap_or("no words");
+    text.lines().next().unwrap_or_default().to_owned()
+}
+
+/// Do `work`; a panic in it is told and goes no further.
+fn caught(name: &str, on_fault: &OnFault, work: Work) {
+    if let Err(panic) = catch_unwind(AssertUnwindSafe(work)) {
+        // Nor does one in the telling.
+        let _ = catch_unwind(AssertUnwindSafe(|| on_fault(name, &said(&*panic))));
+    }
+}
+
+impl Runners for Threads {
+    fn worker(&self, name: &str) -> Arc<dyn Runner> {
+        let (give, given) = channel::<Work>();
+        let (own, on_fault) = (name.to_owned(), self.on_fault.clone());
+        let work = move || given.into_iter().for_each(|work| caught(&own, &on_fault, work));
+        let thread = Builder::new().name(name.to_owned()).spawn(work).expect("a thread starts");
+        Arc::new(Worker(Mutex::new(Some((give, thread)))))
+    }
+
+    fn each_its_own(&self, name: &str) -> Arc<dyn Runner> {
+        Arc::new(EachItsOwn { name: name.to_owned(), on_fault: self.on_fault.clone() })
+    }
+}
+
+/// Dropped without `finish`, it still does what it was given, and nobody waits for it.
+struct Worker(Mutex<Option<(Sender<Work>, JoinHandle<()>)>>);
+
+impl Runner for Worker {
+    fn run(&self, work: Work) {
+        let given = match &*self.0.lock().unwrap_or_else(PoisonError::into_inner) {
+            Some((give, _)) => give.send(work).is_ok(),
+            None => false,
+        };
+        assert!(given, "work given to a worker that has finished");
+    }
+
+    fn finish(&self) {
+        let taken = self.0.lock().unwrap_or_else(PoisonError::into_inner).take();
+        if let Some((give, thread)) = taken {
+            drop(give);
+            let _ = thread.join();
+        }
+    }
+}
+
+struct EachItsOwn {
+    name: String,
+    on_fault: OnFault,
+}
+
+impl Runner for EachItsOwn {
+    fn run(&self, work: Work) {
+        let (name, on_fault) = (self.name.clone(), self.on_fault.clone());
+        let work = move || caught(&name, &on_fault, work);
+        Builder::new().name(self.name.clone()).spawn(work).expect("a thread starts");
+    }
+
+    fn finish(&self) {}
+}
+
+/// The system's own random numbers.
+pub struct SystemChance;
+
+impl SystemChance {
+    fn bits() -> u64 {
+        // Ids and pairing codes must not be guessed, so there is nothing to fall back to.
+        getrandom::u64().expect("the system gives random numbers")
+    }
+}
+
+impl Chance for SystemChance {
+    fn number(&self) -> f64 {
+        // The 53 bits a float holds.
+        (Self::bits() >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    fn below(&self, end: u64) -> u64 {
+        // A remainder would favour the low numbers; by 64 bits more no one can tell.
+        ((u128::from(Self::bits()) * u128::from(end)) >> 64) as u64
+    }
+
+    fn code(&self) -> String {
+        loop {
+            let code: String =
+                (0..CODE_LENGTH).map(|_| CODE_LETTERS[self.below(32) as usize] as char).collect();
+            // Digits alone would read as a number.
+            if !code.bytes().all(|letter| letter.is_ascii_digit()) {
+                return code;
+            }
+        }
+    }
+}
+
+/// A pairing code's letters, without the four that are read as another.
+pub const CODE_LETTERS: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+pub const CODE_LENGTH: usize = 8;
+
+/// The released program's kill points: there are none.
+pub struct NoPoints;
+
+impl Points for NoPoints {
+    fn reached(&self, _: Point, _: &Path) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn threads() -> (Threads, std::sync::mpsc::Receiver<String>) {
+        let (tell, told) = channel();
+        (Threads::new(Arc::new(move |name, said| tell.send(format!("{name}: {said}")).unwrap())), told)
+    }
+
+    #[test]
+    fn a_worker_does_its_work_in_turn_past_a_fault_and_finishes_it() {
+        let (threads, told) = threads();
+        let worker = threads.worker("jobs");
+        let done = Arc::new(Mutex::new(Vec::new()));
+        for n in 0..4 {
+            let done = done.clone();
+            worker.run(Box::new(move || {
+                assert!(n != 1, "number {n}");
+                done.lock().unwrap().push(n);
+            }));
+        }
+        worker.finish();
+        assert_eq!(*done.lock().unwrap(), [0, 2, 3]);
+        assert_eq!(told.try_iter().collect::<Vec<_>>(), ["jobs: number 1"]);
+        worker.finish();
+        assert!(catch_unwind(AssertUnwindSafe(|| worker.run(Box::new(|| {})))).is_err());
+    }
+
+    #[test]
+    fn each_its_own_waits_for_no_other() {
+        let (threads, told) = threads();
+        let looks = threads.each_its_own("looks");
+        let ((first, second), (go, on)) = (channel(), channel::<()>());
+        // The first ends only once the second has run.
+        looks.run(Box::new(move || {
+            on.recv().unwrap();
+            first.send(()).unwrap();
+        }));
+        looks.run(Box::new(move || go.send(()).unwrap()));
+        second.recv().unwrap();
+        looks.run(Box::new(|| panic!("gone")));
+        assert_eq!(told.recv().unwrap(), "looks: gone");
+    }
+
+    #[test]
+    fn the_clock_goes_forward_and_a_stop_ends_a_sleep() {
+        let stop = Stop::default();
+        let clock = SystemClock::new(stop.clone());
+        let before = clock.now();
+        stop.ask();
+        clock.sleep(3600.0);
+        clock.pause(0.0);
+        assert!(clock.now() >= before && clock.wall() > 1.7e9);
+    }
+
+    #[test]
+    fn chance_has_the_forms_of_the_python_connector() {
+        let chance = SystemChance;
+        for _ in 0..200 {
+            assert!((0.0..1.0).contains(&chance.number()) && chance.below(3) < 3);
+            let (code, id) = (chance.code(), chance.hex16());
+            assert!(code.len() == CODE_LENGTH && code.bytes().all(|letter| CODE_LETTERS.contains(&letter)));
+            assert!(code.bytes().any(|letter| letter.is_ascii_uppercase()), "{code}");
+            assert!(id.len() == 16 && id.bytes().all(|x| matches!(x, b'0'..=b'9' | b'a'..=b'f')), "{id}");
+        }
+        assert_ne!((chance.code(), chance.hex16()), (chance.code(), chance.hex16()));
+    }
+}

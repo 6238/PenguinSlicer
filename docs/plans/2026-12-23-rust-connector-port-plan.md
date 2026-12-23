@@ -72,24 +72,39 @@ real ones, the second ones that ask on the wire. Nothing else in the run loop kn
 
 | Interface | What it offers | Released program (unit) | Test build |
 |---|---|---|---|
-| `Clock` | `now()` in seconds, monotonic. `wall()`, seconds since 1970. `sleep(seconds)`, which a stop ends early | The system's (C) | The wire's clock and `sleep` |
-| `Http` | `send(request) -> Answer` with status, headers and a body read in pieces. A failure is one of the wire's six words, before the answer or in the middle of the body | `ureq` (G) | `http` |
-| `PrinterPort` | One printer's connections: `connect`, `disconnect`, `ask_report`, `upload(file, name, progress)`, `delete(name)`, and `send(command)` | F | `connect`, `ask_report`, `upload`, `delete`, `start`, `stop`, and `answer_warning` |
-| `Command` | The only things ever sent to a printer to act on: `Start`, `Stop`, `AnswerWarning`, `Light` | Turned into messages by `printer_values.rs` (C) | One question each |
-| `PrinterEvent` | What a connection says, in order: connecting, failed, connected, lost, a message as its bytes, another serial number, the form of the secure connection | F | The wire's `events` |
-| `Runner` | `run(work)`: on this thread, on the one worker of a printer, or on a new thread | Threads (C) | On this thread |
-| `Tell` | `say` (the screen), `note` (the log file and a report), `error`, `lasting` | G | `tell` `line` |
-| `Points` | `reached(point, file)` at `gate`, `noted`, `sent` and `marked`. May refuse to let a note be written | Does nothing | `point` |
-| `CheckPrinter` | The check of a printer being added: a result word of the contract | F | `check_addition` |
-| `Chance` | Numbers from 0 to 1, new ids and pairing codes | The system's (C) | `rand`, `code`, `new_codes` |
+| `Clock` | `now()` in seconds, monotonic. `wall()`, seconds since 1970. `sleep(seconds)`, which a stop ends early, and `pause(seconds)`, which it does not: the light is put back while the connector stops | The system's (C) | The wire's clock and `sleep` |
+| `Http` | `send(request) -> Answer` with status, headers and a body read in pieces. A failure is one of the wire's words, before the answer or in the middle of the body | `ureq` (G) | `http` |
+| `PrinterPort` | One printer's connections: `connect(place, hear)`, `disconnect`, `ask_report`, `ask_model`, `upload`, `delete(folder, name)`, and `send(command)` | F | `connect`, `ask_report`, `upload`, `delete`, `start`, `stop` and `answer_warning`. `ask_model` asks nothing, since the harness gives the model after each connection |
+| `Command` | The only things ever sent to a printer to act on: `Start`, `Stop`, `AnswerWarning`, `Light`, each with all that its message holds | Turned into messages by `printer_values.rs` (C) | One question each, but for `Light`, which the harness never causes |
+| `Sent` | What became of a command: `No`, `Left`, or `MayHaveLeft` with the reason | F | `accepted`, or `failed` |
+| `PrinterEvent` | What a connection says, in order: connecting, failed, connected, lost, a message as its bytes, the certificate, another serial number, the form of the secure connection | F | The wire's `events` |
+| `Runners`, `Runner` | `worker(name)`, the one worker of a printer, and `each_its_own(name)`, a new thread each time. Each gives a `Runner`: `run(work)` and `finish()` | Threads (C) | On this thread |
+| `Tell` | `say` (the screen), `note` (the log file and a report), `error`, `lasting`, and `add_secret`, a text that no line may hold | G | `tell` `line` |
+| `Points` | `reached(point, file)` at `gate`, `noted`, `sent` and `marked`. An error counts as one of writing the note | Does nothing (C) | `point` |
+| `CheckPrinter` | `check(place)`, the check of a printer being added: a result word of the contract | F | `check_addition` |
+| `Chance` | `number()` from 0 to 1, `below(end)`, new ids and pairing codes | The system's (C) | `rand` for `number` alone, `code`, `new_codes` |
+
+`Stop` is a handle that all parts share: asked once, it ends every `sleep` in hand.
 
 **`PrinterLink` is code, not an interface.** It stands above `PrinterPort`: it merges the messages, makes
 the printer's picture, keeps the gap between two requests for a whole report, and keeps the printer's answers. The
-run loop, the harness and the real program all use the same one (G).
+run loop, the harness and the real program all use the same one (G). It also counts the sequence numbers of
+its messages, since it knows the printer's replies by them.
+
+**When a command counts as sent.** A start and a warning answer count unless the outcome is `No`: neither is ever
+sent a second time. A stop and a light count only when it is `Left`. In the test build, `accepted` false is `No`, and a
+start's `failed` is `MayHaveLeft`.
 
 **Rules of the shape,** which the port follows everywhere:
 
-- **No `async`.** Threads, as the Python connector has them.
+- **No `async`.** Threads, as the Python connector has them. So the MQTT client is a small one of unit F's own:
+  the usual library brings `tokio`, and sends a message again after a new connection, which a command must never be.
+- **The test build does all its work on the thread that reads the wire,** one step inside another, as the
+  Python one does. This takes the place of the two threads that the first plan's stack rule speaks of.
+- **`run` is called with no lock held,** since on that one thread the work is done when `run` returns. Python's locks let
+  the same thread in twice and hid this. File removal marks a file as being removed, in place of a lock held over `delete`.
+- **`Chance::number` is drawn exactly where the Python run loop draws `rand`,** and for nothing else, or the
+  harness's numbers go to other waits.
 - **No lock is held while a question is asked.** Methods take `&self`, the state stands behind locks,
   and a lock is let go before `Http`, `sleep`, `upload`, `delete`, `Command::Start` or a kill point. The harness
   runs a `tick` inside the answer to a job's `sleep`, so a lock held there stops the test at once.
@@ -104,7 +119,8 @@ run loop, the harness and the real program all use the same one (G).
   large files are cut, as the units say.
 
 **Shared files.** Unit C declares every module in `lib.rs`, empty, and adds the libraries to `Cargo.toml`.
-After that no unit needs either file, but to add a library.
+After that no unit needs either file, but to add a library. A library that no code uses yet is named by `use … as _` in the
+empty module that will use it. Its unit removes that line.
 
 ## Values kept in one place
 
@@ -125,7 +141,7 @@ line in the file, one in each connector, and the simulated printer. A change on 
 | Light's waits | On within 4 s, then 1 s to settle, off within 10 s, said again each 3 s; a debt ends after 300 s or 8 tries | Believed |
 | Warning answer | `ignore` or `resume`, with `err` as a decimal text, `param` `reserve`, the report's `job_id` | Seen from the printer's screen, believed from the network |
 | Age of the report a warning answer rests on | Under 3 s, waited for at most 5 s | A choice, to be confirmed by how often the H2S reports |
-| Age of the report a start rests on | Under 15 s | In use |
+| Age of the report a start rests on | At most 15 s | In use |
 | Stop message | The form `orca` | Seen to stop a print. Believed while the printer prepares or waits |
 | Start message | The one the H2S took on Sat 2026-12-05 | Seen |
 | Gap between two requests for a whole report | 300 s until the relay names the printer's family | In use |
@@ -151,7 +167,7 @@ port list catches each change.
   reason for not porting it.
 - **The test** `delivery/tests/test_ported_from_python.py` works out the hash of each file and fails when one
   differs or is missing from the list. It names the file and prints the command that shows
-  exactly what changed, `git diff <hash ported> <hash now>`. It needs no git itself and no Rust.
+  exactly what changed, `git diff <hash ported> <file>`. It needs no git itself and no Rust.
 - **What the one who sees it fail does:** carry the change to the Rust connector with its test, or find that
   it needs none, and then write the new hash. The commit says which.
 - **From when:** unit C makes the list at `3205ecd5` or the commit that merged. During the port the
@@ -183,8 +199,11 @@ or is skipped for the Rust connector.
 
 ## Unit C: the shared ground
 
-**Owns:** `src/ports.rs`, `src/fakes.rs`, `src/printer_values.rs`, `src/timing.rs`, `src/lib.rs`, `Cargo.toml`, the port
-list and its test, `printer-values.json` and the test on each side.
+**Owns:** `src/ports.rs`, `src/fakes.rs`, `src/printer_values.rs`, `src/timing.rs`, `src/system.rs` (the real clock,
+threads and chance), `src/python_json.rs` (JSON byte for byte as Python writes it), `src/lib.rs`, `Cargo.toml`, the port list and its test, `printer-values.json` and the test on each side.
+
+A change of `printer-values.json` alone does not start the build workflow, which looks at `delivery/connector-rust/` only.
+Unit J adds the files outside it that the Rust tests read.
 
 **Covers:** no module whole. The messages out of `printer.py`, `chamber_light.py` and `warning_answer.py`, and
 every constant in the tables above.
@@ -311,7 +330,7 @@ What is easy to miss:
   when a report is cut to its limit;
 - lists in a report are merged by `id` or replaced whole, by the kind of message;
 - the settings file gains no key, is written whole through a second file with mode 600, and has one writer;
-- a size limit counts the bytes as sent, so both connectors must write JSON the same way or measure what they send;
+- a size limit counts the bytes as sent: `Request::body_text` gives them, written as Python writes them;
 - every text is cleaned of the access codes, the token, the pairing codes and the folders before it leaves;
 - `runtime` says `Rust` and its version, which is how the owner sees who has moved.
 

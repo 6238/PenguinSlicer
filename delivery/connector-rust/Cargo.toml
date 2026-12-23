@@ -31,13 +31,22 @@ path = "tests/programs/stand_in.rs"
 required-features = ["test-build"]
 
 [dependencies]
+base64 = "0.23"
 ctrlc = { version = "3.5", features = ["termination"] }
 getrandom = "0.4"
 # `ring` rather than the default, which needs more tools to build on each system.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
-serde_json = "1"
+# `md-5`, for the login of a camera that asks for one by Digest; `miniz_oxide`, for a token whose
+# payload is compressed.
+md-5 = "0.11"
+miniz_oxide = "0.9"
+regex-lite = "0.1"
+serde = { version = "1", default-features = false, features = ["std"] }
+# An object keeps the order of its keys, as in Python: a message is sent as an H2S was seen to take it.
+serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.11"
-toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
+socket2 = "0.6"
+toml = { version = "1", default-features = false, features = ["std", "parse", "display", "serde"] }
 # The certificates the computer trusts, not a list of the program's own.
 ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
 
@@ -45,7 +54,7 @@ ureq = { version = "3.6", default-features = false, features = ["rustls-no-provi
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_SystemInformation"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_System_Time"] }
 
 [profile.release]
 opt-level = "z"
