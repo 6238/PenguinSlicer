@@ -19,6 +19,7 @@ import { followJob } from './following.js';
 import { lastEndingOf, whenOf, whenWords, windowFrom } from './last-ending.js';
 import { NEWS_WINDOW_MS, PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
 import { faultLine, hintLine, hoursMinutes, isPrinter, timeOfDay } from './printer-model.js';
+import { createPauseWarning, warningParts } from './pause-warning.js';
 import * as T from './printer-sentences.js';
 import { STILL_HERE_NOTICE } from './slicing.js';
 
@@ -204,6 +205,15 @@ function shareOf(r, kind, uploaded = false) {
   return null;
 }
 
+// The amber message beside the parts of a warning that may be answered from the card
+// (pause-warning.js): while its buttons stand, the relay's words of what to do in place of
+// `at_the_printer`; with none for want of a picture, why, then `at_the_printer`.
+function withWarning(waiting, w) {
+  if (!waiting || !w) return waiting;
+  if (w.todo) return { ...waiting, todo: w.todo };
+  return w.also ? { ...waiting, todo: waiting.todo ? `${w.also} ${waiting.todo}` : w.also } : waiting;
+}
+
 // ---- Stop print (the contract's "Stopping a print")
 // A print stop's states: on its way (the button "Stopping…" and off), and ended without stopping
 // the print (the relay's sentences in amber, the button back).
@@ -258,7 +268,7 @@ function questionOf(c) {
 // printCard(job, {name, offsetMin, printer, halt}): what the print card shows, as plain data.
 // `printer` the printer object of the latest status, whose `current` naming this delivery job says
 // whether Stop print is offered; `halt` the page's state of its Stop print (stopParts).
-export function printCard(job, { name, offsetMin, printer: p = null, halt = null, now = null } = {}) {
+export function printCard(job, { name, offsetMin, printer: p = null, halt = null, now = null, answering = null } = {}) {
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
   const printer = name || T.THE_PRINTER;
   const printerAt = job.printerAt ?? null;
@@ -311,6 +321,7 @@ export function printCard(job, { name, offsetMin, printer: p = null, halt = null
     question: T.STOP_PRINT_QUESTION.yours(cur ? words(cur.description) : null),
   });
   if (!pastStart) printStop.offered = false;
+  const warning = pastStart && answering && cur ? warningParts(cur, answering, { offsetMin }) : null;
   return {
     id: job.id,
     kind,
@@ -331,7 +342,8 @@ export function printCard(job, { name, offsetMin, printer: p = null, halt = null
     stop: { offered: live && !beforeStart && r.stale === true, disabled: busy },
     // "these figures are from then": the moment the figures shown are as of, kept ones' included
     stale: live && r.stale === true ? T.NO_NEWS_FROM(printer, time(asOf)) : null,
-    waiting,
+    waiting: withWarning(waiting, warning),
+    warning,
     refusal: job.refusal ? { kind: job.refusal.kind, what: job.refusal.what, todo: job.refusal.todo } : null,
   };
 }
@@ -342,7 +354,7 @@ export function printCard(job, { name, offsetMin, printer: p = null, halt = null
 // page's state of its buttons for that delivery job: {busy, asked, cancelGone, refusal, limited}.
 const CURRENT_KIND = { sending: 'sending', starting: 'starting', preparing: 'preparing', heating: 'preparing', printing: 'printing', waiting_for_person: 'waiting' };
 const CURRENT_AT = { sending: 0, starting: 1, preparing: PREPARING_AT, printing: PRINTING_AT, waiting: PRINTING_AT };
-export function currentCard(p, { answeredAt, offsetMin, other = null, stopOff = false, halt = null } = {}) {
+export function currentCard(p, { answeredAt, offsetMin, other = null, stopOff = false, halt = null, answering = null } = {}) {
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
   const c = p.current;
   const kind = CURRENT_KIND[p.state] ?? 'printing';
@@ -374,6 +386,7 @@ export function currentCard(p, { answeredAt, offsetMin, other = null, stopOff = 
     question: questionOf(c),
   });
   if (cancelOffered || print === null) printStop.offered = false;
+  const warning = answering && print !== null ? warningParts(c, answering, { offsetMin }) : null;
   return {
     id,
     kind,
@@ -393,7 +406,8 @@ export function currentCard(p, { answeredAt, offsetMin, other = null, stopOff = 
     stopNote,
     stop: { offered: id !== null && p.state !== 'sending' && c.stale === true, disabled: stopOff },
     stale: c.stale === true ? T.NO_NEWS_FROM(printer, time(asOf)) : null,
-    waiting: kind === 'waiting' ? waitingMessage(c.printer_fault, c.at_the_printer, null) : null,
+    waiting: withWarning(kind === 'waiting' ? waitingMessage(c.printer_fault, c.at_the_printer, null) : null, warning),
+    warning,
     refusal: o && o.refusal ? { ...o.refusal } : null,
   };
 }
@@ -538,13 +552,15 @@ function whenOfLatest(latest) {
 //             page can read, found through GET /api/printer/mine)
 //   live()    {label} while the followed delivery job has not ended, else null
 //   cancel(), stopPrint(), stopFollowing(id?), sliceAgain()
+//   warning   the page's part of answering the printer's warning (pause-warning.js): answer(kind),
+//             takePicture()
 //   stopState(id)  {off, what, todo} for the printer details' Stop following of delivery job `id`
 //             (its rate limit's wait and refusal), or null
 //   find(slice), resume(found, {quiet}): coming back, through GET /api/printer/mine
 //   start()   at the opening: the user's last print for the note, on the step that opens
 //   forget()  forgets the opening's answer of GET /api/printer/mine
 //   subscribe(listener)
-export function createPrinting({ api, clock, store, slicing, printerStatus, panel, offsetMin, random = Math.random, follow = followJob, newsWindowMs = NEWS_WINDOW_MS }) {
+export function createPrinting({ api, clock, store, slicing, printerStatus, panel, offsetMin, random = Math.random, follow = followJob, newsWindowMs = NEWS_WINDOW_MS, takePicture }) {
   const listeners = new Set();
   let job = null;          // the followed delivery job
   let follower = null;
@@ -579,6 +595,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     const p = printer();
     return p && typeof p.name === 'string' && p.name ? p.name : null;
   };
+  const warning = createPauseWarning({ api, clock, printerStatus, printer, tell, takePicture });
   const doneSlice = () => {
     const m = slicing.model();
     return m && m.kind === 'done' ? m.slice : null;
@@ -821,14 +838,14 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     if (other && other.id !== id) clearOther();
     const s = id ? stopState(id) : null;
     const status = store.get().printerStatus;
-    return currentCard(p, { answeredAt: status && isNumber(status.answeredAt) ? status.answeredAt : clock.now(), offsetMin, other, stopOff: Boolean(s && s.off), halt });
+    return currentCard(p, { answeredAt: status && isNumber(status.answeredAt) ? status.answeredAt : clock.now(), offsetMin, other, stopOff: Boolean(s && s.off), halt, answering: warning.state });
   }
   // The card shown: the followed delivery job's, else one drawn from the status's `current`.
   function shownCard() {
     if (!cardShown()) return otherCard();
     // (the sliced plate's details may arrive after the card began: a returning page)
     if (job.printTimeS === null) job.printTimeS = printTimeOf(job.slice);
-    return printCard(job, { name: printerName(), offsetMin, printer: printer(), halt, now: clock.now() });
+    return printCard(job, { name: printerName(), offsetMin, printer: printer(), halt, now: clock.now(), answering: warning.state });
   }
   function clearOther() {
     if (other && other.timer !== null) clock.cancel(other.timer);
@@ -1175,6 +1192,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       clearAside();
       clearOther();
       clearHalt();
+      warning.clear();
       latest = null;
       noteEnd();
       openingLive = false;
@@ -1253,6 +1271,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     },
     cancel,
     stopPrint,
+    warning,
     stopFollowing,
     stopState,
     async sliceAgain() {

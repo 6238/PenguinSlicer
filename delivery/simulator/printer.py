@@ -122,6 +122,20 @@ def stop_taken(sequence_id):
             'result': 'SUCCESS', 'sequence_id': sequence_id}
 
 
+#: How the printer answers `ignore` and `resume` while it is paused on an error of the print, by
+#: the scenario's key `warning`; the first is the default. Left out of a scenario, the pause
+#: plays on by itself, as someone answering at the screen. BELIEVED of commands over MQTT: the
+#: H2S was seen to take both, and to answer so, only at its own screen (Fri 2026-12-18,
+#: `warnings_ignored_at_the_h2s`).
+#: - `play`: the print plays on with no answer from here; the commands are only recorded.
+#: - `obey`: the pause stands until it is answered. `ignore` goes on with the print; `resume`
+#:   goes on for a moment and pauses on the same warning, the pause's mark (`err`) another, as
+#:   seen for 0x05008072.
+#: - `refuse`: answered FAIL "ERROR STATE", as the H2S answered a `pause` it could not do.
+#: - `silent`: nothing is answered, and the pause stands.
+WARNING_ANSWERS = ('play', 'obey', 'refuse', 'silent')
+
+
 #: What a stopped print reports when its scenario does not say, as a stop at the screen was
 #: seen on Sat 2026-12-05: FAILED at once with `print_error` 0 and the stage unchanged, the
 #: stage -1 a second later, then `print_error` 0x0300400C ("The task was canceled." in Orca's
@@ -229,7 +243,7 @@ def _check_scenario(scenario):
             isinstance(text, str) and text for text in scenario['believed'])):
         raise ValueError("a scenario's 'believed' is a list of texts, each what in it is "
                          "believed")
-    for key, allowed in {**FAILURES, 'stop': STOP_ANSWERS, 'remove': REMOVE_ANSWERS,
+    for key, allowed in {**FAILURES, 'stop': STOP_ANSWERS, 'warning': WARNING_ANSWERS, 'remove': REMOVE_ANSWERS,
                          'start_from_slot': START_FROM_SLOT}.items():
         value = scenario.get(key, allowed[0])
         if value not in allowed:
@@ -367,6 +381,9 @@ class SimulatedPrinter:
         # a print). A stop with no print going or waiting ends nothing.
         self.stops = []
         self.stop_answer = self.scenario.get('stop', 'obey')
+        self.warning_answer = self.scenario.get('warning', 'play')
+        #: Every `ignore` and `resume` received: (the command, its QoS).
+        self.warnings_answered = []
         self.remove_answer = self.scenario.get('remove', 'obey')
         self.start_from_slot = self.scenario.get('start_from_slot', 'obey')
         # Every DELE of the file port: (name, 'removed', 'refused' or 'not_on_printer').
@@ -693,7 +710,7 @@ class SimulatedPrinter:
         `messages_before_start`; after one, the next status document of its `print` or the
         next of its `messages_after_start`. False when there is none."""
         with self._lock:
-            if not self.steps:
+            if not self.steps or self._held_on_warning():
                 return False
             kind, payload, _after_s = self.steps.pop(0)
             names = self._started_names or self._names(self._last_file)
@@ -702,6 +719,34 @@ class SimulatedPrinter:
         else:
             self.publish_message(_fill(payload, names))
         return True
+
+    def _held_on_warning(self):
+        """Is the print paused on an error that only an answer passes (`warning`)?"""
+        return (self.warning_answer != 'play' and self.status.get('gcode_state') == 'PAUSE'
+                and bool(self.status.get('print_error')))
+
+    def _answer_warning(self, command, qos):
+        """An `ignore` or a `resume`: recorded, and answered as `warning` says."""
+        with self._lock:
+            self.warnings_answered.append((command, qos))
+            held, error = self._held_on_warning(), self.status.get('print_error')
+            mark = str(self.status.get('err') or '')
+        self._note()
+        if self.warning_answer not in ('obey', 'refuse'):
+            return
+        taken = (held and self.warning_answer == 'obey'
+                 and str(command.get('err')) == str(error))
+        word = 'SUCCESS' if taken else 'FAIL'
+        self.publish_message({'print': {
+            'command': command['command'], 'err_code': 0, 'is_from_mqtt': True, 'result': word,
+            'reason': word if taken else 'ERROR STATE',
+            'sequence_id': command.get('sequence_id')}})
+        if not taken:
+            return
+        self.publish({'gcode_state': 'RUNNING', 'print_error': 0, 'err': '0'})
+        if command['command'] == 'resume':
+            again = f'{int(mark[:-8] or "0", 16) + 1:X}{error:08X}'
+            self.publish({'gcode_state': 'PAUSE', 'print_error': error, 'err': again})
 
     def next_after_s(self):
         """How many seconds after the message before it the next one came, as the scenario
@@ -965,6 +1010,8 @@ class SimulatedPrinter:
             self._start_print(command)
         elif command.get('command') == 'stop':
             self._stop_print(command, qos)
+        elif command.get('command') in ('ignore', 'resume'):
+            self._answer_warning(command, qos)
 
     # -- FTPS --------------------------------------------------------------------------------
 

@@ -5203,6 +5203,22 @@ printed. Settled while building (each *proposed*):
   `front.delivery_unknown` as for Cancel sending (on another user's card, the status asked);
   `429` `delivery.rate_limited` its sentence in red, Stop print off for the `Retry-After`; any
   other its sentence in red.
+- **A warning answered from the card** ([design](../docs/specs/2026-12-22-printer-warnings-design.md);
+  the contract's "Answering a warning"). `src/pause-warning.js`: `warningParts` works out what the card
+  shows of the status's `current.pause_warning`, and `createPauseWarning` sends the answer; the card holds it
+  as `warning`, on the user's own print and on any other. The words are in `src/pause-warning-sentences.js`,
+  but for `todo` and `risk`, which are the relay's. Buttons stand only for what `answers` lists. **Try again** on
+  a camera warning is sent at once; every other press asks first. While buttons stand, `todo` takes the
+  place of `at_the_printer`. A `picture` of `needed` keeps the buttons off until a picture of that
+  very pause is shown, and the request then carries its id and `bed_checked`.
+  **The picture** comes from [the camera](#the-camera-view)'s `takePicture`, which `main.js` hands to
+  `createPrinting`; without it `createPauseWarning` throws, so that a page can never quietly say there is no
+  camera. The card shows the picture with the camera view's own lines. A picture that failed, or whose
+  `light` is `off`, leaves a bed warning's buttons off and adds `BED_AT_THE_PRINTER` to what is said; the
+  relay refuses a dark picture as well. An error report's "Try again" is written "Take a new picture." here,
+  since the card's **Try again** answers the printer.
+  *Tests:* `tests/pause-warning.test.js`; in Chromium, `tests_browser/test_print_card.py`; and the whole
+  path with the real parts, the second test of `together/tests/test_browser_camera.py`.
 - **Waiting for a person** (PR-9): an amber message, `faultLine(printer_fault)` (the printer's
   sentence quoted with its code, `T.PRINTER_SAYS`, or, when `message` is null, empty or blank,
   the code with our words that the printer gave no description of it, `T.PRINTER_REPORTS`, "The
@@ -5629,7 +5645,7 @@ printer connector against the simulated printer. The shapes are
   `{node, show(printer), close()}`. `show` with the same printer keeps the picture and the focus, with
   another one closes it, with none hides the view. A picture asked for before a close is dropped when
   it arrives. `main.js` makes one for the printer details and one for the Send step (`#send-camera`,
-  shown with the plate-clear line); the work on warnings makes its own with the same `takePicture`.
+  shown with the plate-clear line); a warning on the print card shows its own picture with the same `takePicture`.
 - **Sentences** in `src/sentences/camera-sentences.js`, style in `src/css/camera.css`.
 - **The printer details' height.** `printer-icon.js` `place()` bounds them to the window, and they
   scroll inside themselves.

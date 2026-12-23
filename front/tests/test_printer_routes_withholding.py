@@ -259,7 +259,7 @@ def test_a_telemetry_line_of_a_printed_event_is_printed(tmp_path, clock, stdout)
 #: The text fields of the printed events, each named for what it holds: none can hold a
 #: printer's IP address or serial number.
 PRINTED_TEXTS = {"relay_host", "printer_model", "code_of", "tls_version", "since",
-                 "printer_state", "print_stop", "watch", "change_id", "code", "stage"}
+                 "printer_state", "print_stop", "watch", "warning_answer", "why", "change_id", "code", "stage"}
 #: The one free text printed: why the connector could not fetch its code from PenguinSlicer
 #: at its start, which concerns PenguinSlicer's address, never the printer's.
 PRINTED_DETAILS = {("connector_started", "fetch_error")}

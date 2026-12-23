@@ -1501,7 +1501,8 @@ phase 3.
   `same-origin`. These are: `POST /api/parts`, `POST /api/slices`, `PUT /api/configuration`,
   `POST /api/signout`, `POST /api/reports/failure`, `POST /api/reports/drawing`, and from
   phase 5 `POST /api/printer/deliveries`, its `/cancel` and its `/stop-following`,
-  `POST /api/printer/print-stop` and `POST /api/printer/connection-change`; from stage 2
+  `POST /api/printer/print-stop`, `POST /api/printer/warning-answer` and
+  `POST /api/printer/connection-change`; from stage 2
   before other Onshape groups `POST /api/printer/connectors`, `PATCH` and `DELETE
   /api/printer/connectors/<id>`, `POST /api/printer/printers`, `PATCH` and `DELETE
   /api/printer/printers/<id>`, and the retired `POST` and `DELETE /api/printer/pairing`, which
@@ -5130,6 +5131,7 @@ and then printer delivery's real one):
   `server.serve`).
 - **The page's requests** (`penguin_front.printer`): the requests of the contract's
   table, the print stop (`POST /api/printer/print-stop`, the relay's `stop_print`), the
+  warning answer (`POST /api/printer/warning-answer`, the relay's `answer_warning`), the
   connection change and, from stage 2, the requests of several printers among them
   ([Several printers: the front server's half](#several-printers-the-front-servers-half)),
   registered only when the application has a relay, so that without one each is `404`
@@ -5145,7 +5147,10 @@ and then printer delivery's real one):
   `StoreUnavailable` is `503` `front.state_bucket_unreachable`; any other exception is `500`
   `front.unexpected` with its trace. The send's `slice` and the print stop's `print` must be
   strings in a JSON object, or `400` `front.bad_request` before any call; the print stop's
-  `print` passes to `stop_print` as the page sent it, opaque. The send's `printer`, the
+  `print` passes to `stop_print` as the page sent it, opaque. The warning answer's `print` and
+  `warning` must be strings, its `answer` `try_again` or `ignore`, a `picture` a string and a
+  `bed_checked` a boolean, or the same `400`; which warning may be answered, and whether the
+  picture will do, is the relay's alone. The send's `printer`, the
   requests of several printers and the retired pairing routes are under
   [Several printers: the front server's half](#several-printers-the-front-servers-half). No
   limit of the front server's own applies.
@@ -5460,7 +5465,8 @@ number: `connector_started`, `connector_stopping`, `connector_unpaired`, `pairin
 `printer_connected`, `printer_reconnected`, `computer_slept`, `connector_late`,
 `reports_dropped`, `printer_messages_dropped`, `printer_report_cut`, `job_received`,
 `fetch_done`, `upload_done`, `gate_answered`, `start_sent`, `first_status_after_start`,
-`job_ended`, `print_stop_sent`, `print_stop_held` and `connection_change`. Every other event
+`job_ended`, `print_stop_sent`, `print_stop_held`, `warning_answer_sent`,
+`warning_answer_held` and `connection_change`. Every other event
 (the printer's messages, `printer_connecting`, `printer_probe`, `printer_followed`,
 `printer_follow_refused`, `note`, `printer_certificate`, and every event carrying a free text
 from the connector's computer, `detail`, `message`, `trace` or `reason`) is written to the

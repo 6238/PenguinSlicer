@@ -22,8 +22,8 @@ after that only what changed (`msg` 1; src, Orca's `DeviceManager.cpp`, and clai
 3. no `msg`: replaces when it carries the main state (`gcode_state`), otherwise merged as in 2;
 4. a `msg` 1 with no whole report since the connection began is merged, and a whole report is
    asked for (`ask_whole`, which the printer link sends through its gate);
-5. any other message (a command's answer) merges as before, every list whole; a `msg` of
-   another value is merged and noted once a connection (`note`).
+5. any other message (a command's answer) merges as before but for its `err`, every list
+   whole; a `msg` of another value is merged and noted once a connection (`note`).
 
 That a change names only changed list entries by `id` and never removes one is believed
 (claim; ha-bambulab, Orca's merge not read): an emptied AMS slot is then one whose entry
@@ -39,14 +39,15 @@ import json
 LIMIT = 49_152
 
 #: The keys kept when the report is cut: the contract's keep list, in its order, then the
-#: three the relay reads a model's storage card and signing from (`fun`, `home_flag`, `aux`) and
-#: the two of a camera picture: where the camera is, and whether the chamber light is on.
+#: three the relay reads a model's storage card and signing from (`fun`, `home_flag`, `aux`),
+#: the two of a camera picture (where the camera is, and whether the chamber light is on), and
+#: the two a warning answer is judged by (`err`, the mark of a pause, and `job_attr`).
 KEEP = ('gcode_state', 'stg_cur', 'mc_print_stage', 'mc_print_sub_stage', 'print_error',
         'mc_print_error_code', 'hms', 'mc_percent', 'mc_remaining_time', 'layer_num',
         'total_layer_num', 'gcode_file_prepare_percent', 'subtask_name', 'subtask_id',
         'task_id', 'job_id', 'print_type', 'nozzle_diameter', 'nozzle_type', 'flag3', 'device',
         'ams', 'vt_tray', 'vir_slot', 'command', 'result', 'reason', 'fun', 'home_flag', 'aux',
-        'ipcam', 'lights_report')
+        'ipcam', 'lights_report', 'err', 'job_attr')
 
 #: The `command` of a status message; a message with no `command` is read as one.
 PUSH_STATUS = 'push_status'
@@ -144,7 +145,10 @@ class Merged:
     def _take(self, report):
         command = report.get('command', PUSH_STATUS)
         if command != PUSH_STATUS:
-            self._print = _merged(self._print, report)                     # rule 5
+            # An answer to `ignore` or `resume` may echo the command's own `err`, a code: never
+            # taken for the report's `err`, the mark of the pause (warning_answer.py).
+            self._print = _merged(self._print, {k: v for k, v in report.items()
+                                                if k != 'err'})            # rule 5
             return
         msg = report.get('msg')
         if _plain_number(msg, WHOLE) or (msg is None and _carries_main_state(report)):

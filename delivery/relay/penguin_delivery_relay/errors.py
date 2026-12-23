@@ -136,6 +136,25 @@ CODES = {
     'delivery.printer_refused_stop': Code(
         'The printer refused to stop the print.',
         'The print can be stopped on the printer\'s screen.', True),
+    # -- the warning answer (warning_answers.py) ---------------------------------------------
+    'delivery.warning_gone': Code(
+        'The printer is no longer waiting on this warning.',
+        'Look at what the printer shows now.', False),
+    'delivery.warning_needs_picture': Code(
+        'This warning can be answered only after a look at a new picture of the build plate.',
+        'Take a new picture, look at the build plate, then answer again.', False),
+    'delivery.warning_answer_lapsed': Code(
+        'The answer did not reach the printer.',
+        'Answer again, or answer the warning on the printer\'s screen.', True),
+    'delivery.warning_closed': Code(
+        'This warning can no longer be answered from PenguinSlicer.',
+        'Answer it on the printer\'s screen.', False),
+    'delivery.printer_refused_answer': Code(
+        'The printer did not accept the answer.',
+        'Answer the warning on the printer\'s screen.', False),
+    'delivery.printer_ignored_answer': Code(
+        'The printer did not act on the answer.',
+        'Answer the warning on the printer\'s screen.', False),
     'delivery.still_reporting': Code(
         'The printer is still reporting this print, so it is running and can only be '
         'stopped at the printer.',
@@ -457,7 +476,11 @@ _COMPILED = tuple((code, re.compile(pattern)) for code, pattern in RULES)
 #: Stop print when the print's `stop_offered` is true.
 AT_THE_PRINTER = ("Fix the error showing on the printer's screen, then resume the print from "
                   "the printer's screen.")
-AT_THE_PRINTER_WITH_STOP = AT_THE_PRINTER + ' To stop the print instead, press Stop print.'
+#: Said after it for a warning the printer lets a person ignore (pause_warnings.ANSWERABLE).
+IGNORE_AT_THE_PRINTER = (" If the same warning comes back and nothing is wrong, ignore it on the "
+                         "printer's screen.")
+STOP_INSTEAD = ' To stop the print instead, press Stop print.'
+AT_THE_PRINTER_WITH_STOP = AT_THE_PRINTER + STOP_INSTEAD
 
 
 #: The most characters of evidence an error report's `detail` carries, and of a connector's

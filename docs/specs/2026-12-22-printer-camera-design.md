@@ -289,12 +289,12 @@ trustworthy.
 
 ### The work on warnings
 
-It decides which warnings a user may pass over and where. This design gives it two things: the
-**Show the camera** view for a named printer, which works in any printer state in which the printer connector
-reaches the printer, a paused print included; and the relay's answer to whether this user was given a
-picture of this printer that was both asked for and taken after a given moment. Whether a user must look
-before passing over a warning is that work's question. The H2S's own warning "Foreign objects detected on
-heatbed" is the clearest case for the picture.
+[It](2026-12-22-printer-warnings-design.md) decides which warnings a user may pass over and where. This
+design gives it two things. One is a picture of a named printer, in any printer state in which the printer
+connector reaches the printer, a paused print included; the print card shows it beside the warning. The
+other is the relay's answer to whether this user was given this picture of this printer, when it was first
+asked for and whether it may be dark. A warning about the build plate, such as the H2S's "Foreign
+objects detected on heatbed", is answered only after such a picture.
 
 ### The Rust printer connector
 

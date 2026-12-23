@@ -123,7 +123,17 @@ def test_the_keep_list_is_the_contracts():
         # Gained with other Bambu Lab models (contracts/connector-relay.md, To be built).
         'fun', 'home_flag', 'aux',
         # Where the camera is and whether the light is on, for a camera picture.
-        'ipcam', 'lights_report')
+        'ipcam', 'lights_report',
+        # Gained with the warning answers: the mark of a pause, and the kind of job.
+        'err', 'job_attr')
+
+
+def test_an_answer_to_a_command_never_changes_the_mark_of_the_pause():
+    merged = printer_report.Merged()
+    merged.take(b'{"print": {"command": "push_status", "msg": 0, "gcode_state": "PAUSE",'
+                b' "print_error": 83918962, "err": "405008072"}}')
+    merged.take(b'{"print": {"command": "ignore", "err": "83918962", "result": "SUCCESS"}}')
+    assert (merged.print['err'], merged.print['result']) == ('405008072', 'SUCCESS')
 
 
 def test_a_kept_key_that_alone_passes_the_bound_is_left_out_so_the_sync_still_goes():

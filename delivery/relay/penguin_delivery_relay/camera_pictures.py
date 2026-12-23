@@ -54,12 +54,14 @@ WHY_OFF, WHY_RESTART = 'camera_off', 'connector_needs_restart'
 
 @dataclass(frozen=True)
 class Given:
-    """A picture a user was given: its id, and on the relay's clock when it was first asked for
-    and when it was taken."""
+    """A picture a user was given: its id, on the relay's clock when it was first asked for and
+    when it was taken, and whether it may be dark (a chamber light that could not be turned
+    on)."""
 
     picture: str
     asked_at: float
     taken_at: float
+    dark: bool = False
 
 
 @dataclass
@@ -165,12 +167,10 @@ class Pictures:
                      and picture in (None, g.picture)]
         return max(found, key=lambda g: g.taken_at, default=None)
 
-    def asked_at(self, group, printer, picture, user_key):
-        """When this picture of this printer was first asked for, for a user who was given it;
-        else None. The picture was taken after it."""
-        given = self.given_after(group, printer, user_key, float('-inf'), picture) \
+    def given(self, group, printer, user_key, picture):
+        """This picture of this printer as Given, for a user who was given it; else None."""
+        return self.given_after(group, printer, user_key, float('-inf'), picture) \
             if isinstance(picture, str) else None
-        return given.asked_at if given is not None else None
 
     # -- the page's two calls ------------------------------------------------------------------
 
@@ -251,7 +251,7 @@ class Pictures:
         (under the lock)."""
         if not item.askers[user_key]:
             given = self._given.setdefault((item.group, item.printer, user_key), [])
-            given.append(Given(item.id, item.asked_at, item.taken_at))
+            given.append(Given(item.id, item.asked_at, item.taken_at, item.light == 'off'))
             del given[:-MAX_REMEMBERED]
             item.askers[user_key] = True
         if all(item.askers.values()):

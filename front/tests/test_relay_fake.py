@@ -94,7 +94,7 @@ def test_the_contract_is_read():
     calls = contract_calls()
     assert set(calls) == {"printer", "pair", "unpair", "send", "delivery", "cancel",
                           "stop_following", "mine", "subscribe", "stop_print",
-                          "connection_change"}
+                          "answer_warning", "connection_change"}
     assert calls["stop_print"] == (["asker", "print_id"],
                                    {("POST", "/api/printer/print-stop")}, {202, 409, 429})
     assert calls["pair"][0] == ["asker", "code"]
@@ -194,7 +194,8 @@ def test_the_answers_mapped_are_the_printer_files_a_relay_call_answers():
                        ("stop_following", "printer-already-finished.json"),
                        ("stop_following", "printer-stop-following-not-started.json")]:
         assert answers[(call, file)][0] == 409 or file == "printer-rate-limited.json", file
-    for call in ("send", "unpair", "cancel", "stop_following", "stop_print"):
+    for call in ("send", "unpair", "cancel", "stop_following", "stop_print",
+                 "answer_warning"):
         assert answers[(call, "printer-change-rate-limited.json")] == \
             (429, {"Retry-After": "20"}), call
     # The print stop's refusals, its not_started the stop-following's own file.
@@ -204,11 +205,14 @@ def test_the_answers_mapped_are_the_printer_files_a_relay_call_answers():
                  "printer-stop-following-not-started.json"):
         assert answers[("stop_print", file)] == (409, {}), file
     assert answers[("stop_print", "printer-print-stop-accepted.json")] == (202, {})
+    for file in ("printer-warning-gone.json", "printer-warning-needs-picture.json"):
+        assert answers[("answer_warning", file)] == (409, {}), file
+    assert answers[("answer_warning", "printer-warning-answer-accepted.json")] == (202, {})
     # The front server's own answers, and the requests' bodies, are not the relay's.
     own = {"printer-send-expired.json", "printer-delivery-unknown.json",
            "printer-send-slice-unknown.json", "printer-send-not-ready.json",
            "printer-send-bad-request.json", "printer-pairing-bad-request.json",
-           "printer-print-stop-bad-request.json",
+           "printer-print-stop-bad-request.json", "printer-warning-answer-bad-request.json",
            "printer-delivery-too-many-streams.json", "printer-state-bucket-unreachable.json",
            "printer-connection-change-bad-request.json"}
     bodies = {"printer-send-request.json", "printer-pairing-request.json",
@@ -239,6 +243,7 @@ def invoke(stand_in, call):
     extra = {"pair": ("ABC-123",), "send": (sliced_file(),), "delivery": ("j5b20e7c4",),
              "cancel": ("j5b20e7c4",), "stop_following": ("j5b20e7c4",),
              "stop_print": ("j5b20e7c4",),
+             "answer_warning": ("j5b20e7c4", "q5d0c3b7a91e2f486", "ignore"),
              "connection_change": ("p7c21e0b94a5d3f86", {"address": "192.168.1.57"})
              }.get(call, ())
     return getattr(stand_in, call)(ASKER, *extra)

@@ -443,7 +443,7 @@ those who asked have it, two minutes at most. No picture is stored, logged or se
   a print stop never wait for it, and a fault there ends as a sentence on the page.
 - **When a picture was taken** is counted from the printer connector's capture. The two computers' clocks are never compared, and any
   error makes a picture look older than it is, never newer. The relay remembers for ten minutes who was
-  given which picture, so that an answer to a warning about the build plate can ask for a look first.
+  given which picture, so that a warning about the build plate is answered only after a look.
 - **An earlier printer connector** prints as before; the page says that it needs a restart to
   use the camera. A model whose camera PenguinSlicer cannot read has no button. The P1 and A1 families are
   such models today.

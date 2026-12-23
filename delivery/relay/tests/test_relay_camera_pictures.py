@@ -307,10 +307,10 @@ def test_who_has_seen_the_printer_since_a_moment(bench):
     assert after(*who, paused) == camera_pictures.Given(second, paused, paused + 4)
     assert after(*who, paused, picture=second) and after(*who, paused, picture=first) is None
     assert after(*who, paused + 4) is None            # asked for before that moment
-    asked_at = bench.relay.pictures.asked_at
-    assert asked_at(GROUP, bench.printer_id, second, ALEX.user_key) == paused
-    assert asked_at(GROUP, bench.printer_id, second, SAM.user_key) is None
-    assert asked_at(GROUP, bench.printer_id, None, ALEX.user_key) is None
+    given = bench.relay.pictures.given
+    assert given(*who, second).asked_at == paused
+    assert given(GROUP, bench.printer_id, SAM.user_key, second) is None
+    assert given(*who, None) is None
     # Not somebody else, not another printer, not another group.
     assert after(GROUP, bench.printer_id, SAM.user_key, 0) is None
     assert after(GROUP, 'p' + '0' * 16, ALEX.user_key, 0) is None

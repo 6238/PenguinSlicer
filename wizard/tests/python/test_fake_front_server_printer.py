@@ -97,6 +97,7 @@ OF_KIND = {
     "cancel": ("POST", "/api/printer/deliveries/j5b20e7c4/cancel", None),
     "stop_following": ("POST", "/api/printer/deliveries/j5b20e7c4/stop-following", None),
     "print_stop": ("POST", "/api/printer/print-stop", {"print": "j5b20e7c4"}),
+    "warning_answer": ("POST", "/api/printer/warning-answer", {"print": "j8c03a5f1", "warning": "q5d0c3b7a91e2f486", "answer": "ignore"}),
     "connection_change": ("POST", "/api/printer/connection-change",
                           {"printer": "p7c21e0b94a5d3f86", "values": {"address": "192.168.1.57"}}),
 }

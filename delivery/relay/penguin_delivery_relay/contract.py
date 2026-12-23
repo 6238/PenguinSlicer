@@ -177,6 +177,13 @@ class RelaySettings:
     #: (README-details.md, "The print stop"). Shorter only for a joined run.
     print_stop_lapse_s: float = 60.0
     printer_not_stopped_s: float = 30.0
+    #: A warning answer the connector has not said it sent lapses this long after it was asked;
+    #: one it sent had no effect when the same pause stands this long after the sending; and the
+    #: oldest picture, by its asking, that lets a Bed warning be answered
+    #: (warning_answers.py). Shorter only for a joined run.
+    warning_answer_lapse_s: float = 60.0
+    warning_not_answered_s: float = 30.0
+    warning_picture_fresh_s: float = 120.0
     #: A connection change is held in memory for the connector this long after it was
     #: entered, then ends `not_collected`; an ended one is kept, without its values, this long
     #: after it ended (README-details.md, "A connection change"). The front server sets

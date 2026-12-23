@@ -16,6 +16,11 @@
     {"id": "s4a9c0e2b7d1f3856", "printer": "p2179899153f1b1a3",
      "watch": "w0c4e8a2f6b1d3957", "job": "j5b20e7c4"}
   ],
+  "warning_answers": [
+    {"id": "a7c2e90b14d5f8361", "printer": "p2179899153f1b1a3",
+     "watch": "w0c4e8a2f6b1d3957", "answer": "ignore", "print_error": 83918962,
+     "mark": "405008072"}
+  ],
   "remove": [
     {"printer": "p2179899153f1b1a3", "file": "Gusset_Plate-20261128-1205-j5b20e7c4.gcode.3mf"}
   ],

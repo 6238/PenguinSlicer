@@ -13,6 +13,6 @@
       "message": "No print plate detected. Please make sure it is placed correctly.",
       "kind": "print_error"
     },
-    "at_the_printer": "Fix the error showing on the printer's screen, then resume the print from the printer's screen."
+    "at_the_printer": "Fix the error showing on the printer's screen, then resume the print from the printer's screen. If the same warning comes back and nothing is wrong, ignore it on the printer's screen."
   }
 }

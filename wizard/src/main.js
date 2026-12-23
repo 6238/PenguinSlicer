@@ -355,7 +355,9 @@ const camera = createCamera({
   notShown: (fields) => { reports.pageLine('camera_picture_not_shown', fields).catch(() => {}); },
 });
 const cameraView = (options = {}) => createCameraView({ takePicture: camera.takePicture, clock: realClock, ...options });
-printing = createPrinting({ api, clock: realClock, store, slicing, printerStatus, panel });
+printing = createPrinting({
+  api, clock: realClock, store, slicing, printerStatus, panel, takePicture: camera.takePicture,
+});
 const pairing = createPairing({ api, clock: realClock, store, panel, printerStatus });
 const confirm = (anchor, spec) => panel.tell.confirm(anchor, spec);
 // Changing the access code or the IP address in the printer details, kept in this tab's memory

@@ -1055,7 +1055,9 @@ def test_another_users_print_waiting_for_filament_is_the_examples_shape(bench):
     bench.sync(dict(running(file, 54, layer=81, layers=150, remaining=41), state='paused',
                     stage='paused_filament_runout', error='PRINT_ERROR_07008011'))
     printer = bench.relay.printer(ALEX).body['printer']
-    same_shape(printer, example('wizard-front/printer-waiting-for-person.json')['printer'])
+    expected = example('wizard-front/printer-waiting-for-person.json')['printer']
+    expected['current']['pause_warning'] = None        # no warning to answer from the page
+    same_shape(printer, expected)
     assert printer['state'] == 'waiting_for_person'
     assert printer['current']['printer_fault']['code'] == '0700-8011'
     # The bench's connector can stop a print, so the sentence offers Stop print.
