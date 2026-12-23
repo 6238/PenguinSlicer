@@ -23,6 +23,7 @@ import secrets
 import threading
 
 from penguin_delivery_connector import printer as printer_module
+from penguin_delivery_connector.real_time import RealTime
 
 #: The states of a print going on, or waiting for a person: a watch begins and goes on.
 _WATCHED = (printer_module.RUNNING, printer_module.PAUSED)
@@ -34,6 +35,12 @@ LOST_SIGHT = 'The printer connector lost sight of the print.'
 #: How a watch ended, by the state that ended it: the words of its note and its screen line.
 _ENDINGS = {printer_module.FINISHED: ('finished', FINISHED),
             printer_module.ERROR: ('ended_at_the_printer', ENDED_AT_THE_PRINTER)}
+#: A look at the printer is what is known now for this long. The main loop looks far oftener
+#: than this: only a sleep of the computer, or a loop that hangs, passes it.
+SIGHT_SECONDS = 15.0
+#: A watch whose last look is longer ago than this is broken: the print seen now may be
+#: another of the same name. Far above the time a request to the relay can keep the loop.
+WATCH_GAP_SECONDS = 120.0
 #: The most delivery jobs `started_by_us` remembers.
 STARTED_KEPT = 50
 
@@ -65,14 +72,16 @@ def is_ours(name):
 
 
 class PrintSighting:
-    def __init__(self, telling, clock):
+    def __init__(self, telling, clock, real_time=None):
         self.telling = telling
         self.clock = clock
+        self.real_time = real_time or RealTime(clock)
         self.current = None
         self._lock = threading.Lock()
-        #: Whether the last picture was whole and fresh.
+        #: Whether the last picture was whole and fresh, and when it was taken.
         self.whole = False
         self.fresh = False
+        self._seen_at = None
         #: The delivery jobs this process sent the start command of, not yet seen printing.
         self._started = set()
         #: {delivery job id: watch id}: the first watch that showed a job this process
@@ -98,14 +107,21 @@ class PrintSighting:
             return {'id': current.id, 'job': current.job}
 
     def state(self):
-        """(the current watch, whole, fresh, started_by_us), read together."""
+        """(the current watch, whole, fresh, started_by_us), read together. A look more than
+        SIGHT_SECONDS ago is not fresh: the computer slept since, and another print may be
+        going."""
         with self._lock:
-            return self.current, self.whole, self.fresh, dict(self.started_by_us)
+            fresh = self.fresh and self.real_time.since(self._seen_at) <= SIGHT_SECONDS
+            return self.current, self.whole, fresh, dict(self.started_by_us)
 
     def sees(self, snapshot, whole, fresh):
         """One picture of the printer, whole or not, fresh or not."""
         with self._lock:
             self.whole, self.fresh = bool(whole), bool(fresh)
+            if (self.current is not None
+                    and self.real_time.since(self._seen_at) > WATCH_GAP_SECONDS):
+                self._end(self.current, 'lost_sight', LOST_SIGHT)
+            self._seen_at = self.real_time.now()
             self._sees(snapshot, whole, fresh)
 
     def _sees(self, snapshot, whole, fresh):

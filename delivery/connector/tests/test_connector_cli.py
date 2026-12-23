@@ -513,6 +513,14 @@ class TestRun(RunTestCase):
                          os.path.join(os.path.dirname(os.path.abspath(self.path)),
                                       'start.json'))
 
+    def test_the_loop_and_the_printers_link_age_things_on_the_same_clocks(self):
+        """A sleep of the computer counts for both (real_time.py)."""
+        self.write_config()
+        self.run_run()
+        ages = self.loops[-1].real_time
+        self.assertIs(FakePrinterLink.instances[-1].kwargs['real_time'], ages)
+        self.assertEqual(ages.now()[2], 1_789_300_000.0 + self.clock())   # the wall clock too
+
     def test_one_tick_syncs_the_printers_snapshot_with_the_saved_token(self):
         self.write_config()
         self.run_run()

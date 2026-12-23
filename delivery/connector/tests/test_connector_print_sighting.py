@@ -39,8 +39,9 @@ def test_a_print_of_ours_shown_then_finished_is_two_lines():
     seen.sees(dict(IDLE), whole=True, fresh=True)
     seen.sees(running(OURS), whole=True, fresh=True)
     assert seen.current == ps.Watch(OURS, clock(), True)
-    clock.advance(600)
-    seen.sees(running(OURS), whole=True, fresh=True)
+    for _ in range(10):
+        clock.advance(60)
+        seen.sees(running(OURS), whole=True, fresh=True)
     seen.sees(ended(pr.FINISHED, OURS), whole=True, fresh=True)
     seen.sees(ended(pr.FINISHED, OURS), whole=True, fresh=True)
     assert said(screen) == ['The print started.', 'The print finished.']
