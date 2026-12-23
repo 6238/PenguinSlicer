@@ -609,14 +609,15 @@ FAULTS = {
 
 # --- the connector ---------------------------------------------------------------------------
 
-class HeldAdditions:
-    """The checks of added printers, each run at the command `addition`."""
+class SetAside:
+    """Work that `run` gives to a thread of its own, each piece carried out at a command: the
+    checks of added printers at `addition`, the held sync at `held`."""
 
     def __init__(self):
         self._waiting = deque()
 
-    def submit(self, check):
-        self._waiting.append(check)
+    def submit(self, work):
+        self._waiting.append(work)
 
     def run_next(self, _message):
         if not self._waiting:
@@ -645,14 +646,16 @@ class Lines:
 
 class Build:
     """One connector, made as `run` makes it (`__main__._run_locked`) but for what the wire
-    leaves out: telemetry, the held sync and the looking at the network."""
+    leaves out: telemetry, the looking at the network, and the held sync unless it is asked for."""
 
     def __init__(self, wire, faults):
         self.wire = wire
         self.faults = faults
-        self.held = HeldAdditions()
+        self.additions = SetAside()
+        self.held_syncs = SetAside()
         self.loop = None
-        wire.commands = {'open': self.open, 'tick': self.tick, 'addition': self.held.run_next,
+        wire.commands = {'open': self.open, 'tick': self.tick,
+                         'addition': self.additions.run_next, 'held': self.held_syncs.run_next,
                          'close': self.close}
 
     def open(self, message):
@@ -698,8 +701,9 @@ class Build:
             new_code=lambda: next(codes), telling=telling,
             writer=config.SettingsWriter(settings), start_printer=start_printer,
             start_record_for=start_record_for, check_addition=check_addition,
-            addition_executor=(self.held if additions_ == 'held'
+            addition_executor=(self.additions if additions_ == 'held'
                                else run_loop.InlineExecutor()),
+            held_executor=self.held_syncs if message.get('held_sync') else None,
             home=home.root)
         self.loop.preflight()
         self.loop.connect()
