@@ -52,7 +52,7 @@ import traceback
 
 from werkzeug.serving import ThreadedWSGIServer, WSGIRequestHandler
 
-from . import limits, sentry
+from . import catalog, limits, sentry
 from .limits import SettingError
 from .sentry import SENTRY_FLUSH_S
 
@@ -369,6 +369,7 @@ def serve(args, stderr):
         print(f"penguin_slice serve: {exc}", file=stderr, flush=True)
         return 2
     sender = sentry.start(args.work, sentry_settings, stderr=stderr)
+    catalog.assemble_under(args.work)
     try:
         app = create_app(args.work, log=write, sentry=sender, start_up_slice=True)
     except SettingError as exc:

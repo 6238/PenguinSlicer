@@ -20,6 +20,7 @@ import pytest
 
 from helpers import BoundTimer, PassedBoundTimer
 from penguin_slice import __main__ as cli
+from penguin_slice import catalog
 from penguin_slice.__main__ import DRAINED, STOP, main, run_until_stopped
 
 FAILSAFE_S = 10
@@ -113,6 +114,7 @@ def test_serve_runs_the_http_interface_until_stopped_and_shuts_its_pool_down(tmp
     assert code == 0
     (server,) = servers
     assert (server.host, server.port, server.threaded) == ("127.0.0.1", 0, True)
+    assert catalog._ASSEMBLED["root"] == str(tmp_path / "work")   # its assembled profiles' place
     assert server.ended.is_set() and server.closed           # shut down and its socket closed
     assert len(shut) == 1
     events = [line["event"] for line in lines(err)]

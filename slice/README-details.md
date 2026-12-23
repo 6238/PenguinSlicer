@@ -1346,8 +1346,8 @@ job's files; unset, as on one machine, Orca runs as the slice service's own user
   pass-through stops at the first folder the slice service does not own, so a file elsewhere
   is reachable only when every folder above it already lets other users through: `/app`
   does, `/tmp` does not (it is the slice service's alone, 1770), and the catalog's assembled
-  profiles live in a folder of `/tmp` (`catalog._assembled_file`), read by the slice service
-  only. Seen Thu 2026-12-17 05:45 PT: the release of `183890e5` handed Orca the assembled
+  profiles live in a folder the slice service alone may read (`catalog._assembled_file`; then
+  in `/tmp`, now in the work folder). Seen Thu 2026-12-17 05:45 PT: the release of `183890e5` handed Orca the assembled
   printer and filament profiles from that folder, and on Railway every slice failed with
   `slice.orca_crashed`, Orca ending on SIGABRT after `boost::filesystem::status: Permission
   denied` on `/tmp/penguin-slice-profiles-…/printer-….json`, while every suite on a machine
@@ -1588,12 +1588,15 @@ settings, its own, `nozzle_volume_type` written for every extruder as the flow's
 `FLOW_VARIANT_WORDS`, and the plate, `curr_bed_type` `BED_TYPE` "Textured PEI Plate" and
 `default_bed_type` `BED_TYPE_ENUM` "4"), and a filament profile from its catalog filament's
 file (`shared` with its own `settings`). Orca reads each from a file this process writes
-once (`Catalog.profile_path`, `_assembled_file`): into a folder of its own made with
-`tempfile.mkdtemp` (`penguin-slice-profiles-*`), named by its content's hash, written again
-if removed, the folder removed when the process ends. A set of Orca print settings is read
-from its catalog file. So `slicer.SliceProfiles` stays three paths. The folder is in `/tmp`,
-which in the slice container is the slice service's alone, so only the slice service reads
-it; a slice job hands Orca its own copies in its scratch folder
+once (`Catalog.profile_path`, `_assembled_file`): into a folder of its own
+(`penguin-slice-profiles-<pid>-<start time>-*`, made by `scratch.make_scratch`), named by its
+content's hash, written again if removed, the folder removed when the process ends. `serve`
+puts the folder in its work folder (`catalog.assemble_under`), any other use in the temporary
+folder. A process ended by SIGKILL removes nothing, so its folder goes at the next service's
+start on that work folder (`clean_stale_scratch`), or when the next process makes its own
+folder beside it. A set of Orca print settings is read from its catalog file. So
+`slicer.SliceProfiles` stays three paths. The folder is its maker's alone (0700), so only the
+slice service reads it; a slice job hands Orca its own copies in its scratch folder
 ([Orca as a Unix user of its own](#orca-as-a-unix-user-of-its-own), which also says what
 happened on Thu 2026-12-17 when it did not).
 
@@ -3392,7 +3395,7 @@ front server follows every unfinished slice job itself and collects its sliced f
 
 **Cleanup.** Scratch folders are removed on every way out (success,
 failure, timeout, cancel); at start the HTTP interface removes the scratch of any process
-that is no longer running (`service.clean_stale_scratch`: the folder name carries the
+that is no longer running (`scratch.clean_stale_scratch`: the folder name carries the
 process id and its start time, so a reused process id is not mistaken for the living one).
 A running slice job's record never expires.
 

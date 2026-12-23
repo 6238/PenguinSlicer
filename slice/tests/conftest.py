@@ -66,6 +66,21 @@ def progress_timers(monkeypatch):
     return made
 
 
+@pytest.fixture(scope="session")
+def _assembled_profiles(tmp_path_factory):
+    return tmp_path_factory.mktemp("assembled-profiles")
+
+
+@pytest.fixture(autouse=True)
+def assembled_profiles(_assembled_profiles, monkeypatch):
+    """The catalog's assembled profiles of the whole run are in one folder of pytest's own, so
+    a run ended by a signal leaves nothing elsewhere; and the work folder a test's serve names
+    for them is forgotten with the test. A test of that folder sets `dir` to None."""
+    from penguin_slice import catalog
+    monkeypatch.setitem(catalog._ASSEMBLED, "root", None)
+    monkeypatch.setitem(catalog._ASSEMBLED, "dir", _assembled_profiles)
+
+
 @pytest.fixture(autouse=True)
 def machine(monkeypatch):
     """No test reads this machine's state while the stand-in Orca runs: the kernel's
