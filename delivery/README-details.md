@@ -2275,6 +2275,37 @@ collected anywhere is undone and one collected through the other relay is not; a
 down writes nothing in its rounds and reads the store for what it does not know; the new
 relay's own send is not taken twice.
 
+### A reading that was overtaken
+
+A record is read from the store, or written to it, some time before the outcome is held in memory, and
+another thread may hold a later one in between. The store's markers say that two contents
+differ, never which is later. So a record in memory counts its changes (`_Group.moves`, `_Delivery.moves`):
+whoever reads or writes notes the count first and holds the outcome only when the count has not moved since
+(`_take`, `_take_delivery`). Overtaken, a reading is made again (`_read_held`, `_read_delivery`, at most
+`READ_TRIES`, 5, times in one call), and a write that was overtaken reads the record once more
+(`_written`). Every change of a printer connector record or printer record in memory goes through `_hold`,
+which also keeps the index of code hashes. The index counts how often it was dropped
+(`_drop_index`), and a reading of it begun before a drop is made again.
+
+What each part guarantees:
+
+- **The store.** A write names the marker it was worked out from (`if_marker`) or that there is no record
+  (`if_absent`), and the store takes it or refuses it as one step. So the writes of one record, by
+  either of two relays, stand in one line, and none is lost in the store. A `get` after a finished `put` gives
+  that write or a later one (believed for R2, which documents strong consistency). **A `delete` has no
+  condition**: a record written between a relay's last look and its delete goes with it.
+- **This relay's own writes.** Memory never goes back behind a write this relay has finished and held.
+- **The other relay's writes.** Memory never goes back behind one this relay has held. One written after
+  the last reading is found at the next: at each need within the overlap, and in the first round after it.
+
+Sound without it: a group's first reading (nothing can write the group here before it is held, and a second
+first reading gives way to the one held); the delivery jobs found in a reading again (one held is never
+replaced, and one deleted meanwhile is a day past its end and is deleted again next round); the paired-printer
+record of before (held again after its removal, it is removed again next round). The front server keeps no
+configuration in memory: it reads it at each request and writes it on the marker the page's save was based on.
+
+*Tests* (`relay/tests/test_relay_read_again.py`): each orders the reading and the write on one thread.
+
 ## Supportable from the server
 
 The relay's lines are names and values handed to the caller's `log`, one for every
