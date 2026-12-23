@@ -480,6 +480,33 @@ answer is `{"ok": true, "waiting": <true until this relay process has heard a sy
 gate's ask or an acknowledgement from the connector>, "online": <true while its last snapshot
 is fresh>}`.
 
+### `POST /printer/connector/debug`
+
+**Temporary**, with the next route: the debug mode of
+[the camera's calibration](../docs/specs/2026-12-22-printer-camera-design.md#the-debug-mode),
+taken out when it ends. Only a printer connector started with `--debug-mode` calls it, about
+every 5 seconds, with its token. A front server given no cookie key answers it `404`.
+
+| Body | Answer |
+|---|---|
+| `{"session", "ends_in_s", "printers"}`, at most 4 kB: `session` is 32 hexadecimal digits, new at each start | `{"key", "run"}`: `key` is the public half of the signing key, 64 hexadecimal digits; `run`, only when a script waits for this connector and session, is `{"run", "printer", "name", "time_limit_s", "script", "signature"}` |
+| `{"session", "result"}`, at most 6.5 MB, read only while a script given to this connector has no result: `result` is `{"run", "outcome", "status", "output", "files", "left_out", "seconds", "lights_before", "lights_back"}`, each file `{"name", "data"}` in base64 | `{"taken"}`, false for a script that was not given to it or already has a result |
+
+The signature is Ed25519, in hexadecimal, over the bytes `penguinslicer debug script`, a line
+feed, and the JSON list (no spaces, ASCII only) of the connector id, the session, `run`,
+`printer`, `name`, `time_limit_s` and `script`. The connector runs nothing whose signature
+does not hold.
+
+### `POST /printer/debug`
+
+**Temporary.** The operator's request, from `make -C deploy connector-debug`; no page sends it
+and no cookie or token opens it. The header `X-PenguinSlicer-Debug-Signature` holds the
+Ed25519 signature over the bytes `penguinslicer debug request`, a line feed and the body as
+sent. The body holds `at` (seconds since the epoch, within 120 s of the relay's clock) and
+`nonce` (16 to 64 characters, taken once), and `do`: `list`, `send` (`connector`, `session`,
+`script`) or `result` (`run`, and `forget` to drop it). Anything not signed so is answered `404`.
+Scripts and results are in the relay's memory only, for 15 minutes at most.
+
 ### `GET /printer/download/<delivery>/<download>`
 
 The fetch of the sliced file, at the job's `download_path`. No token: the unguessable
@@ -680,6 +707,12 @@ carries `printer` beside its fields.
 | `printer_follow_refused` | warning | An announced or searched address failed the serial check | `address`, `found_by`, `other_serial_end` (or `null` when no certificate was read) |
 | `connection_change` | info | The connector took a change, and each result | `change_id`, `value` (`access_code`, `address`), `result` (a result above, or `taken`). Never the value |
 | `printer_values_given` | info | The connector answered an ask for a printer's three values | `ask` (the ask's id). Never a value |
+
+**How a connection is secured.** The note `printer_tls` (event `note`, `kind` `printer_tls`)
+is sent for each port once, and again only when it changed: `port` (`status`, `file`),
+`tls_version`, `cipher`, `certificate_version` (the X.509 version, 1 to 3) and `key_type`
+(`RSA 2048`, `EC P-256`, `Ed25519` or `other`). It names no serial number and no address. The
+file port is used only by an upload, so its note comes with the next print.
 
 ### The examples, and the tests that hold them
 

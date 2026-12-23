@@ -30,6 +30,12 @@ _COMMON_NAME = bytes.fromhex('550403')
 #: The string types a common name may be written in.
 _STRINGS = {0x0c: 'utf-8', 0x13: 'ascii', 0x16: 'ascii', 0x14: 'latin-1', 0x1e: 'utf-16-be',
             0x1c: 'utf-32-be'}
+#: A public key's algorithm by its object identifier, and an EC key's named curve.
+_KEY_ALGORITHMS = {bytes.fromhex('2a864886f70d010101'): 'RSA',
+                   bytes.fromhex('2a864886f70d01010a'): 'RSA-PSS',
+                   bytes.fromhex('2a8648ce3d0201'): 'EC', bytes.fromhex('2b6570'): 'Ed25519'}
+_CURVES = {bytes.fromhex('2a8648ce3d030107'): 'P-256', bytes.fromhex('2b81040022'): 'P-384',
+           bytes.fromhex('2b81040023'): 'P-521'}
 #: The most characters of the issuer's name kept.
 MAX_ISSUER_CHARS = 120
 
@@ -67,10 +73,13 @@ class Unreadable(ValueError):
 class Certificate:
     """What the serial check reads of a certificate: the subject's common name (the serial
     number), the issuer's common name, and the first 16 hexadecimal digits of the SHA-256 of
-    the public key in its DER form."""
+    the public key in its DER form; and its form, for `printer_tls`: its X.509 version (1 to
+    3) and its key's type (`RSA 2048`, `EC P-256`), 'other' for one not known here."""
     common_name: str
     issuer: str
     key_digest: str
+    version: int = 0
+    key_type: str = 'other'
 
     @property
     def serial_end(self):
@@ -125,6 +134,26 @@ def _common_name(data, start, end):
     return ''
 
 
+def _key_type(data, start, end):
+    """The type of the public key in a SubjectPublicKeyInfo: `RSA 2048`, `EC P-256`,
+    `Ed25519`, or 'other'. Never raises: the check does not depend on it."""
+    try:
+        algorithm, key = _children(data, start, end)[:2]
+        named = _children(data, algorithm[1], algorithm[2])
+        kind = _KEY_ALGORITHMS.get(data[named[0][1]:named[0][2]], 'other')
+        if kind == 'EC':
+            curve = _CURVES.get(data[named[1][1]:named[1][2]], 'other') if len(named) > 1 else 'other'
+            return f'EC {curve}'
+        if kind.startswith('RSA'):
+            # A BIT STRING (its first byte the unused bits) of a SEQUENCE: modulus, exponent.
+            whole = _children(data, key[1] + 1, key[2])[0]
+            modulus = _children(data, whole[1], whole[2])[0]
+            return f"{kind} {int.from_bytes(data[modulus[1]:modulus[2]], 'big').bit_length()}"
+        return kind
+    except (ValueError, IndexError):
+        return 'other'
+
+
 def read(der):
     """The Certificate in `der`, the binary form `getpeercert(binary_form=True)` gives.
     Raises Unreadable for anything else."""
@@ -136,7 +165,9 @@ def read(der):
     if tbs_tag != 0x30:
         raise Unreadable('the signed part of a certificate is a SEQUENCE')
     parts = _children(data, tbs_start, tbs_end)
+    version = 1                                  # a certificate that names none is version 1
     if parts and parts[0][0] == 0xa0:            # the explicit version, when it is there
+        version = int.from_bytes(data[parts[0][1] + 2:parts[0][2]][:4], 'big') + 1
         parts = parts[1:]
     # serialNumber, signature, issuer, validity, subject, subjectPublicKeyInfo
     if len(parts) < 6 or any(parts[i][0] != 0x30 for i in (1, 2, 3, 4, 5)):
@@ -145,7 +176,8 @@ def read(der):
     key_der = data[key[3]:key[2]]
     return Certificate(common_name=_common_name(data, subject[1], subject[2]).strip(),
                        issuer=_common_name(data, issuer[1], issuer[2]).strip()[:MAX_ISSUER_CHARS],
-                       key_digest=hashlib.sha256(key_der).hexdigest()[:16])
+                       key_digest=hashlib.sha256(key_der).hexdigest()[:16],
+                       version=version, key_type=_key_type(data, key[1], key[2]))
 
 
 def same_serial(certificate, serial):
@@ -183,24 +215,27 @@ class CheckedContext:
     read afresh at each wrap (`serial()` when it is a callable), so a change of printer needs
     no new context; `port` is `status` or `file`, as `printer_certificate` names it.
     `on_certificate(port, certificate)` hears each check that passed, `on_other(port,
-    error)` each that failed; neither may raise into the connection (they are called inside
+    error)` each that failed, and `on_secure(port, form)` the form of each connection whose
+    check passed (`secure_form`); none may raise into the connection (they are called inside
     a `try`).
 
     Everything else is the inner context's (`check_hostname`, `verify_mode`, ...), so a
     library that reads or sets them sees what it expects."""
 
-    def __init__(self, inner, serial, port, *, on_certificate=None, on_other=None):
+    def __init__(self, inner, serial, port, *, on_certificate=None, on_other=None,
+                 on_secure=None):
         object.__setattr__(self, '_inner', inner)
         object.__setattr__(self, '_serial', serial)
         object.__setattr__(self, 'port', port)
         object.__setattr__(self, 'on_certificate', on_certificate)
         object.__setattr__(self, 'on_other', on_other)
+        object.__setattr__(self, 'on_secure', on_secure)
 
     def __getattr__(self, name):
         return getattr(self._inner, name)
 
     def __setattr__(self, name, value):
-        if name in ('on_certificate', 'on_other'):
+        if name in ('on_certificate', 'on_other', 'on_secure'):
             object.__setattr__(self, name, value)
         else:
             setattr(self._inner, name, value)
@@ -233,6 +268,7 @@ class CheckedContext:
             certificate = None
         if same_serial(certificate, expected):
             self._tell(self.on_certificate, certificate)
+            self._tell(self.on_secure, secure_form(secure, certificate))
             return certificate
         error = OtherSerial(certificate, expected)
         self._tell(self.on_other, error)
@@ -245,6 +281,19 @@ class CheckedContext:
             hook(self.port, value)
         except Exception:                   # noqa: BLE001  (never into the connection)
             pass
+
+
+def secure_form(secure, certificate):
+    """The form of a secure connection to a printer, as `printer_tls` tells it: the TLS
+    version, the cipher, and the certificate's X.509 version and key type. No serial number
+    and no address. Never raises."""
+    try:
+        tls_version, cipher = secure.version(), secure.cipher()
+    except Exception:                       # noqa: BLE001  (a stand-in without them)
+        tls_version, cipher = None, None
+    return {'tls_version': tls_version if isinstance(tls_version, str) else None,
+            'cipher': cipher[0] if isinstance(cipher, tuple) and cipher else None,
+            'certificate_version': certificate.version, 'key_type': certificate.key_type}
 
 
 def _close(sock):

@@ -94,7 +94,8 @@ def link_with_library(der):
 def test_the_certificates_common_name_issuer_and_key_are_read():
     found = certificate.read(certificate_der('serial-4f2a'))
     assert found == certificate.Certificate(common_name=SERIAL, issuer='BBL CA',
-                                            key_digest='f318048e4c98f94b')
+                                            key_digest='f318048e4c98f94b', version=1,
+                                            key_type='RSA 2048')
     assert found.serial_end == '4F2A'
     assert certificate.read(certificate_der('serial-9c31')).serial_end == '9C31'
     for broken in (b'', b'\x30\x03\x02\x01', certificate_der('serial-4f2a')[:200], b'\x04\x00'):

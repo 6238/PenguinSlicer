@@ -7,6 +7,8 @@ production).
     python -m penguin_deploy check-credentials
     python -m penguin_deploy r2-calibration
     python -m penguin_deploy walk
+    python -m penguin_deploy connector-debug [--out FOLDER --script FILE ...]   (temporary)
+    python -m penguin_deploy camera-calibration --out FOLDER   (temporary)
 
 and Sentry's (penguin_deploy/sentry*.py, the Sentry design):
 
@@ -42,7 +44,7 @@ import subprocess
 import sys
 import time
 
-from . import config, deploy as deploy_module, r2_calibration, setup as setup_module
+from . import config, connector_debug, deploy as deploy_module, r2_calibration, setup as setup_module
 from . import sentry as sentry_module, sentry_calibration, sentry_hosted, sentry_read
 from . import sentry_send, sentry_setup
 from . import walk as walk_module
@@ -71,6 +73,7 @@ NEEDS = {"setup": (TOKENS["railway"], TOKENS["cloudflare"], ACCOUNT),
          "r2-calibration": (TOKENS["cloudflare"], ACCOUNT),
          # The walk reads the cookie key at Railway with the same token.
          "walk": (TOKENS["railway"],),
+         "connector-debug": (TOKENS["railway"],), "camera-calibration": (TOKENS["railway"],),
          **{command: (TOKENS["sentry"],) for command in SENTRY_COMMANDS},
          # The key stored at Railway is never revoked: it is read there first.
          "sentry-revoke-key": (TOKENS["sentry"], TOKENS["railway"]),
@@ -79,6 +82,7 @@ NEEDS = {"setup": (TOKENS["railway"], TOKENS["cloudflare"], ACCOUNT),
 #: The tools each command runs (the walk has the front server's code make its cookie).
 TOOLS = {"setup": ("front",), "deploy": ("railway", "front"), "check": ("front",),
          "check-credentials": ("front",), "r2-calibration": ("front",), "walk": ("front",),
+         "connector-debug": ("front",), "camera-calibration": ("front",),
          **{command: () for command in SENTRY_COMMANDS + ("sentry-revoke-key",)},
          **{command: ("railway",) for command in HOSTED_COMMANDS}}
 TOOL_WORDS = {
@@ -108,6 +112,19 @@ def parse(argv):
                         help="run the bucket interface's tests against a throwaway bucket of "
                              "the run's own")
     commands.add_parser("walk", help="walk the hosted service as the test identity")
+    # TEMPORARY, for the camera's calibration (connector_debug.py).
+    debug = commands.add_parser("connector-debug", help="list the printer connectors in debug "
+                                "mode, or send one a test script and fetch its result")
+    debug.add_argument("--script", action="append", default=[])
+    calibration = commands.add_parser("camera-calibration",
+                                      help="the camera's series of pictures, through a printer "
+                                           "connector in debug mode")
+    debug.add_argument("--name", default="test-script")
+    debug.add_argument("--time-limit", type=int, default=120)
+    for command, needed in ((debug, False), (calibration, True)):
+        command.add_argument("--out", required=needed)
+        command.add_argument("--connector")
+        command.add_argument("--printer")
     setup = commands.add_parser("sentry-setup", help="bring PenguinSlicer's Sentry project, "
                                                      "key and mail workflow to the design")
     setup.add_argument("--new-key", action="store_true",
@@ -212,6 +229,8 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
         if args.command == "walk":
             railway.resolve(settings.project_id)
             return _walked(walk(railway), say)
+        if args.command in ("connector-debug", "camera-calibration"):
+            return _connector_debug(args, settings, railway, environ, say)
         if args.command == "setup":
             setup_module.setup(settings, railway, cloudflare, environ, say=say,
                                try_credentials=try_credentials,
@@ -281,6 +300,24 @@ def _resolved_sentry(command, sentry_settings, environ, opener):
         return sentry_settings.resolved(environ)
 
 
+def _connector_debug(args, settings, railway, environ, say):
+    """TEMPORARY: a test script, or the camera's series, for a printer connector in debug mode."""
+    if args.command == "connector-debug" and not args.script:
+        arguments = ["list"]
+    else:
+        if not args.out:
+            raise config.Refused("a script needs --out, a folder for what it brings back")
+        what = connector_debug.SERIES if args.command == "camera-calibration" else (
+            "--name", args.name, "--time-limit", str(args.time_limit),
+            *(word for path in args.script for word in ("--script", os.path.abspath(path))))
+        arguments = ["run", "--out", connector_debug.outside_the_checkout(args.out), *what]
+        for option in ("connector", "printer"):
+            if getattr(args, option):
+                arguments += [f"--{option}", getattr(args, option)]
+    railway.resolve(settings.project_id)
+    return connector_debug.run(settings, railway, environ, arguments, say=say)
+
+
 def _walked(status, say):
     """The command's status after the walk: 0 passed, 1 failed, 3 the slicer was busy."""
     if status == walk_module.FAILED:
@@ -295,7 +332,7 @@ def _walked(status, say):
 def _clients(command, environ):
     """The clients a command uses (its variables are present: `missing_for`)."""
     railway = Railway(environ[TOKENS["railway"]]) \
-        if command in ("setup", "deploy", "check", "walk", "sentry-revoke-key") else None
+        if TOKENS["railway"] in NEEDS[command] else None
     cloudflare = Cloudflare(environ[TOKENS["cloudflare"]], environ[ACCOUNT]) \
         if command in ("setup", "r2-calibration") else None
     return railway, cloudflare

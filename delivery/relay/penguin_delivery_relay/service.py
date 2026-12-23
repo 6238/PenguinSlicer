@@ -53,6 +53,7 @@ from . import printer_values as pv
 from . import records as rec
 from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, PlateNeeds,
                        RelaySettings, SliceUse, StoreUnavailable, UnknownDelivery)
+from .debug_mode import DebugMode
 from .limits import Limit, RateLimiter
 from .pause_warnings import at_the_printer
 from .pictures import NoPictures
@@ -526,6 +527,9 @@ class Relay:
         #: The `printer_report_unread` lines, at most once an hour for each printer and path.
         self._unread = pr.Unread(lambda **fields: self.log('printer_report_unread', **fields),
                                  clock.now)
+        #: TEMPORARY: the printer connector's debug mode (debug_mode.py), off until the front
+        #: server gives it its key.
+        self.debug = DebugMode(clock, self.log)
         self._lock = threading.RLock()
         self._groups = {}               # group -> _Group, once its records are read
         self._deliveries = {}           # delivery id -> _Delivery

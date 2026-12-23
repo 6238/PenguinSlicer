@@ -801,6 +801,8 @@ ROUTES = {
             "printer_listed_by_other_connector", "printer_model_disagrees",
             "printer_model_unlisted", "paired_printer_record_removed",
             "printer_messages_day",
+            # TEMPORARY: the printer connector's debug mode
+            "debug_script_sent", "debug_script_result",
             # several printers: the page's calls of the Printers section, as `printer` and
             # `connection_change` are, and the records' steps the log keeps (an addition's
             # result, a removal settled, an ended record deleted, a printer not listed at
