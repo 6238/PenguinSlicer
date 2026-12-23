@@ -1,6 +1,6 @@
 """Files removed from the printer, the nozzle and the filament source across the two halves
-(T12.3, T13.6, T14.6): the real connector's run loop and the real relay on the shop's fake
-clock, the connector hearing the stand-in printer through the real PrinterLink, its report
+(T12.3, T13.6, T14.6): a connector's process (harness/) and the relay on the shop's fake
+clock, the connector hearing the stand-in printer's messages, its report
 carrying the nozzle and the AMS in the forms the H2S is believed to send (believed, not seen:
 the log held no printer message when this was built).
 
@@ -15,7 +15,7 @@ nothing started; and that a printer drawing from another source is written to th
 
 from penguin_delivery_relay import PlateNeeds
 
-from link_faults import Shop
+from harness import ProcessShop
 
 #: The AMS of one unit, believed form (Orca's source): slot 0 PLA, slot 1 PETG, slot 2 no
 #: spool; the external spool loaded, holding PLA.
@@ -29,7 +29,7 @@ SLOT_1 = {'kind': 'ams', 'unit': 0, 'slot': 1}
 
 
 def shop_with_ams(tmp_path, **extra):
-    shop = Shop(tmp_path, linked=True)
+    shop = ProcessShop(tmp_path)
     shop.printer.report_extra = {'nozzle_diameter': '0.4', 'nozzle_type': 'HH01',
                                  'ams': dict(AMS), 'vt_tray': dict(EXTERNAL), **extra}
     shop.online()
@@ -42,7 +42,7 @@ def relay_lines(shop, event):
 
 
 def test_a_finished_prints_file_is_removed_from_the_printer_and_never_while_it_prints(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.printer.print_seconds = 600
     shop.online()
     job_id = shop.send()
