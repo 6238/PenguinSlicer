@@ -181,7 +181,7 @@ body { background: #f6f8fa; }
 .print-card .pc-quiet { margin-top: 8px; }
 .print-card .msg { margin: 8px 0 0; }
 .print-card .pc-acts { gap: 12px; align-items: center; }
-/* A warning answered from the card: its buttons, and the camera's picture above them. */
+/* The camera's picture on the card, its buttons, and those that answer a warning. */
 .print-card .pc-answers { flex-wrap: wrap; }
 .print-card .pc-picture { margin: 8px 0 0; }
 .print-card .pc-picture img { display: block; width: 100%; height: auto; border-radius: 6px; }

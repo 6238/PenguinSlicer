@@ -443,8 +443,8 @@ those who asked have it, two minutes at most. No picture is stored, logged or se
 - **A camera failure touches nothing else.** The work is done on a thread of its own: a sync, a print and
   a print stop never wait for it, and a fault there ends as a sentence on the page.
 - **When a picture was taken** is counted from the printer connector's capture. The two computers' clocks are never compared, and any
-  error makes a picture look older than it is, never newer. A picture
-  is offered beside a warning that waits for an answer, and no answer needs one.
+  error makes a picture look older than it is, never newer. The page offers
+  a picture whenever a print waits for a person or has failed, and no answer needs one.
 - **An earlier printer connector** prints as before; the page says that it needs a restart to
   use the camera. A model whose camera PenguinSlicer cannot read has no button. The P1 and A1 families are
   such models today.

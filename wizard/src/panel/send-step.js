@@ -61,9 +61,10 @@ export function configChangedLine(line) {
 // cannot be connected to); `caseShown(name)` is told each case whose text the step shows.
 // `camera` is the camera view (panel/camera-view.js; none: no camera), under the step's messages while
 // the plate-clear line is there: the printer is free and Send can be on. It never holds Send.
+// `cardHasPicture()`: the card of the last print offers the camera's picture itself, and this view stands back.
 // The line of a configuration changed after the slice (result.js's changed(), with its Slice again)
 // is the last of the step's lines, in the table's grey row (stage 3, unit 3W5).
-export function createSendStep(section, { slicing, result, store, root, sending = null, openPrinterDetails = () => {}, caseShown = () => {}, camera = null }) {
+export function createSendStep(section, { slicing, result, store, root, sending = null, openPrinterDetails = () => {}, caseShown = () => {}, camera = null, cardHasPicture = () => false }) {
   const $ = (selector) => section.querySelector(selector);
   const summary = $('#send-summary');
   const printer = $('#send-printer');
@@ -419,7 +420,7 @@ export function createSendStep(section, { slicing, result, store, root, sending 
     } else { warningBox = null; printer.replaceChildren(...(changed ? [configChangedLine(changed)] : [])); }
     printerKey = key;
     if (camera) {
-      const free = s && m.kind === 'done' && !holding && s.view.clearLine && !away && !(choice && choice.sendOff);
+      const free = s && m.kind === 'done' && !holding && s.view.clearLine && !away && !(choice && choice.sendOff) && !cardHasPicture();
       const status = store.get().printerStatus;
       camera.show(free && store.get().step === 'send' && status ? status.printer : null);
     }
