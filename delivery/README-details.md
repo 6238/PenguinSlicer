@@ -3015,10 +3015,11 @@ warning under the mark of the last one.
 
 **A recent report.** The connector sends only on a report younger than `WARNING_REPORT_SECONDS` (3; the H2S
 reports about every 1.1 seconds). With an older one it asks for a whole report and waits
-`WARNING_REPORT_WAIT_SECONDS` (5), then holds the answer for good.
+`WARNING_REPORT_WAIT_SECONDS` (5), then holds the answer for good. In both a sleep of the computer counts
+([How a start is decided](#how-a-start-is-decided)), so no answer from before one goes after it.
 
 **One pause, one message.** Three things keep it. The connector remembers the pause it last sent for until a
-report shows it left. The relay writes `given` before it hands an answer out, so that after a connector's
+report, taken under the lock that keeps two sync answers apart, shows it left. The relay writes `given` before it hands an answer out, so that after a connector's
 restart it knows a message may have gone (`never_sent`) and closes the pause. And a second press on a
 lapsed answer keeps that knowledge (`earlier`). What remains possible: a message sent on a report up to 3
 seconds old, or held up in a stalled connection, arrives after somebody answered at the screen. Whether

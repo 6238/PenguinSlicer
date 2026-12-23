@@ -1590,6 +1590,7 @@ class RunLoop:
             self.pictures.tick()
         with self._answer_lock:
             for run in list(self.runs):
+                run._forget_left_pause()
                 run._settle_warning_answer()
         if self._blocked():
             return
@@ -1699,7 +1700,7 @@ class PrinterRun:
         #: The same of the warning answers (warning_answer.py), and the watch whose print this
         #: process sent a stop to.
         self.warning_answers = print_stop_module.Acted()
-        #: The warning answer waiting for a recent report and when that wait ends; the one held
+        #: The warning answer waiting for a recent report and when that wait began; the one held
         #: last, `{"id", "why"}`; how many were held; and the pause last published for.
         self._warning_waits = None
         self._warning_held = None
@@ -1789,9 +1790,6 @@ class PrinterRun:
         self.snapshot = snapshot
         self.sighting.sees(snapshot, whole=snapshot.get('whole') is not False,
                            fresh=self._fresh(snapshot))
-        if self._answered_pause is not None and self._fresh(snapshot) and warning_answer_module.left(
-                snapshot.get('printer_report') or {}, self._answered_pause):
-            self._answered_pause = None
         return snapshot.get('state') != self.last_state
 
     def model(self, marks):
@@ -2044,8 +2042,19 @@ class PrinterRun:
         if answer is None or answer['id'] in self.warning_answers:
             return
         if self._warning_waits is None:
-            self._warning_waits = (answer, self.clock() + WARNING_REPORT_WAIT_SECONDS)
+            self._warning_waits = (answer, self.real_time.now())
             self._settle_warning_answer(asks=True)
+
+    def _forget_left_pause(self):
+        """The pause last answered is remembered until a fresh report shows it left. That report is
+        taken here, under the lock of the syncs' answers: one taken before the lock may be from
+        before the pause, and would let it be answered again."""
+        if self._answered_pause is None:
+            return
+        snapshot = self.printer.snapshot()
+        if self._fresh(snapshot) and warning_answer_module.left(
+                snapshot.get('printer_report') or {}, self._answered_pause):
+            self._answered_pause = None
 
     def _settle_warning_answer(self, asks=False):
         """Send the waiting warning answer's message, once, while the printer's report, taken
@@ -2054,8 +2063,8 @@ class PrinterRun:
         report came in time. Called under the lock of the syncs' answers."""
         if self._warning_waits is None:
             return
-        answer, until = self._warning_waits
-        if self.clock() >= until:
+        answer, since = self._warning_waits
+        if self.real_time.since(since) >= WARNING_REPORT_WAIT_SECONDS:
             self._hold_warning_answer('not_known')
             return
         snapshot = self.printer.snapshot()
@@ -2094,7 +2103,7 @@ class PrinterRun:
     def _hold_warning_answer(self, why):
         """The waiting warning answer ends unsent: never sent later, and the next sync, due at
         once, says why."""
-        answer, _until = self._warning_waits
+        answer, _since = self._warning_waits
         self._warning_waits = None
         self.warning_answers.claim(answer['id'])
         self._say_warning_held(answer['id'], why)
