@@ -24,6 +24,8 @@ permissions:
 jobs:
   build:
     strategy:
+      # Each run tells about all three systems, whichever of them fails.
+      fail-fast: false
       matrix:
         include:
           - system: mac

@@ -101,6 +101,8 @@ def faults(text):
         if set(job) - {"strategy", "needs", "runs-on", "timeout-minutes", "env", "defaults",
                        "steps"}:
             found.add("permissions" if "permissions" in job else "form")
+        if "strategy" in job and job["strategy"].get("fail-fast") != "false":
+            found.add("all systems")
         for step in job.get("steps", []):
             uses, runs = step.get("uses"), step.get("run")
             if uses:
@@ -141,6 +143,7 @@ class Workflow(unittest.TestCase):
             ("triggers", pull, "  pull_request_target:\n"),
             ("triggers", pull, "  workflow_run:\n    workflows: [x]\n" + pull),
             ("triggers", "branches: [main]", "branches: [main, work]"),
+            ("all systems", "fail-fast: false", "fail-fast: true"),
             ("actions", "@3d3c42e5aac5ba805825da76410c181273ba90b1", "@v7"),
             ("actions", "actions/checkout@", "somebody/checkout@"),
             ("checkout", "persist-credentials: false", "persist-credentials: true"),

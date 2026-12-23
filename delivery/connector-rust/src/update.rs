@@ -216,7 +216,7 @@ fn try_new(new: &Path, code: &str, limit: Duration) -> Result<(), Reason> {
                 Err("the new one is not the one PenguinSlicer named".to_owned())
             }
         }
-        (Ok(_), Some(_)) => Err("the new one stopped with an error".to_owned()),
+        (Ok(_), Some(status)) => Err(format!("the new one stopped with an error: {status}")),
         _ => Err("the new one did not say what it is in time".to_owned()),
     }
 }
