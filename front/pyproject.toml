@@ -41,9 +41,11 @@ testpaths = ["tests"]
 pythonpath = ["tests"]
 addopts = ["-p", "no:cacheprovider", "--strict-markers"]
 # The hard limit for one test, from outside it: a test that hangs fails where it stands
-# instead of holding the run. The slowest fast test takes well under a second.
+# instead of holding the run. The slowest fast test takes well under a second. By a SIGALRM,
+# which fails the one test and lets the run go on: the other method ends the whole run, and
+# starts and stops a thread for every test.
 timeout = 30
-timeout_method = "thread"
+timeout_method = "signal"
 
 [tool.coverage.run]
 branch = true

@@ -116,7 +116,9 @@ def test_with_a_relay_the_start_line_names_the_code_id_and_build_time_of_the_con
         tmp_path, clock):
     import relay_fake
     from front_helpers import environ as relay_environ
+    from front_helpers import make_connector
 
+    make_connector(tmp_path / "connector")
     lines, result, _port = run_served(
         tmp_path, clock, relay_environ(tmp_path, PENGUIN_VERSION=VERSION), lambda port: None,
         relay_package=relay_fake)

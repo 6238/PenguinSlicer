@@ -122,17 +122,22 @@ def test_a_conversion_of_a_given_time_is_no_read_of_the_time_of_day(tmp_path, ca
     assert wall_clock.time_of_day_reads(str(tmp_path)) == []
 
 
-def test_printer_delivery_reads_the_time_of_day_only_in_its_stamps_for_people():
+@pytest.fixture(scope='module')
+def reads():
+    """Every read of the time of day in printer delivery's code and tests, looked for once."""
+    return wall_clock.time_of_day_reads(wall_clock.ROOT)
+
+
+def test_printer_delivery_reads_the_time_of_day_only_in_its_stamps_for_people(reads):
     """Every read of the time of day in printer delivery's code and tests, outside the
     stamps for people listed in wall_clock.TIME_OF_DAY_STAMPS."""
-    found = [r for r in wall_clock.time_of_day_reads(wall_clock.ROOT)
-             if not wall_clock.is_time_of_day_stamp(r)]
+    found = [r for r in reads if not wall_clock.is_time_of_day_stamp(r)]
     assert found == []
 
 
-def test_each_listed_stamp_for_people_still_exists():
+def test_each_listed_stamp_for_people_still_exists(reads):
     """A stamp moved or removed leaves its entry behind: the list is kept exact."""
-    found = {wall_clock.stamp_key(r) for r in wall_clock.time_of_day_reads(wall_clock.ROOT)}
+    found = {wall_clock.stamp_key(r) for r in reads}
     assert set(wall_clock.TIME_OF_DAY_STAMPS) <= found
 
 

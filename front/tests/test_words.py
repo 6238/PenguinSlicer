@@ -48,7 +48,7 @@ NOT_THE_USERS = re.compile(r"student|mentor|\bteam\b|Onshape(?! groups?\b)|\b(?:
 
 def _check_to_be_built():
     """The contracts' check of the examples of shapes not yet built
-    (contracts/scripts/check_to_be_built.py), run wherever check_user_words.py is."""
+    (contracts/scripts/check_to_be_built.py), run whole in this suite alone."""
     spec = importlib.util.spec_from_file_location(
         "check_to_be_built", ROOT / "contracts" / "scripts" / "check_to_be_built.py")
     module = importlib.util.module_from_spec(spec)
@@ -69,8 +69,8 @@ def test_the_check_of_shapes_not_yet_built_fails_on_each_bad_file_it_plants():
 
 def _check_no_old_name():
     """The standing check that the printer connector's name of before its rename is in no
-    tracked file (contracts/scripts/check_no_old_name.py), run wherever check_user_words.py
-    is."""
+    tracked file (contracts/scripts/check_no_old_name.py), run whole in this suite
+    alone."""
     spec = importlib.util.spec_from_file_location(
         "check_no_old_name", ROOT / "contracts" / "scripts" / "check_no_old_name.py")
     module = importlib.util.module_from_spec(spec)

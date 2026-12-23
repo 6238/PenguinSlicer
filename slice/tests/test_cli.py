@@ -41,7 +41,8 @@ class FakeServer:
         self.closed = False
         FakeServer.made.append(self)
 
-    def serve_forever(self):
+    def serve_forever(self, poll_interval):
+        self.poll_interval = poll_interval
         if self.on_serve:
             self.on_serve()
         self.ended.wait(FAILSAFE_S)

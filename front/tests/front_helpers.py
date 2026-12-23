@@ -123,12 +123,47 @@ def make_connector(folder, *, template=CONNECTOR_TEMPLATE):
     return folder
 
 
+#: A port held for the whole run by a socket that never listens: every connection to it is
+#: refused, and nothing else can be given it meanwhile.
+_HELD = socket.socket()
+_HELD.bind(("127.0.0.1", 0))
+
+
 def nobody_listens():
-    """An address on the loopback where nothing listens: a port the system chose and gave
-    back, so no test reaches a slice service another program runs on its default port."""
+    """An address on the loopback where nothing listens, so no test reaches a slice service
+    another program runs on its default port."""
+    return f"http://127.0.0.1:{_HELD.getsockname()[1]}"
+
+
+def a_free_port():
+    """A port the system chose and gave back, for a server of the test that must be told its
+    port."""
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
-        return f"http://127.0.0.1:{probe.getsockname()[1]}"
+        return probe.getsockname()[1]
+
+
+#: The wizard's built folder and the stand-in printer connector's folder of every front server
+#: whose test made none of its own under its `tmp_path`: made once for a run, by conftest.py's
+#: `_folders_only_read`, and read only, so a test that would change one fails.
+SHARED = {}
+
+
+def make_shared(folder):
+    """Make the folders of SHARED under `folder`, read only."""
+    SHARED.update(dist=make_dist(folder / "dist"), connector=make_connector(folder / "connector"))
+    _set_modes(folder, 0o555, 0o444)
+
+
+def unmake_shared(folder):
+    """Let the folders of SHARED be removed again."""
+    SHARED.clear()
+    _set_modes(folder, 0o755, 0o644)
+
+
+def _set_modes(folder, folders, files):
+    for path in [folder, *folder.rglob("*")]:
+        path.chmod(folders if path.is_dir() else files)
 
 
 def health_checked(port):
@@ -142,13 +177,11 @@ def health_checked(port):
 def environ(tmp_path, **extra):
     """The settings of a front server on fresh folders under `tmp_path`, with the development
     identity on, a fixed cookie key and a stand-in printer connector's folder; a value of None
-    in `extra` removes that setting."""
-    dist = tmp_path / "dist"
-    if not dist.exists():
-        make_dist(dist)
-    connector = tmp_path / "connector"
-    if not connector.exists():
-        make_connector(connector)
+    in `extra` removes that setting. The wizard's built folder and the printer connector's are
+    the run's shared ones (SHARED) unless the test made its own, `make_dist(tmp_path /
+    "dist")` and `make_connector(tmp_path / "connector")`, as one that changes them does."""
+    own = {name: tmp_path / name for name in ("dist", "connector")}
+    dist, connector = (own[name] if own[name].exists() else SHARED[name] for name in own)
     settings = {"PENGUIN_DEV_IDENTITY": "1", "PENGUIN_COOKIE_KEY": KEY,
                 "PENGUIN_STATE_DIR": str(tmp_path / "state"),
                 "PENGUIN_LOG_DIR": str(tmp_path / "log"),

@@ -36,6 +36,7 @@ here reads the real clock or sleeps.
 """
 
 import copy
+import functools
 import json
 import re
 import threading
@@ -244,6 +245,13 @@ def _request_call(method, path):
     return None
 
 
+@functools.lru_cache(maxsize=None)
+def _text(path):
+    """An example file's text, read once a run."""
+    return path.read_text()
+
+
+@functools.lru_cache(maxsize=None)
 def example_answers(folder=EXAMPLES):
     """{(call, file): (status, headers)} for every example file the README gives as a relay
     call's answer: a phase 5 row "The `<status>` answer to `<request>`", for each request it
@@ -467,7 +475,7 @@ class Relay:
         if isinstance(file, Answer):
             return Answer(file.status, copy.deepcopy(file.body), dict(file.headers))
         status, headers, folder = _ANSWERS[(call, file)]
-        return Answer(status, json.loads((folder / file).read_text()), dict(headers))
+        return Answer(status, json.loads(_text(folder / file)), dict(headers))
 
     # The page's calls.
 

@@ -40,6 +40,7 @@ front server's log folder; scenarios/README.md says how they replace a scenario'
 """
 
 import copy
+import functools
 import json
 import os
 import select
@@ -76,10 +77,24 @@ def _make_certificate(folder, common_name):
     Bambu Lab's "BBL CA" (never read); the connector reduces a serial number in the issuer to
     its last four characters before it tells the line `printer_certificate`."""
     key, cert = os.path.join(folder, 'key.pem'), os.path.join(folder, 'cert.pem')
-    subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout',
-                    key, '-out', cert, '-days', '1', '-subj', f'/CN={common_name}'],
-                   check=True, capture_output=True, timeout=60)
+    for path, text in zip((cert, key), _certificate_of(common_name)):
+        with open(path, 'wb') as handle:
+            handle.write(text)
     return cert, key
+
+
+@functools.lru_cache(maxsize=None)
+def _certificate_of(common_name):
+    """The certificate and its key, made once a process for each name: a new key takes a
+    quarter of a second of the processor, most of what a simulated printer costs a suite that
+    starts one for every test."""
+    with tempfile.TemporaryDirectory(prefix='simulated-printer-') as folder:
+        key, cert = os.path.join(folder, 'key.pem'), os.path.join(folder, 'cert.pem')
+        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout',
+                        key, '-out', cert, '-days', '1', '-subj', f'/CN={common_name}'],
+                       check=True, capture_output=True, timeout=60)
+        with open(cert, 'rb') as certificate, open(key, 'rb') as private:
+            return certificate.read(), private.read()
 
 
 #: The ways a scenario may make a step of the connector's connection check fail, by key; the

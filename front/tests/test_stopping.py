@@ -191,8 +191,10 @@ def test_a_request_sent_behind_a_download_after_the_stop_began_is_not_taken(
         started.wait(10)
         connection.sendall(b"GET /health HTTP/1.1\r\nHost: h\r\n\r\n")
         let_go.set()
+        rest = []           # joined once: 32 MB added to piece by piece is copied each time
         while chunk := connection.recv(1 << 20):
-            answer += chunk
+            rest.append(chunk)
+        answer += b"".join(rest)
         connection.close()
     head, _, body = answer.partition(b"\r\n\r\n")
     assert head.startswith(b"HTTP/1.1 200 ") and body == LARGE

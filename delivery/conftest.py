@@ -29,6 +29,8 @@ tests/wall_clock.py.
 """
 
 import functools
+import pathlib
+import sys
 import threading
 
 import pytest
@@ -37,7 +39,11 @@ from wall_clock import GUARD
 
 GUARD.install()     # before anything else of printer delivery is imported
 
-from connector_fakes import SleepBound     # noqa: E402  (after the guard, on purpose)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'test_support'))
+import routes_once     # noqa: E402  (after the guard, on purpose)
+from connector_fakes import SleepBound     # noqa: E402
+
+routes_once.install()     # before any application is made
 
 
 def _bounded(function, what):

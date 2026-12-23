@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 import relay_fake
-from front_helpers import VERSION, environ, nobody_listens
+from front_helpers import VERSION, a_free_port, environ
 from penguin_front import deploy_check, docs
 from penguin_front.pages import CSP_HOSTED, CSP_ONE_MACHINE
 
@@ -59,7 +59,7 @@ def test_the_check_of_a_local_front_server(tmp_path, clock, monkeypatch, standin
 
     # Its public address https, as hosted, so that the defences against requests from other
     # sites are on (signing in's rule: hosted only); over plain HTTP on loopback all the same.
-    port = int(nobody_listens().rsplit(":", 1)[1])
+    port = a_free_port()
     thread = threading.Thread(target=lambda: result.append(server_module.serve(
         parse_args(["serve", "--port", str(port)]),
         environ=environ(tmp_path, PENGUIN_FRONT_THREADS="3", PENGUIN_VERSION=VERSION,

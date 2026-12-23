@@ -13,10 +13,15 @@ import pytest
 
 TESTS = Path(__file__).resolve().parent
 SCRIPTS = TESTS.parent / "scripts"
-for _path in (TESTS, SCRIPTS):          # helpers.py and the scripts, for every worker and import mode
+SUPPORT = TESTS.parents[1] / "test_support"         # what the suites of several components share
+for _path in (TESTS, SCRIPTS, SUPPORT):  # helpers.py and the scripts, for every worker and import mode
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
+
+import routes_once  # noqa: E402  (found through the paths above)
+
+routes_once.install()     # before any application is made
 
 HANG_S = 20     # no test of this suite runs a second; one still running after this is hung
 
@@ -79,6 +84,13 @@ def assembled_profiles(_assembled_profiles, monkeypatch):
     from penguin_slice import catalog
     monkeypatch.setitem(catalog._ASSEMBLED, "root", None)
     monkeypatch.setitem(catalog._ASSEMBLED, "dir", _assembled_profiles)
+
+
+@pytest.fixture(autouse=True)
+def stops_at_once(monkeypatch):
+    """serve's web server ends within a hundredth of a second of being asked, not half."""
+    from penguin_slice import __main__ as cli
+    monkeypatch.setattr(cli, "HTTP_STOP_CHECK_S", 0.01)
 
 
 @pytest.fixture(autouse=True)

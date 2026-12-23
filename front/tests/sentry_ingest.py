@@ -51,7 +51,9 @@ class FakeIngest:
                 self.wfile.write(b"{}")
 
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+        # `poll_interval`: how long a stop may wait, half a second by default.
+        threading.Thread(target=self._server.serve_forever, kwargs={"poll_interval": 0.01},
+                         daemon=True).start()
 
     def _took(self, path, headers, body):
         items = parse_envelope(body)

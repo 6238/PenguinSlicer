@@ -17,7 +17,8 @@ PACKAGE = FRONT / "src" / "penguin_front"
 
 
 def test_the_make_targets_of_the_details_file_exist():
-    targets = set(re.findall(r"^([a-z][a-z-]*):", (FRONT / "Makefile").read_text(), re.M))
+    lines = re.findall(r"^([a-z][a-z -]*):", (FRONT / "Makefile").read_text(), re.M)
+    targets = {target for line in lines for target in line.split()}
     assert {"install", "test", "test-parallel", "coverage"} <= targets
 
 

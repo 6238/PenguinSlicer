@@ -57,7 +57,8 @@ class FakeIngest:
                 pass
 
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)     # its request threads end with the test
-        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True,
+                                        kwargs={"poll_interval": 0.01})     # a stop waits that long
 
     @property
     def dsn(self):

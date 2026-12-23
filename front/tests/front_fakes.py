@@ -6,6 +6,8 @@ for is true and fails the test if it never becomes true: the bound is a backstop
 hang, never a duration the test relies on.
 """
 
+import selectors
+import socket
 import threading
 
 #: 2026-11-27T22:14:05Z, the moment the contracts' examples use.
@@ -103,20 +105,30 @@ class LoopbackServer:
         from werkzeug.serving import make_server
 
         self._server = make_server("127.0.0.1", self.port, self.app, threaded=True)
+        self._server.timeout = 0            # `handle_request` never waits: `_serve` has
         self.port = self._server.server_port
-        # `stop` waits for the serving loop to see its request, which it looks for once each
-        # `poll_interval`: 2 ms keeps a stop at about a millisecond (it was 10 ms, a second
-        # of the fast suite over its many stand-ins), for a negligible cost while it serves.
-        self._thread = threading.Thread(target=self._server.serve_forever,
-                                        kwargs={"poll_interval": 0.002}, daemon=True)
+        self._asked, self._ask = socket.socketpair()
+        self._thread = threading.Thread(target=self._serve, daemon=True)
         self._thread.start()
         return self.url
 
+    def _serve(self):
+        """Serve until `stop` asks, waiting on both. The library's own loop
+        (`serve_forever`) looks for a stop's request at an interval, which every stand-in
+        paid for all the time it served, and again at its stop."""
+        with selectors.DefaultSelector() as waiting:
+            waiting.register(self._server, selectors.EVENT_READ)
+            waiting.register(self._asked, selectors.EVENT_READ)
+            while self._asked not in [key.fileobj for key, _events in waiting.select()]:
+                self._server.handle_request()
+
     def stop(self):
         if self._server is not None:
-            self._server.shutdown()
-            self._server.server_close()
+            self._ask.send(b"stop")
             self._thread.join()
+            self._server.server_close()
+            self._asked.close()
+            self._ask.close()
             self._server = None
 
 

@@ -127,6 +127,7 @@ def test_an_asset_path_with_a_folder_is_404(client):
 
 
 def test_the_assets_are_read_at_start_and_a_rebuild_changes_nothing_served(tmp_path, clock):
+    make_dist(tmp_path / "dist")
     app = front(tmp_path, clock)
     client = app.test_client()
     sign_in(client)
