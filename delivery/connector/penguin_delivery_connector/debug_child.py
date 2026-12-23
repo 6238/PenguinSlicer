@@ -129,9 +129,11 @@ def main():
 
     threading.Thread(target=listen, daemon=True).start()
     # The parent ends it at its limit; this ends it if the parent cannot.
-    last = threading.Timer(given['time_limit_s'] + 10, os._exit, (4,))
-    last.daemon = True
-    last.start()
+    def last():
+        threading.Event().wait(given['time_limit_s'] + 10)
+        os._exit(4)
+
+    threading.Thread(target=last, daemon=True).start()
     if hasattr(os, 'nice'):
         os.nice(10)
     printer = Printer(given, ask)
