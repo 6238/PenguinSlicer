@@ -17,6 +17,8 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+use crate::connections::one_line;
+use crate::relay_client::{in_words, over_https};
 use crate::run_lock::RunLock;
 use crate::screen::say;
 use crate::swap::{self, NotSwapped};
@@ -179,7 +181,7 @@ fn change_over(
     let home = lock.home().to_owned();
     drop(lock);
     let error = swap::start(program, given);
-    let reason = format!("the new one did not start: {error}");
+    let reason = format!("the new one did not start: {}", one_line(error));
     if let Err(error) = interrupt::held_off(|| swap::swap_back(program, new, &aside, &mut rename)) {
         // `Kept` here is the new program in the old one's place, which the next start tries.
         lost(error)?;
@@ -188,13 +190,14 @@ fn change_over(
 }
 
 fn cannot_write(error: &std::io::Error) -> Reason {
-    format!("its folder cannot be written to: {error}")
+    format!("its folder cannot be written to: {}", one_line(error))
 }
 
 /// Start the new program for a moment: this computer lets it run, and it says it is the code
 /// PenguinSlicer named.
 fn try_new(new: &Path, code: &str, limit: Duration) -> Result<(), Reason> {
-    let refused = |error: std::io::Error| format!("this computer did not start the new one: {error}");
+    let refused =
+        |error: std::io::Error| format!("this computer did not start the new one: {}", one_line(error));
     let mut command = Command::new(new);
     command.arg("version").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     #[cfg(unix)]
@@ -376,7 +379,7 @@ fn listen(
             Ok(Heard::Piece(piece)) => keep(&piece).map_err(NotFetched::Final)?,
             Ok(Heard::End) => return Ok(()),
             Ok(Heard::Failed(error)) => {
-                return Err(NotFetched::Passing(format!("PenguinSlicer could not be reached: {error}")));
+                return Err(NotFetched::Passing(error));
             }
             Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
                 return Err(NotFetched::Passing("PenguinSlicer did not answer in time".to_owned()));
@@ -410,7 +413,7 @@ pub fn agent() -> ureq::Agent {
 
 /// The request itself.
 fn request(url: &str, tell: &SyncSender<Heard>) -> Result<Heard, String> {
-    let answer = agent().get(url).call().map_err(|error| error.to_string())?;
+    let answer = agent().get(url).call().map_err(|error| words_of(&error))?;
     if tell.send(Heard::Status(answer.status().as_u16())).is_err() {
         return Ok(Heard::End);
     }
@@ -425,9 +428,14 @@ fn request(url: &str, tell: &SyncSender<Heard>) -> Result<Heard, String> {
                     return Ok(Heard::End);
                 }
             }
-            Err(error) => return Err(error.to_string()),
+            Err(error) => return Err(words_of(&error.into())),
         }
     }
+}
+
+/// The same words as every other request to PenguinSlicer has, whatever the system calls it.
+fn words_of(error: &ureq::Error) -> String {
+    in_words(over_https::failure(error)).to_owned()
 }
 
 #[cfg(test)]

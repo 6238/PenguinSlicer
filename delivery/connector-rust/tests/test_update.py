@@ -100,7 +100,7 @@ class Update(ProgramCase):
                  ("not found", lambda r: r.answer(b"no", 404), 1, "no printer connector to give"),
                  ("failing", lambda r: r.answer(b"no", 503), 2, "answered 503"),
                  ("silent", lambda r: self.server.let_go.wait(), 2, "in time"),
-                 ("cut off", lambda r: r.connection.close(), 2, "could not be reached")]
+                 ("cut off", lambda r: r.connection.close(), 2, "connection")]
         for name, answer, asked, reason in cases:
             with self.subTest(name):
                 self.server.asked.clear()
@@ -111,7 +111,7 @@ class Update(ProgramCase):
 
     def test_a_server_that_is_not_there(self):
         self.server.end()
-        self.assert_kept(self.run_it()[1], "could not be reached")
+        self.assert_kept(self.run_it()[1], "PenguinSlicer refused the connection")
 
     def test_a_download_that_stops_is_tried_once_more(self):
         self.serve(OTHER, connector(OTHER))

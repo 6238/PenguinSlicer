@@ -5,7 +5,7 @@ connector's own.
 
 What the Rust connector does on purpose otherwise has tests of its own there, and is not played here:
 the forms of a secret that the Python one does not find, a secret in a line, a number too long to be read, and an error's
-trace."""
+trace, which is one place in the Rust one."""
 
 import json
 import os
@@ -82,10 +82,11 @@ class PythonReports:
             kind, text, fields = given
             self.telling.note(kind, text, **fields)
         elif what == "error":
-            # The Rust connector's error has a place and no trace.
+            # The Rust connector's trace is the one place it knows.
             doing, message = given
             self.telling.note("error", f"{doing}: OSError: {message} (a:1)", doing=doing, kind="OSError",
-                              message=message.splitlines()[0], where="a:1", delivery="j8f3a2c1")
+                              message=message.splitlines()[0], where="a:1", trace="a:1",
+                              delivery="j8f3a2c1")
         elif what == "waits":
             self.now, self.wall = self.now + given[0], self.wall + given[0]
         elif what == "sleeps":

@@ -116,7 +116,20 @@ class Whole(ProgramCase):
         log = (self.home / "logs" / "connector.log").read_text(encoding="utf-8")
         for secret in (CODE, self.server.typed):
             self.assertNotIn(secret, log + said + json.dumps(self.server.events()))
+        self.the_next_process_is_another_to_the_start_gate(printer)
         self.status_and_a_new_code()
+
+    def the_next_process_is_another_to_the_start_gate(self, printer):
+        """The start gate tells two connectors with one token apart by `instance` alone, so two
+        processes on one settings folder never send the same."""
+        first = self.server.wait_for("jobs/j01234567/start")["instance"]
+        process = self.run_whole()
+        self.server.job("j01234568", PRINTER, b"PK" + os.urandom(1000))
+        second = self.server.wait_for("jobs/j01234568/start", process=process)["instance"]
+        self.assertRegex(second, "[0-9a-f]{16}")
+        self.assertNotEqual(first, second)
+        self.until(printer, lambda: len(printer.started) == 2, "no second print started")
+        self.assertEqual(self.stop(process)[0], 0)
 
     def status_and_a_new_code(self):
         """On the settings the run left. `pair` gives up the token, not the printer."""
