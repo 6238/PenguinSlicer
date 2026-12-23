@@ -4352,7 +4352,8 @@ One picture from a printer's camera, taken when a user asks: the shapes are
 [the connector and the relay's](../contracts/connector-relay.md#a-camera-picture) and
 [the relay and its caller's](../contracts/relay-caller.md#camera-pictures), the reasons
 [the design's](../docs/specs/2026-12-22-printer-camera-design.md). Built Wed 2026-12-23 against the
-simulated printer; no picture from a real H2S has passed through it yet.
+simulated printer. The calibration run of the same day read the H2S's camera and switched its light with
+scripts of their own; no picture has passed through this code from a real H2S yet, and none has shown the build plate.
 
 **The relay** (`camera_pictures.py`, held as `Relay.pictures`). `ask` makes a picture's record or
 joins the one being taken of the same printer; `asks_for` puts it in each sync answer to a
@@ -4372,15 +4373,15 @@ read from `ipcam.rtsp_url` by `printer_reading.camera`, a table row like every o
   It sends `DESCRIBE`, `SETUP`, `PLAY` and `TEARDOWN`, and the access code only after the
   certificate named the serial number. One deadline holds the whole of it: the time left is read
   before every wait, for the connection, the handshake, each arrival and each request, so a camera that drips gains nothing.
-  `cancel` ends any of those waits at once (the wait to connect within `LOOK_S`, 0.25). `USER`, `FORMAT` and `PICTURE_WAIT_S` (15) are its believed
-  values.
+  `cancel` ends any of those waits at once (the wait to connect within `LOOK_S`, 0.25). `USER`, `FORMAT` and `PICTURE_WAIT_S` (15) held at the
+  H2S on Wed 2026-12-23.
 - `chamber_light.py` turns on the chamber lights the printer reports `off` and puts those same ones
   back. The lights it owes are written to `light-<printer id>.json` in the home before the first
   command goes, so that the next start can put them back. With no way to write that note it
   switches nothing. The note holds the time of day too: a debt older than `OWED_S` (300), one tried
   `TRIES` (8) times, or a note with no time is dropped, the light left as it is (`gave_up`, line
-  `light_left_on`). `light_message`, `LIGHTS`, `LIGHT_ON_S` (4) and `SETTLE_S` (1) are its believed
-  values.
+  `light_left_on`). `light_message`, `LIGHTS`, `LIGHT_ON_S` (4) and `SETTLE_S` (1) held at the H2S on
+  Wed 2026-12-23.
 - `camera_pictures.py` takes each ask once, on one thread for each printer, and sends the answer
   with a relay client of its own, three times at most. The run loop only hands asks over
   (`CameraPictures.asked`) and lets it look for a light still owed (`tick`), so no sync, print or
@@ -4390,7 +4391,8 @@ read from `ipcam.rtsp_url` by `printer_reading.camera`, a table row like every o
 Its lines in the log file are `picture_taken`, `picture_not_taken`, `light_not_put_back`,
 `light_left_on`, `picture_not_sent` and `picture_fault`; none holds the picture, an address or a value of the printer.
 
-**What a calibration run changes.** The believed values above, the row of `printer_reading.py`, and the
+**What a calibration run changes.** What was seen at the H2S on Wed 2026-12-23, and what is still believed, is in
+[the design](../docs/specs/2026-12-22-printer-camera-design.md#what-is-known-about-the-camera). For another model: the values above, the row of `printer_reading.py`, and the
 simulated camera ([The simulated camera](#the-simulated-camera)), together.
 
 *Tests* (`relay/tests/test_relay_camera_pictures.py`, `connector/tests/test_connector_camera_pictures.py`).
@@ -6232,9 +6234,10 @@ network thread, which otherwise sat out its one-second poll in every test.
 `simulator/camera.py` serves RTSP over TLS on a port the system picks. `SimulatedPrinter(camera={})`, or
 `python -m simulator --camera`, opens one beside the printer: its report then holds `ipcam.rtsp_url`
 and `lights_report` with both chamber lights off, and `ledctrl` switches them. Its key picture,
-`simulator/camera_picture.h264`, is a drawn plate that a browser can show;
+`simulator/camera_picture.h264`, is a drawn plate of the H2S's size that a browser can show;
 `simulator/draw_camera_picture.py` draws it. `login` is `digest` or `basic`, `listening` false is
-LAN Only Liveview off, `serial` another printer's certificate, and `video` one of `pictures`, `silent`,
+LAN Only Liveview off, `serial` another printer's certificate, and `video` one of `pictures`, `described` (its
+parameter sets in the description only), `silent`,
 `changes`, `late` (a key picture after 1,000 others), `slow` (every byte on its own), `endless` (no key
 picture, until the reader leaves), `large` and `other_format`. None of them waits: a test's clock says how
 long each arrival took. The module's opening text says which of this was seen at the H2S.

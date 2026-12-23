@@ -5,8 +5,8 @@
 // decoded the address as an image before it is given, so whoever is given one can show the picture at
 // once, and a picture that cannot be shown gives none: an answer to a printer's warning rests on that.
 //
-// That the H2S sends H.264 is believed: the relay names the format, so another one reaches the page
-// as a name it does not know, which is said plainly.
+// The H2S sends H.264, seen on Wed 2026-12-23, in a form this decodes. The relay names the format, so
+// another printer's reaches the page as a name it does not know, which is said plainly.
 import { PICTURE_DECODE_S } from './page-constants.js';
 
 // Why a picture that arrived cannot be shown, the words the page's line camera_picture_not_shown carries.

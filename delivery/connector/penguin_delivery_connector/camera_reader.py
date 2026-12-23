@@ -5,12 +5,13 @@ picture. Standard library only, and no video is decoded here: the page does that
 `take` sends DESCRIBE, SETUP, PLAY and TEARDOWN and nothing else. The access code goes only to
 an address whose certificate names the paired printer's serial number (certificate.py).
 
-**What is known of the H2S's camera.** SEEN, in its own report: the address it gives, on port 322
-with the path `/streaming/live/1`, and 1080p. Everything else this file rests on is BELIEVED
-until a calibration run at the printer: the login (USER, Digest or Basic), the video inside the
-same connection, H.264 (FORMAT), a certificate that names the serial number, and that a key
-picture comes within PICTURE_WAIT_S. The simulated printer's camera
-(delivery/simulator/camera.py) serves the same beliefs: change the two together.
+**What is known of the H2S's camera.** SEEN, in the calibration run of Wed 2026-12-23: port 322
+with the path `/streaming/live/1`, TLS 1.3, a certificate that names the serial number, the login
+(USER, by Digest), H.264 (FORMAT) of 1680 x 1080 with the video inside the same connection, and a key
+picture at once, 1.1 to 1.4 s after connecting began, about 1 s of it the handshake. The video
+stopped 9 to 11 s after it began, the connection still open; one picture is long taken by then.
+BELIEVED: a login by Basic, and every camera but the H2S's. The simulated printer's camera
+(delivery/simulator/camera.py) serves the same: change the two together.
 """
 
 import base64

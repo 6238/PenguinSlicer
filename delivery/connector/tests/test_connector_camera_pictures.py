@@ -97,8 +97,8 @@ def test_a_camera_that_gives_no_whole_picture_in_time_ends_at_the_time_limit(tmp
     assert failed.value.reason == 'no_picture'
 
 
-@pytest.mark.parametrize('video', ['late', 'slow'])
-def test_a_late_or_slow_picture_within_the_limit_is_whole(tmp_path, video):
+@pytest.mark.parametrize('video', ['late', 'slow', 'described'])
+def test_a_picture_late_slow_or_with_its_parameter_sets_in_the_description_is_whole(tmp_path, video):
     with camera_of(tmp_path, video=video) as camera:
         assert read(camera)[0] == PICTURE
 

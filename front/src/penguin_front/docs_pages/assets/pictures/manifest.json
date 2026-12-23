@@ -29,13 +29,13 @@
    "wizard_src": "2b08787b14136e11c22b132f87bf4062a27c79e05465f667e281c9842fa63b3d"
   },
   "camera-picture": {
-   "bytes": 137265,
+   "bytes": 141068,
    "pixels": [
     960,
     1280
    ],
-   "sha256": "30f694838dc9554ed2c6c274303578c3ef8d3d0719615dfa1f2714584ec1146a",
-   "wizard_src": "2b08787b14136e11c22b132f87bf4062a27c79e05465f667e281c9842fa63b3d"
+   "sha256": "1986b1927fbc2699efd01f4a99124ae02f29825cccb02e266d38dde599b372ca",
+   "wizard_src": "2ea6c6119b7c252fa9300ef37f28e8be5779b1bc8c80fb92cacfec8518b492e3"
   },
   "change-details": {
    "bytes": 127618,

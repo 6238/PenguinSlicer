@@ -149,6 +149,11 @@ was taken, and whether the light was on. It gives an id only once the browser ha
 card puts the picture and the buttons it turns on on the page in one step, and turns the buttons off if the
 picture goes.
 
+**A picture that shows nothing counts today.** Only a light that is off, or not reported, makes a picture dark.
+The H2S's pictures of Wed 2026-12-23 were almost black with the lights reported on, and such a picture turns
+the buttons on. What to do about it is
+[an open choice in the camera's design](2026-12-22-printer-camera-design.md#an-open-choice-a-picture-that-shows-nothing).
+
 **What the server's check proves, and what it does not.** It proves that the server gave this user this
 picture. It cannot see that the picture was on the screen or that anybody looked: the page sees to the first,
 and the user's confirmation stands for the second. A signed-in user's own program could fetch a picture and

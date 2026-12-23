@@ -2737,7 +2737,10 @@ the spec and drawn from it.
 ### The camera
 
 Built Wed 2026-12-23 from [the camera's design](../docs/specs/2026-12-22-printer-camera-design.md),
-against the simulated printer; no picture from a real printer has been shown yet.
+against the simulated printer. The H2S's pictures of the same day decode as this page decodes them, in a
+trial outside it; they were almost black, so no picture has shown the build plate yet, and the page does not
+say so of a black picture
+([an open choice](../docs/specs/2026-12-22-printer-camera-design.md#an-open-choice-a-picture-that-shows-nothing)).
 
 A printer whose camera PenguinSlicer can read has a button, Show the camera, at the end of its details
 and, on the Send step, under the line that asks for a clear plate. One press takes one picture. The

@@ -192,7 +192,8 @@ it cannot turn the light on, the page says "The printer's light is off, so the p
 
 Look at the whole picture before you trust it. It can show a part someone left on the plate or a print
 that has come loose. A thin line of clear plastic or a dirty plate may not show, and nothing outside
-the camera's view does.
+the camera's view does. If the picture is black, or you cannot make out the build plate, check the printer in
+person. Its camera may be covered or dirty.
 
 - Everyone in your Onshape group can take a picture at any time, whoever is
   printing. The camera may show the room behind the printer too.

@@ -559,7 +559,7 @@ def test_a_bed_warnings_picture_fits_the_card_and_turns_its_buttons_on(page, pri
     assert no_sideways_scroll(w.page) == []
     assert w.run("""const img = document.querySelector('#send-live .pc-picture img').getBoundingClientRect();
         const card = document.querySelector('#send-live .print-card').getBoundingClientRect();
-        return img.left >= card.left && img.right <= card.right && Math.abs(img.width / img.height - 16 / 9) < 0.05;""") is True
+        return img.left >= card.left && img.right <= card.right && Math.abs(img.width / img.height - 14 / 9) < 0.05;""") is True
     # a picture the browser stops being able to show takes its buttons with it
     w.run("document.querySelector('#send-live .pc-picture img').src = 'data:image/png;base64,AAAA';")
     w.until("return document.querySelector('#send-live .pc-picture') === null;")
