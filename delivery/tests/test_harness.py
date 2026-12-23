@@ -139,6 +139,17 @@ def test_a_silent_process_is_ended_by_the_guard():
         process.do('tick')
 
 
+def test_a_failed_test_can_show_the_last_lines_of_each_of_its_connectors(tmp_path):
+    shop = ProcessShop(tmp_path)
+    shop.online()
+    shop.restart_connector()
+    first, second = wire.last_words().split('\n-- connector 2')
+    assert 'ended, status -9' in first and 'running' in second
+    assert '/printer/connector/sync' in first and '→ {"do": "open"' in second
+    assert len(first.splitlines()) == 1 + wire.LINES_SHOWN
+    assert max(map(len, first.splitlines())) <= wire.CHARACTERS_SHOWN + 2
+
+
 @pytest.mark.parametrize('lines, fault', [
     ((HELLO, '{"ask": "riddle", "n": 1}'), 'unknown question'),
     ((HELLO, '{"ask": "sleep", "n": 2}'), 'another number'),

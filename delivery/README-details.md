@@ -6705,7 +6705,7 @@ is killed leaves only its files behind, and whatever it does is seen only from o
 
 | File | Holds |
 |---|---|
-| `wire.py` | The harness's end of the wire, on Python's standard library alone, since the Rust project's tests use it too: `Process`, which starts a connector, sends it commands and answers its questions, and the guard that ends a silent one after `GUARD_SECONDS` |
+| `wire.py` | The harness's end of the wire, on Python's standard library alone, since the Rust project's tests use it too: `Process`, which starts a connector, sends it commands and answers its questions, the guard that ends a silent one after `GUARD_SECONDS`, and `last_words`, which `tests/conftest.py` adds to a failed test: how each of its connectors stood, their last 40 lines both ways, and the machine's load |
 | `python_build.py` | The Python test build: the real run loop, relay client, settings file, note of a start and `PrinterLink`, over the wire |
 | `connector.py` | `Connector`, one such process started from its settings folder, with the session its requests go through and its answers to the printer's questions; `Messages`, the printer's side of its connection |
 | `network.py` | `Network`, what the connector finds on its network when a test turns the looking on |

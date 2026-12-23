@@ -12,6 +12,7 @@ imported already (python_build.py), or by `program(path)`, the Rust test build. 
 names of the faults to plant in it."""
 
 import atexit
+import collections
 import functools
 import json
 import os
@@ -133,12 +134,27 @@ def chosen_connector(*faults):
 
 #: Every process not ended yet, for `end_all`.
 _running = set()
+#: The last processes of the test that runs, for `last_words`.
+_of_this_test = collections.deque(maxlen=6)
+#: How much of each process a failed test shows: its last lines, and so much of each.
+LINES_SHOWN, CHARACTERS_SHOWN = 40, 400
 
 
 def end_all():
     """End every process a test left running (tests/conftest.py, after each test)."""
     for process in list(_running):
         process.end()
+    _of_this_test.clear()
+
+
+def last_words():
+    """What a failed test shows of its connectors, since a failure seen once on a busy machine
+    may not come again (tests/conftest.py): how each stood and the last lines that passed."""
+    return '\n'.join(
+        f'-- connector {number} ({process.connector}): '
+        + ('running' if process.status is None else f'ended, status {process.status}')
+        + f', {process.exchanges} exchanges\n' + '\n'.join(process.passed)
+        for number, process in enumerate(_of_this_test, 1))
 
 
 class Process:
@@ -159,6 +175,7 @@ class Process:
         self.connector = None                   # what `hello` says it is
         self.status = None                      # its exit status, once it ended
         self.exchanges = 0                      # how many times it was waited for
+        self.passed = collections.deque(maxlen=LINES_SHOWN)     # its last lines, both ways
         self._open = []                         # the numbers of the commands not done
         self._asked = []                        # the questions not answered, by name
         self._commands = self._asks = 0
@@ -166,6 +183,7 @@ class Process:
         self._ended = False
         self._launch(start)
         _running.add(self)
+        _of_this_test.append(self)
 
     def _launch(self, start):
         self._read = b''
@@ -282,6 +300,7 @@ class Process:
         self.send_line(json.dumps(self._with_the_time(message)))
 
     def send_line(self, line):
+        self.passed.append('→ ' + line[:CHARACTERS_SHOWN])
         if self.record is not None:
             self.record('→', line)
         data = line.encode() + b'\n'
@@ -297,8 +316,10 @@ class Process:
         if line is None:
             self.end()
             raise ProcessEnded(self._words(f'the process ended by itself, status {self.status}'))
+        said = line.decode('utf-8', 'replace')
+        self.passed.append('← ' + said[:CHARACTERS_SHOWN])
         if self.record is not None:
-            self.record('←', line.decode('utf-8', 'replace'))
+            self.record('←', said)
         try:
             message = json.loads(line)
         except ValueError:
