@@ -43,8 +43,10 @@ onshape-calibration:
 
 # Branch coverage of the package under the fast suite.
 coverage:
-	$(BOUNDED) $(PYTHON) -m coverage run --rcfile=$(CURDIR)/pyproject.toml -m pytest -c $(CURDIR)/pyproject.toml --rootdir=$(CURDIR) -q -p no:randomly $(CURDIR)/tests
-	$(PYTHON) -m coverage report --rcfile=$(CURDIR)/pyproject.toml --fail-under=100
+	cd $(CURDIR) && $(PYTHON) -m coverage erase
+	cd $(CURDIR) && $(COVERED) $(PYTEST) -q $(COVER) -p no:randomly $(CURDIR)/tests
+	cd $(CURDIR) && $(PYTHON) -m coverage combine -q
+	cd $(CURDIR) && $(PYTHON) -m coverage report --rcfile=$(CURDIR)/pyproject.toml --fail-under=100
 
 # Outside every suite, run by hand. Each reaches a real service or runs real processes.
 

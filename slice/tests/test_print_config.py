@@ -240,14 +240,17 @@ class TestPlateNeeds:
              "profiles": {n: {"fits": [], "settings": {"name": n}} for n in ("A PETG @BBL H2S", "A PETG @BBL A1")}}))
         assert print_config.filament_profile_names(tmp_path) == {"GFX01": "A PETG"}
 
-    def test_every_catalog_printer_has_a_nozzle_diameter_and_a_volume_type_and_every_filament_a_type(self, catalog):
+    def test_every_catalog_printer_has_a_nozzle_diameter_and_a_volume_type(self, catalog):
         for name in catalog.printer_names():
             profile = json.loads(catalog.profile_path("printer", name).read_text())
             needs = plate_needs(SliceProfiles(catalog.profile_path("printer", name), DEFAULT_PROFILES.filament,
                                               DEFAULT_PROFILES.process))
             assert needs["nozzle_diameter_mm"] is not None and needs["nozzle_flow"] is not None, (name, profile.get(
                 "nozzle_diameter"), profile.get("nozzle_volume_type"))
-        for name in catalog.filament_names():
+
+    @pytest.mark.parametrize("share", range(12))
+    def test_every_catalog_filament_has_a_type(self, catalog, share):
+        for name in sorted(catalog.filament_names())[share::12]:
             needs = plate_needs(SliceProfiles(DEFAULT_PROFILES.printer, catalog.profile_path("filament", name),
                                               DEFAULT_PROFILES.process))
             assert needs["material"] is not None, name

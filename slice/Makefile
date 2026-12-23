@@ -46,8 +46,10 @@ test-flakes:
 
 # Branch coverage of the package under the fast suite; fails under 100%.
 coverage:
-	$(UV) run --project $(CURDIR) coverage run --rcfile=$(CURDIR)/pyproject.toml -m pytest -q -p no:randomly $(CURDIR)/tests
-	$(UV) run --project $(CURDIR) coverage report --rcfile=$(CURDIR)/pyproject.toml --fail-under=100
+	cd $(CURDIR) && $(UV) run coverage erase
+	cd $(CURDIR) && $(COVERED) $(PYTEST) -q $(COVER) -p no:randomly $(CURDIR)/tests
+	cd $(CURDIR) && $(UV) run coverage combine -q
+	cd $(CURDIR) && $(UV) run --project $(CURDIR) coverage report --rcfile=$(CURDIR)/pyproject.toml --fail-under=100
 
 # The upstream check: the tests that run the real Orca Slicer, one at a time, each pinning
 # one behaviour of the pinned Orca the slice service relies on. Install Orca first.

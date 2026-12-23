@@ -7,6 +7,10 @@ WORKERS ?= $(shell n=$$(nproc); \
 	if read quota period < /sys/fs/cgroup/cpu.max 2>/dev/null && [ "$$quota" != max ] \
 		&& [ $$((quota / period)) -lt $$n ]; then n=$$((quota / period)); fi; \
 	[ $$n -gt 1 ] && echo $$((n / 2)) || echo 1)
+# What `make coverage` puts before pytest and gives it: the same processes, each measured
+# (test_support/covered.py).
+COVERED = COVERAGE_RC=$(CURDIR)/pyproject.toml PYTHONPATH=$(CURDIR)/../test_support
+COVER = -p covered -n $(WORKERS)
 # What every run says beside its count and its time: its five slowest tests, those of a second
 # or more, so that a drift is seen as it starts. No test fails for its time.
 SLOWEST = --durations=5 --durations-min=1

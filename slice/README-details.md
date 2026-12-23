@@ -1664,8 +1664,8 @@ failure. Since the catalog writes `nozzle_volume_type` for the flow sliced for, 
 reads back the plate configuration's `nozzle_flow` (or its default): "high flow" means the
 profile's High Flow variant was selected, a value the slice service writes, not one Orca
 chose. `printer_model`, as a non-blank text, or `null`.
-`test_every_catalog_printer_has_a_nozzle_diameter_and_a_volume_type_and_every_filament_a_type`
-holds that the catalog gives all three for every printer and filament. With the real Orca,
+`test_every_catalog_printer_has_a_nozzle_diameter_and_a_volume_type` and
+`test_every_catalog_filament_has_a_type` hold that the catalog gives all three for every printer and filament. With the real Orca,
 `tests_orca/test_catalog_nozzles.py` slices the H2S's 0.4 mm standard nozzle and the A1's
 0.4 mm nozzle and holds the summary's diameter, flow and model. A sliced file the
 pinned Orca wrote for the H2S 0.6 mm printer (read on Sat 2026-12-05) agrees: its

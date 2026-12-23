@@ -75,7 +75,8 @@ slowest:
 
 coverage:
 	$(UV) coverage erase
-	$(UV) coverage run -m pytest -q $(FAST) -p no:randomly
+	$(COVERED) $(UV) pytest -q $(FAST) $(COVER) -p no:randomly
+	$(UV) coverage combine -q
 	$(UV) coverage report
 
 # Three tests of 60 to 120 random sequences each, on two workers, in a few seconds. A
