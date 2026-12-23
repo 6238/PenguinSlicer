@@ -6542,9 +6542,9 @@ under a second.
 
 When running a regression or anything that might hang by hand, bound the process that
 would hang, not a wrapper around it: run pytest straight from the project's environment
-under a time and a memory limit, for example
-`timeout -s KILL 120 prlimit --as=2000000000 delivery/.venv/bin/python -m pytest ...`.
-A timeout on `uv run` stops `uv` and can leave pytest running.
+under a memory limit, for example
+`prlimit --as=2000000000 delivery/.venv/bin/python -m pytest ...`. A test that hangs is ended
+by the plugin.
 
 ### No test waits on the wall clock
 
@@ -6611,23 +6611,19 @@ entry whose call has gone fails `test_each_listed_stamp_for_people_still_exists`
 back. What the guard cannot see is a wait on a real event, condition or socket with a
 timeout (`Event.wait(10)`, `Condition.wait_for(..., 10)`, `join(10)`, a socket's timeout,
 `select.select(..., 0.2)`, asyncio's timers other than `asyncio.sleep`), code outside
-`delivery/`, and what a thread does after the session's last check. Each such wait in the
-suites is meant as a ceiling, ended by its event long before. The ceilings of the fakes
-and of the runs fail when they are reached: `ThreadClock` (`FakeClockStuck`),
-`ReconnectGate.wait_for_pending` and `Arrivals.wait_until` raise in the test; a client
-that waits at `ReconnectGate` past its ceiling raises on paho's thread and is kept in
-`ReconnectGate.failures`, which the suite's `reconnects` fixture turns into the test's
-failure (`test_the_fixture_fails_a_test_whose_client_reached_the_ceiling`, in a pytest of
-its own on `simulator/tests/gate_cases/`, whose one case passes in its body while a client
-reaches the ceiling on a thread of its own: the run must show `1 passed, 1 warning, 1
-error`); `together.__main__.joined` fails the together run when the connector's loop or the
-loopback server (`Serving.stop`, `STOP_CEILING`, 5 s) is still running at its ceiling; and
-`SimulatedPrinter.stop` fails when one of its threads is (`stop_ceiling`, 5 s), naming how
-many; leaving a `with SimulatedPrinter(...)` on an exception, a failed stop is added to
-that exception as a note (`and then: ...`) rather than hiding it. Each is
-reached on purpose by a fast-suite test. A test's own ceilings
-(`thread.join(CEILING)`, `assert ready.wait(10)`) are followed by an assertion of what the
-event should have done, kept so by review. But a timed wait used as a sleep, on an event
+`delivery/`, and what a thread does after the session's last check. Such a wait has no limit
+of its own (`event.wait()`, `thread.join()`): one whose event never comes is a stuck test, and
+the plugin ends it ([test_support/slow_and_stuck.py](../test_support/slow_and_stuck.py)). The
+limits the product puts on such waits are taken out for the suites by
+[test_support/no_real_limits.py](../test_support/no_real_limits.py): `STOP_CEILING` of the
+together run, `SimulatedPrinter.STOP_CEILING_S` and `WAIT_S` among them. The fakes take a
+`ceiling`, none by default, for the fast-suite tests that show what they do when an event never
+comes, with a ceiling of 0: `ReconnectGate.wait_for_pending` and `Arrivals.wait_until` raise in
+the test; a client left at `ReconnectGate` raises on paho's thread and is kept in
+`ReconnectGate.failures`, which the suite's `reconnects` fixture turns into the test's failure;
+`together.__main__.joined`, `Serving.stop` and `SimulatedPrinter.stop` fail, naming what still
+runs, and leaving a `with SimulatedPrinter(...)` on an exception adds a failed stop to it as a
+note (`and then: ...`). But a timed wait used as a sleep, on an event
 that nothing sets (`threading.Event().wait(0.3)`), passes the guard: that rule is kept by
 review too.
 
@@ -6646,9 +6642,9 @@ threads:
   `wait_for_waiters(n)` waits for the event "n threads have reached their wait". In turns
   (`in_turns=True`), the threads that `join()` (and `leave()` when they end) move it
   themselves: when every one of them waits on it, the clock jumps to the earliest
-  deadline, so a thread busy in a socket holds time still. Every wait has a ceiling of
-  real time, `THREAD_CLOCK_CEILING` (10 s), past which the test fails with
-  `FakeClockStuck`. `connector/tests/test_connector_fakes.py` tests it.
+  deadline, so a thread busy in a socket holds time still. No wait has a limit of
+  real time; a `ceiling` (`FakeClockStuck`) is for the tests of this clock alone.
+  `connector/tests/test_connector_fakes.py` tests it.
 - **`ReconnectGate`** (`simulator/tests/network_fakes.py`) takes over paho's reconnect
   delay for every test of the suite against the simulated printer (its `conftest.py`): an
   MQTT client that lost its connection waits until the test calls `release()`;
