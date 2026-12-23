@@ -8,10 +8,10 @@ program killed) is paid later: `put_back` again, or at the next start from the n
 given up, the light left as it is, once it is older than OWED_S or was tried TRIES times: by then
 someone may have turned the light on for themselves (`gave_up`).
 
-BELIEVED, until a calibration run at the H2S: the command's form (`light_message`), the two
-lights' names in a command, and that the report follows it within LIGHT_ON_S. SEEN: the
-report's `lights_report`, a list of `{"node", "mode"}` that names both lights. The simulated
-printer takes the same command: change the two together.
+SEEN at the H2S: the report's `lights_report`, a list of `{"node", "mode"}` that names both
+lights; and, in the calibration run of Wed 2026-12-23, the command's form (`light_message`) for
+both lights, the report following it after 1.4 s (off) and 2.4 s (on), within LIGHT_ON_S.
+BELIEVED: every other model. The simulated printer takes the same command: change the two together.
 """
 
 import json
@@ -40,7 +40,7 @@ _NOTE = re.compile(r'light-(p[0-9a-f]{16})\.json')
 
 
 def light_message(light, mode, sequence):
-    """The command that switches one chamber light (BELIEVED)."""
+    """The command that switches one chamber light."""
     return {'system': {'sequence_id': str(sequence), 'command': 'ledctrl', 'led_node': light,
                        'led_mode': mode, 'led_on_time': 500, 'led_off_time': 500,
                        'loop_times': 0, 'interval_time': 0}}

@@ -789,8 +789,8 @@ goes on watching for as long as the window stays open, since a first approval of
 may take longer; it shows a failure only once the window has closed. The window is opened
 in the press itself, before anything else, so that the browser counts it as the user's
 own act. When the browser blocks it anyway, the panel says so in place: "Your browser
-blocked the sign-in window." and "Allow pop-ups for Onshape (the icon at the right of the
-address bar) and press Connect again." The browser keeps that permission for the Onshape
+blocked the sign-in window." and "Allow pop-ups for Onshape in your browser and press
+Connect again." The browser keeps that permission for the Onshape
 tab, not for PenguinSlicer. Every step of this, from the press to the answer, is recorded
 in the server's log, so that a sign-in that goes wrong in someone's Onshape can be
 understood without them.
@@ -812,7 +812,7 @@ session to expire.
 **When the trip fails,** and only then, the user reads something about signing in. The
 user is signed out of Onshape and does not sign in, or refuses Onshape's request, or
 Onshape does not answer. What the user then sees is a plain page that the front server
-serves, as for Safari below, since the wizard's code cannot run without a sign-in: in the
+serves, since the wizard's code cannot run without a sign-in: in the
 wizard's look, with the header's first line and no printer-status icon, and one message,
 with the front server's sentences, of this kind: "PenguinSlicer could not sign you in with Onshape.",
 then what is specific ("You did not allow PenguinSlicer to read your Onshape account. It
@@ -847,11 +847,18 @@ so a user who opens PenguinSlicer at least once in thirty days is not asked to s
 again in that browser. It can also end early for everyone at once, when the key that protects it is replaced in an emergency; the page then makes the
 trip as above.
 
-**A browser that is not supported.** Chrome is the supported browser and Safari is not
-supported ([Browsers other than Chrome](#browsers-other-than-chrome)). What a user of
-Safari is shown is the front server's to serve, since the wizard's code cannot be relied
-on there: a plain page saying that PenguinSlicer needs Chrome
-([the front server's guide](../front/README.md#signing-in)).
+**A browser that keeps the sign-in from the panel.** Safari, Firefox and Brave do not send the
+sign-in to a page inside another site, and Chrome does not when its user blocks cookies from
+other sites. In a tab nothing changes. In the panel the small window ends with a Continue
+button, and the panel then says "Your browser keeps this panel signed out." and asks for a
+second press of Connect, at which it asks the browser for the sign-in. Where the browser gives
+it, the wizard opens, and later panels need one press or none. Where it refuses, as Brave does,
+the panel says "Your browser does not let PenguinSlicer sign in inside Onshape." with a link,
+**Open PenguinSlicer in its own tab**. The page never tries again unasked, so it cannot load
+without end.
+
+**A browser that cannot run the wizard,** such as Internet Explorer, shows one sentence in place
+of the wizard ([Browsers other than Chrome](#browsers-other-than-chrome)).
 
 What of this section can only be confirmed inside real Onshape, and what follows if it
 cannot, is under
@@ -2533,7 +2540,7 @@ same words over an empty bar.
 | On its way, until printer delivery allows the print to start | **Cancel sending** is offered. Cancelling leaves a notification: "Sending cancelled. Nothing reached Shop H2S and nothing will print. Your sliced plate is still here." It goes when the plate is sent again. From the moment the relay has allowed the start, a cancel is refused and Cancel sending is no longer offered. A cancel that arrives just after that moment is answered with printer delivery's sentence, shown on the card: that the start command may already have been sent, or has been sent, so the plate can no longer be cancelled from here. Neither says that the print started; the card goes on following the plate |
 | From the moment printer delivery allows the print to start until it ends | The figures, and **Stop print** in Cancel sending's place, so that the card offers exactly one of the two at any moment. Stop print asks first: "Stop your print of 8 instances of Gusset Plate? This cannot be undone.", with Stop print and Keep printing, which changes nothing. While the stop is on its way the button reads "Stopping…" and cannot be pressed again, also after the front server restarts. If the printer connector could not pass the stop on within a minute, the printer refused it, or the printer still prints thirty seconds after it was told, the card says so in amber in printer delivery's words ("The print could not be stopped from here. Stop it on the printer's screen."; for a refusal, at once, "The printer refused to stop the print. The print can be stopped on the printer's screen.") and Stop print comes back. A printer connector too old to stop a print offers no Stop print. Pausing and resuming are done at the printer's screen |
 | Waiting for a person | The card's head says "Waiting for a person", and an amber message quotes what the printer says, marked as the printer's, with the fault's code: The printer says: "No print plate detected. Please make sure it is placed correctly." (0500-8061), or, when the printer's table holds no sentence for it or an empty one, the code with the page's own words that the printer gives no description of it, never a blank line; under the printer's sentence, on a line of its own in grey and marked "PenguinSlicer's note:", a hint of PenguinSlicer's own when printer delivery has one for that code (for the H2S's dirty toolhead camera: that this can also mean something is still on the plate); then what to do at the printer. No expected finish is shown while it waits, and the line under the stages says the printer is waiting without naming a stage. It is a stage, never an end |
-| Waiting on a warning that may be answered here | **Try again** and **Ignore and continue** under the printer's sentence, for a warning about the printer's camera; Ignore asks first and names the risk. Once pressed, the card names who pressed what and waits; then the print goes on, or the card shows the next warning, or says that the printer did not take the answer and sends the user to the printer's screen. A warning about the build plate needs a camera picture first: **Take a picture** shows it on the card, and the two buttons, each with a question, come on once it is there. When no picture can be taken, or it may be dark, the card says so and sends the user to the printer's screen ([the design](../docs/specs/2026-12-22-printer-warnings-design.md)) |
+| Waiting on a warning that may be answered here | **Try again** and **Ignore and continue** under the printer's sentence. For a warning about the printer's camera, Ignore asks first and names the risk. For one about the build plate, both ask first whether the build plate is in place and clear, and name the risk. Where PenguinSlicer can take a picture, **Take a picture** stands beside them and shows it on the card; the two buttons never wait for it. Once one is pressed, the card names who pressed what and waits; then the print goes on, or the card shows the next warning, or says that the printer did not take the answer and sends the user to the printer's screen ([the design](../docs/specs/2026-12-22-printer-warnings-design.md)) |
 | Ended, other than finished | The print card goes, and the **card of the last print** takes the top of the step, with no red box: a mark and a head saying how it ended, "Print failed", "Print ended while the printer waited", "Stopped at the printer", "Stopped by Alex Chen" or "Stopped by you", or for a send that failed before the print "Print not started" with printer delivery's own sentences under it; what was printed; when it ended, in the browser's time, how long it took from the send (not for a print that never started), the layer reached and when it was sent; the printer's own sentence for its fault, in amber, as while it waited; folded under Details, the stages the printer was seen in and the fault's code. A print that was stopped never says "Sending cancelled" |
 | Finished | The card of the last print, with a green tick, "Print finished", a full green bar, when it finished, how long it took and when it was sent ([The user's last print](#the-users-last-print)) |
 
@@ -2737,12 +2744,15 @@ the spec and drawn from it.
 ### The camera
 
 Built Wed 2026-12-23 from [the camera's design](../docs/specs/2026-12-22-printer-camera-design.md),
-against the simulated printer; no picture from a real printer has been shown yet.
+against the simulated printer. The H2S's pictures of the same day decode as this page decodes them, in a
+trial outside it; they were almost black, so no picture has shown the build plate yet.
+The page shows a black picture like any other.
 
 A printer whose camera PenguinSlicer can read has a button, Show the camera, at the end of its details
 and, on the Send step, under the line that asks for a clear plate. One press takes one picture. The
-button gives way to "Taking a picture…", then to the picture with when it was taken, a line that says
-what a picture cannot settle, and two buttons, Take a new picture and Close the camera.
+button gives way to "Taking a picture…", then to the picture with when it was taken and two buttons, Take a
+new picture and Close the camera. Nothing on the screen explains what a picture can show: the
+[user documentation](../docs/user/pages/printer-status.md#the-camera) does.
 
 - **It holds nothing.** Send stays as it is while a picture is on its way and when none comes.
 - **A failure is said where the picture would be,** with what to do and Try again. A camera that is
@@ -3756,15 +3766,22 @@ designed for a mouse.
 
 ### Browsers other than Chrome
 
-Chrome is supported: the current stable version, on a desktop or laptop. The design
-inside Onshape's panel depends on a browser that lets a page embedded in another site
-keep a cookie and storage of its own, which is how Chrome behaves and what the sign-in
-and the stored plates were designed around; Chrome is also the browser every measurement
-in this guide is made in. Edge is tested, since it is built on the same engine as Chrome
-and schools issue it, which costs a second run of the checks that need a real browser.
-Safari is not supported, in the panel or outside it: nothing is designed or tested for
-it, and a user of Safari is shown a plain page by the front server
-([Signing in](#signing-in)). Any other browser is neither tested nor blocked.
+Chrome is supported: the current stable version, on a desktop or laptop, and every
+measurement in this guide is made in it. Edge is tested, since it is built on the same
+engine as Chrome and schools issue it, which costs a second run of the checks that need a
+real browser.
+
+Safari, Firefox and Brave are expected to work, from their documentation. Nobody has tried
+them. The sign-in inside Onshape's panel is where they differ, and it is tested in Chromium
+set to block cookies from other sites ([Signing in](#signing-in)). In Brave the panel is
+expected to stay signed out unless its user allows those cookies; the tab does the whole job.
+What each browser documents about everything the page uses, and what was changed for it, is in
+[PenguinSlicer in browsers other than Chrome](../docs/research/2026-12-23-other-browsers.md).
+
+The oldest versions that have all the page needs are Chrome 105, Edge 105, Firefox 113 and
+Safari 16.4. An older one, and Internet Explorer in any version, shows "PenguinSlicer does not
+work in this browser. Use a current version of Chrome, Edge, Firefox, Safari or Brave." The
+page finds this out by trying what it needs, never from the browser's name.
 
 ## Accessibility
 

@@ -297,101 +297,46 @@ def test_another_connectors_answer_is_dropped(bench):
     assert bench.relay.pictures.answer(GROUP, item.connector, body) is True
 
 
+def age(bench, picture):
+    return bench.fetch(picture).body['age_s']
+
+
 def test_when_a_picture_was_taken_is_the_giving_out_and_the_connectors_count(bench):
     """The moment is the connector's capture on the relay's clock: not the ask, which waited 9 s
     for a sync, nor the answer's arrival 30 s later."""
-    asked = bench.clock.now()
     picture = bench.ask()
     bench.clock.advance(9)
     bench.told()
-    given_out = bench.clock.now()
     bench.clock.advance(5)
     bench.told()                                    # named again: the first time counts
     bench.clock.advance(25)
     bench.taken(picture, 3.25)
-    bench.fetch(picture)
-    given = bench.relay.pictures.given_after(GROUP, bench.printer_id, ALEX.user_key, 0)
-    assert given == camera_pictures.Given(picture, asked, given_out + 3.25)
+    assert age(bench, picture) == 26.8            # 30 s since the giving out, less the count
 
 
 def test_a_count_that_runs_ahead_never_puts_a_picture_in_the_future(bench):
-    bench.look(taken_s=5000)
-    given = bench.relay.pictures.given_after(GROUP, bench.printer_id, ALEX.user_key, 0)
-    assert given.taken_at == bench.clock.now()
-
-
-def test_who_has_seen_the_printer_since_a_moment(bench):
-    after = bench.relay.pictures.given_after
-    who = (GROUP, bench.printer_id, ALEX.user_key)
-    assert after(*who, 0) is None
-    first = bench.look()
-    bench.clock.advance(30)
-    paused = bench.clock.now()
-    assert after(*who, paused) is None and after(*who, 0).picture == first
-    second = bench.look(wait=5, taken_s=4)
-    assert after(*who, paused) == camera_pictures.Given(second, paused, paused + 4)
-    assert after(*who, paused, picture=second) and after(*who, paused, picture=first) is None
-    assert after(*who, paused + 4) is None            # asked for before that moment
-    given = bench.relay.pictures.given
-    assert given(*who, second).asked_at == paused
-    assert given(GROUP, bench.printer_id, SAM.user_key, second) is None
-    assert given(*who, None) is None
-    # Not somebody else, not another printer, not another group.
-    assert after(GROUP, bench.printer_id, SAM.user_key, 0) is None
-    assert after(GROUP, 'p' + '0' * 16, ALEX.user_key, 0) is None
-    assert after(ALEX_ELSEWHERE.group, bench.printer_id, ALEX.user_key, 0) is None
-
-
-def test_asking_or_failing_is_not_having_seen(bench):
-    after = bench.relay.pictures.given_after
-    who = (GROUP, bench.printer_id, ALEX.user_key)
     picture = bench.ask()
     bench.told()
-    assert after(*who, 0) is None
-    bench.taken(picture)
-    assert after(*who, 0) is None                     # come, and not fetched yet
-    bench.fetch(picture)
-    assert after(*who, 0)
-    failed = Cameras()
-    picture = failed.ask()
-    failed.told()
-    failed.post(picture, failed='no_picture')
-    failed.fetch(picture)
-    assert failed.relay.pictures.given_after(GROUP, failed.printer_id, ALEX.user_key, 0) is None
+    bench.taken(picture, 5000)
+    bench.clock.advance(2)
+    assert age(bench, picture) == 2
 
 
-def test_a_time_of_day_set_back_makes_no_earlier_picture_seem_later(bench):
-    """A picture asked for, the server's time of day set back an hour, then a pause: the picture
-    was asked for before it. One asked for after it counts."""
-    who, ran = (GROUP, bench.printer_id, ALEX.user_key), [50.0]
+def test_a_time_of_day_set_back_keeps_no_ask_waiting_and_no_picture_longer(bench):
+    """The server's time of day set back an hour: a picture keeps its age, and an ask no
+    connector answers still ends in its time."""
+    ran = [50.0]
     bench.clock.steady = lambda: ran[0]
-    old = bench.look()
+    picture = bench.ask()
+    bench.told()
+    bench.taken(picture, 0)
     waiting = bench.ask()
     ran[0] += 5
     bench.clock.advance(-3595)
-    pause = bench.clock.now()
-    assert bench.relay.pictures.given_after(*who, pause) is None
-    assert bench.relay.pictures.given(*who, old).asked_at == pause - 5
-    bench.told()
-    bench.taken(waiting)
-    assert bench.fetch(waiting).status == 200
-    assert bench.relay.pictures.given_after(*who, pause) is None
-    ran[0] += 1
-    bench.clock.advance(1)
-    assert bench.relay.pictures.given_after(*who, pause) is None
-    assert bench.look() == bench.relay.pictures.given_after(*who, pause).picture
-
-
-def test_it_is_forgotten_in_time_and_at_a_restart(bench):
-    who = (GROUP, bench.printer_id, ALEX.user_key)
-    bench.look()
-    bench.clock.advance(bench.relay.settings.picture_given_s - 1)
-    assert bench.relay.pictures.given_after(*who, 0)
-    assert bench.restarted().relay.pictures.given_after(*who, 0) is None
-    bench.clock.advance(1)
-    assert bench.relay.pictures.given_after(*who, 0) is None
-    bench.relay.tick()
-    assert not bench.relay.pictures._given
+    assert age(bench, picture) == 5
+    ran[0] += bench.relay.settings.picture_wait_s
+    bench.clock.advance(bench.relay.settings.picture_wait_s)
+    assert bench.fetch(waiting).body['code'] == 'delivery.picture_failed'
 
 
 # -- in memory only ------------------------------------------------------------------------------
@@ -447,17 +392,3 @@ def test_no_record_and_no_line_holds_a_picture(bench):
         'picture_asked', 'picture_ended', 'picture_given'))
     assert asked['user_name'] == ALEX.user_name and ended['outcome'] == 'taken'
     assert ended['bytes'] == len(H264) and given['picture'] == asked['picture']
-
-
-def test_a_user_who_joins_a_picture_asked_for_before_a_pause_has_not_looked_since(bench):
-    picture = bench.ask()
-    bench.clock.advance(3)
-    paused = bench.clock.now()
-    assert bench.relay.ask_picture(SAM, bench.printer_id).body['picture'] == picture
-    bench.told()
-    bench.clock.advance(5)
-    bench.taken(picture, 4)                           # taken after the pause, asked for before
-    bench.fetch(picture, SAM)
-    after = bench.relay.pictures.given_after
-    assert after(GROUP, bench.printer_id, SAM.user_key, paused) is None
-    assert after(GROUP, bench.printer_id, SAM.user_key, paused - 3).taken_at > paused

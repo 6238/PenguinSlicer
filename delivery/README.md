@@ -427,9 +427,9 @@ state bucket, every log line, the printed output and the Sentry stand-in for the
 
 ### Camera pictures
 
-*Built Wed 2026-12-23 against the simulated printer. No picture from a real printer has passed through
-it yet; [the calibration run](../docs/specs/2026-12-22-printer-camera-design.md#the-calibration-run)
-comes first.* Any user of the Onshape group can ask for one picture from a printer's camera. The relay
+*Built Wed 2026-12-23 against the simulated printer. A trial at the H2S the same day read its
+camera and switched its light the same way; its pictures were almost black, so none has shown the build plate yet
+([what it found](../docs/specs/2026-12-22-printer-camera-design.md#what-the-calibration-run-found)).* Any user of the Onshape group can ask for one picture from a printer's camera. The relay
 passes the request to the printer connector in the answer to its next sync, which ends at once when it is
 being held. The printer connector opens the camera with the access code it already has, keeps the
 first complete picture, closes the camera and sends the picture, which the relay holds in memory until
@@ -443,8 +443,8 @@ those who asked have it, two minutes at most. No picture is stored, logged or se
 - **A camera failure touches nothing else.** The work is done on a thread of its own: a sync, a print and
   a print stop never wait for it, and a fault there ends as a sentence on the page.
 - **When a picture was taken** is counted from the printer connector's capture. The two computers' clocks are never compared, and any
-  error makes a picture look older than it is, never newer. The relay remembers for ten minutes who was
-  given which picture, so that a warning about the build plate is answered only after a look.
+  error makes a picture look older than it is, never newer. A picture
+  is offered beside a warning that waits for an answer, and no answer needs one.
 - **An earlier printer connector** prints as before; the page says that it needs a restart to
   use the camera. A model whose camera PenguinSlicer cannot read has no button. The P1 and A1 families are
   such models today.

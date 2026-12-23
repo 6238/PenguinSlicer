@@ -2,9 +2,10 @@
 
 **Tue 2026-12-22, with the owner's choices of Wed 2026-12-23.** Built:
 [the debug mode](#the-debug-mode), the scripts for [the calibration run](#the-calibration-run) and, on
-Wed 2026-12-23, the camera picture itself, against the simulated printer. What the H2S has not yet shown is
-marked believed and kept in few places, so that the calibration run changes a value and the simulated
-printer together.
+Wed 2026-12-23, the camera picture itself, against the simulated printer. The calibration run of the
+same day read pictures from the owner's H2S this way. **They were almost black, so no picture has yet
+shown the build plate** ([what it found](#what-the-calibration-run-found)). What the H2S has not shown is
+marked believed and kept in few places.
 
 **Terms.** A **camera picture** is one still picture from the printer's camera. A **picture
 request** is one user asking for one. **LAN Only Liveview** is the setting on the printer's
@@ -16,7 +17,8 @@ touchscreen that lets programs on its network see the camera. The
 
 A user presses **Show the camera** and sees one camera picture, taken at that moment, with its
 time. If the printer's light is off, it is turned on for the picture and off again afterwards. The
-picture is enough to judge whether the plate is clear and whether a warning can be passed over.
+picture is meant to be enough to judge whether the plate is clear and whether a warning can be passed
+over; no picture from a real printer has shown that yet.
 
 - **The H2S allows it now.** It serves its camera on the local network by a standard protocol,
   with the access code the printer connector already holds. The owner's H2S
@@ -27,8 +29,10 @@ picture is enough to judge whether the plate is clear and whether a warning can 
   video, turns it into a picture.
 - **It is a small addition to either printer connector,** Python or Rust, and costs almost
   nothing to run: 1,000 pictures cost about 1 cent to send.
-- **The riskiest part is untested:** nobody has yet read a picture from the real H2S this way.
-  [The calibration run](#the-calibration-run) settles it.
+- **Reading the camera works at the real H2S:** a complete picture came every time, within a second and
+  a half, and the wizard's own decoder shows it.
+- **What is left is what the picture shows.** Those of Wed 2026-12-23 were almost black with the lights
+  reported on. The page [shows such a picture like any other](#a-picture-that-shows-nothing).
 
 ## What a user sees
 
@@ -39,8 +43,6 @@ free, and beside a printer's warning, where
 Pressing it shows "Taking a picture…", then the camera picture with "Taken at 4:12:07 pm" and a
 button **Take a new picture**. A picture more than a minute old says how old it is. Nothing is
 fetched until someone presses, and the picture goes when the user closes it.
-
-Under the picture: "Look at the whole picture. Thin or clear plastic may not show."
 
 When the light was off and could not be turned on, the page adds: "The printer's light is off, so
 the picture may be dark."
@@ -119,8 +121,9 @@ What remains possible: a printer connector killed, or a connection lost, for lon
 leaves the light on. A person
 who turns the light on at the printer in the seconds of the picture sees it go off again.
 
-The light's command is the one new thing the printer connector sends the printer. Its form is
-believed, not seen; [the calibration run](#the-calibration-run) tries it.
+The light's command is the one new thing the printer connector sends the printer. The H2S took it for both
+chamber lights on Wed 2026-12-23, and its report said so 1.4 seconds after they were told to go off, and 2.4
+seconds after they were told to go on.
 
 ## Who may see it, and what is kept
 
@@ -173,6 +176,13 @@ If a printer stands in a home, or people often leave the group, C buys most of t
 **Not known:** when the app becomes public, how often people leave the groups that use PenguinSlicer, and
 how often they will use the camera.
 
+## A picture that shows nothing
+
+A picture that is black, or that shows the wrong part of the printer, is shown like any other, with its time.
+The page measures no picture and gives no opinion of it: the user sees what it shows and decides. Nothing rests on a
+picture: Send works without one, and
+[a warning can be answered without one](2026-12-22-printer-warnings-design.md#rules).
+
 ## What is known about the camera
 
 "Seen" is from the owner's H2S. "Believed" names its source.
@@ -183,13 +193,16 @@ how often they will use the camera.
 | The same messages say whether the lights are on, two chamber lights by name | Seen, same places. The chamber's lights read on in every message from Sat 2026-12-19 to Tue 2026-12-22, idle included |
 | With LAN Only Liveview off, that address reads `disable` and the port closes at once | Believed: [OpenBambuAPI](https://github.com/Doridian/OpenBambuAPI/blob/main/video.md), from an H2S and an H2D. OrcaSlicer reads `disable` the same way and tells the user to turn the setting on |
 | LAN Only Liveview does not need LAN Only Mode | Believed: [ha-bambulab](https://github.com/greghesp/ha-bambulab). PenguinSlicer needs LAN Only Mode in any case |
-| A message to the printer switches each chamber light | Believed: OpenBambuAPI. PenguinSlicer has never sent it |
+| A message to the printer switches each chamber light | Seen, Wed 2026-12-23: both went off, which the report said after 1.4 seconds, and on again, after 2.4 seconds. The pictures became a little darker and brighter again |
 | Whether Developer Mode matters to the camera | Not known. The owner's H2S has it on |
-| Login is the user `bblp` with the access code, over an encrypted connection | Believed: OpenBambuAPI, ha-bambulab |
-| 1920 by 1080, up to 30 pictures a second | Believed: Bambu Lab's H2S questions page, read only as a search result |
-| The video is H.264 | Believed: Bambu Studio's player handles only H.264 and single JPEG pictures; a SimplyPrint help page shows H.264 for this address |
-| How often the video holds a complete picture, which sets the delay | Not known |
-| The camera's certificate names the printer's serial number, as its status port's does | Not known |
+| Login is the user `bblp` with the access code, over an encrypted connection | Seen, Wed 2026-12-23: by Digest, which sends a proof and not the code, over TLS 1.3 |
+| 1680 by 1080, though the status messages say `1080p`. No sound | Seen, Wed 2026-12-23 |
+| How many pictures a second | About 16 on average over a look of 12 seconds that the video did not fill, so somewhat more while it ran (seen) |
+| The video is H.264, which the wizard's own decoder turns into a picture in Chromium 159 | Seen, Wed 2026-12-23, for all fifteen pictures |
+| How often the video holds a complete picture, which sets the delay | Seen: the first at once, 1.1 to 1.4 seconds after the printer connector began to connect, about one second of it the secure connection; then one about every 1.5 seconds |
+| Several connections one after another work | Seen: five in a row |
+| The video stops 9 to 11 seconds after it began, with the connection left open | Seen in both looks that lasted long enough. The cause is not known: the reader sends nothing to keep the video going. One picture is taken long before |
+| The camera's certificate names the printer's serial number, as its status port's does | Seen, Wed 2026-12-23 |
 
 **Other models.**
 
@@ -212,16 +225,16 @@ H2S. The Rust version was not tried.
 
 ## The fake camera
 
-The simulated printer has a camera (`delivery/simulator/camera.py`), for now with the login, a wrong
-access code, a closed port and a certificate with another serial number, and made-up video that no
-program can show. The feature adds a short fixed video of a drawn plate, with no real room in it. Its
-scenarios are then:
+The simulated printer has a camera (`delivery/simulator/camera.py`) that serves what the H2S was seen to
+serve on Wed 2026-12-23, with a short fixed video of a drawn plate, of the H2S's size and with no real room in it.
+Its other scenarios are:
 
 - LAN Only Liveview off;
 - a wrong access code;
 - a camera that opens and sends nothing;
 - a complete picture that comes late, one that comes a byte at a time, and pictures without end of which
   none is complete;
+- a picture whose parameter sets come only in the video's description;
 - a picture over the size limit;
 - video in another format;
 - a certificate with another serial number.
@@ -283,17 +296,43 @@ The owner's one step is to start the printer connector with the debug mode on. T
 3. one picture with the lights off, then one with them on;
 4. if the printer is printing, step 1 is the picture during a print, and step 3 is left out.
 
-It answers: the video's format, the wait for a complete picture, a picture's size, how the camera logs in,
+It is made to answer: the video's format, the wait for a complete picture, a picture's size, how the camera logs in,
 whether its certificate names the serial number, whether the light's command works and how soon the
 printer reports it, how dark a picture is with the light off, how much of the plate is in view, and
 whether several pictures in a row work. The pictures go to a folder outside the repository and
 are deleted once judged.
 
-**Not yet known, because it needs hands at the printer:** whether a small part or a thin strip of plastic can be
-seen, and what the camera does with LAN Only Liveview off.
+### What the calibration run found
 
-If the format is not H.264, or no complete picture comes within a few seconds, the conversion in the browser is the part of the
-design to look at again.
+It ran on Wed 2026-12-23 at 09:42 PT, with no print going, and was followed at 09:44 PT by one look of twenty
+seconds with the lights left alone. The camera, its login, its video and the lights' command work as the design
+believed; [the table](#what-is-known-about-the-camera) holds each fact. The design's figures stand: fifteen
+seconds for a picture, and four for the light. Two things differ from what was believed: the
+picture is 1680 by 1080, and a reader who connects gets a complete picture at once instead of waiting for the
+next one.
+
+**All fifteen pictures are almost black,** with some light at the top right corner. Brightness from 0 to 255, worked out by the
+wizard's decoder in Chromium:
+
+| Picture | Average | Spread | 99 of 100 points are darker than |
+|---|---|---|---|
+| H2S, lights reported on (14 pictures) | 30 | 7 | 55 |
+| H2S, lights off (1 picture) | 27 | 4 | 38 |
+| The simulated printer's drawn plate | 68 | 37 | 236 |
+
+They stayed the same for the nine seconds of the longest look, so waiting longer does not help. The H2S
+itself paused a print on Fri 2026-12-18 and again on Tue 2026-12-22 with "Live View camera is blocked"
+(0500-8072) and reported the camera "dirty or obstructed"
+([the messages](../research/2026-12-22-printer-warnings.md)), so something over the lens is the likely
+cause (believed).
+
+**Not yet known:**
+
+- why the pictures are black, and whether a picture shows the build plate, how much of it, and how
+  sharply. This needs somebody to look at the lens of the Live View camera, then one more look from here;
+- whether a small part or a thin strip of plastic can be seen;
+- a picture during a print;
+- what the camera does with LAN Only Liveview off.
 
 ## What changes elsewhere
 
@@ -315,26 +354,20 @@ Built as the contracts say; they hold the names and shapes.
 
 ### When a picture was taken
 
-An answer to a warning may ask for a look first, so the moment a picture was taken has to be
-trustworthy.
+The user judges by the time under the picture, so that time has to be trustworthy.
 
 - **It comes from the capture, not from the request.** The printer connector says how many seconds after
   it was given the ask it took the picture. The relay adds them to the moment it first gave out the ask.
 - **The two computers' clocks are never compared.** Any error makes the picture look older than it is, never
   newer.
-- **The relay remembers for ten minutes** who was given which picture, when it was asked for and when it was
-  taken. The picture itself is long gone. That it was given means that the server answered this user's request with it,
-  not that they looked; the page holds a picture's id only once the browser has decoded it. After a restart it remembers nothing, and the user looks again.
 - **Not covered:** a delay inside the camera itself, believed to be under a second.
 
 ### The work on warnings
 
 [It](2026-12-22-printer-warnings-design.md) decides which warnings a user may pass over and where. This
-design gives it two things. One is a picture of a named printer, in any printer state in which the printer
-connector reaches the printer, a paused print included; the print card shows it beside the warning. The
-other is the relay's answer to whether this user was given this picture of this printer, when it was first
-asked for and whether it may be dark. A warning about the build plate, such as the H2S's "Foreign
-objects detected on heatbed", is answered only after such a picture.
+design gives it a picture of a named printer, in any printer state in which the printer
+connector reaches the printer, a paused print included. The print card offers it beside the warning, and no
+answer waits for it.
 
 ### The Rust printer connector
 

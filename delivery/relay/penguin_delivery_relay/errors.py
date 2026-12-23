@@ -140,9 +140,6 @@ CODES = {
     'delivery.warning_gone': Code(
         'The printer is no longer waiting on this warning.',
         'Look at what the printer shows now.', False),
-    'delivery.warning_needs_picture': Code(
-        'This warning can be answered only after a look at a new picture of the build plate.',
-        'Take a new picture, look at the build plate, then answer again.', False),
     'delivery.warning_answer_lapsed': Code(
         'The answer did not reach the printer.',
         'Answer again, or answer the warning on the printer\'s screen.', True),

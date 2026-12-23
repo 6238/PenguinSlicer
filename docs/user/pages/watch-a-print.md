@@ -97,32 +97,43 @@ such a stop does not seem to take, stop the print on the printer's touchscreen.
 
 Before and during a print, the printer checks its cameras and its build plate, and it pauses when
 something looks wrong. Sometimes the check is mistaken. For many of these warnings the print card
-offers two buttons. For now it does so on an H2S only; on other printers, answer the warning on the
-touchscreen.
+offers two buttons, so that you can answer without going to the printer.
+
+![The print card while the printer waits on a warning about the build plate, with Take a picture, Try again and Ignore and continue](picture:print-card-warning)
 
 - **Try again** makes the printer check once more. Clean or uncover the camera first, or have someone
   correct the build plate.
 - **Ignore and continue** goes on with the print without that check. A question names the risk first.
   **Go back** closes it and changes nothing.
 
+When PenguinSlicer can take a picture with the printer's camera, **Take a picture** stands beside them. The
+picture is there to help you decide. The two buttons work without one, and PenguinSlicer does not judge what it shows.
+
 Anyone in the Onshape group can answer, and the card names who did. One press answers one warning. If the
 printer then stops on another check, or on the same one again, the card asks again.
 
-A warning about a camera that is dirty, blocked or not working can be answered at once.
+For a warning about a camera that is dirty, blocked or not working, **Try again** goes to the printer at once.
 
 A warning about the build plate, such as a plate that is missing or an object left on it, is different: if
-it is true, going on can damage the printer. So you look first:
+it is true, going on can damage the printer. So both buttons first ask "Is the build plate in place and
+clear?" To find out, look at the printer, ask someone who is there, or press **Take a picture**. A picture may not
+show thin or clear plastic. If you cannot tell, someone at the printer can, and **Stop print** ends the print.
 
-1. Press **Take a picture**. The card shows the inside of the printer as it is now.
-2. Look at the whole picture. Is the build plate in place, and is there nothing on it? Thin or clear
-   plastic may not show.
-3. Press **Try again** or **Ignore and continue**, and confirm in the question that you looked.
+Once you confirm, the buttons go and the card says that it is waiting for the printer. Then the print goes on, or
+the card shows what the printer stopped on next. If the card says that the printer did not accept the
+answer or did not act on it, answer the warning on the printer's touchscreen.
 
-If you are not sure, do not answer: ask someone at the printer, or press **Stop print**. If no picture can be
-taken, or it may be dark, the card says why, and you answer the warning on the printer's touchscreen.
+Some warnings must be answered at the printer, and the card then shows no buttons:
 
-Nobody has yet answered a warning from PenguinSlicer on a real printer. If the card says that the printer
-did not accept the answer or did not act on it, answer the warning on the printer's touchscreen.
+- every warning whose error code is not under
+  [Try again and Ignore and continue](send-step.md#try-again-and-ignore-and-continue), such as one about the
+  filament, the nozzle, a temperature or a motor;
+- any warning on a printer that is not an H2S.
+
+If an H2S pauses on a warning whose code is listed there and the card shows no buttons, the printer connector may be older than
+these buttons. Restart it once, on the computer it runs on. The print goes on waiting meanwhile.
+
+Nobody has yet answered a warning from PenguinSlicer on a real printer.
 
 ## When a print ends
 

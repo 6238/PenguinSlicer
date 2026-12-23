@@ -18,7 +18,7 @@ documentation, and no other page links to it.
 |---|---|
 | `make install` | Fetches the libraries of `Cargo.lock` once. It is the only one of these that reaches the network, but for `make build` |
 | `make test` | The fast suite, in random order, in about ten seconds once built. `SEED=<n>` runs one order again |
-| `scripts/harness.sh` | Printer delivery's tests of the relay and the connector together, run with the Rust test build. Needs `uv` and its packages |
+| `scripts/harness.sh` | Printer delivery's tests of the relay and the connector together, run with the Rust test build, and the tests here that need the Python connector's packages (`tests/with_packages/`). Needs `uv` and its packages |
 | `make -C ../../together test CONNECTOR=<file>` | The joined suite with this connector in the place of the Python one |
 | `make port-report` | What this connector has still to follow of the Python one. `AT=<commit>` asks it of the Python one at that commit |
 | `make lint` | The formatter's and the linter's check, a warning being a fault |
@@ -89,7 +89,7 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
   with the reading expected of it, and one test on each side holds its connector to them.
 - **A settings folder goes from either connector to the other and back with nothing lost.**
   `tests/fixtures/settings-written/` and `tests/fixtures/handed-on/` hold the bytes both write;
-  `../tests/test_rust_connector_files.py` says how to write them again.
+  `tests/with_packages/test_files_alike.py` says how to write them again.
 - **Both connectors make the same picture of a printer.** `tests/test_pictures_alike.py` plays every
   scenario of the simulated printer to both.
 - **Both connectors explain a printer that does not answer in the same words.** `tests/test_network_alike.py`

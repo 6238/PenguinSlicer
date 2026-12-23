@@ -5,6 +5,8 @@
 //   tryHold(name)  resolves to a function that releases the lock, or to null when another tab
 //                  holds it; never waits for it
 //   held()         resolves to the set of the names every tab of this browser holds
+// A browser told to keep nothing for the page refuses its locks too (a SecurityError): the plate is
+// then held for nobody, and no other tab could open it either.
 // webLocks() is null where the browser has no Web Locks (a page served over plain HTTP from
 // another machine than the browser's own).
 export function webLocks(locks = globalThis.navigator ? globalThis.navigator.locks : undefined) {
@@ -16,7 +18,7 @@ export function webLocks(locks = globalThis.navigator ? globalThis.navigator.loc
           if (!lock) { resolve(null); return undefined; }
           // Held until the page lets it go, or the tab goes.
           return new Promise((letGo) => { resolve(() => letGo()); });
-        }).catch(reject);
+        }).catch((error) => { if (error && error.name === 'SecurityError') resolve(() => {}); else reject(error); });
       });
     },
     async held() {

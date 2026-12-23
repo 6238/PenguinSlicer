@@ -26,7 +26,6 @@ from urllib.parse import quote
 
 from flask import Response, redirect, request
 
-from . import plain_pages
 from .answers import page_file, target_path
 from .context import context
 from .errors import FrontError
@@ -196,10 +195,6 @@ def page():
         # From phase 4: a page in Onshape's panel (panel.py), whatever it answers.
         from .panel import panel_page
         return panel_page()
-    if plain_pages.is_safari(request.headers.get("User-Agent")):
-        # Before the sign-in: a user of Safari, signed in or not, gets the plain page and
-        # none of the wizard's code, which cannot be relied on there.
-        return plain_pages.needs_chrome()
     if identity_or_none() is None:
         # Bytes throughout: WSGI gives the path as Latin-1 text standing for its bytes, and
         # the query is bytes, so each byte is percent-encoded once, as it was sent.

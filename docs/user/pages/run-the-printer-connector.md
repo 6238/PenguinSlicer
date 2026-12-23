@@ -211,6 +211,11 @@ the public Python package index. So when PenguinSlicer says the printer connecto
 or that it needs a restart to take PenguinSlicer's update,
 [restart it](run-the-printer-connector.md#restart-it). It keeps its pairing and its printers.
 
+Two things need a printer connector started since they came to PenguinSlicer: a picture from
+[the printer's camera](printer-status.md#the-camera), and
+[answering a printer's warning](watch-a-print.md#answer-a-warning) from the print card. One restart gives you both. An older
+printer connector sends prints as before.
+
 When PenguinSlicer or the package index cannot be reached at a start, the printer connector says
 in one line that it could not fetch the latest version, and runs the one already on the
 computer, so a printer connector that was working keeps working. Only its very first start needs

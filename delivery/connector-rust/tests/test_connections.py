@@ -569,7 +569,7 @@ class CameraPicture(ConnectionsCase):
     def test_the_first_whole_picture_comes_by_either_login_however_it_is_sent(self):
         program = self.program()
         for settings in ({"login": "digest"}, {"login": "basic"}, {"video": "late"},
-                         {"video": "slow"}):
+                         {"video": "slow"}, {"video": "described"}):
             with self.subTest(settings):
                 camera = self.camera(**settings)
                 taken = self.take(camera, program)

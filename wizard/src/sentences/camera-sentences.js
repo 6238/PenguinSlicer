@@ -8,7 +8,6 @@ export const CAMERA_CLOSE = 'Close the camera';
 export const CAMERA_TAKEN = (time) => `Taken at ${time}`;
 // (from a minute old: how old, "2 min" or "1 h 5 min")
 export const CAMERA_TAKEN_AGO = (time, age) => `Taken at ${time}, ${age} ago`;
-export const CAMERA_LOOK = 'Look at the whole picture. Thin or clear plastic may not show.';
 export const CAMERA_LIGHT_OFF = 'The printer\'s light is off, so the picture may be dark.';
 export const CAMERA_PICTURE_OF = (printer) => `Camera picture of ${printer}`;
 // A picture that arrived and cannot be shown, as {message, remedy}, an error report's two sentences:

@@ -1301,7 +1301,7 @@ against the real front server, while following a slice job.
 | The page comes back and its first request is again `front.not_signed_in` while `signInTrip` is set | Takes the trip as failed and does not leave again by itself, so a browser that withholds the cookie cannot repeat sign-ins without end. It replaces the step's content with a message holding that report's `message` and `remedy`, "Your parts, layout and settings are kept in this browser.", and **Sign in with Onshape**, a link to `/signin` with the same `return` | A message in place of the step; the header keeps its first line; from phase 5 the printer-status icon a grey dot and "…" |
 | The trip itself fails: the user refuses Onshape's request, Onshape does not answer, or the returned value is wrong | Nothing: the front server serves the **failed sign-in page** at its callback, with `front.sign_in_refused`, `front.onshape_unreachable` or `front.sign_in_failed`, and Sign in with Onshape | The front server's sentences, of this kind: "PenguinSlicer could not sign you in with Onshape.", then what is specific, then "Your parts, layout and settings are kept in this browser." |
 | A sign-in that succeeds | Clears `signInTrip`; reads `GET /api/me`; if `user.id` is not the user the stored work belongs to, clears every stored plate and the stored current group before showing anything ([What the browser keeps](#what-the-browser-keeps)) | The wizard on the step the user was on; a different user starts with an empty plate |
-| Safari | Nothing: `GET /` answers a plain page saying that PenguinSlicer needs Chrome, with none of the wizard's code | That page |
+| A browser without what the wizard needs | `src/browser-check.js` puts one sentence in place of the panel ([Browsers](#browsers)) | That sentence |
 
 A sign-in outside Onshape lasts thirty days from its last use, moved on by the front server's
 `Set-Cookie`, which the page ignores.
@@ -1333,7 +1333,7 @@ sign-in waits for the orchestrator, [the lane's record](../docs/orchestration/ph
   browser.") and **Sign in with Onshape** (`SIGN_IN_WITH_ONSHAPE`), which makes the trip again by
   the home's `trip` with the note set afresh. The printer-status icon, once it had an answer, shows
   the grey dot and "…". The note is not cleared while the message shows.
-- The rest of the table above (opening with no sign-in, the failed sign-in page, Safari) is the
+- The rest of the table above (opening with no sign-in, the failed sign-in page) is the
   front server's, and the stored work of a different user is cleared by the storage module's
   `owner`, built in phase 2.
 
@@ -1416,7 +1416,9 @@ browser half that talks to Onshape's page is the Onshape integration's
   closes itself; the opener hears a message only from the front server's own address and the
   window it opened, and also watches the window: closed, it asks `GET /api/me` without
   `X-PenguinSlicer-Onshape-User`; after 180 s open it asks once and goes on watching. Signed
-  in, the Connect page loads its own address again with `after=<page id>`.
+  in, the Connect page loads its own address again with `after=<page id>`. A browser that keeps
+  the cookie from the panel is asked for it at a second press
+  ([the contract](../contracts/onshape-front-server.md#a-browser-that-keeps-the-sign-in-from-the-panel)).
 - An open page in the panel that meets `front.not_signed_in` shows Connect in place of the
   step's content (`panel.showInPlace`), since a panel cannot leave for Onshape unseen.
 - Every request from the panel carries the headers of
@@ -5209,16 +5211,15 @@ printed. Settled while building (each *proposed*):
   as `warning`, on the user's own print and on any other. The words are in `src/pause-warning-sentences.js`,
   but for `todo` and `risk`, which are the relay's. Buttons stand only for what `answers` lists. **Try again** on
   a camera warning is sent at once; every other press asks first. While buttons stand, `todo` takes the
-  place of `at_the_printer`. A `picture` of `needed` keeps the buttons off until a picture of that
-  very pause is shown, and the request then carries its id and `bed_checked`.
+  place of `at_the_printer`. A `picture` of `offered` puts **Take a picture** beside the buttons, which never wait
+  for it; the request says nothing of a picture.
   **The picture** comes from [the camera](#the-camera-view)'s `takePicture`, which `main.js` hands to
   `createPrinting`; without it `createPauseWarning` throws, so that a page can never quietly say there is no
-  camera. The card shows the picture with the camera view's own lines, and
-  puts it on the page in the same step as the buttons it turns on; an `error` of its `<img>`
-  (`pictureGone`) turns them off. A press carries the ids of the warning and the picture it was about, and
-  nothing is sent when the card has moved on to another. A picture that failed, or whose
-  `light` is `off`, leaves a bed warning's buttons off and adds `BED_AT_THE_PRINTER` to what is said; the
-  relay refuses a dark picture as well. An error report's "Try again" is written "Take a new picture." here,
+  camera. The card shows the picture of this very pause with the camera view's own
+  lines, that of a light that is off among them; an `error` of its `<img>` (`pictureGone`) takes the picture away and says
+  so. What went wrong with a picture is `picture.error`, a message of its own, so that it never takes the place of
+  what is said of an answer. A press carries the id of the warning it was about, and nothing is sent when the card has moved on
+  to another. A picture that failed says so and changes no button. An error report's "Try again" is written "Take a new picture." here,
   since the card's **Try again** answers the printer.
   *Tests:* `tests/pause-warning.test.js`; in Chromium, `tests_browser/test_print_card.py`; and the whole
   path with the real parts, the second test of `together/tests/test_browser_camera.py`.
@@ -5646,8 +5647,7 @@ printer connector against the simulated printer. The shapes are
   `PICTURE_DECODE_S` (10) at most; `jpeg` as it is; any other format, `NOT_SHOWN.format`. Either address is
   given only after the browser's own `Image.decode()` took it (`PICTURE_DECODE_S` again), so an `id` and a
   `url` always belong to a picture an `<img>` shows as soon as it holds the `url`. A picture that
-  cannot be shown gives no `id`: whatever answers a warning with an `id` draws the `url` in the same step in
-  which it lets the user press.
+  cannot be shown gives no `id`.
 - **`src/panel/camera-view.js`.** `createCameraView({takePicture, clock, offsetMin, changed})` gives
   `{node, show(printer), close()}`. `show` with the same printer keeps the picture and the focus, with
   another one closes it, with none hides the view. A picture asked for before a close is dropped when
@@ -6489,10 +6489,27 @@ embedded page its cookie and storage
 ## Browsers
 
 Chrome, the current stable version on a desktop or laptop, is supported; every measurement is made
-in it. Edge is tested, which costs a second run of the checks that need a real browser. Safari is not
-supported, in the panel or outside it: the front server answers it with a plain page, and nothing of
-the wizard is designed or tested for it. Any other browser is neither tested nor blocked
-([Browsers other than Chrome](README.md#browsers-other-than-chrome)).
+in it. Edge is tested, which costs a second run of the checks that need a real browser. Safari,
+Firefox and Brave are expected to work from their documentation and are untried
+([Browsers other than Chrome](README.md#browsers-other-than-chrome); the findings with their
+sources are in [the research](../docs/research/2026-12-23-other-browsers.md)). What the page does
+for them, none of it by a browser's name:
+
+- `src/browser-check.js`, a plain script of the page in the JavaScript of 2009, runs before the
+  modules. Without modules, WebGL 2, `DecompressionStream('deflate-raw')`, a regular expression's
+  look-behind or container queries it hides `#wizard` and shows one sentence.
+- `src/pinch.js` (`pinchAsWheel(canvas)`) makes Safari's trackpad gesture events a wheel with Ctrl,
+  which is how every other browser tells a page of a pinch, for the Layout step's view and the layer
+  preview's.
+- `reloadWhenBroughtBack` (`src/seams/location.js`) loads the page again when Back brings it whole
+  from the browser's memory.
+- `src/seams/locks.js` takes a browser's `SecurityError` for a lock as a plate held for nobody, so
+  that a browser that refuses the page its storage still opens it.
+- `src/environment.js` names Brave in the page's reports.
+
+Tests: `tests/other-browsers.test.js`, `tests/locks.test.js`, `tests/environment.test.js`, and
+`tests_browser/test_panel_cookies_blocked.py`, which runs Chromium with cookies from other sites
+blocked.
 
 ## Accessibility
 

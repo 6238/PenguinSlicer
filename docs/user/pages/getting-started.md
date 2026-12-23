@@ -44,9 +44,9 @@ to your Onshape account, or to the company or classroom you work in; you cannot 
 it is not among the panels, ask whoever gave you access to PenguinSlicer, and use the Chrome tab
 meanwhile: it does everything Onshape's right panel does except take clicks from Onshape.
 
-Chrome is the browser PenguinSlicer is built for, and Edge works too. Safari is refused: it
-gets a page that says "PenguinSlicer needs Chrome." and nothing else. Nobody has tested
-Firefox.
+Chrome is the browser PenguinSlicer is built for, and Edge works too. Safari, Firefox and Brave
+are expected to work but nobody has tested them, and signing in inside Onshape takes one more step
+there. See [Browsers](signing-in.md#browsers).
 
 Your work stays in this browser. The parts you add, how you lay them out and the settings you
 choose are kept in the browser as you go, so you can close the tab or reload the page and find

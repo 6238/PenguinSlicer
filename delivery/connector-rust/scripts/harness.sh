@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run printer delivery's tests of the relay and the connector together (delivery/tests/) with the
-# Rust test build: the connector is a process, and the test moves the one clock. They need the
+# Rust test build: the connector is a process, and the test moves the one clock. With them go the
+# tests of this folder that need the Python connector's packages (tests/with_packages/). All need the
 # Python packages of delivery/uv.lock, so the build workflow gives them a job of their own, which
 # makes no released file. On Mac and Linux: the harness waits for a process in a way Windows has
 # not (`select.poll`).
@@ -31,4 +32,4 @@ export PENGUIN_TEST_CONNECTOR="$target/debug/connector-test-build"
 said=$("$PENGUIN_TEST_CONNECTOR" </dev/null 2>/dev/null || true)
 [[ "$said" == *'"connector":"rust"'* ]]
 uv run --quiet --frozen pytest -q -n "${WORKERS:-3}" \
-    -m "not threads and not simulator and not properties and not uv" tests
+    -m "not threads and not simulator and not properties and not uv" tests connector-rust/tests/with_packages

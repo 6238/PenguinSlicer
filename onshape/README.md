@@ -78,6 +78,9 @@ again later.
   off from the page. After three minutes with the window still open the page asks once who
   is signed in, and keeps watching. When the browser blocks the window the page says so, and
   how to allow it.
+- **A browser may keep the sign-in from the panel,** as Safari, Firefox and Brave do. The Connect
+  page then asks the browser for it at a second press of Connect. Where the browser refuses, the
+  page says so and offers PenguinSlicer in its own tab.
 - **Two small scripts run without a sign-in:** the Connect page's and the small window's last
   page's. They hold none of the wizard's code and no secret, and are served at a path of
   their own, so that a browser without a sign-in still receives nothing of the wizard. The

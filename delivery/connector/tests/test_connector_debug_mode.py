@@ -316,7 +316,7 @@ def test_the_calibrations_series_against_the_simulated_camera(tmp_path):
         assert set(camera.asked) == {'DESCRIBE', 'SETUP', 'PLAY', 'TEARDOWN'}
     assert len(result['files']) == 8 and not [s for s in said.values() if 'failed' in s], said
     first = said['as it is']
-    assert first['picture_size'] == '1920 x 1080' and first['login'] == 'Digest'
+    assert first['picture_size'] == '1680 x 1080' and first['login'] == 'Digest'
     assert first['certificate_names'] == "the printer's serial number"
     assert said['lights off']['reported'] == {'chamber_light': 'off', 'chamber_light2': 'off'}
     assert result['lights_back'] is True

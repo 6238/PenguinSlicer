@@ -23,8 +23,7 @@ from . import faults
 from . import records as rec
 from .contract import Answer
 from .model_families import record_model
-from .pause_warnings import (BED, CAMERA, RISKS, TODO, TODO_LIGHT_UNKNOWN, TODO_NO_PICTURE, pause_of, shown_by,
-                             warning_set)
+from .pause_warnings import RISKS, TODO, pause_of, shown_by, warning_set
 
 #: The ability a connector lists to be given a warning answer.
 ABILITY = 'warning_answers'
@@ -122,9 +121,6 @@ class WarningAnswers:
                 # The same warning with no mark in this one report is no other pause. An answer
                 # to it still goes only on a report with the mark (the connector's own rule).
                 pause = dict(before)
-            if pause is not None:
-                same = before is not None and before['id'] == pause['id']
-                pause['since'] = before['since'] if same else now
             seen.pause = pause
             seen.pause_shown = shown_by(reading)
             seen.pause_known = True
@@ -313,23 +309,16 @@ class WarningAnswers:
             return None
         answer = self._held(printer)
         which = warning_set(pause['code'])
-        pictures, todo = self._relay.pictures, TODO[which]
-        camera = pictures.can_take(asker.group, printer_id)
-        if which == BED and not camera:
-            todo = TODO_NO_PICTURE
-        elif which == BED and pictures.light(asker.group, printer_id) is None:
-            camera, todo = False, TODO_LIGHT_UNKNOWN      # no picture of it would count
         mine = answer if of_pause(answer, pause) else None
-        open_ = (which == CAMERA or camera) and (mine is None or mine['state'] == 'lapsed') \
+        open_ = (mine is None or mine['state'] == 'lapsed') \
             and not self._relay.stopping_print(printer)
         again = answer is not None and mine is None and answer['state'] == 'worked' \
             and answer['code'] == pause['code']
         return {
             'id': pause['id'], 'set': which,
             'answers': list(KINDS) if open_ else [],
-            'picture': None if not camera else 'needed' if which == BED else 'offered',
-            'todo': todo,
-            'risk': RISKS[which], 'again': again,
+            'picture': 'offered' if self._relay.pictures.can_take(asker.group, printer_id) else None,
+            'todo': TODO[which], 'risk': RISKS[which], 'again': again,
             'answer': self._shown(mine, asker) if mine is not None else None}
 
     def _shown(self, answer, asker):
@@ -352,12 +341,11 @@ class WarningAnswers:
             f'{answer.get("sent_at")}, held back {answer.get("held")!r}; the printer answered '
             f'{reply.get("result")!r} with the reason {reply.get("reason")!r}'))
 
-    def answer(self, asker, print_id, warning, kind, picture=None, bed_checked=False):
+    def answer(self, asker, print_id, warning, kind):
         """`POST /api/printer/warning-answer`. In order: the limit of changes; a print not
-        known; the warning gone; an answer already kept for it, answered with it; a Bed
-        warning without its picture and the user's word; then written, before the call
-        answers. The last three are one decision on one reading of the record, the one the
-        write is made from."""
+        known; the warning gone; an answer already kept for it, answered with it; then written,
+        before the call answers. The last two are one decision on one reading of the record, the
+        one the write is made from."""
         relay = self._relay
         call = 'answer_warning'
         limited = relay._changes_limited(call, asker)
@@ -381,65 +369,37 @@ class WarningAnswers:
             return self._gone(asker, f'the printer now shows {pause["id"] if pause else None}, '
                                      f'the page answered {str(warning)[:32]}', printer=printer[1])
         now = relay.clock.now()
-        why = self._picture_missing(asker, printer, pause, picture, bed_checked, now) \
-            if warning_set(pause['code']) == BED else None
-        made, refused = [], []
+        made = []
         answer = {
             'id': 'a' + secrets.token_hex(8), 'warning': pause['id'], 'watch': pause['watch'],
             'job': pause.get('job'), 'code': pause['code'], 'print_error': pause['print_error'],
             'mark': pause['mark'], 'answer': kind,
             'asked_by': {'user_key': asker.user_key, 'name': asker.user_name},
             'asked_at': rec.stamp(now), 'given_at': None, 'sent_at': None, 'reply': None,
-            'picture': picture if warning_set(pause['code']) == BED else None, 'state': 'asked',
-            'held': None, 'earlier': False}
+            'state': 'asked', 'held': None, 'earlier': False}
 
         def write(record):
             made.clear()
-            refused.clear()
             current = record.get('warning_answer')
             if record.get('state') != 'added':
                 return None
             before = current if isinstance(current, dict) and of_pause(current, pause) else None
             if before is not None and before['state'] != 'lapsed':
                 return None                 # the first answer to a pause is the one kept
-            if why is not None:
-                refused.append(why)
-                return None
             answer['earlier'] = before is not None and not never_sent(before)
             record['warning_answer'] = answer
             made.append(answer)
             return record
 
         relay.change_printer(printer, write, None)
-        if refused:
-            return relay._refused(call, asker, 409, errors.report_for_code(
-                'delivery.warning_needs_picture',
-                detail=f'{faults.shown(pause["code"])}: {why}'), printer=printer[1])
         if made:
-            self._line('warning_answer_asked', printer, answer, picture=answer['picture'])
+            self._line('warning_answer_asked', printer, answer)
             relay._wake_holds((asker.group, connector))
         relay.log(call, status=202, group=asker.group, user_key=asker.user_key,
                   user_name=asker.user_name, connector=connector, printer=printer[1],
                   answer=kind, warning_answer=answer['id'] if made else None,
                   repeat=not made or None)
         return Answer(202, {'printer': relay._printer_object(asker, group, printer[1])})
-
-    def _picture_missing(self, asker, printer, pause, picture, bed_checked, now):
-        """Why this Bed warning may not be answered yet, or None."""
-        if bed_checked is not True:
-            return 'the user did not confirm the build plate'
-        if not isinstance(picture, str):
-            return 'no picture was named'
-        given = self._relay.pictures.given(*printer, asker.user_key, picture)
-        if given is None:
-            return 'the picture is not one of this printer this user was given'
-        if given.dark:
-            return 'the picture may be dark: its light was off, or not known'
-        if given.asked_at < pause['since']:
-            return 'the picture was asked for before this pause'
-        if now - given.asked_at > self._relay.settings.warning_picture_fresh_s:
-            return 'the picture is too old'
-        return None
 
     def _gone(self, asker, detail, **fields):
         return self._relay._refused('answer_warning', asker, 409, errors.report_for_code(

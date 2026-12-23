@@ -21,6 +21,7 @@
     {"name": "send-plate-clear", "shows": "The Send step's plate-clear line above Send", "width": 480, "pages": ["print-parts"], "reach": "send_plate_clear"},
     {"name": "send-nozzle-held", "shows": "A printer type without the nozzle chosen, held with Change settings", "width": 480, "pages": ["send-step"], "reach": "send_nozzle_held"},
     {"name": "print-card-printing", "shows": "The print card printing at 61%", "width": 480, "pages": ["watch-a-print", "send-step"], "reach": "print_card_printing"},
+    {"name": "print-card-warning", "shows": "The print card while the printer waits on a warning about the build plate: Take a picture, Try again, Ignore and continue", "width": 480, "pages": ["watch-a-print"], "reach": "print_card_warning"},
     {"name": "printer-details-printing", "shows": "The printer details open, printing", "width": 480, "pages": ["watch-a-print", "printer-status"], "reach": "printer_details_printing"},
     {"name": "printer-details-several", "shows": "The printer details with two printers", "width": 480, "pages": ["printer-status"], "reach": "printer_details_several"},
     {"name": "camera-picture", "shows": "The camera in the printer details, the simulated camera's drawn picture", "width": 480, "pages": ["printer-status"], "reach": "camera_picture"},

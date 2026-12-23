@@ -1,7 +1,0 @@
-{
-  "code": "delivery.warning_needs_picture",
-  "message": "This warning can be answered only after a look at a new picture of the build plate.",
-  "remedy": "Take a new picture, look at the build plate, then answer again.",
-  "retryable": false,
-  "detail": "0500-8061: the picture was asked for before this pause"
-}

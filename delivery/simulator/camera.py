@@ -1,20 +1,24 @@
-"""The simulated printer's camera: RTSP over TLS as the H2S is BELIEVED to serve it.
+"""The simulated printer's camera: RTSP over TLS as the H2S serves it.
 
-SEEN (the H2S's own report, Sat 2026-12-19 to Tue 2026-12-22): the address it gives, on port
-322, and a picture size of 1080p. BELIEVED, until the calibration run at the H2S: the path
-`/streaming/live/1`, the login `bblp` with the access code by Digest, H.264 with the video in
-the same connection, a certificate that names the serial number, and that a reader who joins
-gets a complete picture only at the next key picture.
+SEEN in the calibration run at the H2S, Wed 2026-12-23: the path `/streaming/live/1` on port 322,
+TLS 1.3, a certificate that names the serial number, the login `bblp` with the access code by
+Digest, one video of H.264, 1680 x 1080, and no sound, its parameter sets in the description, the
+video in the same connection, a key picture first and then one about every 1.5 s, five readers one
+after another, and a video that stops after some 10 s with the connection left open. (The H2S's
+report calls the size `1080p`.) BELIEVED: the login by Basic, and what LAN Only Liveview off does.
+Not known: whether the video repeats its parameter sets before a key picture, so 'pictures' does
+and 'described' does not.
 
 Its key picture is `camera_picture.h264`, a made-up chamber drawn by draw_camera_picture.py that
 a browser can show; the pictures between are made-up units. `login` is 'digest' or 'basic';
 `listening` False closes the port, as LAN Only Liveview off is BELIEVED to do; `video` is
-'pictures', 'silent' (it never sends any), 'changes' (no key picture ever), 'late' (a key
+'pictures', 'described' (its parameter sets in the description only), 'silent' (it never sends any), 'changes' (no key picture ever), 'late' (a key
 picture after LATE_AFTER others), 'slow' (every byte on its own), 'endless' (pictures between, with
 no key picture, until the reader leaves), 'large' (a key picture of over 2 MB) or 'other_format'.
 None of them waits: a reader's time is its caller's clock. Requests are kept in `asked`, never a
 login."""
 
+import base64
 import hashlib
 import itertools
 import os
@@ -31,7 +35,8 @@ with open(os.path.join(os.path.dirname(__file__), 'camera_picture.h264'), 'rb') 
     #: own remark, a unit of kind 6).
     SPS, PPS, *SLICES = [unit for unit in re.split(b'\0\0\0?\1', _handle.read())[1:]
                          if unit[0] & 31 != 6]
-VIDEOS = ('pictures', 'silent', 'changes', 'late', 'slow', 'endless', 'large', 'other_format')
+VIDEOS = ('pictures', 'described', 'silent', 'changes', 'late', 'slow', 'endless', 'large',
+          'other_format')
 #: The pictures before the key picture of a `late` video.
 LATE_AFTER = 1000
 OTHER_PICTURE = b'\x41\x9a' + b'made-up change ' * 20
@@ -112,9 +117,11 @@ class SimulatedCamera:
             say('401 Unauthorized', f'WWW-Authenticate: {form}\r\n')
         elif method == 'DESCRIBE':
             coding = 'H265' if self.video == 'other_format' else 'H264'
+            sets = ','.join(base64.b64encode(unit).decode() for unit in (SPS, PPS))
             say('200 OK', 'Content-Type: application/sdp\r\n',
                 f'v=0\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 {coding}/90000\r\n'
-                'a=fmtp:96 packetization-mode=1\r\na=control:track1\r\n')
+                f'a=fmtp:96 packetization-mode=1;profile-level-id={SPS[1:4].hex().upper()};'
+                f'sprop-parameter-sets={sets}\r\na=control:track1\r\n')
         elif method == 'SETUP':
             say('200 OK', 'Session: 1\r\nTransport: RTP/AVP/TCP;interleaved=0-1\r\n')
         elif method == 'PLAY':
@@ -129,12 +136,14 @@ class SimulatedCamera:
         return True
 
     def _video(self):
-        """A reader joins between key pictures, then two groups of pictures."""
+        """Two groups of pictures, each with its key picture first."""
         key = [SPS, PPS, *SLICES]
         if self.video == 'large':
             key = [SPS, PPS, SLICES[0] + b'\x55' * 2_000_000]
+        elif self.video == 'described':
+            key = SLICES
         between = [[OTHER_PICTURE]] * 3
-        pictures = between + ([key] + between) * 2
+        pictures = ([key] + between) * 2
         if self.video == 'silent':
             pictures = []
         elif self.video == 'changes':

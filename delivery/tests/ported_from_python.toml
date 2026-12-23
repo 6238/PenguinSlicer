@@ -46,7 +46,7 @@ hash = "fd8947777b8a0fe70a2ef9f4e2d0a2da3f570f8d"
 rust = ["src/camera_pictures.rs", "src/printer_values.rs"]
 
 ["penguin_delivery_connector/camera_reader.py"]
-hash = "c109f5c72b559e6e940fa104121c264dfb87eca1"
+hash = "f22ca4a301b08c0b92e1f20d1ed7ab8a2cf9546f"
 rust = ["src/camera_reader.rs", "src/printer_values.rs"]
 
 ["penguin_delivery_connector/certificate.py"]
@@ -54,7 +54,7 @@ hash = "267933188a6f701e3b50386a56d9c122b5354174"
 rust = ["src/connections/certificate.rs", "src/connections/secure.rs"]
 
 ["penguin_delivery_connector/chamber_light.py"]
-hash = "ced7c096ca11696539abd8b33b87b0c11e2c4b03"
+hash = "70b34d0aeb89ae644b223806f5aca8ec3e7017ee"
 rust = ["src/chamber_light.rs", "src/printer_values.rs"]
 
 ["penguin_delivery_connector/commands.py"]
@@ -81,7 +81,7 @@ hash = "3d530bb18cf6952dce220346a6f4a4575af08217"
 not_ported = "The temporary debug mode is not ported"
 
 ["penguin_delivery_connector/debug_mode.py"]
-hash = "1a59a34b91bf29ce076aa95aa1db757aefd7a9cd"
+hash = "e458adaa0a88b5e69af30ec03d8212da573e9102"
 not_ported = "The temporary debug mode is not ported"
 
 ["penguin_delivery_connector/debug_signature.py"]
@@ -288,7 +288,7 @@ hash = "49efd24e05adfe88ca8b4ae645ed9a02dcc329f7"
 rust = ["src/printer_link.rs"]
 
 ["tests/test_connector_camera_pictures.py"]
-hash = "93ca9cbe24a0e5aa29e1015629a3f2bf199db730"
+hash = "d58f417d708f293b38df8a51af37c3f3e19eae10"
 rust = [
     "src/camera_pictures.rs",
     "src/camera_reader.rs",
@@ -347,7 +347,7 @@ hash = "bf374b5cb19da8b01ac16e0c2899f5e985933bfb"
 rust = ["src/connection_check.rs"]
 
 ["tests/test_connector_debug_mode.py"]
-hash = "52e63cc37f2d73c6e9d27ae36e9395d0b7bacfb1"
+hash = "6cb1e9344c17e0b0a5bec09466ae7dcbe4fdc03e"
 not_ported = "The temporary debug mode is not ported"
 
 ["tests/test_connector_entry.py"]

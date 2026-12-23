@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="5b37fa45c04136c0a89152d71b847a21eab44e8e2efd67f61d7febfef2d96df8">
+<meta name="penguin-docs-inputs" content="f820b435a14b597ff7cedb16c6190d3c47bbacd73df3e272790adb71231b7abf">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -657,7 +657,7 @@ Slicer refused. Set the <strong>Supports</strong> menu on the Settings step to O
 </table>
 </div>
 <h2 id="the-send-step-and-a-print">The Send step and a print</h2>
-<!-- covers: codes front.delivery_unknown delivery.not_paired delivery.connector_never_reported delivery.no_printer_status delivery.connector_silent delivery.printer_busy delivery.printer_paused delivery.printer_unreachable delivery.printer_state_unrecognised delivery.job_in_flight delivery.nozzle_mismatch delivery.filament_source_gone delivery.filament_source_empty delivery.filament_source_unnamable delivery.rate_limited delivery.printer_not_named delivery.model_cannot_be_sent_to delivery.plate_for_another_model delivery.storage_card_missing delivery.storage_card_problem delivery.printer_was_removed delivery.connector_needs_restart delivery.cancel_too_late delivery.start_being_sent delivery.start_not_shown_yet delivery.already_finished delivery.not_started delivery.still_reporting delivery.nothing_printing delivery.print_stop_unavailable delivery.print_stop_lapsed delivery.warning_gone delivery.warning_needs_picture delivery.warning_answer_lapsed delivery.warning_closed delivery.printer_refused_answer delivery.printer_ignored_answer delivery.printer_did_not_stop delivery.printer_refused_stop delivery.stop_after_removal delivery.start_without_instance delivery.job_not_picked_up delivery.job_not_confirmed delivery.cancelled delivery.printer_unreachable_at_start delivery.printer_busy_at_start delivery.printer_state_unrecognised_at_start delivery.earlier_start_unsettled delivery.start_not_recorded delivery.printer_error_at_start delivery.filament_source_empty_at_start delivery.download_failed delivery.download_corrupt delivery.upload_failed delivery.start_refused delivery.start_timeout delivery.start_other_file delivery.start_refused_unverified delivery.job_failed delivery.printer_removed delivery.print_failed delivery.print_ended_while_waiting delivery.print_vanished delivery.outcome_unknown -->
+<!-- covers: codes front.delivery_unknown delivery.not_paired delivery.connector_never_reported delivery.no_printer_status delivery.connector_silent delivery.printer_busy delivery.printer_paused delivery.printer_unreachable delivery.printer_state_unrecognised delivery.job_in_flight delivery.nozzle_mismatch delivery.filament_source_gone delivery.filament_source_empty delivery.filament_source_unnamable delivery.rate_limited delivery.printer_not_named delivery.model_cannot_be_sent_to delivery.plate_for_another_model delivery.storage_card_missing delivery.storage_card_problem delivery.printer_was_removed delivery.connector_needs_restart delivery.cancel_too_late delivery.start_being_sent delivery.start_not_shown_yet delivery.already_finished delivery.not_started delivery.still_reporting delivery.nothing_printing delivery.print_stop_unavailable delivery.print_stop_lapsed delivery.warning_gone delivery.warning_answer_lapsed delivery.warning_closed delivery.printer_refused_answer delivery.printer_ignored_answer delivery.printer_did_not_stop delivery.printer_refused_stop delivery.stop_after_removal delivery.start_without_instance delivery.job_not_picked_up delivery.job_not_confirmed delivery.cancelled delivery.printer_unreachable_at_start delivery.printer_busy_at_start delivery.printer_state_unrecognised_at_start delivery.earlier_start_unsettled delivery.start_not_recorded delivery.printer_error_at_start delivery.filament_source_empty_at_start delivery.download_failed delivery.download_corrupt delivery.upload_failed delivery.start_refused delivery.start_timeout delivery.start_other_file delivery.start_refused_unverified delivery.job_failed delivery.printer_removed delivery.print_failed delivery.print_ended_while_waiting delivery.print_vanished delivery.outcome_unknown -->
 <p>These show on the Send step: in its lines before you press Send, when you press Send, and on the
 print card while a print goes. A print that ended shows how it ended on the last-print card, with
 the same sentences.</p>
@@ -932,7 +932,7 @@ where it cannot tell whether a print started, it says so and leaves the decision
 <h3 id="cancel-sending-stop-following-and-stop-print">Cancel sending, Stop following and Stop print</h3>
 <div class="table-wrap">
 <table>
-<colgroup><col class="w65"><col class="w35"></colgroup>
+<colgroup><col class="w60"><col class="w40"></colgroup>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
@@ -996,25 +996,37 @@ where it cannot tell whether a print started, it says so and leaves the decision
 <td class="cell-text">&quot;Alex Chen removed Shop H2S before the stop reached it.&quot; with &quot;Stop the print on the printer's screen.&quot;</td>
 <td class="cell-mid">Another user removed the printer.</td>
 </tr>
+<tr>
+<td class="cell-text">&quot;The printer is no longer waiting on this warning.&quot; with &quot;Look at what the printer shows now.&quot;</td>
+<td class="cell-mid">Someone answered the warning first, or the printer moved on. Your answer was not sent.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The answer did not reach the printer.&quot; with &quot;Answer again, or answer the warning on the printer's screen.&quot;</td>
+<td class="cell-mid">The printer connector could not pass the answer on, or had no recent word from the printer. Nothing was sent.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;This warning can no longer be answered from PenguinSlicer.&quot; with &quot;Answer it on the printer's screen.&quot;</td>
+<td class="cell-mid">An earlier answer may have reached the printer, or the printer was told to stop. Answer it on the printer's touchscreen.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The printer did not accept the answer.&quot; with &quot;Answer the warning on the printer's screen.&quot;</td>
+<td class="cell-mid">Answer it on the printer's touchscreen.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The printer did not act on the answer.&quot; with &quot;Answer the warning on the printer's screen.&quot;</td>
+<td class="cell-mid">Answer it on the printer's touchscreen.</td>
+</tr>
 </tbody>
 </table>
 </div>
-<p>| &quot;The printer is no longer waiting on this warning.&quot; with &quot;Look at what the printer shows now.&quot; | Someone answered the warning first, or the printer moved on. Your answer was not sent. |
-| &quot;The answer did not reach the printer.&quot; with &quot;Answer again, or answer the warning on the printer's screen.&quot; | The printer connector could not pass the answer on, or had no recent word from the printer. Nothing was sent. |
-| &quot;This warning can no longer be answered from PenguinSlicer.&quot; with &quot;Answer it on the printer's screen.&quot; | An earlier answer may have reached the printer, or the printer was told to stop. Answer it on the printer's touchscreen. |
-| &quot;The printer did not accept the answer.&quot; with &quot;Answer the warning on the printer's screen.&quot; | Answer it on the printer's touchscreen. |
-| &quot;The printer did not act on the answer.&quot; with &quot;Answer the warning on the printer's screen.&quot; | Answer it on the printer's touchscreen. |
-| &quot;This warning can be answered only after a look at a new picture of the build plate.&quot; with &quot;Take a new picture, look at the build plate, then answer again.&quot; | Your picture was more than two minutes old, or was taken before this pause. Press <strong>Take a new picture</strong>, look at it, then answer. |
-| &quot;This warning can be answered here only after a look at the build plate, and PenguinSlicer cannot take a picture of it. Answer it on the printer's screen.&quot; | PenguinSlicer cannot read this printer's camera now, for example because <a href="/docs/glossary#lan-only-liveview">LAN Only Liveview</a> is off. Look at the build plate, then answer on the printer's touchscreen. |
-| &quot;This warning can be answered here only after a look at the build plate, and the printer does not say whether its light is on, so a picture may be dark. Answer it on the printer's screen.&quot; | Look at the build plate, then answer on the printer's touchscreen. |
-| &quot;Or check the build plate yourself, then answer on the printer's screen.&quot; | Shown on the print card after a picture that failed or may be dark. The line before it says what went wrong (<a href="/docs/errors#the-camera">The camera</a>). |</p>
 <p>Nobody has yet seen, at a real printer, a stop while the printer prepares without a pause, or an answer to
 a warning from PenguinSlicer. Look at the printer's touchscreen after you press <strong>Stop print</strong>.</p>
 <h3 id="the-camera">The camera</h3>
 <!-- covers: codes delivery.camera_none delivery.camera_off delivery.picture_unknown delivery.picture_failed delivery.picture_format -->
 <p>These show where the picture would be, after you press <strong>Show the camera</strong> or <strong>Take a new picture</strong> in
-the <a href="/docs/glossary#printer-details">printer details</a> or on the Send step. None of them affects a print,
-and Send stays as it was. See <a href="/docs/printer-status#the-camera">The camera</a>.</p>
+the <a href="/docs/glossary#printer-details">printer details</a> or on the Send step, or <strong>Take a picture</strong> beside a
+printer's warning on the print card. None of them affects a print, an answer to a warning or Send.
+Where the text here says to try again, the print card says &quot;Take a new picture.&quot; See <a href="/docs/printer-status#the-camera">The camera</a>.</p>
 <div class="table-wrap">
 <table>
 <colgroup><col class="w45"><col class="w55"></colgroup>
@@ -1582,7 +1594,7 @@ sentences, your CAD program means Onshape.</p>
 <td class="cell-mid">Choose an Onshape group you belong to.</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;Your browser blocked the sign-in window.&quot; with &quot;Allow pop-ups for Onshape (the icon at the right of the address bar) and press Connect again.&quot;</td>
+<td class="cell-text">&quot;Your browser blocked the sign-in window.&quot; with &quot;Allow pop-ups for Onshape in your browser and press Connect again.&quot;</td>
 <td class="cell-mid">Inside Onshape, <strong>Connect</strong> opens a small window, which the browser stopped.</td>
 </tr>
 <tr>
@@ -1590,8 +1602,20 @@ sentences, your CAD program means Onshape.</p>
 <td class="cell-mid">After the small window closed, PenguinSlicer could not say who signed in.</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;PenguinSlicer needs Chrome.&quot; with &quot;It does not work in Safari. Open this address in Chrome; Edge works too.&quot;</td>
-<td class="cell-mid">You opened PenguinSlicer in Safari. Use Chrome or Edge. See <a href="/docs/signing-in#browsers">Browsers</a>.</td>
+<td class="cell-text">&quot;Your browser keeps this panel signed out.&quot; with &quot;Press Connect again, and press Allow if your browser asks.&quot;</td>
+<td class="cell-mid">Some browsers let a panel inside Onshape use your sign-in only when you allow it. See <a href="/docs/signing-in#connect-in-safari-firefox-and-brave">Connect in Safari, Firefox and Brave</a>.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;Your browser does not let PenguinSlicer sign in inside Onshape.&quot; with &quot;Open PenguinSlicer in its own tab and upload your parts there. Or allow cookies from other sites for Onshape in your browser's settings, then open this panel again.&quot;</td>
+<td class="cell-mid">The browser refused. The link under the message opens the tab.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;You are not signed in to PenguinSlicer.&quot; with &quot;Press Connect again.&quot;</td>
+<td class="cell-mid">Your sign-in ran out, or the browser took its permission back.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;PenguinSlicer does not work in this browser. Use a current version of Chrome, Edge, Firefox, Safari or Brave.&quot;</td>
+<td class="cell-mid">The browser is Internet Explorer or too old. See <a href="/docs/signing-in#browsers">Browsers</a>.</td>
 </tr>
 </tbody>
 </table>

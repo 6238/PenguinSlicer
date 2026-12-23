@@ -5,9 +5,12 @@
 //! `take` sends DESCRIBE, SETUP, PLAY and TEARDOWN and nothing else. The access code goes only to a
 //! device whose certificate names the printer's serial number (`connections/secure.rs`).
 //!
-//! SEEN in the H2S's report: port 322, the path `/streaming/live/1`, and 1080p. The rest is
-//! BELIEVED (`printer_values.rs`, "the camera"), and the simulated camera
-//! (../../simulator/camera.py) serves the same beliefs: change the two together.
+//! SEEN in the calibration run at the H2S, Wed 2026-12-23: port 322 with the path `/streaming/live/1`,
+//! TLS 1.3, a certificate that names the serial number, the login by Digest, H.264 of 1680 x 1080 with the
+//! video inside the same connection, and a key picture at once, 1.1 to 1.4 s after connecting began.
+//! The video stopped 9 to 11 s after it began, the connection still open; one picture is long
+//! taken by then. BELIEVED: a login by Basic, and every camera but the H2S's. The simulated camera
+//! (../../simulator/camera.py) serves the same: change the two together.
 
 use std::io::{self, ErrorKind};
 use std::net::{Shutdown, TcpStream};

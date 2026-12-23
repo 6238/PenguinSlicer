@@ -18,8 +18,8 @@
         "id": "q2b8f60d4c7a913e5",
         "set": "bed",
         "answers": ["try_again", "ignore"],
-        "picture": "needed",
-        "todo": "Take a picture and look at the build plate before you answer.",
+        "picture": "offered",
+        "todo": "Check that the build plate is in place and clear before you answer.",
         "risk": "If something is on the build plate, or the build plate is missing, wrong or out of place, the print can damage the printer.",
         "again": false,
         "answer": null

@@ -24,14 +24,14 @@ Plain JavaScript modules, no npm package, as the wizard is
 | `src/onshape-lines.js` | The contract's export: `createLines`, with `everySecondsOf` and `messageText` |
 | `src/onshape-panel.js` | The contract's export: `createOnshapePanel`, with `PICK_PATH`, `PICK_ATTEMPT_TIMEOUT_S` and `clickOf` |
 | `src/onshape-sentences.js` | The contract's export: `CLICK_A_PART`, `ARRIVING`, `NO_DOCUMENT`, `WINDOW_BLOCKED`, with `CONNECT`, `SIGN_IN_WITH_ONSHAPE`, `NO_ANSWER` and `NOT_ANSWERED` |
-| `src/open/` | The small scripts and what they import, served unhashed at `/open/<file>` with no sign-in: `connect.js`, `window-end.js` and `open.css` (the three fixed names); `connect-trip.js` (the contract's `createConnectTrip`); `connect-page.js` (`startConnectPage`, `addressAfter`), `window-end-page.js` (`endWindow`, `CLOSE_MS`), `open-context.js`, `open-lines.js`, `open-page.js` (`openedFields`, `pageIdOf`, `faultText`, `storageState`, `createWidthLine`, `steadyClock`), `open-request.js` (`createOpenApi`), `open-sentences.js`. The `onshape-*.js` modules re-export from here, since a file of `open/` may import only another file of `open/` |
+| `src/open/` | The small scripts and what they import, served unhashed at `/open/<file>` with no sign-in: `connect.js`, `window-end.js` and `open.css` (the three fixed names); `connect-trip.js` (the contract's `createConnectTrip`); `connect-page.js` (`startConnectPage`, `addressAfter`), `connect-access.js` (`createAccess`), `window-end-page.js` (`endWindow`, `CLOSE_MS`), `open-context.js`, `open-lines.js`, `open-page.js` (`openedFields`, `pageIdOf`, `faultText`, `storageState`, `createWidthLine`, `steadyClock`), `open-request.js` (`createOpenApi`), `open-sentences.js`. The `onshape-*.js` modules re-export from here, since a file of `open/` may import only another file of `open/` |
 | `fake/` | The fake Onshape's page: `index.html`, `fake.js` (the window's glue), `fake-onshape.js` (its behaviour), `fake.css`. Static files, never in the wizard's build |
 | `tests/` | The suite, on Node's own test runner; `tests/fakes.js` holds the clock, the request module, the window's seam and the lines a test reads |
 | `scripts/` | `quiet-reporter.mjs` and `check_node.py`, copies of the wizard's, since a component depends on no other's files |
 | `Makefile` | `test` |
 
 Every file of `src/` is named `onshape-<what>.js` and every helper of `src/open/` `open-<what>.js`
-(but the contract's fixed names and `connect-trip.js`, `connect-page.js`,
+(but the contract's fixed names and `connect-trip.js`, `connect-page.js`, `connect-access.js`,
 `window-end-page.js`), so that none meets a name of the wizard's: the wizard's build refuses two
 files of one built name ([its third source](../wizard/README-details.md#the-project-and-its-tools)).
 
@@ -174,7 +174,7 @@ Tests: `tests/onshape-lines.test.js`, `tests/onshape-width.test.js`.
 
 ## The trip by Connect and the two small pages
 
-`createConnectTrip({ open, listen, clock, whoIsSignedIn, record, pageId, origin })`: `press()`
+`createConnectTrip({ open, listen, clock, whoIsSignedIn, record, pageId, origin, restricted })`: `press()`
 calls `open(signInAddress(pageId))` first (`/signin?window=1&page=<page id>&return=%2F`; the
 callers open it as `WINDOW_NAME` `penguinslicer_signin`, `WINDOW_FEATURES`
 `width=520,height=720`), then records `signin_window` `pressed`, and `opened` or `blocked`
@@ -200,9 +200,19 @@ line `message_sent` after `opened`, every uncaught error and rejection a
 or blocked, the two sentences in `#connect-message` and `#connect-remedy`, unhidden; lines sent
 at `visibilitychange` to hidden and at `pagehide`.
 
+`createAccess({ doc, win, now, clock, whoIsSignedIn, record })` (`connect-access.js`) is the
+Connect page's part for
+[a browser that keeps the sign-in from the panel](../contracts/onshape-front-server.md#a-browser-that-keeps-the-sign-in-from-the-panel):
+`ask(when)` calls `requestStorageAccess()` before any wait, asks who is signed in and records
+`storage_access`; `restricted()`, `remembered()` and `reloaded` say what the browser answered at the
+start, whether it once gave access, and whether this load follows the page's own; `reloading(how)`
+notes a load about to be made. An open wizard page in the panel does not ask: the access it was
+opened with lasts as long as its frame.
+
 `endWindow({ doc, win, clock })` (`window-end.js`) reads `body[data-outcome]` and, failed, the
 report in `#window-end-report`, posts the contract's message to `win.opener` at
-`location.origin` only, and closes the window `CLOSE_MS` (300) later. The small window's last
+`location.origin` only, and closes the window `CLOSE_MS` (300) later, or at a press of
+`#window-end-continue` when the page has it. The small window's last
 page carries no page id, so its faults cannot be lines.
 
 Tests: `tests/onshape-connect-trip.test.js`, `tests/onshape-open-pages.test.js` (the

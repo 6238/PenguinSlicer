@@ -540,7 +540,7 @@ class Relay:
         self.debug = DebugMode(clock, self.log)
         #: The camera pictures asked for and held, in memory (camera_pictures.py).
         self.pictures = Pictures(self)
-        #: Answering a printer's warning from the page, on what `pictures` says a user was given.
+        #: Answering a printer's warning from the page (warning_answers.py).
         self.warning_answers = WarningAnswers(self)
         self._lock = threading.RLock()
         self._groups = {}               # group -> _Group, once its records are read
@@ -3557,11 +3557,9 @@ class Relay:
         return Answer(202, {'printer': self._printer_object(asker, group, printer_id)})
 
     @_uncounted_on_store_failure
-    def answer_warning(self, asker, print_id, warning, answer, picture=None,
-                       bed_checked=False):
+    def answer_warning(self, asker, print_id, warning, answer):
         """`POST /api/printer/warning-answer` (warning_answers.WarningAnswers.answer)."""
-        return self.warning_answers.answer(asker, print_id, warning, answer, picture,
-                                           bed_checked)
+        return self.warning_answers.answer(asker, print_id, warning, answer)
 
     def stopping_print(self, printer):
         """Is a print stop of this printer (`(group, printer id)`) on its way?"""

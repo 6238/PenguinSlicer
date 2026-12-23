@@ -57,11 +57,11 @@ def test_the_browser_decodes_the_picture_in_the_printer_details(page, printer_se
     w.until(SHOWN)
     wide, high, *corner = pixel(w, 0.02, 0.02)
     middle = pixel(w, 0.5, 0.6)[2:]
-    assert wide / high == pytest.approx(16 / 9, abs=0.02)
+    assert wide / high == pytest.approx(14 / 9, abs=0.02)
     assert corner != middle                                    # a picture, not one flat colour
     fits = w.run("""const img = document.querySelector('.camera-frame').getBoundingClientRect();
         const pop = document.getElementById('pstat-pop').getBoundingClientRect();
-        return img.left >= pop.left && img.right <= pop.right && Math.abs(img.width / img.height - 16 / 9) < 0.05;""")
+        return img.left >= pop.left && img.right <= pop.right && Math.abs(img.width / img.height - 14 / 9) < 0.05;""")
     assert fits is True
     assert no_sideways_scroll(w.page) == []
     # an answer of the printers list draws the details afresh: the picture and the focus stay

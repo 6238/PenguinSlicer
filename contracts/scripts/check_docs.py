@@ -110,6 +110,7 @@ ERRORS_PAGE, STATUS_PAGE, LIMITS_PAGE = "errors", "printer-status", "limits"
 #: any number. The wizard's index.html is read for its visible text and its labels.
 SENTENCE_FILES = [
     "wizard/src/sentences.js",
+    "wizard/src/browser-check.js",
     "wizard/src/service-words.js",
     "wizard/src/geometry/errors.js",
     "wizard/src/preview/preview-errors.js",

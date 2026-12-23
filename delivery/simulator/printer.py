@@ -356,7 +356,8 @@ class SimulatedPrinter:
         `open_status_port()`, as a printer that is still starting; `camera`: None for no word of
         a camera in its report, or the settings of its SimulatedCamera (camera.py), `{}` for
         one that works: its report then names the camera and its two chamber lights, both off,
-        which `ledctrl` switches (the command and the answer to it BELIEVED)."""
+        which `ledctrl` switches (the command SEEN at the H2S on Wed 2026-12-23, its report
+        1.4 and 2.4 s after it, here at once)."""
         self.camera_settings, self.camera = camera, None
         self.certificate_serial = certificate_serial or serial
         self.host = host

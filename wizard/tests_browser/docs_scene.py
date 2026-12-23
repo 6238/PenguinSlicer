@@ -7,7 +7,7 @@ of the Onshape group Quillmont Makers (and a second Onshape group, Fernwick Prin
 of a user in two), the printer connector Shop with the printers Shop H2S and Lab P1S, IP addresses
 in 192.0.2.0/24, serial numbers and access codes of letters that spell nothing, the parts bracket
 and pulley, and a clock fixed at Tue 2026-12-15 10:30 in America/Los_Angeles. No contract example
-and no fake default reaches a picture: the fake front server's own answers are never asked
+and no fake default reaches a picture (but the words of a paused printer's warning, `waits_on_a_warning`): the fake front server's own answers are never asked
 (`attach`), and a request this scene does not answer is recorded in `unanswered` and refused, which
 refuses the picture.
 
@@ -304,6 +304,7 @@ class Scene:
         self.groups = [dict(GROUP)]
         self.kept = KeptConfiguration(_default_configuration(), GROUP["id"], GROUP["name"], USER["name"])
         self.printers = [printer_object(H2S), printer_object(P1S)]
+        self.paused_on = {}                  # what a print going on adds while it waits on a warning
         self.connectors = [connector_object()]
         self.additions = []
         self.mine = {"live": None, "last_print": None}
@@ -332,6 +333,17 @@ class Scene:
                                           "followed": {"age_s": 2280}})
         self.mine = {"live": {"id": DELIVERY_ID, "slice": SLICE_ID, "sent_at": ago(38), "ended_at": None,
                               "progress": progress}, "last_print": None}
+        if self.paused_on:
+            current.update(self.paused_on)
+            self.printer(H2S["name"])["state"] = "waiting_for_person"
+            progress.update({"stage": "waiting_for_person", "stage_label": "Waiting for a person",
+                             "printer_fault": self.paused_on["printer_fault"]})
+
+    def waits_on_a_warning(self):
+        """A print sent from here on is paused on a warning about the build plate, in the words of the
+        contract's example, which are the printer's and the relay's own and name nobody."""
+        current = printers_example("printer-warning-bed.json")["printer"]["current"]
+        self.paused_on = {k: current[k] for k in ("printer_fault", "at_the_printer", "pause_warning")}
 
     def other_printing(self, name=P1S["name"], percent=27):
         """Another user's print on a printer."""

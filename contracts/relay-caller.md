@@ -226,7 +226,7 @@ answers a status or a body other than those the page's contract lists for its re
 | `mine(asker)` | `GET /api/printer/mine` | `200` `{"live": …, "last_print": …}`; `429` (counted with `printer`) |
 | `subscribe(asker, delivery_id: str, listener)` | `GET /api/printer/deliveries/<delivery>/events` | A `Subscription` ([Following a delivery job](#following-a-delivery-job)) |
 | `stop_print(asker, print_id: str)` | `POST /api/printer/print-stop` | `202` `{"printer": …}`; `409`, in this order, `delivery.already_finished`, `delivery.nothing_printing`, `delivery.not_started` (with `action` `cancel`), `delivery.print_stop_unavailable`; `429` `delivery.rate_limited` |
-| `answer_warning(asker, print_id: str, warning: str, answer: str, picture=None, bed_checked=False)` | `POST /api/printer/warning-answer` | `202` `{"printer": …}`; `409`, in this order, `delivery.warning_gone`, `delivery.warning_needs_picture`; `429` `delivery.rate_limited` |
+| `answer_warning(asker, print_id: str, warning: str, answer: str)` | `POST /api/printer/warning-answer` | `202` `{"printer": …}`; `409` `delivery.warning_gone`; `429` `delivery.rate_limited` |
 | `connection_change(asker, printer: str, values: dict, change=None, entered_age_s=0)` | `POST /api/printer/connection-change` | `202` `{"printer": …}`; `404` `delivery.printer_unknown`; `409` `delivery.connection_change_unavailable`; `422` `delivery.access_code_invalid`, `delivery.address_invalid`; `429` `delivery.rate_limited` ([the call for a connection change](#the-call-for-a-connection-change)) |
 
 **`stop_print`** takes `print_id`, the printer object's `current.print`: a delivery job's id,
@@ -522,7 +522,6 @@ pause takes no other answer.
 | `asked_by` | object | `{"user_key", "name"}` |
 | `asked_at`, `given_at`, `sent_at` | string; string or null | When it was asked, first given to the connector, and first said to be sent |
 | `reply` | object or null | The printer's reply to the connector's message, `{"result", "reason", "err_code", "sequence_id"}`, those given |
-| `picture` | string or null | For the set `bed`, the id of the picture the user was shown |
 | `state` | string | `asked`, `given`, `sent`, `worked` (the printer left that pause after it), `lapsed`, `closed`, `refused` or `no_effect` |
 | `held` | string or null | Why the connector held it, its own word; `null` when it did not say so |
 | `earlier` | boolean | `true` when an answer before it to the same pause may have gone to the printer |
@@ -1151,41 +1150,14 @@ The moment comes from the connector's capture, and no two clocks are compared:
 - What is not covered is a delay inside the printer's camera itself, between its lens and its first
   byte. It is believed to be under a second, and the calibration run at the H2S measures it.
 
-### Has this user seen the printer since then?
+### Whether a picture can be asked for
 
-For the rule that a warning about the build plate needs a look first. The relay holds
-`relay.pictures`:
-
-| Call | Answer |
-|---|---|
-| `can_take(group, printer)` | Whether a picture can be asked for now: the printer's connector is online and lists `camera_picture`, and the printer's last report shares a camera the relay knows. The printer object's `camera.can_ask` is this |
-| `given_after(group, printer, user_key, moment, picture=None)` | `None`, or the latest picture of this printer that **this user was given** and that was **asked for and taken after** `moment`: `Given(picture, asked_at, taken_at, dark)`: its id, when it was first asked for and when it was taken, in seconds on the relay's clock (`clock.now()`), and whether it may be dark: its `light` was `off`, or was `as_it_was` while the printer reported no chamber light on. With `picture`, only that one counts |
-| `given(group, printer, user_key, picture)` | `None`, or this picture of this printer as `Given`, if this user was given it. An answer to a warning is held to its `asked_at`, the earliest moment the picture can show, and refused when it is `dark` |
-
-- **The stricter moment.** A picture is asked for, given out and then taken, so one asked for after a
-  pause was also taken after it. Users who ask while a picture is being taken share it, and it then keeps
-  the moment of its first ask: a user who joins after the pause a picture asked for before it must take
-  another.
-- **Given** means one thing: the relay made the whole answer, picture included, to this user's own `GET`
-  for it. An ask, a failure, a `HEAD` (which the front server refuses) or a picture given only to somebody
-  else does not count.
-- **What given does not prove.** The relay cannot see that the answer arrived, that the browser could
-  decode the picture, that it was on the screen, or that anybody looked. A caller that lets a user answer a warning
-  therefore holds the answer to a picture's id (`picture`), and never takes the latest given picture in
-  its place. The page has an id to send only once its browser has decoded that picture
-  ([`takePicture`](../wizard/README-details.md#the-camera-view)), so through the page no answer names a picture that
-  could not be shown. A signed-in user's own program can fetch a picture and answer with its id
-  without showing it: the record is no defence against somebody who means to pass over a warning.
-- **One clock.** `moment` is read from the same clock in the same process as the relay's. If the server's time of
-  day is set back meanwhile, the relay moves what it remembers back with it, so an earlier
-  picture does not come to seem a later one. A `moment` the caller read before that is ahead of the clock, and no
-  picture counts until the clock has passed it.
-- **How long it is remembered.** `RelaySettings.picture_given_s` (600 s) after the picture was taken, in memory, for each
-  user, long after the picture itself is dropped. A caller sets its own shorter limit from
-  `asked_at`.
-- **After a restart, and between the two relays of a deploy,** the answer is `None`: the user takes a new picture. The
-  relay never answers that a user has looked when it does not know it.
-- None of these calls reads the store, waits or raises.
+`relay.pictures.can_take(group, printer)` says whether a picture can be asked for now: the printer's
+connector is online and lists `camera_picture`, and the printer's last report shares a camera the relay
+knows. The printer object's `camera.can_ask` is this, and so is a `picture` of `offered` in
+`current.pause_warning`. A picture is an aid to the person who answers a warning; the relay keeps no
+account of who has looked, and no answer waits for one. The call reads no store, waits for nothing and
+raises nothing.
 
 ### The log, for camera pictures
 

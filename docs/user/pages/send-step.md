@@ -303,14 +303,12 @@ the buttons come back. If the printer refuses the answer, or still shows the sam
 later, they do not. Nor do they when an earlier answer to the same warning may have reached the printer, for
 example because the printer connector was restarted. Then answer the warning on the printer's touchscreen.
 
-For a warning about the build plate, both buttons stay off until you press **Take a picture** and the picture
-is on the card. Both then ask whether you looked at it, and whether the build plate is in place and clear.
-The picture must be your own, taken since the print paused, and it counts for two minutes; after that, press
-**Take a new picture**. The buttons stay off when the picture fails or the printer's light is off, and they
-are not there at all when PenguinSlicer cannot take a picture of this printer, for example while
-[LAN Only Liveview](glossary.md#lan-only-liveview) is off, or when the printer does not say whether its light is
-on. Then look at the build plate yourself, and answer on
-the printer's touchscreen. Every other warning is also answered there.
+For a warning about the build plate, both buttons ask first whether the build plate is in place and clear, and
+name the risk. Check that before you answer. **Take a picture** shows the inside of the printer on the card, when
+PenguinSlicer can take a picture of this printer. It is there to help you decide, and you can answer without one, for
+example when someone at the printer has looked. PenguinSlicer does not judge the picture.
+
+Every warning that is not in the list above is answered on the printer's touchscreen.
 
 Nobody has yet answered a warning from PenguinSlicer on a real printer.
 

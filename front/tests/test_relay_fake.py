@@ -205,8 +205,7 @@ def test_the_answers_mapped_are_the_printer_files_a_relay_call_answers():
                  "printer-stop-following-not-started.json"):
         assert answers[("stop_print", file)] == (409, {}), file
     assert answers[("stop_print", "printer-print-stop-accepted.json")] == (202, {})
-    for file in ("printer-warning-gone.json", "printer-warning-needs-picture.json"):
-        assert answers[("answer_warning", file)] == (409, {}), file
+    assert answers[("answer_warning", "printer-warning-gone.json")] == (409, {})
     assert answers[("answer_warning", "printer-warning-answer-accepted.json")] == (202, {})
     # The front server's own answers, and the requests' bodies, are not the relay's.
     own = {"printer-send-expired.json", "printer-delivery-unknown.json",

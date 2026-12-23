@@ -13,7 +13,7 @@ const DRAWN = readFileSync(new URL('../../delivery/simulator/camera_picture.h264
 const DATA = DRAWN.toString('base64');
 
 // `decode(decoder)` is what the fake does with the one chunk: by default it gives one frame.
-function setUp({ supported = true, decode = (d) => d.output(d.frame), image = async () => {}, width = 1920 } = {}) {
+function setUp({ supported = true, decode = (d) => d.output(d.frame), image = async () => {}, width = 1680 } = {}) {
   const clock = new FakeClock();
   const seen = { configs: [], chunks: [], closed: 0, frames: 0, drawn: [], images: [] };
   class VideoDecoder {
@@ -21,7 +21,7 @@ function setUp({ supported = true, decode = (d) => d.output(d.frame), image = as
       if (supported === null) throw new TypeError('not a codec');
       return { supported, config };
     }
-    constructor({ output, error }) { Object.assign(this, { output, error, state: 'unconfigured', frame: { displayWidth: 1920, displayHeight: 1080, close: () => { seen.frames += 1; } } }); }
+    constructor({ output, error }) { Object.assign(this, { output, error, state: 'unconfigured', frame: { displayWidth: 1680, displayHeight: 1080, close: () => { seen.frames += 1; } } }); }
     configure(config) { seen.configs.push(config); this.state = 'configured'; }
     decode(chunk) { seen.chunks.push(chunk); this.asked = decode(this); }
     flush() { return Promise.resolve(this.asked); }
@@ -52,7 +52,7 @@ test('an H.264 picture is decoded once, as the stream names itself, and drawn wh
   assert.equal(seen.chunks.length, 1);
   assert.equal(seen.chunks[0].type, 'key');
   assert.deepEqual(Buffer.from(seen.chunks[0].data), DRAWN);
-  assert.deepEqual(seen.drawn, [[0, 0, 1920, 1080]]);
+  assert.deepEqual(seen.drawn, [[0, 0, 1680, 1080]]);
   assert.deepEqual(seen.images, [got.url]);
   // the frame and the decoder given back, and no timer left
   assert.deepEqual([seen.frames, seen.closed, clock.pending], [1, 1, 0]);

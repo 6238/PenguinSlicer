@@ -194,6 +194,14 @@ Look at the whole picture before you trust it. It can show a part someone left o
 that has come loose. A thin line of clear plastic or a dirty plate may not show, and nothing outside
 the camera's view does.
 
+A dark picture usually means that the printer's light is off. A picture that is almost black with the light on
+usually means that something covers the camera or that its lens is dirty. PenguinSlicer shows such a picture like
+any other. Someone at the printer can look at the camera and clean or uncover it.
+
+A printer connector that has been running since before PenguinSlicer could show the camera needs one
+[restart](run-the-printer-connector.md#restart-it). Until then the button is there, and the page says so when
+you press it. Prints work as before.
+
 - Everyone in your Onshape group can take a picture at any time, whoever is
   printing. The camera may show the room behind the printer too.
 - No picture is kept. It goes from the printer connector to PenguinSlicer to your browser, and

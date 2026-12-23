@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="297f5c994ffda4be05f9156e74905084235559365ff0a61e7f70eaee58eb0860">
+<meta name="penguin-docs-inputs" content="aec12eaa4a129eadfd46fb8113193bf692ed2558ac063639191891eb965769ce">
 <title>5. Keep the printer connector running · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -261,6 +261,10 @@ It fetches the latest version of its program from PenguinSlicer, and what that v
 the public Python package index. So when PenguinSlicer says the printer connector is out of date,
 or that it needs a restart to take PenguinSlicer's update,
 <a href="/docs/run-the-printer-connector#restart-it">restart it</a>. It keeps its pairing and its printers.</p>
+<p>Two things need a printer connector started since they came to PenguinSlicer: a picture from
+<a href="/docs/printer-status#the-camera">the printer's camera</a>, and
+<a href="/docs/watch-a-print#answer-a-warning">answering a printer's warning</a> from the print card. One restart gives you both. An older
+printer connector sends prints as before.</p>
 <p>When PenguinSlicer or the package index cannot be reached at a start, the printer connector says
 in one line that it could not fetch the latest version, and runs the one already on the
 computer, so a printer connector that was working keeps working. Only its very first start needs

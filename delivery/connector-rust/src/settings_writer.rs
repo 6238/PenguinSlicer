@@ -485,7 +485,7 @@ mod tests {
     }
 
     /// The files of `tests/fixtures/` that both connectors write alike. With `WRITE_ALIKE` set, a test
-    /// writes its own part of them (`delivery/tests/test_rust_connector_files.py` says when).
+    /// writes its own part of them (`tests/with_packages/test_files_alike.py` says when).
     fn alike(name: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
     }
@@ -530,7 +530,7 @@ mod tests {
 
     /// A settings folder goes from this connector to the Python one and back, each changing it:
     /// `handed-on/1-rust`, `2-python` and `3-rust`. The Python connector's half is in
-    /// `delivery/tests/test_rust_connector_files.py`.
+    /// `tests/with_packages/test_files_alike.py`.
     #[test]
     fn a_settings_folder_goes_to_the_python_connector_and_back() {
         let folder = Folder::new();

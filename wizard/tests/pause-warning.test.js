@@ -9,7 +9,7 @@ import { createPrintCard } from '../src/panel/print-card.js';
 import { createPrinterStatus } from '../src/printer.js';
 import { createPrinting } from '../src/printing.js';
 import { createStore } from '../src/state.js';
-import { CAMERA_LIGHT_OFF, CAMERA_LOOK, CAMERA_NOT_THIS_BROWSER } from '../src/sentences/camera-sentences.js';
+import { CAMERA_LIGHT_OFF, CAMERA_NOT_THIS_BROWSER } from '../src/sentences/camera-sentences.js';
 import { FakeClock } from './fakes/clock.js';
 import { installDocument } from './fakes/dom.js';
 import { FakeFrontServer } from './fakes/front_server.js';
@@ -50,7 +50,7 @@ async function setUp(example, { camera = fakeCamera(), change = {} } = {}) {
     // a press of the button as the card draws it now
     press(kind) {
       const w = t.warning();
-      return printing.warning.answer(kind, { warning: w && w.warning, picture: w && w.picture && w.picture.shown ? w.picture.shown.id : null });
+      return printing.warning.answer(kind, { warning: w && w.warning });
     },
     async show(name, fields = {}) {
       const body = file(name);
@@ -103,79 +103,61 @@ test('an answer the printer refused: its sentences, no buttons, and what to do a
   assert.match(t.card().waiting.todo, /^Fix the error showing on the printer's screen/);
 });
 
-test('a bed warning no picture can be taken for: no buttons, and why', async () => {
-  const t = await setUp(BED_NO_CAMERA);
-  assert.deepEqual([t.warning().buttons, t.warning().picture], [[], null]);
-  assert.match(t.card().waiting.todo, /^This warning can be answered here only after a look at the build plate.*Fix the error/);
-  assert.deepEqual(await t.press('ignore'), { ok: false });
-});
+const BED_ASKED = (rest = '') => `Is the build plate in place and clear? ${rest}If something is on the build plate, or the build plate is missing, wrong or out of place, the print can damage the printer.`;
 
-test('a bed warning: the buttons off until a picture of this pause is shown, then each after the question, sent with the picture and the user\'s word', async () => {
+for (const [name, example, offered] of [['a camera to look with', BED, 'Take a picture'], ['none', BED_NO_CAMERA, null]]) {
+  test(`a bed warning with ${name}: both buttons on with no picture taken, each after a question that speaks of none`, async () => {
+    const t = await setUp(example);
+    assert.equal(t.warning().picture && t.warning().picture.label, offered);
+    assert.deepEqual(labels(t.warning()), OPEN);
+    assert.deepEqual(t.warning().buttons.map((b) => b.question), [BED_ASKED('The printer may start printing. '), BED_ASKED()]);
+    assert.equal(t.card().waiting.todo, 'Check that the build plate is in place and clear before you answer.');
+    await t.press('try_again');
+    assert.deepEqual(t.sent(), [{ print: 'j8c03a5f1', warning: 'q2b8f60d4c7a913e5', answer: 'try_again' }]);
+  });
+}
+
+test('a picture stands beside its own pause only, and the buttons are on while it is taken, once it is there and after', async () => {
   const camera = fakeCamera();
   const t = await setUp(BED, { camera });
-  assert.deepEqual(labels(t.warning()), OFF);
-  assert.deepEqual(await t.press('ignore'), { ok: false });
-  assert.equal(t.warning().picture.label, 'Take a picture');
   const asked = t.printing.warning.takePicture();
-  assert.deepEqual([t.warning().picture.label, t.warning().picture.disabled, labels(t.warning())], ['Taking a picture…', true, OFF]);
+  assert.deepEqual([t.warning().picture.label, t.warning().picture.disabled, labels(t.warning())], ['Taking a picture…', true, OPEN]);
   camera.give({ ok: true, id: 'c1', url: 'blob:1', takenAt: Date.UTC(2026, 10, 28, 18, 5), light: 'turned_on' });
   await asked;
   assert.deepEqual(camera.takes, ['p2179899153f1b1a3']);
-  assert.deepEqual(t.warning().picture, { label: 'Take a new picture', disabled: false, shown: { id: 'c1', url: 'blob:1', taken: 'Taken at 6:05:00 pm', dark: null, look: CAMERA_LOOK } });
+  assert.deepEqual(t.warning().picture, { label: 'Take a new picture', disabled: false, shown: { id: 'c1', url: 'blob:1', taken: 'Taken at 6:05:00 pm', dark: null }, error: null });
   assert.deepEqual(labels(t.warning()), OPEN);
-  for (const b of t.warning().buttons) assert.match(b.question, /^Did you look at the picture.*can damage the printer\.$/);
-  await t.press('try_again');
-  assert.deepEqual(t.sent(), [{ print: 'j8c03a5f1', warning: 'q2b8f60d4c7a913e5', answer: 'try_again', picture: 'c1', bed_checked: true }]);
-});
-
-test('a picture does not serve the next pause, nor one the relay refused; a picture that failed says so', async () => {
-  const camera = fakeCamera();
-  const t = await setUp(BED, { camera });
-  const take = async (result) => { const asked = t.printing.warning.takePicture(); camera.give(result); await asked; };
-  const good = { ok: true, id: 'c1', url: 'blob:1', takenAt: 0, light: 'as_it_was' };
-  await take(good);
   await t.show(BED, { id: 'q0000000000000002' });
-  assert.deepEqual([t.warning().picture.shown, labels(t.warning())], [null, OFF]);
-  await take(good);
-  t.server.refuse('warning_answer', 'delivery.warning_needs_picture');
-  await t.press('ignore');
-  assert.match(t.warning().note.what, /only after a look at a new picture/);
-  assert.deepEqual([t.warning().picture.shown, labels(t.warning())], [null, OFF]);
+  assert.deepEqual([t.warning().picture.shown, labels(t.warning())], [null, OPEN]);
 });
 
-const AT_THE_PRINTER = 'Or check the build plate yourself, then answer on the printer\'s screen.';
 for (const [name, report, remedy = report.remedy] of [
   ['the camera was turned off since', file('printer-camera-off.json')],
   ['the camera sends no H.264', file('printer-picture-format.json')],
   ['the browser cannot show it', CAMERA_NOT_THIS_BROWSER],
   ['the printer connector got none', file('printer-picture-failed.json'), 'Take a new picture.']]) {
-  test(`a bed warning without a picture (${name}) stays unanswered here, and the printer's screen is named`, async () => {
+  test(`a picture that failed (${name}) says so and leaves the buttons on`, async () => {
     const camera = fakeCamera();
     const t = await setUp(BED, { camera });
     const asked = t.printing.warning.takePicture();
     camera.give({ ok: false, report });
     await asked;
-    assert.deepEqual(t.warning().note, { kind: 'error', what: report.message, todo: `${remedy} ${AT_THE_PRINTER}` });
-    assert.deepEqual([t.warning().picture, labels(t.warning())], [{ label: 'Take a new picture', disabled: false, shown: null }, OFF]);
-    assert.deepEqual(await t.press('ignore'), { ok: false });
-    assert.deepEqual(t.sent(), []);
+    const error = { kind: 'error', what: report.message, todo: remedy };
+    assert.deepEqual([t.warning().picture, labels(t.warning())], [{ label: 'Take a new picture', disabled: false, shown: null, error }, OPEN]);
+    assert.deepEqual(await t.press('ignore'), { ok: true });
   });
 }
 
-test('a picture taken without light is shown and does not open a bed warning\'s buttons; a camera warning keeps its own', async () => {
-  const dark = { ok: true, id: 'c1', url: 'blob:1', takenAt: 0, light: 'off' };
-  const camera = fakeCamera();
-  const t = await setUp(BED, { camera });
-  const take = async () => { const asked = t.printing.warning.takePicture(); camera.give(dark); await asked; };
-  await take();
-  assert.equal(t.warning().picture.shown.url, 'blob:1');
-  assert.deepEqual([t.warning().note, labels(t.warning())], [{ kind: 'warn', what: CAMERA_LIGHT_OFF, todo: `Take a new picture. ${AT_THE_PRINTER}` }, OFF]);
-  assert.deepEqual(await t.press('ignore'), { ok: false });
-  assert.deepEqual(t.sent(), []);
-  await t.show(CAMERA, { picture: 'offered' });
-  await take();
-  assert.deepEqual([t.warning().picture.shown.dark, t.warning().note, labels(t.warning())], [CAMERA_LIGHT_OFF, null, OPEN]);
-});
+for (const example of [BED, CAMERA]) {
+  test(`a picture taken without light is shown with that said, and leaves the buttons on (${example})`, async () => {
+    const camera = fakeCamera();
+    const t = await setUp(example, { camera, change: { picture: 'offered' } });
+    const asked = t.printing.warning.takePicture();
+    camera.give({ ok: true, id: 'c1', url: 'blob:1', takenAt: 0, light: 'off' });
+    await asked;
+    assert.deepEqual([t.warning().picture.shown.url, t.warning().picture.shown.dark, t.warning().note, labels(t.warning())], ['blob:1', CAMERA_LIGHT_OFF, null, OPEN]);
+  });
+}
 
 test('a warning gone before the press: the sentence stands a while on the card of the print going on', async () => {
   const t = await setUp(CAMERA);
@@ -203,6 +185,27 @@ test('the rate limit turns the buttons off for its wait; any other refusal is sa
   assert.deepEqual([t.warning().note.kind, labels(t.warning())], ['error', OPEN]);
 });
 
+test('a picture changes nothing that is said of an answer, nor the wait of a rate limit', async () => {
+  const camera = fakeCamera();
+  const lapsed = { state: 'lapsed', answer: 'ignore', by: { name: 'Sam Rivera', you: false }, asked_at: '2026-11-28T18:04:12Z', error: { message: 'The answer did not reach the printer.', remedy: 'Answer again.' } };
+  const t = await setUp(BED, { camera, change: { answer: lapsed } });
+  const fail = async () => {
+    const asked = t.printing.warning.takePicture();
+    camera.give({ ok: false, report: file('printer-picture-failed.json') });
+    await asked;
+  };
+  await fail();
+  assert.equal(t.warning().note.what, 'The answer did not reach the printer.');
+  assert.ok(t.warning().picture.error);
+  t.server.refuse('warning_answer', 'delivery.rate_limited', { retryAfter: 7 });
+  await t.press('ignore');
+  const { note } = t.warning();
+  await fail();
+  assert.deepEqual([t.warning().note, labels(t.warning())], [note, OFF]);
+  await t.clock.advance(7000);
+  assert.deepEqual(labels(t.warning()), OPEN);
+});
+
 test('the card draws the picture above the buttons, and Go back sends nothing', async () => {
   installDocument();
   const answered = [];
@@ -228,42 +231,28 @@ test('the card draws the picture above the buttons, and Go back sends nothing', 
   go = true;
   ignore.click();
   await new Promise(setImmediate);
-  assert.deepEqual(answered, [['ignore', { warning: 'q2b8f60d4c7a913e5', picture: 'c1' }]]);
+  assert.deepEqual(answered, [['ignore', { warning: 'q2b8f60d4c7a913e5' }]]);
   assert.deepEqual([questions[0].go, questions[0].keep], ['Ignore and continue', 'Go back']);
-  assert.match(questions[0].question, /^Did you look at the picture/);
+  assert.equal(questions[0].question, BED_ASKED());
 });
 
-test('a picture that can no longer be seen turns the buttons off, and an answer about it is not sent', async () => {
+test('a picture that can no longer be seen goes, which the card says, and the buttons stay on', async () => {
   const camera = fakeCamera();
   const t = await setUp(BED, { camera });
   const asked = t.printing.warning.takePicture();
   camera.give({ ok: true, id: 'c1', url: 'blob:1', takenAt: 0, light: 'as_it_was' });
   await asked;
-  const about = { warning: t.warning().warning, picture: 'c1' };
   t.printing.warning.pictureGone('c0');
-  assert.deepEqual(labels(t.warning()), OPEN, 'another picture\'s going changes nothing');
+  assert.equal(t.warning().picture.shown.id, 'c1', 'another picture\'s going changes nothing');
   t.printing.warning.pictureGone('c1');
-  assert.deepEqual([t.warning().picture.shown, labels(t.warning())], [null, OFF]);
-  assert.equal(t.warning().note.what, 'The picture arrived damaged.');
-  assert.deepEqual(await t.printing.warning.answer('ignore', about), { ok: false });
-  assert.deepEqual(t.sent(), []);
+  assert.deepEqual([t.warning().picture.shown, labels(t.warning())], [null, OPEN]);
+  assert.equal(t.warning().picture.error.what, 'The picture arrived damaged.');
 });
 
 test('a question confirmed after the printer moved on to another warning answers neither', async () => {
   const t = await setUp(CAMERA);
-  const about = { warning: t.warning().warning, picture: null };
+  const about = { warning: t.warning().warning };
   await t.show(CAMERA, { id: 'q0000000000000009' });
-  assert.deepEqual(await t.printing.warning.answer('ignore', about), { ok: false });
-  assert.deepEqual(t.sent(), []);
-});
-
-test('a question confirmed after another picture came answers nothing: the user looked at the first', async () => {
-  const camera = fakeCamera();
-  const t = await setUp(BED, { camera });
-  const take = async (id) => { const asked = t.printing.warning.takePicture(); camera.give({ ok: true, id, url: `blob:${id}`, takenAt: 0, light: 'as_it_was' }); await asked; };
-  await take('c1');
-  const about = { warning: t.warning().warning, picture: 'c1' };
-  await take('c2');
   assert.deepEqual(await t.printing.warning.answer('ignore', about), { ok: false });
   assert.deepEqual(t.sent(), []);
 });

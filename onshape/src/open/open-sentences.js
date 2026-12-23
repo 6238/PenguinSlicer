@@ -14,7 +14,21 @@ export const NO_DOCUMENT = {
 // The browser gave no small window when Connect was pressed.
 export const WINDOW_BLOCKED = {
   message: 'Your browser blocked the sign-in window.',
-  remedy: 'Allow pop-ups for Onshape (the icon at the right of the address bar) and press Connect again.',
+  remedy: 'Allow pop-ups for Onshape in your browser and press Connect again.',
+};
+// The browser keeps PenguinSlicer's sign-in from a panel inside Onshape: before the page asks the
+// browser for it, once the browser has refused, and where access was given but nobody is signed in.
+export const ASK_FOR_ACCESS = {
+  message: 'Your browser keeps this panel signed out.',
+  remedy: 'Press Connect again, and press Allow if your browser asks.',
+};
+export const ACCESS_REFUSED = {
+  message: 'Your browser does not let PenguinSlicer sign in inside Onshape.',
+  remedy: 'Open PenguinSlicer in its own tab and upload your parts there. Or allow cookies from other sites for Onshape in your browser\'s settings, then open this panel again.',
+};
+export const NOT_SIGNED_IN_HERE = {
+  message: 'You are not signed in to PenguinSlicer.',
+  remedy: 'Press Connect again.',
 };
 // A pick whose three tries are spent, Onshape not answering: the part's name when the front
 // server's report gave one.

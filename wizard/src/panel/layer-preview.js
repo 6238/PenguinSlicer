@@ -19,6 +19,7 @@ import { OrbitControls } from '../../vendor/three/examples/jsm/controls/OrbitCon
 import { drawingRatio, watchPixelRatio } from '../environment.js';
 import { createHoldMeter } from '../hold-meter.js';
 import { chooseOrbitCentre, orbitAboutWhatIsSeen, rayHitsBoxesOrPlate } from '../orbit.js';
+import { pinchAsWheel } from '../pinch.js';
 import { createDrawing } from '../preview/drawing.js';
 import { createFrameStats } from '../preview/frame-stats.js';
 import { barFraction, clampLayer, layerAtFraction, layerForKey, thumbLabel, valueText } from '../preview/layer-bar.js';
@@ -74,6 +75,7 @@ export function createLayerPreview(element, {
 
   const camera = new THREE.PerspectiveCamera(40, 1, NEAR_MM, FAR_MM);
   camera.up.set(0, 0, 1);
+  pinchAsWheel(canvas);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = false;
   controls.screenSpacePanning = true;

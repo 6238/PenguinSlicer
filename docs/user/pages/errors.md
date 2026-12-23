@@ -248,7 +248,7 @@ Slicer refused. Set the **Supports** menu on the Settings step to Off, and slice
 
 ## The Send step and a print
 
-<!-- covers: codes front.delivery_unknown delivery.not_paired delivery.connector_never_reported delivery.no_printer_status delivery.connector_silent delivery.printer_busy delivery.printer_paused delivery.printer_unreachable delivery.printer_state_unrecognised delivery.job_in_flight delivery.nozzle_mismatch delivery.filament_source_gone delivery.filament_source_empty delivery.filament_source_unnamable delivery.rate_limited delivery.printer_not_named delivery.model_cannot_be_sent_to delivery.plate_for_another_model delivery.storage_card_missing delivery.storage_card_problem delivery.printer_was_removed delivery.connector_needs_restart delivery.cancel_too_late delivery.start_being_sent delivery.start_not_shown_yet delivery.already_finished delivery.not_started delivery.still_reporting delivery.nothing_printing delivery.print_stop_unavailable delivery.print_stop_lapsed delivery.warning_gone delivery.warning_needs_picture delivery.warning_answer_lapsed delivery.warning_closed delivery.printer_refused_answer delivery.printer_ignored_answer delivery.printer_did_not_stop delivery.printer_refused_stop delivery.stop_after_removal delivery.start_without_instance delivery.job_not_picked_up delivery.job_not_confirmed delivery.cancelled delivery.printer_unreachable_at_start delivery.printer_busy_at_start delivery.printer_state_unrecognised_at_start delivery.earlier_start_unsettled delivery.start_not_recorded delivery.printer_error_at_start delivery.filament_source_empty_at_start delivery.download_failed delivery.download_corrupt delivery.upload_failed delivery.start_refused delivery.start_timeout delivery.start_other_file delivery.start_refused_unverified delivery.job_failed delivery.printer_removed delivery.print_failed delivery.print_ended_while_waiting delivery.print_vanished delivery.outcome_unknown -->
+<!-- covers: codes front.delivery_unknown delivery.not_paired delivery.connector_never_reported delivery.no_printer_status delivery.connector_silent delivery.printer_busy delivery.printer_paused delivery.printer_unreachable delivery.printer_state_unrecognised delivery.job_in_flight delivery.nozzle_mismatch delivery.filament_source_gone delivery.filament_source_empty delivery.filament_source_unnamable delivery.rate_limited delivery.printer_not_named delivery.model_cannot_be_sent_to delivery.plate_for_another_model delivery.storage_card_missing delivery.storage_card_problem delivery.printer_was_removed delivery.connector_needs_restart delivery.cancel_too_late delivery.start_being_sent delivery.start_not_shown_yet delivery.already_finished delivery.not_started delivery.still_reporting delivery.nothing_printing delivery.print_stop_unavailable delivery.print_stop_lapsed delivery.warning_gone delivery.warning_answer_lapsed delivery.warning_closed delivery.printer_refused_answer delivery.printer_ignored_answer delivery.printer_did_not_stop delivery.printer_refused_stop delivery.stop_after_removal delivery.start_without_instance delivery.job_not_picked_up delivery.job_not_confirmed delivery.cancelled delivery.printer_unreachable_at_start delivery.printer_busy_at_start delivery.printer_state_unrecognised_at_start delivery.earlier_start_unsettled delivery.start_not_recorded delivery.printer_error_at_start delivery.filament_source_empty_at_start delivery.download_failed delivery.download_corrupt delivery.upload_failed delivery.start_refused delivery.start_timeout delivery.start_other_file delivery.start_refused_unverified delivery.job_failed delivery.printer_removed delivery.print_failed delivery.print_ended_while_waiting delivery.print_vanished delivery.outcome_unknown -->
 
 These show on the Send step: in its lines before you press Send, when you press Send, and on the
 print card while a print goes. A print that ended shows how it ended on the last-print card, with
@@ -351,16 +351,11 @@ where it cannot tell whether a print started, it says so and leaves the decision
 | "The printer did not stop." with "Stop the print on the printer's screen." | Stop it on the printer's touchscreen. |
 | "The printer refused to stop the print." with "The print can be stopped on the printer's screen." | Stop it on the printer's touchscreen. |
 | "Alex Chen removed Shop H2S before the stop reached it." with "Stop the print on the printer's screen." | Another user removed the printer. |
-
 | "The printer is no longer waiting on this warning." with "Look at what the printer shows now." | Someone answered the warning first, or the printer moved on. Your answer was not sent. |
 | "The answer did not reach the printer." with "Answer again, or answer the warning on the printer's screen." | The printer connector could not pass the answer on, or had no recent word from the printer. Nothing was sent. |
 | "This warning can no longer be answered from PenguinSlicer." with "Answer it on the printer's screen." | An earlier answer may have reached the printer, or the printer was told to stop. Answer it on the printer's touchscreen. |
 | "The printer did not accept the answer." with "Answer the warning on the printer's screen." | Answer it on the printer's touchscreen. |
 | "The printer did not act on the answer." with "Answer the warning on the printer's screen." | Answer it on the printer's touchscreen. |
-| "This warning can be answered only after a look at a new picture of the build plate." with "Take a new picture, look at the build plate, then answer again." | Your picture was more than two minutes old, or was taken before this pause. Press **Take a new picture**, look at it, then answer. |
-| "This warning can be answered here only after a look at the build plate, and PenguinSlicer cannot take a picture of it. Answer it on the printer's screen." | PenguinSlicer cannot read this printer's camera now, for example because [LAN Only Liveview](glossary.md#lan-only-liveview) is off. Look at the build plate, then answer on the printer's touchscreen. |
-| "This warning can be answered here only after a look at the build plate, and the printer does not say whether its light is on, so a picture may be dark. Answer it on the printer's screen." | Look at the build plate, then answer on the printer's touchscreen. |
-| "Or check the build plate yourself, then answer on the printer's screen." | Shown on the print card after a picture that failed or may be dark. The line before it says what went wrong ([The camera](errors.md#the-camera)). |
 
 Nobody has yet seen, at a real printer, a stop while the printer prepares without a pause, or an answer to
 a warning from PenguinSlicer. Look at the printer's touchscreen after you press **Stop print**.
@@ -370,8 +365,9 @@ a warning from PenguinSlicer. Look at the printer's touchscreen after you press 
 <!-- covers: codes delivery.camera_none delivery.camera_off delivery.picture_unknown delivery.picture_failed delivery.picture_format -->
 
 These show where the picture would be, after you press **Show the camera** or **Take a new picture** in
-the [printer details](glossary.md#printer-details) or on the Send step. None of them affects a print,
-and Send stays as it was. See [The camera](printer-status.md#the-camera).
+the [printer details](glossary.md#printer-details) or on the Send step, or **Take a picture** beside a
+printer's warning on the print card. None of them affects a print, an answer to a warning or Send.
+Where the text here says to try again, the print card says "Take a new picture." See [The camera](printer-status.md#the-camera).
 
 | What you see | What it means and what to do |
 |---|---|
@@ -580,9 +576,12 @@ sentences, your CAD program means Onshape.
 | "Your CAD program did not answer when PenguinSlicer asked who you are." with "Wait a moment, then sign in again." | Onshape was slow or down. |
 | "Your sign-in is being renewed." with "It is tried again by itself in a moment." | Nothing is needed from you. |
 | "You are not in that Onshape group." with "Choose one of your own Onshape groups and try again." | Choose an Onshape group you belong to. |
-| "Your browser blocked the sign-in window." with "Allow pop-ups for Onshape (the icon at the right of the address bar) and press Connect again." | Inside Onshape, **Connect** opens a small window, which the browser stopped. |
+| "Your browser blocked the sign-in window." with "Allow pop-ups for Onshape in your browser and press Connect again." | Inside Onshape, **Connect** opens a small window, which the browser stopped. |
 | "PenguinSlicer did not answer." with "Wait a moment, then press Connect again." | After the small window closed, PenguinSlicer could not say who signed in. |
-| "PenguinSlicer needs Chrome." with "It does not work in Safari. Open this address in Chrome; Edge works too." | You opened PenguinSlicer in Safari. Use Chrome or Edge. See [Browsers](signing-in.md#browsers). |
+| "Your browser keeps this panel signed out." with "Press Connect again, and press Allow if your browser asks." | Some browsers let a panel inside Onshape use your sign-in only when you allow it. See [Connect in Safari, Firefox and Brave](signing-in.md#connect-in-safari-firefox-and-brave). |
+| "Your browser does not let PenguinSlicer sign in inside Onshape." with "Open PenguinSlicer in its own tab and upload your parts there. Or allow cookies from other sites for Onshape in your browser's settings, then open this panel again." | The browser refused. The link under the message opens the tab. |
+| "You are not signed in to PenguinSlicer." with "Press Connect again." | Your sign-in ran out, or the browser took its permission back. |
+| "PenguinSlicer does not work in this browser. Use a current version of Chrome, Edge, Firefox, Safari or Brave." | The browser is Internet Explorer or too old. See [Browsers](signing-in.md#browsers). |
 
 ## The printer connector's window
 

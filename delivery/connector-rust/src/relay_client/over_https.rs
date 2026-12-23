@@ -225,21 +225,37 @@ mod tests {
         serves.join().unwrap();
     }
 
-    /// The wait is the request's own, here a twentieth of a second.
+    /// A server that says `text` on each connection and nothing after it, until the tests end.
+    fn silent_after(text: &'static str) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let mut held = Vec::new();
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let _ = stream.write_all(text.as_bytes());
+                held.push(stream);
+            }
+        });
+        address
+    }
+
+    /// The wait is the request's own, here a twentieth of a second. On a busy computer it may end before
+    /// the silence it is to measure has begun: then a longer one is given.
     #[test]
     fn silence_ends_a_request_before_its_answer_and_inside_it() {
-        for (text, before) in [("", true), ("HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\ncut", false)] {
-            let (over, end) = std::sync::mpsc::channel::<()>();
-            let (address, serves) = server(move |mut stream| {
-                stream.write_all(text.as_bytes()).unwrap();
-                // Silent until the test is done.
-                let _ = end.recv();
-            });
-            let answer = ask(&address, None, 0.05);
-            assert_eq!(answer.is_err(), before);
-            assert_eq!(answer.and_then(read), Err(NoAnswer::ReadTimeout));
-            drop(over);
-            serves.join().unwrap();
+        for text in ["", "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\ncut"] {
+            let (address, begun) = (silent_after(text), !text.is_empty());
+            let mut wait_s = 0.05;
+            loop {
+                let answer = ask(&address, None, wait_s);
+                let ended = (answer.is_ok(), answer.and_then(read));
+                if ended == (begun, Err(NoAnswer::ReadTimeout)) {
+                    break;
+                }
+                assert!(wait_s < 5.0, "{text:?}: {ended:?}");
+                wait_s *= 2.0;
+            }
         }
     }
 

@@ -11,8 +11,7 @@ All of it is in this relay's memory:
 3. The connector's `POST /printer/connector/picture` is `answer`. When a picture was taken is the
    moment of 2 and the seconds the connector counted from hearing the ask: early by the time the
    sync answer took, never late, and no two clocks compared.
-4. `fetch` hands the picture to each user who asked for it, and remembers that they were given it
-   (`given_after`), which outlives the picture.
+4. `fetch` hands the picture to each user who asked for it.
 
 A picture is in no record, no line and no error report. It goes once every user who asked was
 given it, `picture_kept_s` after it came, or as the oldest when
@@ -25,7 +24,7 @@ import collections
 import re
 import secrets
 import threading
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Optional
 
 from . import errors
@@ -40,8 +39,6 @@ MAX_REQUEST_BYTES = 2_900_000
 MAX_HELD = 24
 #: A clock of day set back by more than this is taken as set back (`Pictures._now`).
 SET_BACK_S = 0.5
-#: The most given pictures remembered for one user and printer.
-MAX_REMEMBERED = 20
 
 FORMATS = {'h264': (b'\x00\x00\x00\x01', b'\x00\x00\x01'), 'jpeg': (b'\xff\xd8',)}
 LIGHTS = frozenset({'as_it_was', 'turned_on', 'off'})
@@ -53,18 +50,6 @@ TAKEN = 'taken'
 
 #: Why the page cannot ask, in the printer object's `camera.why`.
 WHY_OFF, WHY_RESTART = 'camera_off', 'connector_needs_restart'
-
-
-@dataclass(frozen=True)
-class Given:
-    """A picture a user was given: its id, on the relay's clock when it was first asked for and
-    when it was taken, and whether it may be dark (a chamber light that could not be turned
-    on, or a printer that did not say whether one was on)."""
-
-    picture: str
-    asked_at: float
-    taken_at: float
-    dark: bool = False
 
 
 @dataclass
@@ -86,7 +71,6 @@ class _Picture:
     detail: Optional[str] = None
     taken_at: Optional[float] = None
     light: Optional[str] = None
-    dark: bool = False
     format: Optional[str] = None
     data: Optional[str] = None                      # as it came, in base64
     done: threading.Event = field(default_factory=threading.Event)
@@ -126,15 +110,13 @@ class Pictures:
         self._relay = relay
         self._lock = threading.Lock()
         self._held = collections.OrderedDict()      # picture id -> _Picture, oldest first
-        #: (group, printer, user key) -> the pictures given, oldest first.
-        self._given = {}
         self._steady_was = None
 
     def _now(self):
         """The clock's moment, under the lock. Every moment kept here was read from the same
         clock, the server's time of day. When that was set back since the last look, which its
-        `steady()` shows, they are moved back with it: else a picture asked for before a moment
-        the caller read since would seem asked for after it. A clock with no `steady` is taken
+        `steady()` shows, they are moved back with it: else an ask no connector
+        answers would wait, and a picture be held, that much longer. A clock with no `steady` is taken
         as never set back."""
         now, steady = self._relay.clock.now(), getattr(self._relay.clock, 'steady', None)
         if steady is None:
@@ -146,9 +128,6 @@ class Pictures:
         return now
 
     def _set_back(self, by):
-        for key, given in self._given.items():
-            self._given[key] = [replace(g, asked_at=g.asked_at - by, taken_at=g.taken_at - by)
-                                for g in given]
         for item in self._held.values():
             for name in ('asked_at', 'given_out_at', 'ended_at', 'taken_at'):
                 if getattr(item, name) is not None:
@@ -171,11 +150,6 @@ class Pictures:
         camera = self.camera(group, printer)
         return camera is not None and camera['can_ask']
 
-    def light(self, group, printer):
-        """Whether the printer's last report says a chamber light is 'on' or 'off', or None."""
-        reading, _marks = self._relay.engine.printer_reading((group, printer))
-        return reading.light if reading is not None else None
-
     def _known(self, group, printer):
         """(the camera of the printer's last report or None, its connector's id)."""
         relay = self._relay
@@ -187,24 +161,6 @@ class Pictures:
         if not snapshot or snapshot.get('state') == 'unreachable' or reading is None:
             return None, paired['connector']
         return reading.camera, paired['connector']
-
-    # -- has this user seen the printer since then? --------------------------------------------
-
-    def given_after(self, group, printer, user_key, moment, picture=None):
-        """The latest picture of this printer that this user was given and that was both asked
-        for and taken after `moment` (the relay's clock), as Given, or None. With `picture`,
-        only that one counts. Reads memory only, so a relay just started answers None."""
-        with self._lock:
-            since = self._now() - self._relay.settings.picture_given_s
-            found = [g for g in self._given.get((group, printer, user_key), ())
-                     if g.asked_at >= moment and g.taken_at >= moment and g.taken_at > since
-                     and picture in (None, g.picture)]
-        return max(found, key=lambda g: g.taken_at, default=None)
-
-    def given(self, group, printer, user_key, picture):
-        """This picture of this printer as Given, for a user who was given it; else None."""
-        return self.given_after(group, printer, user_key, float('-inf'), picture) \
-            if isinstance(picture, str) else None
 
     # -- the page's two calls ------------------------------------------------------------------
 
@@ -264,7 +220,7 @@ class Pictures:
         with self._lock:
             now, outcome, data = self._now(), item.outcome, item.data
             if outcome == TAKEN and data is not None:
-                self._note_given(item, asker.user_key)
+                self._given_to(item, asker.user_key)
         if outcome is None:
             return Answer(202, {'picture': item.id, 'printer': printer, 'state': 'taking'})
         if outcome != TAKEN:
@@ -277,14 +233,10 @@ class Pictures:
         return Answer(200, {'picture': item.id, 'printer': printer, 'format': item.format,
                             'data': data, 'age_s': round(age, 1), 'light': item.light})
 
-    def _note_given(self, item, user_key):
+    def _given_to(self, item, user_key):
         """The user was given the picture; the picture goes with the last who asked for it
         (under the lock)."""
-        if not item.askers[user_key]:
-            given = self._given.setdefault((item.group, item.printer, user_key), [])
-            given.append(Given(item.id, item.asked_at, item.taken_at, item.dark))
-            del given[:-MAX_REMEMBERED]
-            item.askers[user_key] = True
+        item.askers[user_key] = True
         if all(item.askers.values()):
             item.data = None
             self._held.pop(item.id, None)
@@ -378,14 +330,11 @@ class Pictures:
 
     def _end(self, item, outcome, *, detail=None, light=None, format=None, data=None, size=None,
              taken_at=None, taken_s=None):
-        lit = self.light(item.group, item.printer) == 'on'
         with self._lock:
             now = self._now()
             if item.outcome is not None:
                 return
             item.outcome, item.ended_at, item.detail = outcome, now, detail
-            # `as_it_was` is also said of a light the printer does not report.
-            item.dark = light == 'off' or light == 'as_it_was' and not lit
             item.light, item.format, item.data, item.taken_at = light, format, data, taken_at
             crowded = self._crowded()
         item.done.set()
@@ -418,12 +367,6 @@ class Pictures:
                and now - p.ended_at >= settings.picture_kept_s]
         for item in old:
             del self._held[item.id]
-        for key, given in list(self._given.items()):
-            kept = [g for g in given if now - g.taken_at < settings.picture_given_s]
-            if kept:
-                self._given[key] = kept
-            else:
-                del self._given[key]
         dropped = [(p, 'never_fetched') for p in old if p.data is not None]
         for item in old:
             item.data = None

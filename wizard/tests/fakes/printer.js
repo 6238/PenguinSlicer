@@ -311,8 +311,7 @@ export class FakePrinter {
   }
 
   // POST /api/printer/warning-answer (the contract's "Answering a warning"): the first answer to
-  // the pause going on is kept and answered to every later press. A picture named is taken as one of
-  // this pause (which it is, is the relay's to say); a test refuses one with `refuse`, and
+  // the pause going on is kept and answered to every later press; a test
   // moves the answer on with `setPrinter`.
   warningAnswer(body, ok, refuse) {
     if (!isObject(body) || typeof body.print !== 'string' || typeof body.warning !== 'string'
@@ -322,7 +321,6 @@ export class FakePrinter {
     if (!w || w.id !== body.warning) return refuse('delivery.warning_gone');
     if (w.answer && w.answer.state !== 'lapsed') return ok(202, this.printer);
     if (!w.answers.includes(body.answer)) return refuse('delivery.warning_gone');
-    if (w.set === 'bed' && !(typeof body.picture === 'string' && body.bed_checked === true)) return refuse('delivery.warning_needs_picture');
     const answer = { state: 'asked', answer: body.answer, by: { name: ASKER, you: true }, asked_at: '2026-11-28T18:04:12Z', error: null };
     this.printer = { printer: { ...p, current: { ...p.current, pause_warning: { ...w, answers: [], answer } } } };
     return ok(202, this.printer);

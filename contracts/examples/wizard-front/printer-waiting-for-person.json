@@ -17,9 +17,9 @@
       "pause_warning": {
         "id": "q2b8f60d4c7a913e5",
         "set": "bed",
-        "answers": [],
+        "answers": ["try_again", "ignore"],
         "picture": null,
-        "todo": "This warning can be answered here only after a look at the build plate, and PenguinSlicer cannot take a picture of it. Answer it on the printer's screen.",
+        "todo": "Check that the build plate is in place and clear before you answer.",
         "risk": "If something is on the build plate, or the build plate is missing, wrong or out of place, the print can damage the printer.",
         "again": false,
         "answer": null

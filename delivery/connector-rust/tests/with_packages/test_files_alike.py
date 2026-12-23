@@ -1,6 +1,9 @@
 """The files of a settings folder are written in the same bytes by both printer connectors, so a user
-goes from either to the other and back. The files are held in `connector-rust/tests/fixtures/`, and
-one test on each side holds its connector to them; the Rust one's are in `src/settings_writer.rs`.
+goes from either to the other and back. The files are held in `../fixtures/`, and one
+test on each side holds its connector to them; the Rust one's are in `src/settings_writer.rs`.
+
+It needs the Python connector's packages, so `scripts/harness.sh` runs it, and no suite of the Python
+connector does: a key added there waits for nothing here.
 
 `settings-written/` is each form of the settings file written back. `handed-on/` is one settings
 folder that goes from the Rust connector to the Python one and back, each changing it.
@@ -16,7 +19,7 @@ from pathlib import Path
 import pytest
 from penguin_delivery_connector import config, last_connection, pairing
 
-FIXTURES = Path(__file__).resolve().parents[1] / 'connector-rust' / 'tests' / 'fixtures'
+FIXTURES = Path(__file__).resolve().parents[1] / 'fixtures'
 P1, P2, P3, P4 = (f'p000000000000000{n}' for n in (1, 2, 3, 4))
 
 

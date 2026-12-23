@@ -1,5 +1,5 @@
 """Draws the picture the simulated printer's camera gives (camera.py), `camera_picture.h264`: a
-made-up chamber with a build plate and two parts, 1920 x 1080, one H.264 key picture with its
+made-up chamber with a build plate and two parts, 1680 x 1080 as the H2S's, one H.264 key picture with its
 parameter sets, as a byte stream. Run by hand when the picture is to change, from delivery/:
 
     uv run --no-project --with av --with pillow python simulator/draw_camera_picture.py
@@ -11,11 +11,13 @@ from fractions import Fraction
 import av
 from PIL import Image, ImageDraw
 
-WIDTH, HEIGHT = 1920, 1080
+WIDTH, HEIGHT = 1680, 1080
+#: The drawing is wider than the picture and cut equally at both sides.
+DRAWN_WIDTH = 1920
 
 
 def drawn():
-    picture = Image.new('RGB', (WIDTH, HEIGHT), (38, 40, 44))
+    picture = Image.new('RGB', (DRAWN_WIDTH, HEIGHT), (38, 40, 44))
     draw = ImageDraw.Draw(picture)
     draw.polygon([(0, 0), (420, 260), (420, 760), (0, 1080)], fill=(52, 54, 59))
     draw.polygon([(1920, 0), (1500, 260), (1500, 760), (1920, 1080)], fill=(52, 54, 59))
@@ -29,7 +31,8 @@ def drawn():
     draw.ellipse([1110, 692, 1240, 766], fill=(120, 114, 88))
     draw.rectangle([850, 190, 1070, 400], fill=(24, 25, 28))                     # the nozzle
     draw.polygon([(930, 400), (990, 400), (968, 440), (952, 440)], fill=(190, 160, 90))
-    return picture
+    side = (DRAWN_WIDTH - WIDTH) // 2
+    return picture.crop((side, 0, side + WIDTH, HEIGHT))
 
 
 def main():

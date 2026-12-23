@@ -22,7 +22,7 @@ use crate::python_json;
 /// first byte).
 pub const STATUS_PORT: u16 = 8883;
 pub const FILE_PORT: u16 = 990;
-/// SEEN on both ports. BELIEVED of the camera. The password is the access code.
+/// SEEN on both ports and of the camera. The password is the access code.
 pub const USER: &str = "bblp";
 /// BELIEVED, from the MQTT standard and OpenBambuAPI: the codes with which a printer refuses the
 /// access code, of MQTT 3.1.1 and of MQTT 5.
@@ -178,7 +178,7 @@ pub fn message(command: &Command) -> Value {
             "job_id": job_id,
             "sequence_id": sequence.to_string(),
         }}),
-        // BELIEVED.
+        // SEEN Wed 2026-12-23 to switch both lights of the H2S. BELIEVED of every other model.
         Command::Light { light, on, sequence } => json!({"system": {
             "sequence_id": sequence.to_string(),
             "command": "ledctrl",
@@ -211,12 +211,13 @@ pub fn quality_of_service(command: &Command) -> u8 {
 
 // -- the light --------------------------------------------------------------------------------
 
-/// Their names in the report SEEN, in the command BELIEVED.
+/// Their names SEEN, in the report and in the command.
 pub const LIGHTS: [&str; 2] = ["chamber_light", "chamber_light2"];
 pub const LIGHT_ON: &str = "on";
 pub const LIGHT_OFF: &str = "off";
-/// BELIEVED: how long the report may take to show the light on, how long the camera then needs,
-/// and how long the report may take to show it off.
+/// How long the report may take to show the light on, how long the camera then needs, and how long the
+/// report may take to show it off. SEEN Wed 2026-12-23 to be enough: the H2S showed a light on after 2.4 s
+/// and off after 1.4 s.
 pub const LIGHT_ON_S: f64 = 4.0;
 pub const LIGHT_SETTLE_S: f64 = 1.0;
 pub const LIGHT_OFF_S: f64 = 10.0;
@@ -228,13 +229,14 @@ pub const LIGHT_TRIES: u32 = 8;
 
 // -- the camera -------------------------------------------------------------------------------
 
-/// The one form of camera read. The port and the path come with the ask. That it is RTSP over TLS
-/// with the video inside the same connection is BELIEVED, as are the format and the login: `USER`
-/// and the access code, by the first of these schemes that the camera offers.
+/// The one form of camera read. The port and the path come with the ask. SEEN Wed 2026-12-23:
+/// RTSP over TLS with the video inside the same connection, the format, and the login, `USER` and the
+/// access code by Digest. BELIEVED: a login by Basic. The first of these schemes that the camera offers is taken.
 pub const CAMERA_FORM: &str = "rtsps";
 pub const CAMERA_FORMAT: &str = "H264";
 pub const CAMERA_LOGINS: [&str; 2] = ["Digest", "Basic"];
-/// BELIEVED to be enough for a whole picture, from the connection's beginning, and its most bytes.
+/// How long a whole picture may take from the connection's beginning (SEEN to take 1.1 to 1.4 s), and its
+/// most bytes (BELIEVED to be enough).
 pub const PICTURE_WAIT_S: f64 = 15.0;
 pub const MAX_PICTURE_BYTES: usize = 2_000_000;
 
