@@ -13,6 +13,7 @@ import base64
 import collections
 import re
 import threading
+import time
 
 from penguin_delivery_connector import camera_reader, chamber_light
 from penguin_delivery_connector.relay_client import RelayError, Removed, TokenRejected
@@ -35,10 +36,11 @@ class CameraPictures:
     gives a printer's `(address, serial, access code, link)`, or None for one not held; `note`
     writes a line of the log file."""
 
-    def __init__(self, *, relay, token, printer, note, home, clock, pause=None,
+    def __init__(self, *, relay, token, printer, note, home, clock, wall=time.time, pause=None,
                  take=camera_reader.take):
         self.relay, self.token, self.printer = relay, token, printer
-        self.note, self.home, self.clock, self.take = note, home, clock, take
+        self.note, self.home, self.take = note, home, take
+        self.clock, self.wall = clock, wall
         # Not the loop's `stopping`: the light is put back while stopping too.
         self.pause = pause or (lambda seconds: threading.Event().wait(seconds))
         self.stopping = False
@@ -76,7 +78,7 @@ class CameraPictures:
         """The printer is no longer held here."""
         self._owing.discard(printer)
         light = self._lights.pop(printer, None) or chamber_light.ChamberLight(
-            None, self.home, printer, clock=self.clock, pause=self.pause)
+            None, self.home, printer, clock=self.clock, pause=self.pause, wall=self.wall)
         light.forget()
 
     def _hand_over(self, printer, item):
@@ -123,8 +125,11 @@ class CameraPictures:
         light = self._lights.get(printer)
         if light is None:
             light = self._lights[printer] = chamber_light.ChamberLight(
-                link, self.home, printer, clock=self.clock, pause=self.pause)
+                link, self.home, printer, clock=self.clock, pause=self.pause, wall=self.wall)
         light.link = link                           # a new link after a change of connection
+        if light.gave_up():                         # before a new debt would renew an old one
+            self.note('light_left_on', 'the light PenguinSlicer turned on for a camera picture '
+                      'could not be put back in time; it is left as it is', printer=printer)
         return light
 
     def _put_back(self, printer):

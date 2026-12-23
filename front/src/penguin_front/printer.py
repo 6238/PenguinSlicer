@@ -718,7 +718,10 @@ def ask_picture(printer):
 def camera_picture(printer, picture):
     """`GET /api/printer/printers/<id>/pictures/<picture>`: the picture, held by the relay while
     it is being taken. It passes through this answer only: no line and nothing sent to Sentry
-    holds an answer's body."""
+    holds an answer's body. A `HEAD` is refused: it would count as this user having been given
+    the picture, and use it up, with none in the answer."""
+    if request.method != "GET":
+        raise FrontError("front.no_such_request", f"a camera picture is not offered to {request.method}")
     who = asker()
     _id(printer, PRINTER_ID, "printer's id")
     _id(picture, PICTURE_ID, "picture's id")

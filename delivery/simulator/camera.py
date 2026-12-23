@@ -9,10 +9,14 @@ gets a complete picture only at the next key picture.
 Its key picture is `camera_picture.h264`, a made-up chamber drawn by draw_camera_picture.py that
 a browser can show; the pictures between are made-up units. `login` is 'digest' or 'basic';
 `listening` False closes the port, as LAN Only Liveview off is BELIEVED to do; `video` is
-'pictures', 'silent' (it never sends any), 'changes' (no key picture ever), 'large' (a key
-picture of over 2 MB) or 'other_format'. Requests are kept in `asked`, never a login."""
+'pictures', 'silent' (it never sends any), 'changes' (no key picture ever), 'late' (a key
+picture after LATE_AFTER others), 'slow' (every byte on its own), 'endless' (pictures between, with
+no key picture, until the reader leaves), 'large' (a key picture of over 2 MB) or 'other_format'.
+None of them waits: a reader's time is its caller's clock. Requests are kept in `asked`, never a
+login."""
 
 import hashlib
+import itertools
 import os
 import re
 import socket
@@ -27,7 +31,9 @@ with open(os.path.join(os.path.dirname(__file__), 'camera_picture.h264'), 'rb') 
     #: own remark, a unit of kind 6).
     SPS, PPS, *SLICES = [unit for unit in re.split(b'\0\0\0?\1', _handle.read())[1:]
                          if unit[0] & 31 != 6]
-VIDEOS = ('pictures', 'silent', 'changes', 'large', 'other_format')
+VIDEOS = ('pictures', 'silent', 'changes', 'late', 'slow', 'endless', 'large', 'other_format')
+#: The pictures before the key picture of a `late` video.
+LATE_AFTER = 1000
 OTHER_PICTURE = b'\x41\x9a' + b'made-up change ' * 20
 
 
@@ -114,7 +120,9 @@ class SimulatedCamera:
         elif method == 'PLAY':
             say('200 OK')
             for packet in self._video():
-                conn.sendall(packet)
+                for part in ([packet] if self.video != 'slow' else
+                             [packet[at:at + 1] for at in range(len(packet))]):
+                    conn.sendall(part)
         else:
             say('200 OK')
             return False
@@ -125,11 +133,16 @@ class SimulatedCamera:
         key = [SPS, PPS, *SLICES]
         if self.video == 'large':
             key = [SPS, PPS, SLICES[0] + b'\x55' * 2_000_000]
-        pictures = [[OTHER_PICTURE]] * 3
+        between = [[OTHER_PICTURE]] * 3
+        pictures = between + ([key] + between) * 2
         if self.video == 'silent':
             pictures = []
-        elif self.video != 'changes':
-            pictures += ([key] + [[OTHER_PICTURE]] * 3) * 2
+        elif self.video == 'changes':
+            pictures = between
+        elif self.video == 'late':
+            pictures = [[OTHER_PICTURE]] * LATE_AFTER + [key]
+        elif self.video == 'endless':
+            pictures = itertools.repeat([OTHER_PICTURE])
         number = 0
         for units in pictures:
             for unit in units:
@@ -142,5 +155,5 @@ class SimulatedCamera:
                 for at, piece in enumerate(pieces):
                     last = unit is units[-1] and at == len(pieces) - 1
                     packet = struct.pack('>BBHII', 128, 96 | last << 7, number, 0, 1) + piece
-                    number += 1
+                    number = (number + 1) % 65536
                     yield b'$\0' + struct.pack('>H', len(packet)) + packet

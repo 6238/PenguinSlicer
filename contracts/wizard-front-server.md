@@ -3276,7 +3276,8 @@ taken is given that one. `404 delivery.printer_unknown`; `409 delivery.connector
 lost answer is safe.
 
 **`GET /api/printer/printers/<id>/pictures/<picture>`**, no query: fetch it. The front server
-holds the request up to 10 seconds while the picture is being taken.
+holds the request up to 10 seconds while the picture is being taken. A `HEAD` here is `404`
+`front.no_such_request`: it would use the picture up and show none.
 
 | Status | Answer |
 |---|---|
@@ -3302,7 +3303,7 @@ the picture. No line of the log, no error report and nothing sent to Sentry hold
 A picture that reached the page and could not be shown is known only to the page, so it says so once for
 each picture: `POST /api/reports/failure` with `what` `camera_picture_not_shown`, `printer` and
 `picture` (the two ids) and `reason`: `browser` (it has no decoder for the video), `format` (a
-`format` the page does not know) or `damaged` (the decoder gave no picture)
+`format` the page does not know) or `damaged` (the browser could not decode the picture)
 ([report-failure-camera-picture-not-shown.json](examples/wizard-front/report-failure-camera-picture-not-shown.json)).
 A note: it goes to the log, never to Sentry, and carries nothing of the picture.
 

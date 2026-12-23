@@ -437,7 +437,8 @@ those who asked have it, two minutes at most. No picture is stored, logged or se
 
 - **The light.** A chamber light the printer reports off is turned on for the picture and off again after
   it. One that is on is left alone. Before it switches a light the printer connector writes a note on
-  its own disk, so that after a lost connection, a stop or a crash the light still goes off later. This is
+  its own disk, so that after a lost connection, a stop or a crash the light still goes off later. After five
+  minutes, or eight tries, it leaves the light as it is, since somebody may have turned it on for themselves. This is
   the only thing the camera adds to what the printer connector sends the printer.
 - **A camera failure touches nothing else.** The work is done on a thread of its own: a sync, a print and
   a print stop never wait for it, and a fault there ends as a sentence on the page.

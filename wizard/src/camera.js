@@ -21,9 +21,10 @@ export const hasCamera = (printer) => Boolean(printer && typeof printer.id === '
 
 // createCamera({api, clock, decoder, notShown}):
 //   takePicture(printerId, {signal}) resolves to
-//     {ok: true, id, url, takenAt, light}: the picture's id, an address an <img> can show, when it was
-//       taken in the page's own milliseconds, and `light` (`as_it_was`, `turned_on` or `off`); or
-//     {ok: false, report: {message, remedy}}. It never throws.
+//     {ok: true, id, url, takenAt, light}: the picture's id, an address the browser has already
+//       decoded as an image, so an <img> given it shows the picture, when it was taken in the page's own milliseconds, and `light` (`as_it_was`, `turned_on` or `off`); or
+//     {ok: false, report: {message, remedy}}, with no id: a picture that arrived and cannot be shown
+//       is one of these, so an id is never held for a picture nobody could see. It never throws.
 //   notShown({printer, picture, reason}) is told a picture that arrived and could not be shown.
 export function createCamera({ api, clock, decoder, notShown = () => {} }) {
   async function fetchPicture(printerId, signal) {

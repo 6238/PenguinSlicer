@@ -400,6 +400,9 @@ def test_a_camera_picture_of_the_largest_size_reaches_the_page_and_no_line(
         "picture": picture, "printer": connector.printer, "taken_s": 0.5, "light": "turned_on",
         "format": "h264", "data": data})
     assert sent.status_code == 204
+    # A HEAD carries no picture, so it neither counts as given nor uses the picture up.
+    assert page(client, "HEAD", f"{place}/{picture}").status_code == 404
+    assert not log.events("picture_given")
     answer = page(client, "GET", f"{place}/{picture}")
     assert answer.status_code == 200 and answer.get_json()["data"] == data
     assert answer.headers["Cache-Control"] == "no-store"

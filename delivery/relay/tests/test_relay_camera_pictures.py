@@ -5,6 +5,7 @@ taken, who has seen the printer since a moment, and that a picture is nowhere bu
 import base64
 import json
 import threading
+from dataclasses import replace
 
 import pytest
 
@@ -169,6 +170,15 @@ def test_an_ask_ends_a_held_sync_at_once(bench):
     assert [a['picture'] for a in answers[0]['pictures_asked']] == [picture]
 
 
+def test_no_sync_is_held_while_an_ask_waits(bench):
+    """An ask made between two syncs: the next one is answered at once, though it may be held."""
+    picture = bench.ask()
+    before = bench.clock.calls
+    answer = bench.sync(dict(sharing(), hold=True)).get_json()
+    assert [a['picture'] for a in answer['pictures_asked']] == [picture]
+    assert bench.clock.calls == before
+
+
 def test_a_fetch_waits_for_the_picture_and_says_when_it_is_still_being_taken(bench):
     picture = bench.ask()
     bench.told()
@@ -272,6 +282,20 @@ def test_an_answer_for_no_ask_is_unknown_and_a_repeat_is_harmless(bench):
 
 # -- when it was taken, and who has seen the printer since --------------------------------------
 
+def test_another_connectors_answer_is_dropped(bench):
+    """A picture is taken only from the connector that was asked, of the group that asked."""
+    picture = bench.ask()
+    bench.told()
+    [item] = bench.relay.pictures._held.values()
+    body = {'picture': picture, 'printer': bench.printer_id, 'light': 'as_it_was',
+            'format': 'h264', 'data': DATA, 'taken_s': 1.0}
+    for group, connector in ((GROUP, 'c00000000000000ff'), ('another-group', item.connector)):
+        assert bench.relay.pictures.answer(group, connector, body) is False
+        assert item.outcome is None
+    assert [e['why'] for e in bench.log.events('picture_dropped')] == ['unknown'] * 2
+    assert bench.relay.pictures.answer(GROUP, item.connector, body) is True
+
+
 def test_when_a_picture_was_taken_is_the_giving_out_and_the_connectors_count(bench):
     """The moment is the connector's capture on the relay's clock: not the ask, which waited 9 s
     for a sync, nor the answer's arrival 30 s later."""
@@ -335,6 +359,28 @@ def test_asking_or_failing_is_not_having_seen(bench):
     assert failed.relay.pictures.given_after(GROUP, failed.printer_id, ALEX.user_key, 0) is None
 
 
+def test_a_time_of_day_set_back_makes_no_earlier_picture_seem_later(bench):
+    """A picture asked for, the server's time of day set back an hour, then a pause: the picture
+    was asked for before it. One asked for after it counts."""
+    who, ran = (GROUP, bench.printer_id, ALEX.user_key), [50.0]
+    bench.clock.steady = lambda: ran[0]
+    old = bench.look()
+    waiting = bench.ask()
+    ran[0] += 5
+    bench.clock.advance(-3595)
+    pause = bench.clock.now()
+    assert bench.relay.pictures.given_after(*who, pause) is None
+    assert bench.relay.pictures.asked_at(*who[:2], old, who[2]) == pause - 5
+    bench.told()
+    bench.taken(waiting)
+    assert bench.fetch(waiting).status == 200
+    assert bench.relay.pictures.given_after(*who, pause) is None
+    ran[0] += 1
+    bench.clock.advance(1)
+    assert bench.relay.pictures.given_after(*who, pause) is None
+    assert bench.look() == bench.relay.pictures.given_after(*who, pause).picture
+
+
 def test_it_is_forgotten_in_time_and_at_a_restart(bench):
     who = (GROUP, bench.printer_id, ALEX.user_key)
     bench.look()
@@ -369,6 +415,24 @@ def test_the_oldest_goes_when_too_many_are_held(bench, monkeypatch):
         bench.taken(kept[-1])
     assert list(bench.relay.pictures._held) == kept[1:]
     assert bench.log.events('picture_dropped')[0]['why'] == 'too_many'
+
+
+def test_the_limit_holds_as_pictures_come_with_no_new_ask(bench, monkeypatch):
+    """Pictures of many printers, all asked for before the first came: the one that came first
+    goes, whichever was asked for first, and no ask still waited for."""
+    monkeypatch.setattr(camera_pictures, 'MAX_HELD', 2)
+    pictures, held = bench.relay.pictures, []
+    first = bench.ask()
+    for n in range(4):
+        item = replace(pictures._held[first], id=f'i{n:016x}', printer=f'p{n:016x}')
+        pictures._held[item.id] = item
+        held.append(item)
+    for n in (2, 0, 1):
+        bench.clock.advance(1)
+        pictures._end(held[n], 'taken', data=DATA, size=9, taken_at=bench.clock.now(), taken_s=1.0)
+        assert sum(p.data is not None for p in pictures._held.values()) <= 2
+    assert set(pictures._held) == {first, held[0].id, held[1].id, held[3].id}
+    assert [e['picture'] for e in bench.log.events('picture_dropped')] == [held[2].id]
 
 
 def test_no_record_and_no_line_holds_a_picture(bench):

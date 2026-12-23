@@ -820,8 +820,9 @@ for the printer.
 - **The light.** It turns on each chamber light the printer reports `off`, waits until the printer
   reports it on, takes the picture and puts those same lights back. A light that is on, or whose
   state the printer does not report, is left alone. No picture is taken of a printer whose light
-  is still being put back until the printer reports it off.
-- It gives up 15 seconds after it began to open the camera.
+  is still being put back until the printer reports it off. A light not put back within five minutes, or
+  after eight tries, is left as it is.
+- It gives up 15 seconds after it began to open the camera, however much the camera has sent by then.
 
 ### `POST /printer/connector/picture`
 

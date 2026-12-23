@@ -14,8 +14,10 @@ picture comes within PICTURE_WAIT_S. The simulated printer's camera
 """
 
 import base64
+import errno
 import hashlib
 import re
+import selectors
 import socket
 import ssl
 
@@ -26,12 +28,17 @@ USER = 'bblp'
 FORMAT = 'H264'
 #: The longest the whole picture may take, from the first connection on.
 PICTURE_WAIT_S = 15.0
+#: How often the wait to connect looks whether the reading was ended.
+LOOK_S = 0.25
 #: The largest picture (the contract's figure).
 MAX_PICTURE_BYTES = 2_000_000
 #: The most bytes of an answer that is not video, and of one of its lines.
 MAX_BODY, MAX_LINE = 1 << 20, 8192
 #: What stands before each unit of a picture in the byte stream handed on.
 START = b'\x00\x00\x00\x01'
+
+#: What `connect_ex` says of a connection made or under way (the last two are Windows's).
+_BEGUN = {0, errno.EINPROGRESS, errno.EWOULDBLOCK, 10035, 10036}
 
 #: The kinds of an H.264 unit that a picture is made of.
 _SLICE_OF_KEY_PICTURE, _SEQUENCE_SET, _PICTURE_SET = 5, 7, 8
@@ -67,49 +74,93 @@ class _Camera:
         self._url = self._base = f'rtsps://{host}:{port}{path}'
         self._serial, self._code = serial, access_code
         self._clock, self._end = clock, clock() + wait_s
-        self._sock = self._file = self._session = self._login = None
+        self._sock = self._ends = self._session = self._login = None
+        self._came = bytearray()                    # arrived and not yet read
         self._sent = 0
         self._sets = {}
         self._cancelled = False
 
     # -- the connection --------------------------------------------------------------------------
 
-    def _left(self):
+    def _left(self, late='no_picture'):
+        """The seconds left. Raises NoPicture when there are none (`late`), or when the reading
+        was ended."""
         left = self._end - self._clock()
+        self._look()
+        if left <= 0:
+            raise NoPicture(late, 'no complete picture in time' if late == 'no_picture'
+                            else 'no connection in time')
+        return left
+
+    def _look(self):
         if self._cancelled:
             raise NoPicture('stopped', 'the reading was ended')
-        if left <= 0:
-            raise NoPicture('no_picture', 'no complete picture in time')
-        return left
 
     def connect(self):
         try:
-            raw = socket.create_connection(self._place, timeout=self._left())
+            raw = self._connected()
         except ConnectionRefusedError:
             raise NoPicture('camera_off', 'the printer refused the connection') from None
         except OSError as error:
+            self._look()
             raise NoPicture('not_reached', _words(error)) from None
         context = certificate_module.CheckedContext(
             certificate_module.unverified_context(), self._serial, 'camera')
         try:
+            # A second handle on the connection, for `cancel`: the secure one is out of its
+            # reach until the handshake is over.
+            self._ends = raw.dup()
+            raw.settimeout(self._left('not_reached'))   # the whole handshake's
             self._sock = context.wrap_socket(raw)
+        except NoPicture:
+            raw.close()
+            raise
         except certificate_module.OtherSerial:
             raise NoPicture('other_serial', "the camera's certificate does not name the "
                                             "printer's serial number") from None
         except TimeoutError:
             raw.close()
+            self._look()
             raise NoPicture('not_reached', 'no secure connection in time') from None
         except (OSError, ssl.SSLError) as error:
             raw.close()
+            self._look()
             raise NoPicture('camera_off', 'the connection ended before it was secure: '
                             + _words(error)) from None
-        self._file = self._sock.makefile('rb')
+
+    def _connected(self):
+        """The plain connection. Waited for in short looks, so that `cancel` ends the wait on
+        every system."""
+        failed = OSError('no address')
+        for family, kind, proto, _name, place in socket.getaddrinfo(
+                *self._place, type=socket.SOCK_STREAM):
+            raw = socket.socket(family, kind, proto)
+            try:
+                raw.setblocking(False)
+                number = raw.connect_ex(place)
+                if number not in _BEGUN:
+                    raise OSError(number, 'not connected')
+                with selectors.DefaultSelector() as waiting:
+                    waiting.register(raw, selectors.EVENT_WRITE)
+                    while not waiting.select(min(LOOK_S, self._left('not_reached'))):
+                        pass
+                number = raw.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+                if number:
+                    raise OSError(number, 'not connected')
+                return raw
+            except OSError as error:
+                failed = error
+            except NoPicture:
+                raw.close()
+                raise
+            raw.close()
+        raise failed
 
     def cancel(self):
         self._cancelled = True
         try:
-            if self._sock is not None:
-                self._sock.shutdown(socket.SHUT_RDWR)
+            if self._ends is not None:
+                self._ends.shutdown(socket.SHUT_RDWR)
         except OSError:
             pass
 
@@ -120,7 +171,7 @@ class _Camera:
                 self._send('TEARDOWN', self._base)
             except (NoPicture, OSError):
                 pass
-        for thing in (self._file, self._sock):
+        for thing in (self._sock, self._ends):
             try:
                 if thing is not None:
                     thing.close()
@@ -128,17 +179,23 @@ class _Camera:
                 pass
 
     def _read(self, count):
-        try:
-            self._sock.settimeout(self._left())
-            data = self._file.read(count)
-        except TimeoutError:
-            raise NoPicture('no_picture', 'the camera sent nothing more') from None
-        except (OSError, ValueError) as error:
-            self._left()
-            raise NoPicture('no_picture', _words(error)) from None
-        if len(data) < count:
-            self._left()
-            raise NoPicture('no_picture', 'the camera ended the connection')
+        """The next `count` bytes. The time left is looked at before each arrival is waited for,
+        so a camera that sends a little at a time gains nothing by it."""
+        while len(self._came) < count:
+            try:
+                self._sock.settimeout(self._left())
+                more = self._sock.recv(65536)
+            except TimeoutError:
+                raise NoPicture('no_picture', 'the camera sent nothing more') from None
+            except (OSError, ValueError) as error:
+                self._left()
+                raise NoPicture('no_picture', _words(error)) from None
+            if not more:
+                self._left()
+                raise NoPicture('no_picture', 'the camera ended the connection')
+            self._came += more
+        data = bytes(self._came[:count])
+        del self._came[:count]
         return data
 
     # -- its answers -----------------------------------------------------------------------------
@@ -190,6 +247,7 @@ class _Camera:
 
     def _ask(self, method, url, *more):
         """(headers, body) of the camera's yes to one request, logging in when it asks."""
+        self._sock.settimeout(self._left())
         self._send(method, url, *more)
         status, headers, body = self._answer()
         if status == 401 and self._login is None:

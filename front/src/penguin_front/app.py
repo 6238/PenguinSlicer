@@ -4,7 +4,8 @@ together").
 
 - It offers exactly the requests of the contract's table that are built, and answers any
   other path or method `404` `front.no_such_request`: an `OPTIONS` request too, and a path
-  differing only by a doubled or trailing slash. A `HEAD` is answered wherever a `GET` is.
+  differing only by a doubled or trailing slash. A `HEAD` is answered wherever a `GET` is,
+  but for a camera picture, which a `GET` alone fetches.
 - Every failure is an error report as the whole JSON body. A handler refuses by raising
   `FrontError`, or passes another component's report unchanged by raising `PassedReport`. A
   request body that should be JSON and is not is `400` `front.bad_request` (`json_body`). An
