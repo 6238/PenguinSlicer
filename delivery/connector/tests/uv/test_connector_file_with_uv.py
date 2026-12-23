@@ -48,10 +48,6 @@ TOY = HERE / 'toy'
 UV = shutil.which('uv')
 FALLBACK = ("Could not fetch the printer connector's latest code; "
             "running the copy on this computer.")
-#: The longest one `uv` command may take: a bound against a hang, never a wait. A command
-#: takes about a quarter of a second; the suite's limit for one test (30 s, pyproject.toml)
-#: ends a test of several.
-UV_BOUND_S = 20
 
 
 def wheel(name, version, modules, requires=()):
@@ -173,8 +169,7 @@ class Setup:
         """`uv run connector.py <argv>`, as on Windows; what it printed, parsed."""
         command = command or [UV, 'run', self.script.name]
         done = subprocess.run([*command, *argv], cwd=self.folder, env=self.env,
-                              stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                              timeout=UV_BOUND_S)
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True)
         lines = [line for line in done.stdout.splitlines() if line.startswith('{')]
         return done, (json.loads(lines[-1]) if lines else None)
 
