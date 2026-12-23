@@ -6482,9 +6482,10 @@ relay's url map, and no other.
 
 **The property tests are not in the fast suite.** The three of them (the two random ones
 of `test_start_decided.py` and the random faults of `test_link_faults.py`, marker
-`properties`) run 260 random sequences in about 75 s on two workers, near the time of
-the whole fast suite, so `make -C delivery test-properties` runs them, before a commit and in
-every review. The fast suite keeps, in `tests/test_fixed_sequences.py`, one sequence written out by
+`properties`) run 260 random sequences, some 25,000 syncs against the real relay, so
+`make -C delivery test-properties` runs them, each test in a worker of its own, before a commit
+and in every review. On Wed 2026-12-23 the three together took about 55 to 80 s of processor
+time on a busy aarch64 Linux machine. The fast suite keeps, in `tests/test_fixed_sequences.py`, one sequence written out by
 hand for each of nine known faults (its docstring names them), run through the same
 functions with the same invariants. Eight of the nine (G2, G4, G9, G12, G13, N1, N2, N7) are
 caught by the random sequences as well, as seen on Wed 2026-12-23 with each fault put back.
@@ -6500,6 +6501,11 @@ more run of the sequence that failed, a few seconds at most. The limit is 120 s
 (`PROPERTY_GUARD_SECONDS` in `tests/link_faults.py`), since they start some hundreds of processes
 between them. It is a hang guard, far above what a test takes: a limit reached on a busy
 machine would look like a failing sequence.
+
+**Two things keep the sequences cheap.** The relay copies its records with `records.copied`, not
+`copy.deepcopy`, about forty times a sync. And each sequence runs `on_one_chunk`
+(`tests/link_faults.py`): CPython maps and unmaps a piece of its stack at every call made at the
+edge of one.
 
 The three property tests hear the printer through the connector's own `PrinterLink`, over
 `ShopLibrary` in `tests/link_faults.py`: a stand-in for the printer library that merges
