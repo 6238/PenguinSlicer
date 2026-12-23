@@ -9,18 +9,23 @@ staging, read beside these marks.
 """
 
 import email.message
+import hashlib
 import io
 import itertools
 import json
 import re
+import subprocess
 import tempfile
 import urllib.error
 import urllib.parse
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import parse_qsl
 
 from penguin_deploy import config, sentry
 from penguin_deploy.cloudflare import CloudflareError
+from penguin_deploy.web import WebError
 
 #: A made-up Onshape client id, of the real one's form: it ends in `=`.
 CLIENT_ID = "MADEUPCLIENTIDNOTAREALONE0000000000000A="
@@ -299,6 +304,9 @@ class FakeGit:
         self.commits = commits or {}                 # full id -> set of paths changed
         self.main = set(main)
         self.exported = []
+        #: full id -> (the code id, the commit that last changed the Rust connector's folder);
+        #: a commit not named holds no such folder.
+        self.connector = {}
 
     def resolve(self, commit):
         for full in self.commits:
@@ -314,12 +322,184 @@ class FakeGit:
             return None
         return sorted(self.commits[old] | self.commits[new])
 
+    def connector_code(self, full):
+        return self.connector.get(full, (None, None))[0]
+
+    def connector_commit(self, full):
+        return self.connector[full][1]
+
     def export(self, full):
         self.exported.append(full)
         return f"/nowhere/release-{full[:7]}"
 
     def discard(self, tree):
         self.exported.remove(next(f for f in self.exported if tree.endswith(f[:7])))
+
+
+# The Rust connector's builds at GitHub, the connector bucket and the hosted download addresses.
+
+def connector_files(code, commit, *, inside=b"", **report):
+    """One connector version as the build packs it (delivery/connector-rust/scripts/pack.py)."""
+    def program(start):
+        return start + inside + f" penguinslicer-connector code {code} ".encode()
+
+    files = {"mac": program(b"mac"), "windows.exe": program(b"MZ"), "linux": program(b"ELF"),
+             "names.json": b'{"functions": ["main:main"], "classes": ["RunLock"]}'}
+    files["mac.zip"] = zipped({"penguinslicer-connector": files["mac"]})
+    files["version.json"] = json.dumps({
+        "format": 1, "code": code, "built": "2026-12-23T16:00:00Z", "commit": commit,
+        "files": {name: sized(data) for name, data in files.items()}, **report}).encode()
+    return files
+
+
+def sized(data):
+    return {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def zipped(files):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as held:
+        for name, data in files.items():
+            held.writestr(name, data)
+    return out.getvalue()
+
+
+class FakeGitHub:
+    """GitHub's interface to a workflow's runs, as `web.fetch` meets it.
+
+    SEEN (read-only calls on public repositories, Wed 2026-12-23): a run's keys, its `path`, its
+    `display_title` the workflow's `run-name`, a fork's run naming the fork as `head_repository`
+    and the repository asked as `repository`; an artifact's `digest`, `expired` and `created_at`;
+    the zip's address answering 302 to another host with a signed query. BELIEVED (GitHub's
+    documentation): the `event`, `branch` and `head_sha` filters, 204 to a request for a build,
+    410 for results no longer kept. A new run is listed at once here; at GitHub it may take
+    some seconds (BELIEVED)."""
+
+    REPOSITORY = "6238/PenguinSlicer"
+    BLOBS = "https://blobs.example.test/"
+    SIGNATURE = "made-up-signature"
+
+    def __init__(self, token="made-up-github-token"):
+        self.token = token
+        self.runs, self.artifacts, self.zips = [], {}, {}
+        self.requests, self.asked = [], []
+        self.down = False
+        #: Called with each commit asked for, to play what GitHub then does.
+        self.on_ask = lambda commit: None
+
+    def add_run(self, commit, *, event="push", status="completed", conclusion="success",
+                files=None, **fields):
+        number = 100 + len(self.runs)
+        run = {"id": number, "path": ".github/workflows/connector.yml", "event": event,
+               "display_title": f"Connector {commit}", "status": status, "conclusion": conclusion,
+               "head_sha": commit, "head_branch": "main",
+               "created_at": f"2026-12-23T16:{number - 100:02d}:00Z",
+               "repository": {"full_name": self.REPOSITORY},
+               "head_repository": {"full_name": self.REPOSITORY}, **fields}
+        self.runs.append(run)
+        if files is not None:
+            self.keep(run, files)
+        return run
+
+    def keep(self, run, files, **fields):
+        data = files if isinstance(files, bytes) else zipped(files)
+        number = 1000 + len(self.zips)
+        self.zips[number] = data
+        self.artifacts.setdefault(run["id"], []).append({
+            "id": number, "name": "connector-version", "expired": False,
+            "created_at": run["created_at"],
+            "digest": f"sha256:{hashlib.sha256(data).hexdigest()}", **fields})
+
+    def __call__(self, method, url, *, limit, headers=None, body=None):
+        self.requests.append((method, url))
+        if self.down:
+            raise WebError(None, f"{method} {url.split('?')[0]}: timed out")
+        if url.startswith(self.BLOBS):
+            # Another host: the token must never reach it.
+            assert not headers and url.endswith(f"?sig={self.SIGNATURE}")
+            return 200, {}, self.zips[int(url[len(self.BLOBS):].split("?")[0])]
+        if (headers or {}).get("Authorization") != f"Bearer {self.token}":
+            return 401, {}, b'{"message": "Bad credentials"}'
+        path, _, query = url.partition(f"/repos/{self.REPOSITORY}/actions/")[2].partition("?")
+        query = dict(parse_qsl(query))
+        if method == "POST":
+            assert path == "workflows/connector.yml/dispatches" and body["ref"] == "main"
+            self.asked.append(body["inputs"]["commit"])
+            self.on_ask(body["inputs"]["commit"])
+            return 204, {}, b""
+        if path == "workflows/connector.yml/runs":
+            runs = [run for run in self.runs if run["event"] == query["event"]
+                    and run["head_sha"] == query.get("head_sha", run["head_sha"])]
+            return 200, {}, json.dumps({"workflow_runs": runs}).encode()
+        kind, number, _ = path.split("/")
+        if kind == "runs":
+            return 200, {}, json.dumps({"artifacts": self.artifacts.get(int(number), [])}).encode()
+        return 302, {"Location": f"{self.BLOBS}{number}?sig={self.SIGNATURE}"}, b""
+
+
+class FakeHosted:
+    """The front server's own download addresses, as `web.fetch` meets them
+    (contracts/wizard-front-server.md, "The printer connector as one executable")."""
+
+    def __init__(self, files=None):
+        self.files, self.down, self.requests = files, False, []
+
+    def __call__(self, method, url, *, limit):
+        path = url.removeprefix(f"{config.ADDRESS}/connector/")
+        self.requests.append(path)
+        if self.down:
+            raise WebError(None, f"{method} {url}: timed out")
+        if self.files is None:
+            return 404, {}, b"{}"
+        report = json.loads(self.files["version.json"])
+        names = {"mac": "mac", "mac.zip": "mac.zip", "windows": "windows.exe", "linux": "linux",
+                 "names.json": "names.json"}
+        if path == "current":
+            return 200, {}, json.dumps({
+                "code": report["code"], "built": report["built"],
+                "files": {at: report["files"][name] for at, name in names.items()}}).encode()
+        return 200, {}, self.files[names[path]]
+
+
+class FakeConnectorBucket:
+    """The front server's command `connector-bucket`, as `subprocess.run` meets it, over files in
+    memory: statuses and output as front/tests/test_connector_bucket.py holds the real one to."""
+
+    def __init__(self):
+        self.versions, self.at = {}, {}
+        self.commands, self.environs = [], []
+        self.down = None
+
+    def hold(self, code, files, at=0.0):
+        self.versions[code], self.at[code] = dict(files), at
+
+    def __call__(self, argv, *, env, capture_output, text, timeout):
+        assert argv[1:4] == ["-m", "penguin_front", "connector-bucket"]
+        command, *given = argv[4:]
+        self.commands.append((command, *given[:1]))
+        self.environs.append(env)
+        done = subprocess.CompletedProcess(argv, 0, "", "")
+        if self.down is not None:
+            if isinstance(self.down, Exception):
+                raise self.down
+            done.returncode, done.stderr = 1, f"a warning\nconnector-bucket: {self.down}\n"
+        elif command == "list":
+            done.stdout = "".join(json.dumps({"code": code, "stored_at": self.at[code],
+                                              "whole": "version.json" in files}) + "\n"
+                                  for code, files in self.versions.items())
+        elif command == "get":
+            if "version.json" not in self.versions.get(given[0], {}):
+                done.returncode = 3
+            else:
+                for name, data in self.versions[given[0]].items():
+                    (Path(given[1]) / name).write_bytes(data)
+        elif command == "put":
+            if "version.json" not in self.versions.get(given[0], {}):
+                self.hold(given[0], {f.name: f.read_bytes() for f in Path(given[1]).iterdir()},
+                          at=1e9)
+        else:
+            del self.versions[given[0]]
+        return done
 
 
 # Sentry.

@@ -154,6 +154,13 @@ def test_a_settings_file_with_a_service_missing_is_refused(tmp_path):
         config.load(path)
 
 
+def test_another_connector_bucket_is_refused(tmp_path):
+    path = edited(tmp_path, 'connector_bucket = "penguinslicer-connector"',
+                  'connector_bucket = "penguinslicer-state"')
+    with pytest.raises(config.Refused, match="only name penguinslicer-connector"):
+        config.load(path)
+
+
 def test_a_bucket_name_not_of_r2s_form_is_refused(tmp_path):
     path = edited(tmp_path, 'log_bucket = "penguinslicer-log"', 'log_bucket = "penguinslicer-Log"')
     with pytest.raises(config.Refused, match="R2's form"):

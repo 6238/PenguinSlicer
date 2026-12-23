@@ -4,7 +4,8 @@ The shells the suite runs in hold `SENTRY_AUTH_TOKEN`, which reaches the organis
 statbotics mirror shares. So for every test: the token and every `PENGUIN_SENTRY_*` variable
 are removed from the process's environment, and the default opener of every request
 (`urllib.request.urlopen`, which `web.send` and `sentry.SentryApi` use unless given another)
-raises before anything leaves the process. Every Sentry client in a test is given FakeSentry
+raises before anything leaves the process, as does `web.fetch`'s own (GitHub and the download
+addresses). Every Sentry client in a test is given FakeSentry
 as its opener, its host and its DSN (tests/fakes.py). `BLOCKED` records each request the
 guard stopped, for `tests/test_no_real_sentry.py`.
 """
@@ -33,9 +34,10 @@ def _refuse(request, *args, **kwargs):
 @pytest.fixture(autouse=True)
 def no_real_sentry(monkeypatch):
     for name in list(os.environ):
-        if name in ("SENTRY_AUTH_TOKEN", "SENTRY_ORG", "SENTRY_HOST") \
+        if name in ("GH_TOKEN", "SENTRY_AUTH_TOKEN", "SENTRY_ORG", "SENTRY_HOST") \
                 or name.startswith("PENGUIN_SENTRY_"):
             monkeypatch.delenv(name)
     monkeypatch.setattr(urllib.request, "urlopen", _refuse)
     monkeypatch.setitem(web.send.__kwdefaults__, "opener", _refuse)
+    monkeypatch.setitem(web.fetch.__kwdefaults__, "opener", _refuse)
     yield

@@ -19,7 +19,9 @@ this way.
   which it shares with the Railway project's other services
   ([what that lets through](../specs/2026-12-05-phase-3-hosting-design.md#what-the-private-network-lets-through)).
 - **Two buckets at Cloudflare R2.** `penguinslicer-state` holds sliced files and records;
-  `penguinslicer-log` holds the log, kept ninety days.
+  `penguinslicer-log` holds the log, kept ninety days. A third, `penguinslicer-connector`, is the
+  deploy command's alone: it keeps the programs of the printer connector that GitHub built
+  ([The printer connector's programs](#the-printer-connectors-programs)).
 - **Cloudflare** holds the DNS for `popcornpenguins.com` and passes requests on to Railway.
 - **Sentry** keeps the errors and the lines of long work that both services send, in one
   project, `penguinslicer`, in the Sentry organisation the statbotics mirror also uses, and
@@ -115,16 +117,19 @@ run them:
 | Variable | What it is | Needed by |
 |---|---|---|
 | `RAILWAY_API_TOKEN` | A Railway account token of someone who is a member of the Railway project | setup, deploy, check, the walk (it reads the cookie key with it) |
-| `POPCORNPENGUINS_CLOUDFLARE_API_TOKEN` | The agents' Cloudflare token, with "Workers R2 Storage: Edit" on the account and "DNS: Edit" on the zone | setup, the R2 calibration run, reading the log |
-| `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account's id (on the account's R2 page, "Account Details") | setup, the credential check, the R2 calibration run, reading the log |
+| `POPCORNPENGUINS_CLOUDFLARE_API_TOKEN` | The agents' Cloudflare token, with "Workers R2 Storage: Edit" on the account and "DNS: Edit" on the zone | setup, the R2 calibration run, reading the log; deploy, for the printer connector's programs |
+| `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account's id (on the account's R2 page, "Account Details") | setup, the credential check, the R2 calibration run, reading the log; deploy, for the printer connector's programs |
+| `GH_TOKEN` | The agents' GitHub token: it reads the printer connector's builds and can start one | deploy, for the printer connector's programs |
 | `PENGUINSLICER_ONSHAPE_CLIENT_SECRET` | The PenguinSlicer Onshape app's secret | setup |
 | `PENGUINSLICER_R2_ACCESS_KEY_ID`, `PENGUINSLICER_R2_SECRET_ACCESS_KEY` | The R2 credential that reads and writes the two buckets, the front server's | setup, the credential check |
 | `SENTRY_AUTH_TOKEN` | The agents' Sentry token, which the owner made for the organisation: it creates the project, reads its DSN, reads errors and lines and resolves issues. No service holds it | every Sentry command; setup, to read the DSN; deploy, to send its own lines and print the month's use |
 | `SENTRY_ORG` (optional) | The Sentry organisation's slug | the Sentry commands, only when the token does not name it and Sentry does not list exactly one organisation for it |
 | `SENTRY_HOST` (optional) | The address of Sentry's interface for the organisation, `https` with no path | the Sentry commands, only when the token does not name it and Sentry does not list exactly one organisation for it |
 
-Deploying, the deploy check and the walk need Railway's token alone: the deploy check reads
-no bucket and holds no credential. Without `SENTRY_AUTH_TOKEN`, setup leaves each service's
+The deploy check and the walk need Railway's token alone: the deploy check reads no bucket and
+holds no credential. A deploy needs Railway's token too, and stops without it. Without
+Cloudflare's token, its account id or GitHub's token, a deploy goes on and leaves the printer
+connector's programs as they are. Without `SENTRY_AUTH_TOKEN`, setup leaves each service's
 DSN as it was (and ends with status 1, naming the service, when one holds none yet), and a
 deploy goes on without its own Sentry lines.
 
@@ -150,7 +155,8 @@ What each command answers: status 0 when done; 1 when something failed or is mis
 deploy, a check, the walk, a secret, the tool, Railway or Cloudflare refusing); 2 when it
 refused to act (a name, an argument, or a state it will not correct by itself, such as a
 public domain or a TCP proxy on the slice service); 3 when the walk could not finish because
-the slicer was busy with a user's slice, which is not a failure of the release. The setup
+the slicer was busy with a user's slice, which is not a failure of the release; 4 when the
+deploy passed, and the printer connector's programs of its commit could not be had. The setup
 command's output names no secret and not the Cloudflare account's id, so it may be pasted
 into a record.
 
@@ -197,7 +203,7 @@ environment: those are PenguinCAM's.
    rule, or finds them ([Setting up Sentry](#setting-up-sentry)). Setup reads the project's
    DSN in the next step, so the project must exist first.
 3. Run `python3 -m penguin_deploy setup` in `deploy/`. It creates the two buckets with their
-   rules for deleting old files, the two services in `production` (or gives an existing
+   rules for deleting old files, the bucket for the printer connector's programs, the two services in `production` (or gives an existing
    service an instance there), every setting and non-secret variable, the cookie key and the
    relay's secret key (made at random, sent straight to Railway and never shown), the custom
    domain `penguinslicer.popcornpenguins.com` at Railway and its two DNS records at
@@ -294,7 +300,8 @@ python3 -m penguin_deploy deploy --commit <commit of main>
    (Ctrl-C, a refusal, Railway's limit on requests) leaves `PENGUIN_DEPLOYED_COMMIT` at what
    still runs, so the same command run again deploys that service again, slice service
    first.
-5. Then the deploy check, given the commit each service runs.
+5. Then the deploy check, given the commit each service runs and which of the printer
+   connector's programs should be served.
 6. Once the deploy check passes, the walk (below).
 7. Last, the month's use of Sentry: one line with PenguinSlicer's errors and the
    organisation's together, against the 5,000 a month, and a warning line past 2,500. The
@@ -320,6 +327,34 @@ Nothing is rolled back by itself.
 ([the design](../specs/2026-12-05-phase-3-hosting-design.md#the-owners-choice-what-starts-a-deploy)).
 Until it is made, the owner or an agent runs the deploy command after each merge.
 
+### The printer connector's programs
+
+A second form of the printer connector is being built: one program for each of Mac, Windows and
+Linux. GitHub builds the three when a change to them reaches `main`. A deploy takes them from
+GitHub, checks them, keeps them in the bucket `penguinslicer-connector` and sends them to Railway
+with the front server. None of this has run against the real GitHub or the real bucket yet, and
+no page links to the programs.
+
+**An ordinary deploy never waits for them and never fails because of them.** When the programs of
+its commit cannot be had, because GitHub is still building, the build failed, or GitHub or
+Cloudflare does not answer, the front server goes on serving the ones it serves now. The deploy
+says why, and ends with status 4 when everything else passed. Deploy again once the cause is gone.
+
+**A deploy meant to ship a change to them** is given one more option:
+
+```
+python3 -m penguin_deploy deploy --commit <commit of main> --require-connector
+```
+
+It then waits up to 30 minutes for GitHub's build, asks for one when GitHub no longer has it, and
+stops before touching either service when the programs cannot be had. When it names a failed
+build, read that build at GitHub under Actions, the workflow Connector. Mend the cause, or run the
+build again there, and then deploy again.
+
+Putting an earlier release back needs nothing more: its programs are in the bucket. A release from
+before these programs existed has none, and the addresses they are downloaded from then answer that there is
+nothing there.
+
 ## Reading the deploy check's report
 
 The deploy check asks the hosted service only what needs no sign-in; it reads no bucket and
@@ -334,6 +369,7 @@ sentence:
 | `mark` | A changing request without the wizard's mark, from another site, is refused |
 | `signed-out` | A request without a sign-in is answered "not signed in" |
 | `docs` | The documentation site's contents page answers with no sign-in, of the release expected and under its locked-down page policy, and the stylesheet it names answers with a year's cache. Well, it prints `ok    docs: GET /docs answered 200 under the page policy; GET /docs/assets/docs.<hash>.css answered 200 with a year's cache`; a `FAIL` names what differed, such as a policy other than the page policy or an asset without the year's cache |
+| `connector` | The printer connector's programs are the ones this deploy shipped, each downloading whole; or, when the release has none, their addresses say so. Asked only by a deploy that knows which to expect |
 | `joints` | The front server's report of its own joints (asked with no sign-in, every moment in it by the front server's own clock) shows: it is of the front service's commit and does the background work; a write to the state bucket answered since it started; a file of the log written since it started, or not yet due (150 seconds after the start); the slice service's version of its commit heard over the private network within five minutes, its log read within the last minute. Asked again every ten seconds for at most 150 seconds; a `FAIL` names each joint still broken, such as "the front server cannot reach R2" or "does not reach the slice service" |
 
 Run it alone at any time with `python3 -m penguin_deploy check`.
