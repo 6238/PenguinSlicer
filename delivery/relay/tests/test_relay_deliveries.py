@@ -1106,6 +1106,52 @@ class TestAfterARestart:
         assert shop.report(job_id)['error']['code'] == 'delivery.print_vanished'
 
 
+    @pytest.mark.parametrize('left_over', ['finished', 'error'])
+    def test_a_left_over_end_with_our_name_does_not_end_a_print_not_yet_shown(
+            self, shop, left_over):
+        """The relay restarts between the start command and the printer showing the print,
+        and the printer's report puts this print's name on the previous print's end: the
+        delivery job goes on, and ends done with its own print."""
+        job_id = self.said_sent(shop)
+        self.taken_up(shop, job_id)
+        for _ in range(int(dl.END_SETTLE_SECONDS // 5) + 2):
+            shop.sync(dict(shop.printing(job_id, percent=100), state=left_over))
+            assert shop.report(job_id)['state'] == 'running'
+            shop.clock.advance(5)
+        shop.sync(shop.printing(job_id, percent=1))
+        assert shop.report(job_id)['state'] == 'running'
+        shop.sync(dict(shop.printing(job_id, percent=100), state='finished'))
+        assert shop.report(job_id)['state'] == 'done'
+
+    def test_an_end_that_stays_the_printers_five_minutes_is_this_prints(self, shop):
+        """The print ended while the relay was away and nothing in the record says it was
+        seen: its end is found once a printer slow to show a print would have shown it."""
+        job_id = self.said_sent(shop)
+        self.taken_up(shop, job_id)
+        finished = dict(shop.printing(job_id, percent=100), state='finished')
+        shop.sync(finished)
+        shop.clock.advance(dl.RESTORED_VANISH_SECONDS - 1)
+        shop.sync(finished)
+        assert shop.report(job_id)['state'] == 'running'
+        shop.clock.advance(1)
+        shop.sync(finished)
+        assert shop.report(job_id)['state'] == 'done'
+
+    @pytest.mark.parametrize('seen', ['acknowledged', 'stage'])
+    def test_a_print_the_record_says_was_seen_ends_at_the_first_report_of_its_end(
+            self, shop, seen):
+        """It ended while the relay restarted; the record holds the connector's
+        acknowledgement (which it gives once the print is seen), or a stage of this print."""
+        job_id = self.said_sent(shop)
+        if seen == 'acknowledged':
+            shop.ack(job_id, True, printer_file=f'Gusset_Plate-{job_id}.gcode.3mf')
+        else:
+            shop.sync(shop.reported(job_id, mc_percent=50))
+        self.taken_up(shop, job_id)
+        shop.sync(dict(shop.printing(job_id, percent=100), state='finished'))
+        assert shop.report(job_id)['state'] == 'done'
+
+
 # --- the delivery job's lines in the log ------------------------------------------------------
 
 class TestLogLines:
