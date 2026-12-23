@@ -3,11 +3,12 @@ connector or the Rust one (README-details.md, "The harness")."""
 
 from harness.process_shop import (FRESH_REPORT_SECONDS, START_SETTLE_SECONDS,
                                   START_SLOW_SECONDS, SYNC_INTERVAL,
-                                  WARNING_REPORT_SECONDS, ProcessShop)
+                                  SYNC_PRINTING_SECONDS, WARNING_REPORT_SECONDS,
+                                  ProcessShop)
 from harness.wire import (Process, ProcessEnded, ProcessSilent, WireFault, chosen_connector,
                           end_all, program, python_connector)
 
 __all__ = ['FRESH_REPORT_SECONDS', 'START_SETTLE_SECONDS', 'START_SLOW_SECONDS',
-           'SYNC_INTERVAL', 'WARNING_REPORT_SECONDS', 'Process', 'ProcessEnded', 'ProcessShop',
-           'ProcessSilent', 'WireFault', 'chosen_connector', 'end_all', 'program',
-           'python_connector']
+           'SYNC_INTERVAL', 'SYNC_PRINTING_SECONDS', 'WARNING_REPORT_SECONDS', 'Process',
+           'ProcessEnded', 'ProcessShop', 'ProcessSilent', 'WireFault', 'chosen_connector',
+           'end_all', 'program', 'python_connector']

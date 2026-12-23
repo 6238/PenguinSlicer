@@ -9,7 +9,7 @@ nothing for a pause the printer has left. They run against any connector that sp
 
 import pytest
 
-from harness import SYNC_INTERVAL, WARNING_REPORT_SECONDS, ProcessShop
+from harness import SYNC_PRINTING_SECONDS, WARNING_REPORT_SECONDS, ProcessShop
 from link_faults import die
 from service_fakes import ALEX
 
@@ -75,13 +75,22 @@ class Warned:
         assert answer.status == 202, answer.body
 
     def press_while_the_printer_is_silent(self):
-        """The printer's reports stop, and the connector is given an answer once its last one is
-        too old to act on: it waits for another."""
+        """The printer's reports stop, and the connector is given an answer as soon as its last
+        one is too old to act on: it waits for another. The silence begins that long before a
+        sync, so that the next sync comes while the last report still tells of the pause."""
+        self.a_sync()
+        self.shop.drive(SYNC_PRINTING_SECONDS - WARNING_REPORT_SECONDS - 1)
         self.shop.printer.quiet(self.shop, 0, 10 ** 6)
-        self.shop.drive(WARNING_REPORT_SECONDS + 1)
+        self.shop.drive(WARNING_REPORT_SECONDS)
         self.press()
-        assert self.shop.drive(SYNC_INTERVAL + 1, lambda: self.answer_state() == 'given')
+        assert self.shop.drive(2, lambda: self.answer_state() == 'given')
         assert self.taken == []
+
+    def a_sync(self):
+        """Until the connector's next sync."""
+        before = len(self.shop.link.delivered)
+        assert self.shop.drive(SYNC_PRINTING_SECONDS + 1,
+                               lambda: self.shop.synced_since(before))
 
     def speak_again(self):
         self.shop.printer.quiet_spells = 0
@@ -136,7 +145,8 @@ def test_a_printer_that_refuses_is_heard_at_once(warned):
     warned.obeys, warned.shop.printer.reply = False, 'FAIL'
     warned.press()
     assert warned.shop.drive(30, lambda: warned.taken == ['ignore'])
-    assert warned.shop.drive(SYNC_INTERVAL - 2, lambda: warned.answer_state() == 'refused')
+    assert warned.shop.drive(SYNC_PRINTING_SECONDS / 2,
+                             lambda: warned.answer_state() == 'refused')
     warned.shop.drive(30)
     assert warned.taken == ['ignore']
 
@@ -208,13 +218,11 @@ def test_an_answer_that_waited_is_not_sent_once_another_warning_shows(warned):
     assert warned.warning()['answers'] == ['try_again', 'ignore']      # a new question
 
 
-def test_an_answer_that_waited_in_vain_is_never_sent_later(tmp_path):
-    """The relay is told at once that it is held, before the next sync's time: the wait here ends
-    between two syncs."""
-    wait = SYNC_INTERVAL - 2
-    warned = Warned(tmp_path, seconds={'warning_report_wait_seconds': wait})
+def test_an_answer_that_waited_in_vain_is_never_sent_later(warned):
+    """The relay is told at once that it is held, before the next sync's time."""
     warned.press_while_the_printer_is_silent()
-    assert warned.shop.drive(wait + 1, lambda: warned.answer_state() == 'lapsed')
+    assert warned.shop.drive(SYNC_PRINTING_SECONDS - 3,
+                             lambda: warned.answer_state() == 'lapsed')
     warned.speak_again()
     warned.shop.drive(90)
     assert warned.taken == []
@@ -225,10 +233,13 @@ def test_an_answer_the_relay_no_longer_gives_is_not_sent_after_its_wait(tmp_path
     warned = Warned(tmp_path, seconds={'warning_report_wait_seconds': 60})
     warned.press_while_the_printer_is_silent()
     warned.forget_the_answer()
-    warned.shop.drive(SYNC_INTERVAL + 1)
+    warned.a_sync()
+    watch = warned.shop.synced['watching']
+    assert watch is not None
     warned.speak_again()
     warned.shop.drive(60)
     assert warned.taken == []
+    assert warned.shop.synced['watching'] == watch      # the same pause of the same watch
 
 
 # --- the connector's own last word ----------------------------------------------------------

@@ -8,7 +8,7 @@ that restarts of either half between the asking, the giving and the sending end 
 stopped by the user who pressed, or lapse it, never "could not be stopped from here". They
 run against any connector that speaks the wire."""
 
-from harness import SYNC_INTERVAL, ProcessShop
+from harness import SYNC_PRINTING_SECONDS, ProcessShop
 from link_faults import die
 from service_fakes import ALEX
 
@@ -125,7 +125,8 @@ def test_a_printer_that_refuses_the_stop_is_heard_at_once(tmp_path):
     shop.printer.stop_obeyed, shop.printer.reply = False, 'FAIL'
     ask(shop, job_id)
     assert shop.drive(30, lambda: shop.printer.stops == 1)
-    assert shop.drive(SYNC_INTERVAL - 2, lambda: print_stop_state(shop) == 'not_stopped')
+    assert shop.drive(SYNC_PRINTING_SECONDS / 2,
+                      lambda: print_stop_state(shop) == 'not_stopped')
     error = shop.status()['current']['print_stop']['error']
     assert error['code'] == 'delivery.printer_refused_stop'
 

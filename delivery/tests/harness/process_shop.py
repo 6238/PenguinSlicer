@@ -35,8 +35,10 @@ from service_fakes import CODE, CONNECTOR
 START_SLOW_SECONDS = 60.0
 START_SETTLE_SECONDS = 300.0
 #: Other figures the tests count from, the Python connector's held to them the same way: how
-#: often it syncs, the age a report may have for a start, and for a warning answer.
+#: often it syncs, at first and while the printer prints; and the age a report may have for a
+#: start, and for a warning answer.
 SYNC_INTERVAL = 5.0
+SYNC_PRINTING_SECONDS = 10.0
 FRESH_REPORT_SECONDS = 15.0
 WARNING_REPORT_SECONDS = 3
 

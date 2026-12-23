@@ -57,7 +57,7 @@ def test_the_two_ends_of_the_wire_agree(tmp_path, connector):
 
 @pytest.mark.parametrize('name', ['START_SLOW_SECONDS', 'START_SETTLE_SECONDS',
                                   'FRESH_REPORT_SECONDS', 'WARNING_REPORT_SECONDS',
-                                  'SYNC_INTERVAL'])
+                                  'SYNC_INTERVAL', 'SYNC_PRINTING_SECONDS'])
 def test_the_harness_has_the_run_loops_figures(name):
     """The tests count from the harness's figures, for any connector."""
     assert getattr(harness, name) == getattr(run_loop, name)
@@ -268,7 +268,7 @@ CAUGHT_BY = {
     'warning-answer-on-an-old-report': {
         'another pause since': _warned(
             warning_answer.test_an_answer_that_waited_is_not_sent_once_another_warning_shows),
-        'waited in vain': (
+        'waited in vain': _warned(
             warning_answer.test_an_answer_that_waited_in_vain_is_never_sent_later)},
     'warning-answer-for-another-pause': {
         'during the sync': _warned(
