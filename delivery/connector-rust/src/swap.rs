@@ -253,6 +253,17 @@ mod tests {
 
     #[test]
     fn a_file_the_system_refuses_is_never_run_as_a_script() {
+        // In a process of its own: while one thread is in `execve`, Linux lets no other thread of the
+        // process start one (EAGAIN), and the tests beside this one do.
+        const ALONE: &str = "PENGUIN_TEST_ALONE";
+        if std::env::var_os(ALONE).is_none() {
+            let name = "swap::tests::a_file_the_system_refuses_is_never_run_as_a_script";
+            let mut test = Command::new(std::env::current_exe().unwrap());
+            let ran = test.args(["--exact", name, "--test-threads=1"]).env(ALONE, "1").output().unwrap();
+            let said = String::from_utf8_lossy(&ran.stdout);
+            assert!(ran.status.success() && said.contains("1 passed"), "{said}");
+            return;
+        }
         let folder = Folder::new();
         let bad = folder.at(&format!("bad{}", std::env::consts::EXE_SUFFIX));
         let marker = folder.at("marker");
