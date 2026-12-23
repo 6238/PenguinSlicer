@@ -49,7 +49,7 @@ def test_the_whole_documentation_passes_the_check(capsys):
 
 def test_every_rendered_page_and_the_help_texts_module_equal_their_sources(capsys):
     assert DOCS_USER_PYTHON.exists(), (
-        f"{DOCS_USER_PYTHON} is missing: run make -C docs/user install, which the render check needs")
+        f"{DOCS_USER_PYTHON} is missing: run make -C front install, which the render check needs")
     start = time.perf_counter()
     run = subprocess.run([str(DOCS_USER_PYTHON), str(ROOT / "docs" / "user" / "render.py"), "--check"],
                          capture_output=True, text=True, timeout=None)

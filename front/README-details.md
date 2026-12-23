@@ -5650,7 +5650,8 @@ front server only reads them, and its image holds them because it holds `front/s
   Mon 2026-12-21, `docs/user/render.py --check` with `docs/user/.venv/bin/python` (this project's
   environment lacks the pinned Markdown library), so a rendered page or the wizard's help texts'
   module that differs from its sources byte for byte fails the suite (under a second; a missing
-  `docs/user/.venv` fails it naming `make -C docs/user install`). `tests/test_rules.py` holds
+  `docs/user/.venv` stops `make -C front test` before its first test; `make -C front install`
+  makes it). `tests/test_rules.py` holds
   the four routes to the contract's rows of phase "documentation" and the page files' marking;
   `tests/test_identity.py` the four paths without a sign-in; `tests/test_seams.py` the loop
   `docs_lines` and its stop among an application's loops and drain-end calls.

@@ -16,15 +16,23 @@ BOUNDED = MALLOC_ARENA_MAX=2 prlimit --as=$$(numfmt --from=iec $(RUN_MEMORY)) --
 PYTEST = $(BOUNDED) $(PYTHON) -m pytest -c $(CURDIR)/pyproject.toml --rootdir=$(CURDIR)
 
 # The front server's Python environment, with its test tools.
+# The render check of the fast suite runs in docs/user's environment (tests/test_docs_check.py),
+# so that one is made too.
 install:
 	$(UV) sync --project $(CURDIR)
+	$(MAKE) --no-print-directory -C $(CURDIR)/../docs/user install
+
+.PHONY: docs-environment
+docs-environment:
+	@test -x $(CURDIR)/../docs/user/.venv/bin/python || { \
+	  echo "docs/user has no environment, which the render check needs: run make -C front install" >&2; exit 1; }
 
 # The fast suite: no real Orca, no network beyond loopback, no waiting, no fixed ports.
 # Random order on every run (pytest-randomly prints the seed; rerun one order with
 # `--randomly-seed=<seed>`).
 # Quiet (-q), so a passing run stays under a hundred lines; the seed is printed here, since -q
 # hides pytest-randomly's own header. On WORKERS processes (workers.mk).
-test test-parallel:
+test test-parallel: docs-environment
 	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
 	$(PYTEST) -q -n $(WORKERS) $(SLOWEST) -p randomly --randomly-seed=$$seed $(CURDIR)/tests
 
