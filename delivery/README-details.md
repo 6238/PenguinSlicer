@@ -1413,7 +1413,11 @@ outlives the connector and the relay, alone or together:
   When the relay followed that last start's print to the printer's own report of its end
   (its delivery job `done`), `previous_start` carries `ended: true`, and the connector holds
   nothing for it, dropping a hold its note rebuilt, so that a connector restarted during a
-  print that then finished does not hold the next send for minutes.
+  print that then finished does not hold the next send for minutes. That is so once the start
+  is `START_SETTLE_SECONDS` old. A younger one holds the printer whatever the relay says, since
+  the end it read may have been left over from the print before. A print that truly ended
+  sooner than that, with the connector restarted since, therefore keeps the next send in
+  `waiting_for_earlier_print` until its start is five minutes old; a cancel still ends it.
 
 While a job waits for an earlier start, its stage is `waiting_for_earlier_print`, "Waiting
 for the printer to show that no earlier print is about to start": true of a start known to
@@ -1451,7 +1455,11 @@ Otherwise it is the previous print's end with our name already on it: "not showi
 print yet", counted towards `START_SETTLE_SECONDS` like any other picture without our
 print. The relay holds to the same rule: it moves a job to `printing` on its own only when
 the printer's report names the file under a going state; an end is taken from the
-connector's acknowledgement.
+connector's acknowledgement. A delivery job the relay took up after a restart, its start
+command said sent and its print never seen, has no such acknowledgement to come: there an
+end counts once the gate's yes is `RESTORED_VANISH_SECONDS` old (the same five minutes).
+Taken sooner, a left-over end would tell a restarted connector that the start had ended, and
+let a second start command go.
 
 #### Two limits that wait for the real printer
 
@@ -2274,6 +2282,37 @@ a removal, an ended delivery job, a print stop and the index followed; a pairing
 collected anywhere is undone and one collected through the other relay is not; a relay stood
 down writes nothing in its rounds and reads the store for what it does not know; the new
 relay's own send is not taken twice.
+
+### A reading that was overtaken
+
+A record is read from the store, or written to it, some time before the outcome is held in memory, and
+another thread may hold a later one in between. The store's markers say that two contents
+differ, never which is later. So a record in memory counts its changes (`_Group.moves`, `_Delivery.moves`):
+whoever reads or writes notes the count first and holds the outcome only when the count has not moved since
+(`_take`, `_take_delivery`). Overtaken, a reading is made again (`_read_held`, `_read_delivery`, at most
+`READ_TRIES`, 5, times in one call), and a write that was overtaken reads the record once more
+(`_written`). Every change of a printer connector record or printer record in memory goes through `_hold`,
+which also keeps the index of code hashes. The index counts how often it was dropped
+(`_drop_index`), and a reading of it begun before a drop is made again.
+
+What each part guarantees:
+
+- **The store.** A write names the marker it was worked out from (`if_marker`) or that there is no record
+  (`if_absent`), and the store takes it or refuses it as one step. So the writes of one record, by
+  either of two relays, stand in one line, and none is lost in the store. A `get` after a finished `put` gives
+  that write or a later one (believed for R2, which documents strong consistency). **A `delete` has no
+  condition**: a record written between a relay's last look and its delete goes with it.
+- **This relay's own writes.** Memory never goes back behind a write this relay has finished and held.
+- **The other relay's writes.** Memory never goes back behind one this relay has held. One written after
+  the last reading is found at the next: at each need within the overlap, and in the first round after it.
+
+Sound without it: a group's first reading (nothing can write the group here before it is held, and a second
+first reading gives way to the one held); the delivery jobs found in a reading again (one held is never
+replaced, and one deleted meanwhile is a day past its end and is deleted again next round); the paired-printer
+record of before (held again after its removal, it is removed again next round). The front server keeps no
+configuration in memory: it reads it at each request and writes it on the marker the page's save was based on.
+
+*Tests* (`relay/tests/test_relay_read_again.py`): each orders the reading and the write on one thread.
 
 ## Supportable from the server
 
@@ -3400,7 +3439,12 @@ of the gate kept for the process it named, its stage `waiting_for_connector`, `s
 `sequence` plus one. A print taken up as `printing` (its start command said sent) may not
 have been shown by the printer yet, which the record cannot say: until this process sees
 it under way, it vanishes only after five minutes of reports without it
-(`RESTORED_VANISH_SECONDS`, the connector's `START_SETTLE_SECONDS`), not two. A record whose cancel was written before the restart and whose job
+(`RESTORED_VANISH_SECONDS`, the connector's `START_SETTLE_SECONDS`), not two. Until its start
+is five minutes old, counted from the gate's yes, an end that names its file is not taken for
+this print's, since it may be the previous print's with our name already on it
+([How a start is decided](#how-a-start-is-decided)), unless the record says the print was
+seen: a stage of it marked, or the connector's acknowledgement (`printer_file`).
+A record whose cancel was written before the restart and whose job
 was not collected ends `cancelled` at once. A record that is not a JSON object, has no
 `format`, is of a format above `records.FORMAT` (1), lacks a field the relay reads, or
 holds a time it cannot read is refused: a `record_unreadable` line, and `StoreUnavailable`
@@ -3435,7 +3479,11 @@ sync. Nothing in either record is enough to start a print or pose as a connector
 goes on from its record, its `sequence` one more, its figures `null` until the next sync;
 a print said sent and not yet shown, taken up after a restart, does not vanish in four
 minutes of an idle printer and ends done once shown, vanishes after five that never show
-it, and has the usual two minutes once seen (`test_relay_deliveries.TestAfterARestart`);
+it, and has the usual two minutes once seen; a left-over end with its name does not end it
+in the start's first five minutes, one that stays longer does, and a print the record says
+was seen ends at once
+(`test_relay_deliveries.TestAfterARestart`), so that no second start goes when the connector
+restarts too (`test_start_decided.py`);
 a restart between the gate's yes and the command gives no second yes to another process; a
 cancel written before a restart ends the waiting job; the 3 minutes count from `sent_at`
 across a restart; a store that fails the write of the grant gets no yes; a record of
@@ -6445,7 +6493,8 @@ Hypothesis takes pytest-timeout's failure for a failing example too, and shrinki
 run for five minutes past the limit. So each property test ends within its time limit plus one
 more run of the sequence that failed, a few seconds at most. The limit is 120 s
 (`PROPERTY_GUARD_SECONDS` in `tests/link_faults.py`), since they start some hundreds of processes
-between them. It is a hang guard.
+between them. It is a hang guard, far above what a test takes: a limit reached on a busy
+machine would look like a failing sequence.
 
 The three property tests hear the printer through the connector's own `PrinterLink`, over
 `ShopLibrary` in `tests/link_faults.py`: a stand-in for the printer library that merges

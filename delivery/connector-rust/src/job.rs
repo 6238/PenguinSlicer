@@ -322,7 +322,11 @@ impl JobRun<'_> {
         }
         let name = suffixed_name(&safe_file_name(filename), id);
         let hold = self.run.state().hold.clone();
-        if previous["ended"] == true {
+        let age_s = age(&previous["age_s"]);
+        let settled = age_s.is_some_and(|age_s| age_s >= self.run.shared.timing.start_settle_seconds);
+        // The word that a younger start ended is not enough: the end PenguinSlicer read may be the previous
+        // print's, left over, and the print still to come. It holds like any other.
+        if previous["ended"] == true && settled {
             // PenguinSlicer followed that print to the printer's own report of its end, so it is settled,
             // and the hold rebuilt for it goes. So does one from a note that names another start: the last
             // start is the note's or a later one, granted only once the note's had settled.
@@ -333,7 +337,6 @@ impl JobRun<'_> {
                 format!("the printer's earlier print {name} (job {id}) has ended, as PenguinSlicer saw");
             return self.note("earlier_print_ended", &text, json!({}));
         }
-        let age_s = age(&previous["age_s"]);
         if hold.is_some() {
             if !self.note_overtaken(id, &name, age_s) {
                 // The note already holds the printer for that start, and takes the grant's age.
