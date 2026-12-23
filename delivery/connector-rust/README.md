@@ -17,7 +17,7 @@ open.
 | Command | What it does |
 |---|---|
 | `make install` | Fetches the libraries of `Cargo.lock` once. It is the only one of these that reaches the network, but for `make build` |
-| `make test` | The fast suite, in random order, in about two seconds once built. `SEED=<n>` runs one order again |
+| `make test` | The fast suite, in random order, in about ten seconds once built. `SEED=<n>` runs one order again |
 | `make lint` | The formatter's and the linter's check, a warning being a fault |
 | `make build` | This computer's file in `out/here`, built as the released files are |
 
@@ -39,11 +39,14 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/printer_values.rs` | What is known or believed of a printer: every message whole, limits, waits and names, each marked seen, believed or a choice. `../connector/tests/fixtures/printer-values.json` holds both connectors to the same values |
 | `src/timing.rs` | The connector's own intervals, with the options of `run` the help does not show |
 | `src/system.rs` | The computer's clock, threads and chance |
+| `src/connections/` | The connections to a printer. `secure.rs` is the only file that names the TLS library, and gives a connection only once the certificate has named the printer's serial number (`certificate.rs`), so the access code goes to no other device. `status_port.rs` is a small MQTT client that never sends a command twice, `file_port.rs` the visits to the file port, `port.rs` the two as one interface, and `announcements.rs` hears a printer announce itself |
+| `src/connection_check.rs` | The six steps of the connection check with their sentences, and the check of a printer to be added |
+| `src/camera_reader.rs`, `src/chamber_light.rs`, `src/camera_pictures.rs` | A picture from the printer's camera, the light turned on for it and put back, and the asks PenguinSlicer makes |
 | `src/python_json.rs` | JSON, byte for byte as the Python connector writes it |
 | The modules of one line | Not ported yet. Each names the Python module it is for |
 | `src/wire.rs`, `src/bin/connector-test-build.rs` | The test build, which speaks the plan's [wire](../../docs/plans/2026-12-23-rust-connector-plan.md#the-wire) with the harness. It is behind the feature `test-build`, and no released file holds it |
 | `scripts/build.sh`, `scripts/pack.py`, `scripts/identity.py` | One system's file, the joining of the three into a connector version, and which code a checkout is |
-| `tests/` | The programs run whole against a server on loopback, on Python's standard library, and the test build started by the harness of printer delivery's tests |
+| `tests/` | The programs run whole against a server on loopback, on Python's standard library, and the test build started by the harness of printer delivery's tests. `test_connections.py` drives the connections, through `programs/connections.rs`, against printer delivery's simulated printer and camera, whose certificates `openssl` makes |
 
 ## Rules the code keeps
 
@@ -95,7 +98,12 @@ Windows, which has none, and one of Ctrl-C in a program that waits runs on Windo
 A Mac program, one for both kinds of processor, is 3.4 MB (1.9 MB in its zip), the Windows one 2.0 MB
 and the Linux one 2.2 MB.
 
-**Believed**, since no computer of a user's has run it:
+**Believed** of a printer, since the connections have met only the simulated one: that an H2S's file
+port takes one of the ciphers the TLS library offers under TLS 1.2 (ECDHE with GCM or ChaCha20). If it takes none, no
+file can be sent until `secure.rs` uses another library; the event `printer_tls` of a Python connector tells
+which cipher it takes. What else is believed is marked in `src/printer_values.rs` and `src/camera_reader.rs`.
+
+**Believed** of the program, since no computer of a user's has run it:
 
 - that the Mac file runs on Apple's Intel computers and on macOS 11, and the Windows file on Windows
   10 and 11;
