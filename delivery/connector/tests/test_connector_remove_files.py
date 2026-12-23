@@ -241,7 +241,6 @@ class TestNoJobHandedOnDuringARemoval(RemovalCase):
     and a held sync's answer hands a job on from its own thread."""
 
     def test_a_job_handed_on_by_a_held_answer_waits_for_the_delete(self):
-        bound = 5                                           # a bound, never a wait
         watched = _WatchedLock(self.loop._hand_lock, 'held-answer')
         self.loop._hand_lock = watched
         operations, deleting = [], threading.Event()
@@ -250,7 +249,7 @@ class TestNoJobHandedOnDuringARemoval(RemovalCase):
         def delete(remote_name):
             operations.append('delete begins')
             deleting.set()
-            watched.attempted.wait(bound)                   # the held answer is at the lock
+            watched.attempted.wait()                   # the held answer is at the lock
             operations.append('delete ends')
             return pr.REMOVED, '250 Delete operation successful.'
 
@@ -265,10 +264,10 @@ class TestNoJobHandedOnDuringARemoval(RemovalCase):
         held = threading.Thread(target=self.loop._maybe_start_job, args=(dict(JOB),),
                                 name='held-answer')
         loop_thread.start()
-        assert deleting.wait(bound)
+        assert deleting.wait()
         held.start()
-        held.join(bound)
-        loop_thread.join(bound)
+        held.join()
+        loop_thread.join()
         assert not held.is_alive() and not loop_thread.is_alive()
         assert watched.waited
         assert operations[:3] == ['delete begins', 'delete ends', 'upload']

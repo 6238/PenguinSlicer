@@ -91,7 +91,7 @@ STAMPS = {
 }
 
 #: The most calls one test keeps the details of; past it they are only counted, so a loop
-#: that polls the real clock cannot fill memory before pytest-timeout ends it.
+#: that polls the real clock cannot fill memory before it is ended as stuck.
 MAX_KEPT = 100
 
 

@@ -18,7 +18,7 @@ from penguin_delivery_relay import deliveries as dl
 from penguin_delivery_relay import errors
 
 from link_faults import BASE, CONTENT, DOWNLOAD_FAULTS, EXCHANGES, FAULTS, Canned, ConnectorDied, Shop
-from link_faults import PROPERTY_GUARD_SECONDS, PROPERTY_SETTINGS, check_start_path
+from link_faults import PROPERTY_SETTINGS, check_start_path
 
 # Generous for any honest backoff, far below a tight loop (which makes one a tick).
 MAX_REQUESTS_PER_SECOND = 1.5
@@ -448,7 +448,6 @@ def assert_started_only_on_fresh_word_of_a_free_printer(shop):
 
 
 @pytest.mark.properties
-@pytest.mark.timeout(PROPERTY_GUARD_SECONDS)
 @settings(PROPERTY_SETTINGS, max_examples=60)
 @given(faults=fault_lists, outages=printer_off,
        down=st.one_of(st.integers(0, 60), st.integers(0, 400)),

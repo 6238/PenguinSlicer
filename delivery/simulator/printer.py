@@ -92,7 +92,7 @@ def _certificate_of(common_name):
         key, cert = os.path.join(folder, 'key.pem'), os.path.join(folder, 'cert.pem')
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout',
                         key, '-out', cert, '-days', '1', '-subj', f'/CN={common_name}'],
-                       check=True, capture_output=True, timeout=60)
+                       check=True, capture_output=True)
         with open(cert, 'rb') as certificate, open(key, 'rb') as private:
             return certificate.read(), private.read()
 
@@ -360,6 +360,12 @@ def _encode_string(text):
 class SimulatedPrinter:
     """Start with `start()`, stop with `stop()`; or use it as a context manager."""
 
+    #: How long, in real seconds, `stop()` waits for each thread: past it, it fails. Shutting
+    #: the sockets down ends every thread at once.
+    STOP_CEILING_S = 5.0
+    #: How long `wait_for` waits. The suites set both to None: no real time ends a wait there.
+    WAIT_S = 10
+
     def __init__(self, scenario, *, serial='0930SIM00000001', access_code='12345678',
                  upload_bytes_per_second=None, clock=None, wait=None,
                  certificate_serial=None, host='127.0.0.1', status_port_late=False,
@@ -450,9 +456,7 @@ class SimulatedPrinter:
         self._threads = []
         self._sockets = []
         self._stopping = threading.Event()
-        # How long, in real seconds, `stop()` waits for each thread: a ceiling, past which
-        # it fails. Shutting the sockets down ends every thread at once.
-        self.stop_ceiling = 5.0
+        self.stop_ceiling = self.STOP_CEILING_S
 
     # -- lifecycle ---------------------------------------------------------------------
 
@@ -601,11 +605,11 @@ class SimulatedPrinter:
         with self.changed:
             self.changed.notify_all()
 
-    def wait_for(self, predicate, timeout=10):
+    def wait_for(self, predicate, timeout=...):
         """Wait, on an event, until `predicate()` holds for the printer's own record (a
-        login seen, a file stored). Returns whether it did."""
+        login seen, a file stored), for WAIT_S unless given a time. Returns whether it did."""
         with self.changed:
-            return self.changed.wait_for(predicate, timeout)
+            return self.changed.wait_for(predicate, self.WAIT_S if timeout is ... else timeout)
 
     def _listen(self, handler, port=0, *, listening=True):
         """Bind a port on the printer's host (127.0.0.1 unless it was given another). Not

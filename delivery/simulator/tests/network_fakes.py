@@ -12,23 +12,24 @@ the client reconnects, the printer says nothing" is a sequence, not a race with 
 timer. A client being stopped or disconnected leaves the gate at once, as it leaves paho's
 own delay: at its arrival when it is stopped already, and otherwise on the wake that the
 gate's own `loop_stop` and `disconnect` give it. A client found stopped with no such wake
-is still waiting, and fails at the ceiling.
+is still waiting.
 
-Every wait here ends on an event; each real timeout is a ceiling (`CEILING`), and reaching
-one fails the test: `wait_for_pending` and `Arrivals.wait_until` raise in the test, and a
-client that waits at the gate past it raises on paho's thread and is kept in
-`ReconnectGate.failures`, which the suite's fixture turns into the test's failure."""
+Every wait here ends on an event, whatever the real time it takes; one that never comes is a
+stuck test (test_support/slow_and_stuck.py). A `ceiling` is given by the tests of these fakes
+alone: `wait_for_pending` and `Arrivals.wait_until` raise there in the test, and a client that
+waits at the gate past it raises on paho's thread and is kept in `ReconnectGate.failures`,
+which the suite's fixture turns into the test's failure."""
 import threading
 
 from paho.mqtt import client as paho
 
-CEILING = 10.0
+from slow_and_stuck import waiting_for
 
 
 class ReconnectGate:
     """paho's reconnect delay, replaced by a wait the test ends with `release()`."""
 
-    def __init__(self, ceiling=CEILING):
+    def __init__(self, ceiling=None):
         self.ceiling = ceiling
         self._cond = threading.Condition()
         self._waiting = []           # clients waiting to reconnect
@@ -45,7 +46,9 @@ class ReconnectGate:
         """Block until `count` clients wait to reconnect: the event "the library noticed
         the drop"."""
         with self._cond:
-            if not self._cond.wait_for(lambda: len(self._waiting) >= count, self.ceiling):
+            with waiting_for('an MQTT client to notice the drop and come to reconnect'):
+                came = self._cond.wait_for(lambda: len(self._waiting) >= count, self.ceiling)
+            if not came:
                 raise AssertionError(
                     f'{count} MQTT client(s) never came to reconnect within '
                     f'{self.ceiling:g} s ({len(self._waiting)} did): the drop was not noticed')
@@ -170,7 +173,7 @@ class Arrivals:
     """The status documents a PrinterLink received, counted on the printer library's own
     message callback (PrinterLink's `on_document` hook)."""
 
-    def __init__(self, ceiling=CEILING):
+    def __init__(self, ceiling=None):
         self.ceiling = ceiling
         self._cond = threading.Condition()
         self.count = 0
@@ -194,8 +197,10 @@ class Arrivals:
             if predicate():
                 return
             start = self.count
-            if not self._cond.wait_for(lambda: self.count > start and predicate(),
-                                       self.ceiling):
+            with waiting_for(f"{what}, on the printer library's message callback"):
+                came = self._cond.wait_for(lambda: self.count > start and predicate(),
+                                           self.ceiling)
+            if not came:
                 raise AssertionError(f'{what} never arrived: the library\'s message '
                                      f'callback did not wake the wait within '
                                      f'{self.ceiling:g} s')

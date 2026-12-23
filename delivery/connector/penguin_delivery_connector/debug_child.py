@@ -130,7 +130,7 @@ def main():
     threading.Thread(target=listen, daemon=True).start()
     # The parent ends it at its limit; this ends it if the parent cannot.
     def last():
-        threading.Event().wait(given['time_limit_s'] + 10)
+        threading.Event().wait(given['own_end_s'])
         os._exit(4)
 
     threading.Thread(target=last, daemon=True).start()

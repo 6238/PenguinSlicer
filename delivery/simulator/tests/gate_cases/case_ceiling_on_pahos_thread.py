@@ -18,5 +18,5 @@ def test_a_client_reaches_the_ceiling_on_pahos_thread(reconnects):
     reconnects.ceiling = 0
     thread = threading.Thread(target=reconnects._reconnect_wait, args=(Client(),))
     thread.start()
-    thread.join(network_fakes.CEILING)           # a ceiling
+    thread.join()           # a ceiling
     assert not thread.is_alive()

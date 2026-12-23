@@ -6487,14 +6487,10 @@ caught by the random sequences as well. Two are caught only by the fixed sequenc
 after the start command): the random sequences no longer reach them, so with either fault
 put back `make -C delivery test-properties` passes and only the fast suite fails.
 
-**A real bug fails the properties target within about a minute.** A failing sequence is
-reported as it was found, never shrunk (`PROPERTY_SETTINGS` in `tests/link_faults.py`):
-Hypothesis takes pytest-timeout's failure for a failing example too, and shrinking it could
-run for five minutes past the limit. So each property test ends within the per-test limit
-of 120 s (`PROPERTY_GUARD_SECONDS`) plus one more run of the sequence that failed, a
-few seconds at most, and the target, three tests on two workers, within about a minute
-unless one hangs. The limit is far above what a test takes (up to 28 s, on Wed 2026-12-23):
-reaching it on a busy machine would look like a failing sequence.
+**A real bug fails the properties target within about a minute** on a machine that is not
+busy. A failing sequence is reported as it was found, never shrunk (`PROPERTY_SETTINGS` in
+`tests/link_faults.py`). The target, three tests on two workers, has no limit of time: on a
+busy machine it takes longer and says the same.
 
 The three property tests hear the printer through the real `PrinterLink`, over
 `ShopLibrary` in `tests/link_faults.py`: a stand-in for the printer library that merges
@@ -6516,10 +6512,14 @@ a start command); no hold past `START_SETTLE_SECONDS` of whole, fresh pictures a
 gate; nothing after a final state. Each test gets its own app, temporary directory and
 fake clocks; pytest-randomly shuffles the order.
 
-**No test can hang.** Three layers. First, a hard limit per test from outside the test:
-pytest-timeout (a dev dependency) fails any test of the fast suite, the simulated-printer
-suite, the upstream check or the together run that runs past 30 s (`timeout` in
-`pyproject.toml`). Second, every sleep a test injects into the connector (the run loop's, the
+**No test passes or fails by how long it took, and none can hang.** The machine's load changes
+how long a run takes and nothing else. A test over `slow_test_s` (`pyproject.toml`, 5 s) passes
+and is named at the end of the run, on a line that begins `SLOW:`. A test that is stuck is ended
+by three layers, none of which times it. First, from outside the test,
+`test_support/slow_and_stuck.py` watches each test of every target that runs pytest and fails the
+one in which, for 60 s, nothing could run, neither in the test's process nor in one it started, or
+which has used 900 s of processor time; the failure says what the test waited for and shows every
+thread. Waiting for a processor is not counted, so a busy machine brings neither nearer. Second, every sleep a test injects into the connector (the run loop's, the
 configuration wait's, each command's) is bounded by `conftest.py` with
 `connector_fakes.SleepBound`: past two days of simulated time (`SLEEP_LIMIT_SECONDS`) or
 100,000 calls (`SLEEP_LIMIT_CALLS`) the test fails
@@ -6529,9 +6529,12 @@ bounded too. Third, the fake clocks of both halves count their steps and fail pa
 1,000,000 (`CLOCK_STEP_LIMIT`), so a loop that moves simulated time cannot grow without limit (the connector's
 clock keeps every sleep in `slept`, which is then at most that long). The shop of
 `tests/link_faults.py` bounds its connectors' job threads to twelve simulated hours
-(`JOB_SLEEP_LIMIT_SECONDS`), and every wait on a real thread or
-event has a timeout far above the time it should take, so a wait that is not woken fails
-rather than passes. A start path that waits for ever fails in under a second.
+(`JOB_SLEEP_LIMIT_SECONDS`). A wait on a real thread or event has no limit of its own
+(`event.wait()`, never `event.wait(10)`), and the limits printer delivery itself puts on a real
+wait, a socket's, the printer library's, a thread's end at a stop, are out in the suites
+(`test_support/no_real_limits.py`): what a test waits for comes, however late, and a limit is
+tested by the clock a test moves or by a limit of 0. A start path that waits for ever fails in
+under a second.
 
 When running a regression or anything that might hang by hand, bound the process that
 would hang, not a wrapper around it: run pytest straight from the project's environment

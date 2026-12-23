@@ -183,9 +183,7 @@ def same_shape(actual, expected, where='answer'):
 class Clock:
     """The front server's clock, moved by the test: `now()`, `sleep(seconds, stop)` and
     `wake()`. A sleeper waits for the test to move the clock past its deadline, or for its
-    stop event; the real wait has a ceiling that fails the test when it is reached."""
-
-    CEILING_S = 10.0
+    stop event, however long that takes in real time."""
 
     def __init__(self, now=START):
         self._now = now
@@ -212,7 +210,7 @@ class Clock:
             calls = self.calls
             self._now += seconds
             self._changed.notify_all()
-            if not self._changed.wait_for(lambda: self.calls > calls, self.CEILING_S):
+            if not self._changed.wait_for(lambda: self.calls > calls):
                 raise AssertionError('no sleeper slept again after the clock moved')
 
     def sleep(self, seconds, stop):
@@ -222,9 +220,7 @@ class Clock:
             self.sleepers += 1
             self._changed.notify_all()
             try:
-                if not self._changed.wait_for(
-                        lambda: stop.is_set() or self._now >= deadline, self.CEILING_S):
-                    raise AssertionError('a sleeper on the fake clock reached its ceiling')
+                self._changed.wait_for(lambda: stop.is_set() or self._now >= deadline)
             finally:
                 self.sleepers -= 1
                 self._changed.notify_all()
@@ -232,7 +228,7 @@ class Clock:
 
     def wait_for_sleepers(self, count):
         with self._changed:
-            if not self._changed.wait_for(lambda: self.sleepers >= count, self.CEILING_S):
+            if not self._changed.wait_for(lambda: self.sleepers >= count):
                 raise AssertionError(f'{count} sleepers never came')
 
 

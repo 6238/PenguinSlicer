@@ -12,9 +12,6 @@ import pytest
 from connector_fakes import StepExecutor
 from test_pairing_together import Shop
 
-#: A ceiling on a real wait for the held sync's thread to end, reached only by a test that
-#: is already failing.
-CEILING_S = 10.0
 
 
 class OneHeldThread:
@@ -37,9 +34,9 @@ class OneHeldThread:
         thread.start()
 
     def wait(self):
-        assert self.ended.wait(CEILING_S), 'the held sync never ended'
+        assert self.ended.wait(), 'the held sync never ended'
         for thread in self.threads:
-            thread.join(CEILING_S)
+            thread.join()
         self.ended.clear()
 
 

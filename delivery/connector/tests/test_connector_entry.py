@@ -440,7 +440,7 @@ class TestConnectorStarted(EntryTestCase):
                    'print(p.CODE_OF, m.CODE_OF)\n')
         done = subprocess.run(
             [sys.executable, '-I', '-c', f'import sys; sys.path.insert(0, {str(folder)!r})\n'
-             + program], capture_output=True, text=True, timeout=60,
+             + program], capture_output=True, text=True, timeout=None,
             env={'PYTHONPATH': os.pathsep.join(sys.path)})
         self.assertEqual(done.stdout.split(), ['fedcba987654', 'fedcba987654'], done.stderr)
 

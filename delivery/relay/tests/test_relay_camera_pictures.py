@@ -167,7 +167,7 @@ def test_an_ask_ends_a_held_sync_at_once(bench):
     held.start()
     bench.clock.wait_for_sleepers(1)
     picture = bench.ask()
-    held.join(10)
+    held.join()
     assert [a['picture'] for a in answers[0]['pictures_asked']] == [picture]
 
 
@@ -193,11 +193,11 @@ def test_a_fetch_waits_for_the_picture_and_says_when_it_is_still_being_taken(ben
 
     page = fetching()
     bench.clock.advance(bench.relay.settings.picture_hold_s)
-    page.join(10)
+    page.join()
     assert (answers[0].status, answers[0].body['state']) == (202, 'taking')
     page = fetching()
     bench.taken(picture)
-    page.join(10)
+    page.join()
     assert answers[1].status == 200
 
 

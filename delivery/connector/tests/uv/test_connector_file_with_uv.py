@@ -123,7 +123,7 @@ class Served:
             self.running = False
             self.server.shutdown()
             self.server.server_close()
-            self.thread.join(timeout=10)
+            self.thread.join()
 
 
 class Setup:
@@ -144,7 +144,7 @@ class Setup:
         self.deploy()
         self.folder = root / folder_name
         self.folder.mkdir(parents=True)
-        with urllib.request.urlopen(f'{self.served.address}/connector.py', timeout=10) as r:
+        with urllib.request.urlopen(f'{self.served.address}/connector.py', timeout=None) as r:
             self.script = self.folder / 'connector.py'
             self.script.write_bytes(r.read())
         self.env = {k: v for k, v in os.environ.items()

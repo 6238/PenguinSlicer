@@ -712,7 +712,7 @@ def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
                               daemon=True)
     thread.start()
     try:
-        assert ready.wait(10)                                  # a ceiling
+        assert ready.wait()
         sim = holder['printer']
         link = pr.PrinterLink('127.0.0.1', sim.serial, sim.access_code, ports=sim.ports,
                               clock=clock, whole_report_seconds=0)   # the gate open
@@ -746,7 +746,7 @@ def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
             link.disconnect()
     finally:
         stop.set()
-        thread.join(10)                                         # a ceiling
+        thread.join()
     assert not thread.is_alive()
     text = out.getvalue()
     assert f'MQTT {sim.mqtt_port}, FTPS {sim.ftps_port}' in text
@@ -1090,7 +1090,7 @@ class _MqttClient:
     sends one connection: every read is of a packet the test knows is coming."""
 
     def __init__(self, sim, access_code=None):
-        raw = socket.create_connection(('127.0.0.1', sim.mqtt_port), timeout=10)  # a ceiling
+        raw = socket.create_connection(('127.0.0.1', sim.mqtt_port), timeout=None)
         self.conn = _client_tls().wrap_socket(raw)
         body = (sp._encode_string('MQTT') + bytes([4, 0xC2]) + struct.pack('!H', 60)
                 + sp._encode_string('test') + sp._encode_string('bblp')
@@ -1122,7 +1122,7 @@ class _MqttClient:
 
 def _ftps_login(sim, access_code):
     """Log in on the file port as the printer library does; the reply to PASS."""
-    raw = socket.create_connection(('127.0.0.1', sim.ftps_port), timeout=10)  # a ceiling
+    raw = socket.create_connection(('127.0.0.1', sim.ftps_port), timeout=None)
     conn = _client_tls().wrap_socket(raw)
     reader = conn.makefile('rb')
     try:
@@ -1177,7 +1177,7 @@ def test_one_port_only_listens(scenario, listening, closed):
     with SimulatedPrinter(scenario) as sim:
         assert set(sim.ports) == {'mqtt', 'ftps'} and sim.ports[closed]  # a port, refused
         with pytest.raises(ConnectionRefusedError):
-            socket.create_connection(('127.0.0.1', sim.ports[closed]), timeout=10).close()
+            socket.create_connection(('127.0.0.1', sim.ports[closed]), timeout=None).close()
         if listening == 'mqtt':
             client = _MqttClient(sim)
             assert client.return_code == 0
@@ -1206,7 +1206,7 @@ def test_a_failed_handshake_is_a_tls_failure_to_the_client(port):
     """The port answers, and the secure connection fails with a reason: neither refused nor
     a silence."""
     with SimulatedPrinter('tls_fail') as sim:
-        raw = socket.create_connection(('127.0.0.1', sim.ports[port]), timeout=10)
+        raw = socket.create_connection(('127.0.0.1', sim.ports[port]), timeout=None)
         try:
             with pytest.raises(ssl.SSLError, match='(?i)handshake'):
                 _client_tls().wrap_socket(raw)
@@ -1388,7 +1388,7 @@ def test_as_recorded_the_simulator_waits_each_messages_after_s():
                               daemon=True)
     thread.start()
     try:
-        assert ready.wait(10)                                   # a ceiling
+        assert ready.wait()
         sim = holder['printer']
 
         def round_after(seconds):
@@ -1403,7 +1403,7 @@ def test_as_recorded_the_simulator_waits_each_messages_after_s():
         assert round_after(50.0) == 2                           # nothing until a start
     finally:
         stop.set()
-        thread.join(10)                                         # a ceiling
+        thread.join()
     assert not thread.is_alive()
     assert '"get_version"' in out.getvalue()
 
@@ -1455,7 +1455,7 @@ class TestAStopObeyed(SimTestCase):
         self.going()
         client = self.link._printer.mqtt_client._client         # paho, as the connector has it
         sent = client.publish(f'device/{self.sim.serial}/request', json.dumps(STOP_ORCA), qos=1)
-        sent.wait_for_publish(self.arrivals.ceiling)            # a ceiling: the PUBACK
+        sent.wait_for_publish()            # the PUBACK
         self.assertTrue(sent.is_published())
         self.assertTrue(self.sim.wait_for(lambda: self.sim.stops))
         self.assertEqual(self.sim.stops, [(STOP_ORCA['print'], 1, True)])
