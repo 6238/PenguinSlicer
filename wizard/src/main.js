@@ -255,7 +255,8 @@ const settingsStep = createSettingsStep({
 });
 // the plate's changes as a map, as the Settings step's check sends them
 const changesMap = () => Object.fromEntries(settings.changes().map((c) => [c.name, c.value]));
-// the changes may turn supports on or off: the Layout step's spacing follows, and nothing moves
+// the changes may turn supports or a raft on or off: the Layout step's spacing and printable
+// height follow, and nothing moves
 settings.subscribe(() => layout.settingsChanged());
 
 // The opening, then the stored plate's changes and parts taken up: advanced settings again when it

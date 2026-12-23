@@ -24,6 +24,7 @@ from penguin_slice.errors import error_report
 from penguin_slice.mesh import read_binary_stl
 from penguin_slice.plate import instance_hull, instance_matrix
 from penguin_slice.plate_3mf import LEFT_OFF_MESSAGE, write_plate_3mf
+from penguin_slice.plate_configuration import REST_REMEDY_RAFT
 from penguin_slice.print_config import validate_overrides, write_process_with_overrides
 from penguin_slice.slicer import (DEFAULT_PROFILES, ORCA_STAGES, PROFILE_DIR, SAMPLE_STL, SliceCancelled, SliceError,
                                   SliceProfiles, Stop, orca_bin, plate_object_names, slice_plate, slice_stl)
@@ -207,6 +208,7 @@ def test_a_rotation_and_a_part_in_inches_slice_where_the_checks_place_them(tmp_p
 @pytest.mark.parametrize("overrides, sliced", [
     ({"enable_support": "0"}, False),
     ({"enable_support": "1", "support_type": "tree(auto)"}, False),
+    ({"enable_support": "0", "raft_layers": "3", "raft_contact_distance": "0.2"}, False),
     ({"enable_support": "1", "support_type": "tree(auto)", "raft_layers": "2"}, True)])
 def test_a_part_resting_on_an_edge_has_no_first_layer_unless_supported_on_a_raft(tmp_path, overrides, sliced):
     """Protects: slice.rests_on_an_edge. The contract's phase 2 example lays its fourth
@@ -215,8 +217,9 @@ def test_a_part_resting_on_an_edge_has_no_first_layer_unless_supported_on_a_raft
     0.2 mm wide, narrower than any line Orca lays down. The pinned Orca then refuses the plate
     with -100 ("One object has an empty first layer and can't be printed. Please Cut the
     bottom or enable supports.", which it writes to no file: its stderr says only "Errors"),
-    with supports off and with tree supports on, and slices it with supports and a raft. The
-    slice service names the instance and says why; the placement check accepts the plate, as
+    with supports off and with tree supports on, and slices it with supports and a raft. With a
+    raft alone it reports an empty layer just above the raft instead, the same fault. The slice
+    service names the instance and says why; the placement check accepts the plate, as
     it must for any face of a part's hull."""
     example = json.loads((CONTRACTS / "examples" / "plate-configuration-phase-2.json").read_text())
     example["instances"] = [dict(example["instances"][3], x=170.0, y=160.0)]
@@ -232,6 +235,7 @@ def test_a_part_resting_on_an_edge_has_no_first_layer_unless_supported_on_a_raft
         assert report["error"]["code"] == "slice.rests_on_an_edge", report["error"]
         assert report["error"]["where"]["instance"] == "Bracket #1"
         assert "orca code -100" in report["error"]["detail"]
+        assert ("raft_layers" in overrides) == (report["error"]["remedy"] == REST_REMEDY_RAFT)
         if overrides == {"enable_support": "0"}:
             # contracts/examples/error-report-rests-on-an-edge.json is this report; Orca's own
             # lines of the detail after the first three may change with its version.
@@ -239,6 +243,33 @@ def test_a_part_resting_on_an_edge_has_no_first_layer_unless_supported_on_a_raft
             assert {k: v for k, v in report["error"].items() if k != "detail"} == \
                 {k: v for k, v in example.items() if k != "detail"}
             assert report["error"]["detail"].splitlines()[:3] == example["detail"].splitlines()[:3]
+
+
+@pytest.mark.parametrize("name, part, lift", [
+    ("spacing-raft-pass.json", "bracket.stl", 1.3), ("height-raft-pass.json", "post-338.stl", 1.5)])
+def test_a_plate_on_a_raft_that_just_passes_the_placement_check_slices(tmp_path, name, part, lift):
+    """Protects: plate.SPACING_RAFT_MM and print_config.raft_lift_mm. The shared plates whose
+    instances are as close, and as tall, as the check lets them be on a raft slice; the part's
+    first layer lies the lift plus one layer up, as the check worked it out; and Orca draws no
+    brim beside a raft, though brim_type is auto."""
+    configuration = json.loads((CONTRACTS / "examples" / "placement" / name).read_text())["plate_configuration"]
+    _stages, report, data, _summary = through_the_http_interface(
+        tmp_path / "work", configuration, [(EXAMPLE_PARTS / part).read_bytes()])
+    assert report["state"] == "done" and data, report.get("error")
+    (tmp_path / "raft.gcode.3mf").write_bytes(data)
+    settings, gcode = gcode_settings(tmp_path / "raft.gcode.3mf")
+    assert settings["brim_type"] == "auto_brim"
+    features = set(re.findall(r"^; FEATURE: (.+)$", gcode, re.M))
+    assert "Support" in features and "Brim" not in features, features
+    height, part_starts = None, None
+    for kind, value in re.findall(r"^; (Z_HEIGHT|FEATURE): (.+)$", gcode, re.M):
+        if kind == "Z_HEIGHT":
+            height = float(value)
+        elif value == "Outer wall":
+            part_starts = height
+            break
+    print(f"\n[orca] {name}: the part's first layer at {part_starts} mm, features {sorted(features)}")
+    assert part_starts == pytest.approx(lift + float(settings["layer_height"]), abs=0.01)
 
 
 def test_catalog_profiles_and_overrides_reach_the_gcode(example_slice):

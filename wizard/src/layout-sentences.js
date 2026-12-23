@@ -13,6 +13,7 @@ const joinWords = (words) => (words.length <= 1 ? words.join('') : `${words.slic
 // distance between instances ("6.2 mm"); never in inches (decision 55).
 export const mm = (v) => `${Math.round(v)} mm`;
 export const mmTenth = (v) => `${Number(v.toFixed(1))} mm`;
+const tenthBelow = (v) => Math.floor(v * 10 + 1e-6) / 10;
 // A part's figure set against a printer's: both in millimetres, the part's inches in brackets
 // when the part is in inches (decision 54): "352.7 mm (13.885 in)".
 export const against = (v, units) => (units === 'in' ? `${mmTenth(v)} (${(v / MM_PER_INCH).toFixed(3)} in)` : mmTenth(v));
@@ -85,14 +86,15 @@ export const FIGURES = (printer, width, depth, height, spacing) => `${printer}: 
 
 // ---- the messages
 export const FIX_THESE = (n) => (n === 1 ? 'Fix this before Next:' : `Fix these ${n} before Next:`);
-const supportsWord = (on) => `with supports ${on ? 'on' : 'off'}`;
+// what asks for the spacing: supports, else a raft
+const roomWord = (supports, raft) => (!supports && raft ? 'with a raft' : `with supports ${supports ? 'on' : 'off'}`);
 
-export const TOO_CLOSE_TWO = (a, b, distance, spacing, supports) => ({
-  what: `${a} and ${b} are ${mmTenth(distance)} apart; instances need ${mm(spacing)} between them ${supportsWord(supports)}.`,
+export const TOO_CLOSE_TWO = (a, b, distance, spacing, supports, raft = false) => ({
+  what: `${a} and ${b} are ${mmTenth(distance)} apart; instances need ${mm(spacing)} between them ${roomWord(supports, raft)}.`,
   todo: 'Drag one away, or press Arrange.',
 });
-export const TOO_CLOSE_MANY = (n, spacing, supports) => ({
-  what: `${n} instances are closer than ${mm(spacing)} ${supportsWord(supports)}.`,
+export const TOO_CLOSE_MANY = (n, spacing, supports, raft = false) => ({
+  what: `${n} instances are closer than ${mm(spacing)} ${roomWord(supports, raft)}.`,
   todo: 'Press Arrange, or drag them apart.',
 });
 export const OFF_PLATE = (name, edges) => ({
@@ -108,8 +110,10 @@ export function TOO_LONG(name, way, length, units, takes, onPlate, turns) {
     : `${name} is ${against(length, units)} ${across} as it is turned; the plate takes ${mm(takes)}.`;
   return { what: first, todo: turns ? 'Press Turn it to fit to turn it and arrange the plate again.' : 'Lay it down another way.' };
 }
-export const TOO_TALL = (name, height, units, limit) => ({
-  what: `${name} stands ${against(height, units)} tall; the printer prints up to ${mm(limit)}.`,
+// (a raft's height comes off the printer's, so the limit is then no whole number: cut, not
+// rounded, to a tenth, so that a part of the height said fits)
+export const TOO_TALL = (name, height, units, limit, raft = false) => ({
+  what: `${name} stands ${against(height, units)} tall; the printer prints up to ${raft ? `${tenthBelow(limit)} mm on a raft` : mm(limit)}.`,
   todo: 'Lay it down another way, or press Auto-orient.',
 });
 // An instance beside the plate that no message of a move or of Arrange accounts for (a part that

@@ -517,7 +517,7 @@ EXPECTED = {
     "slice.rests_on_an_edge": Expected(
         rests_on_an_edge(), "Box #1 touches the plate only along an edge or at a point, so the slicer can give it no "
                             "first layer.", "slicing", False, "choose_orientation",
-        "Lay the part on one of its own flat faces, or turn on supports with a raft, and slice again.",
+        "Lay the part on one of its own flat faces, or turn Supports on and set Bed adhesion to Raft, and slice again.",
         "orca code -100\nresting on no face of its own: Box #1\nexit code 156\norca error_string: Failed slicing"),
     "slice.no_output": Expected(
         fake_orca("no_output"), "The slicer finished without writing the sliced file.", "slicing", True, None,
@@ -692,7 +692,7 @@ def test_no_report_names_a_role_or_the_server_by_an_old_or_internal_name(code, t
 
 def test_the_supports_remedy_of_two_instances_too_close_says_print_them_later():
     from penguin_slice import plate
-    for remedy in (plate.TOO_CLOSE_REMEDY, plate.TOO_CLOSE_SUPPORTS_REMEDY):
+    for remedy in (plate.TOO_CLOSE_REMEDY, plate.TOO_CLOSE_SUPPORTS_REMEDY, plate.TOO_CLOSE_RAFT_REMEDY):
         assert "print them later" in remedy and "plate" not in remedy
 
 
@@ -809,7 +809,8 @@ class TestRestsOnAnEdge:
             rests_on_an_edge("1")(Scene(tmp_path, monkeypatch))
         report = error_report(caught.value)
         assert report["code"] == "slice.rests_on_an_edge" and report["where"]["instance"] == "Box #1"
-        assert report["remedy"] == "Lay the part on one of its own flat faces, or add a raft, and slice again."
+        assert report["remedy"] == \
+            "Lay the part on one of its own flat faces, or set Bed adhesion to Raft, and slice again."
 
     def test_the_first_instance_on_an_edge_is_named_and_every_one_listed(self, tmp_path, monkeypatch):
         scene = Scene(tmp_path, monkeypatch)
@@ -1229,7 +1230,7 @@ def test_with_supports_on_the_placement_check_asks_for_the_supports_spacing(tmp_
 
 
 def test_a_wide_brim_passes_the_placement_check_and_orca_refuses_it(tmp_path, monkeypatch):
-    """A brim (or a raft, or printing one object at a time) makes an instance need more room;
+    """A wide brim (or a raft made wider, or printing one object at a time) makes an instance need more room;
     the placement check does not know it, so a plate 5 mm apart passes and Orca's -101 comes
     back as slice.orca_too_close."""
     scene = Scene(tmp_path, monkeypatch)

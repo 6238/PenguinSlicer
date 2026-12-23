@@ -1280,7 +1280,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Here you choose how the parts are printed: the filament, the printer, its nozzle and a profile."
+            "text": "Here you choose how the parts are printed."
           }
         ]
       },
@@ -1311,7 +1311,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
           ],
           [
             {
-              "text": "Set Infill, Walls, Supports or Brim for these parts only."
+              "text": "Set Infill, Walls, Supports or Bed adhesion (a brim, or a raft under the part) for these parts only."
             }
           ],
           [
@@ -1339,6 +1339,6 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Settings step",
       "href": "/docs/settings-step"
     },
-    "source": "29869dfc9d2ab4fdbc2453f275276e0a301ad2fd26cbd79f51e42abda712c54a"
+    "source": "3d2253b9219d832a3dae28c56b5719af710b4ba3e23f9d335c432b0cf5e35c61"
   }
 });

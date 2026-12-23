@@ -299,8 +299,9 @@ the plate, with supports off and with supports on, because the part has no first
 slices the plate with supports and a raft. The check accepts such a plate, since it keeps
 every rule above, and the wizard and the slice service agree on that. When Orca then refuses it, the
 slice service names the instance and says that it touches the plate only along an edge or at
-a point, and what to do: lay the part on one of its own flat faces, or turn on supports with
-a raft. Orca writes its own reason nowhere the slice service can read, so the slice service
+a point, and what to do: lay the part on one of its own flat faces, or turn Supports on and set
+Bed adhesion to Raft. A raft alone does not help, and the same is then said, with supports as the
+half that is missing. Orca writes its own reason nowhere the slice service can read, so the slice service
 finds the instance itself: one whose own faces lying on the plate have almost no area and
 whose cut through the middle of the first layer is nowhere as wide as one line of that
 layer. A ball or a tube lying on its side also touches the plate only at a point or along a
@@ -315,8 +316,9 @@ The placement rules, with what each protects:
 | Rule | Figure | What it protects |
 |---|---|---|
 | Every instance's footprint stays inside the printable area, less a margin | 3 mm margin | A print that starts at the very edge of the plate |
-| No instance is taller than the printer prints | The printer profile's height, 340 mm on every printer in the catalog as built | A print that cannot finish |
+| No instance is taller than the printer prints | The printer profile's height, 340 mm on every printer in the catalog as built, less what a raft lifts the instance (1.34 mm with the built-in default's Structural) | A print that cannot finish. Orca refuses such a plate without a reason the slice service can read |
 | Two instances' shadows keep apart, with supports off | 5 mm | Orca's refusal of instances whose paths meet. Every pair of real parts tried sliced 1 mm apart side by side, and every nested plate tried sliced down to 1 mm between real parts, so 5 mm keeps 4 mm to spare |
+| The same with supports off and a raft | 8 mm | Rafts that meet, which Orca refuses: a raft reaches 3.5 mm past its instance on every side. With each printer type and nozzle tried, 7 mm sliced; 5 mm and, on a 0.2 mm nozzle, 6 mm were refused |
 | The same with supports on | 12 mm | Supports that meet the other instance. Orca's tree supports stand on the plate under every overhang and spread beyond the part. Side by side, 8.5 mm sliced every pair tried; nested, 8.5 mm still sliced but two instances' supports crossed on the first layer, while 12 mm kept every support clear of the other part, of its shadow and of its supports |
 
 An instance's **footprint** is the shape of the turned part seen from above with its
@@ -404,11 +406,12 @@ some just failing it, kept with the contracts and run by both components' tests.
 to a rule or a figure in either component then fails the other's tests until both agree
 ([the wizard's guide](../wizard/README.md#the-placement-rules-and-what-each-problem-says)).
 
-The set has twenty-one plates. For the margin and the two spacings, and for an instance turned
+The set has twenty-five plates. For the margin and the three spacings, and for an instance turned
 at an angle and one laid on a slanted face, one plate is a hundredth of a millimetre inside
 the rule and one a hundredth outside it. For the height, a post exactly as tall as the
 printer prints passes, a post one millimetre taller fails, and the same taller post laid on
-its side passes. Eight plates try shadows, again one a hundredth inside and one a hundredth
+its side passes; a shorter post that a raft lifts to exactly that height passes, and one lifted a
+hundredth of a millimetre more fails. Eight plates try shadows, again one a hundredth inside and one a hundredth
 outside each figure: two L-shaped corners nested one in the other's corner, with supports
 off and on; a small block in a ring's hole; and two blocks whose shelves overhang towards
 each other. The nested and ring plates that pass would be refused if footprints were
@@ -690,9 +693,11 @@ infill at the standard nozzle's lower speeds (eight of the P2S's), and the catal
 every set that does. The values the page is given are the ones Orca really slices with, so
 what a user sees as the profile's value is what is printed.
 
-**The checks that ask whether supports are on stay as they are.** The placement check's
-spacing and the two estimates go on asking that one question. Other accepted settings can
-make an instance need more room (a wide brim, a raft, printing one object at a time); the
+**The checks know supports and a raft, and no other setting.** The placement check's
+spacing asks whether supports are on and whether the plate has a raft, its height asks what a
+raft lifts the instances, and the two estimates ask about supports alone. Other accepted settings
+can make an instance need more room (a wide brim, a raft made wider, printing one object at a
+time); the
 placement check does not know them, so such a plate passes the check and Orca refuses it
 with the report that names the pair. The cost is a refusal that arrives after Orca has
 started and not at once.
@@ -1316,7 +1321,7 @@ under 1.8 seconds and 160 MB, where before that figure was counted 40 took 30 se
 | A plate configuration without its files | 1 MB, from phase 2; chosen without a measurement, and accepted by the owner on Wed 2026-12-02 | The description alone, and with it all the settings of one plate together. No plate of 150 instances has been measured against it | Tests at the limit and one over |
 | The text of one text setting | The length of Orca's default for that setting, never under one character | What one setting can add to the profile written for Orca and to a line of the log. The figure is read from Orca's source when the table of settings is made; no setting offered at the pinned Orca holds text | Tests at the limit and one over |
 | A sliced file | 50 MB | What each preview, download and print moves, and each fetch against the 100 MB Cloudflare allows one request. The largest measured is 14.1 MB | A test with a stand-in Orca that writes a larger file |
-| Margin, spacing, least size | 3 mm; 5 mm and 12 mm; 0.1 mm | See [Check a plate before it is sliced](#check-a-plate-before-it-is-sliced). The spacings are measured between shadows, side by side and nested, with room to spare | The upstream check slices the tightest pairs exactly the spacing apart, and the nested plates that pass by a hundredth of a millimetre |
+| Margin, spacing, least size | 3 mm; 5 mm, 8 mm with a raft and 12 mm with supports; 0.1 mm | See [Check a plate before it is sliced](#check-a-plate-before-it-is-sliced). The spacings are measured between shadows, side by side and nested, with room to spare | The upstream check slices the tightest pairs exactly the spacing apart, and the nested plates that pass by a hundredth of a millimetre |
 | A part in the part store | Two hours after last use; no count for one user | Disk, and how long a stranger's model rests on the server. The part store's overall limit on disk is what bounds the number of parts: 1,024 MB on one machine, a starting figure chosen without a measurement; the slice container's is not set ([Unmeasured](#unmeasured)) | Tests that move a clock; tests that fill a small limit and see the least recently used part go |
 | A slice job remembered | Two hours after it ends; its sliced file only until the front server has stored it | Memory of the slice service process | Tests that move a clock |
 | A quiet progress stream | An empty comment line every 15 seconds | Railway's 5 minutes and Cloudflare's 125 seconds without data, both theirs | A test |
@@ -1502,7 +1507,7 @@ table below, "the service's words" means those two sentences.
 | Nothing printable was found | That no layers were found (a surface with holes, a part too thin), or that the print is empty (a part thinner than the nozzle prints), naming the part when the plate has one | Repair the part in CAD, or check its size |
 | An instance lies partly or wholly off the plate in Orca's eyes | That it is not on the plate | Move it |
 | Orca failed and gave only a general reason | "The slicer could not slice this plate." Orca's warnings go to the log only | Try another orientation or other print settings |
-| Orca failed so, and an instance touches the plate only along an edge or at a point, too narrow there for one line of the first layer | Which instance, and that the slicer can give it no first layer | Lay the part on one of its own flat faces, or turn on supports with a raft (with supports already on, add a raft) |
+| Orca failed so, and an instance touches the plate only along an edge or at a point, too narrow there for one line of the first layer | Which instance, and that the slicer can give it no first layer | Lay the part on one of its own flat faces, or turn Supports on and set Bed adhesion to Raft (only the one missing is named) |
 | Orca crashed, or something on the server killed it | The service's words | Tell PenguinSlicer developers; where trying again may help, the wizard offers Slice again |
 | Orca finished but its file is missing, damaged or incomplete | The service's words | The same |
 | The sliced file is larger than 50 MB | That the sliced file is too large, and how large it may be ("50 MB") | Remove some instances and print them later; for a single instance, split or simplify the part |

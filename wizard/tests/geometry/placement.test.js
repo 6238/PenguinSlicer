@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { checkPlate, expectedAnswer, footprint, instanceLabels, plateOf, supportsOn } from '../../src/geometry/placement.js';
+import { raftLift } from '../../src/bed-adhesion.js';
 import { convexHull } from '../../src/geometry/hull.js';
 import { CONTRACT_PARTS, PLACEMENT_PLATES, REAL_PARTS, fileBuffer, geometryOf, readContractPart } from './helpers.js';
 import { containsPoint, distance, simplified } from '../../src/geometry/outline.js';
@@ -29,8 +30,8 @@ function partsByHash() {
 const plates = readdirSync(PLACEMENT_PLATES).filter((f) => f.endsWith('.json')).sort();
 const byHash = partsByHash();
 
-test('the shared set has its twenty-one plates', () => {
-  assert.equal(plates.length, 21);
+test('the shared set has its twenty-five plates', () => {
+  assert.equal(plates.length, 25);
 });
 
 for (const file of plates) {
@@ -38,7 +39,8 @@ for (const file of plates) {
     const { plate_configuration: pc, expected } = JSON.parse(readFileSync(join(PLACEMENT_PLATES, file), 'utf8'));
     const parts = Object.fromEntries(Object.entries(pc.parts).map(([key, part]) => [key, byHash[part.sha256]]));
     for (const [key, p] of Object.entries(parts)) assert.ok(p, `no part file for ${key}`);
-    const plate = plateOf(H2S, supportsOn(pc, '0'));
+    const lift = raftLift((name) => pc.overrides[name], 0.6);        // the H2S's 0.6 mm nozzle
+    const plate = plateOf({ ...H2S, height: H2S.height - lift }, supportsOn(pc, '0'), lift > 0);
     const problems = checkPlate(pc, parts, plate);
     assert.deepEqual(expectedAnswer(problems, instanceLabels(pc)), expected);
   });
@@ -51,6 +53,7 @@ test('supports are on when the changes say so, else when the profile does', () =
   assert.equal(supportsOn({}, '0'), false);
   assert.equal(plateOf(H2S, true).spacing, 12);
   assert.equal(plateOf(H2S, false).spacing, 5);
+  assert.equal(plateOf(H2S, true, true).spacing, 12);        // supports ask for more than a raft
 });
 
 test('instances are named as the slice service names them', () => {

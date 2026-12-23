@@ -22,13 +22,16 @@
 // the plate's catalog filament, Orca's printer profile and flow (`setFilamentValues`, which advanced
 // settings calls with what it read); "nil", someone else's value, is taken where the entry allows it.
 // The plate configuration takes the plate's filament changes apart from its others (splitChanges).
+import { RAFT, RAFT_GAP, RAFT_LAYERS, TREE_TIP, adhesionOf, tipNeeded } from './bed-adhesion.js';
 import {
   ADVANCED_NIL_LABELS, CHANGES_BOX_TITLE, IN_ADVANCED_SETTINGS, PROFILE_CLEARS, SETTING_UNIT_WORDS, settingRefused,
 } from './sentences.js';
 
 // The quick changes, each written into the changes as Orca writes it. Infill's and Walls' values
-// are the owner's (phase 2 review, item 6), a departure from the mockup's QUICK; Supports' and
-// Brim's are the mockup's. Supports On also writes support_type tree(auto).
+// are the owner's (phase 2 review, item 6), a departure from the mockup's QUICK; Supports' are the
+// mockup's. Supports On also writes support_type tree(auto). Bed adhesion stands where the mockup
+// has Brim: its entry Raft is no value of brim_type, but a raft (bed-adhesion.js); `also` names
+// the other setting it is about.
 export const QUICK = [
   { id: 'infill', label: 'Infill', name: 'sparse_infill_density',
     entries: ['10', '15', '20', '30', '40', '50', '90', '100'].map((n) => ({ value: `${n}%`, text: `${n} %` })) },
@@ -36,9 +39,12 @@ export const QUICK = [
     entries: ['2', '3', '4', '5', '6'].map((n) => ({ value: n, text: n })) },
   { id: 'supports', label: 'Supports', name: 'enable_support',
     entries: [{ value: '0', text: 'Off' }, { value: '1', text: 'On (tree, auto)' }] },
-  { id: 'brim', label: 'Brim', name: 'brim_type',
-    entries: [{ value: 'auto_brim', text: 'Auto' }, { value: 'no_brim', text: 'Off' }, { value: 'outer_only', text: 'Outer only' }] },
+  { id: 'adhesion', label: 'Bed adhesion', name: 'brim_type', also: 'raft_layers',
+    entries: [{ value: 'auto_brim', text: 'Auto' }, { value: 'outer_only', text: 'Brim' }, { value: RAFT, text: 'Raft' }, { value: 'no_brim', text: 'Off' }] },
 ];
+const ADHESION = QUICK.find((q) => q.id === 'adhesion');
+// The quick change a setting belongs to, or null.
+export const quickFor = (name) => QUICK.find((q) => q.name === name || q.also === name) ?? null;
 const SUPPORTS_ON = { name: 'support_type', value: 'tree(auto)' };
 
 // The forms of a number, as the slice service checks them: ASCII digits only.
@@ -313,6 +319,9 @@ export function createSettings({ store, storage }) {
     return answerValue(filamentAnswer.body, name, profile.nozzle_flow) ?? undefined;
   }
   const value = (name) => (Object.hasOwn(changes, name) ? changes[name] : profileValue(name));
+  // The profile's value and the plate's of a quick change: of its setting, or for Bed adhesion a
+  // raft or the kind of brim.
+  const quickNow = (quick, from) => (quick === ADHESION ? adhesionOf(from) : from(quick.name));
   const quickOf = (name) => QUICK.find((q) => q.name === name) ?? null;
 
   // A value in a quick change's words where it has them ("Off" for no_brim), else advanced settings'.
@@ -323,22 +332,37 @@ export function createSettings({ store, storage }) {
     return listed ? listed.text : formatValue(entry, v);
   }
 
+  // Bed adhesion's line, in the menu's words, stands on the one change that made it what it is:
+  // the raft's layers when the menu's Raft is on, or when only they changed (a profile's raft
+  // taken away); else the brim's. A raft of another number of layers, and a brim changed under a
+  // raft, are said in advanced settings' words, since the menu's would hide them.
+  function isAdhesionLine(name) {
+    if (name !== ADHESION.name && name !== ADHESION.also) return false;
+    if (adhesionOf(value) === RAFT) return name === ADHESION.also && adhesionOf(profileValue) !== RAFT && changes[name] === RAFT_LAYERS;
+    return name === ADHESION.name || !Object.hasOwn(changes, ADHESION.name);
+  }
+
   // The change details' lines: "Quality › Layer height: 0.2 mm (profile 0.24 mm)", a setting with
-  // a quick change named in its words ("Others › Brim: Off (profile Auto)").
+  // a quick change named in its words ("Others › Bed adhesion: Off (profile Auto)").
   // A filament setting's line is named by its whole name where the table gives one ("Nozzle
   // temperature", where the row says "Other layers" under Print temperature) and marked `filament`,
   // so that the changes box ends it with " (filament)".
   function lines() {
     return Object.keys(changes).map((name) => {
       const entry = entryOf(name);
-      const quick = quickOf(name);
+      if (isAdhesionLine(name)) {
+        const said = (from) => words(ADHESION.name, adhesionOf(from));
+        return { name, section: entry ? entry.section : '', label: ADHESION.label, value: said(value), profile: said(profileValue) };
+      }
+      const quick = name === ADHESION.name ? null : quickOf(name);       // a brim changed under a raft
+      const said = (v) => (quick ? words(name, v) : formatValue(entry, v));
       const filament = kindOf(name) === 'filament';
       return {
         name,
         section: entry ? entry.section : '',
         label: quick ? quick.label : (entry ? (filament && entry.full_label) || entry.label : name),
-        value: words(name, changes[name]),
-        profile: words(name, profileValue(name)),
+        value: said(changes[name]),
+        profile: said(profileValue(name)),
         ...(filament ? { filament: true } : {}),
       };
     });
@@ -373,6 +397,33 @@ export function createSettings({ store, storage }) {
   function setChange(name, v) {
     if (sameValue(entryOf(name), v, profileValue(name))) delete changes[name];
     else changes[name] = v;
+  }
+
+  // Bed adhesion set to an entry of its menu. Raft writes RAFT_LAYERS layers (or takes up the
+  // profile's own raft), the gap under the part as wide as the one over a support, and a tree
+  // support's tip wide enough for Orca to take the raft; a value of these that the user or the
+  // profile set stays. A brim Orca would not draw is no change then. Any other entry takes back
+  // what Raft wrote, and the gap whoever set it, since a gap without a raft is nothing.
+  function setAdhesion(v) {
+    if (v === adhesionOf(value)) return;
+    const profileHasRaft = adhesionOf(profileValue) === RAFT;
+    if (v === RAFT) {
+      delete changes[ADHESION.name];
+      if (profileHasRaft) { delete changes[ADHESION.also]; return; }
+      changes[ADHESION.also] = RAFT_LAYERS;
+      const profile = configProfile();
+      const own = (name) => Object.hasOwn(changes, name) || Boolean(profile && isObject(profile.overrides) && Object.hasOwn(profile.overrides, name));
+      const gap = value('support_top_z_distance');
+      if (gap !== undefined && !own(RAFT_GAP)) setChange(RAFT_GAP, gap);
+      const tip = tipNeeded(value);
+      if (tip !== null && !own(TREE_TIP)) setChange(TREE_TIP, tip);
+      return;
+    }
+    delete changes[RAFT_GAP];
+    if (sameValue(entryOf(TREE_TIP), changes[TREE_TIP], value('support_line_width'))) delete changes[TREE_TIP];
+    if (profileHasRaft) changes[ADHESION.also] = '0';
+    else delete changes[ADHESION.also];
+    setChange(ADHESION.name, v);
   }
 
   // Drops each change the table no longer holds, whose value no longer fits, or that is the
@@ -487,20 +538,21 @@ export function createSettings({ store, storage }) {
 
     // The quick changes as their menus show them: [{id, label, name, entries, chosen, changed, title}].
     quick: () => QUICK.map((q) => {
-      const entry = entryOf(q.name);
-      const menu = quickMenu(q, entry, profileValue(q.name), value(q.name));
+      const menu = quickMenu(q, entryOf(q.name), quickNow(q, profileValue), quickNow(q, value));
+      const entry = entryOf(menu.chosen === RAFT ? q.also : q.name);
       return { id: q.id, label: q.label, name: q.name, entries: menu.entries, chosen: menu.chosen,
-        changed: Object.hasOwn(changes, q.name), title: IN_ADVANCED_SETTINGS(entry ? entry.label : q.label) };
+        changed: Object.hasOwn(changes, q.name) || Object.hasOwn(changes, q.also), title: IN_ADVANCED_SETTINGS(entry ? entry.label : q.label) };
     }),
     // A quick change's menu set to `v`, one of the entries the menu offers (anything else is
     // ignored): the profile's own value removes the change. Supports On also writes support_type
-    // tree(auto); Off writes nothing for support_type.
+    // tree(auto); Off writes nothing for support_type. Bed adhesion is setAdhesion's.
     setQuick(id, v) {
       const quick = QUICK.find((q) => q.id === id);
       if (!quick) return;
-      const menu = quickMenu(quick, entryOf(quick.name), profileValue(quick.name), value(quick.name));
+      const menu = quickMenu(quick, entryOf(quick.name), quickNow(quick, profileValue), quickNow(quick, value));
       if (!menu.entries.some((e) => e.value === v)) return;
-      setChange(quick.name, v);
+      if (quick === ADHESION) setAdhesion(v);
+      else setChange(quick.name, v);
       if (quick.id === 'supports' && v === '1') setChange(SUPPORTS_ON.name, SUPPORTS_ON.value);
       commit();
     },

@@ -76,7 +76,7 @@ def test_the_result_shows_the_figures_and_the_layer_preview_with_its_readout_and
     assert not key.is_visible()
     w.page.click("#btn-key")
     assert key.is_visible()
-    assert key.locator("li").all_inner_texts() == ["Walls", "Infill", "Top and bottom surfaces", "Supports and brim"]
+    assert key.locator("li").all_inner_texts() == ["Walls", "Infill", "Top and bottom surfaces", "Supports, brim and raft"]
     assert w.page.locator("#btn-key").get_attribute("aria-expanded") == "true"
     w.page.keyboard.press("Escape")
     assert not key.is_visible()

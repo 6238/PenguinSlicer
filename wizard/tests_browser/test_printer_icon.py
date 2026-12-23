@@ -429,7 +429,7 @@ def test_the_details_are_joined_to_the_icon_and_kept_inside_the_panel(page, prin
 def test_opening_the_details_closes_the_change_details(page, printer_server):
     w = open_with(page, printer_server, example("printer-free.json"), 480)
     w.set({"step": "settings", "plate": {"parts": 1, "instances": 1, "filament": "PETG", "filamentFull": "PETG", "profile": "Structural",
-           "changes": [{"section": "Others", "label": "Brim", "value": "Off", "profile": "Auto"}]}})
+           "changes": [{"section": "Others", "label": "Bed adhesion", "value": "Off", "profile": "Auto"}]}})
     w.page.click("#chg-chip")
     w.page.wait_for_selector("#chg-pop:not([hidden])")
     w.page.hover("#pstat")

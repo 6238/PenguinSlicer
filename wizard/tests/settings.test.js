@@ -141,8 +141,8 @@ test('the caution counts the changes, singular and plural, and says nothing with
   assert.equal(page.settings.caution(), null);
   page.settings.setQuick('walls', '3');
   assert.equal(page.settings.caution(), 'Changing the filament or the profile clears your change.');
-  page.settings.setQuick('brim', 'no_brim');
-  assert.equal(page.settings.caution(), 'Changing the filament or the profile clears your 2 changes.');
+  page.settings.setQuick('adhesion', 'no_brim');
+  assert.equal(page.settings.caution(),'Changing the filament or the profile clears your 2 changes.');
   page.settings.resetAll();
   assert.equal(page.settings.caution(), null);
 });
@@ -165,19 +165,19 @@ test('the quick changes\' menus offer the owner\'s values, each written as Orca 
   const words = Object.fromEntries(QUICK.map((q) => [q.id, q.entries.map((e) => [e.text, e.value])]));
   assert.deepEqual(QUICK.map((q) => [q.id, q.label, q.name]), [
     ['infill', 'Infill', 'sparse_infill_density'], ['walls', 'Walls', 'wall_loops'],
-    ['supports', 'Supports', 'enable_support'], ['brim', 'Brim', 'brim_type']]);
+    ['supports', 'Supports', 'enable_support'], ['adhesion', 'Bed adhesion', 'brim_type']]);
   assert.deepEqual(words.infill, [['10 %', '10%'], ['15 %', '15%'], ['20 %', '20%'], ['30 %', '30%'], ['40 %', '40%'],
     ['50 %', '50%'], ['90 %', '90%'], ['100 %', '100%']]);
   assert.deepEqual(words.walls, [['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6']]);
   assert.deepEqual(words.supports, [['Off', '0'], ['On (tree, auto)', '1']]);
-  assert.deepEqual(words.brim, [['Auto', 'auto_brim'], ['Off', 'no_brim'], ['Outer only', 'outer_only']]);
+  assert.deepEqual(words.adhesion, [['Auto', 'auto_brim'], ['Brim', 'outer_only'], ['Raft', 'raft'], ['Off', 'no_brim']]);
 });
 
 test('a menu shows the profile\'s value with no change, and the user\'s change once there is one', async () => {
   const page = await openPage(undefined, { profile: 'Structural' });
   const chosen = () => Object.fromEntries(page.settings.quick().map((q) => [q.id, q.chosen]));
   // every profile of the built-in default turns supports on, so Supports starts at On
-  assert.deepEqual(chosen(), { infill: '40%', walls: '6', supports: '1', brim: 'auto_brim' });
+  assert.deepEqual(chosen(), { infill: '40%', walls: '6', supports: '1', adhesion: 'auto_brim' });
   page.settings.setQuick('infill', '50%');
   assert.equal(chosen().infill, '50%');
   assert.deepEqual(page.settings.changes(), [{ name: 'sparse_infill_density', value: '50%' }]);
@@ -224,7 +224,7 @@ test('Supports On writes enable_support and support_type tree(auto), whatever th
 test('a quick change takes only a value its menu offers', async () => {
   const page = await openPage();
   page.settings.setQuick('walls', '7');
-  page.settings.setQuick('brim', 'everywhere');
+  page.settings.setQuick('adhesion', 'everywhere');
   page.settings.setQuick('infill', '-5%');
   page.settings.setQuick('nothing', '1');
   assert.deepEqual(page.settings.changes(), []);
@@ -243,6 +243,88 @@ test('Supports shows On when enable_support is "1", whatever support_type is', a
   assert.equal(page.settings.quick().find((q) => q.id === 'supports').chosen, '1');
 });
 
+// ---- Bed adhesion: a brim or a raft (wizard/README-details.md, "Bed adhesion")
+
+const adhesion = (page) => page.settings.quick().find((q) => q.id === 'adhesion');
+const changesOf = (page) => Object.fromEntries(page.settings.changes().map((c) => [c.name, c.value]));
+// "Bed adhesion: Raft (profile Auto)", as the changes box and the summary write a line
+const said = (page) => page.store.get().plate.changes.map((l) => `${l.section} › ${l.label}: ${l.value} (profile ${l.profile})`);
+// The built-in default with its first profile's overrides changed, and the example table with
+// the settings a tree support's tip is judged by.
+function withOverrides(overrides) {
+  const configuration = structuredClone(DEFAULT);
+  Object.assign(configuration.filaments[0].profiles[0].overrides, overrides);
+  return { configuration, profile: configuration.filaments[0].profiles[0].name };
+}
+function tableWithTip(tip, line) {
+  const table = structuredClone(TABLE);
+  for (const name of ['tree_support_tip_diameter', 'support_line_width']) {
+    table.settings.push({ name, kind: 'number', label: name, section: 'Support', group: 'Advanced', explanation: '', unit: 'mm', per_variant: false, number_form: 'decimal', min: 0 });
+  }
+  for (const v of Object.values(table.process_values)) Object.assign(v, { tree_support_tip_diameter: tip, support_line_width: line });
+  return table;
+}
+
+test('Raft writes three layers and the gap a support has, takes a brim\'s change back, and every other entry takes back what Raft wrote', async () => {
+  const page = await openPage();
+  page.settings.setQuick('adhesion', 'no_brim');
+  page.settings.setQuick('adhesion', 'raft');
+  assert.deepEqual(changesOf(page), { raft_layers: '3', raft_contact_distance: '0.24' });     // the profile's gap over a support
+  assert.deepEqual([adhesion(page).chosen, adhesion(page).changed, adhesion(page).title], ['raft', true, 'Raft layers in advanced settings']);
+  assert.deepEqual(said(page), ['Support › Bed adhesion: Raft (profile Auto)', 'Support › Raft contact Z distance: 0.24 mm (profile 0.1 mm)']);
+  for (const [entry, changes] of [['outer_only', { brim_type: 'outer_only' }], ['no_brim', { brim_type: 'no_brim' }], ['auto_brim', {}]]) {
+    page.settings.setQuick('adhesion', 'raft');
+    page.settings.setQuick('adhesion', entry);
+    assert.deepEqual(changesOf(page), changes, entry);
+    assert.equal(adhesion(page).chosen, entry);
+  }
+  assert.equal(adhesion(page).changed, false);
+});
+
+test('Raft widens a tree support\'s tip that is narrower than a line of support, which Orca refuses, and takes that back', async () => {
+  const page = await openPage(undefined, { table: tableWithTip('0.8', '0.82') });
+  page.settings.setQuick('adhesion', 'raft');
+  assert.deepEqual(changesOf(page), { raft_layers: '3', raft_contact_distance: '0.24', tree_support_tip_diameter: '0.82' });
+  page.settings.setQuick('adhesion', 'auto_brim');
+  assert.deepEqual(changesOf(page), {});
+  const wide = await openPage(undefined, { table: tableWithTip('0.8', '0.62') });
+  wide.settings.setQuick('adhesion', 'raft');
+  assert.deepEqual(changesOf(wide), { raft_layers: '3', raft_contact_distance: '0.24' });
+});
+
+test('Raft keeps a gap the user or the profile set', async () => {
+  const typed = await openPage();
+  typed.settings.set('raft_contact_distance', '0.3');
+  typed.settings.setQuick('adhesion', 'raft');
+  assert.deepEqual(changesOf(typed), { raft_contact_distance: '0.3', raft_layers: '3' });
+  const page = await openPage(undefined, withOverrides({ raft_contact_distance: '0.25' }));
+  page.settings.setQuick('adhesion', 'raft');
+  assert.deepEqual(changesOf(page), { raft_layers: '3' });
+});
+
+test('a profile that carries a raft shows Raft with no change, another entry takes the raft away, and Raft gives the profile\'s own back', async () => {
+  const page = await openPage(undefined, withOverrides({ raft_layers: '5' }));
+  assert.deepEqual([adhesion(page).chosen, adhesion(page).changed, page.settings.changes()], ['raft', false, []]);
+  page.settings.setQuick('adhesion', 'auto_brim');
+  assert.deepEqual(changesOf(page), { raft_layers: '0' });
+  assert.deepEqual(said(page), ['Support › Bed adhesion: Auto (profile Raft)']);
+  page.settings.setQuick('adhesion', 'no_brim');
+  assert.deepEqual(changesOf(page), { raft_layers: '0', brim_type: 'no_brim' });
+  assert.deepEqual(said(page), ['Support › Raft layers: 0 layers (profile 5 layers)', 'Others › Bed adhesion: Off (profile Raft)']);
+  page.settings.setQuick('adhesion', 'raft');
+  assert.deepEqual(changesOf(page), {});
+});
+
+test('a raft and a brim set in advanced settings show as Raft, which Orca prints, each line in advanced settings\' words', async () => {
+  const page = await openPage();
+  page.settings.set('raft_layers', '6');
+  page.settings.set('brim_type', 'outer_only');
+  assert.equal(adhesion(page).chosen, 'raft');
+  assert.deepEqual(said(page), ['Support › Raft layers: 6 layers (profile 0 layers)', 'Others › Brim type: Outer brim only (profile Auto)']);
+  page.settings.setQuick('adhesion', 'raft');                // chosen already: nothing is written
+  assert.deepEqual(changesOf(page), { raft_layers: '6', brim_type: 'outer_only' });
+});
+
 // ---- a quick change whose value is not on its menu (the guide's recommendation)
 
 test('a profile\'s value off the list is one more entry at the top of the menu, written as advanced settings writes it, and chosen', () => {
@@ -251,8 +333,8 @@ test('a profile\'s value off the list is one more entry at the top of the menu, 
   assert.deepEqual(menu.entries[0], { value: '35%', text: '35 %' });
   assert.equal(menu.entries.length, 9);
   assert.equal(menu.chosen, '35%');
-  const brim = QUICK.find((q) => q.id === 'brim');
-  const ears = quickMenu(brim, entry('brim_type'), 'brim_ears', 'brim_ears');
+  const adhesion = QUICK.find((q) => q.id === 'adhesion');
+  const ears = quickMenu(adhesion,entry('brim_type'), 'brim_ears', 'brim_ears');
   assert.deepEqual(ears.entries[0], { value: 'brim_ears', text: 'Mouse ear' });
 });
 
@@ -481,12 +563,12 @@ test('the changed counts are by section and by setting group', async () => {
 
 test('each change has its line, a setting with a quick change in the quick change\'s words', async () => {
   const page = await openPage();
-  page.settings.setQuick('brim', 'no_brim');
+  page.settings.setQuick('adhesion', 'no_brim');
   page.settings.set('layer_height', '0.2');
   page.settings.set('sparse_infill_pattern', 'cubic');
   page.settings.setQuick('supports', '0');
   assert.deepEqual(page.store.get().plate.changes, [
-    { name: 'brim_type', section: 'Others', label: 'Brim', value: 'Off', profile: 'Auto' },
+    { name: 'brim_type', section: 'Others', label: 'Bed adhesion', value: 'Off', profile: 'Auto' },
     { name: 'layer_height', section: 'Quality', label: 'Layer height', value: '0.2 mm', profile: '0.24 mm' },
     { name: 'sparse_infill_pattern', section: 'Strength', label: 'Sparse infill pattern', value: 'Cubic', profile: 'Gyroid' },
     { name: 'enable_support', section: 'Support', label: 'Supports', value: 'Off', profile: 'On (tree, auto)' },

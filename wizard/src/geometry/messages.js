@@ -22,7 +22,8 @@
 //                                       (coarse.js), its corners a transferred Float32Array
 //   forget   {key}
 // `geometry` maps each part key of the plate configuration to the key it was read under;
-// `printer` is the printable area ({min, max, height}) and `supports` whether supports are on.
+// `printer` is the printable area ({min, max, height}, the height less what a raft lifts the
+// instances), `supports` whether supports are on and `raft` whether the plate has a raft.
 import { arrangePlate, settleInstance, turnToFit } from './arrange.js';
 import { coarseCopy } from './coarse.js';
 import { GeometryError, LAYOUT_FAILED, errorReport } from './errors.js';
@@ -113,7 +114,7 @@ export function createGeometry() {
     return [ref, { points: analysis.hull.points, positions: analysis.mesh.positions }];
   }));
   const pointsFor = (geometry) => pointsOf(partsFor(geometry));
-  const plateFor = (message) => plateOf(message.printer, Boolean(message.supports));
+  const plateFor = (message) => plateOf(message.printer, Boolean(message.supports), Boolean(message.raft));
 
   const ops = {
     read(m) {

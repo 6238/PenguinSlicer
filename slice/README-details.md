@@ -1019,7 +1019,13 @@ empty first layer and can't be printed. Please Cut the bottom or enable supports
 inside a `SlicingErrors` whose own text, "Errors", is all it prints, and written to no file;
 its debug log adds "It seems object Bracket #1 has floating regions" with supports off. It
 fails so with supports off and with tree or normal supports on, and slices with supports and
-a raft of two layers (a raft alone gives `slice.empty_layers`). Lowering the part into the
+a raft. With a raft alone Orca says something else, since the raft's layers come first: an empty
+layer just above the raft, which would read as `slice.empty_layers` and send the user to repair a
+sound part. `plate_configuration._explain_an_edge_on_a_raft` therefore gives such a gap, starting
+no higher than [the raft lift](#rafts) under an instance that rests on no face of its own, as
+`slice.rests_on_an_edge` too. Its remedy names only what is missing: `REST_REMEDY` both, or
+`REST_REMEDY_SUPPORTS` with supports on (the raft), or `REST_REMEDY_RAFT` with a raft (supports).
+Lowering the part into the
 plate changes nothing, since Orca puts every object's lowest point on the plate. The placement
 check accepts such a plate, since its footprint is sound, and the wizard's agrees; the slice
 service explains Orca's failure instead (`slice.rests_on_an_edge`: on a -100 failure with no
@@ -2091,12 +2097,15 @@ Only the process profile's values are replaced
 `per_variant` setting's one value once for each variant of the profile's
 `print_extruder_variant` (once when it lists none). No setting of the pinned Orca is
 `per_variant`. Supports are on when `overrides` sets `enable_support` to `"1"`, or does not
-set it and the process profile's own value is `"1"`: that one question decides
-`SPACING_SUPPORTS_MM` and the supports factor of both estimates. Other settings that make an
-instance need more room (a wide brim, a raft, printing one object at a time) are not known
+set it and the process profile's own value is `"1"`: that question decides
+`SPACING_SUPPORTS_MM` and the supports factor of both estimates. `raft_layers`, read in the same
+way, decides the rest of the placement rules ([Rafts](#rafts)). Other settings that make an
+instance need more room (a wide brim, a raft widened by its expansion settings, printing one
+object at a time) are not known
 to the placement check, and Orca refuses such a plate with `slice.orca_too_close`. The four
 quick changes of the wizard's Settings step are ordinary settings (`sparse_infill_density`,
-`wall_loops`, `enable_support` with `support_type` `tree(auto)`, `brim_type`).
+`wall_loops`, `enable_support` with `support_type` `tree(auto)`, and for Bed adhesion `brim_type`
+or `raft_layers` with the values a raft needs).
 
 **Found with the real Orca.** Bambu Lab's process profiles hold some speeds as a list of
 two values, one for each extruder variant (the 0.30 mm Standard profile for the 0.6 mm
@@ -2354,14 +2363,16 @@ agree byte for byte. `slicer.slice_stl` slices it alone with the default set and
 [the wizard's placement rules](../wizard/README.md#the-placement-rules-and-what-each-problem-says).)
 The set's folder, file form, plates, parts and agreement are fixed in
 [Shared plates for the placement checks](../contracts/plate-configuration.md#shared-plates-for-the-placement-checks).
-`contracts/examples/placement/` holds 21 plates, one JSON file each with `description`,
-`plate_configuration` and `expected`. The first 13, written by this component's script:
+`contracts/examples/placement/` holds 25 plates, one JSON file each with `description`,
+`plate_configuration` and `expected`. The 17 written by this component's script:
 
 | Rule | Passes | Fails |
 |---|---|---|
 | The 3 mm margin | `margin-pass.json` (3.01 mm inside the left edge) | `margin-fail.json` (2.99 mm) |
 | The printable height | `height-pass.json` (`post-340.stl` standing, exactly 340 mm); `height-laid-down-pass.json` (`post-341.stl` on its side, `orientation` `+x`, `angle` 30) | `height-fail.json` (`post-341.stl` standing) |
+| The printable height on a raft | `height-raft-pass.json` (`post-338.stl` standing, 338.5 mm, the raft lift 1.50 mm) | `height-raft-fail.json` (the raft lift 1.51 mm) |
 | 5 mm apart, supports off | `spacing-pass.json` (5.01 mm) | `spacing-fail.json` (4.99 mm) |
+| 8 mm apart, supports off and a raft | `spacing-raft-pass.json` (8.01 mm) | `spacing-raft-fail.json` (7.99 mm) |
 | 12 mm apart, supports on | `spacing-supports-pass.json` (12.01 mm) | `spacing-supports-fail.json` (11.99 mm) |
 | A turned instance | `angle-pass.json` (a bracket at `angle` 37, 5.01 mm from one at 0) | `angle-fail.json` (4.99 mm) |
 | A rotation | `rotation-pass.json` (the bracket laid by `rotation` on its hull face across the L's open corner, at `angle` 15, 5.01 mm from a spacer) | `rotation-fail.json` (4.99 mm) |
@@ -2380,14 +2391,15 @@ The other 8 try shadows ([Shadows](#shadows)) and are written by
 Every plate is a whole phase 2 plate configuration over the default set (no `printer`,
 `filament` or `process`), with `plate_id` and `submission_id` made by `uuid.uuid5` from the
 file's name so that they never change, and `overrides` holding only `enable_support`
-(`"0"` or `"1"`), so that whether supports are on never depends on the process profile. Its
+(`"0"` or `"1"`), so that whether supports are on never depends on the process profile, and on
+the raft plates the raft's values, for the same reason. Its
 parts are named by the SHA-256 hashes of `contracts/examples/parts/bracket.stl`,
-`spacer.stl` (a 40 x 30 x 10 mm box), `post-340.stl` and `post-341.stl`, all in `"mm"`; the
-posts' parts are named `Post-340` and `Post-341`, so the too-tall instance is
-`Post-341 #1`.
+`spacer.stl` (a 40 x 30 x 10 mm box), `post-338.stl`, `post-340.stl` and `post-341.stl`, all in `"mm"`; the
+posts' parts are named `Post-338`, `Post-340` and `Post-341`, so the too-tall instance is
+`Post-341 #1`, or `Post-338 #1` on its raft.
 
-`scripts/make_placement_parts.py` writes the two posts (10 x 10 x 340 and 10 x 10 x 341 mm
-boxes on the origin, 12 triangles each) and every plate. It computes each position with
+`scripts/make_placement_parts.py` writes the three posts (boxes 10 x 10 mm and 338.5, 340 and
+341 mm tall on the origin, 12 triangles each) and every plate. It computes each position with
 geometry of its own from the contract's Coordinates and rotation matrix (its own convex hull,
 polygon distance and a bisection along x, positions kept to 6 decimals, so each distance is
 within 1e-6 mm of the figure plus or minus 0.01 mm), never with `plate.py`, so the placement
@@ -2669,7 +2681,8 @@ on the plate (`tests_orca/test_frc_parts.py`; Orca's `bbox_objects` includes the
 15 mm wide at the blocks).
 
 **Spacing.** Two instances' shadows ([Shadows](#shadows)) must be `SPACING_MM` (5 mm)
-apart with supports off and `SPACING_SUPPORTS_MM` (12 mm) with supports on; a plate closer
+apart with supports off, `SPACING_RAFT_MM` (8 mm) with supports off and a raft ([Rafts](#rafts)),
+and `SPACING_SUPPORTS_MM` (12 mm) with supports on; a plate closer
 than that is refused before Orca runs (`slice.placement_too_close`, naming both instances;
 with supports on the sentence says supports need the room). Measured with the pinned Orca
 and the default set on Fri 2026-11-20 between 18:26 and 18:35 PT, pairs of the real parts
@@ -2719,6 +2732,40 @@ and printing them later. A user
 interface that arranges the plate must leave `SPACING_SUPPORTS_MM` between footprints when
 supports are on ([plate-configuration.md](../contracts/plate-configuration.md)); the
 wizard's Arrange packs footprints, not shadows, and never nests.
+
+<a id="rafts"></a>**Rafts.** A plate has a raft when `raft_layers`, from `overrides` or else the
+process profile, is above 0 ([A raft](../contracts/plate-configuration.md#a-raft)).
+`print_config.raft_lift_mm` works out the raft lift, how far the raft lifts every instance;
+`plate.plate_from_printer` takes it off the printable height and gives the spacing (12, 8 or
+5 mm), and marks the plate `raft` so that the sentences say so (`plate.TOO_TALL_RAFT_MESSAGE`,
+`TOO_CLOSE_RAFT_MESSAGE` and `TOO_CLOSE_RAFT_REMEDY`, `limits.PART_TOO_LARGE_RAFT_MESSAGE`). A
+height in Orca's own words on a plate with a raft counts from the plate, the raft included.
+
+Seen with the pinned Orca on Tue 2026-12-22 and Wed 2026-12-23, with three raft layers and the
+gap of `support_top_z_distance`:
+
+- Orca draws the raft as `Support` and `Support interface` and no `Brim`, whatever `brim_type`
+  is. It reaches 3.5 mm past the part, so at the 3 mm margin it stays on the bed; the layer count
+  grows by the three raft layers, and the time and the filament are Orca's own figures of the
+  whole print.
+- The first layer of the part lies where the formula says on each printer type with each nozzle
+  tried, and with every profile of the built-in default on the H2S's 0.6 mm nozzle, on a small
+  foot, a block and a slab, with supports on and off. A raft layer is at least 0.75 of the
+  nozzle's diameter tall, so the lift is 0.60 mm on a 0.2 mm nozzle, 1.2 mm on 0.6 mm and 1.8 mm
+  on 0.8 mm, before the gap and with that profile's first layer.
+- A part taller than the printable height less the lift ends `slice.orca_failed` or
+  `slice.bad_overrides`, neither with a reason a user can act on; so the placement check refuses
+  it first.
+- Two parts 5 mm apart are refused with -101, 6 mm fails on a 0.2 mm nozzle, and 7 and 8 mm
+  slice on every nozzle tried.
+- On the 0.8 mm nozzles Orca refuses a raft with -51 while `tree_support_tip_diameter` (0.8) is
+  under `support_line_width` (0.82), as it refuses those profiles' supports; a tip as wide as the
+  line slices.
+
+Believed, since no raft was printed: how well a part holds on the raft and comes off it.
+
+Tests: `tests/test_rafts.py`, the raft plates of the shared set, and with the real Orca
+`tests_orca/test_orca.py`.
 
 <a id="shadows"></a>**Shadows.** Built for the owner's feedback on the phase 2 review,
 item 14 ([The spacing rule: shadows](../contracts/plate-configuration.md#the-spacing-rule-shadows)).
@@ -4072,8 +4119,8 @@ is what `slice.orca_killed` gives but for the evidence after the detail's first 
 | `slice.part_no_volume` | checking | An uploaded part's triangles have no area, or none shares an edge with another, or its closed surface lies in one plane or encloses no volume (faces laid on top of each other). |
 | `slice.part_too_large` | checking | An uploaded part, in its units, fits the largest printer of the profile catalog in no orientation; or, when a plate configuration names it, it fits that plate's printer in no orientation (`where.part` names it). |
 | `slice.placement_off_plate` | checking | A footprint leaves the printable area less the margin. |
-| `slice.placement_too_tall` | checking | An instance is taller than the printable height. |
-| `slice.placement_too_close` | checking | Two instances' shadows are closer than `SPACING_MM` (5 mm), or `SPACING_SUPPORTS_MM` (12 mm) with supports on (see "Spacing" and [Shadows](#shadows)). The report names both instances (`where`: `instance`, `other_instance`); with supports on the sentence says supports need the room, and the remedy also offers turning supports off. The detail lists at most 20 such problems. |
+| `slice.placement_too_tall` | checking | An instance is taller than the printable height, less the raft lift on a plate with a raft ([Rafts](#rafts)). |
+| `slice.placement_too_close` | checking | Two instances' shadows are closer than `SPACING_MM` (5 mm), `SPACING_RAFT_MM` (8 mm) with a raft, or `SPACING_SUPPORTS_MM` (12 mm) with supports on (see "Spacing" and [Shadows](#shadows)). The report names both instances (`where`: `instance`, `other_instance`); with supports on the sentence says supports need the room, and the remedy also offers turning supports off. The detail lists at most 20 such problems. |
 | `slice.busy` | queued | The job queue is full. |
 | `slice.stopping` | queued | A new plate configuration after the slice service was asked to stop (HTTP 503, retryable): "The slicer is restarting.", the remedy "Your plate will be sliced as soon as the slicer is back.", exactly [the contract's example](../contracts/examples/slice-http/stopping.json). Never `slice.busy`. |
 | `slice.scratch_unwritable` | building | The plate 3MF, the process file or Orca's folders cannot be written (a full disk, a folder where an earlier run's sliced file was), or the HTTP interface cannot make a slice job's folder in its work folder or hold its parts there, or the part store cannot keep an uploaded part (HTTP 500). The upload's own sentence (`web.PART_STORE_UNWRITABLE_MESSAGE`, "The slicer could not keep this part.") leads its detail. |
@@ -4092,7 +4139,7 @@ is what `slice.orca_killed` gives but for the evidence after the detail's first 
 | `slice.print_empty` | slicing | Orca printed "The print is empty." (a part thinner than the nozzle prints): check size and thickness. Names the part when the plate has one. |
 | `slice.nothing_on_plate` | slicing | Orca's return code -50: no instance fully on the plate. |
 | `slice.orca_failed` | slicing | Any other non-zero exit, -100 without a reason the service recognises, or a code it does not know: "The slicer could not slice this plate."; Orca's words are in the detail. When Orca's debug log holds warnings it reported while slicing, the detail lists them ("orca debug log warning: ..."), never the sentence. |
-| `slice.rests_on_an_edge` | slicing | Orca's return code -100 with no reason the service recognises, on a plate where an instance touches the plate only along an edge or at a point (its part's own faces on the plate under 0.01 mm², and its section at the middle of the first layer nowhere as wide as one line of that layer), unless Orca's debug log warns of other instances only: the pinned Orca's reason, an empty first layer, reaches no file. The report names the first such instance (`where.instance`), the detail every one ("resting on no face of its own: ...") before Orca's words; the remedy lays the part on one of its own flat faces or turns on supports with a raft (with supports on, adds a raft); `action` `choose_orientation`. |
+| `slice.rests_on_an_edge` | slicing | Orca's return code -100 with no reason the service recognises, on a plate where an instance touches the plate only along an edge or at a point (its part's own faces on the plate under 0.01 mm², and its section at the middle of the first layer nowhere as wide as one line of that layer), unless Orca's debug log warns of other instances only: the pinned Orca's reason, an empty first layer, reaches no file. The report names the first such instance (`where.instance`), the detail every one ("resting on no face of its own: ...") before Orca's words; the remedy lays the part on one of its own flat faces, or turns Supports on and sets Bed adhesion to Raft, naming only the one missing; `action` `choose_orientation`. Also Orca's empty layer just above a raft under such an instance, with supports off. |
 | `slice.no_output` | slicing | Orca exited 0 without writing the sliced file. |
 | `slice.unreadable_output` | slicing | The sliced file is not a zip (also a directory entry asking for a zip version the reader does not know), an entry fails its checksum, a plate's sliced file has no `Metadata/plate_1.json`, or that entry has no list of objects. Worth retrying. |
 | `slice.no_gcode` | slicing | The sliced file has no `Metadata/plate_1.gcode`. |
@@ -4117,7 +4164,7 @@ printed together" ("This plate has 151 instances; up to 150 can be printed toget
 remedy of `slice.out_of_memory`; those of `slice.placement_too_close` and
 `slice.orca_too_close` with supports off and on (`plate.TOO_CLOSE_REMEDY`, "Spread the
 instances out (or press Arrange), or remove some and print them later; then slice again.",
-and `plate.TOO_CLOSE_SUPPORTS_REMEDY`); and that of `slice.output_too_large`. Tests: no report
+`plate.TOO_CLOSE_SUPPORTS_REMEDY` and `plate.TOO_CLOSE_RAFT_REMEDY`); and that of `slice.output_too_large`. Tests: no report
 of `tests/test_errors.py` says "new plate" or "second plate", and exactly those six codes'
 remedies say "later"
 (`test_no_report_says_new_plate_and_printing_another_time_is_later`).

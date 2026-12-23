@@ -432,7 +432,7 @@ a click opens the **change details** joined to it, one plain line for each chang
 ("Quality › Resolution: 0.014 mm (profile 0.012 mm)"), closed by a click elsewhere, Escape
 or the pill again. The Settings step has four **quick changes**, menus for the settings
 most often changed; a setting that has one is named in the quick change's words ("Others ›
-Brim: Off (profile Auto)"), so the menu and the line agree. A third line names the plate's
+Bed adhesion: Off (profile Auto)"), so the menu and the line agree. A third line names the plate's
 target and the nozzle chosen, "Shop H2S · 0.6 mm High Flow nozzle", or "… · Nozzle not known";
 a printer type is named by its model ([Which printer a plate is for](#which-printer-a-plate-is-for)).
 
@@ -1535,13 +1535,13 @@ a high-contrast mode, where the page is drawn in the system's colours, each menu
 browser's own chevron instead, drawn in those colours.
 
 **The quick changes** are four menus for the settings most often changed for one print:
-Infill, Walls, Supports and Brim. A quick change is a change like any other: it and
+Infill, Walls, Supports and Bed adhesion. A quick change is a change like any other: it and
 advanced settings edit one shared set of changes. Infill offers 10, 15, 20, 30, 40, 50, 90
 and 100 percent, and Walls 2, 3, 4, 5 and 6: the owner's lists, which add the common 20 and
 50 percent and five walls. Orca offers no list for either, any percentage or any number of
 walls being typed, and its own profiles for the printer use 15 percent and 2 or 4 walls.
-Supports offers Off, and On, which is tree supports placed automatically; Brim Auto, Off
-and Outer only. Every profile of the built-in default has supports on, so with it the
+Supports offers Off, and On, which is tree supports placed automatically; Bed adhesion Auto,
+Brim, Raft and Off. Every profile of the built-in default has supports on, so with it the
 Supports menu starts at On, and Off is a change. Each menu shows the value the plate will be sliced with: the
 user's change when there is one, and otherwise the profile's own value, which is not marked
 as a default. A menu set to the profile's own value is no change. When the profile's value,
@@ -1552,6 +1552,19 @@ recommendation of an item the owner has still to confirm
 ([A quick change whose value is not on its menu](#a-quick-change-whose-value-is-not-on-its-menu)).
 A quick change's tooltip names its setting in advanced settings ("Sparse infill density in
 advanced settings").
+
+**Bed adhesion** is what is printed on the plate round or under a part to hold it. Auto, the
+built-in default's, lets Orca decide whether a part gets a **brim**, a flat rim round its first
+layer; Brim always draws one; Raft puts a **raft**, a few printed layers, under every instance;
+Off draws neither. A plate never has both, because Orca draws no brim beside a raft. Raft writes
+three layers, the gap between the raft and the part that the profile has between a support and
+the part, and, for the 0.8 mm nozzles, the support tip Orca needs before it accepts a raft; each
+is a change like any other, listed and undone like any other, and leaving Raft takes all of them
+back. A value of these that the user or the profile has set stays. A profile that carries a raft
+shows Raft, and another entry then takes the raft away. A raft lifts the part, so the Layout step
+lets a part stand that much less tall, and asks for 8 mm between instances where 5 mm would do
+without it; with supports on, 12 mm holds as before
+([the design](../docs/specs/2026-12-23-bed-adhesion-design.md)).
 
 **Changing the filament or the profile clears every change,** because a change is a
 departure from one profile and means nothing against another. From the first change until
@@ -1977,7 +1990,8 @@ have to discover that.
 The Layout step applies the slice service's own placement rules, so that a plate the
 wizard passes is a plate the slice service accepts. Every instance must sit at least 3 mm
 inside the plate's edge, stand no taller than the printer prints, and keep its distance
-from every other instance: 12 mm with supports on and 5 mm with them off. Every profile of
+from every other instance: 12 mm with supports on, 8 mm with supports off and a raft, and 5 mm
+with neither. A raft's own height comes off what the printer prints. Every profile of
 the built-in default has supports on, so with it the 12 mm applies until the user turns
 supports off. Next is off while any rule is broken.
 
@@ -2175,7 +2189,7 @@ is a fault in the part's mesh
 | A profile or setting is not accepted by the slice service | To choose from the lists. The page offers only what the configuration and the list of settings hold, so this is a configuration that names a profile the slice service does not have, or a disagreement between the wizard's list of settings and the slice service's | Back to Settings |
 | A plate the slice service cannot read as sent, or profiles it cannot read | The service's words: the page made the plate, so nothing the user changes mends it | **Slice again** when the same plate may succeed, otherwise none |
 | Two instances' paths would meet | Which two, and that supports are the likely cause when they are on; to spread them out, turn supports off, or remove some and print them later | Back to Layout |
-| An instance touches the plate only along an edge or at a point, so it has no first layer | Which instance; to lay the part on one of its own flat faces, or to turn supports on with a raft. This page leaves out the hull faces that fail this way with the default first layer (see [Finding the faces a part can lie on](#finding-the-faces-a-part-can-lie-on)), so the failure comes from a part laid on a bounding-box patch, which is not tested this way; from a first layer set wider or lower than the default's; from a face on the very edge of the rule, where the page's measure and the slice service's differ by a few hundredths of a millimetre; or from a plate laid out by another version of the page | Back to Layout |
+| An instance touches the plate only along an edge or at a point, so it has no first layer | Which instance; to lay the part on one of its own flat faces, or to turn Supports on and set Bed adhesion to Raft. This page leaves out the hull faces that fail this way with the default first layer (see [Finding the faces a part can lie on](#finding-the-faces-a-part-can-lie-on)), so the failure comes from a part laid on a bounding-box patch, which is not tested this way; from a first layer set wider or lower than the default's; from a face on the very edge of the rule, where the page's measure and the slice service's differ by a few hundredths of a millimetre; or from a plate laid out by another version of the page | Back to Layout |
 | Nothing printable was found | That no layers were found, or that the print is empty, naming the part when the plate has one; to repair the part in CAD or check its size | Back to Parts |
 | Too slow: the slice passed the slice service's time limit, 240 seconds | "The slicer took too long on this plate.", and the remedies: try again, or slice fewer instances at once | **Slice again**, since the slice service may only have been busy; Back to Parts |
 | The sliced file would be larger than 50 MB, the most that is kept for one plate | The slice service's own sentence: that the sliced file would be too large, and the remedy, to remove some instances and print them later. The slice service ends the slice | Back to Parts. Slice again is not offered, because the same plate would give the same file |
@@ -2258,12 +2272,12 @@ itself, so what the user inspects is what the printer will run.
   | Walls | Outer and inner walls | Blue `#2b5c9e` |
   | Infill | Sparse and internal solid infill | Orange `#e0912f` |
   | Top and bottom surfaces | Top and bottom surfaces | Green `#2f9e7a` |
-  | Supports and brim | Supports, their interface and the brim | Violet-grey `#9a8fb8` |
+  | Supports, brim and raft | Supports, their interface, the brim and the raft | Violet-grey `#9a8fb8` |
 
   The four were chosen to stay apart from each other and from the view's background for
   the three common kinds of colour blindness, which was checked by simulation. The walls
   have the darkest colour because they outline every part and are what the eye reads
-  first; supports and brim have the least saturated, because they are not the part and
+  first; supports, brim and raft have the least saturated, because they are not the part and
   should recede.
 - **A colour key** opens from a small icon at the view's top left: four rows, a stripe and
   a name each. It is closed until asked for and always has all four rows. No line type can
@@ -4591,8 +4605,8 @@ options with what each costs, and a recommendation.
 #### A quick change whose value is not on its menu
 
 **What it is.** Each of the four quick changes offers a short list of values (Infill 10,
-15, 20, 30, 40, 50, 90 and 100 percent; Walls 2, 3, 4, 5 and 6; Supports Off and On; Brim
-Auto, Off and Outer only), while the setting under it can hold any value the table of
+15, 20, 30, 40, 50, 90 and 100 percent; Walls 2, 3, 4, 5 and 6; Supports Off and On; Bed adhesion
+Auto, Brim, Raft and Off), while the setting under it can hold any value the table of
 settings allows. The profile's own value may be off the list (a profile with 18 percent
 infill, or seven walls, or a mouse-ear brim), and so may a value the user set in advanced
 settings. The owner's review of Wed 2026-12-02, which set the Infill and Walls values,

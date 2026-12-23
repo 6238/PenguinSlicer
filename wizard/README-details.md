@@ -301,7 +301,7 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `MAX_PART_BYTES`, `MAX_PART_TRIANGLES` | 7,864,320 (7.5 × 1,048,576), 157,284 (the most a binary STL holds in it: 84 + 50 × 157,284 = 7,864,284) | One part | [The plate configuration's limits](../contracts/plate-configuration.md#limits) |
 | `MAX_PARTS`, `MAX_INSTANCES` | 25, 150 | Different parts, and instances, on one plate | The same |
 | `MAX_PLATE_CONFIGURATION_BYTES` | 1,048,576 | One submission's body | [Limits in phase 2](../contracts/plate-configuration.md#limits-in-phase-2) |
-| `MARGIN_MM`, `SPACING_MM`, `SPACING_SUPPORTS_MM` | 3, 5, 12 | The placement rules | [The plate configuration's limits](../contracts/plate-configuration.md#limits) |
+| `MARGIN_MM`, `SPACING_MM`, `SPACING_RAFT_MM`, `SPACING_SUPPORTS_MM` | 3, 5, 8, 12 | The placement rules | [The plate configuration's limits](../contracts/plate-configuration.md#limits) |
 | `MAX_SLICED_FILE_MB` | 50 | The largest sliced file kept: the slice service ends a slice whose file would be larger and the front server never returns one, so the page does not check it again | The slice service's and the front server's figure |
 | `MAIN_THREAD_HOLD_MS` | 250 | The longest the main thread may be held | The guide |
 | `PATCHES_MS` | 100 | Patches appear after selecting one instance | The guide |
@@ -576,7 +576,7 @@ filament or profile name too long is cut with an ellipsis, never wrapped, its fu
 tooltip; the pill is never cut; the second line is as tall as the pill without it. No plate
 area, print time or grams. The pill is a button that opens the **change details**, a
 joined box: one plain line for each change, "Quality › Resolution: 0.014 mm (profile 0.012
-mm)", a setting with a quick change named in the quick change's words, "Others › Brim: Off
+mm)", a setting with a quick change named in the quick change's words, "Others › Bed adhesion: Off
 (profile Auto)"; closed by a click elsewhere, Escape or the pill again. Built in stage 2, a third
 line `.sum-target` names the plate's target and the nozzle chosen, "Shop H2S · 0.6 mm High Flow
 nozzle" (`SUMMARY_TARGET`), or "… · Nozzle not known" (`SUMMARY_NOZZLE_NOT_KNOWN`), a printer by
@@ -2672,7 +2672,7 @@ fields, the menus of rows and the lines under them are the later mockup's
 |---|---|---|
 | Filament and Profile | The Filament menu offers the configuration's filaments by name, sorted after case folding, with no colour (format 2 has none). The Profile menu offers the chosen filament's own profiles under the group's names; a profile's purpose is its option's tooltip. Picking another filament picks its first profile. From stage 2, Printer and Nozzle stand between them ([Filament, Printer and Nozzle](#filament-printer-and-nozzle)) | [decision 9](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), [decision 10](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
 | One column | Filament, Profile and the four quick changes one below the other at every width; the step (`section.step[data-step=settings]`) at most 480 px wide, held at the left (`css/wizard.css`). Every menu draws its own chevron (below) | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), departed from on the owner's order ([departures on the owner's order](#departures-on-the-owners-order)) |
-| The quick changes | Four menus, Infill, Walls, Supports, Brim, one to a row at every width. They and advanced settings edit one shared set of changes. Each is a setting of the table: Infill `sparse_infill_density`, Walls `wall_loops`, Supports `enable_support` (with `support_type` `tree(auto)` when on), Brim `brim_type` ([Settings in phase 2](../contracts/plate-configuration.md#settings-in-phase-2)) | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
+| The quick changes | Four menus, Infill, Walls, Supports, Bed adhesion, one to a row at every width. They and advanced settings edit one shared set of changes. Each is a setting of the table: Infill `sparse_infill_density`, Walls `wall_loops`, Supports `enable_support` (with `support_type` `tree(auto)` when on), Bed adhesion `brim_type` or a raft ([Bed adhesion](#bed-adhesion)) ([Settings in phase 2](../contracts/plate-configuration.md#settings-in-phase-2)) | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
 | The caution | From the first change until the changes are cleared, under the Profile menu: "⚠ Changing the filament or the profile clears your 2 changes." Nothing after they are cleared | [decision 11](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
 | Changing the filament or the profile | Clears every change, since a change is a departure from one profile | [decision 11](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
 | No change | The Advanced settings button stands alone under the quick changes | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) |
@@ -2680,7 +2680,8 @@ fields, the menus of rows and the lines under them are the later mockup's
 
 The quick changes' menus offer these values (`QUICK` in `wizard/src/settings.js`): Infill's and
 Walls' are the owner's of Wed 2026-12-02 (phase 2 review, item 6), departing from the mockup's
-`QUICK` (Infill 15, 25, 40, 60, 100; Walls 2, 3, 4, 6); Supports' and Brim's are the mockup's.
+`QUICK` (Infill 15, 25, 40, 60, 100; Walls 2, 3, 4, 6); Supports' are the mockup's; Bed adhesion
+stands where the mockup has Brim, by the owner's request of Wed 2026-12-23.
 Each is written into the changes as Orca writes it:
 
 | Menu | Entries, in order | What each writes |
@@ -2688,7 +2689,40 @@ Each is written into the changes as Orca writes it:
 | Infill | "10 %", "15 %", "20 %", "30 %", "40 %", "50 %", "90 %", "100 %" | `sparse_infill_density` `"10%"`, `"15%"`, `"20%"`, `"30%"`, `"40%"`, `"50%"`, `"90%"`, `"100%"` |
 | Walls | "2", "3", "4", "5", "6" | `wall_loops` `"2"`, `"3"`, `"4"`, `"5"`, `"6"` |
 | Supports | "Off", "On (tree, auto)" | Off: `enable_support` `"0"`, and nothing for `support_type`. On: `enable_support` `"1"` and `support_type` `"tree(auto)"`, whatever the profile's `support_type` |
-| Brim | "Auto", "Off", "Outer only" | `brim_type` `"auto_brim"`, `"no_brim"`, `"outer_only"` |
+| Bed adhesion | "Auto", "Brim", "Raft", "Off" | `brim_type` `"auto_brim"`, `"outer_only"`, or `"no_brim"`; Raft: `raft_layers` `"3"` with what a raft needs ([Bed adhesion](#bed-adhesion)) |
+
+<a id="bed-adhesion"></a>**Bed adhesion** (`wizard/src/bed-adhesion.js`, `setAdhesion` in
+`settings.js`). The menu shows Raft when `raft_layers` is above 0, else `brim_type`: with a raft
+Orca draws no brim whatever `brim_type` is, so what the menu shows is what is printed. Both the
+profile's value and the plate's are read so (`adhesionOf`), and a `brim_type` the menu does not
+list is its top entry, as on every quick change. Its tooltip names Raft layers while it shows
+Raft, else Brim type; in advanced settings both say "Also on the Settings step as Bed adhesion."
+
+Choosing **Raft** writes:
+
+| Setting | Value | Why |
+|---|---|---|
+| `raft_layers` | `"3"` | One layer on the plate and two under the part. When the profile carries a raft, the profile's own count, with no change |
+| `raft_contact_distance` | The value of `support_top_z_distance` | The gap this profile leaves under a part anywhere else. Not written when the user or the profile has set the gap |
+| `tree_support_tip_diameter` | The value of `support_line_width`, only when the tip is narrower | Orca refuses a raft otherwise (the 0.8 mm nozzles). Not written when the user or the profile has set the tip |
+
+It also takes a change of `brim_type` back. Choosing any other entry takes back the change of
+`raft_contact_distance`, whoever made it, since the gap is nothing without a raft, and of the
+tip when it is still what Raft wrote; it removes the change of `raft_layers`, or writes `"0"`
+when the profile carries a raft; and it writes `brim_type`. The values are taken when Raft is
+chosen and are not taken again when the nozzle or another setting changes after it.
+
+One line of the changes box says Bed adhesion in the menu's words: that of `raft_layers`
+("Support › Bed adhesion: Raft (profile Auto)"), or that of `brim_type` when no raft is on. A
+raft of another number of layers, a `brim_type` changed under a raft, and a profile's raft taken
+away beside a change of `brim_type` are each said in advanced settings' words, since the menu's
+would hide them.
+
+`raftLift` works out the raft lift, how far a raft lifts an instance
+([A raft](../contracts/plate-configuration.md#a-raft)); the Layout step takes it off the printable
+height, for the plate's printer and for a printer the Send step tries (`raftLiftFor` in
+`layout.js`). Tests: `tests/settings.test.js`, `tests/layout.test.js`, and the raft plates of the
+shared set in `tests/geometry/placement.test.js`.
 
 A menu shows the value the plate will be sliced with: the user's change when there is one,
 else the profile's value, with no "Default (…)" entry (the mockup's menus start with one; the
@@ -2711,7 +2745,7 @@ the user's change are off the list, the profile's entry comes first. Counted at 
 **The changes box and the change details** take one line for each change, in the order the
 changes were made, from the store's `plate.changes` (`{name, section, label, value, profile}`),
 which `wizard/src/settings.js` keeps: a setting with a quick change named in the quick change's
-words and its listed values in the menu's words ("Others › Brim: Off (profile Auto)"), any other
+words and its listed values in the menu's words ("Others › Bed adhesion: Off (profile Auto)"), any other
 in Orca's label and advanced settings' words ("Quality › Layer height: 0.2 mm (profile 0.24 mm)").
 The box's heading is "1 setting changed from Structural" or "2 settings changed from
 Structural"; the caution says "your change." for one and "your 2 changes." for more, as the
@@ -3067,7 +3101,7 @@ and its gestures are those of `js/layout3d.js`.
 | The view | View buttons in a corner (Zoom to instances, Whole plate, Top); at the bottom left the pointer line, 11 px, saying what is under the pointer (an instance's name, "Lay it on this face: 0.250 in tall", "Drag to turn · Shift: 45° steps") | [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), M7 |
 | The selection line | Nothing selected: "90 instances on the plate, 10 beside it.", where an instance the user dragged wholly off the plate (its footprint's box past any edge, and not beside the plate) is counted in neither; one: its name, footprint and height in its part's units; several: "5 instances move and turn together". Beside it at most one link: "Lay it the best way" when the selection does not lie its best way, "Put back as modelled" when laid differently from the model, nothing when it lies as modelled and that is its best way | [decision 57](../docs/mockups/print-wizard/DECISIONS.md#arrange-spacing-version-6), [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) |
 | The messages | `#layout-errors`, under the selection line and its link, above the figures line, where the mockup has them, in `panel/layout-step.js`'s `drawMessages`: first, under "Fix these 2 before Next:", one red message (`message`, kind `error`, the Parts step's style) for each problem with its button, and one more, `DO_NOT_FIT(n)` ("1 instance does not fit on the plate."), when instances wait beside the plate and no problem names any of them (`layout.js`'s `holdsByNote`: one laid down or turned with no free spot left), a click on it selecting the instances beside the plate; then anything the wizard moved. So every status that is not ok has a red message (test: `test_an_instance_laid_down_with_no_room_holds_next_with_a_red_message`). A message about a move, and "Arranged 16 instances.", goes at the user's first move or turn (`place`, for a note of kind `ok`), and otherwise when the user leaves the step; a problem stays until fixed. Drawn at every change, during a drag or a turn as well. **The view never moves on the page** (the final review, round 1): nothing above it changes height, and `keepHeight` sets the step's `min-height` to the tallest it has been since the user came to the step (`freeHeight` at each coming), so messages that go never shorten the page and the browser never pulls a scrolled panel down. A change of the view's own height (`#layout-view` watched by the step's `observeSize`, a `ResizeObserver`), which follows the panel's width, measures the kept height afresh while the step shows: without it a panel narrowed after being wide (a window out of full screen) kept the wide view's height as empty room under the view, and a panel scrolled down showed only that room (found Sat 2026-12-05, from round 1; test: `tests/layout-step.test.js`). The step is `display: flow-root` (`css/wizard.css`), so the figures line's 8 px bottom margin stays inside the step and its kept height counts it; outside the step that margin would count in the panel's height only while the step's content fills it, and the panel would grow 8 px shorter under a held drag when a message goes (tests: `test_the_view_never_moves_on_the_page_as_a_drag_makes_and_ends_a_problem`, `test_the_view_does_not_move_when_the_messages_under_it_go_with_the_panel_scrolled_to_its_end`, `test_the_view_does_not_move_under_a_held_drag_when_a_message_goes_in_a_tall_panel_scrolled_to_its_end`, at 320 and 680 px). Every sentence here is the wizard's | [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) |
-| The figures line | "340 × 320 mm, up to 340 mm tall, 12 mm apart" (5 mm with supports off), the sizes only, from the catalog's entry of the plate's printer type and nozzle in the table of settings (`LAYOUT_SIZES` in `src/sentences/settings-sentences.js`); the summary's third line names the printer | [decision 55](../docs/mockups/print-wizard/DECISIONS.md#units-version-6), [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6); several printers' design |
+| The figures line | "340 × 320 mm, up to 340 mm tall, 12 mm apart" (5 mm with supports off; with a raft 8 mm, and the height less the raft's, "up to 338.6 mm tall"), the sizes only, from the catalog's entry of the plate's printer type and nozzle in the table of settings (`LAYOUT_SIZES` in `src/sentences/settings-sentences.js`); the summary's third line names the printer | [decision 55](../docs/mockups/print-wizard/DECISIONS.md#units-version-6), [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6); several printers' design |
 
 **As built, stage 2.** The figures line names no printer: the plate's target is named once, in
 the summary's third line, so item 10 of [Phase 5, the real printer](#phase-5-the-real-printer)
@@ -3365,8 +3399,11 @@ so that Arrange can place it; an instance moved to the nearest free spot after a
 The slice service's own rules
 ([Checks](../contracts/plate-configuration.md#checks), step 5), so that a plate the wizard
 passes is one the slice service accepts: every instance's footprint at least `MARGIN_MM`
-(3 mm) inside the printable area, no instance taller than the printable height, and
-`SPACING_SUPPORTS_MM` (12 mm) between shadows with supports on, `SPACING_MM` (5 mm) off. An
+(3 mm) inside the printable area, no instance taller than the printable height less what a raft
+lifts it ([Bed adhesion](#bed-adhesion)), and
+`SPACING_SUPPORTS_MM` (12 mm) between shadows with supports on, `SPACING_RAFT_MM` (8 mm) with a
+raft and supports off, `SPACING_MM` (5 mm) with neither. The messages below then say "with a
+raft" in place of "with supports on", and "the printer prints up to 338.6 mm on a raft". An
 instance's *shadow* is its part's true outline seen from above as it lies and is turned, the
 union of all its triangles projected onto the plate, holes kept and overhangs counted as far
 as they reach; its *footprint* is the convex hull of that, which the margin, the centre and
@@ -4452,7 +4489,7 @@ fiftieths of a millimetre), so D is never so large that a box of D layers would 
   | Walls | Outer and inner walls | Blue `#2b5c9e` |
   | Infill | Sparse and internal solid infill | Orange `#e0912f` |
   | Top and bottom surfaces | Top and bottom surfaces | Green `#2f9e7a` |
-  | Supports and brim | Supports, their interface and the brim | Violet-grey `#9a8fb8` |
+  | Supports, brim and raft | Supports, their interface, the brim and the raft, which Orca names as supports | Violet-grey `#9a8fb8` |
 
   The filament's colour is never used here.
 - The **colour key**, a joined box from a small icon at the view's top left: four rows, a stripe

@@ -229,14 +229,34 @@ holds what it takes from each text to the same value. `--check` fails when the f
 what the script writes from the table as it is.
 
 **Supports are on** when `overrides` sets `enable_support` to `"1"`, or when it does not set
-it and the process profile's own value is `"1"`. That one question decides the spacing
-(`SPACING_SUPPORTS_MM`) and the supports factor of the estimates, as built. Other settings
-that make an instance need more room (a wide brim, a raft, printing one object at a time)
-are not known to the placement check.
+it and the process profile's own value is `"1"`. That question decides the supports factor of
+the estimates, as built, and with the next one the spacing.
+
+<a id="a-raft"></a>**The plate has a raft** when `raft_layers`, read in the same way, is above
+0. Orca then lays the raft under every instance and draws no brim, whatever `brim_type` says.
+Both placement checks know two things of it:
+
+- **The spacing.** With supports off, a raft asks for `SPACING_RAFT_MM` between instances
+  ([The spacing rule: shadows](#the-spacing-rule-shadows)); supports ask for more, and with both
+  on the supports' distance holds.
+- **The height.** A raft lifts every instance by the **raft lift**, in mm:
+
+  `initial_layer_print_height + (raft_layers - 1) x max(layer_height, 0.75 x the nozzle's diameter) + gap`
+
+  where `gap` is `raft_contact_distance`, or 0 when `support_top_z_distance` is 0. Each value is
+  the override's, else the process profile's, else Orca's own default (0.2, 0.2, 0.1 and 0.2 mm
+  for the first layer, the layer height, the raft's gap and the supports'). An instance may be as
+  tall as the printer's printable height less the raft lift.
+
+Other settings that make an instance need more room (a wide brim, a raft widened by
+`raft_first_layer_expansion` or `raft_expansion`, printing one object at a time) are not known
+to the placement check.
 
 The four quick changes of the wizard's Settings step are ordinary settings in this form:
 Infill is `sparse_infill_density`, Walls is `wall_loops`, Supports is `enable_support`
-(with `support_type` `tree(auto)` when on) and Brim is `brim_type`.
+(with `support_type` `tree(auto)` when on) and Bed adhesion is `brim_type`, or for its entry
+Raft `raft_layers` with the values a raft needs
+([Bed adhesion](../wizard/README-details.md#bed-adhesion)).
 
 ### From a profile to a plate configuration
 
@@ -330,8 +350,10 @@ Both placement checks, the slice service's and the wizard's, measure the spacing
 this section says.
 
 Two instances are **too close** when the distance between their shadows is less than
-`SPACING_MM` (5 mm) with supports off, or `SPACING_SUPPORTS_MM` (12 mm) with supports on
-([Settings in phase 2](#settings-in-phase-2) says when supports are on).
+`SPACING_SUPPORTS_MM` (12 mm) with supports on, `SPACING_RAFT_MM` (8 mm) with supports off and a
+raft, or `SPACING_MM` (5 mm) with neither
+([Settings in phase 2](#settings-in-phase-2) says when supports are on and when the plate has a
+raft).
 
 **An instance's shadow** is its part's true outline seen from above, as the instance lies and
 is turned on the plate: the union of all the part's triangles projected straight down onto the
@@ -401,8 +423,8 @@ A change to a rule or a figure changes the set and both components' tests in one
 **Where.** `contracts/examples/placement/`, one JSON file for each plate, named for what it
 tries (`margin-pass.json`, `margin-fail.json` and so on). The parts are those of
 `contracts/examples/parts/`, named by the hashes of their files: the bracket and the spacer;
-two posts written for the set, `post-340.stl` and `post-341.stl`, boxes of 10 by 10 by
-340 mm and 10 by 10 by 341 mm (12 triangles each); and three parts written for the plates of
+three posts written for the set, `post-338.stl`, `post-340.stl` and `post-341.stl`, boxes of
+10 by 10 mm and 338.5, 340 and 341 mm tall (12 triangles each); and three parts written for the plates of
 nested parts: `corner.stl`, an L seen from above, 60 by 60 mm with arms 10 mm wide, 10 mm
 tall (20 triangles); `ring.stl`, a frame 80 by 70 mm round a hole of 60 by 50 mm, 10 mm tall
 (32 triangles); and `ledge.stl`, a block 20 mm wide, 30 mm deep and 30 mm tall with a shelf
@@ -433,7 +455,9 @@ rule's figure:
 |---|---|---|
 | The 3 mm margin | A bracket whose footprint is 3.01 mm inside the printable area's edge | The same at 2.99 mm |
 | The printable height | `post-340.stl` standing up | `post-341.stl` standing up; the same post laid down passes, which a third plate shows |
+| The printable height on a raft | `post-338.stl` standing on a raft that lifts it 1.50 mm, to exactly 340 mm | The same on a raft that lifts it 1.51 mm |
 | 5 mm apart, supports off | Two brackets 5.01 mm apart | 4.99 mm apart |
+| 8 mm apart, supports off and a raft | Two brackets 8.01 mm apart, `raft_layers` `"3"` | 7.99 mm apart |
 | 12 mm apart, supports on | Two brackets 12.01 mm apart, `enable_support` `"1"` | 11.99 mm apart |
 | A turned instance | A bracket at `angle` 37, 5.01 mm from another at the closest point of their outlines | The same at 4.99 mm |
 | A rotation | The bracket laid on its hull face by `rotation` and at `angle` 15, 5.01 mm from a spacer | The same at 4.99 mm |
@@ -446,10 +470,11 @@ The verdicts follow [The spacing rule: shadows](#the-spacing-rule-shadows): each
 of nested parts or of the ring would fail if the footprints were measured, since they overlap;
 the failing overhang plate would pass if the first layers were.
 
-**The files.** Twenty-one plates. Thirteen are built and run by both components:
-`margin-pass.json`, `margin-fail.json`,
+**The files.** Twenty-five plates, run by both components. Seventeen are of parts standing
+apart: `margin-pass.json`, `margin-fail.json`,
 `height-pass.json`, `height-fail.json`, `height-laid-down-pass.json` (`post-341.stl` with
-`orientation` `+x` at `angle` 30), `spacing-pass.json`, `spacing-fail.json`,
+`orientation` `+x` at `angle` 30), `height-raft-pass.json`, `height-raft-fail.json`,
+`spacing-pass.json`, `spacing-fail.json`, `spacing-raft-pass.json`, `spacing-raft-fail.json`,
 `spacing-supports-pass.json`, `spacing-supports-fail.json`, `angle-pass.json`,
 `angle-fail.json`, `rotation-pass.json` and `rotation-fail.json`; each of them gives the same
 answer whether the spacing is measured on footprints or on shadows. Eight are of nested parts,
@@ -460,18 +485,20 @@ instances are `Corner #1` and `Corner #2`, `Ring #1` and `Spacer #1`, and `Ledge
 `Ledge #2`, all at `orientation` `+z`. Each names no `printer`,
 `filament` or `process`, so it is over the default set, and its `overrides` holds only
 `enable_support`, `"0"` or `"1"`, so that whether supports are on never depends on the process
-profile. Its `plate_id` and `submission_id` are fixed UUIDs, different on every plate. The
-posts' parts are named `Post-340` and `Post-341`; `spacer.stl` is a box of 40 by 30 by 10 mm.
-The height plates are 0 mm (`post-340.stl`, exactly the printable height, passing) and 1 mm
-(`post-341.stl`, failing) from their figure, as the table says; every other plate is 0.01 mm
-from its figure. The rotation plates' `rotation` is the one of
+profile; the raft plates add `raft_layers` `"3"`, and the height ones of them every other value
+the raft lift is worked out from, so that it depends on the profile in nothing but the 0.6 mm
+nozzle. Its `plate_id` and `submission_id` are fixed UUIDs, different on every plate. The
+posts' parts are named `Post-338`, `Post-340` and `Post-341`; `spacer.stl` is a box of 40 by 30
+by 10 mm. The height plates are 0 mm (`post-340.stl`, and `post-338.stl` on its raft, exactly
+the printable height, passing) and 1 mm (`post-341.stl`, failing) from their figure, as the
+table says; every other plate is 0.01 mm from its figure. The rotation plates' `rotation` is the one of
 [examples/plate-configuration-phase-2.json](examples/plate-configuration-phase-2.json)
 followed by 30 degrees about the vertical, which lays the same hull face on the plate; it is
 not its own inverse on the bracket's footprint, so a check that turns by the transposed
 matrix, or applies the `angle` before the rotation, gets another answer on one of the two
 plates. The slice service's
 [details](../slice/README-details.md#shared-plates-for-the-placement-checks) say how its
-thirteen plates are written and tested.
+seventeen plates are written and tested.
 
 **Agreement.** On every plate of the set both checks give exactly the expected answer. The
 slice service decides each rule with a tolerance of 1e-6 mm, and a spacing within the
@@ -480,14 +507,14 @@ distance 0.01 mm from its figure, so a check that computes in single precision, 
 drawing may, still agrees. Closer to a figure than that the two checks may differ, and the
 slice service's answer is the one that holds.
 
-**Who writes it.** The slice service's builder wrote the first thirteen plates and the posts
-first of all in phase 2, with `slice/scripts/make_placement_parts.py`
+**Who writes it.** The seventeen plates of parts standing apart and the posts are written by
+the slice service's `slice/scripts/make_placement_parts.py`
 ([the slice service's details](../slice/README-details.md#shared-plates-for-the-placement-checks)).
 The eight plates of nested parts and their three parts are written by
 `contracts/scripts/make_nesting_plates.py`, which needs only Python 3 and computes every
 distance from this contract's definitions with geometry of its own, never a component's code.
 Run with `--check`, it compares its files with its output byte for byte and measures every
-plate of the folder, the thirteen included, on shadows: each must give its `expected`, its
+plate of the folder, the seventeen included, on shadows: each must give its `expected`, its
 deciding spacing 0.01 mm from the figure. Each component's suite runs every plate of the
 folder.
 
@@ -629,11 +656,13 @@ Each override is optional; its value must be one of the listed values, of the li
 | `DEFAULT_MAX_PEAK_MB` | 2,000 | The memory Orca may use while it slices the plate, unless the slice service's setting says otherwise (see Memory). |
 | `MIN_PART_EXTENT_MM` | 0.1 | A part must be more than this in every direction. |
 | `MARGIN_MM` | 3 | Every footprint stays this far inside the printable area. |
-| `SPACING_MM` | 5 | The least distance between two instances' shadows, with supports off ([The spacing rule: shadows](#the-spacing-rule-shadows)). |
+| `SPACING_MM` | 5 | The least distance between two instances' shadows, with supports off and no raft ([The spacing rule: shadows](#the-spacing-rule-shadows)). |
+| `SPACING_RAFT_MM` | 8 | The least distance between two instances' shadows, with supports off and [a raft](#a-raft): each raft reaches 3.5 mm past its instance, and Orca refuses rafts that meet. |
 | `SPACING_SUPPORTS_MM` | 12 | The least distance between two instances' shadows, with supports on: Orca's supports need more room. A user interface that arranges the plate leaves this distance between footprints when supports are on. |
 | `PLATE_SLICE_TIMEOUT_S` | 240 | Seconds Orca may take to slice the plate. |
 
-No instance may be taller than the printer's printable height. A user's 10 by 10 grid of
+No instance may be taller than the printer's printable height, less the raft lift on a plate
+with [a raft](#a-raft). A user's 10 by 10 grid of
 small spacers is 100 instances of one part: well inside every limit.
 
 ### Memory
@@ -687,9 +716,9 @@ is shown:
    (`slice.part_no_volume`), and able to stand on the chosen printer's plate in some
    orientation (`slice.part_too_large`);
 5. the placement: every footprint inside the margin (`slice.placement_off_plate`), no
-   instance too tall (`slice.placement_too_tall`), no two instances' shadows closer than
-   `SPACING_MM`, or `SPACING_SUPPORTS_MM` when supports are on (`slice.placement_too_close`,
-   whose report names both instances; [The spacing rule: shadows](#the-spacing-rule-shadows)).
+   instance too tall, on its raft when the plate has one (`slice.placement_too_tall`), no two
+   instances' shadows closer than `SPACING_MM`, `SPACING_RAFT_MM` with a raft or
+   `SPACING_SUPPORTS_MM` when supports are on (`slice.placement_too_close`, whose report names both instances; [The spacing rule: shadows](#the-spacing-rule-shadows)).
 
 A part that passes but has holes in its surface (or faces laid on top of each other), a
 surface facing inwards, or a size that suggests an inch file read as millimetres is
