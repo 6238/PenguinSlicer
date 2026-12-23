@@ -45,6 +45,11 @@ name = "sends-its-reports"
 path = "tests/programs/sends_its_reports.rs"
 required-features = ["test-build"]
 
+[[bin]]
+name = "looks-at-a-network"
+path = "tests/programs/looks_at_a_network.rs"
+required-features = ["test-build"]
+
 [dependencies]
 base64 = "0.23"
 ctrlc = { version = "3.5", features = ["termination"] }
