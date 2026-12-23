@@ -198,7 +198,8 @@ class Update(ProgramCase):
         if MAC:
             # Rust's usual way of starting a program there hands the file to a shell: were the
             # guard not used at the trial, this test would fail. On Linux that way never does.
-            os.waitpid(os.posix_spawnp(str(file), [str(file)], os.environ), 0)
+            quiet = [(os.POSIX_SPAWN_OPEN, 2, os.devnull, os.O_WRONLY, 0)]
+            os.waitpid(os.posix_spawnp(str(file), [str(file)], os.environ, file_actions=quiet), 0)
             self.assertTrue(made.exists())
             made.unlink()
         self.server.serve(OTHER, data)
