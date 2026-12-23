@@ -58,6 +58,7 @@ import json
 import queue
 import re
 import struct
+import sys
 import threading
 import urllib.parse
 import uuid
@@ -509,6 +510,15 @@ def default_answer(method, path, body=b""):
     return 404, error_report("front.no_such_request")
 
 
+class QuietServer(ThreadingHTTPServer):
+    """A browser that closes a tab drops the connections it kept, some in the middle of an answer:
+    that is the end of a connection, not a fault to print."""
+
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exception(), ConnectionError):
+            super().handle_error(request, client_address)
+
+
 class FakeFrontServer:
     def __init__(self, dist, version=None, printer=False, extra_origin=None, panel_lines_s=None,
                  before=False, configuration_unusable=False, printers_before=False, pairing_retired=None,
@@ -593,6 +603,13 @@ class FakeFrontServer:
         server = self
 
         class Handler(BaseHTTPRequestHandler):
+            # Connections kept, as the real front server keeps them: the page opens with about 200
+            # requests, and a connection and a thread for each was most of a page load. Each answer
+            # goes out whole, in one write, so that no small write waits for the last one's receipt.
+            protocol_version = "HTTP/1.1"
+            disable_nagle_algorithm = True
+            wbufsize = -1
+
             def handle_any(self, method):
                 length = int(self.headers.get("Content-Length") or 0)
                 body = self.rfile.read(length) if length else b""
@@ -804,6 +821,7 @@ class FakeFrontServer:
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("Connection", "close")
                 self.end_headers()
+                self.wfile.flush()
                 try:
                     for chunk in answer.chunks:
                         self.wfile.write(chunk.encode("utf-8"))
@@ -833,6 +851,7 @@ class FakeFrontServer:
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("Connection", "close")
                 self.end_headers()
+                self.wfile.flush()
                 try:
                     self.wfile.write((version_event(server.version) + progress_event(report)).encode("utf-8"))
                     self.wfile.flush()
@@ -877,7 +896,7 @@ class FakeFrontServer:
                 self.send_response(status)
                 if body or status != 204:
                     self.send_header("Content-Type", content_type)
-                self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Content-Length", str(len(body)))
                 self.send_header("X-PenguinSlicer-Version", server.version)
                 self.send_header("Cache-Control", "private, no-cache" if page else cache)
                 for name, value in (headers or {}).items():
@@ -893,7 +912,7 @@ class FakeFrontServer:
             def log_message(self, *args):
                 pass
 
-        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.httpd = QuietServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}/"
         # A short poll, so that shutting the server down at the end of a test is quick.
         self.thread = threading.Thread(target=self.httpd.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
