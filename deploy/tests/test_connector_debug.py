@@ -8,7 +8,7 @@ import pytest
 
 from fakes import FakeCloudflare, FakeRailway, filled_settings
 from penguin_deploy import config, connector_debug
-from penguin_deploy.__main__ import main
+from penguin_deploy.__main__ import NEEDS, TOKENS, _clients, main
 from penguin_deploy.walk import COOKIE_KEY_VARIABLE, FRONT
 
 KEY = "0f" * 32
@@ -63,3 +63,11 @@ def test_a_folder_in_the_checkout_is_refused_and_so_is_none(ran):
 def test_no_key_at_railway_is_said(ran):
     status, said = command(["connector-debug"], key=None)
     assert status == 1 and COOKIE_KEY_VARIABLE in said and not ran
+
+
+@pytest.mark.parametrize("command_name", [name for name, needs in NEEDS.items()
+                                          if TOKENS["railway"] in needs])
+def test_each_command_that_needs_railways_token_is_given_its_client(command_name):
+    """The tests above bring clients of their own, so only this sees which ones a run makes."""
+    railway, _cloudflare = _clients(command_name, {token: "t" for token in NEEDS[command_name]})
+    assert railway is not None
