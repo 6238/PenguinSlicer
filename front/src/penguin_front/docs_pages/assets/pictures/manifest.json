@@ -29,13 +29,13 @@
    "wizard_src": "2b08787b14136e11c22b132f87bf4062a27c79e05465f667e281c9842fa63b3d"
   },
   "camera-picture": {
-   "bytes": 141068,
+   "bytes": 131023,
    "pixels": [
     960,
     1280
    ],
-   "sha256": "1986b1927fbc2699efd01f4a99124ae02f29825cccb02e266d38dde599b372ca",
-   "wizard_src": "2ea6c6119b7c252fa9300ef37f28e8be5779b1bc8c80fb92cacfec8518b492e3"
+   "sha256": "f91a3c296544c447f3e13d00149ce18b10a8c96e516e166dffad03b3a8cadfc2",
+   "wizard_src": "4c9fdbf0c15643dc6951bb7d3c639966f03494381404eccd46782fed0527491d"
   },
   "change-details": {
    "bytes": 127618,
@@ -242,7 +242,16 @@
     1280
    ],
    "sha256": "b0336e1ea5e16715845f3425742966b1de74fda0df424689b5fdab30cff26872",
-   "wizard_src": "2b08787b14136e11c22b132f87bf4062a27c79e05465f667e281c9842fa63b3d"
+   "wizard_src": "4c9fdbf0c15643dc6951bb7d3c639966f03494381404eccd46782fed0527491d"
+  },
+  "print-card-warning": {
+   "bytes": 134744,
+   "pixels": [
+    960,
+    1280
+   ],
+   "sha256": "24e94b4319f49ff1f36735bfb3166fb72b3bb125251bbf1a6f27a19d2567f5b3",
+   "wizard_src": "4c9fdbf0c15643dc6951bb7d3c639966f03494381404eccd46782fed0527491d"
   },
   "printer-details-printing": {
    "bytes": 113945,

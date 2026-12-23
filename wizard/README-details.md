@@ -5215,7 +5215,8 @@ printed. Settled while building (each *proposed*):
   `createPrinting`; without it `createPauseWarning` throws, so that a page can never quietly say there is no
   camera. The card shows the picture of this very pause with the camera view's own
   lines, that of a light that is off among them; an `error` of its `<img>` (`pictureGone`) takes the picture away and says
-  so. A press carries the id of the warning it was about, and nothing is sent when the card has moved on
+  so. What went wrong with a picture is `picture.error`, a message of its own, so that it never takes the place of
+  what is said of an answer. A press carries the id of the warning it was about, and nothing is sent when the card has moved on
   to another. A picture that failed says so and changes no button. An error report's "Try again" is written "Take a new picture." here,
   since the card's **Try again** answers the printer.
   *Tests:* `tests/pause-warning.test.js`; in Chromium, `tests_browser/test_print_card.py`; and the whole
@@ -5644,8 +5645,7 @@ printer connector against the simulated printer. The shapes are
   `PICTURE_DECODE_S` (10) at most; `jpeg` as it is; any other format, `NOT_SHOWN.format`. Either address is
   given only after the browser's own `Image.decode()` took it (`PICTURE_DECODE_S` again), so an `id` and a
   `url` always belong to a picture an `<img>` shows as soon as it holds the `url`. A picture that
-  cannot be shown gives no `id`: whatever answers a warning with an `id` draws the `url` in the same step in
-  which it lets the user press.
+  cannot be shown gives no `id`.
 - **`src/panel/camera-view.js`.** `createCameraView({takePicture, clock, offsetMin, changed})` gives
   `{node, show(printer), close()}`. `show` with the same printer keeps the picture and the focus, with
   another one closes it, with none hides the view. A picture asked for before a close is dropped when

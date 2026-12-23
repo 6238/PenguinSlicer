@@ -351,7 +351,6 @@ where it cannot tell whether a print started, it says so and leaves the decision
 | "The printer did not stop." with "Stop the print on the printer's screen." | Stop it on the printer's touchscreen. |
 | "The printer refused to stop the print." with "The print can be stopped on the printer's screen." | Stop it on the printer's touchscreen. |
 | "Alex Chen removed Shop H2S before the stop reached it." with "Stop the print on the printer's screen." | Another user removed the printer. |
-
 | "The printer is no longer waiting on this warning." with "Look at what the printer shows now." | Someone answered the warning first, or the printer moved on. Your answer was not sent. |
 | "The answer did not reach the printer." with "Answer again, or answer the warning on the printer's screen." | The printer connector could not pass the answer on, or had no recent word from the printer. Nothing was sent. |
 | "This warning can no longer be answered from PenguinSlicer." with "Answer it on the printer's screen." | An earlier answer may have reached the printer, or the printer was told to stop. Answer it on the printer's touchscreen. |
@@ -366,8 +365,9 @@ a warning from PenguinSlicer. Look at the printer's touchscreen after you press 
 <!-- covers: codes delivery.camera_none delivery.camera_off delivery.picture_unknown delivery.picture_failed delivery.picture_format -->
 
 These show where the picture would be, after you press **Show the camera** or **Take a new picture** in
-the [printer details](glossary.md#printer-details) or on the Send step. None of them affects a print,
-and Send stays as it was. See [The camera](printer-status.md#the-camera).
+the [printer details](glossary.md#printer-details) or on the Send step, or **Take a picture** beside a
+printer's warning on the print card. None of them affects a print, an answer to a warning or Send.
+Where the text here says to try again, the print card says "Take a new picture." See [The camera](printer-status.md#the-camera).
 
 | What you see | What it means and what to do |
 |---|---|

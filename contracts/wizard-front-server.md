@@ -1456,7 +1456,7 @@ another, with another `id`.
 | `id` | string | The pause's id, `q` and sixteen lowercase hexadecimal digits, which an answer names. The page treats it as opaque |
 | `set` | string | `camera` or `bed` |
 | `answers` | list of strings | What may be pressed now: `["try_again", "ignore"]`, or `[]` while an answer is on its way, once the printer was sent one that changed nothing, and while a print stop is on its way |
-| `picture` | string or null | `offered`: a picture can be taken, to look at before an answer. `null`: none can be taken. No answer waits for a picture |
+| `picture` | string or null | `offered`: a picture can be taken, to look at before an answer. `null`: none can be taken. Neither changes what may be answered: what a picture shows is the user's to judge |
 | `todo` | string | What to do, in the relay's words |
 | `risk` | string | What can go wrong if the warning is true, in the relay's words; the page's question says it |
 | `again` | boolean | `true` when the printer paused on the same warning after an answer to the pause before |
@@ -2104,7 +2104,7 @@ quietly, which the rules for repeating above make safe. Then:
 | `…/stop-following` | A delivery job past the start whose connector has not synced since the restart is stale once more than 40 seconds have passed since the restart, and may be stopped following from then |
 | `GET /api/printer/mine` | From the records, as before the restart |
 | `POST /api/printer/print-stop` | A print stop is written to the paired-printer record before it is answered. One asked before the restart is given to the connector at its next sync, and its minute counts from when it was asked, across the restart. A connector's word that it told the printer, lost to the restart, is said again at its next sync. `GET /api/printer` reads `current.print_stop` from the paired-printer record; for a print started at the printer, `print` is `null` and `stop_offered` `false` until the connector's next sync names its watch |
-| `POST /api/printer/warning-answer` | An answer is written to the printer record before it is answered, and goes on across the restart; its minute counts from when it was asked. `current.pause_warning` is `null` until the connector's next sync. A picture taken before the restart no longer counts, and a `bed` warning not yet answered needs a new one |
+| `POST /api/printer/warning-answer` | An answer is written to the printer record before it is answered, and goes on across the restart; its minute counts from when it was asked. `current.pause_warning` is `null` until the connector's next sync. |
 
 A delivery job's deadlines run on across a restart: the 3 minutes to be collected and the 15
 from collection to the start are counted from the times its record holds. The day without word

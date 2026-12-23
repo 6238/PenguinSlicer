@@ -54,7 +54,7 @@ test('a press takes a picture; it is shown with when it was taken and how old it
   await asks[0].give(picture({ takenAt: clock.now() - 2000 }));
   const img = all(view.node).find((n) => n.tagName === 'IMG');
   assert.deepEqual([img.src, img.alt], ['data:image/jpeg;base64,A', 'Camera picture of Shop H2S']);
-  assert.deepEqual(textOf(view.node), ['Taken at 7:59:58 pm', S.CAMERA_LOOK, S.CAMERA_TAKE_NEW, S.CAMERA_CLOSE]);
+  assert.deepEqual(textOf(view.node), ['Taken at 7:59:58 pm', S.CAMERA_TAKE_NEW, S.CAMERA_CLOSE]);
   await clock.advance(58_000);
   assert.ok(textOf(view.node).includes('Taken at 7:59:58 pm, 1 min ago'));
   await clock.advance(60_000);

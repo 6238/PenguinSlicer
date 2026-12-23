@@ -305,8 +305,8 @@ example because the printer connector was restarted. Then answer the warning on 
 
 For a warning about the build plate, both buttons ask first whether the build plate is in place and clear, and
 name the risk. Check that before you answer. **Take a picture** shows the inside of the printer on the card, when
-PenguinSlicer can take a picture of this printer. You can answer without one, for example when someone at the
-printer has looked. If a picture does not show the build plate, have someone look at the printer.
+PenguinSlicer can take a picture of this printer. It is there to help you decide, and you can answer without one, for
+example when someone at the printer has looked. PenguinSlicer does not judge the picture.
 
 Every warning that is not in the list above is answered on the printer's touchscreen.
 

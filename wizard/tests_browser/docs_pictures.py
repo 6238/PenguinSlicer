@@ -756,6 +756,17 @@ def reach_print_card_printing(scene, open_page):
     panel.until("return document.querySelector('#send-live .print-card').textContent.includes('61');")
 
 
+def reach_print_card_warning(scene, open_page):
+    scene.waits_on_a_warning()
+    panel = open_page()
+    with_parts(panel, 2)
+    send_step(panel)
+    panel.until("return document.querySelector('#btn-do').textContent === 'Send to ' + arg && !document.querySelector('#btn-do').disabled;",
+                docs_scene.H2S["name"])
+    panel.page.click("#btn-do")
+    panel.until("return document.querySelectorAll('#send-live .pc-answer').length === 2;")
+
+
 def details(panel, until, row=None):
     """The printer details open from the printer-status icon; with `row`, that printer's own
     details opened from its row."""
@@ -995,6 +1006,7 @@ REACHES = {
     "send_plate_clear": reach_send_plate_clear,
     "send_nozzle_held": reach_send_nozzle_held,
     "print_card_printing": reach_print_card_printing,
+    "print_card_warning": reach_print_card_warning,
     "printer_details_printing": reach_printer_details_printing,
     "printer_details_several": reach_printer_details_several,
     "camera_picture": reach_camera_picture,

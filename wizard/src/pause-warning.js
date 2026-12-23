@@ -4,12 +4,13 @@
 // the page offers what `answers` lists and sends what the user pressed.
 //
 // A picture is offered beside the warning, through one injected call, camera.js's
-// `takePicture(printerId)`. The buttons never wait for one.
+// `takePicture(printerId)`. It is the user's to judge: no button, question or note of an answer
+// depends on whether there is one, how old or dark it is, or that it failed.
 import { timeWithSeconds } from './time-words.js';
 import { PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
 import { isPrinter } from './printer-model.js';
 import * as T from './pause-warning-sentences.js';
-import { CAMERA_DAMAGED, CAMERA_LIGHT_OFF, CAMERA_LOOK, CAMERA_TAKEN, CAMERA_TAKE_NEW, CAMERA_TAKING } from './sentences/camera-sentences.js';
+import { CAMERA_DAMAGED, CAMERA_LIGHT_OFF, CAMERA_TAKEN, CAMERA_TAKE_NEW, CAMERA_TAKING } from './sentences/camera-sentences.js';
 
 export const WARNING_ANSWER = '/api/printer/warning-answer';
 // How long a refusal stands on the card once the warning it was about is no longer there.
@@ -34,7 +35,8 @@ function readWarning(current) {
 //   todo      what to do, in place of the printer details' own words while the buttons stand;
 //             null: the card's own `at_the_printer` stands
 //   note      {kind, what, todo}: a refusal, or what became of the answer
-//   picture   {label, disabled, shown: {id, url, taken, dark, look}} or null: `dark` the line of a light that is off
+//   picture   {label, disabled, shown: {id, url, taken, dark}, error: {kind, what, todo}} or null: `dark` the
+//             line of a light that is off, `error` why there is none. Nothing else here depends on it
 //   buttons   [{answer, label, disabled, question}]
 export function warningParts(current, state, { offsetMin = null }) {
   const w = readWarning(current);
@@ -57,7 +59,6 @@ export function warningParts(current, state, { offsetMin = null }) {
     lines.push(by.you === true || !words(by.name) ? T.ANSWERING_YOU(label) : T.ANSWERING(by.name, label));
   }
   let said = note;
-  if (!said && mine && mine.error) said = mine.error;
   if (!said && answer && isObject(answer.error) && words(answer.error.message)) said = sentence('warn', answer.error);
   const question = (a) => {
     if (w.set === 'bed') return T.BED_QUESTION[a](risk).trim();
@@ -72,7 +73,8 @@ export function warningParts(current, state, { offsetMin = null }) {
     picture: open && w.picture === 'offered' ? {
       label: mine && mine.busy ? CAMERA_TAKING : mine ? CAMERA_TAKE_NEW : T.TAKE_PICTURE,
       disabled: Boolean(mine && mine.busy) || busy,
-      shown: shown ? { id: shown.id, url: shown.url, taken: CAMERA_TAKEN(timeWithSeconds(shown.takenAt, offsetMin ?? undefined)), dark: shown.light === 'off' ? CAMERA_LIGHT_OFF : null, look: CAMERA_LOOK } : null,
+      shown: shown ? { id: shown.id, url: shown.url, taken: CAMERA_TAKEN(timeWithSeconds(shown.takenAt, offsetMin ?? undefined)), dark: shown.light === 'off' ? CAMERA_LIGHT_OFF : null } : null,
+      error: mine ? mine.error : null,
     } : null,
     buttons: open ? offered.map((a) => ({
       answer: a,
@@ -124,7 +126,6 @@ export function createPauseWarning({ api, clock, printerStatus, printer, tell, t
       if (!at || (state.picture && state.picture.busy && state.picture.warning === at.w.id)) return { ok: false };
       const mine = { warning: at.w.id, busy: true, id: null, url: null, takenAt: null, light: null, error: null };
       state.picture = mine;
-      quiet();
       tell();
       const got = await takePicture(at.p.id);
       if (state.picture !== mine) return { ok: false };

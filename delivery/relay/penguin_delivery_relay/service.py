@@ -540,7 +540,7 @@ class Relay:
         self.debug = DebugMode(clock, self.log)
         #: The camera pictures asked for and held, in memory (camera_pictures.py).
         self.pictures = Pictures(self)
-        #: Answering a printer's warning from the page, on what `pictures` says a user was given.
+        #: Answering a printer's warning from the page (warning_answers.py).
         self.warning_answers = WarningAnswers(self)
         self._lock = threading.RLock()
         self._groups = {}               # group -> _Group, once its records are read

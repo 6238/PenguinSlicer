@@ -10,7 +10,7 @@ and nothing of the picture, nor the access code, in the front server's log folde
 
 The connector waits a second for the camera to settle once the light is on: the one real wait.
 
-The second test walks a warning about the build plate, answered from the page after a look at
+The second test walks a warning about the build plate, answered from the page beside
 such a picture (docs/specs/2026-12-22-printer-warnings-design.md)."""
 
 import json

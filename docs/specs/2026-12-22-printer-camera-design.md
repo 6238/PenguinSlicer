@@ -44,8 +44,6 @@ Pressing it shows "Taking a picture…", then the camera picture with "Taken at 
 button **Take a new picture**. A picture more than a minute old says how old it is. Nothing is
 fetched until someone presses, and the picture goes when the user closes it.
 
-Under the picture: "Look at the whole picture. Thin or clear plastic may not show."
-
 When the light was off and could not be turned on, the page adds: "The printer's light is off, so
 the picture may be dark."
 
@@ -180,9 +178,9 @@ how often they will use the camera.
 
 ## A picture that shows nothing
 
-A picture that is black, or that shows the wrong part of the printer, is shown like any other, with its time and
-"Look at the whole picture. Thin or clear plastic may not show." The page measures no picture. The user sees what it
-shows and decides. That is enough because nothing rests on a picture: Send works without one, and
+A picture that is black, or that shows the wrong part of the printer, is shown like any other, with its time.
+The page measures no picture and gives no opinion of it: the user sees what it shows and decides. Nothing rests on a
+picture: Send works without one, and
 [a warning can be answered without one](2026-12-22-printer-warnings-design.md#rules).
 
 ## What is known about the camera

@@ -61,6 +61,7 @@ export function createPrintCard(root, { printing, store, confirm }) {
   function buildWarning(box, w) {
     if (w.lines.length) box.append(el('div', 'pc-note pc-warning-lines', w.lines.join(' ')));
     if (w.note) box.append(message({ kind: w.note.kind, what: w.note.what, todo: w.note.todo }));
+    if (w.picture && w.picture.error) box.append(message(w.picture.error));
     if (w.picture && w.picture.shown) {
       const shown = el('figure', 'pc-picture');
       const img = el('img');
@@ -70,7 +71,6 @@ export function createPrintCard(root, { printing, store, confirm }) {
       const said = el('figcaption', 'camera-said');
       said.append(el('div', 'camera-taken', w.picture.shown.taken));
       if (w.picture.shown.dark) said.append(el('div', 'camera-dark', w.picture.shown.dark));
-      said.append(el('div', null, w.picture.shown.look));
       shown.append(img, said);
       box.append(shown);
     }

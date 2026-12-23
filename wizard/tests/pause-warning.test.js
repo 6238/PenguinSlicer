@@ -9,7 +9,7 @@ import { createPrintCard } from '../src/panel/print-card.js';
 import { createPrinterStatus } from '../src/printer.js';
 import { createPrinting } from '../src/printing.js';
 import { createStore } from '../src/state.js';
-import { CAMERA_LIGHT_OFF, CAMERA_LOOK, CAMERA_NOT_THIS_BROWSER } from '../src/sentences/camera-sentences.js';
+import { CAMERA_LIGHT_OFF, CAMERA_NOT_THIS_BROWSER } from '../src/sentences/camera-sentences.js';
 import { FakeClock } from './fakes/clock.js';
 import { installDocument } from './fakes/dom.js';
 import { FakeFrontServer } from './fakes/front_server.js';
@@ -125,7 +125,7 @@ test('a picture stands beside its own pause only, and the buttons are on while i
   camera.give({ ok: true, id: 'c1', url: 'blob:1', takenAt: Date.UTC(2026, 10, 28, 18, 5), light: 'turned_on' });
   await asked;
   assert.deepEqual(camera.takes, ['p2179899153f1b1a3']);
-  assert.deepEqual(t.warning().picture, { label: 'Take a new picture', disabled: false, shown: { id: 'c1', url: 'blob:1', taken: 'Taken at 6:05:00 pm', dark: null, look: CAMERA_LOOK } });
+  assert.deepEqual(t.warning().picture, { label: 'Take a new picture', disabled: false, shown: { id: 'c1', url: 'blob:1', taken: 'Taken at 6:05:00 pm', dark: null }, error: null });
   assert.deepEqual(labels(t.warning()), OPEN);
   await t.show(BED, { id: 'q0000000000000002' });
   assert.deepEqual([t.warning().picture.shown, labels(t.warning())], [null, OPEN]);
@@ -142,8 +142,8 @@ for (const [name, report, remedy = report.remedy] of [
     const asked = t.printing.warning.takePicture();
     camera.give({ ok: false, report });
     await asked;
-    assert.deepEqual(t.warning().note, { kind: 'error', what: report.message, todo: remedy });
-    assert.deepEqual([t.warning().picture, labels(t.warning())], [{ label: 'Take a new picture', disabled: false, shown: null }, OPEN]);
+    const error = { kind: 'error', what: report.message, todo: remedy };
+    assert.deepEqual([t.warning().picture, labels(t.warning())], [{ label: 'Take a new picture', disabled: false, shown: null, error }, OPEN]);
     assert.deepEqual(await t.press('ignore'), { ok: true });
   });
 }
@@ -183,6 +183,27 @@ test('the rate limit turns the buttons off for its wait; any other refusal is sa
   t.server.refuse('warning_answer', 'front.bad_request');
   await t.press('ignore');
   assert.deepEqual([t.warning().note.kind, labels(t.warning())], ['error', OPEN]);
+});
+
+test('a picture changes nothing that is said of an answer, nor the wait of a rate limit', async () => {
+  const camera = fakeCamera();
+  const lapsed = { state: 'lapsed', answer: 'ignore', by: { name: 'Sam Rivera', you: false }, asked_at: '2026-11-28T18:04:12Z', error: { message: 'The answer did not reach the printer.', remedy: 'Answer again.' } };
+  const t = await setUp(BED, { camera, change: { answer: lapsed } });
+  const fail = async () => {
+    const asked = t.printing.warning.takePicture();
+    camera.give({ ok: false, report: file('printer-picture-failed.json') });
+    await asked;
+  };
+  await fail();
+  assert.equal(t.warning().note.what, 'The answer did not reach the printer.');
+  assert.ok(t.warning().picture.error);
+  t.server.refuse('warning_answer', 'delivery.rate_limited', { retryAfter: 7 });
+  await t.press('ignore');
+  const { note } = t.warning();
+  await fail();
+  assert.deepEqual([t.warning().note, labels(t.warning())], [note, OFF]);
+  await t.clock.advance(7000);
+  assert.deepEqual(labels(t.warning()), OPEN);
 });
 
 test('the card draws the picture above the buttons, and Go back sends nothing', async () => {
@@ -225,7 +246,7 @@ test('a picture that can no longer be seen goes, which the card says, and the bu
   assert.equal(t.warning().picture.shown.id, 'c1', 'another picture\'s going changes nothing');
   t.printing.warning.pictureGone('c1');
   assert.deepEqual([t.warning().picture.shown, labels(t.warning())], [null, OPEN]);
-  assert.equal(t.warning().note.what, 'The picture arrived damaged.');
+  assert.equal(t.warning().picture.error.what, 'The picture arrived damaged.');
 });
 
 test('a question confirmed after the printer moved on to another warning answers neither', async () => {

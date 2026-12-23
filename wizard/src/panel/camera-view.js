@@ -6,7 +6,7 @@
 import { hasCamera } from '../camera.js';
 import { hoursMinutes } from '../printer-model.js';
 import {
-  CAMERA_CLOSE, CAMERA_LIGHT_OFF, CAMERA_LOOK, CAMERA_PICTURE_OF, CAMERA_SHOW, CAMERA_TAKEN, CAMERA_TAKEN_AGO, CAMERA_TAKE_NEW, CAMERA_TAKING,
+  CAMERA_CLOSE, CAMERA_LIGHT_OFF, CAMERA_PICTURE_OF, CAMERA_SHOW, CAMERA_TAKEN, CAMERA_TAKEN_AGO, CAMERA_TAKE_NEW, CAMERA_TAKING,
 } from '../sentences/camera-sentences.js';
 import { TRY_AGAIN } from '../sentences.js';
 import { timeWithSeconds } from '../time-words.js';
@@ -66,7 +66,6 @@ export function createCameraView({ takePicture, clock, offsetMin, changed = () =
     said.replaceChildren(
       el('div', 'camera-taken', takenLine(takenAt, now, offsetMin)),
       ...(light === 'off' ? [el('div', 'camera-dark', CAMERA_LIGHT_OFF)] : []),
-      el('div', null, CAMERA_LOOK),
     );
     ageTimer = clock.after(MINUTE_MS - (Math.max(0, now - takenAt) % MINUTE_MS), () => { ageTimer = null; drawSaid(); });
   }

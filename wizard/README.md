@@ -2743,8 +2743,9 @@ The page shows a black picture like any other.
 
 A printer whose camera PenguinSlicer can read has a button, Show the camera, at the end of its details
 and, on the Send step, under the line that asks for a clear plate. One press takes one picture. The
-button gives way to "Taking a picture…", then to the picture with when it was taken, a line that says
-what a picture cannot settle, and two buttons, Take a new picture and Close the camera.
+button gives way to "Taking a picture…", then to the picture with when it was taken and two buttons, Take a
+new picture and Close the camera. Nothing on the screen explains what a picture can show: the
+[user documentation](../docs/user/pages/printer-status.md#the-camera) does.
 
 - **It holds nothing.** Send stays as it is while a picture is on its way and when none comes.
 - **A failure is said where the picture would be,** with what to do and Try again. A camera that is

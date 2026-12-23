@@ -84,9 +84,10 @@ could show a new warning under the last one's mark for one message.
    report shows the printer out of it, whatever is pressed next. The message is sent so that the network
    library cannot repeat it later (MQTT QoS 0, as the start is sent). The server remembers that it handed an
    answer out, so a restarted printer connector is given no other for that pause, sent or not.
-4. **A picture is an aid, never a condition.** No picture, an old one, a dark one or a failed one changes
-   no button, and the server asks nothing about it. The person who answers may have it from somebody at the
-   printer, or be there. What they answer for is the question.
+4. **PenguinSlicer does not put its own judgement in place of the user's.** A picture is an aid. The code never judges
+   whether one is good enough, and no picture, an old one, a dark one, a failed one or somebody else's
+   changes no button, no question and no word about answering. The server asks nothing about it. The person who
+   answers may have it from somebody at the printer, or be there. What they answer for is the question.
 5. **A stop wins.** While a print stop is on its way no answer is taken or given.
 6. **Who.** Any user of the group. The name is shown on the card and kept in the log.
 
