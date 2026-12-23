@@ -285,3 +285,12 @@ def test_a_page_id_of_another_page_is_counted_apart(client, log):
         send(client, {"lines": width_lines(50, start)})
     send(client, {"lines": width_lines(1)}, page_id=OTHER)
     assert written(log)[-1]["page_id"] == OTHER
+
+
+def test_an_ask_for_the_browsers_access_is_kept_without_a_sign_in(client, log):
+    line = {"seq": 1, "at_ms": 9, "kind": "storage_access", "when": "press",
+            "outcome": "refused", "ms": 4}
+    assert send(client, {"dropped": 0, "lines": [line]}).status_code == 204
+    [kept] = written(log)
+    assert kept["event"] == "panel_storage_access"
+    assert (kept["when"], kept["outcome"], kept["ms"]) == ("press", "refused", 4)

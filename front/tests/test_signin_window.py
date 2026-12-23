@@ -147,3 +147,24 @@ def test_signing_in_not_set_up_ends_the_window_at_once(tmp_path, clock, log):
     assert_window_end(answer, "sign_in_failed")
     assert json.loads(report_in(answer))["code"] == "front.sign_in_unavailable"
     assert log.events("error")[0]["page_id"] == PAGE_ID
+
+
+PRESS = ("<main><p>You are signed in to PenguinSlicer. Press Continue to go back to Onshape.</p>"
+         '<p><button id="window-end-continue" type="button">Continue</button></p></main>')
+
+
+def test_asked_for_a_press_the_signed_in_window_has_continue(tmp_path, clock, log, onshape):
+    client = panel_app(tmp_path, clock, log, onshape).test_client()
+    answer = through_onshape(client, onshape, WINDOW + "&press=1")
+    assert_window_end(answer, "signed_in")
+    assert PRESS in answer.get_data(as_text=True)
+    signed_at_once = front(tmp_path / "dev", clock, log).test_client().get(WINDOW + "&press=1")
+    assert PRESS in signed_at_once.get_data(as_text=True)
+
+
+def test_asked_for_a_press_a_refused_trip_ends_as_any_other(tmp_path, clock, log, onshape):
+    onshape.refuse_approval = True
+    client = panel_app(tmp_path, clock, log, onshape).test_client()
+    answer = through_onshape(client, onshape, WINDOW + "&press=1")
+    assert_window_end(answer, "sign_in_failed")
+    assert b"window-end-continue" not in answer.get_data()

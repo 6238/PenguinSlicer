@@ -31,6 +31,8 @@ CONNECT = (
     '<p id="connect-message" hidden></p>\n'
     '<p id="connect-remedy" hidden></p>\n'
     '<p><button id="connect" type="button">Connect</button></p>\n'
+    '<p><a id="connect-tab" href="/" target="_blank" rel="noopener" hidden>'
+    'Open PenguinSlicer in its own tab</a></p>\n'
     "</main>\n"
     '<script type="module" src="/open/connect.js"></script>\n'
     "</body></html>\n")
@@ -97,15 +99,11 @@ def test_a_cookie_that_cannot_be_read_is_said_and_answered_the_connect_page(clie
     assert log.events("panel_page")[0]["cookie"] == "unreadable"
 
 
-@pytest.mark.parametrize("signed", [False, True])
-def test_safari_gets_its_page_and_the_line_says_so(client, log, signed):
-    if signed:
-        sign_in(client)
-    answer = client.get(ADDRESS, headers={"User-Agent": SAFARI})
-    assert b"PenguinSlicer needs Chrome." in answer.get_data()
-    assert page_id_of(answer.get_data(as_text=True)) is None
-    line = log.events("panel_page")[0]
-    assert line["answer"] == "needs_chrome" and is_page_id(line["page_id"])
+def test_safari_gets_the_pages_every_browser_gets(client, log):
+    client.get(ADDRESS, headers={"User-Agent": SAFARI})
+    sign_in(client)
+    client.get(ADDRESS, headers={"User-Agent": SAFARI})
+    assert [line["answer"] for line in log.events("panel_page")] == ["connect", "wizard"]
 
 
 def test_the_line_describes_every_parameter_and_holds_only_the_values_that_hold_no_secret(

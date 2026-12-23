@@ -71,6 +71,10 @@ KINDS = {
     "signin_check": {"after": _one_of("message", "closed", "still_open_180"),
                      "outcome": _one_of("signed_in", "not_signed_in", "no_answer"),
                      "ms": WHOLE},
+    "storage_access": {"when": _one_of("start", "press"),
+                       "outcome": _one_of("signed_in", "not_signed_in", "no_answer",
+                                          "refused"),
+                       "ms": WHOLE},
     "script_fault": {"where": _one_of("connect", "window_end", "browser_half"),
                      "detail": _text(300)},
     "message_heard": {"origin": _text(100), "accepted": FLAG,
@@ -88,7 +92,8 @@ KINDS = {
     "width": {"width_px": WHOLE},
 }
 #: The kinds kept without a sign-in.
-UNSIGNED_KINDS = ("opened", "signin_window", "signin_check", "script_fault", "message_sent")
+UNSIGNED_KINDS = ("opened", "signin_window", "signin_check", "storage_access", "script_fault",
+                  "message_sent")
 
 
 def register(app):

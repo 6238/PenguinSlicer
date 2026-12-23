@@ -550,9 +550,12 @@ sentences, your CAD program means Onshape.
 | "Your CAD program did not answer when PenguinSlicer asked who you are." with "Wait a moment, then sign in again." | Onshape was slow or down. |
 | "Your sign-in is being renewed." with "It is tried again by itself in a moment." | Nothing is needed from you. |
 | "You are not in that Onshape group." with "Choose one of your own Onshape groups and try again." | Choose an Onshape group you belong to. |
-| "Your browser blocked the sign-in window." with "Allow pop-ups for Onshape (the icon at the right of the address bar) and press Connect again." | Inside Onshape, **Connect** opens a small window, which the browser stopped. |
+| "Your browser blocked the sign-in window." with "Allow pop-ups for Onshape in your browser and press Connect again." | Inside Onshape, **Connect** opens a small window, which the browser stopped. |
 | "PenguinSlicer did not answer." with "Wait a moment, then press Connect again." | After the small window closed, PenguinSlicer could not say who signed in. |
-| "PenguinSlicer needs Chrome." with "It does not work in Safari. Open this address in Chrome; Edge works too." | You opened PenguinSlicer in Safari. Use Chrome or Edge. See [Browsers](signing-in.md#browsers). |
+| "Your browser keeps this panel signed out." with "Press Connect again, and press Allow if your browser asks." | Some browsers let a panel inside Onshape use your sign-in only when you allow it. See [Connect in Safari, Firefox and Brave](signing-in.md#connect-in-safari-firefox-and-brave). |
+| "Your browser does not let PenguinSlicer sign in inside Onshape." with "Open PenguinSlicer in its own tab and upload your parts there. Or allow cookies from other sites for Onshape in your browser's settings, then open this panel again." | The browser refused. The link under the message opens the tab. |
+| "You are not signed in to PenguinSlicer." with "Press Connect again." | Your sign-in ran out, or the browser took its permission back. |
+| "PenguinSlicer does not work in this browser. Use a current version of Chrome, Edge, Firefox, Safari or Brave." | The browser is Internet Explorer or too old. See [Browsers](signing-in.md#browsers). |
 
 ## The printer connector's window
 

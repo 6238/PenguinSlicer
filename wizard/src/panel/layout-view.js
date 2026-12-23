@@ -20,6 +20,7 @@ import { OrbitControls } from '../../vendor/three/examples/jsm/controls/OrbitCon
 import { drawingRatio, watchPixelRatio } from '../environment.js';
 import { createHoldMeter } from '../hold-meter.js';
 import * as W from '../layout-sentences.js';
+import { pinchAsWheel } from '../pinch.js';
 import { chooseOrbitCentre, orbitAboutWhatIsSeen } from '../orbit.js';
 import { BAD, SELECTED, SELECTED_BAD, bodyColours } from './layout-colours.js';
 import { createFrameStats } from '../preview/frame-stats.js';
@@ -158,6 +159,7 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
   canvas.addEventListener('webglcontextrestored', () => { invalidate(); });
   canvas.addEventListener('pointerdown', onDown, true);
   canvas.addEventListener('wheel', onWheel, { capture: true, passive: false });
+  pinchAsWheel(canvas);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = false;
   controls.rotateSpeed = 0.55;

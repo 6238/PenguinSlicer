@@ -12,7 +12,7 @@ export function randomId(fill = (array) => globalThis.crypto.getRandomValues(arr
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-const BRANDS = [['Microsoft Edge', 'Edge'], ['Google Chrome', 'Chrome'], ['Chromium', 'Chrome']];
+const BRANDS = [['Brave', 'Brave'], ['Microsoft Edge', 'Edge'], ['Google Chrome', 'Chrome'], ['Chromium', 'Chrome']];
 const AGENTS = [[/Edg\/([\d.]+)/, 'Edge'], [/(?:Headless)?Chrome\/([\d.]+)/, 'Chrome'], [/Firefox\/([\d.]+)/, 'Firefox'], [/Version\/([\d.]+).*Safari/, 'Safari']];
 
 // The browser's name and version, as the browser gives them: its brands where it has them,
