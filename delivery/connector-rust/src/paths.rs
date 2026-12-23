@@ -77,6 +77,15 @@ fn private(path: &Path) -> io::Result<File> {
     Ok(file)
 }
 
+/// A folder for the connector's files alone, made when it is not there. One left looser by an earlier
+/// version is closed to others when that can be done.
+pub fn own_folder(path: &Path) -> io::Result<()> {
+    fs::create_dir_all(path)?;
+    #[cfg(unix)]
+    let _ = fs::set_permissions(path, std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    Ok(())
+}
+
 /// Remove a file. One that was never there is gone too.
 pub fn remove(path: &Path) -> io::Result<()> {
     match fs::remove_file(path) {

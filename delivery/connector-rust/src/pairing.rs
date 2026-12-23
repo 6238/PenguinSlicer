@@ -13,10 +13,10 @@ use base64::alphabet::URL_SAFE;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use serde_json::{Value, json};
 
-use crate::ports::Chance;
-use crate::settings::{Pairing, is_id};
+use crate::ports::{Chance, Tell};
+use crate::settings::{Pairing, Settings, is_id};
 use crate::system::{CODE_LENGTH, CODE_LETTERS};
-use crate::{paths, python_json};
+use crate::{paths, python_json, settings_writer};
 
 /// The most characters PenguinSlicer keeps of a printer's name or model.
 const MAX_PRINTER_TEXT: usize = 64;
@@ -65,6 +65,29 @@ pub fn load_code(path: &Path) -> Option<String> {
 
 pub fn save_code(path: &Path, code: &str) -> io::Result<()> {
     paths::write_whole(path, python_json::text(&json!({"format": 1, "code": code})).as_bytes())
+}
+
+/// Give settings with no connector id one, kept for good, and take the lasting pairing code of before out
+/// of the file. Only a connector with no token moves that code to the pairing code's file, so that a
+/// restart before the pairing finds it. A paired one drops it, so that it is never offered again.
+pub fn settle_connector_id(home: &Path, settings: &mut Settings, chance: &dyn Chance, tell: &dyn Tell) {
+    if is_connector_id(&settings.connector_id) && settings.pairing_code.is_empty() {
+        return;
+    }
+    if !is_connector_id(&settings.connector_id) {
+        settings.connector_id = new_connector_id(chance);
+    }
+    let code_file = paths::Home(home.to_owned()).pairing_code();
+    let moves =
+        !settings.pairing_code.is_empty() && settings.token.is_empty() && load_code(&code_file).is_none();
+    let moved = if moves { save_code(&code_file, &settings.pairing_code) } else { Ok(()) };
+    if let Err(error) = moved.and_then(|()| settings_writer::save(home, settings)) {
+        tell.say(&format!(
+            "could not write {} ({error}); the connector id {} is kept for this run only",
+            paths::Home(home.to_owned()).settings().display(),
+            settings.connector_id
+        ));
+    }
 }
 
 /// The pairing a token names, or None. The token is JSON in URL-safe base64, compressed when a dot

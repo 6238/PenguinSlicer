@@ -3,6 +3,7 @@
 //! (delivery/README-details.md, "How a start is decided"). While it is unsettled no other start command
 //! goes to the printer.
 
+use crate::planted::{self, Planted};
 use crate::print_names::reports_file;
 use crate::print_sighting::is_going;
 use crate::printer_link::{Picture, State};
@@ -56,6 +57,7 @@ pub struct StartHold {
     last_at: Option<f64>,
     first_watch_at: Option<f64>,
     last_fresh_at: f64,
+    any_end: bool,
 }
 
 impl StartHold {
@@ -78,6 +80,7 @@ impl StartHold {
             last_at: None,
             first_watch_at: None,
             last_fresh_at: now,
+            any_end: false,
         }
     }
 
@@ -102,7 +105,14 @@ impl StartHold {
             last_at: None,
             first_watch_at: None,
             last_fresh_at: now - age_s,
+            any_end: false,
         }
+    }
+
+    /// With `EVIDENCE_OF_AN_EARLIER_PRINT` planted, every end that names the file is this print's.
+    pub fn with(mut self, planted: &Planted) -> Self {
+        self.any_end = planted.has(planted::EVIDENCE_OF_AN_EARLIER_PRINT);
+        self
     }
 
     pub fn is_for(&self, job: &str) -> bool {
@@ -127,6 +137,9 @@ impl StartHold {
     /// ever.
     fn end_counts(&self, now: f64) -> bool {
         let age = now - self.sent_at;
+        if self.any_end {
+            return true;
+        }
         age >= self.leftover_s && (self.state_changed || (self.unwatched && age >= self.settle_s))
     }
 
@@ -167,15 +180,6 @@ impl StartHold {
             self.other = Some(picture.clone());
         }
         (self.counted >= self.required).then_some(Outcome::NoPrint)
-    }
-}
-
-/// The fault planted by the test build: an end left over from the print before is taken for this one's.
-#[cfg(any(test, feature = "test-build"))]
-impl StartHold {
-    pub fn taking_any_end(mut self) -> Self {
-        (self.leftover_s, self.unwatched, self.settle_s) = (0.0, true, 0.0);
-        self
     }
 }
 

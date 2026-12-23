@@ -1,8 +1,6 @@
-//! The test build: a connector that speaks the wire (src/wire.rs). It is never released.
+//! The test build: a connector that speaks the wire (src/wire.rs). It is never released. Its arguments
+//! are the names of the faults to plant in it (src/planted.rs).
 
-use std::process::ExitCode;
-
-fn main() -> ExitCode {
-    let (lines, out) = (std::io::stdin().lock(), std::io::stdout());
-    ExitCode::from(penguinslicer_connector::wire::speak(lines, out, std::io::stderr()))
+fn main() {
+    penguinslicer_connector::wire::speak(std::env::args().skip(1))
 }
