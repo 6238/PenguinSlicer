@@ -31,7 +31,8 @@ class PrinterCamera:
         self.share('rtsps://192.0.2.7:322/streaming/live/1')
 
     def share(self, url):
-        self.bench.ipcam = {'rtsp_url': url}
+        self.bench.seen = {'ipcam': {'rtsp_url': url},
+                           'lights_report': [{'node': 'chamber_light', 'mode': 'on'}]}
 
     def take(self, user=ALEX, light='as_it_was', printer=None):
         """A picture asked for by the user, taken at once and given to that user; its id."""
@@ -84,8 +85,8 @@ def sync(bench, snapshot, *, watch=W1, job=None, sent=(), held=(), replies=None,
                 print_stops_sent=list(stops), print_stop_answers=None,
                 warning_answers_sent=list(sent), warning_answers_held=list(held),
                 warning_answer_replies=replies)
-    if getattr(bench, 'ipcam', None):
-        body['printer_report'] = dict(body['printer_report'], ipcam=bench.ipcam)
+    if getattr(bench, 'seen', None):
+        body['printer_report'] = dict(body['printer_report'], **bench.seen)
     bench.last = body
     answer = bench.sync(body)
     assert answer.status_code == 200, answer.get_json()
@@ -227,6 +228,33 @@ def test_a_camera_that_is_off_offers_no_picture_and_no_answer_to_a_bed_warning(b
     assert (shown['answers'], shown['picture']) == ([], None)
     assert 'cannot take a picture' in shown['todo']
     refused(press(bench, job, bed_checked=True), 'delivery.warning_needs_picture')
+
+
+@pytest.mark.parametrize('lights', [None, [], [{'node': 'chamber_light', 'mode': 'flashing'}],
+                                    [{'node': 'work_light', 'mode': 'on'}]])
+def test_a_printer_that_does_not_say_whether_its_light_is_on_offers_no_answer_to_a_bed_warning(
+        bench, camera, stopped_on, lights):
+    bench.seen['lights_report'] = lights
+    job = stopped_on(BED)
+    shown = warned(bench)
+    assert (shown['answers'], shown['picture']) == ([], None)
+    assert 'does not say whether its light is on' in shown['todo']
+    # A picture the user took elsewhere on the page does not count either, nor once the printer
+    # says its light is on.
+    warning, picture = shown['id'], camera.take()
+    bench.seen['lights_report'] = [{'node': 'chamber_light', 'mode': 'on'}]
+    sync(bench, paused(job, BED), job=job)
+    assert warned(bench)['answers'] == BOTH
+    answer = press(bench, job, warning=warning, picture=picture, bed_checked=True)
+    refused(answer, 'delivery.warning_needs_picture')
+    assert 'may be dark' in answer.body['detail']
+
+
+def test_a_camera_warning_is_answered_whatever_the_printer_says_of_its_light(bench, camera,
+                                                                           stopped_on):
+    bench.seen['lights_report'] = None
+    stopped_on()
+    assert (warned(bench)['answers'], warned(bench)['picture']) == (BOTH, 'offered')
 
 
 def too_old(bench, camera):
@@ -488,7 +516,7 @@ def test_a_restart_asks_for_a_new_picture(bench, camera, stopped_on):
     picture = camera.take()
     bench.clock.advance(5)
     after = bench.restarted()
-    after.ipcam = bench.ipcam
+    after.seen = bench.seen
     sync(after, paused(job, BED), job=job)
     refused(press(after, job, picture=picture, bed_checked=True), 'delivery.warning_needs_picture')
 

@@ -21,7 +21,8 @@ DATA = base64.b64encode(H264).decode()
 def sharing(url=URL, state='idle', **more):
     """A snapshot whose report names the camera's address."""
     snapshot = reported(dict(IDLE, state=state, **more))
-    snapshot['printer_report'] = dict(snapshot['printer_report'], ipcam={'rtsp_url': url})
+    snapshot['printer_report'] = dict(snapshot['printer_report'], ipcam={'rtsp_url': url},
+                                      lights_report=[{'node': 'chamber_light', 'mode': 'on'}])
     return snapshot
 
 

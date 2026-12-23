@@ -59,7 +59,7 @@ WHY_OFF, WHY_RESTART = 'camera_off', 'connector_needs_restart'
 class Given:
     """A picture a user was given: its id, on the relay's clock when it was first asked for and
     when it was taken, and whether it may be dark (a chamber light that could not be turned
-    on)."""
+    on, or a printer that did not say whether one was on)."""
 
     picture: str
     asked_at: float
@@ -86,6 +86,7 @@ class _Picture:
     detail: Optional[str] = None
     taken_at: Optional[float] = None
     light: Optional[str] = None
+    dark: bool = False
     format: Optional[str] = None
     data: Optional[str] = None                      # as it came, in base64
     done: threading.Event = field(default_factory=threading.Event)
@@ -169,6 +170,11 @@ class Pictures:
         """Whether a picture of this printer can be asked for now."""
         camera = self.camera(group, printer)
         return camera is not None and camera['can_ask']
+
+    def light(self, group, printer):
+        """Whether the printer's last report says a chamber light is 'on' or 'off', or None."""
+        reading, _marks = self._relay.engine.printer_reading((group, printer))
+        return reading.light if reading is not None else None
 
     def _known(self, group, printer):
         """(the camera of the printer's last report or None, its connector's id)."""
@@ -276,7 +282,7 @@ class Pictures:
         (under the lock)."""
         if not item.askers[user_key]:
             given = self._given.setdefault((item.group, item.printer, user_key), [])
-            given.append(Given(item.id, item.asked_at, item.taken_at, item.light == 'off'))
+            given.append(Given(item.id, item.asked_at, item.taken_at, item.dark))
             del given[:-MAX_REMEMBERED]
             item.askers[user_key] = True
         if all(item.askers.values()):
@@ -372,11 +378,14 @@ class Pictures:
 
     def _end(self, item, outcome, *, detail=None, light=None, format=None, data=None, size=None,
              taken_at=None, taken_s=None):
+        lit = self.light(item.group, item.printer) == 'on'
         with self._lock:
             now = self._now()
             if item.outcome is not None:
                 return
             item.outcome, item.ended_at, item.detail = outcome, now, detail
+            # `as_it_was` is also said of a light the printer does not report.
+            item.dark = light == 'off' or light == 'as_it_was' and not lit
             item.light, item.format, item.data, item.taken_at = light, format, data, taken_at
             crowded = self._crowded()
         item.done.set()

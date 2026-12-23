@@ -3009,7 +3009,10 @@ warning nobody has seen. A report with no `err` of that form therefore offers no
 `_Heard.pause["since"]`, the moment this process first heard of the pause. After a restart that moment is
 the first sync's, so an earlier picture no longer counts. The camera remembers a picture for
 `picture_given_s` (600); the answer's own limit, `warning_picture_fresh_s`, is counted from when the
-picture was first asked for. A picture whose light could not be turned on is refused too.
+picture was first asked for. A picture that may be dark is refused
+too: the light could not be turned on, or the printer's report did not say that one was on (the connector's
+`as_it_was` covers both a light that was on and one not reported, so the relay reads its own last report
+as the picture comes). With no light reported, a `bed` warning has no buttons.
 
 **Settings** (`RelaySettings`): `warning_answer_lapse_s` 60, `warning_not_answered_s` 30,
 `warning_picture_fresh_s` 120.

@@ -55,6 +55,9 @@ TODO = {
 TODO_NO_PICTURE = ('This warning can be answered here only after a look at the build plate, and '
                    'PenguinSlicer cannot take a picture of it. Answer it on the printer\'s '
                    'screen.')
+TODO_LIGHT_UNKNOWN = ('This warning can be answered here only after a look at the build plate, and '
+                      'the printer does not say whether its light is on, so a picture may be '
+                      'dark. Answer it on the printer\'s screen.')
 
 _WATCH_ID = re.compile(r'w[0-9a-f]{16}')
 

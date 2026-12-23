@@ -47,7 +47,8 @@ While an answer is on its way, both buttons are off and the card names who press
 | An earlier answer to this pause went, or may have gone, or the printer was sent a stop | "This warning can no longer be answered from PenguinSlicer." and to answer on the printer's screen. No buttons |
 
 When no camera picture can be taken, a Bed warning has no answer buttons, and the card says why and
-sends the user to the printer. When a picture was asked for and failed (the camera turned off since, or its
+sends the user to the printer. The same holds when the printer does not report whether its light is on, since
+the picture may be dark. When a picture was asked for and failed (the camera turned off since, or its
 video of a kind PenguinSlicer cannot show), or may be dark, the buttons stay off, and the card says why
 and sends the user to the printer in the same way. The user may take another. An older printer connector gives neither set buttons.
 
@@ -85,7 +86,7 @@ could show a new warning under the last one's mark for one message.
    answer out, so a restarted printer connector is given no other for that pause, sent or not.
 4. **The server checks the picture** (Bed set), at the moment and on the reading with which it writes the answer. It must be a picture of this printer, asked for after
    the relay first heard of this pause, at most two minutes ago (*proposed*), and given to the
-   same user who answers. A picture for which the printer's light could not be turned on does not count. The request must also say that the user confirmed the build plate.
+   same user who answers. A picture for which the printer's light could not be turned on, or was not known, does not count. The request must also say that the user confirmed the build plate.
 5. **A stop wins.** While a print stop is on its way no answer is taken or given.
 6. **Who.** Any user of the group. The name is shown on the card and kept in the log.
 

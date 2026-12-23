@@ -256,3 +256,14 @@ test('a question confirmed after the printer moved on to another warning answers
   assert.deepEqual(await t.printing.warning.answer('ignore', about), { ok: false });
   assert.deepEqual(t.sent(), []);
 });
+
+test('a question confirmed after another picture came answers nothing: the user looked at the first', async () => {
+  const camera = fakeCamera();
+  const t = await setUp(BED, { camera });
+  const take = async (id) => { const asked = t.printing.warning.takePicture(); camera.give({ ok: true, id, url: `blob:${id}`, takenAt: 0, light: 'as_it_was' }); await asked; };
+  await take('c1');
+  const about = { warning: t.warning().warning, picture: 'c1' };
+  await take('c2');
+  assert.deepEqual(await t.printing.warning.answer('ignore', about), { ok: false });
+  assert.deepEqual(t.sent(), []);
+});

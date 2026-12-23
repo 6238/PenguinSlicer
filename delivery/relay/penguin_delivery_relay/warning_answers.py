@@ -23,7 +23,7 @@ from . import faults
 from . import records as rec
 from .contract import Answer
 from .model_families import record_model
-from .pause_warnings import (BED, CAMERA, RISKS, TODO, TODO_NO_PICTURE, pause_of, shown_by,
+from .pause_warnings import (BED, CAMERA, RISKS, TODO, TODO_LIGHT_UNKNOWN, TODO_NO_PICTURE, pause_of, shown_by,
                              warning_set)
 
 #: The ability a connector lists to be given a warning answer.
@@ -313,7 +313,12 @@ class WarningAnswers:
             return None
         answer = self._held(printer)
         which = warning_set(pause['code'])
-        camera = self._relay.pictures.can_take(asker.group, printer_id)
+        pictures, todo = self._relay.pictures, TODO[which]
+        camera = pictures.can_take(asker.group, printer_id)
+        if which == BED and not camera:
+            todo = TODO_NO_PICTURE
+        elif which == BED and pictures.light(asker.group, printer_id) is None:
+            camera, todo = False, TODO_LIGHT_UNKNOWN      # no picture of it would count
         mine = answer if of_pause(answer, pause) else None
         open_ = (which == CAMERA or camera) and (mine is None or mine['state'] == 'lapsed') \
             and not self._relay.stopping_print(printer)
@@ -323,7 +328,7 @@ class WarningAnswers:
             'id': pause['id'], 'set': which,
             'answers': list(KINDS) if open_ else [],
             'picture': None if not camera else 'needed' if which == BED else 'offered',
-            'todo': TODO_NO_PICTURE if which == BED and not camera else TODO[which],
+            'todo': todo,
             'risk': RISKS[which], 'again': again,
             'answer': self._shown(mine, asker) if mine is not None else None}
 
@@ -429,7 +434,7 @@ class WarningAnswers:
         if given is None:
             return 'the picture is not one of this printer this user was given'
         if given.dark:
-            return 'the picture may be dark: the light could not be turned on'
+            return 'the picture may be dark: its light was off, or not known'
         if given.asked_at < pause['since']:
             return 'the picture was asked for before this pause'
         if now - given.asked_at > self._relay.settings.warning_picture_fresh_s:

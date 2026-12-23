@@ -359,6 +359,7 @@ where it cannot tell whether a print started, it says so and leaves the decision
 | "The printer did not act on the answer." with "Answer the warning on the printer's screen." | Answer it on the printer's touchscreen. |
 | "This warning can be answered only after a look at a new picture of the build plate." with "Take a new picture, look at the build plate, then answer again." | Your picture was more than two minutes old, or was taken before this pause. Press **Take a new picture**, look at it, then answer. |
 | "This warning can be answered here only after a look at the build plate, and PenguinSlicer cannot take a picture of it. Answer it on the printer's screen." | PenguinSlicer cannot read this printer's camera now, for example because [LAN Only Liveview](glossary.md#lan-only-liveview) is off. Look at the build plate, then answer on the printer's touchscreen. |
+| "This warning can be answered here only after a look at the build plate, and the printer does not say whether its light is on, so a picture may be dark. Answer it on the printer's screen." | Look at the build plate, then answer on the printer's touchscreen. |
 | "Or check the build plate yourself, then answer on the printer's screen." | Shown on the print card after a picture that failed or may be dark. The line before it says what went wrong ([The camera](errors.md#the-camera)). |
 
 Nobody has yet seen, at a real printer, a stop while the printer prepares without a pause, or an answer to

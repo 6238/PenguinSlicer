@@ -1159,7 +1159,7 @@ For the rule that a warning about the build plate needs a look first. The relay 
 | Call | Answer |
 |---|---|
 | `can_take(group, printer)` | Whether a picture can be asked for now: the printer's connector is online and lists `camera_picture`, and the printer's last report shares a camera the relay knows. The printer object's `camera.can_ask` is this |
-| `given_after(group, printer, user_key, moment, picture=None)` | `None`, or the latest picture of this printer that **this user was given** and that was **asked for and taken after** `moment`: `Given(picture, asked_at, taken_at, dark)`: its id, when it was first asked for and when it was taken, in seconds on the relay's clock (`clock.now()`), and whether its `light` was `off`. With `picture`, only that one counts |
+| `given_after(group, printer, user_key, moment, picture=None)` | `None`, or the latest picture of this printer that **this user was given** and that was **asked for and taken after** `moment`: `Given(picture, asked_at, taken_at, dark)`: its id, when it was first asked for and when it was taken, in seconds on the relay's clock (`clock.now()`), and whether it may be dark: its `light` was `off`, or was `as_it_was` while the printer reported no chamber light on. With `picture`, only that one counts |
 | `given(group, printer, user_key, picture)` | `None`, or this picture of this printer as `Given`, if this user was given it. An answer to a warning is held to its `asked_at`, the earliest moment the picture can show, and refused when it is `dark` |
 
 - **The stricter moment.** A picture is asked for, given out and then taken, so one asked for after a

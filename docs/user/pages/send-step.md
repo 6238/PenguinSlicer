@@ -308,7 +308,8 @@ is on the card. Both then ask whether you looked at it, and whether the build pl
 The picture must be your own, taken since the print paused, and it counts for two minutes; after that, press
 **Take a new picture**. The buttons stay off when the picture fails or the printer's light is off, and they
 are not there at all when PenguinSlicer cannot take a picture of this printer, for example while
-[LAN Only Liveview](glossary.md#lan-only-liveview) is off. Then look at the build plate yourself, and answer on
+[LAN Only Liveview](glossary.md#lan-only-liveview) is off, or when the printer does not say whether its light is
+on. Then look at the build plate yourself, and answer on
 the printer's touchscreen. Every other warning is also answered there.
 
 Nobody has yet answered a warning from PenguinSlicer on a real printer.

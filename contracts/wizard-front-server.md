@@ -1455,8 +1455,8 @@ another, with another `id`.
 |---|---|---|
 | `id` | string | The pause's id, `q` and sixteen lowercase hexadecimal digits, which an answer names. The page treats it as opaque |
 | `set` | string | `camera` or `bed` |
-| `answers` | list of strings | What may be pressed now: `["try_again", "ignore"]`, or `[]` while an answer is on its way, once the printer was sent one that changed nothing, while a print stop is on its way, and for the set `bed` when the relay cannot have a picture taken |
-| `picture` | string or null | `needed`: the answer must name a picture. `offered`: a picture can be taken and is not needed. `null`: none can be taken |
+| `answers` | list of strings | What may be pressed now: `["try_again", "ignore"]`, or `[]` while an answer is on its way, once the printer was sent one that changed nothing, while a print stop is on its way, and for the set `bed` when the relay cannot have a picture taken or the printer does not report whether its light is on |
+| `picture` | string or null | `needed`: the answer must name a picture. `offered`: a picture can be taken and is not needed. `null`: none can be taken, or, for the set `bed`, none would count |
 | `todo` | string | What to do, in the relay's words |
 | `risk` | string | What can go wrong if the warning is true, in the relay's words; the page's question says it |
 | `again` | boolean | `true` when the printer paused on the same warning after an answer to the pause before |
@@ -2036,7 +2036,7 @@ a `print` or `warning` that is not a string, another `answer`, a `picture` that 
 it answers. The first answer to a pause is the one kept: a second press, by the same user or another, is
 answered `202` with the first and changes nothing. For the set `bed` it takes an answer only with
 `bed_checked` `true` and a picture of this printer that this user was given, asked for after the relay
-first heard of the pause and at most two minutes ago, whose `light` is not `off`. The connector sends the printer the answer only
+first heard of the pause and at most two minutes ago, not dark: its `light` is not `off`, and the printer reported whether its light was on. The connector sends the printer the answer only
 while the printer still shows that same pause ([a warning answer](connector-relay.md#a-warning-answer)).
 
 **Answers,** checked in this order after the front server's `400`:

@@ -463,6 +463,9 @@ class Reading:
     #: The printer's camera: a Camera, CAMERA_OFF, or None when the report names none that can
     #: be read.
     camera: object = None
+    #: The chamber lights: 'on' when the report names one that is on, else 'off' when it names
+    #: one that is off, else None: it does not say (chamber_light.py names them for a command).
+    light: Optional[str] = None
     #: `print_error` as the printer's unsigned number (None for none), and the mark the printer
     #: gives each pause, the report's `err` (warning_answers.py): `405008072` and `505008072`
     #: were two pauses of one print on one warning, Fri 2026-12-18. That it is new for each
@@ -518,6 +521,7 @@ def read(printer_report, serial, log: Callable[[str, object], None]) -> Reading:
     values['card'], values['card_field'] = card(printer_report, log)
     values['signed_only'], values['signed_field'] = signed_only(printer_report, log)
     values['camera'] = camera(printer_report, log)
+    values['light'] = light(printer_report)
     return Reading(
         stage=stage, stage_number=number, main=main,
         waiting=main in PAUSED_MAIN_STATES or number in WAITING_STAGES,
@@ -1198,6 +1202,18 @@ def camera(report, log: Callable[[str, object], None] = lambda path, value: None
             url.partition(':')[0][:16] if isinstance(url, str) else type(url).__name__)
         return None
     return Camera(found[1], port, found[3])
+
+
+_CHAMBER_LIGHTS = ('chamber_light', 'chamber_light2')
+
+
+def light(report):
+    """Whether the report says that a chamber light is 'on' or 'off', or None."""
+    lights = report.get('lights_report') if isinstance(report, dict) else None
+    modes = [one.get('mode') for one in lights
+             if isinstance(one, dict) and one.get('node') in _CHAMBER_LIGHTS] \
+        if isinstance(lights, list) else []
+    return next((mode for mode in ('on', 'off') if mode in modes), None)
 
 
 # -- only this print's figures ------------------------------------------------------------
