@@ -35,7 +35,6 @@ from typing import Optional
 from . import errors
 from . import faults
 from . import printer_reading as pr
-from .pause_warnings import at_the_printer
 
 QUEUED, RUNNING, DONE, FAILED, CANCELLED = 'queued', 'running', 'done', 'failed', 'cancelled'
 FINAL = frozenset({DONE, FAILED, CANCELLED})
@@ -622,8 +621,8 @@ class Delivery:
         resumes."""
         extras.update({
             'printer_fault': fault.as_object() if waiting and fault else None,
-            'at_the_printer': at_the_printer(
-                fault.code_shown if fault else None, False) if waiting else None,
+            # The page's own words for this warning are the service's (pause_warnings.py).
+            'at_the_printer': errors.AT_THE_PRINTER if waiting else None,
             'unrecognised': snapshot.get('unrecognised') or None,
         })
         percent = extras['percent']

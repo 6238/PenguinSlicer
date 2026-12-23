@@ -15,6 +15,7 @@ from service_fakes import (AGENT, ALEX, ALEX_ELSEWHERE, IDLE, SAM, Bench, exampl
                            running)
 
 W1, W2 = 'w' + '1' * 16, 'w' + '2' * 16
+OTHER_ID = 'a' + '9' * 16
 CAMERA, BED = '05008072', '0500806E'
 BOTH = ['try_again', 'ignore']
 
@@ -57,10 +58,11 @@ def paused(job, code=CAMERA, mark='4', **report):
     return snapshot
 
 
-def sync(bench, snapshot, *, watch=W1, job=None, sent=(), replies=None, stops=()):
+def sync(bench, snapshot, *, watch=W1, job=None, sent=(), held=(), replies=None, stops=()):
     body = dict(snapshot, watching=None if watch is None else {'id': watch, 'job': job},
                 print_stops_sent=list(stops), print_stop_answers=None,
-                warning_answers_sent=list(sent), warning_answer_replies=replies)
+                warning_answers_sent=list(sent), warning_answers_held=list(held),
+                warning_answer_replies=replies)
     answer = bench.sync(body)
     assert answer.status_code == 200, answer.get_json()
     return answer.get_json()
@@ -138,6 +140,22 @@ def test_a_warning_that_may_not_be_answered_has_no_buttons(bench, camera, stoppe
     refused(press(bench, job, warning='q' + '0' * 16), 'delivery.warning_gone')
 
 
+@pytest.mark.parametrize('model', ['Bambu Lab P1S', 'Bambu Lab X1 Carbon'])
+def test_a_model_with_no_evidence_of_its_pauses_keeps_the_text_and_no_buttons(bench, stopped_on,
+                                                                          model):
+    job = bench.printing(ALEX)
+
+    def another_model(record):
+        record.update(model=model, printer_serial=None)
+        return record
+
+    bench.relay.change_printer((ALEX.group, bench.printer_id), another_model, 'the test')
+    sync(bench, dict(paused(job), printer={'model': model}), job=job)
+    assert warned(bench) is None
+    assert 'ignore it' not in current(bench)['at_the_printer']
+    refused(press(bench, job, warning='q' + '0' * 16), 'delivery.warning_gone')
+
+
 def test_an_earlier_connector_shows_the_text_and_no_buttons(bench, stopped_on):
     bench.agent['X-PenguinSlicer-Abilities'] = AGENT['X-PenguinSlicer-Abilities'].replace(
         ',warning_answers', '')
@@ -147,10 +165,10 @@ def test_an_earlier_connector_shows_the_text_and_no_buttons(bench, stopped_on):
 
 
 def test_the_sentence_at_the_printer_says_a_listed_warning_can_be_ignored_there():
-    assert 'ignore it' in pause_warnings.at_the_printer('0500-8072', False)
-    assert 'ignore it' in pause_warnings.at_the_printer('0500-806E', True)
-    assert 'ignore it' not in pause_warnings.at_the_printer('0300-8003', True)
-    assert pause_warnings.at_the_printer(None, True).endswith('press Stop print.')
+    assert 'ignore it' in pause_warnings.at_the_printer('0500-8072', False, 'H2S')
+    assert 'ignore it' in pause_warnings.at_the_printer('0500-806E', True, 'H2S')
+    assert 'ignore it' not in pause_warnings.at_the_printer('0300-8003', True, 'H2S')
+    assert pause_warnings.at_the_printer(None, True, 'H2S').endswith('press Stop print.')
 
 
 # -- a Bed warning: the server's conditions ------------------------------------------------------
@@ -214,6 +232,30 @@ def test_a_picture_of_the_pause_before_does_not_answer_the_next(bench, camera, s
     bench.clock.advance(5)
     sync(bench, paused(job, BED, mark='5'), job=job)
     refused(press(bench, job, picture='c1', bed_checked=True), 'delivery.warning_needs_picture')
+
+
+def test_a_lapse_while_a_request_is_answered_does_not_let_it_past_the_picture(bench, camera,
+                                                                              stopped_on):
+    # The minute ends between the request's reading and its write, on another thread.
+    job = stopped_on(BED)
+    camera.take(bench)
+    press(bench, job, picture='c1', bed_checked=True)
+    first = record(bench)
+    write = bench.relay.change_printer
+
+    def lapses_first(printer, change, what):
+        if what is None:
+            bench.relay.change_printer = write
+            bench.clock.advance(60)
+            bench.relay.warning_answers.step(*printer)
+            assert record(bench)['state'] == 'lapsed'
+        return write(printer, change, what)
+
+    warning = warned(bench)['id']
+    bench.relay.change_printer = lapses_first
+    refused(press(bench, job, asker=SAM, warning=warning), 'delivery.warning_needs_picture')
+    assert record(bench) == dict(first, state='lapsed')
+    assert 'warning_answers' not in sync(bench, paused(job, BED), job=job)
 
 
 # -- when things cross ----------------------------------------------------------------------------
@@ -293,6 +335,68 @@ def test_an_answer_not_sent_in_a_minute_lapses_and_may_be_given_again(bench, sto
     assert record(bench)['id'] != first
 
 
+@pytest.mark.parametrize('why, state, code, answers', [
+    ('not_known', 'lapsed', 'delivery.warning_answer_lapsed', BOTH),
+    ('already_answered', 'closed', 'delivery.warning_closed', []),
+    ('stop_sent', 'closed', 'delivery.warning_closed', []),
+    ('a word of a later version', 'closed', 'delivery.warning_closed', []),
+])
+def test_an_answer_the_connector_held_ends_at_once_and_says_so(bench, stopped_on, why, state, code,
+                                                              answers):
+    job = stopped_on()
+    press(bench, job)
+    given = sync(bench, paused(job), job=job)['warning_answer']['id']
+    after = sync(bench, paused(job), job=job, held=[{'id': given, 'why': why}])
+    assert 'warning_answers' not in after
+    shown = warned(bench)
+    assert (shown['answer']['state'], shown['answer']['error']['code'], shown['answers']) == (
+        state, code, answers)
+
+
+def test_words_of_held_answers_of_another_form_change_nothing(bench, stopped_on):
+    job = stopped_on()
+    press(bench, job)
+    given = sync(bench, paused(job), job=job)['warning_answer']['id']
+    sync(bench, paused(job), job=job, held=['x', {'id': given}, {'id': OTHER_ID, 'why': 'not_known'}])
+    assert record(bench)['state'] == 'given'
+
+
+@pytest.mark.parametrize('sent', [True, False], ids=['sent', 'given, no word of it'])
+@pytest.mark.parametrize('breaks', [True, False], ids=['a look with no watch', 'a restart'])
+def test_a_pause_whose_answer_may_have_gone_takes_no_other_under_a_new_watch(bench, stopped_on,
+                                                                          sent, breaks):
+    job = stopped_on()
+    press(bench, job)
+    given = sync(bench, paused(job), job=job)['warning_answer']['id']
+    sync(bench, paused(job), job=job, sent=[given] if sent else [])
+    if breaks:
+        sync(bench, dict(paused(job), whole=False), watch=None)
+    assert 'warning_answers' not in sync(bench, paused(job), watch=W2, job=job) or sent
+    assert warned(bench)['answers'] == []
+    press(bench, job, 'try_again')
+    assert record(bench)['id'] == given
+    bench.clock.advance(30)
+    sync(bench, paused(job), watch=W2, job=job)
+    shown = warned(bench)
+    assert (shown['answers'], shown['answer']['error']['code']) == (
+        [], 'delivery.printer_ignored_answer' if sent else 'delivery.warning_closed')
+    # The next pause is a new question.
+    sync(bench, paused(job, mark='5'), watch=W2, job=job)
+    assert warned(bench)['answers'] == BOTH
+
+
+def test_a_first_answer_that_may_have_gone_is_not_forgotten_at_the_second(bench, stopped_on):
+    job = stopped_on()
+    press(bench, job)
+    sync(bench, paused(job), job=job)
+    bench.clock.advance(60)
+    press(bench, job)                       # the first lapsed, with no word of it
+    second = record(bench)
+    assert (second['state'], second['earlier']) == ('asked', True)
+    sync(bench, paused(job), watch=W2, job=job)
+    assert warned(bench)['answers'] == []
+
+
 @pytest.mark.parametrize('replies, state', [
     ([{'result': 'FAIL', 'reason': 'ERROR STATE', 'err_code': 7, 'sequence_id': '900'}],
      'refused'),
@@ -323,9 +427,9 @@ def test_replies_of_another_form_are_none(value):
 def test_a_restarted_connector_is_not_given_it(bench, stopped_on):
     job = stopped_on()
     press(bench, job)
-    sync(bench, paused(job), job=job)
     assert 'warning_answers' not in sync(bench, paused(job), watch=W2, job=job)
-    assert record(bench) is None
+    assert record(bench) is None                    # never handed out: a new question
+    assert warned(bench)['answers'] == BOTH
 
 
 def test_it_goes_on_across_a_restart_of_the_front_server(bench, stopped_on):
@@ -356,6 +460,22 @@ def test_a_print_stop_wins_over_an_answer_not_yet_sent(bench, stopped_on):
     assert record(bench) is None
     assert warned(bench)['answers'] == []
     refused(press(bench, job, warning=warning), 'delivery.warning_gone')
+
+
+def test_a_print_stop_that_comes_while_a_sync_is_answered_holds_the_answer_back(bench, stopped_on):
+    job = stopped_on()
+    press(bench, job)
+    step, answers = bench.relay.warning_answers.step, bench.relay.warning_answers
+
+    def then_a_stop(*printer):
+        answer = step(*printer)
+        answers.step = step
+        assert bench.relay.stop_print(SAM, job).status == 202
+        return answer
+
+    listed = frozenset({wa.ABILITY})
+    answers.step = then_a_stop
+    assert answers.for_sync((ALEX.group, bench.printer_id), listed) is None
 
 
 def test_the_end_of_the_print_drops_it(bench, stopped_on):

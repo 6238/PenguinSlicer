@@ -98,7 +98,8 @@ such a stop does not seem to take, stop the print on the printer's touchscreen.
 Before and during a print, the printer checks its cameras and its build plate, and it pauses when
 something looks wrong. Sometimes the check is mistaken. When the warning is about a camera that is
 dirty, blocked or not working, such as The printer says: "Live View camera is blocked", the print card
-offers two buttons:
+offers two buttons. For now it does so on an H2S only; on other printers, answer the warning on the
+touchscreen.
 
 - **Try again** makes the printer check once more. Clean or uncover the camera first.
 - **Ignore and continue** goes on with the print without that check. A question names the risk first.

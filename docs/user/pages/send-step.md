@@ -282,8 +282,8 @@ Nobody has yet tried, on a real printer, a stop while the printer prepares witho
 ### Try again and Ignore and continue
 
 These stand on the card while the print is paused on a warning about the printer's camera: error codes
-0500-8072, 0500-8084, 0500-8085, 0500-8086, 0500-8092 and 0C00-8034. They need a printer connector
-that is up to date; [restart it](run-the-printer-connector.md#restart-it) to update it.
+0500-8072, 0500-8084, 0500-8085, 0500-8086, 0500-8092 and 0C00-8034. They are offered on an H2S only, and
+need a printer connector that is up to date; [restart it](run-the-printer-connector.md#restart-it) to update it.
 
 - **Try again** has the printer make its check once more.
 - **Ignore and continue** goes on with the print without the check. It asks first, and names the risk:
@@ -291,9 +291,10 @@ that is up to date; [restart it](run-the-printer-connector.md#restart-it) to upd
 
 While the answer is on its way, a line says who pressed what, such as "Sam Rivera pressed Try again.
 Waiting for the printer.", and the buttons go. If the same warning comes back, the card says "The same
-warning came back after the last answer." and offers them again. If the answer does not reach the printer
-within a minute, the buttons come back. If the printer refuses the answer, or still shows the same warning
-thirty seconds later, they do not: answer the warning on the printer's touchscreen.
+warning came back after the last answer." and offers them again. If the answer does not reach the printer,
+the buttons come back. If the printer refuses the answer, or still shows the same warning thirty seconds
+later, they do not. Nor do they when an earlier answer to the same warning may have reached the printer, for
+example because the printer connector was restarted. Then answer the warning on the printer's touchscreen.
 
 For a warning about the build plate (0500-8051, 0500-8061, 0500-8062, 0500-806E and 0500-808C) the card
 offers no buttons and says why: PenguinSlicer cannot show you the build plate. Look at it, and answer on

@@ -1444,7 +1444,8 @@ holds the list, in two sets:
 | `camera` | `0500-8072`, `0500-8084`, `0500-8085`, `0500-8086`, `0500-8092`, `0C00-8034` | Nothing |
 | `bed` | `0500-8051`, `0500-8061`, `0500-8062`, `0500-806E`, `0500-808C` | A picture of the build plate taken since the pause, and the user's word that it was looked at |
 
-A code on neither list is never answered from the page.
+A code on neither list is never answered from the page, and no warning of a model whose pauses were not yet
+seen is: today every model but the H2S. `current.pause_warning` is then `null`.
 
 **A pause warning**, `current.pause_warning`. It is one pause: the same warning coming back is
 another, with another `id`.
@@ -1466,7 +1467,8 @@ another, with another `id`.
 | `state` | Meaning | `error` |
 |---|---|---|
 | `asked`, `given`, `sent` | On its way: written; given to the connector; told to the printer | `null` |
-| `lapsed` | The connector did not tell the printer within a minute. It may be answered again | `delivery.warning_answer_lapsed` |
+| `lapsed` | The connector did not tell the printer: it said so, or a minute passed. It may be answered again | `delivery.warning_answer_lapsed` |
+| `closed` | No message goes for it, and this pause takes no other answer from the page: an earlier one went or may have gone to the printer, or the printer was sent a stop | `delivery.warning_closed` |
 | `refused` | The printer refused it. This pause takes no other answer from the page | `delivery.printer_refused_answer` |
 | `no_effect` | The printer still showed the same pause thirty seconds after it was told. No other answer | `delivery.printer_ignored_answer` |
 
@@ -2083,7 +2085,7 @@ delivery's and the page shows them as they are; a code not listed is shown and n
 | `delivery.print_stop_unavailable` | `409` | print stop | false | The sentence on the print card; Stop print goes |
 | `delivery.warning_gone` | `409` | warning answer | false | The sentence on the print card; asks `GET /api/printer` |
 | `delivery.warning_needs_picture` | `409` | warning answer | false | The sentence on the print card; the picture shown no longer counts |
-| `delivery.warning_answer_lapsed`, `delivery.printer_refused_answer`, `delivery.printer_ignored_answer` | (in `pause_warning.answer.error`) | the printer's status | true, false, false | The sentences on the print card in amber; the buttons come back only with the first |
+| `delivery.warning_answer_lapsed`, `delivery.warning_closed`, `delivery.printer_refused_answer`, `delivery.printer_ignored_answer` | (in `pause_warning.answer.error`) | the printer's status | true, false, false, false | The sentences on the print card in amber; the buttons come back only with the first |
 | `delivery.print_stop_lapsed`, `delivery.printer_did_not_stop`, `delivery.printer_refused_stop` | (in `print_stop.error`) | the printer's status, a delivery job's report | true | The sentences on the print card in amber; Stop print comes back |
 
 A final `cancelled` report with `stopped_by` is shown as stopped ("Stopped by Sam Rivera at

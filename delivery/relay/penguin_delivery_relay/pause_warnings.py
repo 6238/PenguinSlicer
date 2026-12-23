@@ -9,6 +9,8 @@ from . import errors
 from . import faults
 
 CAMERA, BED = 'camera', 'bed'
+#: `shown_by`: a report that shows no pause on a warning.
+OTHER = 'other'
 
 #: Every warning that may be answered from the page, by its key: its set, and when the H2S was seen
 #: to go on after `ignore` for it (at its own screen), or None: believed, from the action table
@@ -25,6 +27,17 @@ ANSWERABLE = {
     '0500808C': (BED, None),
     '05008051': (BED, None),
     '0500806E': (BED, 'Fri 2026-12-18'),
+}
+
+#: The models whose warnings may be answered from the page, each with its evidence. Every rule that
+#: keeps an answer to its one pause rests on the report's `err`, so a model is added only once the
+#: log holds, from a printer of that model: status reports that are whole (each with `gcode_state`,
+#: `print_error` and `err` together, never `err` a message later), at least two pauses in one
+#: print with another `err` at each, and `ignore` taken on a warning of the lists. Every other model
+#: keeps the text that sends the user to the printer's screen.
+ANSWERABLE_MODELS = {
+    'H2S': 'seen Fri 2026-12-18: whole reports, another err at each of its pauses, ignore taken '
+           'three times at its own screen',
 }
 
 #: What can go wrong when the warning is true: said in the page's question.
@@ -52,22 +65,33 @@ def warning_set(key):
     return row[0] if row else None
 
 
-def at_the_printer(code, stop_offered):
+def at_the_printer(code, stop_offered, model):
     """The relay's sentence at the printer for a print that waits (`at_the_printer`): for a warning
-    of the lists, that it can be ignored there too (on Fri 2026-12-18 a resume alone brought the
-    same warning back); and Stop print, when the print can be stopped from here. `code` is the
-    fault's, as shown (`0500-8072`) or None."""
+    of the lists on a model of ANSWERABLE_MODELS, that it can be ignored there too (on Fri 2026-12-18 a
+    resume alone brought the same warning back); and Stop print, when the print can be stopped
+    from here. `code` is the fault's, as shown (`0500-8072`) or None; `model` the short form."""
     text = errors.AT_THE_PRINTER
-    if isinstance(code, str) and warning_set(code.replace('-', '')) is not None:
+    if model in ANSWERABLE_MODELS and isinstance(code, str) and warning_set(code.replace('-', '')) is not None:
         text += errors.IGNORE_AT_THE_PRINTER
     return text + (errors.STOP_INSTEAD if stop_offered else '')
 
 
-def pause_of(reading, watching):
-    """The pause a printer's report shows, when it is one that may be answered: `{"id", "code",
+def shown_by(reading):
+    """What a report says of the pause, whoever watches the print: `(print_error, mark)` of the
+    pause it shows, OTHER when it shows no pause on a warning, or None when it does not say."""
+    if reading is None or reading.main is None:
+        return None
+    if reading.main != 'PAUSE' or reading.print_error is None:
+        return OTHER
+    return (reading.print_error, reading.pause_mark) if reading.pause_mark is not None else None
+
+
+def pause_of(reading, watching, model):
+    """The pause a printer's report shows, when it is one that may be answered on this model: `{"id", "code",
     "print_error", "mark", "watch"}`, else None. The id is worked out from the rest, so every
     front server gives the same pause the same id."""
-    if reading is None or not isinstance(watching, dict) or reading.main != 'PAUSE':
+    if model not in ANSWERABLE_MODELS or reading is None or not isinstance(watching, dict) \
+            or reading.main != 'PAUSE':
         return None
     watch, error, mark = watching.get('id'), reading.print_error, reading.pause_mark
     if error is None or mark is None or not reading.plain_print \

@@ -32,6 +32,7 @@
       "print_stops_sent": [],
       "print_stop_answers": null,
       "warning_answers_sent": [],
+      "warning_answers_held": [],
       "warning_answer_replies": null,
       "removed": [],
       "outage": null,
@@ -60,6 +61,7 @@
       "print_stops_sent": [],
       "print_stop_answers": null,
       "warning_answers_sent": [],
+      "warning_answers_held": [],
       "warning_answer_replies": null,
       "removed": [],
       "outage": {

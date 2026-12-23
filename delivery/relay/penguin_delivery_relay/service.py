@@ -408,6 +408,8 @@ class _Heard:
     #: with `since`, when this relay first heard of it (pause_warnings.pause_of); and whether
     #: a sync has said so since the relay started.
     pause: Optional[dict] = None
+    #: What that report said of the pause, whoever watched the print (pause_warnings.shown_by).
+    pause_shown: object = None
     pause_known: bool = False
     #: The connector's run at its last sync: the sync body's `boot`, else (a connector of
     #: before) the `boot` of its latest telemetry request whose token verified; None when
@@ -1893,9 +1895,10 @@ class Relay:
             can_stop = heard is not None and 'print_stop' in heard.abilities
         if self._names(stop, delivery_id):
             report['print_stop'] = self._print_stop_shown(stop, asker)
-        if report.get('at_the_printer') and can_stop:
+        if report.get('at_the_printer'):
             report['at_the_printer'] = at_the_printer(
-                (report.get('printer_fault') or {}).get('code'), True)
+                (report.get('printer_fault') or {}).get('code'), can_stop,
+                mf.record_model(record))
         return report
 
     # -- the printer object --------------------------------------------------------------
@@ -1915,6 +1918,11 @@ class Relay:
         printer = self._printer_object_as_built(asker, group, paired)
         printer.update(self._unreachable_fields(asker, group, paired, printer['state']))
         if printer['current'] is not None:
+            current = printer['current']
+            if current['at_the_printer'] is not None:
+                current['at_the_printer'] = at_the_printer(
+                    (current['printer_fault'] or {}).get('code'), current['stop_offered'],
+                    mf.record_model(paired))
             printer['current']['pause_warning'] = self.warning_answers.for_page(
                 asker, printer_id, paired['connector'], printer['current']['print']) \
                 if printer['state'] == 'waiting_for_person' else None
@@ -2087,8 +2095,7 @@ class Relay:
             'remaining_min': self._figure(report.get('remaining_min')),
             'printer_stages_seen': list(stages) if isinstance(stages, list) else [],
             'printer_fault': report.get('printer_fault') if waiting else None,
-            'at_the_printer': at_the_printer(
-                (report.get('printer_fault') or {}).get('code'), offered) if waiting else None,
+            'at_the_printer': errors.AT_THE_PRINTER if waiting else None,
             'stale': stale,
             'stale_age_s': int(report['stale_age_s']) if stale and 'stale_age_s' in report
             else None,
@@ -2151,8 +2158,7 @@ class Relay:
             'remaining_min': figures['remaining_min'],
             'printer_stages_seen': stages,
             'printer_fault': fault.as_object() if waiting and fault else None,
-            'at_the_printer': at_the_printer(fault.code_shown if fault else None, offered)
-            if waiting else None,
+            'at_the_printer': errors.AT_THE_PRINTER if waiting else None,
             'stale': False, 'stale_age_s': None,
         }
 

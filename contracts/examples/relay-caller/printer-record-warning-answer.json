@@ -70,6 +70,8 @@
       "sequence_id": "153820472"
     },
     "picture": null,
-    "state": "sent"
+    "state": "sent",
+    "held": null,
+    "earlier": false
   }
 }

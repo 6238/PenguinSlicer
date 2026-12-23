@@ -503,8 +503,11 @@ printer connector record and a printer record, and removes it at the end of the 
 
 **The printer record's `warning_answer`**
 ([printer-record-warning-answer.json](examples/relay-caller/printer-record-warning-answer.json)): the
-printer's latest warning answer, left out until its first, one at a time. It is removed when its print is no longer
-watched, or when it was never sent and the pause changed.
+printer's latest warning answer, left out until its first, one at a time. It is removed when the printer's
+report shows that the printer left its pause, but for one that `worked`, which stays while the same
+watch goes on. When the connector's watch changes and the pause does not, as after the connector's restart,
+it is removed only if it is certain that no message went for that pause; else it stays, and the
+pause takes no other answer.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -517,7 +520,9 @@ watched, or when it was never sent and the pause changed.
 | `asked_at`, `given_at`, `sent_at` | string; string or null | When it was asked, first given to the connector, and first said to be sent |
 | `reply` | object or null | The printer's reply to the connector's message, `{"result", "reason", "err_code", "sequence_id"}`, those given |
 | `picture` | string or null | For the set `bed`, the id of the picture the user was shown |
-| `state` | string | `asked`, `given`, `sent`, `worked` (the printer left that pause after it), `lapsed`, `refused` or `no_effect` |
+| `state` | string | `asked`, `given`, `sent`, `worked` (the printer left that pause after it), `lapsed`, `closed`, `refused` or `no_effect` |
+| `held` | string or null | Why the connector held it, its own word; `null` when it did not say so |
+| `earlier` | boolean | `true` when an answer before it to the same pause may have gone to the printer |
 
 ### A delivery job's record
 

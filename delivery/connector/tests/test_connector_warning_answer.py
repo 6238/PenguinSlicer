@@ -10,6 +10,7 @@ import unittest
 import pytest
 
 from penguin_delivery_connector import printer as pr
+from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_connector import warning_answer as wa
 from penguin_delivery_connector.print_sighting import Watch
 from penguin_delivery_connector.relay_client import _read_warning_answers
@@ -22,7 +23,7 @@ ERROR = 0x05008072
 
 
 def paused(mark='4', error=ERROR, **report):
-    return dict(running(OURS), state=pr.PAUSED, printer_report=dict(
+    return dict(running(OURS), state=pr.PAUSED, report_age_s=0, printer_report=dict(
         {'gcode_state': 'PAUSE', 'print_error': error, 'err': f'{mark}{error:08X}',
          'job_id': '0'}, **report))
 
@@ -48,6 +49,10 @@ class WarningAnswerCase(PrintStopCase):
     @property
     def answered(self):
         return getattr(self.printer, 'warnings_answered', [])
+
+    @property
+    def told_held(self):
+        return self.relay.bodies[-1]['warning_answers_held']
 
     def held_answer(self, why):
         return [line for line in self.logged if 'warning_answer_held' in line and why in line]
@@ -106,7 +111,76 @@ class TestSentOnceForThatPauseAlone(WarningAnswerCase):
         self.loop.sighting.current = watch
         self.loop._take_answer({'warning_answers': [dict(self.warned, printer=None)]},
                                {'changes': [], 'additions': None}, None)
+        assert self.answered == []
+
+    def test_a_report_of_three_seconds_is_not_acted_on_until_the_printer_speaks_again(self):
+        asked = []
+        self.printer.whole_report = lambda: asked.append(1)
+        self.warn()
+        self.sync(dict(paused(), report_age_s=3))
+        assert self.answered == [] and asked == [1]
+        self.printer.set(dict(paused(), report_age_s=2))
+        self.clock.advance(1)
+        self.loop.tick()
+        assert self.answered == [('ignore', ERROR, '0')]
+
+    def test_a_pause_the_awaited_report_no_longer_shows_is_not_answered(self):
+        self.warn()
+        self.sync(dict(paused(), report_age_s=9))
+        self.printer.set(paused(mark='5'))
+        self.clock.advance(1)
+        self.loop.tick()
+        assert self.answered == [] and self.held_answer('another_pause')
+
+    def test_with_no_report_in_time_it_ends_held_and_never_goes_later(self):
+        self.warn()
+        self.sync(dict(paused(), report_age_s=9))
+        assert self.told_held == []
+        syncs = len(self.relay.bodies)
+        self.clock.advance(rl.WARNING_REPORT_WAIT_SECONDS)
+        self.printer.set(paused())                  # too late, by a moment
+        self.loop.tick()
         assert self.answered == [] and self.held_answer('not_known')
+        assert len(self.relay.bodies) == syncs + 1      # said at once
+        assert self.told_held == [{'id': ANSWER_ID, 'why': 'not_known'}]
+        self.sync()                                 # given again: it stays held
+        assert self.answered == []
+
+    def test_one_the_relay_no_longer_gives_does_not_go(self):
+        self.warn()
+        self.sync(dict(paused(), report_age_s=9))
+        self.warned = None
+        self.loop._take_answer({}, {'changes': [], 'additions': None}, None)
+        self.printer.set(paused())
+        self.loop.tick()
+        assert self.answered == [] and self.held_answer('withdrawn')
+
+    def test_one_pause_is_sent_one_message_whatever_the_relay_gives(self):
+        self.warn('try_again')
+        self.sync()
+        self.warn('ignore', answer_id=OTHER)            # a second press
+        self.sync()
+        self.sync()
+        assert self.told_held == [{'id': OTHER, 'why': 'already_answered'}]
+        # A look with no watch: the same pause under another watch.
+        before = self.watch().id
+        self.sync(dict(paused(), report_age_s=20))
+        self.warned = None
+        self.sync(paused())
+        assert self.watch().id != before
+        self.warn('ignore', answer_id='a' + '6' * 16)
+        self.sync()
+        assert self.answered == [('resume', ERROR, '0')]
+
+    def test_a_pause_seen_left_may_come_back_with_the_same_mark(self):
+        self.warn('try_again')
+        self.sync()
+        self.warned = None
+        self.sync(dict(paused(gcode_state='RUNNING'), state=pr.RUNNING))
+        self.sync(paused())
+        self.warn('ignore', answer_id=OTHER)
+        self.sync()
+        assert [command for command, *_ in self.answered] == ['resume', 'ignore']
 
     def test_a_stop_sent_holds_every_later_answer_of_that_print(self):
         self.give(watch=self.watch().id, job=JOB_ID)
@@ -123,6 +197,7 @@ class TestSentOnceForThatPauseAlone(WarningAnswerCase):
         self.sync()
         assert len(self.answered) == 1
         assert self.relay.bodies[-1]['warning_answers_sent'] == []
+        assert self.told_held == [{'id': ANSWER_ID, 'why': 'not_handed_over'}]
 
     def test_the_printers_reply_is_synced_at_once(self):
         self.warn()

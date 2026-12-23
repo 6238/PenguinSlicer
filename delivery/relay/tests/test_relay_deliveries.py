@@ -1333,7 +1333,7 @@ class TestOnlyThisPrintsFigures:
         assert report['stage'] == 'waiting_for_person'
         assert report['printer_fault'] == fault
         # The shop's connector lists print_stop, so the sentence offers Stop print.
-        there = pause_warnings.at_the_printer('0500-8061', True)
+        there = pause_warnings.at_the_printer('0500-8061', True, 'H2S')
         assert report['at_the_printer'] == there
         assert 'expected_s' not in report and report['remaining_min'] == 30
         current = shop.printer()['current']
@@ -1393,7 +1393,7 @@ class TestOnlyThisPrintsFigures:
         assert printer['current']['printer_fault'] == {
             'code': '0500-8061', 'message': PLATE_WORDS, 'kind': 'print_error'}
         assert printer['current']['at_the_printer'] == pause_warnings.at_the_printer(
-            '0500-8061', False)
+            '0500-8061', False, 'H2S')
         assert 'Their_Part' not in json.dumps(printer)
         # Another print begins the marks again.
         shop.sync(shop.reported(file='Next_Part', mc_percent=2, layer_num=2,

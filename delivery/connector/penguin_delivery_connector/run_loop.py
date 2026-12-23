@@ -116,6 +116,11 @@ LEFTOVER_END_SECONDS = 2 * 60.0
 START_POLL_SECONDS = 2.0
 #: A report older than this is not the printer's word.
 FRESH_REPORT_SECONDS = 15.0
+#: A warning answer goes only on a report younger than this: the printer may have been answered at
+#: its screen since, and be paused on another warning. The H2S reports about every 1.1 seconds.
+WARNING_REPORT_SECONDS = 3
+#: How long a warning answer waits for such a report, once asked for; then it is held for good.
+WARNING_REPORT_WAIT_SECONDS = 5.0
 #: While its reports are older than that, the printer is asked for a whole report this often.
 REPORT_REQUEST_SECONDS = 10.0
 #: A wait held by an earlier start stays in its stage (`waiting_for_earlier_print`) while
@@ -1568,6 +1573,9 @@ class RunLoop:
                 run.looking.tick()
         # An addition's check runs on a thread of its own, one at a time.
         self.additions.work()
+        with self._answer_lock:
+            for run in list(self.runs):
+                run._settle_warning_answer()
         if self._blocked():
             return
         if not self.relay.token:
@@ -1675,7 +1683,12 @@ class PrinterRun:
         #: The same of the warning answers (warning_answer.py), and the watch whose print this
         #: process sent a stop to.
         self.warning_answers = print_stop_module.Acted()
-        self._warning_held_said = None
+        #: The warning answer waiting for a recent report and when that wait ends; the one held
+        #: last, `{"id", "why"}`; how many were held; and the pause last published for.
+        self._warning_waits = None
+        self._warning_held = None
+        self._warnings_held = 0
+        self._answered_pause = None
         self._replies_for = None
         self._stopped_watch = None
         #: The files the relay named to remove from the printer, and what became of each
@@ -1758,6 +1771,9 @@ class PrinterRun:
         self.snapshot = snapshot
         self.sighting.sees(snapshot, whole=snapshot.get('whole') is not False,
                            fresh=self._fresh(snapshot))
+        if self._answered_pause is not None and self._fresh(snapshot) and warning_answer_module.left(
+                snapshot.get('printer_report') or {}, self._answered_pause):
+            self._answered_pause = None
         return snapshot.get('state') != self.last_state
 
     def model(self, marks):
@@ -1800,6 +1816,7 @@ class PrinterRun:
                          print_stop_answers=self._print_stop_answers())
         if warning_answers:
             entry.update(warning_answers_sent=self.warning_answers.sent_ids(),
+                         warning_answers_held=self._warning_answers_held(),
                          warning_answer_replies=self._warning_answer_replies())
         if remove_files:
             entry['removed'] = self.named_files.removed()
@@ -1920,14 +1937,14 @@ class PrinterRun:
     # -- a print stop (print_stop.py) --------------------------------------------------------
 
     def _answer_unsynced(self):
-        """Has the printer answered a stop or a warning answer since the last sync? Then a sync
-        is due at once, so that the relay hears a refusal without waiting out the sync's
-        rhythm."""
+        """Has the printer answered a stop or a warning answer, or was a warning answer held, since
+        the last sync? Then a sync is due at once, so that the relay hears of it without
+        waiting out the sync's rhythm."""
         return self._answers_heard() != self._answers_synced
 
     def _answers_heard(self):
         return (getattr(self.printer, 'stop_answers_heard', 0)
-                + getattr(self.printer, 'warning_replies_heard', 0))
+                + getattr(self.printer, 'warning_replies_heard', 0) + self._warnings_held)
 
     def _print_stop_answers(self):
         """The entry's `print_stop_answers`: the printer's answers to the stop message this
@@ -1986,38 +2003,85 @@ class PrinterRun:
         sequence, answers = self.printer.warning_replies()
         return {'id': given, 'sequence_id': sequence, 'answers': answers} if answers else None
 
+    def _warning_answers_held(self):
+        """The entry's `warning_answers_held`: the warning answer the relay last gave, with why,
+        when it was held; else empty."""
+        held = self._warning_held
+        return [dict(held)] if held is not None \
+            and held['id'] == self.warning_answers.last_given else []
+
     def _on_warning_answer(self, answer):
-        """A warning answer the relay gave for this printer (None: none in this answer): its
-        message once, and only while the printer's report, taken again here, shows the pause it
-        is for (warning_answer.why_held). Held back, nothing is said to the relay, which drops
-        it when the pause changes or lapses it at its minute."""
+        """A warning answer the relay gave for this printer (None: none in this answer). It is
+        sent or held here, once; only for want of a recent report does it wait
+        (_settle_warning_answer)."""
         self.warning_answers.last_given = answer['id'] if answer else None
+        waits = self._warning_waits
+        if waits is not None and (answer is None or answer['id'] != waits[0]['id']):
+            self._hold_warning_answer('withdrawn')
         if answer is None or answer['id'] in self.warning_answers:
+            return
+        if self._warning_waits is None:
+            self._warning_waits = (answer, self.clock() + WARNING_REPORT_WAIT_SECONDS)
+            self._settle_warning_answer(asks=True)
+
+    def _settle_warning_answer(self, asks=False):
+        """Send the waiting warning answer's message, once, while the printer's report, taken
+        again here and younger than WARNING_REPORT_SECONDS, shows the pause it is for
+        (warning_answer.why_held); hold it for good on any other report, and when no such
+        report came in time. Called under the lock of the syncs' answers."""
+        if self._warning_waits is None:
+            return
+        answer, until = self._warning_waits
+        if self.clock() >= until:
+            self._hold_warning_answer('not_known')
             return
         snapshot = self.printer.snapshot()
         watch, whole, fresh, _started = self.sighting.state()
-        known = (whole and fresh and snapshot.get('whole') is not False
-                 and self._fresh(snapshot))
+        age = snapshot.get('report_age_s')
+        known = (whole and fresh and self._fresh(snapshot)
+                 and isinstance(age, (int, float)) and age < WARNING_REPORT_SECONDS)
         report = snapshot.get('printer_report') or {}
-        why = warning_answer_module.why_held(answer, watch, known, report, self._stopped_watch)
-        if why is not None:
-            if self._warning_held_said != (answer['id'], why):
-                self._warning_held_said = (answer['id'], why)
-                self._note('warning_answer_held', warning_answer=answer['id'], why=why,
-                           delivery=watch.job if watch is not None else None)
+        why = warning_answer_module.why_held(answer, watch, known, report, self._stopped_watch,
+                                             self._answered_pause)
+        if why == 'not_known':
+            if asks:
+                self._whole_report()
             return
-        if not self.warning_answers.claim(answer['id']):
-            return                           # the other thread's answer is acting on it
+        if why is not None:
+            self._hold_warning_answer(why)
+            return
+        self._warning_waits = None
+        self.warning_answers.claim(answer['id'])
+        # Remembered before the message goes, and forgotten only when it was not handed over.
+        self._answered_pause = warning_answer_module.pause_of(report)
         published = self.printer.answer_warning(
             warning_answer_module.COMMANDS[answer['answer']], answer['print_error'],
             warning_answer_module.job_id(report)) is True
         if published:
             self._replies_for = answer['id']
+        else:
+            self._answered_pause = None
+            self._say_warning_held(answer['id'], 'not_handed_over')
         self.warning_answers.add(answer['id'], published)
         self._note('warning_answer_sent', warning_answer=answer['id'], watch=watch.id,
                    delivery=watch.job, published=published)
         if published:
             self._say(self.loop.named_line(self, ANSWERING, ANSWERING_ON))
+
+    def _hold_warning_answer(self, why):
+        """The waiting warning answer ends unsent: never sent later, and the next sync, due at
+        once, says why."""
+        answer, _until = self._warning_waits
+        self._warning_waits = None
+        self.warning_answers.claim(answer['id'])
+        self._say_warning_held(answer['id'], why)
+        watch = self.sighting.state()[0]
+        self._note('warning_answer_held', warning_answer=answer['id'], why=why,
+                   delivery=watch.job if watch is not None else None)
+
+    def _say_warning_held(self, answer_id, why):
+        self._warning_held = {'id': answer_id, 'why': why}
+        self._warnings_held += 1
 
     # -- printed files removed from the printer (file_removal.py) -------------------------
 

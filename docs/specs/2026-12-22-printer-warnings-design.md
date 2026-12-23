@@ -16,6 +16,7 @@ printer's Onshape group can answer it from the print card, without going to the 
 - **Bed warnings** can be answered only after the user has looked at a camera picture taken after the
   pause, and has confirmed what it shows. The server enforces this, not only the page.
 - **Every other warning** needs a person at the printer.
+- **Only on the H2S** for now, the one model whose pauses were seen. Other models show today's text.
 - One press answers one warning. If the printer stops on another check, that is a new question.
 - **Not yet seen:** that the H2S takes these answers from the network. If it does not, the user is
   sent to the printer's screen.
@@ -42,7 +43,8 @@ While an answer is on its way, both buttons are off and the card names who press
 | The printer shows another warning | That warning, as a new question |
 | The printer refuses | "The printer did not accept the answer." and to answer on the printer's screen. No buttons |
 | Nothing changes in 30 seconds | "The printer did not act on the answer." and the same. No buttons |
-| The answer never reached the printer in a minute | "The answer did not reach the printer." and the buttons |
+| The answer did not go: the printer connector held it, or a minute passed | "The answer did not reach the printer." and the buttons |
+| An earlier answer to this pause went, or may have gone, or the printer was sent a stop | "This warning can no longer be answered from PenguinSlicer." and to answer on the printer's screen. No buttons |
 
 When no camera picture can be taken, a Bed warning has no answer buttons, and the card says why and
 sends the user to the printer. An older printer connector gives neither set buttons.
@@ -61,18 +63,25 @@ ignored there.
 Fri 2026-12-18. The other rows are believed, from Bambu Studio's and OrcaSlicer's tables. The list is
 the relay's, so changing it needs no new printer connector.
 
+**Which models.** The rules below rest on the mark the printer gives each pause. A model is added when the
+log holds, from a printer of that model: whole status reports, at least two pauses of one print with
+another mark at each, and `ignore` taken. Today that is the H2S. A printer that reports only what changed
+could show a new warning under the last one's mark for one message.
+
 ## Rules
 
 1. **One answer, one pause.** An answer names the printer connector's watch of the print, the warning's
    code and the mark the printer gives each pause (the report's `err`, which differed at every pause
    seen). A report without that mark offers no buttons.
-2. **The printer connector looks again before it sends.** It sends only while a whole, fresh report
-   shows that same pause under that same watch, and never under a watch in which it sent a stop.
-3. **Never twice.** The printer connector takes an answer once. A restarted one has a new watch, so an
-   older answer never matches. The message is sent so that the network library cannot repeat it later
-   (MQTT QoS 0, as the start is sent). Once an answer has gone to the printer, that pause takes no other
-   from PenguinSlicer.
-4. **The server checks the picture** (Bed set). It must be a picture of this printer, asked for after
+2. **The printer connector looks again before it sends.** It sends only while a whole report less than 3
+   seconds old shows that same pause under that same watch, and never under a watch in which it sent a
+   stop. With an older report it asks the printer for a new one and waits up to 5 seconds. An answer
+   it cannot send then is over: it never goes later, and the card says so.
+3. **One pause, one message.** The printer connector remembers the pause it sent an answer for until a
+   report shows the printer out of it, whatever is pressed next. The message is sent so that the network
+   library cannot repeat it later (MQTT QoS 0, as the start is sent). The server remembers that it handed an
+   answer out, so a restarted printer connector is given no other for that pause, sent or not.
+4. **The server checks the picture** (Bed set), at the moment and on the reading with which it writes the answer. It must be a picture of this printer, asked for after
    the relay first heard of this pause, at most two minutes ago (*proposed*), and given to the
    same user who answers. The request must also say that the user confirmed the build plate.
 5. **A stop wins.** While a print stop is on its way no answer is taken or given.
@@ -84,13 +93,16 @@ the relay's, so changing it needs no new printer connector.
 |---|---|
 | The page's request is lost | Nothing was asked. The page says so and the buttons stay |
 | Two users press at once, or one presses twice | The first is kept. The second is shown the first, with its name, and nothing more is sent |
-| The warning clears or changes before the answer arrives | Relay: "The printer is no longer waiting on this warning." Printer connector: it holds the answer, and the relay drops it at the next sync |
+| The warning clears or changes before the answer arrives | Relay: "The printer is no longer waiting on this warning." Printer connector: it holds the answer and says so, and the relay ends it |
 | Somebody answers at the printer first | The same |
 | The same warning returns before the answer arrives | It is another pause with another mark, so the answer is not sent |
 | The sync that carries the answer is lost | The relay gives it again at the next sync, until a minute after the press |
 | The sync that says it was sent is lost | The printer connector says it again. It does not send again |
-| The printer connector restarts before sending | New watch: the answer is never sent, and the relay drops it |
-| The printer connector restarts after sending | The same. What the printer does next is shown as it is |
+| The printer connector restarts before it is given the answer | New watch: the answer is never sent, and the buttons come back |
+| The printer connector restarts after it was given the answer, sent or not | The pause takes no other answer from PenguinSlicer. What the printer does next is shown as it is |
+| The printer connector loses its watch for a moment | The same as a restart, and the printer connector still remembers the pause |
+| The answer lapses just as the printer connector sends it, and the user presses again | The second is not sent. The card sends the user to the printer's screen |
+| The printer's reports stall | No answer goes. The card says that it did not reach the printer |
 | The front server restarts | The answer is in the printer's record and goes on. For a Bed warning not yet answered, the user takes a new picture |
 | Stop print and an answer together | Asked before the answer is sent: only the stop goes. After: both reach the printer in that order |
 | The print ends | The answer is dropped |
@@ -107,6 +119,11 @@ As Bambu Studio and OrcaSlicer send it (believed to be taken from the network; s
 Try again is the same with `resume`. `err` here is the report's `print_error` in decimal, and `job_id` the
 report's own. The printer's answer is kept whole in the log, with what the printer did next, so
 the first real use settles whether this works.
+
+**What remains possible.** A message sent on a report up to 3 seconds old, or held up by a stalled network
+connection, can arrive after somebody answered at the printer's screen and the printer paused on something
+else. Whether the printer refuses a message whose `err` names another warning is not known; the session at the
+H2S settles it.
 
 A print whose report says it is not a plain print (Bambu's programs refuse these commands for a laser
 job, `job_attr` bits 4 to 7 above 1) offers no buttons.

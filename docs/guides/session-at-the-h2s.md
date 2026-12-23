@@ -151,7 +151,32 @@ at the printer, and leave the build plate clear and in place throughout.
 - [ ] If the card says that the printer did not accept the answer, or did not act on it, answer on the
       printer's screen and go on. That is a result too.
 - [ ] Ask an agent to read the lines `warning_answer_accepted`, `warning_answer_refused`,
-      `warning_answer_no_effect` and `warning_answer_held`, with the printer's messages around them.
+      `warning_answer_no_effect`, `warning_answer_closed` and `warning_answer_held`, with the printer's messages around them.
+
+### An ignore that names another warning
+
+What this settles: whether the H2S compares the `err` of an `ignore` with the warning it shows. If it does, a
+late answer can never pass a later warning.
+
+**Only if the owner allows it, for this session.** PenguinSlicer cannot send such a message: the printer
+connector takes the code from the warning shown, and the debug mode can switch only the lights. So an agent
+writes a small script for the session, kept out of the repository, and the owner runs it once on the
+printer connector's computer. The script:
+
+- reads the printer's address, serial number and access code from the printer connector's settings file, and
+  prints none of them;
+- waits for a whole report, and goes on only when it shows a pause on 0500-8072;
+- publishes one message, at QoS 0:
+  `{"print": {"command": "ignore", "err": "83918980", "param": "reserve", "job_id": <the report's>, "sequence_id": "<one of its own>"}}`,
+  where 83918980 is 0500-8084, another warning about a camera, so that the worst it can pass is a camera check;
+- prints the printer's answer and its state for 15 seconds, and ends.
+
+- [ ] Build plate clear and in place, Live View camera covered, a small print paused on 0500-8072. Press
+      nothing on the print card.
+- [ ] Run the script. Record whether the printer refuses (`result` other than `SUCCESS`, still paused with the
+      same `err`), says `SUCCESS` and stays paused, or goes on printing.
+- [ ] Answer or stop the print at the printer's screen, delete the script, and have an agent write the
+      result in [what the H2S sends](../orchestration/printer/h2s-messages.md).
 
 ## The walk of what it is for
 

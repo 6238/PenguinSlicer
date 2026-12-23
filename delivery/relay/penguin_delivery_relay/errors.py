@@ -146,6 +146,9 @@ CODES = {
     'delivery.warning_answer_lapsed': Code(
         'The answer did not reach the printer.',
         'Answer again, or answer the warning on the printer\'s screen.', True),
+    'delivery.warning_closed': Code(
+        'This warning can no longer be answered from PenguinSlicer.',
+        'Answer it on the printer\'s screen.', False),
     'delivery.printer_refused_answer': Code(
         'The printer did not accept the answer.',
         'Answer the warning on the printer\'s screen.', False),

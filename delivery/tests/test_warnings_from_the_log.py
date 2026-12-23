@@ -19,7 +19,7 @@ def test_each_pause_of_that_evening_is_another_question():
     for entry in load_scenario('warnings_ignored_at_the_h2s')['messages_before_start']:
         merged.take(json.dumps(entry['message']).encode())
         reading = pr.read(merged.print, '0930SIM00000001', lambda *_: None)
-        pause = pause_warnings.pause_of(reading, WATCHING)
+        pause = pause_warnings.pause_of(reading, WATCHING, 'H2S')
         now = pause and (pause['code'], pause_warnings.warning_set(pause['code']), pause['id'])
         if not pauses or pauses[-1] != now:
             pauses.append(now)

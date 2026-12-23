@@ -2539,7 +2539,8 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.printer_did_not_stop` | In the same place: the print still went or waited thirty seconds after the connector said it sent the print stop | yes |
 | `delivery.warning_gone` | A warning answer (`answer_warning`) for a pause the printer has left, or that cannot be answered now (`409`; [The warning answer](#the-warning-answer)) | no |
 | `delivery.warning_needs_picture` | A warning answer to a warning of the set `bed` without a picture of this pause this user was given, or without the user's word; `detail` says which (`409`) | no |
-| `delivery.warning_answer_lapsed` | In `current.pause_warning.answer.error`: the connector did not say it sent the answer within a minute of the asking | yes |
+| `delivery.warning_answer_lapsed` | In `current.pause_warning.answer.error`: the connector said that it held the answer, or did not say it sent it within a minute of the asking | yes |
+| `delivery.warning_closed` | There too: the pause takes no other answer, since a message for it went or may have gone, or a stop was sent | no |
 | `delivery.printer_refused_answer` | In the same place: the printer replied with a `result` other than `SUCCESS`; its `result` and `reason` in `detail` | no |
 | `delivery.printer_ignored_answer` | In the same place: the same pause still stood thirty seconds after the connector sent the answer | no |
 | `delivery.still_reporting` | Stop-following while the printer still reports the print (it is running, or waiting for a person): only the printer can stop it | no |
@@ -2971,12 +2972,29 @@ A user's answer to the warning a paused print waits on
 
 | Module | Holds |
 |---|---|
-| `relay/…/pause_warnings.py` | The two sets of codes (`ANSWERABLE`), with the day each was seen passed at the H2S or None for one only believed; the relay's words; `pause_of`, which reads a pause from a report |
+| `relay/…/pause_warnings.py` | The two sets of codes (`ANSWERABLE`), with the day each was seen passed at the H2S or None for one only believed; the relay's words; the models whose warnings may be answered (`ANSWERABLE_MODELS`), with the evidence that adds one; `pause_of`, which reads a pause from a report |
 | `relay/…/warning_answers.py` | `WarningAnswers`: the answer in the printer record, its states, what a sync is given, what the page reads |
 | `relay/…/pictures.py` | `relay.pictures`, the one interface to the camera: `can_take(group, printer)` and `asked_at(group, printer, picture, user_key)`. `NoPictures` says no to both |
-| `connector/…/warning_answer.py` | The connector's own look before it sends (`why_held`) |
+| `connector/…/warning_answer.py` | The connector's own look before it sends (`why_held`), and which pause a report shows or shows left; the run loop sends or holds (`_settle_warning_answer`) |
 
 **To add or remove a code,** change `ANSWERABLE`. No new connector is needed.
+
+**To add a model,** find in the log, from a printer of that model, what `ANSWERABLE_MODELS` asks for: whole
+reports with `gcode_state`, `print_error` and `err` together, another `err` at each of two pauses of one
+print, and `ignore` taken. A printer that reports only what changed can show, for one message, a new
+warning under the mark of the last one.
+
+**A recent report.** The connector sends only on a report younger than `WARNING_REPORT_SECONDS` (3; the H2S
+reports about every 1.1 seconds). With an older one it asks for a whole report and waits
+`WARNING_REPORT_WAIT_SECONDS` (5), then holds the answer for good.
+
+**One pause, one message.** Three things keep it. The connector remembers the pause it last sent for until a
+report shows it left. The relay writes `given` before it hands an answer out, so that after a connector's
+restart it knows a message may have gone (`never_sent`) and closes the pause. And a second press on a
+lapsed answer keeps that knowledge (`earlier`). What remains possible: a message sent on a report up to 3
+seconds old, or held up in a stalled connection, arrives after somebody answered at the screen. Whether
+the printer then compares its `err` with the warning it shows is not known
+([the session's step](../docs/guides/session-at-the-h2s.md#an-ignore-that-names-another-warning)).
 
 **Why a pause has a mark.** The H2S gives the same code for the same warning raised twice, and nothing
 else in its report tells the two pauses apart but `err`. An answer without that check could pass a
@@ -2992,7 +3010,7 @@ a `bed` warning has no buttons.
 
 **Lines**, each with who pressed, the printer, the fault, the mark and the watch: `warning_answer_asked`,
 `_given`, `_sent`, `_accepted` and `_refused` (each with the printer's `result`, `reason` and `err_code`),
-`_worked`, `_lapsed`, `_no_effect`, `_dropped` (`why`), and `answer_warning` for the request. The connector
+`_worked`, `_lapsed` and `_closed` (`why`, when the connector held it), `_no_effect`, `_dropped` (`why`), and `answer_warning` for the request. The connector
 writes `warning_answer_sent` and `warning_answer_held` (`why`). The printer's whole reply is a printer
 message in the log like any other. Whether the H2S takes these commands from the network is not yet
 seen: the first `warning_answer_accepted` or `warning_answer_refused` line settles it.
