@@ -16,7 +16,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use serde_json::{Map, Value, json};
 
+use crate::connection_change::Report;
 use crate::file_removal::{self, Named};
+use crate::looking::Looking;
 use crate::planted::{self, Planted};
 use crate::ports::*;
 use crate::print_names::job_in_name;
@@ -45,31 +47,6 @@ pub const ANSWERING: [&str; 2] = [
 ];
 pub const ARRIVED: [&str; 2] =
     ["A print arrived from PenguinSlicer.", "A print for {name} arrived from PenguinSlicer."];
-
-/// The looking at the network for one printer (`looking.rs`), as the run loop uses it. A connection
-/// change's report is the entry of the sync body's `connection_changes` that carries it.
-pub trait Looks: Send + Sync {
-    fn tick(&self);
-    /// Moves with everything a sync is due for at once.
-    fn news(&self) -> [u64; 3];
-    /// What a sync tells of it, the printer being `unreachable` or not.
-    fn keys(&self, unreachable: bool) -> Looked;
-    /// A connection change for this printer.
-    fn given(&self, change: &Value);
-    /// A sync that carried this report was answered.
-    fn synced(&self, report: &Value);
-    fn stop(&self);
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Looked {
-    pub found_by: String,
-    pub found_age_s: Option<u64>,
-    pub outage: Option<Value>,
-    pub followed: Option<Value>,
-    /// The connection change's report, its `printer` to be filled in by the run loop.
-    pub change: Option<Value>,
-}
 
 /// What every printer's run reads of the connector's.
 pub struct Shared {
@@ -125,7 +102,7 @@ pub struct PrinterRun {
     pub key: Key,
     pub link: Arc<PrinterLink>,
     pub tell: Arc<PrinterTell>,
-    pub looks: Option<Arc<dyn Looks>>,
+    pub looks: Option<Arc<Looking>>,
     pub sighting: PrintSighting,
     runner: Arc<dyn Runner>,
     state: Mutex<State>,
@@ -183,6 +160,13 @@ pub(crate) struct State {
     named: Named,
     /// For the fault `SKIP_THE_LOOK_AFTER_THE_GATE`.
     taken: Option<Picture>,
+}
+
+#[cfg(test)]
+impl State {
+    pub fn answered_pause(&self) -> bool {
+        self.answered.is_some()
+    }
 }
 
 /// The printer's own recent word, with its main state named since the connection began.
@@ -245,7 +229,7 @@ impl PrinterRun {
         (key, entry): (Key, Printer),
         link: Arc<PrinterLink>,
         tell: Arc<PrinterTell>,
-        looks: Option<Arc<dyn Looks>>,
+        looks: Option<Arc<Looking>>,
         runner: Arc<dyn Runner>,
     ) -> Arc<Self> {
         let start_note = shared.start_note(&entry.printer);
@@ -408,7 +392,7 @@ impl PrinterRun {
     pub(crate) fn entry_for_sync(
         &self,
         marks: &BTreeMap<String, String>,
-    ) -> (Fields, Option<Value>, Option<Progress>) {
+    ) -> (Fields, Option<Report>, Option<Progress>) {
         // Before the state is read, so that what comes meanwhile is news again.
         let heard = self.answers_heard();
         let news = self.looks.as_ref().map(|looks| looks.news());
@@ -416,7 +400,7 @@ impl PrinterRun {
         let picture = self.state().picture.clone();
         let picture = picture.unwrap_or_else(|| self.picture());
         let unreachable = picture.state == PrinterState::Unreachable;
-        let looked = self.looks.as_ref().map(|looks| looks.keys(unreachable)).unwrap_or_default();
+        let looked = self.looks.as_ref().map(|looks| looks.keys(unreachable));
         let relay_can = |ability| self.shared.relay.relay_can(ability);
         let (stop_sequence, stop_answers) = self.link.stop_answers();
         let (warning_sequence, warning_replies) = self.link.warning_replies();
@@ -425,15 +409,15 @@ impl PrinterRun {
         let mut state = self.state();
         (state.answers_synced, state.news_synced) = (heard, news);
         let held_by = &state.entry;
-        let found_by = [&looked.found_by, &held_by.printer_found_by].into_iter().find(|by| !by.is_empty());
+        let found_by = looked.as_ref().map_or(&held_by.printer_found_by, |looked| &looked.found_by);
         let mut entry: Map<_, _> = picture.to_json();
         entry.extend(fields(json!({
             "printer": Some(&held_by.printer).filter(|id| !id.is_empty()),
             "model": model,
-            "found_by": found_by.map_or("typed", String::as_str),
-            "found_age_s": looked.found_age_s,
-            "outage": looked.outage,
-            "followed": looked.followed,
+            "found_by": Some(&**found_by).filter(|by| !by.is_empty()).unwrap_or("typed"),
+            "found_age_s": looked.as_ref().and_then(|looked| looked.found_age_s),
+            "outage": looked.as_ref().and_then(|looked| looked.outage.as_ref()),
+            "followed": looked.as_ref().and_then(|looked| looked.followed.as_ref()),
             "job_progress": state.progress.as_ref().map(Progress::to_json),
         })));
         if relay_can("print_stop") {
@@ -464,13 +448,7 @@ impl PrinterRun {
         if relay_can("remove_files") {
             entry.insert("removed".into(), state.named.removed().into());
         }
-        let (progress, id) = (state.progress.clone(), state.entry.printer.clone());
-        drop(state);
-        let change = looked.change.map(|mut change| {
-            change["printer"] = if id.is_empty() { Value::Null } else { id.into() };
-            change
-        });
-        (entry, change, progress)
+        (entry, looked.and_then(|looked| looked.change), state.progress.clone())
     }
 
     /// The sync that carried this was answered.

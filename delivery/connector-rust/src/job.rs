@@ -827,6 +827,10 @@ impl JobRun<'_> {
     fn start(&self, name: &str, source: Option<Source>) -> Step {
         let run = self.run;
         let shared = &run.shared;
+        // Removed since the gate was asked: its link has ended, and would read as out of reach.
+        if run.state().forgotten {
+            return Err(Ended::Stopped);
+        }
         let picture = run.picture_after_the_gate();
         // Started already, by another connector with the same pairing: never again.
         let already = format!("the printer is already printing {name}; not starting it again");

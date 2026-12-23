@@ -17,6 +17,8 @@ use serde_json::{Value, json};
 
 use crate::additions::{self, Additions};
 use crate::camera_pictures::{Ask, CameraPictures};
+use crate::connection_change::{Changes, Report};
+use crate::looking::Looking;
 use crate::pairing;
 use crate::paths::{self, Home};
 use crate::planted::Planted;
@@ -25,7 +27,7 @@ use crate::print_names::job_in_name;
 use crate::print_sighting::is_going;
 use crate::printer_link::{Picture, PrinterLink, State as PrinterState};
 use crate::printer_messages::PrinterMessages;
-use crate::printer_run::{Looks, PrinterRun, Progress, Shared, event, io_fault};
+use crate::printer_run::{PrinterRun, Progress, Shared, event, io_fault};
 use crate::relay_client::{Ack, Paired, RelayClient, RelayError, SyncAnswer, ValuesAsked};
 use crate::secrets::Secret;
 use crate::settings::{MAX_PRINTERS, Printer, is_id};
@@ -81,22 +83,10 @@ fn capped(text: String) -> String {
     text.chars().take(MAX_DETAIL_CHARS - note.len()).chain(note.chars()).collect()
 }
 
-/// The connection changes for printers this connector does not hold (`connection_change.rs`), each
-/// answered `not_this_printer`. A report is an entry of the sync body's `connection_changes`, its
-/// `printer` to be filled in by the run loop.
-pub trait Changes: Send + Sync {
-    fn given(&self, change: &Value);
-    fn report(&self) -> Option<Value>;
-    /// A sync that carried this report was answered.
-    fn synced(&self, report: &Value);
-    /// Moves with everything a sync is due for at once.
-    fn version(&self) -> u64;
-}
-
 /// A printer's link, and its looking at the network when it has one.
 pub struct Serving {
     pub link: Arc<PrinterLink>,
-    pub looks: Option<Arc<dyn Looks>>,
+    pub looks: Option<Arc<Looking>>,
 }
 
 pub type StartPrinter = Box<dyn Fn(Key, &Printer, Arc<PrinterTell>) -> Serving + Send + Sync>;
@@ -130,7 +120,6 @@ pub struct Around {
     pub telemetry: Option<Arc<Telemetry>>,
     pub messages: Option<Arc<PrinterMessages>>,
     pub pictures: Option<CameraPictures>,
-    pub changes: Option<Arc<dyn Changes>>,
 }
 
 pub struct RunLoop {
@@ -138,6 +127,8 @@ pub struct RunLoop {
     around: Around,
     shared: Arc<Shared>,
     additions: Arc<Additions>,
+    /// The connection changes for printers not held here, each answered `not_this_printer`.
+    foreign: Changes,
     relay_watch: RelayWatch,
     loop_watch: LoopWatch,
     runs: Mutex<Vec<Arc<PrinterRun>>>,
@@ -154,7 +145,8 @@ struct State {
     asked: VecDeque<String>,
     not_recognised_said: bool,
     unheld_said: BTreeSet<String>,
-    foreign_printers: BTreeMap<String, Value>,
+    /// The printer each of those names, by the change's id.
+    foreign_printers: BTreeMap<String, String>,
     foreign_synced: u64,
     additions_synced: u64,
 
@@ -195,7 +187,8 @@ struct Pending {
 #[derive(Default)]
 struct Carried {
     progress: Vec<(Arc<PrinterRun>, Option<Progress>)>,
-    changes: Vec<Value>,
+    /// Each with the printer it is of; none when that is not held here.
+    changes: Vec<(Option<Arc<PrinterRun>>, Report)>,
     additions: Vec<Value>,
 }
 
@@ -265,7 +258,7 @@ impl RunLoop {
                     not_recognised_said: false,
                     unheld_said: BTreeSet::new(),
                     foreign_printers: BTreeMap::new(),
-                    foreign_synced: around.changes.as_ref().map_or(0, |changes| changes.version()),
+                    foreign_synced: 0,
                     additions_synced: additions.news(),
                     relay_holds: false,
                     held_in_flight: false,
@@ -285,6 +278,7 @@ impl RunLoop {
                     pending: BTreeMap::new(),
                     ended_said: VecDeque::new(),
                 }),
+                foreign: Changes::new(around.clock.clone(), around.tell.clone()),
                 additions,
                 shared,
                 around,
@@ -800,7 +794,7 @@ impl RunLoop {
         };
         self.runs().iter().any(|run| run.news_changed())
             || self.additions.news() != additions
-            || self.around.changes.as_ref().is_some_and(|changes| changes.version() != foreign)
+            || self.foreign.version() != foreign
     }
 
     /// Whether a sync is due. The busiest printer sets the rhythm.
@@ -892,6 +886,7 @@ impl RunLoop {
         }
         let marks = self.state().model_marks.clone();
         let mut carried = Carried::default();
+        let mut results = vec![];
         let mut printers: Vec<Value> = vec![];
         for run in runs {
             let (entry, change, progress) = run.entry_for_sync(&marks);
@@ -900,7 +895,10 @@ impl RunLoop {
                 self.keep(run, |printer| printer.printer_model.clone_from(&model));
             }
             printers.push(entry.into());
-            carried.changes.extend(change);
+            if let Some(change) = change {
+                results.push(change.entry(Some(&*run.id()).filter(|id| !id.is_empty())));
+                carried.changes.push((Some(run.clone()), change));
+            }
             carried.progress.push((run.clone(), progress));
         }
         for (_, printer) in self.around.writer.printers() {
@@ -909,22 +907,17 @@ impl RunLoop {
             }
         }
         printers.truncate(MAX_PRINTERS);
-        if let Some(changes) = &self.around.changes {
-            // Before the report is read, so that what comes meanwhile is news again.
-            let version = changes.version();
-            let report = changes.report();
-            let mut state = self.state();
-            state.foreign_synced = version;
-            if let Some(mut report) = report {
-                let of = report["id"].as_str().and_then(|id| state.foreign_printers.get(id));
-                report["printer"] = of.cloned().unwrap_or_default();
-                carried.changes.push(report);
-            }
+        // Before the report is read, so that what comes meanwhile is news again.
+        let version = self.foreign.version();
+        self.state().foreign_synced = version;
+        if let Some(report) = self.foreign.report() {
+            results.push(report.entry(self.state().foreign_printers.get(&report.id).map(String::as_str)));
+            carried.changes.push((None, report));
         }
         let news = self.additions.news();
         self.state().additions_synced = news;
         carried.additions = self.additions.reports();
-        let results = [&carried.changes[..], &carried.additions[..]].concat();
+        results.extend_from_slice(&carried.additions);
         body.insert("connection_changes".into(), results.into());
         body.insert("checking".into(), self.additions.checking().into());
         body.insert("printers".into(), printers.into());
@@ -1106,23 +1099,14 @@ impl RunLoop {
 
     /// The connection changes the answer gives, and those the body carried, which are heard now.
     fn take_changes(&self, given: &[Value], carried: &Carried) {
-        let is_foreign = |change: &Value| {
-            let state = self.state();
-            change["id"].as_str().is_some_and(|id| state.foreign_printers.contains_key(id))
-        };
-        for change in &carried.changes {
-            match (is_foreign(change), &self.around.changes) {
-                (true, Some(changes)) => changes.synced(change),
-                (true, None) => {}
-                // The printer of before is named by none.
-                (false, _) => {
-                    let id = change["printer"].as_str().unwrap_or_default();
-                    if let Some(looks) =
-                        self.runs().iter().find(|run| run.id() == id).and_then(|run| run.looks.as_ref())
-                    {
-                        looks.synced(change);
+        for (run, report) in &carried.changes {
+            match run {
+                Some(run) => {
+                    if let Some(looks) = &run.looks {
+                        looks.synced(report);
                     }
                 }
+                None => self.foreign.synced(report),
             }
         }
         self.additions.synced(&carried.additions);
@@ -1131,20 +1115,16 @@ impl RunLoop {
                 self.additions.given(change);
                 continue;
             }
-            match (self.run_named(&change["printer"]), &self.around.changes) {
-                (Some(run), _) => {
-                    if let Some(looks) = &run.looks {
-                        looks.given(change);
-                    }
+            if let Some(run) = self.run_named(&change["printer"]) {
+                if let Some(looks) = &run.looks {
+                    looks.given(change);
                 }
-                (None, Some(changes)) => {
-                    if let Some(id) = change["id"].as_str() {
-                        self.state().foreign_printers.insert(id.to_owned(), change["printer"].clone());
-                    }
-                    changes.given(change);
-                }
-                (None, None) => {}
+                continue;
             }
+            if let (Some(id), Some(printer)) = (change["id"].as_str(), change["printer"].as_str()) {
+                self.state().foreign_printers.insert(id.to_owned(), printer.to_owned());
+            }
+            self.foreign.given(change, "");
         }
     }
 
@@ -1372,3 +1352,6 @@ fn unknown_entry(printer: &Printer) -> Value {
     })));
     entry.into()
 }
+
+#[cfg(test)]
+mod tests;

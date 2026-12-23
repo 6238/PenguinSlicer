@@ -359,7 +359,6 @@ fn open(wire: &Arc<Wire>, message: &Value) -> Connector {
         telemetry: None,
         messages: None,
         pictures: None,
-        changes: None,
         home,
     });
     Connector { run_loop, additions, _lock: lock }
