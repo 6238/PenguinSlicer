@@ -548,8 +548,9 @@ class Relay:
         #: offers was first offered, so its fifteen minutes count from then.
         self._first_offers = {}
         #: code hash -> (group, connector) of each printer connector record whose pairing
-        #: waits for its token, once scanned.
+        #: waits for its token, once scanned; and how many times it was dropped.
         self._hashes = None
+        self._hashes_dropped = 0
         #: Whether a round has read every group's records since the start, so that its
         #: sweeps reach the groups nobody has asked about since.
         self._all_read = False
@@ -1247,7 +1248,7 @@ class Relay:
         to give is tried again at the next round."""
         with self._lock:
             groups = list(self._groups.items())
-            self._hashes = None
+            self._drop_index()
         read = [self._read_group_again(group_id, group) for group_id, group in groups]
         self._reread_after_overlap = all(read)
 
@@ -1502,23 +1503,33 @@ class Relay:
         """code hash -> (group, connector): the code hash of every printer connector record
         whose pairing waits for its token. Read from the store once, then kept by this relay's
         own writes and readings."""
-        with self._lock:
-            if self._hashes is not None:
-                return dict(self._hashes)
-        hashes = {}
-        for name in self.store.list(prc.CONNECTORS_PREFIX):
-            record, _marker = self._read(name, 'printer connector record')
-            if (record is not None and isinstance(record.get('group'), str)
-                    and record.get('code_hash') and connector_key(record.get('connector'))):
-                hashes[record['code_hash']] = (record['group'], record['connector'])
-        with self._lock:
-            if self._hashes is None:
-                self._hashes = hashes
-            for group_id, group in self._groups.items():
-                for record in group.connectors.values():
-                    if record.get('code_hash'):
-                        self._hashes[record['code_hash']] = (group_id, record['connector'])
-            return dict(self._hashes)
+        for _attempt in range(READ_TRIES):
+            with self._lock:
+                if self._hashes is not None:
+                    return dict(self._hashes)
+                dropped = self._hashes_dropped
+            hashes = {}
+            for name in self.store.list(prc.CONNECTORS_PREFIX):
+                record, _marker = self._read(name, 'printer connector record')
+                if (record is not None and isinstance(record.get('group'), str)
+                        and record.get('code_hash') and connector_key(record.get('connector'))):
+                    hashes[record['code_hash']] = (record['group'], record['connector'])
+            with self._lock:
+                for group_id, group in self._groups.items():
+                    for record in group.connectors.values():
+                        if record.get('code_hash'):
+                            hashes[record['code_hash']] = (group_id, record['connector'])
+                if self._hashes_dropped == dropped:
+                    if self._hashes is None:
+                        self._hashes = hashes
+                    return dict(self._hashes)
+        return hashes
+
+    def _drop_index(self):
+        """Have the index read afresh at its next need: a reading of it begun before this is
+        not kept. Caller holds the lock."""
+        self._hashes = None
+        self._hashes_dropped += 1
 
     # -- records: what the calls share -----------------------------------------------------
 
@@ -5532,7 +5543,7 @@ class Relay:
             # A pairing made through another front server alive at the same time (a deploy)
             # is in the store, not in the index: it is read afresh before the answer.
             with self._lock:
-                self._hashes = None
+                self._drop_index()
             found = self._index().get(hashed)
         if found is None or found[1] != connector:
             return None, connector, None, 'not_paired'

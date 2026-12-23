@@ -2260,7 +2260,8 @@ whoever reads or writes notes the count first and holds the outcome only when th
 (`_take`, `_take_delivery`). Overtaken, a reading is made again (`_read_held`, `_read_delivery`, at most
 `READ_TRIES`, 5, times in one call), and a write that was overtaken reads the record once more
 (`_written`). Every change of a printer connector record or printer record in memory goes through `_hold`,
-which also keeps the index of code hashes.
+which also keeps the index of code hashes. The index counts how often it was dropped
+(`_drop_index`), and a reading of it begun before a drop is made again.
 
 What each part guarantees:
 
@@ -2276,8 +2277,7 @@ What each part guarantees:
 Sound without it: a group's first reading (nothing can write the group here before it is held, and a second
 first reading gives way to the one held); the delivery jobs found in a reading again (one held is never
 replaced, and one deleted meanwhile is a day past its end and is deleted again next round); the paired-printer
-record of before (held again after its removal, it is removed again next round); the index of
-code hashes (what is held in memory is laid over each reading). The front server keeps no
+record of before (held again after its removal, it is removed again next round). The front server keeps no
 configuration in memory: it reads it at each request and writes it on the marker the page's save was based on.
 
 *Tests* (`relay/tests/test_relay_read_again.py`): each orders the reading and the write on one thread.

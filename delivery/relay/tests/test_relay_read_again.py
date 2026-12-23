@@ -188,3 +188,21 @@ def test_a_delivery_jobs_older_write_never_replaces_a_later_one(old):
     old.relay._update(delivery, mark('first'))
     assert delivery.record.get('first') and delivery.record.get('second')
     assert (delivery.record, delivery.marker) == old.relay._read(name, 'record')
+
+
+def test_an_index_read_before_the_overlap_ended_is_not_kept_after_it(old):
+    """An offer's reading of the code hashes is on its way when the other relay pairs a printer
+    connector of a group not held here, and the first round after the overlap drops the index."""
+    new = old.restarted()
+    new.relay.tick()
+    new.clock.advance(OVERLAP_S)
+    new.relay._hashes = None
+
+    def paired_elsewhere_and_dropped():
+        assert old.relay.pair_connector(ALEX, CODE, 'Shop').status == 201
+        new.relay.tick()
+
+    assert old.offer().status_code == 404
+    between(new.store, 'list', prc.CONNECTORS_PREFIX, paired_elsewhere_and_dropped)
+    new.offer(code='C7NREP88', connector='d0000000000000a1')
+    assert new.offer().status_code == 200
