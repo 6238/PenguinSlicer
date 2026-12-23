@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 import connector_python
-from programs import EXE, HANG_GUARD_S, NOT_UPDATED, OWN, RUN_TWICE, RUNS, ProgramCase
+from programs import EXE, NOT_UPDATED, OWN, RUN_TWICE, RUNS, ProgramCase
 
 
 class Program(ProgramCase):
@@ -74,7 +74,7 @@ class Program(ProgramCase):
         self.assertEqual(status, 1)
         self.assertIn("running in another window", said)
         self.interrupt(process)
-        self.assertEqual(process.wait(HANG_GUARD_S), 0)
+        self.assertEqual(process.wait(), 0)
 
     def test_status_beside_a_run_says_what_is_held_and_sends_no_token(self):
         self.serve_own()
@@ -116,7 +116,7 @@ class Wire(ProgramCase):
         text = "".join((line if isinstance(line, str) else json.dumps(line)) + "\n"
                        for line in lines)
         done = subprocess.run([str(test_build), *faults], input=text, capture_output=True, text=True,
-                              encoding="utf-8", timeout=HANG_GUARD_S)
+                              encoding="utf-8")
         return done.returncode, [json.loads(line) for line in done.stdout.splitlines()], \
             done.stderr
 

@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 
 use super::secure::{Secure, Tls, Unsent};
 use super::{Failure, Heard, Left, Waits, in_words, reach, within};
-use crate::ports::{ConnectReason, Place, PortName, PrinterEvent, Sent, Stop, length};
+use crate::limits::limit;
+use crate::ports::{ConnectReason, Place, PortName, PrinterEvent, Sent, Stop};
 use crate::printer_values as values;
 
 /// Far more than a printer sends: an H2S's whole report is about 14 kB (SEEN).
@@ -116,12 +117,41 @@ fn refusal(code: u8) -> Failure {
     }
 }
 
+// -- a silent printer ------------------------------------------------------------------------
+
+#[derive(Debug, PartialEq)]
+enum Look {
+    After(Duration),
+    Ask,
+    Silent,
+}
+
+/// What is to be done now about a printer last sent something and last `heard` at these moments, and
+/// `asked` whether it is there. Anything heard since is an answer.
+fn next_look(
+    asked: &mut Option<Instant>,
+    (sent, heard): (Instant, Instant),
+    every: Duration,
+    now: Instant,
+) -> Look {
+    if asked.is_some_and(|at| heard > at) {
+        *asked = None;
+    }
+    let left = (asked.unwrap_or(sent.min(heard)) + every).saturating_duration_since(now);
+    match (left.is_zero(), &asked) {
+        (false, _) => Look::After(left),
+        (true, None) => Look::Ask,
+        (true, Some(_)) => Look::Silent,
+    }
+}
+
 // -- one connection ---------------------------------------------------------------------------
 
 /// A logged-in connection. One thread hears, and any may send.
 pub struct Session {
     secure: Secure,
     publish_s: f64,
+    taken_s: f64,
     came: Mutex<Vec<u8>>,
     talk: Mutex<Talk>,
     answered: Condvar,
@@ -150,13 +180,14 @@ impl Session {
         let session = Self {
             secure,
             publish_s: waits.publish_s,
+            taken_s: waits.taken_s,
             came: Mutex::default(),
             talk: Mutex::new(talk),
             answered: Condvar::new(),
         };
         let left = within(waits.login_s);
-        session.secure.send(&login(access_code), &left).map_err(io::Error::from)?;
-        let answer = session.next(Some(&left)).map_err(|error| match error.kind() {
+        let sent = session.secure.send(&login(access_code), &left).map_err(io::Error::from);
+        let answer = sent.and_then(|()| session.next(Some(&left))).map_err(|error| match error.kind() {
             ErrorKind::TimedOut => io::Error::new(error.kind(), "the printer did not answer the login"),
             _ => error,
         })?;
@@ -225,7 +256,7 @@ impl Session {
     /// Send one message, once. At quality of service 0 it has left when the system took it, and
     /// at 1 when the printer has answered that it has it.
     pub fn publish(&self, topic: &str, message: &str, quality: u8) -> Sent {
-        let end = Instant::now() + length(self.publish_s);
+        let end = Instant::now() + limit(self.taken_s);
         let mut number = None;
         {
             let mut talk = self.talk();
@@ -293,23 +324,20 @@ impl Session {
         let mut asked = None;
         loop {
             let talk = self.talk();
-            let (sent, heard) = (talk.last_sent, talk.last_heard);
-            if asked.is_some_and(|at| heard > at) {
-                asked = None;
-            }
-            let due = asked.unwrap_or(sent.min(heard)) + every;
-            let left = due.saturating_duration_since(Instant::now());
-            if !left.is_zero() {
-                let waited = self.answered.wait_timeout_while(talk, left, |talk| talk.over.is_none());
-                if waited.unwrap_or_else(PoisonError::into_inner).0.over.is_some() {
+            match next_look(&mut asked, (talk.last_sent, talk.last_heard), every, Instant::now()) {
+                Look::After(left) => {
+                    let waited = self.answered.wait_timeout_while(talk, left, |talk| talk.over.is_none());
+                    if waited.unwrap_or_else(PoisonError::into_inner).0.over.is_some() {
+                        return;
+                    }
+                    continue;
+                }
+                Look::Silent => {
+                    drop(talk);
+                    self.over("the printer went silent".into());
                     return;
                 }
-                continue;
-            }
-            drop(talk);
-            if asked.is_some() {
-                self.over("the printer went silent".into());
-                return;
+                Look::Ask => drop(talk),
             }
             // Before it is sent, or the answer could come first.
             let now = Instant::now();
@@ -453,7 +481,7 @@ impl StatusPort {
 
     /// Pass on what the printer says until the connection is over, and why it is.
     fn hear(&self, session: &Arc<Session>) -> String {
-        let (own, every) = (session.clone(), length(self.waits.keep_alive_s));
+        let (own, every) = (session.clone(), limit(self.waits.keep_alive_s));
         let keeper = std::thread::Builder::new().name("printer-alive".into());
         let heard = self.heard.clone();
         let keep = move || {
@@ -520,6 +548,22 @@ mod tests {
         }
         assert_eq!(read(0, b"\x00\x01am"), Some((b"a".to_vec(), None, b"m".to_vec())));
         assert_eq!(read(2, b"\x00\x01a\x00\x09m"), Some((b"a".to_vec(), Some(9), b"m".to_vec())));
+    }
+
+    #[test]
+    fn a_silent_printer_is_asked_once_and_kept_when_it_answers() {
+        let (began, every) = (Instant::now(), Duration::from_secs(60));
+        let at = |seconds| began + Duration::from_secs(seconds);
+        let mut asked = None;
+        assert_eq!(next_look(&mut asked, (at(0), at(50)), every, at(50)), Look::After(at(10) - began));
+        assert_eq!(next_look(&mut asked, (at(0), at(50)), every, at(60)), Look::Ask);
+        asked = Some(at(60));
+        // It answered, late but in time: it is asked again a minute after the question.
+        assert_eq!(next_look(&mut asked, (at(60), at(110)), every, at(119)), Look::After(at(1) - began));
+        assert_eq!((asked, next_look(&mut asked, (at(60), at(110)), every, at(120))), (None, Look::Ask));
+        asked = Some(at(120));
+        assert_eq!(next_look(&mut asked, (at(120), at(110)), every, at(179)), Look::After(at(1) - began));
+        assert_eq!(next_look(&mut asked, (at(120), at(110)), every, at(180)), Look::Silent);
     }
 
     #[test]

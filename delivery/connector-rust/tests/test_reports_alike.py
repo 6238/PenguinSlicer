@@ -20,7 +20,7 @@ from contextlib import closing
 from pathlib import Path
 
 import connector_python
-from programs import EXE, HANG_GUARD_S
+from programs import EXE
 
 EVENTS = Path(__file__).resolve().parents[2] / "relay" / "tests" / "fixtures" / "telemetry" / "events.json"
 TOKEN, CODE = "signed-0123456789", "40917253"
@@ -233,7 +233,7 @@ class ReportsAlike(unittest.TestCase):
         steps = list(steps)
         program = Path(os.environ["PENGUIN_TEST_PROGRAMS"]) / ("sends-its-reports" + EXE)
         ran = subprocess.run([program], input="".join(json.dumps(step) + "\n" for step in steps).encode(),
-                             capture_output=True, timeout=HANG_GUARD_S)
+                             capture_output=True)
         self.assertEqual(ran.returncode, 0, ran.stderr.decode()[-2000:])
         # Not `splitlines`: a line holds what Python takes for a line's end.
         rust = [json.loads(line) for line in ran.stdout.decode().split("\n")[:-1]]

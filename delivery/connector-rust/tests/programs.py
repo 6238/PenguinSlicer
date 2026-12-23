@@ -26,15 +26,16 @@ SYSTEM = "windows" if WINDOWS else "mac" if MAC else "linux"
 NAME = "penguinslicer-connector" + EXE
 STAMP = b"penguinslicer-connector code "
 OWN, OTHER, THIRD = "0123456789ab", "ba9876543210", "aaaabbbbcccc"
-#: Only a hang meets it.
-HANG_GUARD_S = 60
+#: No wait of a program for the network, a printer or another program has a limit here, but the short ones
+#: a test gives where it is the limit that must pass (src/limits.rs): a busy computer decides no test. Nor
+#: has a wait of a test's own: tests/run.py ends one that is stuck.
+LIMITS = {"PENGUIN_CONNECTOR_LIMITS": "off"}
+os.environ.update(LIMITS)
+#: Longer than any run, for a wait between two tries that a test must not see end.
+NEVER_S = 1e9
 RUN_TWICE = "already running from this folder"
 RUNS = "is running for PenguinSlicer at"
 NOT_UPDATED = "Could not update the printer connector"
-
-
-class Hung(AssertionError):
-    """A program met its hang guard. tests/run.py runs no test after it."""
 
 
 def program(which, code=OWN, *, built="2026-12-23T16:00:00Z"):
@@ -160,7 +161,7 @@ class ProgramCase(unittest.TestCase):
     def environment(self, **more):
         kept = {k: v for k, v in os.environ.items()
                 if not k.lower().endswith("_proxy") and not k.startswith("PENGUIN_CONNECTOR_")}
-        return {**kept, **more}
+        return {**kept, **LIMITS, **more}
 
     def start(self, *given, **more):
         """Start the connector; the process, its input and output open."""
@@ -180,21 +181,13 @@ class ProgramCase(unittest.TestCase):
         said = self.read_until(process, RUNS)
         if RUNS in said:
             self.interrupt(process)
-        return process.wait(HANG_GUARD_S), said + process.stdout.read()
+        return process.wait(), said + process.stdout.read()
 
     def read_until(self, process, words):
         """What it says up to the line with `words`, or to its end."""
-        hung = threading.Event()
-        guard = threading.Timer(HANG_GUARD_S, lambda: (hung.set(), process.kill()))
-        guard.start()
         said = ""
-        try:
-            while words not in said and (line := process.stdout.readline()):
-                said += line
-        finally:
-            guard.cancel()
-        if hung.is_set():
-            raise Hung(f"it never said {words!r}: {said}")
+        while words not in said and (line := process.stdout.readline()):
+            said += line
         return said
 
     def interrupt(self, process):

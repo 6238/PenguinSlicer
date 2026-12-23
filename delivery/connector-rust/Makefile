@@ -7,9 +7,10 @@ FEATURES = --locked --offline --features test-build
 install:
 	cd $(CURDIR) && $(CARGO) fetch --locked
 
-# The fast suite, in random order (scripts/test.sh); the time limit is a hang guard.
+# The fast suite, in random order (scripts/test.sh). It has no limit of time: tests/run.py ends a test that is
+# stuck.
 test:
-	@timeout --kill-after=10 600 $(CURDIR)/scripts/test.sh $(SEED)
+	@$(CURDIR)/scripts/test.sh $(SEED)
 
 lint:
 	cd $(CURDIR) && $(CARGO) fmt --check && $(CARGO) clippy $(FEATURES) --all-targets -- -D warnings

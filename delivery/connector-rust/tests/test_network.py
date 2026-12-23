@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from programs import EXE, HANG_GUARD_S
+from programs import EXE
 from test_connections import CERTIFICATES, simulated
 
 SERIAL, OTHER_SERIAL = "0930SIM00004F2A", "0930SIM00009C31"
@@ -63,11 +63,8 @@ class Program:
 
     def end(self):
         self.process.stdin.close()
-        try:
-            self.process.wait(HANG_GUARD_S)
-        finally:
-            self.process.kill()
-            self.process.stdout.close()
+        self.process.wait()
+        self.process.stdout.close()
 
 
 @unittest.skipUnless(there_is("127.0.0.2"), "this system's loopback has one address")

@@ -31,9 +31,9 @@ MOST_OPEN = 4
 NO_COMMAND_INSIDE = frozenset({'stop', 'answer_warning', 'ask_report', 'open_port',
                                'read_certificate', 'run_tool', 'own_address', 'system_opens',
                                'login'})
-#: A hang guard, not a time any test waits: the longest the harness waits for one line of a
-#: process. Under pytest-timeout's 30 s, so that the test fails naming the silent process.
-GUARD_SECONDS = 20.0
+#: The longest the harness waits for one line of a process: no limit, since a process on a busy
+#: computer is slow and not silent. A test of the rule gives a `guard_s` of its own.
+GUARD_SECONDS = None
 
 _BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'python_build.py')
 
@@ -293,7 +293,7 @@ class Process:
         """The next line, or None once the process closed its end."""
         while b'\n' not in self._read:
             self.exchanges += 1
-            if not self._poll.poll(self.guard_s * 1000):
+            if not self._poll.poll(None if self.guard_s is None else self.guard_s * 1000):
                 self.end()
                 raise ProcessSilent(self._words(
                     f'the process said nothing for {self.guard_s:g} s and was ended'))

@@ -20,6 +20,7 @@ on:
       - "delivery/pyproject.toml"
       - "delivery/uv.lock"
       - "contracts/examples/connector-relay/**"
+      - "test_support/stuck_watch.py"
   pull_request:
     paths:
       - "delivery/connector-rust/**"
@@ -32,6 +33,7 @@ on:
       - "delivery/pyproject.toml"
       - "delivery/uv.lock"
       - "contracts/examples/connector-relay/**"
+      - "test_support/stuck_watch.py"
   workflow_dispatch:
     inputs:
       commit:

@@ -15,7 +15,7 @@ from hashlib import sha256
 from pathlib import Path
 
 import connector_python
-from programs import EXE, HANG_GUARD_S
+from programs import EXE
 
 DELIVERY = Path(__file__).resolve().parents[2]
 SCENARIOS = DELIVERY / "simulator" / "scenarios"
@@ -198,7 +198,7 @@ class PicturesAlike(unittest.TestCase):
         steps = list(steps)
         program = Path(os.environ["PENGUIN_TEST_PROGRAMS"]) / ("hears-a-printer" + EXE)
         ran = subprocess.run([program], input="".join(json.dumps(step) + "\n" for step in steps).encode(),
-                             capture_output=True, timeout=HANG_GUARD_S)
+                             capture_output=True)
         self.assertEqual(ran.returncode, 0, ran.stderr.decode())
         rust = ran.stdout.decode().splitlines()
         self.assertEqual(len(rust), len(steps))

@@ -7,7 +7,6 @@ use std::io::{Error, ErrorKind};
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use penguinslicer_connector::connections::announcements::Announced;
 use penguinslicer_connector::connections::certificate::Certificate;
@@ -32,9 +31,6 @@ use penguinslicer_connector::system_check::{System, in_the_way};
 use penguinslicer_connector::timing::Timing;
 use penguinslicer_connector::watches::PrinterWatch;
 use serde_json::{Value, json};
-
-/// The longest a step waits for a simulated printer: only a hang meets it.
-const HANG_GUARD: Duration = Duration::from_secs(60);
 
 /// This computer's loopback as a network of six addresses, reached as any other.
 struct Loopback;
@@ -208,10 +204,7 @@ impl Program {
                     None => one.port.reports(&json!({"print": {"command": "push_status"}})),
                 }
             }
-            Some("until") => {
-                let heard = || self.printers[which].heard.recv_timeout(HANG_GUARD);
-                while heard().unwrap_or_else(|_| panic!("not heard: {step}")) != step[2] {}
-            }
+            Some("until") => while self.printers[which].heard.recv().expect("a hearer") != step[2] {},
             Some("announced") => self.printers[which].looking.announced(Announced {
                 serial: text(&step[2]),
                 model: text(&step[3]),

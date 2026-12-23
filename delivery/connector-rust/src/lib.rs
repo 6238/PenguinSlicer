@@ -23,6 +23,7 @@ pub mod wire;
 #[cfg(any(test, feature = "test-build"))]
 pub mod fakes;
 pub mod faults;
+pub mod limits;
 pub mod planted;
 pub mod ports;
 pub mod printer_values;

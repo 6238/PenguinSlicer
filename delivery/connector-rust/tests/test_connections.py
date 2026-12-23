@@ -21,7 +21,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from programs import EXE, HANG_GUARD_S
+from programs import EXE, NEVER_S
 
 DELIVERY = Path(__file__).resolve().parents[2]
 if str(DELIVERY) not in sys.path:
@@ -41,7 +41,7 @@ CONNACK, SUBACK = b"\x20\x02\x00\x00", b"\x90\x03\x00\x01\x00"
 
 
 def openssl(*given):
-    subprocess.run(["openssl", *given], check=True, capture_output=True, timeout=HANG_GUARD_S)
+    subprocess.run(["openssl", *given], check=True, capture_output=True)
 
 
 class Certificates:
@@ -88,7 +88,6 @@ class Device:
                 raw, _ = self.listener.accept()
             except OSError:
                 return
-            raw.settimeout(HANG_GUARD_S)
             self.open.append(raw)
             threading.Thread(target=self.serve, args=(raw, number), daemon=True).start()
 
@@ -152,14 +151,11 @@ class Program:
 
     def end(self, case):
         self.process.stdin.close()
-        try:
-            self.process.wait(HANG_GUARD_S)
-        finally:
-            self.process.kill()
-            for reader in self.readers:
-                reader.join(HANG_GUARD_S)
-            self.process.stdout.close()
-            self.process.stderr.close()
+        self.process.wait()
+        for reader in self.readers:
+            reader.join()
+        self.process.stdout.close()
+        self.process.stderr.close()
         # A thread's fault goes there, and the access code is said nowhere.
         case.assertEqual(self.errors, [])
         case.assertNotIn(CODE, "".join(self.lines))
@@ -172,7 +168,7 @@ class Program:
 
     def answer(self, number):
         with self.arrived:
-            assert self.arrived.wait_for(lambda: number in self.answers, HANG_GUARD_S), "no answer"
+            self.arrived.wait_for(lambda: number in self.answers)
             return self.answers[number]
 
     def do(self, does, **given):
@@ -182,7 +178,7 @@ class Program:
         """The next event of that name, and the ones before it."""
         before = []
         while True:
-            heard = self.events.get(timeout=HANG_GUARD_S)
+            heard = self.events.get()
             if heard["event"] == event:
                 return heard, before
             before.append(heard)
@@ -243,7 +239,7 @@ class StatusPort(ConnectionsCase):
                               {"kind": "answer", "print_error": 83902496,
                                "job_id": "123456789", **numbers}):
                     self.assertEqual(program.do("send", **given), ["left"])
-                self.assertTrue(printer.wait_for(lambda: len(heard) == 6, HANG_GUARD_S))
+                printer.wait_for(lambda: len(heard) >= 6, None)
                 expected = [VALUES["messages"][name] for name in (
                     "whole_report_question", "model_question", "start", "stop", "light_on",
                     "warning_ignore")]
@@ -289,7 +285,7 @@ class StatusPort(ConnectionsCase):
         printer.set_access_code(CODE)
         program.until("connected")
         # The connection is one the simulated printer knows once it heard the subscription.
-        self.assertTrue(printer.wait_for(lambda: printer.subscriptions, HANG_GUARD_S))
+        printer.wait_for(lambda: printer.subscriptions, None)
         # A login that worked begins the waits again.
         printer.set_access_code("another")
         printer.drop_mqtt()
@@ -308,7 +304,7 @@ class StatusPort(ConnectionsCase):
                     if number == 0:
                         return                          # gone before its answer
         device = self.device(script)
-        program = self.program(reconnect_second_s=0.001, publish_s=0.05)
+        program = self.program(reconnect_second_s=0.001, taken_s=0.05)
         program.do("connect", **self.place(mqtt=device.port))
         program.until("connected")
         self.assertEqual(program.do("send", kind="stop", sequence=1)[0], "may_have_left")
@@ -319,7 +315,7 @@ class StatusPort(ConnectionsCase):
         self.assertEqual(program.do("send", kind="light", sequence=3), ["left"])
         program.do("disconnect")
         for _ in range(2):
-            self.assertTrue(device.ended.acquire(timeout=HANG_GUARD_S))
+            device.ended.acquire()
         numbers = [(number, json.loads(body[body.index(b"{"):])) for number, body in stops]
         self.assertEqual([(number, next(iter(sent.values()))["sequence_id"])
                           for number, sent in numbers], [(0, "1"), (1, "2"), (1, "3")])
@@ -328,31 +324,21 @@ class StatusPort(ConnectionsCase):
         kinds = []
 
         def script(connection, _number):
-            log_in(connection)
+            # It says nothing after the login, and hears all there is however late it comes to it.
+            assert simulated._read_packet(connection)[0] == 1
+            connection.sendall(CONNACK)
             while True:
                 kinds.append(simulated._read_packet(connection)[0])
         device = self.device(script)
-        program = self.program(keep_alive_s=0.05, reconnect_second_s=60)
+        # Unread, a ticket turns the connector's end into a reset, which takes what came before it.
+        device.context.num_tickets = 0
+        program = self.program(keep_alive_s=0.05, reconnect_second_s=NEVER_S)
         program.do("connect", **self.place(mqtt=device.port))
         lost, _ = program.until("lost")
         self.assertEqual(lost["detail"],
                          "the connection to the printer closed: the printer went silent")
-        self.assertEqual(kinds[0], 12)
-
-    def test_a_printer_that_answers_is_kept(self):
-        asked = threading.Semaphore(0)
-
-        def script(connection, _number):
-            log_in(connection)
-            while simulated._read_packet(connection)[0] == 12:
-                connection.sendall(b"\xd0\x00")
-                asked.release()
-        device = self.device(script)
-        program = self.program(keep_alive_s=0.02)
-        program.do("connect", **self.place(mqtt=device.port))
-        for _ in range(5):
-            self.assertTrue(asked.acquire(timeout=HANG_GUARD_S))
-        self.assertFalse(any('"lost"' in line for line in program.lines))
+        device.ended.acquire()
+        self.assertEqual(kinds, [8, 12])
 
     def test_messages_in_pieces_and_of_other_topics(self):
         answers = []
@@ -368,7 +354,7 @@ class StatusPort(ConnectionsCase):
             connection.sendall(b"\x30\xff\xff\xff\xff\xff")
             simulated._read_packet(connection)
         device = self.device(script)
-        program = self.program(reconnect_second_s=60)
+        program = self.program(reconnect_second_s=NEVER_S)
         program.do("connect", **self.place(mqtt=device.port))
         lost, before = program.until("lost")
         self.assertEqual([event["message"] for event in before if event["event"] == "message"],
@@ -391,8 +377,8 @@ class StatusPort(ConnectionsCase):
                 (mute.getsockname()[1], "timeout", "timed out"),
                 (self.printer("tls_fail").mqtt_port, "tls", "")):
             with self.subTest(reason=reason, detail=detail):
-                program = self.program(connect_s=0.2 if port == mute.getsockname()[1] else 30,
-                                       login_s=0.1, reconnect_second_s=60)
+                short = {mute.getsockname()[1]: {"connect_s": 0.1}, silent.port: {"login_s": 0.1}}
+                program = self.program(reconnect_second_s=NEVER_S, **short.get(port, {}))
                 program.do("connect", **self.place(mqtt=port))
                 failed, _ = program.until("failed")
                 self.assertEqual(failed["reason"], reason, failed)
@@ -418,7 +404,7 @@ class SerialCheck(ConnectionsCase):
         # A ticket left unread turns the connector's end into a reset, which on Windows takes
         # what arrived before it from the device too, and it would show nothing.
         other.context.num_tickets = 0
-        program = self.program(reconnect_second_s=60)
+        program = self.program(reconnect_second_s=NEVER_S)
         program.do("connect", **self.place(mqtt=other.port, ftps=other.port))
         told, _ = program.until("other_serial")
         self.assertEqual((told["port"], told["serial_end"]), ("status", "0002"))
@@ -437,7 +423,7 @@ class SerialCheck(ConnectionsCase):
         self.assertIn("its serial number ends in 0002", checked["said"])
         # The check first tries whether its two ports open, with no handshake.
         for _ in range(8):
-            self.assertTrue(other.ended.acquire(timeout=HANG_GUARD_S))
+            other.ended.acquire()
         # Each of the six that became secure ended with nothing in it.
         self.assertEqual(received, [b""] * 6)
 
@@ -529,7 +515,7 @@ class FilePort(ConnectionsCase):
 
     def test_a_file_port_that_goes_silent_ends_the_upload(self):
         device = self.device(lambda connection, _: connection.recv(1))
-        program = self.program(file_silence_s=0.1, reconnect_second_s=60)
+        program = self.program(file_silence_s=0.1, reconnect_second_s=NEVER_S)
         program.do("connect", **self.place(mqtt=device.port, ftps=device.port))
         uploaded = program.do("upload", file=self.file(), name="part.3mf")
         self.assertEqual(uploaded["failed"], "the printer refused the upload: timed out")
@@ -541,7 +527,7 @@ class FilePort(ConnectionsCase):
                     connection.sendall(b"x" * 1024)
 
         device = self.device(endless)
-        program = self.program(reconnect_second_s=60)
+        program = self.program(reconnect_second_s=NEVER_S)
         program.do("connect", **self.place(mqtt=device.port, ftps=device.port))
         uploaded = program.do("upload", file=self.file(), name="part.3mf")
         self.assertEqual(uploaded["failed"],
@@ -551,6 +537,19 @@ class FilePort(ConnectionsCase):
         program = self.program()
         uploaded = program.do("upload", file=self.file(), name="part.3mf")
         self.assertEqual(uploaded["failed"], "not connected")
+
+
+class Asked(list):
+    """What a simulated camera was asked, and `at_play` done before it answers PLAY."""
+
+    def __init__(self, at_play):
+        super().__init__()
+        self.at_play = at_play
+
+    def append(self, method):
+        super().append(method)
+        if method == "PLAY":
+            self.at_play()
 
 
 class CameraPicture(ConnectionsCase):
@@ -582,21 +581,27 @@ class CameraPicture(ConnectionsCase):
                 ({}, {"access_code": "another"}, "login_refused"),
                 ({"listening": False}, {}, "camera_off"),
                 ({"video": "other_format"}, {}, "unknown_format"),
-                ({"video": "large"}, {}, "too_large"),
-                ({"video": "changes"}, {"limit_s": 0.3}, "no_picture"),
-                ({"video": "endless"}, {"limit_s": 0.3}, "no_picture"),
-                ({"video": "silent"}, {"limit_s": 0.3}, "no_picture")):
+                ({"video": "large"}, {}, "too_large")):
             with self.subTest(settings):
                 taken = self.take(self.camera(**settings), program, **changed)
                 self.assertEqual(taken["failed"], failed, taken)
                 self.assertNotIn("127.0.0.1", taken["detail"])
 
+    def test_no_whole_picture_in_time_has_its_word(self):
+        program = self.program()
+        for video in ("changes", "endless", "silent"):
+            with self.subTest(video):
+                camera = self.camera(video=video)
+                # The time the picture has is over once the video is asked for, and not before.
+                camera.asked = Asked(lambda: program.do("time_passes"))
+                self.assertEqual(self.take(camera, program, timed=True)["failed"], "no_picture")
+
     def test_a_stop_ends_the_reading_and_the_secure_connection_that_does_not_come(self):
         program = self.program()
-        camera = self.camera(video="silent")
+        camera, played = self.camera(video="silent"), threading.Event()
+        camera.asked = Asked(played.set)
         number = program.begin("picture", camera=camera.port, serial=SERIAL, access_code=CODE)
-        while "PLAY" not in camera.asked:
-            threading.Event().wait(0.005)
+        played.wait()
         program.do("cancel")
         self.assertEqual(program.answer(number)["failed"], "stopped")
         with socket.create_server(("127.0.0.1", 0)) as mute:

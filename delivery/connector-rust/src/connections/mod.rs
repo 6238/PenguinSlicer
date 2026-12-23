@@ -16,7 +16,8 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::faults::told;
-use crate::ports::{ConnectReason, Hear, PortName, PrinterEvent, length};
+use crate::limits::limit;
+use crate::ports::{ConnectReason, Hear, PortName, PrinterEvent};
 use crate::printer_values as values;
 use crate::system::OnFault;
 use secure::Secure;
@@ -37,6 +38,8 @@ pub struct Waits {
     pub keep_alive_s: f64,
     /// For a command to leave.
     pub publish_s: f64,
+    /// For the printer to say that it has a command, counted from its sending too.
+    pub taken_s: f64,
     /// For the file port to move a byte.
     pub file_silence_s: f64,
     /// The real length of a second of the wait before the next try to connect. The wait told
@@ -51,6 +54,7 @@ impl Default for Waits {
             login_s: LOGIN_LIMIT_S,
             keep_alive_s: values::KEEP_ALIVE_S.into(),
             publish_s: values::PUBLISH_LIMIT_S,
+            taken_s: values::PUBLISH_LIMIT_S,
             file_silence_s: values::FILE_PORT_SILENCE_S,
             reconnect_second_s: 1.0,
         }
@@ -165,13 +169,13 @@ pub type Left<'a> = &'a dyn Fn() -> io::Result<Duration>;
 
 /// `seconds` from now on, in all.
 pub fn within(seconds: f64) -> impl Fn() -> io::Result<Duration> {
-    let end = Instant::now() + length(seconds);
+    let end = Instant::now() + limit(seconds);
     move || some(end.saturating_duration_since(Instant::now()))
 }
 
 /// `seconds` for each wait, however many there are.
 pub fn each(seconds: f64) -> impl Fn() -> io::Result<Duration> {
-    move || some(length(seconds))
+    move || some(limit(seconds))
 }
 
 fn some(left: Duration) -> io::Result<Duration> {

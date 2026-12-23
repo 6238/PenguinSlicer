@@ -2,6 +2,8 @@
 //! tests set them, by `run`'s options that the help does not show and by the wire's `seconds`.
 //! What a printer sets the pace of is in `printer_values.rs`.
 
+use crate::limits;
+
 /// An option is the field's name with hyphens after `--`. A field with no option is changed by
 /// the wire alone.
 macro_rules! timing {
@@ -118,6 +120,22 @@ timing! {
 }
 
 impl Timing {
+    /// How long something is waited for before it is given up, each without its limit (`limits.rs`).
+    pub fn without_limits(&mut self) {
+        for limit_s in [
+            &mut self.pairing_code_seconds,
+            &mut self.printer_wait_seconds,
+            &mut self.gate_wait_seconds,
+            &mut self.warning_report_wait_seconds,
+            &mut self.serial_check_seconds,
+            &mut self.first_status_seconds,
+            &mut self.no_status_seconds,
+            &mut self.address_try_seconds,
+        ] {
+            *limit_s = limits::seconds(*limit_s);
+        }
+    }
+
     /// Take one of the wire's `seconds`. False for a name there is none of.
     pub fn set(&mut self, name: &str, seconds: f64) -> bool {
         self.field(name).map(|(field, _)| *field = seconds).is_some()

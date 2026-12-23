@@ -7,14 +7,16 @@ use std::io::{BufRead, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use base64::prelude::{BASE64_STANDARD, Engine};
 use penguinslicer_connector::camera_reader::{self, Camera, Cancel};
 use penguinslicer_connector::connection_check::{self, PrinterCheck};
 use penguinslicer_connector::connections::port::Connections;
 use penguinslicer_connector::connections::{Waits, secure};
+use penguinslicer_connector::limits;
 use penguinslicer_connector::ports::{
-    CheckPrinter, Command, Place, Ports, PrinterEvent, PrinterPort, Sent, StartAddress, Stop, Upload,
+    CheckPrinter, Clock, Command, Place, Ports, PrinterEvent, PrinterPort, Sent, StartAddress, Stop, Upload,
     UploadError, WarningAnswer, Watching,
 };
 use penguinslicer_connector::printer_values::LIGHTS;
@@ -51,6 +53,7 @@ fn waits(given: &Value) -> Waits {
         ("login_s", &mut waits.login_s),
         ("keep_alive_s", &mut waits.keep_alive_s),
         ("publish_s", &mut waits.publish_s),
+        ("taken_s", &mut waits.taken_s),
         ("file_silence_s", &mut waits.file_silence_s),
         ("reconnect_second_s", &mut waits.reconnect_second_s),
     ] {
@@ -104,9 +107,35 @@ fn command(given: &Value) -> Command {
     }
 }
 
+/// It stands still until `passes`, which leaves a hundredth of a second of any limit.
+struct HandClock(Mutex<Option<Instant>>);
+
+impl HandClock {
+    fn passes(&self) {
+        *self.0.lock().unwrap() = Some(Instant::now());
+    }
+}
+
+impl Clock for HandClock {
+    fn now(&self) -> f64 {
+        self.0.lock().unwrap().map_or(0.0, |passed| limits::NONE_S - 0.01 + passed.elapsed().as_secs_f64())
+    }
+    fn wall(&self) -> f64 {
+        unreachable!("a picture is read by `now` alone")
+    }
+    fn sleep(&self, _: f64) {
+        unreachable!("a picture is read without a sleep")
+    }
+    fn pause(&self, _: f64) {
+        unreachable!("a picture is read without a pause")
+    }
+}
+
 struct Program {
     port: Arc<Connections>,
     waits: Waits,
+    /// The clock of the pictures that are `timed`: a new one for each.
+    timed: Mutex<Arc<HandClock>>,
     reading: Mutex<BTreeMap<u64, Arc<Cancel>>>,
 }
 
@@ -158,9 +187,13 @@ impl Program {
         };
         let cancel = Arc::new(Cancel::default());
         self.reading.lock().unwrap().insert(id, cancel.clone());
-        let clock = SystemClock::new(Stop::default());
-        let limit_s = given["limit_s"].as_f64().unwrap_or(60.0);
-        match camera_reader::take(&camera, &clock, limit_s, &cancel) {
+        let mut clock: Arc<dyn Clock> = Arc::new(SystemClock::new(Stop::default()));
+        if given["timed"] == true {
+            let by_hand = Arc::new(HandClock(Mutex::default()));
+            *self.timed.lock().unwrap() = by_hand.clone();
+            clock = by_hand;
+        }
+        match camera_reader::take(&camera, &*clock, 60.0, &cancel) {
             Ok((picture, _)) => json!({"picture": BASE64_STANDARD.encode(picture)}),
             Err(why) => json!({"failed": why.reason, "detail": why.detail}),
         }
@@ -197,6 +230,10 @@ impl Program {
                 self.reading.lock().unwrap().values().for_each(|reading| reading.ask());
                 Value::Null
             }
+            Some("time_passes") => {
+                self.timed.lock().unwrap().passes();
+                Value::Null
+            }
             Some("check") => self.check(given),
             Some("check_addition") => {
                 let limit_s = given["limit_s"].as_f64().unwrap_or(60.0);
@@ -220,7 +257,12 @@ fn main() {
     let waits = waits(&given);
     let on_fault = Arc::new(|_: &str, said: &str| say(&json!({"event": "fault", "said": said})));
     let port = Arc::new(Connections::new(waits, on_fault));
-    let program = Arc::new(Program { port, waits, reading: Mutex::default() });
+    let program = Arc::new(Program {
+        port,
+        waits,
+        timed: Mutex::new(Arc::new(HandClock(Mutex::default()))),
+        reading: Mutex::default(),
+    });
     for line in std::io::stdin().lock().lines() {
         let given: Value = line.expect("a line").parse().expect("JSON");
         let program = program.clone();

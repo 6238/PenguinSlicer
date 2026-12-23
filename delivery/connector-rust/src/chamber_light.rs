@@ -19,6 +19,7 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
 
+use crate::limits;
 use crate::ports::Clock;
 use crate::printer_link::PrinterLink;
 use crate::printer_values::{
@@ -177,7 +178,7 @@ impl ChamberLight {
             return Lit::StayedOff;
         }
         self.owed = owed;
-        if !self.switched(lamp, &dark, true, LIGHT_ON_S) {
+        if !self.switched(lamp, &dark, true, limits::seconds(LIGHT_ON_S)) {
             return Lit::StayedOff;
         }
         self.clock.pause(LIGHT_SETTLE_S);
@@ -207,7 +208,7 @@ impl ChamberLight {
     /// owed any more; else the debt stays, here and in the note.
     pub fn put_back(&mut self, lamp: &dyn Lamp) -> bool {
         self.tries += 1;
-        if self.owes() && self.switched(lamp, &self.owed, false, LIGHT_OFF_S) {
+        if self.owes() && self.switched(lamp, &self.owed, false, limits::seconds(LIGHT_OFF_S)) {
             self.settle();
         }
         !self.owes()

@@ -605,11 +605,10 @@ mod tests {
         let secure = Arc::new(secured(port, "S1").expect("the printer"));
         let (waiting, (tell, told)) = (secure.clone(), channel());
         std::thread::spawn(move || tell.send(waiting.receive(None).is_err()));
-        // Time for the wait to begin. It ends either way.
+        // Time for the wait to begin: one that begins after the end ends too.
         std::thread::sleep(std::time::Duration::from_millis(50));
         secure.end();
-        // A hang guard.
-        assert_eq!(told.recv_timeout(std::time::Duration::from_secs(60)), Ok(true));
+        assert_eq!(told.recv(), Ok(true));
         drop(go);
         serving.join().unwrap();
     }

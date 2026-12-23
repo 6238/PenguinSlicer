@@ -99,21 +99,24 @@ class Update(ProgramCase):
                  ("a redirect", elsewhere, 1, "answered 302"),
                  ("not found", lambda r: r.answer(b"no", 404), 1, "no printer connector to give"),
                  ("failing", lambda r: r.answer(b"no", 503), 2, "answered 503"),
-                 ("silent", lambda r: self.server.let_go.wait(), 2, "in time"),
                  ("cut off", lambda r: r.connection.close(), 2, "connection")]
         for name, answer, asked, reason in cases:
             with self.subTest(name):
                 self.server.asked.clear()
                 self.server.answers[CURRENT] = answer
-                _, said = self.run_it(*(SHORT if name == "silent" else ()))
+                _, said = self.run_it()
                 self.assertEqual(self.server.asked, [CURRENT] * asked)
                 self.assert_kept(said, reason)
+
+    def test_a_server_that_says_nothing(self):
+        self.server.answers[CURRENT] = lambda request: self.server.let_go.wait()
+        self.assert_kept(self.run_it(*SHORT)[1], "in time")
 
     def test_a_server_that_is_not_there(self):
         self.server.end()
         self.assert_kept(self.run_it()[1], "PenguinSlicer refused the connection")
 
-    def test_a_download_that_stops_is_tried_once_more(self):
+    def test_a_download_cut_off_is_tried_once_more(self):
         self.serve(OTHER, connector(OTHER))
         whole = self.server.program
         turns = []
@@ -122,18 +125,17 @@ class Update(ProgramCase):
             turns.append(1)
             if len(turns) == 1:
                 request.answer(whole[:1000], length=len(whole))
-                self.server.let_go.wait()
+                request.close_connection = True
             else:
                 request.answer(whole)
 
         self.server.answers[FILE] = cut
-        # The second try is a whole program over loopback: silence is judged piece by piece.
-        _, said = self.run_it("--update-silence-seconds", "0.5")
+        _, said = self.run_it()
         self.assertEqual(self.server.asked, [CURRENT, FILE, FILE])
         self.assertNotIn(NOT_UPDATED, said)
         self.assertEqual(self.program.read_bytes(), whole)
 
-    def test_a_download_that_always_stops_is_given_up(self):
+    def test_a_download_that_stops_is_given_up(self):
         self.serve(OTHER, connector(OTHER))
 
         def cut(request):
@@ -171,12 +173,11 @@ class Update(ProgramCase):
             except OSError:
                 pass
 
-        for path, asked, whole in ((CURRENT, [CURRENT], "0.3"), (FILE, [CURRENT, FILE], "1")):
+        # How far it comes in that time is the computer's to say, and it is given up all the same.
+        for path in (CURRENT, FILE):
             with self.subTest(path):
-                self.server.asked.clear()
                 self.server.answers = {path: trickle}
-                _, said = self.run_it("--update-whole-seconds", whole)
-                self.assertEqual(self.server.asked, asked)
+                _, said = self.run_it("--update-whole-seconds", "0.5")
                 self.assert_kept(said, "took too long")
 
     def script(self):

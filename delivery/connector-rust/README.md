@@ -52,6 +52,7 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/interrupt.rs` | Ctrl-C and the system's word to end, before the connector runs and while it does |
 | `src/ports.rs`, `src/fakes.rs` | What the run loop needs from outside itself, as interfaces, and a fake of each for the tests. [The plan for the port](../../docs/plans/2026-12-23-rust-connector-port-plan.md#the-interfaces-fixed-first) says who implements which |
 | `src/printer_values.rs` | What is known or believed of a printer: every message whole, limits, waits and names, each marked seen, believed or a choice. `../connector/tests/fixtures/printer-values.json` holds both connectors to the same values |
+| `src/limits.rs` | The limits on real waits, for the network, a printer and another program, and how the tests take them away |
 | `src/timing.rs` | The connector's own intervals, with the options of `run` the help does not show |
 | `src/faults.rs` | A panic on a thread of its own, told or handed to the thread that waits |
 | `src/system.rs` | The computer's clock, threads and chance, and where a panic happened |
@@ -120,6 +121,13 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 - **A window that Windows opened for this program alone stays open** when the program ends with a
   fault, until Enter is pressed. After Ctrl-C it closes.
 - **An interval is an option the help does not show,** as in the Python connector.
+- **No test passes or fails by how long it took,** however slow the computer. Every limit on a real wait goes through
+  `src/limits.rs`, and in the tests one of a second or more is none: always in the modules' own tests, and in a
+  program with `PENGUIN_CONNECTOR_LIMITS=off` in its environment, as `tests/programs.py` gives it. A test of a
+  limit gives a short one, of that wait alone, for something that never comes, and expects what is the same
+  whenever it passes. A rule about time is tested on `FakeClock`, or by a function that is given the moment. A
+  test's own wait is for an event and has no limit. `tests/run.py` names a test that took over 5 s, which passes, and on
+  Linux ends one in which nothing could run for a minute; it ends what that test started too.
 
 ## Which code a file is of
 

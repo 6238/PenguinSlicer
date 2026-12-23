@@ -8,7 +8,7 @@ import hashlib
 import json
 import threading
 
-from programs import HANG_GUARD_S, Hung, PenguinSlicer, _Handler
+from programs import PenguinSlicer, _Handler
 
 GROUP, PAIRED_AT = "0123456789abcdef01234567", "2026-12-23T16:00:00Z"
 ABILITIES = ("camera_picture,connection_change,connection_value_access_code,connection_value_address,"
@@ -64,17 +64,15 @@ class Relay(PenguinSlicer):
             return [body for to, body in list(self.heard) if to == route and test(body)]
 
         with self.changed:
-            if not self.changed.wait_for(found, HANG_GUARD_S):
-                if process is not None:
-                    process.kill()
-                raise Hung(f"no such {route} came: {[to for to, _ in self.heard][-20:]}; "
-                                     f"{process.communicate()[0] if process else ''}")
+            self.changed.wait_for(lambda: found() or (process and process.poll() is not None))
+            if not found():
+                raise AssertionError(f"the connector ended and no such {route} came: "
+                                     f"{[to for to, _ in self.heard][-20:]}; {process.communicate()[0]}")
             return found()[0]
 
-    def wait_until(self, test, what):
+    def wait_until(self, test):
         with self.changed:
-            if not self.changed.wait_for(test, HANG_GUARD_S):
-                raise Hung(what)
+            self.changed.wait_for(test)
 
     def events(self):
         """The connector's reports, in order."""
@@ -123,8 +121,7 @@ class _Relay(_Handler):
                 if body.get("hold"):
                     server.holding = True
                     server.changed.notify_all()
-                    server.changed.wait_for(lambda: server.waiting or server.let_go.is_set(),
-                                            HANG_GUARD_S)
+                    server.changed.wait_for(lambda: server.waiting or server.let_go.is_set())
                     server.holding = False
                 elif server.holding:
                     server.beside.append(body)

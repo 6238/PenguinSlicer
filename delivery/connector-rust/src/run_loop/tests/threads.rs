@@ -1,9 +1,8 @@
 //! The run loop on the released program's own threads (`system.rs`), where a lock held too long or not at
-//! all shows. The threads are put in order by signals. A `recv_timeout` is the ceiling of a test that has
-//! already failed, never a wait.
+//! all shows. The threads are put in order by signals, each waited for however long it takes: a lock held too
+//! long leaves two threads waiting for each other, and the run ends as stuck (tests/run.py).
 
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::time::Duration;
 
 use super::*;
 
@@ -24,9 +23,8 @@ impl Signal {
         self.0.send(()).unwrap();
     }
 
-    /// False when it never came.
-    fn came(&self) -> bool {
-        lock(&self.1).recv_timeout(Duration::from_secs(10)).is_ok()
+    fn comes(&self) {
+        lock(&self.1).recv().unwrap();
     }
 }
 
@@ -35,31 +33,31 @@ fn threads() -> Arc<Threads> {
 }
 
 /// The start command is out: `out` is given, and the printer takes it once `goes_on` is. It then says
-/// nothing. Whether `goes_on` came is sent on.
-fn start_held_open(world: &World) -> (Arc<Signal>, Arc<Signal>, Receiver<bool>) {
-    let (out, goes_on, (tell, told)) = (Signal::new(), Signal::new(), channel());
+/// nothing.
+fn start_held_open(world: &World) -> (Arc<Signal>, Arc<Signal>) {
+    let (out, goes_on) = (Signal::new(), Signal::new());
     let (is_out, may_go) = (out.clone(), goes_on.clone());
     *lock(&world.machine().on_start) = Box::new(move |_| {
         is_out.give();
-        tell.send(may_go.came()).unwrap();
+        may_go.comes();
         Sent::MayHaveLeft("no word".into())
     });
-    (out, goes_on, told)
+    (out, goes_on)
 }
 
 /// The main loop goes on while the start command is on its way, up to five seconds for a slow printer.
 #[test]
 fn a_pass_is_made_while_the_start_command_goes() {
     let world = World::made(Making { threads: Some(threads()), ..Making::default() });
-    let (out, goes_on, told) = start_held_open(&world);
+    let (out, goes_on) = start_held_open(&world);
     world.answer(jobs(&[job(JOB)]));
     world.tick(1.0);
-    assert!(out.came());
+    out.comes();
     let syncs = world.sent("sync").len();
     world.tick(5.0);
-    goes_on.give();
-    assert!(told.recv().unwrap(), "the pass waited for the start command");
+    // The start command is still on its way: a pass that waited for it would not end.
     assert_eq!(world.sent("sync").len(), syncs + 1);
+    goes_on.give();
     assert_eq!(world.synced()["printers"][0]["job_progress"]["stage"], "starting");
     world.clock.stop.ask();
     world.run_loop.shutdown();
@@ -68,10 +66,10 @@ fn a_pass_is_made_while_the_start_command_goes() {
 #[test]
 fn a_connector_stopped_after_the_command_leaves_its_start_note() {
     let world = World::made(Making { threads: Some(threads()), ..Making::default() });
-    let (out, goes_on, _told) = start_held_open(&world);
+    let (out, goes_on) = start_held_open(&world);
     world.answer(jobs(&[job(JOB)]));
     world.tick(1.0);
-    assert!(out.came());
+    out.comes();
     world.clock.stop.ask();
     goes_on.give();
     world.run_loop.shutdown();
@@ -93,7 +91,7 @@ fn a_waiting_warning_answer_is_sent_or_withdrawn_and_never_both() {
     let may_answer = answers.clone();
     world.http.answers(move |request| {
         if request.body.as_ref().is_some_and(|body| body["hold"] == true) {
-            assert!(may_answer.came());
+            may_answer.comes();
             return Ok(json_answer(200, &json!({"holds": true})));
         }
         answered(&relay, request)

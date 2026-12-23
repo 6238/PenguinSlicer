@@ -17,7 +17,8 @@ use serde_json::{Value, json};
 
 use crate::camera_reader::{Camera, Cancel, NoPicture};
 use crate::chamber_light::{self, ChamberLight, Lamp, Lit};
-use crate::ports::{Clock, Fields, Place, Runners, Tell, length};
+use crate::limits::limit;
+use crate::ports::{Clock, Fields, Place, Runners, Tell};
 use crate::printer_values::{CAMERA_FORM, PICTURE_WAIT_S};
 use crate::system::said;
 
@@ -166,7 +167,7 @@ impl CameraPictures {
         state.stopping = true;
         state.reading.values().for_each(|reading| reading.ask());
         let ended =
-            self.0.ended.wait_timeout_while(state, length(STOP_WAIT_S), |state| !state.work.is_empty());
+            self.0.ended.wait_timeout_while(state, limit(STOP_WAIT_S), |state| !state.work.is_empty());
         drop(ended.unwrap_or_else(PoisonError::into_inner));
     }
 }

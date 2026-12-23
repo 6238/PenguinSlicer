@@ -10,7 +10,7 @@ import re
 import unittest
 
 import test_connections as connections
-from programs import HANG_GUARD_S, Hung, MAC, OWN, SYSTEM, ProgramCase
+from programs import MAC, OWN, SYSTEM, ProgramCase
 from relay_stand_in import FAMILY, Relay
 
 PRINTER = "p0123456789abcdef"
@@ -40,12 +40,8 @@ class Whole(ProgramCase):
     def stop(self, process):
         """Ctrl-C; (the status, what it said)."""
         self.interrupt(process)
-        said = process.communicate(timeout=HANG_GUARD_S)[0]
+        said = process.communicate()[0]
         return process.returncode, said
-
-    def until(self, printer, test, what):
-        if not printer.wait_for(test, HANG_GUARD_S):
-            raise Hung(what)
 
     def pair_and_add(self, printer, family=FAMILY):
         """The connector paired by the code it shows, and the printer added from the page."""
@@ -85,7 +81,7 @@ class Whole(ProgramCase):
 
         data = b"PK" + os.urandom(100_000)
         self.server.job("j01234567", PRINTER, data)
-        self.until(printer, lambda: printer.started, "no print started")
+        printer.wait_for(lambda: printer.started, None)
         ack = self.server.wait_for("jobs/j01234567/ack", process=process)
         self.assertTrue(ack["ok"], ack)
         self.assertEqual(printer.files, {ack["printer_file"]: data})
@@ -96,11 +92,11 @@ class Whole(ProgramCase):
         self.server.say(warning_answers=[{
             "id": "a0123456789abcdef", "printer": PRINTER, "watch": watch["id"], "answer": "ignore",
             "print_error": WARNING, "mark": MARK}])
-        self.until(printer, lambda: printer.warnings_answered, "no warning answer came")
+        printer.wait_for(lambda: printer.warnings_answered, None)
 
         self.server.say(print_stops=[{"id": "s0123456789abcdef", "printer": PRINTER,
                                       "watch": watch["id"], "job": "j01234567"}])
-        self.until(printer, lambda: printer.stops, "no stop came")
+        printer.wait_for(lambda: printer.stops, None)
         status, said = self.stop(process)
         self.assertEqual(status, 0, said)
         self.assertEqual((len(printer.started), len(printer.stops), len(printer.warnings_answered)),
@@ -129,9 +125,9 @@ class Whole(ProgramCase):
         # Of a model not seen yet the printer's own answer goes into a report.
         process = self.pair_and_add(printer, {**FAMILY, "standing": "believed"})
 
-        self.server.wait_until(lambda: self.server.holding, "no sync was held")
+        self.server.wait_until(lambda: self.server.holding)
         printer.publish({"gcode_state": "RUNNING", "gcode_file": "other.gcode.3mf"})
-        self.server.wait_until(lambda: self.server.beside, "a held sync held up the next one")
+        self.server.wait_until(lambda: self.server.beside)
 
         printer.publish_message({"print": {"command": "push_status", "said": f"<{CODE}>"}})
         printer.publish_message({"info": {"command": "get_version", "module": [
@@ -144,7 +140,7 @@ class Whole(ProgramCase):
         self.server.say(pictures_asked=[{
             "picture": "i0123456789abcdef", "printer": PRINTER, "camera": {
                 "form": "rtsps", "port": printer.camera.port, "path": "/streaming/live/1"}}])
-        self.until(printer, lambda: light() != before, "the light was not turned on")
+        printer.wait_for(lambda: light() != before, None)
         status, said = self.stop(process)
         self.assertEqual((status, light()), (0, before), said)
         # The last reports, sent at the stop: what the printer said came before its light's word.
@@ -176,7 +172,7 @@ class Whole(ProgramCase):
         second = self.server.wait_for("jobs/j01234568/start", process=process)["instance"]
         self.assertRegex(second, "[0-9a-f]{16}")
         self.assertNotEqual(first, second)
-        self.until(printer, lambda: len(printer.started) == 2, "no second print started")
+        printer.wait_for(lambda: len(printer.started) == 2, None)
         self.assertEqual(self.stop(process)[0], 0)
 
     def status_and_a_new_code(self):

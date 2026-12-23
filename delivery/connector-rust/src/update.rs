@@ -19,6 +19,7 @@ use sha2::{Digest, Sha256};
 
 use crate::connections::one_line;
 use crate::faults::carried;
+use crate::limits::limit;
 use crate::relay_client::{in_words, over_https};
 use crate::run_lock::RunLock;
 use crate::screen::say;
@@ -132,7 +133,10 @@ fn not_updated(reason: Reason, lock: Option<RunLock>) -> Option<GoesOn> {
 /// serves the one that runs.
 fn fetch_new(address: &str, program: &Path, own: &str, waits: Waits) -> Result<Option<PathBuf>, Reason> {
     let mut asked_again = false;
-    let limits = Limits { silence: waits.silence, end: Instant::now() + waits.whole };
+    let limits = Limits {
+        silence: limit(waits.silence.as_secs_f64()),
+        end: Instant::now() + limit(waits.whole.as_secs_f64()),
+    };
     loop {
         let current = ask_current(address, limits)?;
         if current.code == own {
@@ -140,7 +144,11 @@ fn fetch_new(address: &str, program: &Path, own: &str, waits: Waits) -> Result<O
         }
         let new = swap::new_name(program).map_err(|error| cannot_write(&error))?;
         match download(address, &current, &new, limits).and_then(|matches| {
-            if matches { try_new(&new, &current.code, waits.first_start).map(|()| true) } else { Ok(false) }
+            if matches {
+                try_new(&new, &current.code, limit(waits.first_start.as_secs_f64())).map(|()| true)
+            } else {
+                Ok(false)
+            }
         }) {
             Ok(true) => return Ok(Some(new)),
             // A deploy between the question and the download: ask once more.
@@ -476,8 +484,7 @@ mod tests {
         tell.send(Heard::Status(200)).unwrap();
         tell.send(Heard::Piece(vec![1])).unwrap();
         let mut kept = 0;
-        let limits =
-            Limits { silence: Duration::from_millis(1), end: Instant::now() + Duration::from_secs(60) };
+        let limits = Limits { silence: Duration::from_millis(1), end: Instant::now() + limit(60.0) };
         let ended = listen(&heard, limits, &mut |piece| {
             kept += piece.len();
             Ok(())

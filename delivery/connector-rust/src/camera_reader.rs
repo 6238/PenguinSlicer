@@ -26,6 +26,7 @@ use regex_lite::Regex;
 use crate::connections::secure::{Secure, Tls};
 use crate::connections::{Failure, each, of_a_connection, reach};
 use crate::faults::{carried, take as brought};
+use crate::limits;
 use crate::ports::{Clock, length};
 use crate::printer_values::{CAMERA_FORMAT, CAMERA_LOGINS, MAX_PICTURE_BYTES, USER};
 
@@ -126,7 +127,7 @@ pub fn take(
     wait_s: f64,
     cancel: &Cancel,
 ) -> Result<(Vec<u8>, f64), NoPicture> {
-    let limit = Limit { clock, end: clock.now() + wait_s, cancel };
+    let limit = Limit { clock, end: clock.now() + limits::seconds(wait_s), cancel };
     let secure = connect(camera, &limit)?;
     let host = if camera.host.contains(':') { format!("[{}]", camera.host) } else { camera.host.to_owned() };
     let address = format!("rtsps://{host}:{}{}", camera.port, camera.path);

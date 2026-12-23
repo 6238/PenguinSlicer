@@ -14,7 +14,7 @@ use crate::system::{SystemChance, SystemClock};
 use crate::timing::Timing;
 use crate::typed::Typed;
 use crate::update::{self, GoesOn, Waits};
-use crate::{interrupt, joined, pair, pairing, settings_writer, status, swap, version};
+use crate::{interrupt, joined, limits, pair, pairing, settings_writer, status, swap, version};
 
 /// The settings folder, beside the program, as either connector keeps it.
 const SETTINGS_FOLDER: &str = "printer-connector";
@@ -88,6 +88,9 @@ fn refused(wrong: &str) -> u8 {
 
 fn parse(options: &[String]) -> Result<Asked, String> {
     let mut asked = Asked::default();
+    if limits::off() {
+        asked.timing.without_limits();
+    }
     let mut left = options.iter();
     while let Some(typed) = left.next() {
         let (name, mut value) = match typed.split_once('=') {
@@ -275,16 +278,22 @@ fn settings_to_run(
     else {
         return Ok(None);
     };
-    Ok(lock_after_pair(home, look_s, clock, stop)?.map(|lock| (settings, lock)))
+    Ok(lock_after_pair(home, look_s, limits::seconds(PAIR_ENDS_S), clock, stop)?.map(|lock| (settings, lock)))
 }
 
 /// The lock again, once the settings can be read. `pair` wrote them holding it, and holds it until it ends a
 /// moment later: only a lock held for longer is another run's. None when the connector was stopped.
-fn lock_after_pair(home: &Path, look_s: f64, clock: &dyn Clock, stop: &Stop) -> Result<Option<RunLock>, u8> {
+fn lock_after_pair(
+    home: &Path,
+    look_s: f64,
+    ends_s: f64,
+    clock: &dyn Clock,
+    stop: &Stop,
+) -> Result<Option<RunLock>, u8> {
     let began = clock.now();
     while !stop.asked() {
         match RunLock::take(home) {
-            Err(NotTaken::HeldElsewhere) if clock.now() - began < PAIR_ENDS_S => clock.sleep(look_s.min(0.5)),
+            Err(NotTaken::HeldElsewhere) if clock.now() - began < ends_s => clock.sleep(look_s.min(0.5)),
             Ok(lock) => return Ok(Some(lock)),
             Err(not) => return Err(say_not_taken(home, RUN_TWICE, not)),
         }
@@ -374,16 +383,22 @@ mod tests {
         let clock = FakeClock::new();
         let of_pair = Mutex::new(Some(RunLock::take(folder.path()).unwrap()));
         clock.in_sleep(move |_| drop(of_pair.lock().unwrap().take()));
-        assert!(matches!(lock_after_pair(folder.path(), 5.0, &*clock, &clock.stop), Ok(Some(_))));
+        assert!(matches!(
+            lock_after_pair(folder.path(), 5.0, PAIR_ENDS_S, &*clock, &clock.stop),
+            Ok(Some(_))
+        ));
         assert_eq!(clock.slept(), [0.5]);
 
         // Another run does not end.
         let _held = RunLock::take(folder.path()).unwrap();
         let clock = FakeClock::new();
-        assert!(matches!(lock_after_pair(folder.path(), 5.0, &*clock, &clock.stop), Err(FAILED)));
+        assert!(matches!(
+            lock_after_pair(folder.path(), 5.0, PAIR_ENDS_S, &*clock, &clock.stop),
+            Err(FAILED)
+        ));
         assert_eq!(clock.slept().iter().sum::<f64>(), PAIR_ENDS_S);
         clock.stop.ask();
-        assert!(matches!(lock_after_pair(folder.path(), 5.0, &*clock, &clock.stop), Ok(None)));
+        assert!(matches!(lock_after_pair(folder.path(), 5.0, PAIR_ENDS_S, &*clock, &clock.stop), Ok(None)));
     }
 
     #[test]

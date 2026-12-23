@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 import connector_python
-from programs import EXE, HANG_GUARD_S
+from programs import EXE
 
 FIXTURES = Path(__file__).resolve().parents[2] / "connector" / "tests" / "fixtures"
 SERIAL, OTHER_SERIAL, THIRD_SERIAL = "01P00A00004F2A", "01P00A00009C31", "01P00A0000AAAA"
@@ -362,7 +362,7 @@ class NetworkAlike(unittest.TestCase):
         steps = list(steps)
         program = Path(os.environ["PENGUIN_TEST_PROGRAMS"]) / ("looks-at-a-network" + EXE)
         ran = subprocess.run([program], input="".join(json.dumps(own) + "\n" for own in [{"printers": PRINTERS}, *steps]).encode(),
-                             capture_output=True, timeout=HANG_GUARD_S)
+                             capture_output=True)
         self.assertEqual(ran.returncode, 0, ran.stderr.decode()[-2000:])
         rust = [json.loads(line) for line in ran.stdout.decode().split("\n")[:-1]]
         self.assertEqual(len(rust), len(steps))
