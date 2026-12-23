@@ -19,6 +19,7 @@ from penguin_delivery_relay import deliveries as dl
 import link_faults
 from harness import (FRESH_REPORT_SECONDS, START_SETTLE_SECONDS, START_SLOW_SECONDS,
                      SYNC_INTERVAL, ProcessShop)
+from harness.python_build import on_one_chunk
 from link_faults import (PROPERTY_GUARD_SECONDS, PROPERTY_SETTINGS, ConnectorDied,
                          check_start_path)
 from test_link_faults import assert_no_tight_loop, assert_truthful, assert_truthful_reports
@@ -1002,6 +1003,7 @@ DEATHS = (None, 'gate', 'noted', 'sent')
 START_FAULTS = (None, 'before', 'after')
 
 
+@on_one_chunk
 def starts_case(tmp_path, *, show_after=None, previous_end=None, linger=False, partial=(),
                 quiet=(), outages=(), stop_at=None, resend_at=None, restart_at=None,
                 whole_after=0, someone=None, cancel_at=None, death=None, start_fault=None,
@@ -1018,6 +1020,7 @@ def starts_case(tmp_path, *, show_after=None, previous_end=None, linger=False, p
                       relay_restart_at=relay_restart_at)
 
 
+@on_one_chunk
 def resend_case(tmp_path, *, show_after=None, previous_end=None, linger=False, quiet_at=0,
                 quiet_for=12, stop_after=11, resend_after=0, restart_at=None,
                 whole_after=0, death=None, relay_restart=None, damage_note=False):

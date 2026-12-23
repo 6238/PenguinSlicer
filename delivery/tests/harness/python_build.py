@@ -15,6 +15,7 @@ process for each connector (wire.py's `_Forks`). It imports nothing of the harne
 
 import base64
 import errno
+import functools
 import itertools
 import json
 import os
@@ -28,6 +29,20 @@ from urllib.parse import urlparse
 MISTAKE = 70
 
 
+def on_one_chunk(function):
+    """`function`, called with one large chunk of Python's own stack under it and all it calls.
+
+    CPython keeps its frames in chunks of 16 KB, mapped when a call needs the next one and
+    unmapped when that call returns. Code whose loop sits at the edge of a chunk maps and unmaps
+    one at every call it makes: that was a third of the time of the random sequences, and most
+    of what they cost the system. The frame `call`, which claims a stack of 512 KB it never
+    touches, makes Python map a chunk of a megabyte, and what it calls has the rest of it."""
+    def call(*args, **kwargs):
+        return function(*args, **kwargs)
+    call.__code__ = call.__code__.replace(co_stacksize=1 << 16)
+    return functools.wraps(function)(call)
+
+
 class Clock:
     """The only clock of this process: moved by each command and each answer."""
 
@@ -39,10 +54,12 @@ def _no_sleep(_seconds):
     raise RuntimeError('the connector slept on the real clock')
 
 
-# Before the connector is imported, so that the clocks it binds as defaults are these too.
-time.monotonic = lambda: Clock.now
-time.time = lambda: Clock.wall
-time.sleep = _no_sleep
+if __name__ == '__main__':
+    # Before the connector is imported, so that the clocks it binds as defaults are these too.
+    # In a process of its own only: imported by in_process.py, the clocks are the tests' too.
+    time.monotonic = lambda: Clock.now
+    time.time = lambda: Clock.wall
+    time.sleep = _no_sleep
 
 import requests                                                                  # noqa: E402
 
@@ -139,7 +156,10 @@ class Wire:
                 _exit(1)                        # the harness is gone
             self._read += data
         line, _, self._read = self._read.partition(b'\n')
-        message = json.loads(line)
+        return self.heard(json.loads(line))
+
+    def heard(self, message):
+        """What every line of the harness does before it is acted on: the clocks, the events."""
         Clock.now, Clock.wall = message['now'], message['wall']
         self._take(message.get('events') or ())
         return message
@@ -725,7 +745,9 @@ class Build:
         self.additions = SetAside()
         self.held_syncs = SetAside()
         self.reports = self.running = self.telling = self.searcher = None
-        self.loop = None
+        self.loop = self.lock = None
+        #: What it changed outside itself, as `(module, name, value before)`.
+        self.changed = []
         wire.commands = {'open': self.open, 'tick': self.tick,
                          'addition': self.additions.run_next, 'held': self.held_syncs.run_next,
                          'close': self.close}
@@ -860,7 +882,11 @@ class Build:
         for name, value in seconds.items():
             if name not in SECONDS:
                 raise Mistake(f'unknown setting of time: {name}')
-            setattr(run_loop, name.upper(), float(value))
+            self._change(run_loop, name.upper(), float(value))
+
+    def _change(self, module, name, value):
+        self.changed.append((module, name, getattr(module, name)))
+        setattr(module, name, value)
 
     def _place_points(self, points):
         """The kill points, round the note's `save`."""
@@ -880,7 +906,7 @@ class Build:
                 real_save(path, **fields, wall=lambda: Clock.wall)
             reach(after, path)
 
-        start_record.save = save
+        self._change(start_record, 'save', save)
 
     def tick(self, _message):
         """One pass. `run` would log an exception out of it and go on; here it ends the
@@ -902,6 +928,7 @@ def _exit(status):
     os._exit(status)
 
 
+@on_one_chunk
 def speak(faults):
     """Be one connector on standard input and output, until the end of this process."""
     status = 1

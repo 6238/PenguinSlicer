@@ -164,6 +164,10 @@ class Process:
         self._commands = self._asks = 0
         self._unwound = False
         self._ended = False
+        self._launch(start)
+        _running.add(self)
+
+    def _launch(self, start):
         self._read = b''
         self._stderr = tempfile.TemporaryFile()
         stdin, self._to = os.pipe()
@@ -175,7 +179,6 @@ class Process:
             os.close(stdout)
         self._poll = select.poll()
         self._poll.register(self._from, select.POLLIN)
-        _running.add(self)
 
     # -- commands --------------------------------------------------------------------------
 
@@ -193,24 +196,28 @@ class Process:
         number = self._commands
         self._open.append(number)
         try:
-            self._send({'do': command, 'n': number, **fields})
-            while True:
-                message = self.next_line()
-                if 'tell' in message:
-                    self._tell(message)
-                elif self.connector is None:
-                    raise WireFault(f'the first line is not hello: {message}')
-                elif 'ask' in message:
-                    self._answer(message)
-                elif message.get('done') == number:
-                    return message
-                else:
-                    raise WireFault(f'command {number} is open, and the process said {message}')
+            return self._carried_out({'do': command, 'n': number, **fields})
         except BaseException:
             self._unwound = True
             raise
         finally:
             self._open.pop()
+
+    def _carried_out(self, command):
+        """Send the command, answer what the process asks, and return its `done`."""
+        self._send(command)
+        while True:
+            message = self.next_line()
+            if 'tell' in message:
+                self._tell(message)
+            elif self.connector is None:
+                raise WireFault(f'the first line is not hello: {message}')
+            elif 'ask' in message:
+                self._answer(message)
+            elif message.get('done') == command['n']:
+                return message
+            else:
+                raise WireFault(f'command {command["n"]} is open, and the process said {message}')
 
     def close(self):
         """The command `close`, sent with no question open: the process ends by itself,
@@ -226,10 +233,14 @@ class Process:
         if not self._ended:
             self._ended = True
             _running.discard(self)
-            self.status = self._end()
-            os.close(self._to)
-            os.close(self._from)
+            self.status = self._ended_now()
         return self.status
+
+    def _ended_now(self):
+        status = self._end()
+        os.close(self._to)
+        os.close(self._from)
+        return status
 
     # -- its lines -------------------------------------------------------------------------
 
@@ -245,23 +256,30 @@ class Process:
         self._asks += 1
         if message.get('n') != self._asks:
             raise WireFault(f'question {self._asks} came with another number: {message}')
-        answer = self.answers.get(message['ask'])
-        if answer is None:
-            raise WireFault(f"the process asked an unknown question: {message}")
         fields = {key: value for key, value in message.items() if key not in ('ask', 'n')}
-        self._asked.append(message['ask'])
+        self._send({'answer': message['n'], **self._given(message['ask'], fields)})
+
+    def _given(self, question, fields):
+        """The answer to a question."""
+        answer = self.answers.get(question)
+        if answer is None:
+            raise WireFault(f'the process asked an unknown question: {question} {fields}')
+        self._asked.append(question)
         try:
-            given = answer(**fields) or {}
+            return answer(**fields) or {}
         finally:
             self._asked.pop()
-        self._send({'answer': message['n'], **given})
 
-    def _send(self, message):
+    def _with_the_time(self, message):
+        """The message with what every line to a connector carries: the clocks, the events."""
         message['now'], message['wall'] = self.clock()
         events = self.events()
         if events:
             message['events'] = events
-        self.send_line(json.dumps(message))
+        return message
+
+    def _send(self, message):
+        self.send_line(json.dumps(self._with_the_time(message)))
 
     def send_line(self, line):
         if self.record is not None:

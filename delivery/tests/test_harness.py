@@ -12,10 +12,12 @@ import pytest
 from penguin_delivery_connector import run_loop, start_record
 
 import harness
+import test_link_faults
 import test_print_stop_together as print_stop
 import test_start_decided
 import test_warning_answer_together as warning_answer
-from harness import Connector, ProcessShop, program, python_connector, recording, wire
+from harness import (Connector, ProcessShop, in_process, program, python_connector, recording,
+                     wire)
 from link_faults import ConnectorDied
 from secret_guard import GUARD
 from together.transport import InProcessSession
@@ -332,6 +334,44 @@ def test_a_planted_fault_is_caught(tmp_path, monkeypatch, fault, by):
     with pytest.raises(AssertionError) as caught:
         CAUGHT_BY[fault][by](tmp_path)
     assert not isinstance(caught.value, wire.WireFault), caught.value
+
+
+# --- the connector with no process ------------------------------------------------------------
+
+@pytest.mark.parametrize('case, sequence', [
+    (test_start_decided.starts_case, dict(
+        show_after=40, previous_end='idle_error', linger=True, whole_after=17, someone=(14, 23),
+        cancel_at=27, death='noted', start_fault='after', relay_restart_at=27)),
+    (test_start_decided.resend_case, dict(show_after=50, death='sent', relay_restart='both')),
+    (test_link_faults.faults_case, dict(
+        faults={'sync': ['truncated'], 'ack': ['reset_after', '429_hint', '503']},
+        outages=[(78, 13)], quiet=[(143, 58)], restart_connector_at=100, whole_after=38,
+        quiet_from_upload=(2, 1), start_fault='after'))],
+    ids=['starts', 'resend', 'faults'])
+def test_the_connector_with_no_process_does_what_a_process_does(tmp_path, monkeypatch, case,
+                                                                sequence):
+    """The tests of random sequences rest on this: at every moment the same requests, the same
+    looks at the printer and the same words of the relay, deaths included."""
+    shops = []
+    made = ProcessShop.__init__
+
+    def init(self, *args, **kwargs):
+        shops.append(self)
+        made(self, *args, **kwargs)
+    monkeypatch.setattr(ProcessShop, '__init__', init)
+    for name, form in (('process', python_connector()), ('none', in_process.InProcess)):
+        monkeypatch.setattr(wire, 'chosen_connector', lambda form=form: form)
+        (tmp_path / name).mkdir()
+        case(tmp_path / name, **sequence)
+    process, none = [
+        (shop.link.calls, [(at, read['state'], read['whole'], read['report_age_s'])
+                           for at, read in shop.printer.reads],
+         [(at, *said) for at, _job, *said in shop.observed], len(shop.printer.commanded),
+         len(shop.processes)) for shop in shops]
+    assert process[-1] > 1 or case is test_link_faults.faults_case
+    assert none == process
+    assert (run_loop.START_SETTLE_SECONDS, start_record.save.__module__) == (
+        harness.START_SETTLE_SECONDS, start_record.__name__), 'it left what it changed'
 
 
 # --- the recorded exchanges ----------------------------------------------------------------

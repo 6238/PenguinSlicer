@@ -931,7 +931,7 @@ class Relay:
         relay's own case, `connector_offline`."""
         for group_id, group in groups:
             with self._lock:
-                connectors = [copy.deepcopy(record) for record in group.connectors.values()
+                connectors = [rec.copied(record) for record in group.connectors.values()
                               if record.get('state') == 'paired']
             for connector_record in connectors:
                 connector = connector_record['connector']
@@ -1318,7 +1318,7 @@ class Relay:
         for _attempt in range(3):
             with self._lock:
                 current, marker, seen = delivery.record, delivery.marker, delivery.moves
-            new = change(copy.deepcopy(current))
+            new = change(rec.copied(current))
             if new is None:
                 return current
             try:
@@ -1465,7 +1465,7 @@ class Relay:
                 seen = group.moves.get((kind, key), 0)
             if current is None:
                 raise _Abort('gone')
-            new = change(copy.deepcopy(current))
+            new = change(rec.copied(current))
             if new is None:
                 return current
             new['revision'] = int(current.get('revision') or 0) + 1
@@ -1506,11 +1506,11 @@ class Relay:
         group = self._group(group_id)
         if not isinstance(printer_id, str) or not prc.PRINTER_ID_RE.fullmatch(printer_id):
             return None
-        return copy.deepcopy(self._read_held(group_id, group, 'printer', printer_id))
+        return rec.copied(self._read_held(group_id, group, 'printer', printer_id))
 
     def _fresh_connector(self, group_id, connector):
         group = self._group(group_id)
-        return copy.deepcopy(self._read_held(group_id, group, 'connector', connector))
+        return rec.copied(self._read_held(group_id, group, 'connector', connector))
 
     def _code_hashes(self):
         return self._index()
@@ -1564,18 +1564,22 @@ class Relay:
         with self._lock:
             group = self._groups.get(group_id)
             record = group.printers.get(printer_id) if group is not None else None
-            return copy.deepcopy(record)
+            return rec.copied(record)
 
     def _connector_record(self, group_id, connector):
         with self._lock:
             group = self._groups.get(group_id)
             record = group.connectors.get(connector) if group is not None else None
-            return copy.deepcopy(record)
+            return rec.copied(record)
 
     def _connector_of(self, printer):
         """The connector id of a printer (`(group, printer id)`), from its record, or None."""
-        record = self._printer_record(*printer) if printer_key(printer) else None
-        return record.get('connector') if record is not None else None
+        if not printer_key(printer):
+            return None
+        with self._lock:
+            group = self._groups.get(printer[0])
+            record = group.printers.get(printer[1]) if group is not None else None
+            return record.get('connector') if record is not None else None
 
     def _paired_view(self, group_id, printer_id):
         """The printer record of an `added` printer, joined with its printer connector record's
@@ -1590,10 +1594,10 @@ class Relay:
             if record is None or record.get('state') != 'added':
                 return None
             connector = group.connectors.get(record.get('connector')) or {}
-            view = copy.deepcopy(record)
+            view = rec.copied(record)
         for key in ('paired_by', 'paired_at', 'token_collected_at', 'silent_since',
                     'connector_os', 'token_key'):
-            view[key] = copy.deepcopy(connector.get(key))
+            view[key] = rec.copied(connector.get(key))
         view['connector_name'] = connector.get('name')
         view['connector_state'] = connector.get('state')
         return view
@@ -1722,7 +1726,7 @@ class Relay:
             if facts['final'] and record.get('ended') is None:
                 record['ended'] = self._ending(delivery, facts)
                 record['ended_at'] = rec.stamp(facts['finished_at'] or now)
-                report = copy.deepcopy(facts['report'])
+                report = rec.copied(facts['report'])
                 report.pop('sliced_file_kept', None)
                 record['final_report'] = report
                 if report.get('stopped_by') is not None:
@@ -1783,7 +1787,7 @@ class Relay:
                 self.log('listener_closed', delivery=delivery.id, error=str(error))
                 report = None
         for subscription in subscriptions:
-            subscription._give(copy.deepcopy(report))
+            subscription._give(rec.copied(report))
 
     def _unsubscribe(self, subscription):
         with self._lock:
@@ -1905,7 +1909,7 @@ class Relay:
         else:
             report = None
         if delivery.ended is not None:
-            report = copy.deepcopy(delivery.record['final_report'])
+            report = rec.copied(delivery.record['final_report'])
         if report is None:
             # The engine no longer holds it (its printer's day without word, between two
             # rounds): what the record knows.
@@ -1954,7 +1958,7 @@ class Relay:
             return report
         printer_id = delivery.printer_id if delivery is not None else None
         record = self._printer_record(asker.group, printer_id) or {}
-        stop = copy.deepcopy(record.get('print_stop'))
+        stop = rec.copied(record.get('print_stop'))
         with self._lock:
             heard = self._heard.get((asker.group, record.get('connector')))
             can_stop = heard is not None and 'print_stop' in heard.abilities
@@ -2015,7 +2019,7 @@ class Relay:
             printer['printer_connector'] = {'id': paired['connector'],
                                             'name': paired.get('connector_name')}
             printer['model'] = paired.get('model')
-            printer['nozzles'] = copy.deepcopy(paired.get('nozzles') or [])
+            printer['nozzles'] = rec.copied(paired.get('nozzles') or [])
             printer['revision'] = paired.get('revision')
         return printer
 
@@ -2044,7 +2048,7 @@ class Relay:
                        pairing='complete' if paired.get('token_collected_at')
                        else 'awaiting_connector',
                        last_print=self._last_print(asker, group, now, printer_id))
-        printer['nozzle'] = copy.deepcopy(paired.get('nozzle'))
+        printer['nozzle'] = rec.copied(paired.get('nozzle'))
         if heard is not None and heard.any_at is not None:
             printer['connector'] = {'code_of': heard.code_of, 'build_time': heard.build_time,
                                     'outdated': self._outdated(heard.abilities)}
@@ -2339,7 +2343,7 @@ class Relay:
         the next sync, round or status request applies it again."""
         self._group(group_id)
         record = self._printer_record(group_id, printer_id) or {}
-        stop = copy.deepcopy(record.get('print_stop'))
+        stop = rec.copied(record.get('print_stop'))
         connector = record.get('connector')
         if not isinstance(stop, dict) or record.get('state') != 'added':
             return None
@@ -2414,7 +2418,7 @@ class Relay:
             return
         paired = self._printer_record(group_id, printer_id) or {}
         connector = paired.get('connector')
-        stop = copy.deepcopy(paired.get('print_stop'))
+        stop = rec.copied(paired.get('print_stop'))
         # Before this report's end is read: a print stop another process found not obeyed.
         self._withdraw_if_not_stopped(stop)
         if not sent:
@@ -2492,7 +2496,7 @@ class Relay:
                 current['accepted_at'] = rec.stamp(now)
             else:
                 return None
-            made.append(copy.deepcopy(current))
+            made.append(rec.copied(current))
             return record
 
         try:
@@ -3055,7 +3059,7 @@ class Relay:
             made.clear()
             if record.get('state') != 'added':
                 return None
-            before = copy.deepcopy(record)
+            before = rec.copied(record)
             self._printer_heard(record, named, reading)
             # The model the sync names, for `printer_model_not_yet_seen` (model_families,
             # once for each printer id: a write tried again repeats nothing).
@@ -4126,7 +4130,7 @@ class Relay:
     def _form_answer(record):
         return {'printer': record['printer'], 'name': record.get('name'),
                 'revision': record.get('revision'),
-                'nozzles': copy.deepcopy(record.get('nozzles') or [])}
+                'nozzles': rec.copied(record.get('nozzles') or [])}
 
     @staticmethod
     def _nozzles_read(value):
@@ -4242,7 +4246,7 @@ class Relay:
             how = []
             # A print stop of this job not yet taken by the connector: shown on the job's
             # final report as `lapsed` with `delivery.stop_after_removal`.
-            untaken = (copy.deepcopy(stop) if isinstance(stop, dict)
+            untaken = (rec.copied(stop) if isinstance(stop, dict)
                        and stop.get('state') in ('asked', 'given')
                        and self._names(stop, delivery.id) else None)
 
@@ -4351,9 +4355,9 @@ class Relay:
         printers = [self._shown_printer(asker, group, printer_id, plate, listed=True)
                     for printer_id in self._added_printers(asker.group)]
         with self._lock:
-            connectors = [copy.deepcopy(r) for r in group.connectors.values()
+            connectors = [rec.copied(r) for r in group.connectors.values()
                           if r.get('state') == 'paired']
-            records = [copy.deepcopy(r) for r in group.printers.values()]
+            records = [rec.copied(r) for r in group.printers.values()]
         body = {
             'printers': printers,
             'connectors': [self._connector_object(asker, record, now) for record in sorted(
@@ -4746,8 +4750,8 @@ class Relay:
         except StoreUnavailable as error:
             self.log('record_write_failed', group=group_id, what='upgrade', error=str(error))
         with self._lock:
-            printers = [copy.deepcopy(r) for r in group.printers.values()]
-            connectors = [copy.deepcopy(r) for r in group.connectors.values()]
+            printers = [rec.copied(r) for r in group.printers.values()]
+            connectors = [rec.copied(r) for r in group.connectors.values()]
         for record in printers:
             printer_id = record['printer']
             try:
@@ -4821,7 +4825,7 @@ class Relay:
         `if_absent`; each delivery job record of the group gains `printer`. A refused write is
         tried again at each round. Line `printer_record_upgraded`."""
         with self._lock:
-            legacy = copy.deepcopy(group.legacy)
+            legacy = rec.copied(group.legacy)
         if not isinstance(legacy, dict) or not connector_key(legacy.get('connector')):
             return
         connector = legacy['connector']
@@ -4840,20 +4844,20 @@ class Relay:
             name = name[:prc.MAX_NAME_CHARS].strip()
             connector_record = {
                 'format': rec.FORMAT, 'group': group_id, 'connector': connector, 'name': name,
-                'state': 'paired', 'revision': 1, 'paired_by': copy.deepcopy(paired_by) or None,
+                'state': 'paired', 'revision': 1, 'paired_by': rec.copied(paired_by) or None,
                 'paired_at': legacy.get('paired_at'), 'code_hash': legacy.get('code_hash'),
                 'token_collected_at': legacy.get('token_collected_at'),
                 'token_key': legacy.get('token_key'), 'silent_since': legacy.get('silent_since'),
                 'connector_os': legacy.get('connector_os'), 'upgraded_printer': printer_id,
                 'renamed_by': None, 'renamed_at': None, 'history_due': None}
             known = pr.model_name(legacy.get('printer_model'), legacy.get('printer_serial'))
-            moved = {key: copy.deepcopy(legacy.get(key)) for key in prc.MOVED}
+            moved = {key: rec.copied(legacy.get(key)) for key in prc.MOVED}
             printer_record = dict({
                 'format': rec.FORMAT, 'group': group_id, 'printer': printer_id,
                 'addition': None, 'connector': connector,
                 'name': f'Bambu Lab {known}' if known else prc.UNNAMED, 'state': 'added',
                 'why': None, 'result': None, 'result_at': None, 'asked_at': None,
-                'revision': 1, 'added_by': copy.deepcopy(paired_by) or None,
+                'revision': 1, 'added_by': rec.copied(paired_by) or None,
                 'added_at': legacy.get('paired_at'), 'renamed_by': None, 'renamed_at': None,
                 'removed_by': None, 'removed_at': None, 'history_due': None,
                 'serial_end': prc.serial_end(legacy.get('printer_serial')),
@@ -4891,7 +4895,7 @@ class Relay:
         front server), and the record, which holds the whole serial number, is removed. A
         refused removal is tried again at each round; line `paired_printer_record_removed`."""
         with self._lock:
-            legacy = copy.deepcopy(group.legacy)
+            legacy = rec.copied(group.legacy)
         if not isinstance(legacy, dict) or self._others_may_write():
             return
         fresh, _marker = self._read(rec.paired_name(group_id), 'paired-printer record')
@@ -4901,12 +4905,12 @@ class Relay:
         if record is None and fresh is not None:
             return                          # the upgrade is not written yet
         if fresh is not None and record is not None:
-            moved = {key: copy.deepcopy(fresh.get(key)) for key in prc.MOVED}
+            moved = {key: rec.copied(fresh.get(key)) for key in prc.MOVED}
             if moved != record.get('upgrade_copy'):
                 def change(current, moved=moved):
                     if current.get('upgrade_copy') == moved:
                         return None
-                    current.update(copy.deepcopy(moved))
+                    current.update(rec.copied(moved))
                     current['upgrade_copy'] = moved
                     return current
                 try:
