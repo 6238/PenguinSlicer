@@ -49,6 +49,7 @@ from penguin_delivery_connector.log_file import LogFile
 from penguin_delivery_connector.telling import Telling
 from penguin_delivery_connector.printer import WHOLE_REPORT_SECONDS, PrinterLink
 from penguin_delivery_connector.printer_messages import PrinterMessages
+from penguin_delivery_connector.real_time import RealTime, counts_sleep
 from penguin_delivery_connector.relay_client import (ChallengeDetected, RelayClient, RelayError,
                                                   Removed, TokenRejected, Unpaired)
 from penguin_delivery_connector.retrying import FIRST_WAIT_S
@@ -470,8 +471,8 @@ RUN_TWICE = ('The printer connector is already running from this folder, in anot
              'Leave that one running, or stop it there first.')
 
 
-def _start_printer(args, telling, *, clock, wall, home, os_name, writer, printer_messages,
-                   telemetry, searcher):
+def _start_printer(args, telling, *, clock, wall, real_time, home, os_name, writer,
+                   printer_messages, telemetry, searcher):
     """`start_printer(entry)` for the run loop: one printer's link and looking (the several
     printers design: one link and one `Looking` for each printer), its notes naming the
     printer, its messages tagged with its id, its found address written through the one
@@ -485,7 +486,8 @@ def _start_printer(args, telling, *, clock, wall, home, os_name, writer, printer
                            ports=entry.printer_ports(), clock=clock,
                            on_printer_message=lambda payload, at: printer_messages.arrived(
                                payload, at, printer=entry.printer or None),
-                           wall_clock=wall, whole_report_seconds=args.whole_report_seconds)
+                           wall_clock=wall, whole_report_seconds=args.whole_report_seconds,
+                           real_time=real_time)
         found_by = entry.printer_found_by or 'typed'
         watch = telemetry_module.PrinterWatch(told, clock, address=entry.printer_ip,
                                               found_by=found_by, name=entry.name)
@@ -538,10 +540,11 @@ def _run_locked(args, config, *, telling, download_dir, clock, wall, boot, home)
                                 download_dir=download_dir)
     telemetry.printer_messages = printer_messages
     telling.telemetry = telemetry
+    real_time = RealTime(clock, wall, counts_sleep() if clock is time.monotonic else None)
     os_name = telemetry.platform.get('os') or ''
     tools = network_tools(os_name, clock=clock)
-    start = _start_printer(args, telling, clock=clock, wall=wall, home=home, os_name=os_name,
-                           writer=writer, printer_messages=printer_messages,
+    start = _start_printer(args, telling, clock=clock, wall=wall, real_time=real_time,
+                           home=home, os_name=os_name, writer=writer, printer_messages=printer_messages,
                            telemetry=telemetry, searcher=looking.Searcher())
 
     def start_record_for(entry):
@@ -562,7 +565,7 @@ def _run_locked(args, config, *, telling, download_dir, clock, wall, boot, home)
                    sync_taking_seconds=args.sync_taking_seconds,
                    start_poll_seconds=args.start_poll_seconds,
                    retry_seconds=args.retry_seconds, writer=writer, start_printer=start,
-                   start_record_for=start_record_for, home=home,
+                   start_record_for=start_record_for, home=home, real_time=real_time,
                    check_addition=check_printer(
                        read_certificate=tools.read_certificate,
                        serial_check_s=args.serial_check_seconds,

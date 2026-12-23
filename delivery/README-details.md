@@ -1285,7 +1285,10 @@ cannot know whether the command went never says it did, so the relay keeps answe
    picture older than 15 s (`FRESH_REPORT_SECONDS`), one without the main state, one that
    shows a print going on, or while an earlier start holds the printer, and never without
    its note on the disk (`delivery.start_not_recorded`). A start command that raises is
-   never sent again: the printer's report decides.
+   never sent again: the printer's report decides. Nor is one sent when, right before it,
+   the gate was asked more than 60 s ago (`GATE_YES_SECONDS`) or the picture is older than
+   15 s, a sleep of the computer included
+   (`delivery.printer_unreachable_at_start`; [below](#how-a-start-is-decided)).
 7. Hold the printer and wait for the evidence of what became of the command (see
    [How a start is decided](#how-a-start-is-decided)): seen going is success; a proven end
    of ours is success (finished) or `delivery.printer_error_at_start`; five minutes
@@ -1314,6 +1317,26 @@ fields they carry. It is **fresh** while the last document of any kind is at mos
 print is going on: its snapshot reads `unrecognised` ("no main state reported yet"), it
 is never free, and the connector treats it as it treats an old one: it asks the printer for
 a whole report every `REPORT_REQUEST_SECONDS` and waits.
+
+**A sleep of the computer counts.** `time.monotonic`, on which the connector measures its
+waits, stands still while a computer that runs Linux or macOS sleeps, so a report from before
+the sleep would read as seconds old hours later. The ages a start or a print stop rests on are
+therefore measured by `real_time.RealTime`, the longest that any of three clocks shows:
+
+| Clock | In a sleep (by the systems' documentation) |
+|---|---|
+| The connector's own, `time.monotonic` | Linux and macOS: stands still. Windows: goes on |
+| The one that counts sleep, `real_time.counts_sleep()` | Linux, `CLOCK_BOOTTIME`, and macOS, `CLOCK_MONOTONIC`: goes on. Windows: none, and none needed |
+| The wall clock | Goes on, and anyone may set it: it counts only when it is more than `WALL_STEP_S` (5 s) ahead of the connector's own, so a time server's small correction ages nothing, and one put back makes nothing younger |
+
+Measured so: the printer's report (`report_age_s`, for every whole, fresh picture); the start
+gate's yes, and the report once more, right before the start command; the main loop's last look
+at the printer, on which a print stop rests (`print_sighting.SIGHT_SECONDS`, 15 s), and the
+watch a print stop names, broken by two minutes with no look (`WATCH_GAP_SECONDS`); and the
+start wait's last look: a gap of two minutes there means that the connector could not watch, so
+an end of our print found after the sleep counts as below. The times that only settle a hold
+stay on the connector's own clock: a sleep makes those waits longer, never shorter. Tests:
+`connector/tests/test_connector_computer_sleep.py`.
 
 **The printer is free** only on a whole, fresh picture whose main state positively means
 no print: `IDLE`, or the previous print's end (`FINISH`, `FAILED`, `IDLE` with an error
@@ -1374,7 +1397,8 @@ outlives the connector and the relay, alone or together:
   pictures show no print going on, or a print going settles it, unless the relay names
   the start (below). A note about another printer (the connector was paired again since) is
   set aside. A note that cannot be written means no start command: the file is removed
-  and the job ends `delivery.start_not_recorded`.
+  and the job ends `delivery.start_not_recorded`. A fault of the connector's own between the
+  command and the hold (`handle_job`) takes the hold from the note, as a restart does.
 - **The relay.** Every job document names the printer's last start granted
   (`previous_start`: its job id, file name and age; or the job itself, offered again with
   `start_granted` and `start_granted_age_s`), so a connector restarted while the relay ran
