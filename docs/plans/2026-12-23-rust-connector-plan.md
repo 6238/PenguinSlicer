@@ -59,6 +59,16 @@ printers did since the last line, in order; the key is left out when there is no
 `{"printer": <serial number>, …}` with `"connected": true`, `"connected": false` or
 `"message": {…}`, the last a whole message of the printer's report topic as the printer sends it.
 
+Four more say what a connection goes through and how a message came. A test that does not ask for
+them never sends them:
+
+| Event | What it says |
+|---|---|
+| `"connecting": true` | A try to connect begins |
+| `"failed": <reason>`, with `detail` and `next_try_s` | The try failed, the reason one of `refused`, `timeout`, `no_route` and `access_code`. The next begins with another `connecting` |
+| `"connected": false` with `why` | The connection was lost, in the words of the connection's own end. `"connected": true` may carry `tls_version` |
+| `"raw": <base64>` | A message as its bytes, for one that is not a JSON object, or whose bytes the test compares |
+
 - **When they are read:** as soon as the process reads the line, once it has taken the line's
   clock, and before it begins the command or goes on from the answer. An event that comes with a
   line while another is still being read is read after that one. So both connectors make their
@@ -109,7 +119,7 @@ What the process does as `run` does, and what it leaves out:
 | `sleep` | `seconds` | Nothing but the clock, moved on |
 | `connect` | `printer` (its serial number) | Nothing. The connector began its connection to the printer, for the first time or again; the printer's events begin with this answer |
 | `ask_report` | `printer` | Nothing. The connector asked the printer for a whole report |
-| `upload` | `printer`, `name`, `file` (a path in `home`), `size` | `ok`, or `failed` with a sentence |
+| `upload` | `printer`, `name`, `file` (a path in `home`), `size` | `ok`, or `failed` with a sentence, or `fault` with `kind` and `message`: an error of the connector's own inside the upload, which it catches and reports |
 | `delete` | `printer`, `name` | `outcome` (`removed`, `not_on_printer` or `failed`) and `said` |
 | `start` | `printer`, `name`, `source` (the job's `print_from`, or null) | `accepted` true or false; or `failed`: the command raised, and may have reached the printer |
 | `stop` | `printer`, `sequence_id` | `accepted`: whether the message left for the printer |

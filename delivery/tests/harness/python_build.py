@@ -14,6 +14,7 @@ Run with `--serve <descriptor>` it is the one Python with everything imported th
 process for each connector (wire.py's `_Forks`). It imports nothing of the harness."""
 
 import base64
+import errno
 import itertools
 import json
 import os
@@ -213,8 +214,8 @@ class Session:
 # --- the printer -----------------------------------------------------------------------------
 
 class _Message:
-    def __init__(self, document):
-        self.payload = json.dumps(document).encode()
+    def __init__(self, payload):
+        self.payload = payload
 
 
 class _Sent:
@@ -231,12 +232,46 @@ class _Sent:
         return self._accepted
 
 
+class _Socket:
+    def __init__(self, tls_version):
+        self._tls_version = tls_version
+
+    def version(self):
+        return self._tls_version
+
+
 class _Paho:
     """The MQTT client under the printer library, as far as `PrinterLink` uses it."""
+
+    _reconnect_min_delay, _reconnect_max_delay = 1, 120
+    _reconnect_delay = None
+    tls_version = None
 
     def __init__(self, library):
         self._library = library
         self.on_message = library.read
+        self.on_pre_connect = self.on_connect_fail = None
+
+    def socket(self):
+        return _Socket(self.tls_version)
+
+    def failed(self, event):
+        """A try that failed, as paho says it: its callback inside the handler of the error,
+        or, for a refused login, the connection's own answer."""
+        library, next_try = self._library, event.get('next_try_s')
+        # What `PrinterLink` reads the next wait from: paho doubles the last one.
+        self._reconnect_delay = None if next_try in (None, 1) else next_try / 2
+        if event['failed'] == 'access_code':
+            refused = _Reason(event.get('detail') or 'Not authorized')
+            library.on_connect_handler(library, self, None, {}, refused, None)
+            library.on_disconnect_handler(library, self, None, {}, refused, None)
+            return
+        if event['failed'] not in ATTEMPT_ERRORS:
+            raise Mistake(f'unknown reason of a failed try: {event}')
+        try:
+            raise ATTEMPT_ERRORS[event['failed']](event.get('detail'))
+        except OSError:
+            self.on_connect_fail(self, None)
 
     def publish(self, _topic, payload, qos=0):
         message = json.loads(payload)
@@ -264,6 +299,44 @@ class _Paho:
         pass
 
 
+class _Reason(str):
+    """paho's reason code: a name, and a value that says whether it is a failure."""
+
+    value = 135
+    is_failure = True
+
+    def getName(self):  # noqa: N802  (paho's name)
+        return str(self)
+
+
+class _OnlyWords(OSError):
+    """An error whose text is the one given."""
+
+    def __init__(self, words, number):
+        super().__init__(number, words)
+        self._words = words
+
+    def __str__(self):
+        return self._words
+
+
+class _Refused(_OnlyWords, ConnectionRefusedError):
+    pass
+
+
+class _TimedOut(_OnlyWords, TimeoutError):
+    pass
+
+
+ATTEMPT_ERRORS = {
+    'refused': lambda words: _Refused(words or '[Errno 111] Connection refused',
+                                      errno.ECONNREFUSED),
+    'timeout': lambda words: _TimedOut(words or 'timed out', errno.ETIMEDOUT),
+    'no_route': lambda words: _OnlyWords(words or '[Errno 113] No route to host',
+                                         errno.EHOSTUNREACH),
+}
+
+
 class _MqttClient:
     """The printer library's MQTT client: it merges each message one level deep and keeps
     what it holds across a reconnect, as bambulabs_api's does."""
@@ -287,9 +360,24 @@ class _MqttClient:
         return True
 
     def read(self, _client, _userdata, message):
-        for key, value in json.loads(message.payload).items():
+        document = json.loads(message.payload)
+        if not isinstance(document, dict):
+            return                          # the real one raises here, and paho goes on
+        for key, value in document.items():
             self.held.setdefault(key, {}).update(value)
         self.on_message_handler(self, None, None, message)
+
+
+class _BrokenFiles:
+    """The printer library's file transfer, failing inside the library with an error that is
+    none of the network's."""
+
+    def __init__(self, fault):
+        self._fault = fault
+
+    @property
+    def ftps(self):
+        raise type(self._fault['kind'], (Exception,), {})(self._fault['message'])
 
 
 class Library:
@@ -303,14 +391,24 @@ class Library:
 
     def take(self, event):
         client = self.mqtt_client
+        paho = client._client
         if 'message' in event:
-            client._client.on_message(None, None, _Message(event['message']))
+            paho.on_message(None, None, _Message(json.dumps(event['message']).encode()))
+        elif 'raw' in event:
+            paho.on_message(None, None, _Message(base64.b64decode(event['raw'])))
+        elif event.get('connecting') is True:
+            paho.on_pre_connect(paho, None)
+        elif 'failed' in event:
+            paho.failed(event)
         elif event.get('connected') is True:
             self._connected = True
+            paho.tls_version = event.get('tls_version')
             client.on_connect_handler(client, None, None, None, 0, None)
         elif event.get('connected') is False:
             self._connected = False
-            client.on_disconnect_handler(client, None, None, None, None, None)
+            why = event.get('why')
+            client.on_disconnect_handler(client, None, None, None,
+                                         None if why is None else _Reason(why), None)
         else:
             raise Mistake(f'unknown event: {event}')
 
@@ -356,6 +454,10 @@ class Printer(printer_module.PrinterLink):
                                 file=os.path.abspath(local_path), size=size)
         if 'failed' in answer:
             raise printer_module.UploadFailed(answer['failed'])
+        if 'fault' in answer:
+            self._printer.ftp_client = _BrokenFiles(answer['fault'])
+            return super().upload(local_path, remote_name, progress=progress,
+                                  cancelled=cancelled)
         if progress is not None:
             progress(size, size)
         return f'the printer has all {size} bytes'
