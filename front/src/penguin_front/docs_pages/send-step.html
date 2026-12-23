@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="165d6f1f633064efbd8609bf88390de5da4edf0cb887376a23fbafeb8dec771b">
+<meta name="penguin-docs-inputs" content="c4ef8df38eefaae5bdcec4e0d86e6f2693a3ee19fd9f6c6d31df2e6f73e8b308">
 <title>The Send step and the print card · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -332,8 +332,8 @@ the printer says, marked as the printer's, with the fault's error code. If the p
 sentence for the code, the message says so, for example &quot;The printer reports 0500-8061 and gives no
 description of it.&quot; A grey line marked as PenguinSlicer's note may add a hint under it. Then comes
 what to do at the printer. No expected finish is shown while it waits. This is a stage, not an end:
-once the person acts, the print goes on. A warning about the printer's camera or build plate can also be
-answered on the card (<a href="/docs/send-step#try-again-and-ignore-and-continue">Try again and Ignore and continue</a>).</li>
+once the person acts, the print goes on. A warning about the printer's camera or build plate, or that
+the print seems to be failing, can also be answered on the card (<a href="/docs/send-step#try-again-and-ignore-and-continue">Try again and Ignore and continue</a>).</li>
 </ul>
 <p>The card leaves out a figure the printer has not given, rather than showing a blank. While the printer
 gives no time left, the card estimates it from the sliced file's print time, counted from the send,
@@ -358,14 +358,17 @@ told. Then stop the print on the printer's touchscreen.</li>
 same rights. Pause a print, and resume one you paused, on the printer's touchscreen.</p>
 <p>Nobody has yet tried, on a real printer, a stop while the printer prepares without a pause.</p>
 <h3 id="try-again-and-ignore-and-continue">Try again and Ignore and continue</h3>
-<p>These stand on the card while the print is paused on one of two kinds of warning. About the printer's
+<p>These stand on the card while the print is paused on one of three kinds of warning. About the printer's
 camera: error codes 0500-8072, 0500-8084, 0500-8085, 0500-8086, 0500-8092 and 0C00-8034. About the build
-plate: 0500-8051, 0500-8061, 0500-8062, 0500-806E and 0500-808C. They are offered on an H2S only, and
+plate: 0500-8051, 0500-8061, 0500-8062, 0500-806E and 0500-808C. That the print seems to be
+failing: 0300-8003, which has <strong>Ignore and continue</strong> only. They are offered on an H2S only, and
 need a printer connector that is up to date; <a href="/docs/run-the-printer-connector#restart-it">restart it</a> to update it.</p>
 <ul>
 <li><strong>Try again</strong> has the printer make its check once more.</li>
 <li><strong>Ignore and continue</strong> goes on with the print without the check. It asks first, and names the risk. For a
-camera warning that is &quot;The printer's camera checks may miss a problem with this print.&quot;</li>
+camera warning that is &quot;The printer's camera checks may miss a problem with this print.&quot; For a
+print that seems to be failing it is &quot;If the print is failing, going on wastes filament, and loose plastic can damage
+the printer.&quot;</li>
 </ul>
 <p>While the answer is on its way, a line says who pressed what, such as &quot;Sam Rivera pressed Try again.
 Waiting for the printer.&quot;, and the buttons go. If the same warning comes back, the card says &quot;The same

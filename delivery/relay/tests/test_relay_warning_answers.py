@@ -124,7 +124,7 @@ def refused(answer, code):
     assert (answer.status, answer.body['code']) == (409, code)
 
 
-# -- which warnings, and the two sets ---------------------------------------------------------
+# -- which warnings, and their sets -----------------------------------------------------------
 
 def test_a_camera_warning_goes_to_the_connector_and_the_print_goes_on(bench, stopped_on):
     job = stopped_on()
@@ -152,7 +152,7 @@ def test_a_camera_warning_goes_to_the_connector_and_the_print_goes_on(bench, sto
 
 
 @pytest.mark.parametrize('code, report', [
-    ('03008003', {}),                                   # a failing print: on no list
+    ('0C008043', {}),                                   # filament on the nozzle: on no list
     (CAMERA, {'err': '0'}), (CAMERA, {'err': None}),       # no mark of the pause
     (CAMERA, {'err': '40500806E'}),                     # a mark of another warning
     (CAMERA, {'job_attr': 0x20}),                       # a laser job
@@ -179,6 +179,18 @@ def test_a_model_with_no_evidence_of_its_pauses_keeps_the_text_and_no_buttons(be
     assert warned(bench) is None
     assert 'ignore it' not in current(bench)['at_the_printer']
     refused(press(bench, job, warning='q' + '0' * 16), 'delivery.warning_gone')
+
+
+def test_a_print_that_seems_to_be_failing_only_goes_on_and_the_printer_is_told_to_resume(
+        bench, stopped_on):
+    job = stopped_on('03008003')
+    assert (warned(bench)['set'], warned(bench)['answers']) == ('failing', ['ignore'])
+    refused(press(bench, job, 'try_again'), 'delivery.warning_gone')
+    assert record(bench) is None
+    assert press(bench, job).status == 202
+    given = sync(bench, paused(job, '03008003'), job=job)['warning_answer']
+    assert (given['answer'], given['print_error']) == ('try_again', 0x03008003)
+    assert warned(bench)['answer']['answer'] == record(bench)['answer'] == 'ignore'
 
 
 def test_an_earlier_connector_shows_the_text_and_no_buttons(bench, stopped_on):
@@ -512,7 +524,8 @@ def test_the_reading_of_the_pause(report, expected):
 
 @pytest.mark.parametrize('name, camera_works, kind', [
     ('printer-waiting-with-hint', False, None), ('printer-waiting-for-person', False, None),
-    ('printer-warning-bed', True, None), ('printer-warning-answer-accepted', False, 'asked'),
+    ('printer-warning-bed', True, None), ('printer-warning-failing', True, None),
+    ('printer-warning-answer-accepted', False, 'asked'),
     ('printer-warning-answer-refused', False, 'refused')])
 def test_the_page_is_given_the_examples_warning(bench, camera, stopped_on, name, camera_works,
                                                 kind):

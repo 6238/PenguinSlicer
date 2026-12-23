@@ -95,9 +95,9 @@ such a stop does not seem to take, stop the print on the printer's touchscreen.
 
 ## Answer a warning
 
-Before and during a print, the printer checks its cameras and its build plate, and it pauses when
-something looks wrong. Sometimes the check is mistaken. For many of these warnings the print card
-offers two buttons, so that you can answer without going to the printer.
+Before and during a print, the printer checks its cameras, its build plate and the print itself, and it pauses
+when something looks wrong. Sometimes the check is mistaken. For many of these warnings the print card
+offers buttons, so that you can answer without going to the printer.
 
 ![The print card while the printer waits on a warning about the build plate, with Take a picture, Try again and Ignore and continue](picture:print-card-warning)
 
@@ -107,7 +107,7 @@ offers two buttons, so that you can answer without going to the printer.
   **Go back** closes it and changes nothing.
 
 When PenguinSlicer can take a picture with the printer's camera, **Take a picture** stands beside them. The
-picture is there to help you decide. The two buttons work without one, and PenguinSlicer does not judge what it shows.
+picture is there to help you decide. The buttons work without one, and PenguinSlicer does not judge what it shows.
 
 Anyone in the Onshape group can answer, and the card names who did. One press answers one warning. If the
 printer then stops on another check, or on the same one again, the card asks again.
@@ -118,6 +118,10 @@ A warning about the build plate, such as a plate that is missing or an object le
 it is true, going on can damage the printer. So both buttons first ask "Is the build plate in place and
 clear?" To find out, look at the printer, ask someone who is there, or press **Take a picture**. A picture may not
 show thin or clear plastic. If you cannot tell, someone at the printer can, and **Stop print** ends the print.
+
+The printer also pauses when the print seems to be failing. Its own sentence then speaks of spaghetti: loose, tangled
+filament. Then only **Ignore and continue** is there, since the printer has nothing to check again. Look at the print, or
+press **Take a picture**. To give the print up, press **Stop print**.
 
 Once you confirm, the buttons go and the card says that it is waiting for the printer. Then the print goes on, or
 the card shows what the printer stopped on next. If the card says that the printer did not accept the

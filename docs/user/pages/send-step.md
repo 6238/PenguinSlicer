@@ -256,8 +256,8 @@ step.
   sentence for the code, the message says so, for example "The printer reports 0500-8061 and gives no
   description of it." A grey line marked as PenguinSlicer's note may add a hint under it. Then comes
   what to do at the printer. No expected finish is shown while it waits. This is a stage, not an end:
-  once the person acts, the print goes on. A warning about the printer's camera or build plate can also be
-  answered on the card ([Try again and Ignore and continue](send-step.md#try-again-and-ignore-and-continue)).
+  once the person acts, the print goes on. A warning about the printer's camera or build plate, or that
+  the print seems to be failing, can also be answered on the card ([Try again and Ignore and continue](send-step.md#try-again-and-ignore-and-continue)).
 
 The card leaves out a figure the printer has not given, rather than showing a blank. While the printer
 gives no time left, the card estimates it from the sliced file's print time, counted from the send,
@@ -287,14 +287,17 @@ Nobody has yet tried, on a real printer, a stop while the printer prepares witho
 
 ### Try again and Ignore and continue
 
-These stand on the card while the print is paused on one of two kinds of warning. About the printer's
+These stand on the card while the print is paused on one of three kinds of warning. About the printer's
 camera: error codes 0500-8072, 0500-8084, 0500-8085, 0500-8086, 0500-8092 and 0C00-8034. About the build
-plate: 0500-8051, 0500-8061, 0500-8062, 0500-806E and 0500-808C. They are offered on an H2S only, and
+plate: 0500-8051, 0500-8061, 0500-8062, 0500-806E and 0500-808C. That the print seems to be
+failing: 0300-8003, which has **Ignore and continue** only. They are offered on an H2S only, and
 need a printer connector that is up to date; [restart it](run-the-printer-connector.md#restart-it) to update it.
 
 - **Try again** has the printer make its check once more.
 - **Ignore and continue** goes on with the print without the check. It asks first, and names the risk. For a
-  camera warning that is "The printer's camera checks may miss a problem with this print."
+  camera warning that is "The printer's camera checks may miss a problem with this print." For a
+  print that seems to be failing it is "If the print is failing, going on wastes filament, and loose plastic can damage
+  the printer."
 
 While the answer is on its way, a line says who pressed what, such as "Sam Rivera pressed Try again.
 Waiting for the printer.", and the buttons go. If the same warning comes back, the card says "The same

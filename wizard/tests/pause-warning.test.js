@@ -117,6 +117,17 @@ for (const [name, example, offered] of [['a camera to look with', BED, 'Take a p
   });
 }
 
+test('a print that seems to be failing: Ignore and continue alone, after a question that fits it, with a picture offered', async () => {
+  const t = await setUp('printer-warning-failing.json');
+  assert.deepEqual(labels(t.warning()), [['Ignore and continue', false]]);
+  assert.equal(t.warning().buttons[0].question, 'Ignore this warning and go on with the print? If the print is failing, going on wastes filament, and loose plastic can damage the printer.');
+  assert.equal(t.warning().picture.label, 'Take a picture');
+  assert.equal(t.card().waiting.todo, 'To go on with the print as it is, press Ignore and continue.');
+  assert.deepEqual(await t.press('try_again'), { ok: false });
+  await t.press('ignore');
+  assert.deepEqual(t.sent(), [{ print: 'j8c03a5f1', warning: 'q7c4e19a05b3d8f62', answer: 'ignore' }]);
+});
+
 test('a picture stands beside its own pause only, and the buttons are on while it is taken, once it is there and after', async () => {
   const camera = fakeCamera();
   const t = await setUp(BED, { camera });
