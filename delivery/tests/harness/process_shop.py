@@ -39,7 +39,8 @@ PRINTER_POLL_SECONDS = 5.0
 
 class ProcessShop(Shop):
     """`seconds` are the settings of time of `open`, `rand` its numbers, `start` how a
-    connector's process is started (wire.py), `connector_clock_offset` how far both clocks of
+    connector's process is started (wire.py) or the class that is one instead
+    (in_process.py), `connector_clock_offset` how far both clocks of
     the connector's computer are off."""
 
     def __init__(self, tmp_path, *, rand=(0.5,), whole_after=0, seconds=None, start=None,
@@ -103,7 +104,7 @@ class ProcessShop(Shop):
     def _process(self, heard, home, points):
         sleep = connector_fakes.SleepBound(self.job_sleep, 'the shop connector',
                                            seconds=JOB_SLEEP_LIMIT_SECONDS)
-        process = Connector(
+        process = (self._start if isinstance(self._start, type) else Connector)(
             home, self.link, now=self.mono, wall=lambda: self() + self._clock_offset,
             sleep=lambda seconds: sleep(seconds), printers=[heard], new_codes=self._new_codes,
             rand=self.rand, seconds=self.seconds, points=points, at_point=self._point,

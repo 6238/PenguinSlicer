@@ -21,8 +21,9 @@ from penguin_delivery_relay import deliveries as dl
 from penguin_delivery_relay import errors
 
 from harness import FRESH_REPORT_SECONDS, SYNC_INTERVAL, ProcessShop
+from harness.python_build import on_one_chunk
 from link_faults import CONTENT, DOWNLOAD_FAULTS, EXCHANGES, FAULTS, Canned, ConnectorDied
-from link_faults import PROPERTY_GUARD_SECONDS, PROPERTY_SETTINGS, check_start_path, die, on_one_chunk
+from link_faults import PROPERTY_GUARD_SECONDS, PROPERTY_SETTINGS, check_start_path, die
 
 # Generous for any honest backoff, far below a tight loop (which makes one a tick).
 MAX_REQUESTS_PER_SECOND = 1.5

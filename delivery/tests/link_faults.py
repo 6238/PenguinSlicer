@@ -29,7 +29,6 @@ offers its code, a user types it (`online`), and it collects its token.
 """
 
 import dataclasses
-import functools
 import io
 import json as json_module
 import sys
@@ -69,8 +68,8 @@ PROPERTY_SETTINGS = settings(
     deadline=None, derandomize=True, database=None, report_multiple_bugs=False,
     phases=(Phase.explicit, Phase.generate),
     suppress_health_check=[HealthCheck.function_scoped_fixture, HealthCheck.too_slow])
-#: A hang guard for the tests of random sequences, in place of pyproject.toml's 30 s: each
-#: starts some two hundred processes, which on a busy machine alone comes near that.
+#: A hang guard for the tests of random sequences, in place of pyproject.toml's 30 s, which a
+#: busy machine alone comes near.
 PROPERTY_GUARD_SECONDS = 120
 CONTENT = b'sliced bytes for the stand-in printer' * 10
 
@@ -127,20 +126,6 @@ class Canned:
 
     def __exit__(self, *exc):
         return False
-
-
-def on_one_chunk(function):
-    """`function`, called with one large chunk of Python's own stack under it and all it calls.
-
-    CPython keeps its frames in chunks of 16 KB, mapped when a call needs the next one and
-    unmapped when that call returns. Code whose loop sits at the edge of a chunk maps and unmaps
-    one at every call it makes: that was a third of the time of the random sequences, and most
-    of what they cost the system. The frame `call`, which claims a stack of 512 KB it never
-    touches, makes Python map a chunk of a megabyte, and what it calls has the rest of it."""
-    def call(*args, **kwargs):
-        return function(*args, **kwargs)
-    call.__code__ = call.__code__.replace(co_stacksize=1 << 16)
-    return functools.wraps(function)(call)
 
 
 def _asked_of(app, method, path, headers, json, base):

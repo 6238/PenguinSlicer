@@ -19,8 +19,9 @@ from penguin_delivery_relay import deliveries as dl
 import link_faults
 from harness import (FRESH_REPORT_SECONDS, START_SETTLE_SECONDS, START_SLOW_SECONDS,
                      SYNC_INTERVAL, ProcessShop)
+from harness.python_build import on_one_chunk
 from link_faults import (PROPERTY_GUARD_SECONDS, PROPERTY_SETTINGS, ConnectorDied,
-                         check_start_path, on_one_chunk)
+                         check_start_path)
 from test_link_faults import assert_no_tight_loop, assert_truthful, assert_truthful_reports
 
 PREVIOUS = 'previous_part-j00000001'

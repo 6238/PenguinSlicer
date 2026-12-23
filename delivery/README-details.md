@@ -6465,7 +6465,8 @@ duplicates, slow answers, broken downloads, outages of seconds to hours, flappin
 restarts of the relay (a deploy: `Bench.restarted`, a new `Relay` on the same store) or of
 the connector between any two exchanges; Hypothesis runs random sequences of faults on both
 links. Its connector is a process of its own ([The harness](#the-harness)), as it is in every
-test of both halves here but that of the connector as released. A report's `sequence` is checked to rise within each relay process; across a
+test of both halves here but that of the connector as released and, with the Python connector,
+the random sequences. A report's `sequence` is checked to rise within each relay process; across a
 restart the relay goes on from the record's, which the contract allows to be lower.
 `tests/test_start_decided.py` plays [How a start is decided](#how-a-start-is-decided) on
 the same path: the reviewer's sequences one by one, a restart of the connector, of the relay
@@ -6482,10 +6483,9 @@ relay's url map, and no other.
 
 **The property tests are not in the fast suite.** The three of them (the two random ones
 of `test_start_decided.py` and the random faults of `test_link_faults.py`, marker
-`properties`) run 260 random sequences, some 25,000 syncs against the real relay, so
-`make -C delivery test-properties` runs them, each test in a worker of its own, before a commit
-and in every review. On Wed 2026-12-23 the three together took about 55 to 80 s of processor
-time on a busy aarch64 Linux machine. The fast suite keeps, in `tests/test_fixed_sequences.py`, one sequence written out by
+`properties`) run 260 random sequences, each test in about 25 s on a busy machine (Wed
+2026-12-23), so `make -C delivery test-properties` runs them, each in a worker of its own, before a
+commit and in every review. The fast suite keeps, in `tests/test_fixed_sequences.py`, one sequence written out by
 hand for each of nine known faults (its docstring names them), run through the same
 functions with the same invariants. Eight of the nine (G2, G4, G9, G12, G13, N1, N2, N7) are
 caught by the random sequences as well, as seen on Wed 2026-12-23 with each fault put back.
@@ -6498,14 +6498,16 @@ reported as it was found, never shrunk (`PROPERTY_SETTINGS` in `tests/link_fault
 Hypothesis takes pytest-timeout's failure for a failing example too, and shrinking it could
 run for five minutes past the limit. So each property test ends within its time limit plus one
 more run of the sequence that failed, a few seconds at most. The limit is 120 s
-(`PROPERTY_GUARD_SECONDS` in `tests/link_faults.py`), since they start some hundreds of processes
-between them. It is a hang guard, far above what a test takes: a limit reached on a busy
+(`PROPERTY_GUARD_SECONDS` in `tests/link_faults.py`). It is a hang guard, far above what a test takes: a limit reached on a busy
 machine would look like a failing sequence.
 
-**Two things keep the sequences cheap.** The relay copies its records with `records.copied`, not
-`copy.deepcopy`, about forty times a sync. And each sequence runs `on_one_chunk`
-(`tests/link_faults.py`): CPython maps and unmaps a piece of its stack at every call made at the
-edge of one.
+**What the random sequences cost** is the relay's answers: each sequence plays some seventy to
+a hundred and fifty syncs, one for each second a delivery job is being taken, against the real relay. Three
+things keep them cheap. The Python connector runs in the test's own process
+(`tests/harness/in_process.py`, chosen by `tests/conftest.py`); the Rust one is a process here too.
+The relay copies its records with `records.copied`, not `copy.deepcopy`, about forty times a sync.
+And each sequence runs `on_one_chunk` (`tests/harness/python_build.py`): CPython maps and unmaps a
+piece of its stack at every call made at the edge of one, which had been a third of the time.
 
 The three property tests hear the printer through the connector's own `PrinterLink`, over
 `ShopLibrary` in `tests/link_faults.py`: a stand-in for the printer library that merges
@@ -6708,10 +6710,11 @@ is killed leaves only its files behind, and whatever it does is seen only from o
 
 | File | Holds |
 |---|---|
-| `wire.py` | The harness's end of the wire, on Python's standard library alone, since the Rust project's tests use it too: `Process`, which starts a connector, sends it commands and answers its questions, and the guard that ends a silent one after `guard_s`, which has no limit unless a test gives one |
+| `wire.py` | The harness's end of the wire, on Python's standard library alone, since the Rust project's tests use it too: `Process`, which starts a connector, sends it commands and answers its questions, the guard that ends a silent one after `guard_s`, which has no limit unless a test gives one, and `last_words`, which `tests/conftest.py` adds to a failed test: how each of its connectors stood, their last 40 lines both ways, and the machine's load |
 | `python_build.py` | The Python test build: the real run loop, relay client, settings file, note of a start and `PrinterLink`, over the wire |
 | `connector.py` | `Connector`, one such process started from its settings folder, with the session its requests go through and its answers to the printer's questions; `Messages`, the printer's side of its connection |
 | `network.py` | `Network`, what the connector finds on its network when a test turns the looking on |
+| `in_process.py` | `InProcess`, a `Connector` with no process: the Python test build called where the wire would carry a line, for the random sequences only. A death unwinds its code instead of ending it. `test_harness.py` runs one sequence of each kind through both and compares every request, look at the printer and word of the relay |
 | `process_shop.py` | `ProcessShop`, a `Shop` whose connector is a `Connector` |
 | `recording.py`, `examples/` | Whole recorded exchanges, and what records and plays them |
 
