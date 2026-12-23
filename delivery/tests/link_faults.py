@@ -29,11 +29,15 @@ offers its code, a user types it (`online`), and it collects its token.
 """
 
 import dataclasses
+import functools
+import io
 import json as json_module
+import sys
 from urllib.parse import urlsplit
 
 import requests
 from hypothesis import HealthCheck, Phase, settings
+from werkzeug.wrappers import Response
 
 from penguin_delivery_connector.config import ConnectorConfig
 from penguin_delivery_connector.relay_client import RelayClient
@@ -128,10 +132,50 @@ class Canned:
         return False
 
 
+def on_one_chunk(function):
+    """`function`, called with one large chunk of Python's own stack under it and all it calls.
+
+    CPython keeps its frames in chunks of 16 KB, mapped when a call needs the next one and
+    unmapped when that call returns. Code whose loop sits at the edge of a chunk maps and unmaps
+    one at every call it makes: that was a third of the time of the random sequences, and most
+    of what they cost the system. The frame `call`, which claims a stack of 512 KB it never
+    touches, makes Python map a chunk of a megabyte, and what it calls has the rest of it."""
+    def call(*args, **kwargs):
+        return function(*args, **kwargs)
+    call.__code__ = call.__code__.replace(co_stacksize=1 << 16)
+    return functools.wraps(function)(call)
+
+
+def _asked_of(app, method, path, headers, json, base):
+    """The answer of the WSGI application `app` to a request, asked as a server asks it. Not
+    by werkzeug's test client, whose own work is a fifth of each of the thousands of syncs of a
+    test of random sequences."""
+    scheme, _, host = base.partition('://')
+    data = b'' if json is None else json_module.dumps(json).encode()
+    environ = {
+        'REQUEST_METHOD': method, 'SCRIPT_NAME': '', 'PATH_INFO': path, 'QUERY_STRING': '',
+        'SERVER_NAME': host, 'SERVER_PORT': '443' if scheme == 'https' else '80',
+        'HTTP_HOST': host, 'SERVER_PROTOCOL': 'HTTP/1.1', 'REMOTE_ADDR': '127.0.0.1',
+        'wsgi.version': (1, 0), 'wsgi.url_scheme': scheme, 'wsgi.input': io.BytesIO(data),
+        'wsgi.errors': sys.stderr, 'wsgi.multithread': False, 'wsgi.multiprocess': False,
+        'wsgi.run_once': False,
+        **{f'HTTP_{name.upper().replace("-", "_")}': value for name, value in headers.items()}}
+    if json is not None:
+        environ.update(CONTENT_TYPE='application/json', CONTENT_LENGTH=str(len(data)))
+    begun = []
+    body = app(environ, lambda status, headers, _error=None: begun.append((status, headers)))
+    try:
+        data = b''.join(body)
+    finally:
+        if hasattr(body, 'close'):
+            body.close()
+    status, headers = begun[-1]
+    return Response(data, status=status, headers=headers)
+
+
 class FaultyLink:
     def __init__(self, app, clock):
         self.app = app
-        self.client = app.test_client()
         self.clock = clock
         self.plan = {name: [] for name in EXCHANGES}
         self.before = {}                # exchange -> a one-shot callback run before it
@@ -147,7 +191,6 @@ class FaultyLink:
     def use_app(self, app):
         """The relay restarted: the same address now answers from a new process."""
         self.app = app
-        self.client = app.test_client()
 
     def inject(self, exchange, *faults):
         self.plan[exchange].extend(faults)
@@ -160,8 +203,7 @@ class FaultyLink:
 
     def _deliver(self, method, path, headers, json, base):
         self.delivered.append((method, path))
-        return self.client.open(path, method=method, headers=headers or {}, json=json,
-                                base_url=base)
+        return _asked_of(self.app, method, path, headers or {}, json, base)
 
     def _send(self, method, url, headers=None, json=None, timeout=None, **_ignored):
         parts = urlsplit(url)
