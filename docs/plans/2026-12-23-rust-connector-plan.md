@@ -82,7 +82,7 @@ them never sends them:
 
 | `do` | Carries | What the process does |
 |---|---|---|
-| `open` | `wire` (1), `home`, `code`, `new_codes`, `rand`, `seconds`, `additions`, `points`, and what a test turns on: `held_sync` | Starts a connector from the settings folder `home`, as `run` does. Sent once, first |
+| `open` | `wire` (1), `home`, `code`, `new_codes`, `rand`, `seconds`, `additions`, `points`, and what a test turns on: `held_sync`, `reports` | Starts a connector from the settings folder `home`, as `run` does. Sent once, first |
 | `tick` | | One pass of the main loop |
 | `addition` | | Runs the next check of an added printer that is held; `done` carries `ran`, true or false |
 | `held` | | Carries out the held sync that waits to be asked; `done` carries `ran`, true or false |
@@ -99,6 +99,11 @@ them never sends them:
   only sets it aside, and the command `held` sends it: its question is an `http` whose body has
   `hold`. While that is unanswered the harness sends the passes that `run`'s main loop goes on making.
   Left out, or false, an idle connector syncs at its rhythm.
+- `reports` turns the reports on, with the printers' messages that go with them: `{"boot": …,
+  "platform": {"os": …, "os_version": …, "machine": …, "runtime": …}}`, what the reports and the syncs say of
+  this start and its computer. They go as `run` sends them, as an `http` of
+  `/printer/connector/telemetry`. The first is `connector_started`, with how the earlier start ended from
+  the file `running` in `home`; `close` sends the last. Their waits draw from `rand` too.
 
 The connector reads and writes its real files in `home`: `config.toml`, `start.json` or
 `start-<printer>.json`, `downloads/`. A test that wants to know the token, the pairing code, the
@@ -109,7 +114,7 @@ What the process does as `run` does, and what it leaves out:
 
 - It takes `run`'s lock on `home`, reads a pairing code stored there before it offers `code`, and
   names the note of a start as `run` does: `start-<printer>.json` for a printer with an id.
-- It sends no telemetry, asks for no held sync, and does not look at the network, but where `open`
+- It sends no report, asks for no held sync, and does not look at the network, but where `open`
   turns one on.
 - It asks no question for the printer's model. The answer to the model question is the first message
   after each `connected`.

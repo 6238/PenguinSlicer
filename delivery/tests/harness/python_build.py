@@ -23,6 +23,7 @@ import sys
 import time
 import traceback
 from collections import deque
+from urllib.parse import urlparse
 
 MISTAKE = 70
 
@@ -49,7 +50,8 @@ from penguin_delivery_connector import __main__ as connector_main               
 from penguin_delivery_connector import config, pairing, paths                    # noqa: E402
 from penguin_delivery_connector import printer as printer_module                 # noqa: E402
 from penguin_delivery_connector import print_stop, run_loop, start_record        # noqa: E402
-from penguin_delivery_connector import warning_answer                            # noqa: E402
+from penguin_delivery_connector import telemetry, warning_answer                 # noqa: E402
+from penguin_delivery_connector.printer_messages import PrinterMessages          # noqa: E402
 from penguin_delivery_connector.relay_client import RelayClient                  # noqa: E402
 from penguin_delivery_connector.telling import Telling                           # noqa: E402
 
@@ -431,14 +433,15 @@ class Printer(printer_module.PrinterLink):
     """The real link, its picture made from the messages the harness gives; what goes to the
     printer otherwise is a question."""
 
-    def __init__(self, wire, entry, log):
+    def __init__(self, wire, entry, log, **heard):
         self._wire = wire
         super().__init__(entry.printer_ip, entry.printer_serial, entry.access_code,
                          model=entry.printer_model or None, log=log,
                          printer_factory=lambda *_args: Library(wire,
                                                                         entry.printer_serial),
                          ports=entry.printer_ports(), clock=lambda: Clock.now,
-                         wall_clock=lambda: Clock.wall, sleep=lambda seconds: wire.ask('sleep', seconds=seconds))
+                         wall_clock=lambda: Clock.wall,
+                         sleep=lambda seconds: wire.ask('sleep', seconds=seconds), **heard)
 
     def snapshot(self):
         picture = super().snapshot()
@@ -646,13 +649,15 @@ class Lines:
 
 class Build:
     """One connector, made as `run` makes it (`__main__._run_locked`) but for what the wire
-    leaves out: telemetry, the looking at the network, and the held sync unless it is asked for."""
+    leaves out unless `open` turns it on: the reports, the held sync and the looking at the
+    network."""
 
     def __init__(self, wire, faults):
         self.wire = wire
         self.faults = faults
         self.additions = SetAside()
         self.held_syncs = SetAside()
+        self.reports = self.running = self.telling = None
         self.loop = None
         wire.commands = {'open': self.open, 'tick': self.tick,
                          'addition': self.additions.run_next, 'held': self.held_syncs.run_next,
@@ -671,15 +676,33 @@ class Build:
         if not self.lock.take():
             raise RuntimeError(connector_main.RUN_TWICE)
         lines = Lines(self.wire)
-        telling = Telling(lines.show, lines, None, lambda: Clock.wall)
+        telling = self.telling = Telling(lines.show, lines, None, lambda: Clock.wall)
         settings = config.load_config(home.config)
         connector_main._settle_connector_id(settings, home.pairing_code, telling.say)
         codes = iter([message['code'], *(message.get('new_codes') or ())])
         numbers = itertools.cycle(message.get('rand') or [0.5])
 
+        relay = RelayClient(settings.backend_url, token=settings.token or None,
+                            session=Session(self.wire, settings.backend_url))
+        rand = lambda: next(numbers)                                             # noqa: E731
+        if message.get('reports'):
+            self.reports = self._reports(message['reports'], relay, settings, home, rand)
+            telling.telemetry = self.reports
+
         def start_printer(entry):
-            return Printer(self.wire, entry,
-                           lambda line: telling.note('printer_library', line)), None
+            told = telemetry.PrinterTelling(telling, entry.printer or None)
+            heard = {}
+            if self.reports is not None:
+                heard = {'on_printer_message': lambda payload, at:
+                         self.reports.printer_messages.arrived(payload, at,
+                                                               printer=entry.printer or None)}
+            link = Printer(self.wire, entry, lambda line: told.note('printer_library', line),
+                           **heard)
+            if self.reports is not None:
+                link.on_connection = telemetry.PrinterWatch(
+                    told, lambda: Clock.now, address=entry.printer_ip,
+                    found_by=entry.printer_found_by or 'typed', name=entry.name)
+            return link, None
 
         def start_record_for(entry):
             return (home.start_record if not entry.printer
@@ -690,12 +713,9 @@ class Build:
                                  serial=serial)['result']
 
         self.loop = run_loop.RunLoop(
-            settings,
-            RelayClient(settings.backend_url, token=settings.token or None,
-                        session=Session(self.wire, settings.backend_url)),
-            None, clock=lambda: Clock.now,
+            settings, relay, None, clock=lambda: Clock.now,
             sleep=lambda seconds: self.wire.ask('sleep', seconds=seconds),
-            rand=lambda: next(numbers), executor=run_loop.InlineExecutor(),
+            rand=rand, executor=run_loop.InlineExecutor(), telemetry=self.reports,
             download_dir=connector_main._ensure_download_dir(home.downloads),
             start_record_path=home.start_record, pairing_code_path=home.pairing_code,
             new_code=lambda: next(codes), telling=telling,
@@ -705,8 +725,31 @@ class Build:
                                else run_loop.InlineExecutor()),
             held_executor=self.held_syncs if message.get('held_sync') else None,
             home=home.root)
+        if self.reports is not None:
+            first = settings.first()
+            telling.note('connector_started', 'the printer connector started',
+                         paired=bool(settings.token),
+                         previous_run=telemetry.previous_run(home.running),
+                         relay_host=urlparse(settings.backend_url).hostname or '',
+                         printer_model=(first.printer_model if first is not None else None)
+                         or None)
+            telemetry.mark_run(home.running, telemetry.RUNNING)
+            self.running = home.running
         self.loop.preflight()
         self.loop.connect()
+
+    @staticmethod
+    def _reports(about, relay, settings, home, rand):
+        """The reports and the store of the printers' messages, as `run` makes them."""
+        reports = telemetry.Telemetry(
+            relay, settings, clock=lambda: Clock.now, wall=lambda: Clock.wall, rand=rand,
+            boot=about['boot'], platform=about['platform'], homes=(home.root,),
+            folders=(home.downloads,))
+        reports.printer_messages = PrinterMessages(access_code=settings.access_code or '',
+                                                   clock=lambda: Clock.now)
+        for entry in settings.printers:
+            reports.printer_messages.add_access_code(entry.access_code)
+        return reports
 
     def _take_seconds(self, seconds):
         for name, value in seconds.items():
@@ -742,6 +785,10 @@ class Build:
     def close(self, _message):
         self.loop.stop()
         self.loop.shutdown()
+        if self.reports is not None:
+            self.telling.note('connector_stopping', 'stopping', why='signal', ran_s=Clock.now)
+            self.reports.flush()
+            telemetry.mark_run(self.running, telemetry.STOPPED)
         self.lock.release()
 
 
