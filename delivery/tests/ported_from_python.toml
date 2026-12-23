@@ -1,5 +1,6 @@
 # The port list: which state of each file of the printer connector in Python was ported to the one
-# in Rust. test_ported_from_python.py says what to do when a file has changed.
+# in Rust. It holds no change to the Python connector back: `make -C delivery/connector-rust port-report`
+# says what the Rust one has still to follow, and connector-rust/scripts/port_report.py what to do then.
 #
 # `hash` is git's hash of the file as ported (`git hash-object <file>`). `rust` names the files of
 # delivery/connector-rust that answer to it, a test file's being those that hold its tests, and

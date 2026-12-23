@@ -160,21 +160,21 @@ has on the wire and the hidden options of `run`.
 ## A change to the Python connector during the port
 
 The Python connector goes on changing: the tests at the H2S will change it, and users need it mended. The
-port list catches each change.
+port list catches each change, and no change to the Python connector waits for the Rust one.
 
 - **The list** is `delivery/tests/ported_from_python.toml`. For each module of the Python connector and each of its test
   files it holds git's hash of the file as ported and the Rust files that answer to it, or a
   reason for not porting it.
-- **The test** `delivery/tests/test_ported_from_python.py` works out the hash of each file and fails when one
-  differs or is missing from the list. It names the file and prints the command that shows
-  exactly what changed, `git diff <hash ported> <file>`. It needs no git itself and no Rust.
-- **What the one who sees it fail does:** carry the change to the Rust connector with its test, or find that
+- **The port report,** `make -C delivery/connector-rust port-report`, compares git's hash of each file with the
+  list. It names each file that differs, is new or is gone, and prints the command that shows what changed,
+  `git diff <hash ported> <file>`. With `AT=<commit>` it does so for the Python connector at that commit. It is a
+  report: it fails nothing, and no suite that a change to the Python connector has to pass runs it. The
+  Rust project's `make test` ends with it.
+- **What the one who follows a change does:** carry the change to the Rust connector with its test, or find that
   it needs none, and then write the new hash. The commit says which.
-- **From when:** unit C makes the list at `3205ecd5` or the commit that merged. During the port the
-  list is on the port's branch, so the test fails there each time `main` is merged in, which each step
-  begins with. A file whose unit has not begun is only given its new hash. After the port is on `main`, the test fails in the pull request that changes the
-  Python connector. That is the design's rule, a change is made in both.
-- **Why it is not in the Rust connector's folder:** any change in that folder makes a new connector
+- **When:** each time `main` has moved, in a piece of work of its own. Until the Rust connector is the one people use, it
+  may be behind the Python one; before it is offered to anyone, the port report must name nothing.
+- **Why the list is not in the Rust connector's folder:** any change in that folder makes a new connector
   version, and every user would download it for a comment changed in Python.
 
 The list says that something changed. **What catches a wrong port** is that both connectors pass the same tests

@@ -1,4 +1,4 @@
-.PHONY: install test lint build
+.PHONY: install test lint build port-report
 
 CARGO ?= cargo
 FEATURES = --locked --offline --features test-build
@@ -13,6 +13,10 @@ test:
 
 lint:
 	cd $(CURDIR) && $(CARGO) fmt --check && $(CARGO) clippy $(FEATURES) --all-targets -- -D warnings
+
+# What there is to follow of the Python connector, here or AT=<commit>. It fails nothing.
+port-report:
+	@python3 $(CURDIR)/scripts/port_report.py $(if $(AT),--at "$(AT)")
 
 # This computer's file, in out/, built as the released ones are.
 build:

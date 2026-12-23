@@ -498,7 +498,8 @@ The transition is safe when both connectors pass the same second and third rows.
 
 The changes to the Python connector merge first: the camera's calibration, the finished camera, then
 the warnings. **The port of the connector itself starts from the result.** From then until the
-Python connector is retired, a change to the connector's behaviour is made in both.
+Python connector is retired, a change to the connector's behaviour is made in both, in the Python one
+first: it never waits for the Rust one, which follows in a piece of work of its own.
 
 **These parts do not depend on them and can be built now,** riskiest first.
 [The plan](../plans/2026-12-23-rust-connector-plan.md) cuts them into two units.

@@ -20,6 +20,7 @@ documentation, and no other page links to it.
 | `make test` | The fast suite, in random order, in about ten seconds once built. `SEED=<n>` runs one order again |
 | `scripts/harness.sh` | Printer delivery's tests of the relay and the connector together, run with the Rust test build. Needs `uv` and its packages |
 | `make -C ../../together test CONNECTOR=<file>` | The joined suite with this connector in the place of the Python one |
+| `make port-report` | What this connector has still to follow of the Python one. `AT=<commit>` asks it of the Python one at that commit |
 | `make lint` | The formatter's and the linter's check, a warning being a fault |
 | `make build` | This computer's file in `out/here`, built as the released files are |
 
@@ -101,8 +102,9 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
   ([How a start is decided](../README-details.md#how-a-start-is-decided)).
 - **The run loop runs on real threads in `src/run_loop/tests/threads.rs`,** put in order by signals. A
   lock held too long, or not at all, shows only there.
-- **A change to the Python connector fails a test until it is carried over here.**
-  `../tests/test_ported_from_python.py` says how.
+- **A change to the Python connector never waits for this one.** The port report, `make port-report`, names each
+  file of the Python connector that has changed since it was ported, and fails nothing. `make test` ends with it. Whoever
+  follows a change says so in the port list, `../tests/ported_from_python.toml`; `scripts/port_report.py` says how.
 - **A fault nobody foresaw ends no more than what it was in.** A panic is caught where the work was given, told as the
   report `error` with its module and line, and the connector goes on. A thread that no runner started tells its own
   (`src/faults.rs`): one of a printer's connection ends that connection, which is then made anew. The screen says
