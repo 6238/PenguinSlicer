@@ -31,8 +31,8 @@ TOKEN_REFUSED = ("PenguinSlicer no longer accepts this printer connector's pairi
 
 
 def model_answer(model):
-    """A printer's answer to the model question, as `_ShopMqtt` of link_faults.py gives the
-    H2S's."""
+    """A printer's answer to the model question, in the form the H2S answered it (the hosted
+    log, Sun 2026-12-13)."""
     return {'info': {'command': 'get_version', 'sequence_id': '0',
                      'module': [{'name': 'ota', 'product_name': f'Bambu Lab {model}'}]}}
 

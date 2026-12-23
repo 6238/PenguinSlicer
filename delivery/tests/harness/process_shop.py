@@ -33,6 +33,9 @@ SYNC_INTERVAL = 5.0
 SYNC_PRINTING_SECONDS = 10.0
 FRESH_REPORT_SECONDS = 15.0
 WARNING_REPORT_SECONDS = 3
+#: How long a connector waits between two looks at a printer that is not free.
+PRINTER_POLL_SECONDS = 5.0
+
 
 class ProcessShop(Shop):
     """`seconds` are the settings of time of `open`, `rand` its numbers, `start` how a
@@ -60,7 +63,7 @@ class ProcessShop(Shop):
         self.processes = []
         path = str(tmp_path / 'config.toml')
         save_config(ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR, path=path))
-        super().__init__(tmp_path, rand=list(rand), linked=True, whole_after=whole_after,
+        super().__init__(tmp_path, rand=list(rand), whole_after=whole_after,
                          connector_clock_offset=connector_clock_offset)
 
     def __enter__(self):

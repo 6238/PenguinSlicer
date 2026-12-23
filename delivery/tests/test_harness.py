@@ -59,7 +59,7 @@ def test_the_two_ends_of_the_wire_agree(tmp_path, connector):
 
 @pytest.mark.parametrize('name', ['START_SLOW_SECONDS', 'START_SETTLE_SECONDS',
                                   'FRESH_REPORT_SECONDS', 'WARNING_REPORT_SECONDS',
-                                  'SYNC_INTERVAL', 'SYNC_PRINTING_SECONDS',
+                                  'SYNC_INTERVAL', 'SYNC_PRINTING_SECONDS', 'PRINTER_POLL_SECONDS',
                                   'CONNECTOR_REMOVED', 'NOT_RECOGNISED', 'PAIRED_AS',
                                   'TOKEN_REFUSED'])
 def test_the_harness_has_the_run_loops_figures_and_sentences(name):

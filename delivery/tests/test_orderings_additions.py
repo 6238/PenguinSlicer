@@ -10,8 +10,6 @@ drops and repeats, end in agreement."""
 
 import pytest
 
-from penguin_delivery_relay import printer_records as prc
-
 from orderings import SERIALS, World
 from service_fakes import CONNECTOR
 

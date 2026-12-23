@@ -371,11 +371,22 @@ the harness from here on.
 The guard that looks for secrets in every report and log line looks at what the process tells and sends.
 
 `test_previous_connector.py` keeps running the Python connector as released. Tests of the tools, the
-words and the guards have no connector to choose.
+words and the guards have no connector to choose. Nor do these of the table:
+
+- `test_by_hand.py` and `test_retrying_within_the_relays_limits.py` whole: the relay alone, and figures compared.
+- In `test_together.py`, the pieces of the together run, which unit J moves with `together/`, and the four
+  tests that hold a Python function of each half to the other.
+- In `test_contracts.py`, all but the shape of every progress report.
+- In `test_connector_relay_contract.py`, the relay's own, and three requests of the Python `Telemetry`: with every
+  event of two examples, and the connection check's, which a command makes and the main loop does not. The
+  reports a run makes are held to the same examples on the process.
+
+`test_fixed_sequences.py` moved with unit D.
 
 **Finished means:** every file of the table passes with either connector; none of them imports `run_loop`; each file
 moved was seen to fail for one fault planted for it; and printer delivery's whole suite takes at most
-twice its present time with the Python connector. A run with the Rust one is added to the build workflow.
+twice its present time with the Python connector. The run with the Rust one, on this machine and in the
+build workflow, waits for unit E and is unit J's.
 
 ## Unit I: looking at the network
 

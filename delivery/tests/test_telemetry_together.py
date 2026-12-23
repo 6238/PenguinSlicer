@@ -20,7 +20,6 @@ import pytest
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import pairing
 from penguin_delivery_connector import telemetry as tm
-from penguin_delivery_connector.relay_client import RelayClient
 from penguin_delivery_relay import RelaySettings
 
 import connector_fakes
