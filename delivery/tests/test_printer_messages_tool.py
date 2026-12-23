@@ -355,7 +355,8 @@ def test_dates_masks_hardware_addresses_e_mail_names_and_unknown_values_are_repl
         entry(1, '2026-11-28T18:10:00.000Z', a_print(
             device={'cam': {'timelapse_path': video}},
             net={'info': [{'ip': 0, 'mask': 0, 'gw': 16885952, 'mac': 'A4:C1:38:9E:22:10'},
-                          {'mask': '255.255.240.0', 'note': 'a4-c1-38-9e-22-10'}]},
+                          {'mask': '255.255.240.0', 'note': 'a4-c1-38-9e-22-10'},
+                          {'mac': 'A4C1389E22100F3B'}]},
             upgrade_state={'idx2': 1284503377}, care=[{'id': 'hr', 'info': '5A2B17'}],
             note='mail pat.smith@school.example.org on 2026-11-27', dev_name="Pat's H2S",
             user_id='3958121', wifi_signal='-60dBm')),
@@ -365,7 +366,7 @@ def test_dates_masks_hardware_addresses_e_mail_names_and_unknown_values_are_repl
     (code, printed, err), out = cut(tmp_path, log)
     assert code == 0, err
     text = read(out)
-    for real in ('2026-11-27', '19-02-33', '240', 'A4:C1', 'a4-c1', 'pat.smith', 'Pat',
+    for real in ('2026-11-27', '19-02-33', '240', 'A4:C1', 'a4-c1', 'A4C1', 'pat.smith', 'Pat',
                  '1284503377', '5A2B17', '3958121', '16885952'):
         assert real not in text and real not in printed, real
     first, second = (m['message']['print'] for m in json.loads(text)['messages_before_start'])
