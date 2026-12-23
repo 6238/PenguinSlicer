@@ -6,11 +6,32 @@ name: Connector
 run-name: Connector ${{ inputs.commit || github.sha }}
 
 on:
+  # The Rust connector's folder, and every file outside it that its tests read or run.
   push:
     branches: [main]
-    paths: ["delivery/connector-rust/**", ".github/workflows/connector.yml"]
+    paths:
+      - "delivery/connector-rust/**"
+      - ".github/workflows/connector.yml"
+      - "delivery/connector/**"
+      - "delivery/relay/**"
+      - "delivery/simulator/**"
+      - "delivery/tests/**"
+      - "delivery/together/**"
+      - "delivery/pyproject.toml"
+      - "delivery/uv.lock"
+      - "contracts/examples/connector-relay/**"
   pull_request:
-    paths: ["delivery/connector-rust/**", ".github/workflows/connector.yml"]
+    paths:
+      - "delivery/connector-rust/**"
+      - ".github/workflows/connector.yml"
+      - "delivery/connector/**"
+      - "delivery/relay/**"
+      - "delivery/simulator/**"
+      - "delivery/tests/**"
+      - "delivery/together/**"
+      - "delivery/pyproject.toml"
+      - "delivery/uv.lock"
+      - "contracts/examples/connector-relay/**"
   workflow_dispatch:
     inputs:
       commit:
@@ -55,8 +76,25 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The relay and the Rust test build together. A job of its own: it installs Python packages, and
+  # makes nothing that is released.
+  harness:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - run: delivery/connector-rust/scripts/harness.sh
+
   pack:
-    needs: build
+    needs: [build, harness]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

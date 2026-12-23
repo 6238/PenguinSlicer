@@ -15,6 +15,7 @@ SCRIPTS = ROOT / "delivery" / "connector-rust" / "scripts"
 ACTIONS = {"actions/checkout", "actions/upload-artifact", "actions/download-artifact"}
 RUNS = {
     'delivery/connector-rust/scripts/build.sh "$SYSTEM" --release',
+    "delivery/connector-rust/scripts/harness.sh",
     "python3 delivery/connector-rust/scripts/pack.py --from systems --to connector-version",
 }
 COMMIT = "${{ inputs.commit || github.sha }}"
@@ -69,8 +70,10 @@ def _block(lines, indent):
 
 
 def _scalar(text):
+    if re.fullmatch(r'"[^"\\]*"', text):
+        return text[1:-1]
     if text.startswith("["):
-        item = r'(?:"[^"\\]*"|[\w-]+)'
+        item = r'(?:"[^"\\]*"|[\w.-]+)'
         if not re.fullmatch(rf"\[{item}(?:, {item})*\]", text):
             raise NotPlain(text)
         return [part.strip().strip('"') for part in text[1:-1].split(",")]
@@ -116,7 +119,36 @@ def faults(text):
                 found.add("form")
             if runs is not None and runs not in RUNS:
                 found.add("script")
+    if file["jobs"]["pack"].get("needs") != ["build", "harness"]:
+        found.add("everything passed")
     return found
+
+
+#: A path in a Rust file that climbs out of its folder.
+CLIMBS = re.compile(r'"(/?(?:\.\./)+[\w./-]+)"')
+#: What the Python tests here and `harness.sh` take from outside the folder.
+TAKEN = {"delivery/connector/tests/fixtures/printer-values.json", "delivery/tests/harness/wire.py",
+         "delivery/simulator/printer.py", "delivery/relay/tests/fixtures/telemetry/events.json",
+         "delivery/together/stand_in.py", "delivery/pyproject.toml", "delivery/uv.lock"}
+
+
+def read_outside():
+    """The files and folders outside the Rust connector's folder that its tests read."""
+    found = set(TAKEN)
+    folder = SCRIPTS.parent
+    for source in folder.glob("src/**/*.rs"):
+        for path in CLIMBS.findall(source.read_text(encoding="utf-8")):
+            # `/../x` follows CARGO_MANIFEST_DIR; `../x` is of the file that includes it.
+            place = (folder / path[1:] if path[0] == "/" else source.parent / path).resolve()
+            if place.exists() and not place.is_relative_to(folder):
+                found.add(place.relative_to(ROOT).as_posix())
+    return found
+
+
+def not_started_by(paths, files):
+    """The files whose change starts no build."""
+    return {file for file in files if not any(
+        file == path or (path.endswith("/**") and f"{file}/".startswith(path[:-2])) for path in paths)}
 
 
 def unlocked(script):
@@ -137,7 +169,9 @@ class Workflow(unittest.TestCase):
         plants = [
             ("permissions", "contents: read", "contents: write"),
             ("permissions", "contents: read", "contents: read\n  actions: write"),
-            ("permissions", "    needs: build", "    permissions:\n      contents: write\n    needs: build"),
+            ("permissions", "    needs: [build, harness]",
+             "    permissions:\n      contents: write\n    needs: [build, harness]"),
+            ("everything passed", "needs: [build, harness]", "needs: build"),
             ("credentials", "SYSTEM: ${{ matrix.system }}", "SYSTEM: ${{ secrets.CLOUDFLARE }}"),
             ("credentials", "SYSTEM: ${{ matrix.system }}", "SYSTEM: ${{ github.token }}"),
             ("triggers", pull, "  pull_request_target:\n"),
@@ -151,15 +185,26 @@ class Workflow(unittest.TestCase):
             ("script", '"$SYSTEM" --release', '"$SYSTEM" --release && curl example.invalid'),
             ("script", "- run: python3", "- run: ls\n      - run: python3"),
             ("form", "- run: python3", "- run: |\n          python3"),
-            ("form", "    needs: build", "    container: x\n    needs: build"),
+            ("form", "    needs: [build, harness]", "    container: x\n    needs: [build, harness]"),
         ]
         for rule, before, after in plants:
             with self.subTest(rule=rule, after=after):
                 self.assertIn(before, self.text)
                 self.assertIn(rule, faults(self.text.replace(before, after, 1)))
 
+    def test_a_change_to_a_file_the_tests_read_starts_it(self):
+        on, files = read(self.text)["on"], read_outside()
+        # The climbing paths are found, the included and the read ones.
+        self.assertIn("contracts/examples/connector-relay/picture-taken.json", files)
+        self.assertIn("delivery/connector/penguin_delivery_connector/abilities.py", files)
+        for event in ("push", "pull_request"):
+            self.assertEqual(not_started_by(on[event]["paths"], files), set(), event)
+        without = [path for path in on["push"]["paths"] if path != "delivery/connector/**"]
+        self.assertIn("delivery/connector/tests/fixtures/printer-values.json",
+                      not_started_by(without, files))
+
     def test_the_libraries_are_the_lock_files(self):
-        for script in ("build.sh", "test.sh"):
+        for script in ("build.sh", "test.sh", "harness.sh"):
             text = (SCRIPTS / script).read_text(encoding="utf-8")
             self.assertEqual(unlocked(text), [])
             planted = text.replace("--locked ", "").replace(" --locked", "")
