@@ -19,7 +19,6 @@ from penguin_slice.jobs import FINAL, JobPool, RepeatedSubmission
 from penguin_slice.part_store import PartStore, user_folder
 from penguin_slice.web import USER_KEY_HEADER, create_app, remove_job_files, slice_worker
 
-FAILSAFE_S = 10
 BOX = box_stl(20, 20, 10)
 EXAMPLES = CONTRACTS / "examples"
 HEADERS = {USER_KEY_HEADER: USER_KEY}
@@ -586,7 +585,7 @@ class TestSubmit:
             if report["state"] in FINAL:
                 break
         stream.close()
-        runner.join(FAILSAFE_S)
+        runner.join()
         assert reports[-1]["state"] == "cancelled"
         sequences = [r["sequence"] for r in reports]
         assert sequences == sorted(sequences) and len(set(sequences)) == len(sequences)
@@ -1168,7 +1167,7 @@ def wait_for_report(pool, job_id, predicate):
     report = pool.get(job_id)
     while not predicate(report):
         assert report["state"] not in FINAL, report
-        report = pool.wait(job_id, report["sequence"], timeout=FAILSAFE_S)
+        report = pool.wait(job_id, report["sequence"], timeout=None)
     return report
 
 
@@ -1201,7 +1200,7 @@ class TestReplacementAndRepeat:
         later = submit(client, plate_configuration()).get_json()
         assert later["progress"]["ahead"] == 1                     # the earlier one still holds Orca
         final = wait_for_report(pool, earlier, lambda r: r["state"] in FINAL)
-        runner.join(FAILSAFE_S)
+        runner.join()
         assert (final["state"], final["cancel_reason"]) == ("cancelled", "replaced")
         with pytest.raises(ProcessLookupError):                    # Orca was gone before the report
             os.kill(pids[0], 0)
@@ -1545,11 +1544,11 @@ def test_the_sweeper_sweeps_the_part_store(work, monkeypatch):
     thread = pool.start_sweeper(also=(store.sweep,), wait=ticks)
     assert not swept.is_set()
     ticks.tick()
-    assert swept.wait(FAILSAFE_S)
+    assert swept.wait()
     assert ticks.intervals[0] == jobs.SWEEP_INTERVAL_S == 10
     pool.shutdown()
     ticks.tick()
-    thread.join(FAILSAFE_S)
+    thread.join()
     assert not thread.is_alive()
 
 

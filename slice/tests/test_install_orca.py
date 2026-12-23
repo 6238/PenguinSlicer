@@ -46,7 +46,7 @@ class Sandbox:
 
     def run(self):
         env = dict(os.environ, PATH=f"{self.fakebin}:{os.environ['PATH']}")
-        return subprocess.run(["bash", str(self.script)], env=env, capture_output=True, text=True, timeout=60)
+        return subprocess.run(["bash", str(self.script)], env=env, capture_output=True, text=True, timeout=None)
 
 
 @pytest.fixture

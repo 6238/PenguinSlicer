@@ -5,7 +5,7 @@ starts empty."""
 import json
 import threading
 
-from helpers import FAILSAFE_S, USER_KEY
+from helpers import USER_KEY
 from penguin_slice import sentry
 from penguin_slice.limits import SettingError
 from penguin_slice.web import create_app
@@ -72,19 +72,19 @@ def test_a_write_that_waits_leaves_a_request_answered(tmp_path, monkeypatch):
 
     def waiting_write(path, document):
         entered.set()
-        release.wait(FAILSAFE_S)
+        release.wait()
     monkeypatch.setattr(sentry, "_write_json", waiting_write)
     app = create_app(tmp_path / "work", start_sweeper=False)
     log = app.extensions["penguin_slice_log"]
     log(refused("slice.no_user_key", event="slice_job"))
     load_thread = threading.Thread(target=log, args=(LOAD,), daemon=True)
     load_thread.start()
-    assert entered.wait(FAILSAFE_S)                           # the load line's thread waits on the folder
+    assert entered.wait()                           # the load line's thread waits on the folder
     client = app.test_client()
     assert client.get("/slices/j1").status_code == 400        # a request's line meanwhile: answered
     assert client.get("/slices", headers={"X-Penguin-User-Key": USER_KEY}).status_code == 200
     release.set()
-    load_thread.join(FAILSAFE_S)
+    load_thread.join()
     assert not load_thread.is_alive()
 
 

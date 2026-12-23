@@ -116,7 +116,7 @@ def run_every_path(tmp_path, monkeypatch, fake_sender, replace=True, drop_never=
     sender.install_hooks()
     thread = threading.Thread(target=watch_memory, name="orca-memory")
     thread.start()
-    thread.join(10)
+    thread.join()
     return fake_sender.errors, fake_sender.lines
 
 

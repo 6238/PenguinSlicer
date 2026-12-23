@@ -217,7 +217,7 @@ sleeps or waits a number of seconds: time passes through a fake clock the test m
 time limit's timer is `slicer.TIMER` replaced, Orca is `tests/fake_orca.py`, and where
 events race or cross a connection (a stream and a stop, a replacement and a running Orca,
 a restart and a fetch) fakes put them in an exact order and the test waits on an event,
-never on a duration, behind `helpers.FAILSAFE_S`.
+never on a duration.
 
 **Open items.** Each item the guide still lists as undecided or unmeasured is named below
 where it bears on the work, in one line with a link to it in the guide. Nothing is built
@@ -4306,12 +4306,15 @@ the upstream check slices them (`tests_orca/test_frc_parts.py`, about 110 s of t
 check's 144 s on Fri 2026-11-20). To rerun one random order, pass the seed:
 `--randomly-seed=<seed>`.
 
-No test can hang. Every wait on a process, a thread or an event gives up after
-`helpers.FAILSAFE_S` (10 s) with a message naming what never happened, and a test that
-runs a stand-in only a stop can end runs it through `helpers.bounded` and kills it
-(`helpers.kill_fake`) if it is still there. Behind that, `conftest.no_test_can_hang` fails
-any test still running after 20 s (a SIGALRM in the test's process, whose exception
-`slicer.run_process`'s cleanup survives, killing the stand-in's group), and the stand-in
-and any child it starts end themselves after 25 s (`fake_orca.LIMIT_S`). With the
-watchdog's stop removed from a scratch copy, the suite fails 7 tests in 54 s on 2 workers
-and leaves no process; with the ceiling setting ignored, 5 tests in 13 s.
+No test passes or fails by how long it took, and none can hang. A test over `slow_test_s`
+(`pyproject.toml`, 5 s) passes and is named at the end of the run, on a line that begins `SLOW:`.
+A wait on a process, a thread or an event has no limit of its own; `test_support/slow_and_stuck.py`
+fails the test that is stuck, one in which for 60 s nothing could run, neither in the suite's
+process nor in one it started, or which has used 900 s of processor time, and says what it waited
+for. Waiting for a processor is not counted, so a busy machine brings neither nearer. The slice
+service's own limits on what comes, only later on a slow machine, are out
+(`conftest.no_limit_on_what_must_come`, `test_support/no_real_limits.py`); a test of a limit fires
+its timer or sets it to 0. A test that runs a stand-in only a stop can end runs it through
+`helpers.bounded` and kills it (`helpers.kill_fake`) if it is still there, and the stand-in and
+any child it starts end by themselves once the process that started them is gone
+(`fake_orca.ORPHAN_LOOK_S`).

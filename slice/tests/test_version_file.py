@@ -16,7 +16,7 @@ VERSION = re.compile(r"\A(\d{8}T\d{6}Z)-([0-9a-f]{7})\n\Z")
 def written(tmp_path, **given):
     env = {"PATH": "/usr/bin:/bin", **{key: value for key, value in given.items() if value is not None}}
     out = tmp_path / "release-version"
-    done = subprocess.run(["sh", str(SCRIPT), str(out)], env=env, capture_output=True, text=True, timeout=30)
+    done = subprocess.run(["sh", str(SCRIPT), str(out)], env=env, capture_output=True, text=True, timeout=None)
     assert done.returncode == 0, done.stderr
     match = VERSION.match(out.read_text())
     assert match, out.read_text()
@@ -47,7 +47,7 @@ def test_the_build_moment_is_utc_now(tmp_path):
 
 
 def test_without_its_file_it_says_how_it_is_used(tmp_path):
-    done = subprocess.run(["sh", str(SCRIPT)], capture_output=True, text=True, timeout=30)
+    done = subprocess.run(["sh", str(SCRIPT)], capture_output=True, text=True, timeout=None)
     assert done.returncode == 2 and "usage: write-version.sh <file>" in done.stderr
 
 

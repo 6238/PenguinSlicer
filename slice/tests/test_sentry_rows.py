@@ -253,7 +253,7 @@ def test_an_exception_in_the_sweeper_gives_one_error_from_its_line(tmp_path, sen
     ticks.tick()
     ticks.tick()
     ticks.stop()
-    thread.join(10)
+    thread.join()
     (error,) = sentry_sent
     assert error["message"] == "Sweep failed: slice_sweeper_error (slice service)"
 

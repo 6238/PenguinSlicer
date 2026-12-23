@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from penguin_slice.mesh import orientation_footprints, read_binary_stl
+from slow_and_stuck import waiting_for
 
 TESTS = Path(__file__).resolve().parent
 FIXTURES = TESTS / "fixtures"
@@ -25,13 +26,10 @@ FAKE_ORCA = TESTS / "fake_orca.py"
 INSTALL_ORCA = SLICE_ROOT / "scripts" / "install-orca.sh"
 
 
-FAILSAFE_S = 10          # a wait on a process, a thread or an event gives up after this; reached only by a failing test
-
-
 def bounded(fn):
-    """fn() in a thread, given FAILSAFE_S to return: (returned, raised, finished). A run
-    that hangs fails its test instead of hanging the suite; the caller kills what is left
-    (kill_fake)."""
+    """fn() in a thread, waited for: (returned, raised, finished). For a run that never ends the
+    test is stuck, and fails here (test_support/slow_and_stuck.py); the caller kills what is
+    left (kill_fake)."""
     outcome = {}
 
     def target():
@@ -41,7 +39,8 @@ def bounded(fn):
             outcome["raised"] = exc
     thread = threading.Thread(target=target, daemon=True)
     thread.start()
-    thread.join(FAILSAFE_S)
+    with waiting_for("the run to return"):
+        thread.join()
     return outcome.get("returned"), outcome.get("raised"), not thread.is_alive()
 
 
@@ -283,7 +282,7 @@ class ManualTicks:
     """The sweeper's clock for a test (JobPool.start_sweeper(wait=...)): the sweeper waits on
     it for each interval, and the interval passes only when the test calls tick(); stop()
     ends the wait as the pool's closing does. `intervals` are the intervals it was asked to
-    wait. Nothing waits a duration: the failsafe is reached only by a failing test."""
+    wait. Nothing waits a duration."""
 
     def __init__(self):
         self.intervals = []
@@ -291,7 +290,7 @@ class ManualTicks:
 
     def __call__(self, interval_s):
         self.intervals.append(interval_s)
-        return self._queue.get(timeout=FAILSAFE_S)
+        return self._queue.get(timeout=None)
 
     def tick(self):
         self._queue.put(False)

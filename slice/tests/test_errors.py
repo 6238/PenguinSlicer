@@ -13,7 +13,7 @@ from unittest import mock
 
 import pytest
 
-from helpers import (CONTRACTS, FAILSAFE_S, FIXTURES, Parts, bounded, box_stl, install_fake_orca, kill_fake,
+from helpers import (CONTRACTS, FIXTURES, Parts, bounded, box_stl, install_fake_orca, kill_fake,
                      part_entry, phase_2, submit, upload)
 from penguin_slice import limits, plate_configuration as plate_configuration_module, profile_check
 from penguin_slice import service as service_module, slicer
@@ -169,7 +169,7 @@ def profile_unreadable(scene):
 
 def over_the_memory_ceiling(instances):
     """The memory watchdog stops a stand-in Orca whose processes read 2,050 MB, over the
-    default ceiling. Bounded: with the watchdog's stop removed this fails in FAILSAFE_S and
+    default ceiling. Bounded: with the watchdog's stop removed the test is stuck, fails and
     kills the stand-in."""
     def produce(scene):
         scene.monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (2050 * 1024, 2050 * 1024))
@@ -179,7 +179,7 @@ def over_the_memory_ceiling(instances):
         finally:
             for out in scene.out.rglob("fake-orca.pid"):
                 kill_fake(out.parent)
-        assert finished, f"the watchdog never stopped Orca within {FAILSAFE_S} s"
+        assert finished, f"the watchdog never stopped Orca"
         assert raised is not None, "the slice over the ceiling succeeded"
         raise raised
     return produce

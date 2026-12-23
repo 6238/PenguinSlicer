@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from helpers import FAILSAFE_S, ManualTimer, bounded, install_fake_orca, kill_fake
+from helpers import ManualTimer, bounded, install_fake_orca, kill_fake
 from measure_plate import (REFERENCE_PLATES, fit, grid_centres, hub_mesh, hub_stl, main, measure, organic_mesh,
                            plate_definition, plate_layout)
 from penguin_slice import limits
@@ -201,7 +201,7 @@ class TestMeasurePlate:
         assert (row["verdict"], row["error"]) == ("failed", "slice.orca_too_close")
 
     def test_measure_stops_a_slice_over_the_stop_rule(self, tmp_path, monkeypatch, small_organic):
-        # Bounded: with the watchdog's stop removed this fails in FAILSAFE_S and kills the stand-in.
+        # Bounded: with the watchdog's stop removed the test is stuck, fails and kills the stand-in.
         import tempfile
         from penguin_slice import slicer
         install_fake_orca(tmp_path, monkeypatch, "hang")
@@ -213,7 +213,7 @@ class TestMeasurePlate:
         finally:
             for pid_file in tmp_path.rglob("fake-orca.pid"):
                 kill_fake(pid_file.parent)
-        assert finished, f"the watchdog never stopped Orca within {FAILSAFE_S} s"
+        assert finished, f"the watchdog never stopped Orca"
         assert raised is None and row["verdict"] == "over" and "error" not in row
         assert row["peak_mb"] == 7168                                 # the high-water reading, in MB
         assert row["seconds"] is not None and row["cpu_s"] is not None

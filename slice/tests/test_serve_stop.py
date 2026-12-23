@@ -3,7 +3,7 @@ stop signals sent by the test to its own process, in an exact order.
 
 `serve` runs in the test's main thread, which is where Python runs signal handlers; a driver
 thread makes the HTTP requests and sends the signals. Every wait is on an event (a log line
-written, a progress report, the process's own return) behind FAILSAFE_S. A driver that fails
+written, a progress report, the process's own return). A driver that fails
 sends two stops, so that `serve` returns and the test fails with the driver's error."""
 import io
 import json
@@ -17,7 +17,7 @@ import urllib.request
 
 import pytest
 
-from helpers import FAILSAFE_S, BoundTimer, PassedBoundTimer, box_stl, install_fake_orca, open_gate, part_entry
+from helpers import BoundTimer, PassedBoundTimer, box_stl, install_fake_orca, open_gate, part_entry
 from penguin_slice import __main__ as cli
 from penguin_slice import jobs
 
@@ -44,7 +44,7 @@ class LogWatch(io.TextIOBase):
 
     def wait_for(self, predicate):
         with self._changed:
-            assert self._changed.wait_for(lambda: any(predicate(line) for line in self.lines), FAILSAFE_S), \
+            assert self._changed.wait_for(lambda: any(predicate(line) for line in self.lines)), \
                 "the log line never came"
             return next(line for line in self.lines if predicate(line))
 
@@ -62,7 +62,7 @@ class Client:
         request = urllib.request.Request(self.base + path, data=data, method=method,
                                          headers={**USER, "Content-Type": content_type})
         try:
-            with urllib.request.urlopen(request, timeout=FAILSAFE_S) as answer:
+            with urllib.request.urlopen(request, timeout=None) as answer:
                 return answer.status, answer.read()
         except urllib.error.HTTPError as error:
             return error.code, error.read()
@@ -74,7 +74,7 @@ class Client:
     def until(self, job, predicate):
         """The first progress report of the slice job's stream for which predicate holds."""
         request = urllib.request.Request(f"{self.base}/slices/{job}/events", headers=USER)
-        with urllib.request.urlopen(request, timeout=FAILSAFE_S) as stream:
+        with urllib.request.urlopen(request, timeout=None) as stream:
             for raw in stream:
                 if raw.startswith(b"data: "):
                     report = json.loads(raw[len(b"data: "):])
@@ -103,7 +103,7 @@ def serve_with(tmp_path, monkeypatch, drive, on_return=lambda: None):
 
     def driver():
         try:
-            drive(Client(servers.get(timeout=FAILSAFE_S).server_port), log, returned)
+            drive(Client(servers.get(timeout=None).server_port), log, returned)
         except BaseException as exc:             # noqa: BLE001 - handed back to the test
             failure.append(exc)
             os.kill(os.getpid(), signal.SIGTERM)
@@ -117,7 +117,7 @@ def serve_with(tmp_path, monkeypatch, drive, on_return=lambda: None):
         code = cli.main(["serve", "--work", str(tmp_path / "work"), "--port", "0"], stderr=log)
         on_return()
         returned.set()
-        thread.join(FAILSAFE_S)
+        thread.join()
     finally:
         signal.signal(signal.SIGTERM, previous)
     return code, log, failure[0] if failure else None
@@ -199,12 +199,12 @@ def test_once_stopped_it_answers_until_every_line_is_gathered_then_exits(tmp_pat
         first = gather(client)                                 # the front server's gathering so far
         os.kill(os.getpid(), signal.SIGTERM)
         stopped = log.wait_for(event("slice_service_stopped", how="drained"))
-        assert BoundTimer.any_started.wait(FAILSAFE_S)          # it is waiting for its lines
+        assert BoundTimer.any_started.wait()          # it is waiting for its lines
         seen["still_serving"] = client.json("GET", "/settings-table")[0] == 200 and not returned.is_set()
         seen["refused"] = client.json("POST", "/slices", plate("s9"))[1]["code"]      # one more line
         seen["answers"] = gather(client, after=max(line["n"] for answer in first for line in answer["lines"]))
         seen["stopped_n"] = stopped["n"]
-        seen["exited"] = returned.wait(FAILSAFE_S)
+        seen["exited"] = returned.wait()
     code, log, failure = serve_with(tmp_path, monkeypatch, drive)
     assert failure is None, failure
     assert code == 0 and seen["still_serving"] and seen["exited"]
@@ -226,7 +226,7 @@ def test_never_gathered_it_exits_at_the_bound_and_says_so(tmp_path, monkeypatch)
     def drive(client, log, returned):
         os.kill(os.getpid(), signal.SIGTERM)
         log.wait_for(event("slice_service_stopped", how="drained"))
-        assert BoundTimer.any_started.wait(FAILSAFE_S)
+        assert BoundTimer.any_started.wait()
         assert not returned.is_set()
         BoundTimer.made[0].fire()                               # the 10 s pass with no gathering
     code, log, failure = serve_with(tmp_path, monkeypatch, drive)
@@ -247,7 +247,7 @@ def test_the_answer_to_the_delete_that_ends_the_drain_is_written_before_serve_re
     # with it unwritten, which `on_return` sees on the line straight after serve returns.
     #
     # The wait must also end when that answer ends, not at its bound: the bound is set far
-    # beyond FAILSAFE_S, and the answer is released while serve holds the wait's lock, so the
+    # beyond and the answer is released while serve holds the wait's lock, so the
     # handler can end the answer only once serve is waiting. Only the handler's wake-up then
     # ends the wait; without it the driver's backstop wakes serve and the test fails.
     install_fake_orca(tmp_path, monkeypatch, "ok")
@@ -261,7 +261,7 @@ def test_the_answer_to_the_delete_that_ends_the_drain_is_written_before_serve_re
             if environ["REQUEST_METHOD"] == "DELETE" and environ["PATH_INFO"].endswith("/file"):
                 # The drain is done once the body is made; serve writes slice_service_stopped
                 # only after the answers being written have ended, so it is not waited for here.
-                assert release.wait(FAILSAFE_S), "serve neither waited for the answer nor returned"
+                assert release.wait(), "serve neither waited for the answer nor returned"
                 return _Closing(body, written)
             return body
         return real(host, port, held, **kwargs)
@@ -285,7 +285,7 @@ def test_the_answer_to_the_delete_that_ends_the_drain_is_written_before_serve_re
         os.kill(os.getpid(), signal.SIGTERM)
         log.wait_for(event("slice_service_stopping", stop=1))
         assert client.json("DELETE", f"/slices/{job}/file") == (200, {"job": job, "file": "deleted"})
-        if not returned.wait(FAILSAFE_S):
+        if not returned.wait():
             with waits[0]._changed:           # the backstop: wake serve so that the test can fail
                 waits[0]._changed.notify_all()
             raise AssertionError("serve's wait did not end when the last answer ended")
@@ -304,7 +304,7 @@ def test_the_answer_that_is_the_receipt_of_the_last_line_is_written_before_serve
     # Here the receipt's answer is held until serve starts its second wait for the answers
     # being written (the first is before slice_service_stopped) or has returned, whichever
     # comes first; as in the test of the DELETE above, it is released under the wait's lock,
-    # so only the handler's wake-up ends the wait, whose bound is set far past FAILSAFE_S.
+    # so only the handler's wake-up ends the wait.
     BoundTimer.reset()
     monkeypatch.setattr(cli, "TIMER", BoundTimer)
     monkeypatch.setattr(cli, "STOP_ANSWERS_S", 3600)
@@ -320,7 +320,7 @@ def test_the_answer_that_is_the_receipt_of_the_last_line_is_written_before_serve
             getattr(body, "close", lambda: None)()
             answer = json.loads(data)
             if answer["stopping"] and not answer["lines"]:            # the receipt
-                assert release.wait(FAILSAFE_S), "serve neither waited for the answer nor returned"
+                assert release.wait(), "serve neither waited for the answer nor returned"
                 return _Closing([data], written)
             return [data]
         return real(host, port, held, **kwargs)
@@ -342,9 +342,9 @@ def test_the_answer_that_is_the_receipt_of_the_last_line_is_written_before_serve
     def drive(client, log, returned):
         os.kill(os.getpid(), signal.SIGTERM)
         log.wait_for(event("slice_service_stopped", how="drained"))
-        assert BoundTimer.any_started.wait(FAILSAFE_S)          # it is waiting for its lines
+        assert BoundTimer.any_started.wait()          # it is waiting for its lines
         assert gather(client)[-1]["lines"] == []
-        if not returned.wait(FAILSAFE_S):
+        if not returned.wait():
             with waits[-1]._changed:          # the backstop: wake serve so that the test can fail
                 waits[-1]._changed.notify_all()
             raise AssertionError("serve's wait did not end when the receipt's answer ended")
@@ -367,7 +367,7 @@ def test_an_answer_still_being_written_past_the_bound_is_cut_and_logged(tmp_path
         def slow(environ, start_response):
             if environ["PATH_INFO"] == "/settings-table":
                 held.set()
-                releases[0].wait(FAILSAFE_S)        # until serve has returned
+                releases[0].wait()        # until serve has returned
             return app(environ, start_response)
         return real(host, port, slow, **kwargs)
     monkeypatch.setattr(cli, "make_server", holding)
@@ -378,13 +378,13 @@ def test_an_answer_still_being_written_past_the_bound_is_cut_and_logged(tmp_path
         releases.append(returned)
         asking.append(threading.Thread(target=client.request, args=("GET", "/settings-table"), daemon=True))
         asking[0].start()
-        assert held.wait(FAILSAFE_S)
+        assert held.wait()
         os.kill(os.getpid(), signal.SIGTERM)
     code, log, failure = serve_with(tmp_path, monkeypatch, drive)
     # The held answer is written once serve has returned: wait for it within this test, or its
     # access line reaches werkzeug's logger during the next test (seen once in 40 runs on a busy
     # machine, as test_the_output_is_json_lines_only_with_no_access_lines failing).
-    asking[0].join(FAILSAFE_S)
+    asking[0].join()
     assert not asking[0].is_alive(), "the held request never ended"
     assert failure is None, failure
     assert code == 0
@@ -556,7 +556,7 @@ def test_a_second_stop_while_waiting_for_the_lines_to_be_gathered_flushes_once_m
     def drive(client, log, returned):
         os.kill(os.getpid(), signal.SIGTERM)
         log.wait_for(event("slice_service_stopped", how="drained"))
-        assert BoundTimer.any_started.wait(FAILSAFE_S)          # waiting for its lines
+        assert BoundTimer.any_started.wait()          # waiting for its lines
         os.kill(os.getpid(), signal.SIGTERM)
     code, log, failure = serve_with(tmp_path, monkeypatch, drive)
     assert failure is None, failure

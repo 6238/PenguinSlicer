@@ -16,7 +16,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from sentry_sdk.envelope import Envelope
 
-from helpers import FAILSAFE_S
+import no_real_limits
+from slow_and_stuck import waiting_for
 
 KEY = "0123456789abcdef0123456789abcdef"      # an invented DSN key: 32 hexadecimal digits
 
@@ -42,7 +43,7 @@ class FakeIngest:
                     ingest.requests += 1
                     ingest._changed.notify_all()
                 if ingest.mode == "hold":
-                    ingest._released.wait(FAILSAFE_S)
+                    ingest._released.wait()
                 if ingest.mode == "refuse":
                     self.send_response(500)
                     self.end_headers()
@@ -74,19 +75,19 @@ class FakeIngest:
                 self.items.append({"type": item.type, "payload": payload})
             self._changed.notify_all()
 
-    def wait_for(self, predicate, seconds=FAILSAFE_S):
-        """The first item for which predicate holds, waiting on the items' event (a hang guard
-        of FAILSAFE_S, met only by a failing test)."""
-        with self._changed:
-            assert self._changed.wait_for(lambda: any(predicate(i) for i in self.items), seconds), \
-                f"the fake ingest never received the item; it has {[i['type'] for i in self.items]}"
+    def wait_for(self, predicate):
+        """The first item for which predicate holds, waiting on the items' event."""
+        with self._changed, waiting_for(lambda: "an item at the fake ingest, which has "
+                                                f"{[i['type'] for i in self.items]}"):
+            self._changed.wait_for(lambda: any(predicate(i) for i in self.items))
             return next(i for i in self.items if predicate(i))
 
-    def wait_for_requests(self, count, seconds=FAILSAFE_S):
-        with self._changed:
-            assert self._changed.wait_for(lambda: self.requests >= count, seconds), "no request reached the ingest"
+    def wait_for_requests(self, count):
+        with self._changed, waiting_for("a request at the fake ingest"):
+            self._changed.wait_for(lambda: self.requests >= count)
 
     def release(self):
+        no_real_limits.held[0] = False
         self._released.set()
 
     def errors(self):
@@ -98,10 +99,11 @@ class FakeIngest:
             return [line for i in self.items if i["type"] == "log" for line in i["payload"]["items"]]
 
     def __enter__(self):
+        no_real_limits.held[0] = self.mode == "hold"
         self._thread.start()
         return self
 
     def __exit__(self, *exc):
-        self._released.set()
+        self.release()
         self._server.shutdown()
         self._server.server_close()

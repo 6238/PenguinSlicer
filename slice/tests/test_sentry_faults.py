@@ -8,13 +8,12 @@ import threading
 import pytest
 import sentry_sdk
 
-from helpers import FAILSAFE_S, USER_KEY
+from helpers import USER_KEY
 from penguin_slice import sentry
 from penguin_slice.web import create_app
 from sentry_helpers import made_sender, refused
 from sentry_ingest import FakeIngest
 
-HANG_S = 10      # guards only a broken test: a wait on the fake ingest that never comes
 
 
 @contextlib.contextmanager
@@ -64,7 +63,7 @@ def test_drops_the_library_reports_are_counted(tmp_path, monkeypatch, capsys):
         before = sentry.drops()
         log(refused("slice.no_user_key", event="slice_job"))
         ingest.wait_for_requests(1)
-        sentry.flush(HANG_S)
+        sentry.flush()
         assert sentry.drops() > before
     assert "sentry: not sent: " in capsys.readouterr().err
 
@@ -79,7 +78,7 @@ def test_a_stuck_sentry_holds_no_request(tmp_path, monkeypatch):
                     client.get("/slices", headers={"X-Penguin-User-Key": USER_KEY}).status_code]
         assert answered == [400, 200]                               # answered meanwhile
         ingest.release()
-        error = ingest.wait_for(lambda item: item["type"] == "event", HANG_S)
+        error = ingest.wait_for(lambda item: item["type"] == "event")
         assert error["payload"]["fingerprint"] == ["slice", "slice.no_user_key", "/slices/<job>"]
 
 
@@ -109,12 +108,12 @@ def test_one_flush_at_a_time(monkeypatch):
     def slow_flush(timeout):
         calls.append(timeout)
         entered.set()
-        release.wait(FAILSAFE_S)
+        release.wait()
     monkeypatch.setattr(sentry.sentry_sdk, "flush", slow_flush)
     first = threading.Thread(target=sentry.flush, args=(5,), daemon=True)
     first.start()
-    assert entered.wait(FAILSAFE_S)
+    assert entered.wait()
     sentry.flush(0)                     # a second flush meanwhile waits no longer than its own seconds
     release.set()
-    first.join(FAILSAFE_S)
+    first.join()
     assert len(calls) == 1

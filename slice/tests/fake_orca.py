@@ -95,12 +95,15 @@ VALIDATE = "got error when validate: {}"
 CONFLICT = "gcode path conflicts found between {} and {}"
 LOADER = ("orca-slicer: error while loading shared libraries: libpangoft2-1.0.so.0: cannot open shared object file: "
           "No such file or directory")
-# The stand-in, and the child it can start, end themselves after this long whatever they
-# were asked to do (SIGALRM, whose default action ends a process): a test that fails to
-# stop one can never leave it behind. No mode needs a second.
-LIMIT_S = 25
-CHILD = ("import fcntl, signal, sys\nsignal.alarm(%d)\nlock = open(sys.argv[1], 'w')\nfcntl.flock(lock, fcntl.LOCK_EX)\n"
-         "print('locked', flush=True)\nwhile True: signal.pause()\n" % LIMIT_S)
+# The stand-in, and the child it can start, look this often whether the process that started
+# them is still there, and end once it is not: a test that fails to stop one can never leave it
+# behind, and no test's result depends on how long one takes.
+ORPHAN_LOOK_S = 5
+CHILD = ("import fcntl, os, signal, sys\nparent = os.getppid()\n"
+         "signal.signal(signal.SIGALRM, lambda *_: os.getppid() == parent or os._exit(1))\n"
+         "signal.setitimer(signal.ITIMER_REAL, %d, %d)\nlock = open(sys.argv[1], 'w')\n"
+         "fcntl.flock(lock, fcntl.LOCK_EX)\nprint('locked', flush=True)\nwhile True: signal.pause()\n"
+         % (ORPHAN_LOOK_S, ORPHAN_LOOK_S))
 # Mode profile_denied's words: boost's for a file the process may not reach.
 PROFILE_DENIED = ("terminate called after throwing an instance of 'boost::filesystem::filesystem_error'\n"
                   '  what():  boost::filesystem::status: Permission denied [system:13]: "{path}"')
@@ -170,7 +173,9 @@ def write_archive(path, names, plate=""):
 
 
 def main(argv):
-    signal.alarm(LIMIT_S)
+    parent = os.getppid()
+    signal.signal(signal.SIGALRM, lambda *_: os.getppid() == parent or os._exit(1))
+    signal.setitimer(signal.ITIMER_REAL, ORPHAN_LOOK_S, ORPHAN_LOOK_S)
     mode = argv[argv.index("--mode") + 1]
     out = Path(argv[argv.index("--outputdir") + 1])
     archive = out / argv[argv.index("--export-3mf") + 1]

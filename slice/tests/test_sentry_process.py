@@ -1,13 +1,13 @@
 """The slice service's sends from real processes (details, "Errors from the slicer", the last
 two required rows): `serve` as a subprocess with the DSN of a loopback fake ingest. These show
 what the fake sender cannot: that the real library sends before the process exits. Each waits
-on the process's exit and the fake ingest's event, behind a hang guard."""
+on the process's exit and the fake ingest's event."""
 import json
 import os
 import subprocess
 import sys
 
-from helpers import FAILSAFE_S, TESTS
+from helpers import TESTS
 from sentry_ingest import FakeIngest
 
 
@@ -23,8 +23,8 @@ def environment(ingest, **extra):
 
 
 def run(command, env):
-    """The process's exit status and output; the timeout is a hang guard only."""
-    done = subprocess.run(command, env=env, capture_output=True, text=True, timeout=FAILSAFE_S)
+    """The process's exit status and output."""
+    done = subprocess.run(command, env=env, capture_output=True, text=True, timeout=None)
     return done.returncode, done.stderr
 
 
@@ -48,7 +48,7 @@ def test_a_setting_refused_at_start_is_received_and_the_exit_status_is_two(tmp_p
     work = tmp_path / "work"
     work.mkdir()
     with FakeIngest() as ingest:
-        code, err = run([sys.executable, "-m", "penguin_slice", "serve", "--work", str(work), "--port", "0"],
+        code, err = run([sys.executable, str(TESTS / "without_limits.py"), "serve", "--work", str(work), "--port", "0"],
                         environment(ingest, PENGUIN_SLICE_TIME_LIMIT_S="abc"))
         errors = ingest.errors()
     assert code == 2 and err.startswith("penguin_slice serve: The setting PENGUIN_SLICE_TIME_LIMIT_S is 'abc'")
