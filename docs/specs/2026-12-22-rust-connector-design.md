@@ -243,7 +243,8 @@ stays the answer whenever PenguinSlicer needs a newer connector. `pair` and `sta
 in turn during a deploy, costs one needless download and never a loop.
 
 **The time it may take.** The question and the download each give up after ten seconds without an
-answer or a byte, and are tried once more, as the Python connector's are.
+answer or a byte, and are tried once more, as the Python connector's are. Together they are given up
+after two minutes however steadily bytes arrive, and a download ends at the first byte past the size named.
 
 **When a step fails,** it runs the connector version it has and says so in one line, as today. A
 computer that is offline, or whose folder cannot be written to, therefore keeps a working connector.
@@ -347,6 +348,8 @@ Only then does the deploy command wait, at most 30 minutes, or ask for a build.
 
 The files of the connector version served now come from the connector bucket. When that cannot be
 read, they come from PenguinSlicer's own download addresses, checked against the SHA-256 given there.
+When those fail too, or PenguinSlicer does not say what it serves, the newest whole connector version
+of the connector bucket is shipped. One lost answer therefore never takes the downloads away.
 
 **A change to the connector alone is deployed too.** The front server counts as changed when the
 connector version of the commit is not the one served and can be had.

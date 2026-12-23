@@ -98,6 +98,7 @@ fn parse(options: &[String]) -> Result<Run, String> {
             }
             "--home" => asked.home = Some(PathBuf::from(value()?)),
             "--update-silence-seconds" => asked.waits.silence = seconds(&value()?)?,
+            "--update-whole-seconds" => asked.waits.whole = seconds(&value()?)?,
             "--update-first-start-seconds" => asked.waits.first_start = seconds(&value()?)?,
             _ => return Err(format!("{typed} is not a command or an option of the printer connector")),
         }

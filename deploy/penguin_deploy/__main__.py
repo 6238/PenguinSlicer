@@ -406,8 +406,9 @@ def _deploy(args, settings, environ, railway, git, check, walk, say, redactor, *
                 walked, "passed")
         status = _walked(walked, run.say)
         if status == 0 and connector.shipping.short:
+            shipping = connector.shipping
             run.say("the deploy passed, without the connector version of its own commit (why is "
-                    "above)")
+                    "above)" + (f"; it serves {shipping.code or 'NONE'}" if shipping.known else ""))
             status = connector_version.NOT_ITS_OWN
         outcome = "ok"
         return status

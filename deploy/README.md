@@ -51,8 +51,10 @@ version** of its commit, keeps it in the bucket `penguinslicer-connector`, and p
 
 - **Which one.** Its code id is the first twelve digits of git's hash of `delivery/connector-rust/`
   at the commit. A commit without that folder ships none.
-- **What is served now** is read from `/connector/current` at the hosted address. When that does not
-  answer, it is taken to be the one of the commit the front server runs. When it is the commit's
+- **What is served now** is read from `/connector/current` at the hosted address. An answer
+  that is lost, or that does not carry the front server's `X-PenguinSlicer-Version`, says nothing: it is
+  asked for again after 2, 5 and 10 s, and then taken to be the one of the commit the front server
+  runs. When it is the commit's
   own and the front server is not deployed, neither GitHub nor R2 is asked anything.
 - **Where the files come from:** the bucket, else the build GitHub made of the commit that last
   changed the folder on `main` (`git log --first-parent`), checked and then stored. Files that
@@ -64,8 +66,11 @@ version** of its commit, keeps it in the bucket `penguinslicer-connector`, and p
   report's size and SHA-256, and each program carries that code id and no other. When several runs
   are of the commit, an accepted one is taken, else the newest speaks for them.
 - **When it cannot be had**, the front server ships with the connector version served now, from the
-  bucket or from its own download addresses, held to the SHA-256 there. The deploy says why and ends
-  with status 4. When only the connector changed, the front server is not deployed.
+  bucket or from its own download addresses, held to the SHA-256 there. When neither
+  has it, or what is served could not be read, the newest whole one of the bucket takes its place. The
+  front server ships with none only when it serves none now, or when nothing at all can be had,
+  which a line beginning `WARNING` says. The deploy says why and ends with status 4. When only
+  the connector changed, the front server is not deployed.
 - **`--require-connector`** stops with status 1, before either service is touched, unless the
   commit's own can be had. It waits at most 30 minutes for a build that is running, asking every
   30 seconds, and asks GitHub for a build once when there is none or its results are gone.
@@ -74,7 +79,8 @@ version** of its commit, keeps it in the bucket `penguinslicer-connector`, and p
   deleted from the bucket. A failure there is said and stops nothing.
 
 It uses `GH_TOKEN` and the agents' Cloudflare token, from which the bucket's keys are derived for the
-front server's command `connector-bucket` alone. Without either, a deploy goes on as above. Each call
+front server's command `connector-bucket` alone. Without either, a deploy goes on as above, and
+so it does after any error of this step, an unexpected one among them, whose kind alone is said. Each call
 waits at most 10 s for an answer. The addresses GitHub sends a download on to are given no token.
 
 ## Sentry

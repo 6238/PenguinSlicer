@@ -339,6 +339,9 @@ made, and no page links to the programs.
 its commit cannot be had, because GitHub is still building, the build failed, or GitHub or
 Cloudflare does not answer, the front server goes on serving the ones it serves now. The deploy
 says why, and ends with status 4 when everything else passed. Deploy again once the cause is gone.
+Until the bucket is made and a build of `main` has been accepted, every deploy ends that way.
+A line beginning `WARNING` says that no programs could be had at all: nobody can then download
+one until a later deploy ships them.
 
 **A deploy meant to ship a change to them** is given one more option:
 

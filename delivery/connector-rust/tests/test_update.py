@@ -7,7 +7,7 @@ import signal
 import threading
 import unittest
 
-from programs import (ENDS, EXE, NAME, NOT_UPDATED, OTHER, OWN, RUN_TWICE, SYSTEM, THIRD, WINDOWS,
+from programs import (ENDS, EXE, MAC, NAME, NOT_UPDATED, OTHER, OWN, RUN_TWICE, SYSTEM, THIRD, WINDOWS,
                       ProgramCase, connector, stand_in)
 
 CURRENT, FILE = "/connector/current", "/connector/" + SYSTEM
@@ -143,6 +143,77 @@ class Update(ProgramCase):
 
         self.server.answers[FILE] = cut
         self.assert_kept(self.run_it(*SHORT)[1], "in time")
+
+    def test_an_answer_that_never_ends_is_given_up_at_the_first_byte_too_many(self):
+        self.serve(OTHER, connector(OTHER))
+
+        def endless(request):
+            request.answer(self.server.program, length=10**12)
+            try:
+                while not self.server.let_go.is_set():
+                    request.wfile.write(b"more" * 1000)
+            except OSError:
+                pass
+
+        self.server.answers[FILE] = endless
+        _, said = self.run_it()
+        # Taken for a deploy that came in between, so asked about once more.
+        self.assertEqual(self.server.asked, [CURRENT, FILE, CURRENT, FILE])
+        self.assert_kept(said, "not the one PenguinSlicer named")
+
+    def test_an_answer_that_trickles_is_given_up_when_the_updates_time_is_over(self):
+        self.serve(OTHER, connector(OTHER))
+
+        def trickle(request):
+            request.answer(b"", length=len(self.server.program))
+            try:
+                while not self.server.let_go.wait(0.01):
+                    request.wfile.write(b"x")
+            except OSError:
+                pass
+
+        for path, asked, whole in ((CURRENT, [CURRENT], "0.3"), (FILE, [CURRENT, FILE], "1")):
+            with self.subTest(path):
+                self.server.asked.clear()
+                self.server.answers = {path: trickle}
+                _, said = self.run_it("--update-whole-seconds", whole)
+                self.assertEqual(self.server.asked, asked)
+                self.assert_kept(said, "took too long")
+
+    def script(self):
+        """A file that begins as a program, which the system refuses, and which a shell would run
+        as a script; where it lies; and the file that script makes."""
+        made = self.folder / "made-by-a-shell"
+        begins = b"\x7fELF" if SYSTEM == "linux" else b"\xcf\xfa\xed\xfe"
+        data, file = begins + f"\necho ran > '{made}'\nexit 1\n".encode(), self.home / "script"
+        file.write_bytes(data)
+        file.chmod(0o755)
+        return data, file, made
+
+    # Two tests, one for each place a new program is started. What the guard itself does is
+    # tested in src/swap.rs.
+    @unittest.skipIf(WINDOWS, "no shell is ever given a program to start there")
+    def test_no_shell_runs_a_refused_file_at_the_trial(self):
+        data, file, made = self.script()
+        if MAC:
+            # Rust's usual way of starting a program there hands the file to a shell: were the
+            # guard not used at the trial, this test would fail. On Linux that way never does.
+            quiet = [(os.POSIX_SPAWN_OPEN, 2, os.devnull, os.O_WRONLY, 0)]
+            os.waitpid(os.posix_spawnp(str(file), [str(file)], os.environ, file_actions=quiet), 0)
+            self.assertTrue(made.exists())
+            made.unlink()
+        self.server.serve(OTHER, data)
+        _, said = self.run_it()
+        self.assertFalse(made.exists())
+        self.assert_kept(said, "did not start the new one")
+
+    @unittest.skipIf(WINDOWS, "no shell is ever given a program to start there")
+    def test_no_shell_runs_a_refused_file_at_the_real_start(self):
+        _, file, made = self.script()
+        self.serve(OTHER, stand_in())
+        _, said = self.run_it(STAND_IN="spoils itself", SPOILED_WITH=str(file))
+        self.assertFalse(made.exists())
+        self.assert_kept(said, "the new one did not start")
 
     def test_a_program_that_is_not_what_it_should_be_never_takes_the_place(self):
         limit = ("--update-first-start-seconds", "0.2")

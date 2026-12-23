@@ -446,6 +446,8 @@ class FakeHosted:
 
     def __init__(self, files=None):
         self.files, self.down, self.requests = files, False, []
+        #: On every answer, "not found" among them (SEEN at the hosted address, Wed 2026-12-23).
+        self.headers = {"X-PenguinSlicer-Version": "20261223T081205Z-2daf477"}
 
     def __call__(self, method, url, *, limit):
         path = url.removeprefix(f"{config.ADDRESS}/connector/")
@@ -453,15 +455,15 @@ class FakeHosted:
         if self.down:
             raise WebError(None, f"{method} {url}: timed out")
         if self.files is None:
-            return 404, {}, b"{}"
+            return 404, self.headers, b"{}"
         report = json.loads(self.files["version.json"])
         names = {"mac": "mac", "mac.zip": "mac.zip", "windows": "windows.exe", "linux": "linux",
                  "names.json": "names.json"}
         if path == "current":
-            return 200, {}, json.dumps({
+            return 200, self.headers, json.dumps({
                 "code": report["code"], "built": report["built"],
                 "files": {at: report["files"][name] for at, name in names.items()}}).encode()
-        return 200, {}, self.files[names[path]]
+        return 200, self.headers, self.files[names[path]]
 
 
 class FakeConnectorBucket:

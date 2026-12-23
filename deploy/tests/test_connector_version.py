@@ -308,7 +308,90 @@ def test_a_front_server_that_does_not_answer_is_taken_to_serve_its_commits_own(w
     # Nothing can be had at all: the front server ships with none, and the deploy goes on.
     shipping = world.go(SLICED, every_service=True)
     assert shipping.code is None and shipping.short and world.checked == ["none"]
-    assert any("a Rust connector goes on with the one it has" in line for line in world.said)
+    [warning] = [line for line in world.said if line.startswith("WARNING")]
+    assert "NO connector version" in warning and "bucket cannot be used" in warning
+
+
+def lost(world, times):
+    """The first `times` questions for `/connector/current` are lost."""
+    real, left = world.hosted, [times]
+
+    def hosted(method, url, *, limit):
+        if url.endswith("/current") and left[0]:
+            left[0] -= 1
+            raise web.WebError(None, "timed out")
+        return real(method, url, limit=limit)
+
+    world.hosted = hosted
+
+
+def serving_an_older_one(tmp_path):
+    """The front server runs NEW, whose own connector version could not be had, and serves
+    FIRST: what a deploy with status 4 leaves."""
+    world = World(tmp_path, running=NEW)
+    world.bucket.hold("d" * 12, connector_files("d" * 12, OLD), at=-1.0)
+    world.bucket.hold("e" * 12, {"mac": b"half"}, at=5.0)
+    return world
+
+
+def test_one_lost_answer_is_asked_for_again_and_the_one_served_stays(tmp_path):
+    world = serving_an_older_one(tmp_path)
+    del world.bucket.versions[FIRST]                       # So that only the answer names it.
+    lost(world, 1)
+    shipping = world.go(AFTER)
+    assert (shipping.code, world.checked) == (FIRST, [FIRST])
+    assert world.git.sent[0]["linux"] == world.old["linux"]
+    assert world.clock.slept.count(connector_version.AGAIN_S[0]) == 1
+
+
+def test_no_answer_at_all_ships_the_newest_whole_one_of_the_bucket(tmp_path):
+    world = serving_an_older_one(tmp_path)
+    lost(world, 99)
+    shipping = world.go(AFTER)
+    assert (shipping.code, world.checked) == (FIRST, [FIRST]) and shipping.short
+    assert world.git.sent == [world.old]
+    assert any("could not be read" in line for line in world.said)
+    assert any(f"ships with {FIRST}, the newest of" in line for line in world.said)
+
+
+def test_one_served_that_nobody_has_any_more_gives_way_to_the_newest_of_the_bucket(world):
+    del world.bucket.versions[FIRST]
+    world.bucket.hold(THIRD, connector_files(THIRD, OLD))
+    world.hosted = FakeHosted({**world.old, "linux": b"changed"})
+    assert world.go(AFTER).code == THIRD
+
+
+def test_a_bucket_holding_none_and_no_answer_is_said_plainly(world):
+    world.hosted.down = True
+    world.bucket.versions.clear()
+    assert world.go(AFTER).code is None
+    assert any(
+        line.startswith("WARNING") and "holds none" in line for line in world.said)
+
+
+def test_one_gone_from_the_bucket_between_two_questions_is_not_shipped(world):
+    world.hosted.down = True
+    world.bucket.hold(THIRD, connector_files(THIRD, OLD), at=1.0)
+    ask = world.bucket.__call__
+
+    def run(argv, **kwargs):
+        if argv[4] == "get":
+            world.bucket.versions.clear()
+        return ask(argv, **kwargs)
+
+    versions = world.versions()
+    versions._bucket._run = run
+    listed = versions._bucket.list()
+    versions._bucket.list = lambda: listed
+    assert versions.decide(AFTER, OLD, True).code is None
+    versions.close()
+    assert f"{THIRD} is no longer in the connector bucket" in world.said[-1]
+
+
+def test_not_found_from_anything_but_the_front_server_is_no_answer(tmp_path):
+    world = serving_an_older_one(tmp_path)
+    world.hosted = lambda method, url, *, limit: (404, {}, b"<!doctype html>Not Found")
+    assert world.go(AFTER).code == FIRST and world.git.sent == [world.old]
 
 
 def test_no_connector_version_served_yet_and_none_to_be_had_ships_none(world):
@@ -410,6 +493,49 @@ def test_no_folder_made_here_is_left(world, monkeypatch, tmp_path):
     (tmp_path / "scratch").mkdir()
     world.go(SLICED, every_service=True)
     assert list(Path(tmp_path / "scratch").iterdir()) == []
+
+
+# An error nobody expected: the deploy goes on, and says its kind alone.
+
+@pytest.mark.parametrize("error, said", [
+    (FileNotFoundError(2, "No such file"), "make -C front install"),
+    (PermissionError("secret-words"), "an unexpected error (PermissionError)"),
+    (ValueError("secret-words"), "an unexpected error (ValueError)")])
+def test_a_bucket_step_that_breaks_blocks_no_deploy(world, error, said):
+    world.github.add_run(NEW, files=world.new)
+    world.bucket.down = error
+    status, text = command(world)
+    assert status == 4 and said in text and f"it serves {FIRST}" in text
+    assert "secret-words" not in text and "Traceback" not in text
+
+
+def test_a_cloudflare_that_answers_in_no_known_form_blocks_no_deploy(world):
+    def broken():
+        raise KeyError("secret-words")
+
+    world.cloudflare.token = broken
+    status, text = command(world)
+    assert status == 4 and "(KeyError)" in text and "secret-words" not in text
+
+
+def test_an_unexpected_error_outside_the_bucket_blocks_no_deploy_either(world, monkeypatch):
+    def broken(*given):
+        raise RuntimeError("secret-words")
+
+    monkeypatch.setattr(connector_version, "refusal", broken)
+    world.github.add_run(NEW, files=world.new)
+    status, text = command(world)
+    assert status == 4 and "(RuntimeError)" in text and "secret-words" not in text
+
+
+def test_a_list_of_no_known_form_stops_no_clearing_up_deploy(world):
+    world.bucket.hold(SECOND, world.new)
+    versions = world.versions()
+    versions.decide(NEW, OLD, False)
+    versions._bucket.list = lambda: [{}]
+    versions.clear_up()
+    versions.close()
+    assert world.said[-1].endswith("not cleared up: an unexpected error (KeyError)")
 
 
 # The command.

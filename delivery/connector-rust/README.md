@@ -58,6 +58,8 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
   on somebody's computer, with reading the settings and taking the lock, which come before it.
   They stay small, and a change to them needs a test of each way it can fail.
 - **A failed update never stops the connector.** It says why in one line and goes on as it is.
+- **An answer never keeps the connector from starting.** Ten seconds of silence, two minutes for
+  all of an update's questions and downloads, or one byte more than the size named end it.
 - **One start makes at most one update.** The new program is started with
   `PENGUIN_CONNECTOR_FROM_UPDATE` set, and asks nothing.
 - **These never change their form,** since programs already downloaded read them: the first line
