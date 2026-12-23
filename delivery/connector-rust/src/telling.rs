@@ -291,10 +291,13 @@ mod tests {
         let fault = Fault { kind: "Panic".into(), message: "index 3".into(), place: Some("job:12".into()) };
         kit.teller.error("uploading", &fault, Some("j1"), None);
         kit.teller.error("starting", &Fault { place: None, ..fault }, None, Some("the start"));
-        let place = |doing, place, delivery: Option<&str>| {
+        let place = |doing, place: &str, delivery: Option<&str>| {
             let mut given = json!({"doing": doing, "kind": "Panic", "message": "index 3", "where": place});
             if let Some(delivery) = delivery {
                 given["delivery"] = delivery.into();
+            }
+            if place != "unknown" {
+                given["trace"] = place.into();
             }
             (json!("error"), given)
         };

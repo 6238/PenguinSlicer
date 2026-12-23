@@ -18,7 +18,19 @@ rust = ["src/version.rs", "src/relay_client.rs"]
 
 ["penguin_delivery_connector/__main__.py"]
 hash = "0844de442ece4c6f208d0ae02756bc6cc26fcb96"
-rust = ["src/commands.rs", "src/main.rs", "src/timing.rs", "src/starting.rs"]
+rust = [
+    "src/commands.rs",
+    "src/main.rs",
+    "src/joined.rs",
+    "src/pair.rs",
+    "src/status.rs",
+    "src/timing.rs",
+    "src/starting.rs",
+]
+differs = """
+The lock is taken and the update made before the settings are read. `pair` holds the lock while it writes. The
+report of a stop says `signal` for Ctrl-C too, where Python says `keyboard`. A panic is told with its module and
+line alone. `status` says "There are no settings at" where there are none: `tests/test_program.py`, `tests/test_whole.py`"""
 
 ["penguin_delivery_connector/abilities.py"]
 hash = "f0ac10c9ae2caeb1488d39cc8a11cf6e364d8513"
@@ -46,7 +58,7 @@ rust = ["src/chamber_light.rs", "src/printer_values.rs"]
 
 ["penguin_delivery_connector/commands.py"]
 hash = "a8d9d9f706b765d0903cb55070a1af4eca7b1389"
-rust = ["src/commands.rs"]
+rust = ["src/typed.rs"]
 
 ["penguin_delivery_connector/config.py"]
 hash = "c27b6e0b72c0bf90fbb5e8cb51e4c06684da1544"
@@ -77,7 +89,7 @@ not_ported = "The temporary debug mode is not ported"
 
 ["penguin_delivery_connector/entry.py"]
 hash = "052ecb9c16ab1e5533ee9b8abd4041e71f3a3852"
-rust = ["src/commands.rs"]
+rust = ["src/commands.rs", "src/joined.rs"]
 
 ["penguin_delivery_connector/file_removal.py"]
 hash = "024f67ae8466d0d3951190c741a4404759146aa7"
@@ -217,9 +229,9 @@ rust = [
     "src/dates.rs",
 ]
 differs = """
-A secret is found escaped and in pieces too: `secrets.rs`. An error has no trace, and its
-`where` is `unknown` until something names the place, which nothing does yet: test_telemetry_together.py asks for the
-place of the Python connector alone. The computer having slept and a late wait are lines of the log file too: `watches.rs`"""
+A secret is found escaped and in pieces too: `secrets.rs`. The place of an error is
+known for a panic alone, and its trace is that one place, with no function: `telemetry.rs`,
+something_caught_has_its_kind_its_first_line_and_its_place. The computer having slept and a late wait are lines of the log file too: `watches.rs`"""
 
 ["penguin_delivery_connector/telling.py"]
 hash = "8374f236ec43997846d5296e48f577985bdd2023"
@@ -280,7 +292,7 @@ rust = ["src/connections/certificate.rs", "src/looking/tests.rs"]
 
 ["tests/test_connector_cli.py"]
 hash = "f2c9ad52e1abd30a22c0ec6beca5ce6f5487c5eb"
-rust = ["src/commands.rs", "src/main.rs"]
+rust = ["src/commands.rs", "src/pair.rs", "src/status.rs", "tests/test_program.py", "tests/test_whole.py"]
 
 ["tests/test_connector_closing_branches.py"]
 hash = "b9f0414cbf76a9671f511b6db2be69b92274af00"
@@ -368,7 +380,7 @@ harness = ["test_pairing_together.py"]
 
 ["tests/test_connector_portability.py"]
 hash = "9b7d85cb0f82bc9d176a3f62cce3b5fd79a89826"
-rust = ["src/commands.rs", "src/paths.rs"]
+rust = ["src/commands.rs", "src/typed.rs", "src/paths.rs"]
 
 ["tests/test_connector_print_sighting.py"]
 hash = "515602c8567499ed2b644795eea7f90be02aee47"
@@ -458,11 +470,11 @@ harness = ["test_start_decided.py", "test_link_faults.py"]
 
 ["tests/test_connector_run_wiring.py"]
 hash = "45fc576c5f301650860e67a5a1e79f88106d5265"
-rust = ["src/commands.rs", "src/timing.rs"]
+rust = ["src/commands.rs", "src/joined.rs", "src/timing.rs", "tests/test_whole.py"]
 
 ["tests/test_connector_screen.py"]
 hash = "15a7a923914d5e805a1a3baecf1d350f0037c51e"
-rust = ["src/telling.rs", "src/commands.rs"]
+rust = ["src/telling.rs", "src/commands.rs", "src/screen.rs"]
 
 ["tests/test_connector_seams_2a.py"]
 hash = "333b7dca0fdbe87523a88503a181fba7260addeb"

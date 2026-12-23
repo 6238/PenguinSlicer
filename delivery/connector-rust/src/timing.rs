@@ -42,6 +42,8 @@ enum Setting {
 }
 
 timing! {
+    /// Between two looks at settings that cannot be read. The Python connector's has no option.
+    settings_look_seconds = 5.0, Option;
     // Talking to PenguinSlicer.
     /// Between two offers of the pairing code.
     pairing_offer_seconds = 6.0, Option;

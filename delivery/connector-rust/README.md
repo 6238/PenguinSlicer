@@ -6,11 +6,11 @@ says why and what it is to be, and [its plan](../../docs/plans/2026-12-23-rust-c
 in which steps. It is not the printer connector anyone uses yet: that is still `connector.py`, from
 [`../connector/`](../connector/).
 
-**Built so far:** it starts, says which code it is, reads the settings, takes the lock that allows
-one run in a folder, and brings itself up to date. Then it says that it cannot print yet and ends.
-`pair` and `status` say that they are not built. The window of a program started by a double-click
-closes when the program ends, so its last lines are not seen there; the port to come keeps it
-open.
+**Built, and used by nobody yet.** It does all that `connector.py` does but for its temporary debug mode:
+it brings itself up to date, pairs, prints, stops, answers a warning, takes a picture, says what is in the way of
+a printer that does not answer, and says how it stands (`status`). It has printed on the simulated printer only.
+[The page for whoever tries it](../../docs/user/pages/printer-connector-program.md) is served with the
+documentation, and no other page links to it.
 
 ## Commands
 
@@ -18,6 +18,8 @@ open.
 |---|---|
 | `make install` | Fetches the libraries of `Cargo.lock` once. It is the only one of these that reaches the network, but for `make build` |
 | `make test` | The fast suite, in random order, in about ten seconds once built. `SEED=<n>` runs one order again |
+| `scripts/harness.sh` | Printer delivery's tests of the relay and the connector together, run with the Rust test build. Needs `uv` and its packages |
+| `make -C ../../together test CONNECTOR=<file>` | The joined suite with this connector in the place of the Python one |
 | `make lint` | The formatter's and the linter's check, a warning being a fault |
 | `make build` | This computer's file in `out/here`, built as the released files are |
 
@@ -29,7 +31,9 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 
 | File | What it holds |
 |---|---|
-| `src/commands.rs` | The commands and their options, and the order of a start |
+| `src/commands.rs`, `src/typed.rs` | The commands and their options, the order of a start, and how a sentence names the program as it was typed |
+| `src/joined.rs` | `run`: every part made and joined, the held sync and the looking each with a runner of its own, and the order of the end: the run loop, the pictures, the links, the last reports |
+| `src/pair.rs`, `src/status.rs` | The other two commands |
 | `src/version.rs` | The code id and the build time, in one stamp that the build puts into the file |
 | `src/settings.rs` | Reading `config.toml` in every form the Python connector reads |
 | `src/settings_writer.rs`, `src/paths.rs`, `src/pairing.rs`, `src/last_connection.rs` | Writing the settings folder's files, in the bytes the Python connector writes. The settings file has one writer |
@@ -44,11 +48,11 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/abilities.rs` | What this connector says it can do |
 | `src/run_lock.rs` | The lock on `run.lock`, the same one the Python connector takes |
 | `src/update.rs`, `src/swap.rs` | The update: asking, downloading, checking and trying the new file, then putting it in the place of the one that runs |
-| `src/interrupt.rs` | Ctrl-C before the connector runs |
+| `src/interrupt.rs` | Ctrl-C and the system's word to end, before the connector runs and while it does |
 | `src/ports.rs`, `src/fakes.rs` | What the run loop needs from outside itself, as interfaces, and a fake of each for the tests. [The plan for the port](../../docs/plans/2026-12-23-rust-connector-port-plan.md#the-interfaces-fixed-first) says who implements which |
 | `src/printer_values.rs` | What is known or believed of a printer: every message whole, limits, waits and names, each marked seen, believed or a choice. `../connector/tests/fixtures/printer-values.json` holds both connectors to the same values |
 | `src/timing.rs` | The connector's own intervals, with the options of `run` the help does not show |
-| `src/system.rs` | The computer's clock, threads and chance |
+| `src/system.rs` | The computer's clock, threads and chance, and where a panic happened |
 | `src/connections/` | The connections to a printer. `secure.rs` is the only file that names the TLS library, and gives a connection only once the certificate has named the printer's serial number (`certificate.rs`), so the access code goes to no other device. `status_port.rs` is a small MQTT client that never sends a command twice, `file_port.rs` the visits to the file port, `port.rs` the two as one interface, and `announcements.rs` hears a printer announce itself |
 | `src/connection_check.rs` | The six steps of the connection check with their sentences, and the check of a printer to be added |
 | `src/camera_reader.rs`, `src/chamber_light.rs`, `src/camera_pictures.rs` | A picture from the printer's camera, the light turned on for it and put back, and the asks PenguinSlicer makes |
@@ -57,7 +61,6 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/observe.rs`, `src/system_check.rs` | What the computer sees of its network, by each system's own tools. No shell takes part. What a tool did not say, or said in words that are not known, is said to be not read. `observe/this_computer.rs` is the one place that reaches the network, and its test reads this system's own tools |
 | `src/connection_change.rs` | A changed address or access code, tried before it is kept |
 | `src/python_json.rs` | JSON, byte for byte as the Python connector writes it |
-| The modules of one line | Not ported yet. Each names the Python module it is for |
 | `src/wire.rs`, `src/bin/connector-test-build.rs` | The test build, which speaks the plan's [wire](../../docs/plans/2026-12-23-rust-connector-plan.md#the-wire) with the harness. It is behind the feature `test-build`, and no released file holds it |
 | `scripts/build.sh`, `scripts/pack.py`, `scripts/identity.py` | One system's file, the joining of the three into a connector version, and which code a checkout is |
 | `tests/` | The programs run whole against a server on loopback, on Python's standard library, and the test build started by the harness of printer delivery's tests. `test_connections.py` drives the connections, through `programs/connections.rs`, against printer delivery's simulated printer and camera, whose certificates `openssl` makes, and `test_network.py` a printer that goes away and is found again, through `programs/looks_at_a_network.rs` |
@@ -94,6 +97,10 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
   harness runs a whole pass of the main loop inside one such call.
 - **A change to the Python connector fails a test until it is carried over here.**
   `../tests/test_ported_from_python.py` says how.
+- **A fault nobody foresaw ends no more than what it was in.** A panic is caught where the work was given, told as the
+  report `error` with its module and line, and the connector goes on.
+- **A window that Windows opened for this program alone stays open** when the program ends with a
+  fault, until Enter is pressed. After Ctrl-C it closes.
 - **An interval is an option the help does not show,** as in the Python connector.
 
 ## Which code a file is of
@@ -105,7 +112,9 @@ on the first-parent line that changed the folder. Neither depends on the compute
 
 [The build workflow](../../.github/workflows/connector.yml) calls `scripts/build.sh <system>
 --release` on a computer of each system and then `scripts/pack.py`, for commits however old, so the
-form of those two calls does not change. The files are signed with nobody's name;
+form of those two calls does not change. A job beside them runs `scripts/harness.sh` on a Mac and on Linux; it installs
+Python packages, so it makes no released file. The workflow starts for a change to any file the tests here read,
+which `tests/test_workflow.py` holds. The files are signed with nobody's name;
 `scripts/build.sh` has the place for it.
 
 ## Seen and believed
@@ -137,5 +146,6 @@ which cipher it takes. What else is believed is marked in `src/printer_values.rs
 - what a browser, Gatekeeper, SmartScreen or a virus scanner does with the file, and that any look they take
   at a new program is shorter than the 30 seconds it is given;
 - that a Mac keeps no quarantine on a file the connector downloaded itself;
+- that the window opened by a double-click on Windows stays open after a fault: no test can open one;
 - that the system's own certificates let it reach the hosted address: every test talks to loopback
   over plain HTTP.

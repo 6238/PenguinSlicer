@@ -3698,8 +3698,13 @@ none, "No send in this time."), `kept-routes` (stage 1 before other Onshape grou
 time>; statuses <status count, ...>; N users; page versions ..." from the
 `kept_route_request` lines, or "<route>: no request", so a route with none is named
 outright; then any other route a line names, by its name; read over 7 days for
-the retirement rule, `make -C front log ARGS="--report kept-routes --since 7d"`), and `panel`
-([Reading a page's story](#reading-a-pages-story)). A G-Flex PETG plate's filament profile in
+the retirement rule, `make -C front log ARGS="--report kept-routes --since 7d"`), `connectors`
+(who runs the Rust connector and who the Python one, `log_reading.report_connectors`: for each
+printer connector that sent telemetry with its token, by the `runtime` of its newest line,
+"<connector>: Rust, last heard <Pacific time>; <runtime>, code <code id>, on <system>; Onshape
+group <group>", then "2 printer connectors: 1 Rust, 1 Python";
+`make -C front log ARGS="--report connectors --since 7d"`, `tests/test_log_reading_connectors.py`),
+and `panel` ([Reading a page's story](#reading-a-pages-story)). A G-Flex PETG plate's filament profile in
 `sends` reads "Generic PETG", its `filament_id` PMPE20, since the built-in default's G-Flex
 PETG prints with the catalog filament Generic PETG and its own filament changes; the
 configuration's names beside it say "G-Flex PETG" (tests:
@@ -3712,7 +3717,7 @@ the report as one JSON object instead (`report`, `since`, `until`,
 deploy command's read commands, `--report slicing` here, and raw lines here by `--incident`
 and `--code` (`tests/test_log_reading.py`: the two retired reports refused as unknown, and raw lines
 picked out by incident and by code). Statuses: 0, 1 the
-bucket unreadable, 2 a setting or argument refused. The reports `active`, `groups`,
+bucket unreadable, 2 a setting or argument refused. The reports `active`, `connectors`, `groups`,
 `hours`, `sends` and `kept-routes` leave out the test identity's lines (a line whose `user_key` or `group` is the
 test identity's, `walk_identity.is_test_identity`) and say how many on their second line,
 "(N lines of the test identity, the walk after each deploy, left out)", so that the owner's
@@ -3979,7 +3984,11 @@ connector's telemetry carries its `trace` as text, `module:function:line` joined
 frame is kept only when its `module:function` is one the connector's own code defines, read
 with `ast` from its package when the front server packs the connector
 (`sentry.connector_names`, `ConnectorFiles.known_functions`), and its line is a whole number
-under 100,000; any other is dropped and counted in `frames_dropped`. A `kind` that is neither
+under 100,000; any other is dropped and counted in `frames_dropped`. The Rust connector knows the
+place of a panic and not its function, so it sends one frame `module:line`: that is kept when
+`module` is one of its own (from the connector version's `names.json`), with `function`
+`unknown`, and the title and the fingerprint then name the line (`run_loop line 1330`,
+`run_loop:1330`). A `kind` that is neither
 a built-in exception nor a class of the connector's own becomes `other`. The title is built
 only from what is kept, so nothing the connector sends as text reaches a title.
 

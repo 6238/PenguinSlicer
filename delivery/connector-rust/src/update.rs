@@ -17,6 +17,8 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+use crate::connections::one_line;
+use crate::relay_client::{in_words, over_https};
 use crate::run_lock::RunLock;
 use crate::screen::say;
 use crate::swap::{self, NotSwapped};
@@ -85,26 +87,28 @@ struct Current {
     sha256: String,
 }
 
+/// A start that goes on with the program as it is.
+pub struct GoesOn {
+    pub lock: RunLock,
+    /// Whether PenguinSlicer said that this program is the one it serves, or why not. None when the
+    /// program has no code id and asked nothing.
+    pub fetched: Option<Result<(), String>>,
+}
+
 /// Bring the program at `program` up to date from `address`. On success the new program runs
 /// and this never comes back. Otherwise it gives the lock back, or None when another start took
 /// it meanwhile.
-pub fn run(
-    address: &str,
-    program: &Path,
-    given: &[OsString],
-    waits: Waits,
-    lock: RunLock,
-) -> Option<RunLock> {
-    let Some(own) = version::code_id() else { return Some(lock) };
+pub fn run(address: &str, program: &Path, given: &[OsString], waits: Waits, lock: RunLock) -> Option<GoesOn> {
+    let Some(own) = version::code_id() else { return Some(GoesOn { lock, fetched: None }) };
     let new = match fetch_new(address, program, &own, waits) {
-        Ok(None) => return Some(lock),
+        Ok(None) => return Some(GoesOn { lock, fetched: Some(Ok(())) }),
         Ok(Some(new)) => new,
-        Err(reason) => return not_updated(&reason, Some(lock)),
+        Err(reason) => return not_updated(reason, Some(lock)),
     };
     match change_over(program, &new, given, lock) {
         Ok((lock, reason)) => {
             let _ = std::fs::remove_file(&new);
-            not_updated(&reason, lock)
+            not_updated(reason, lock)
         }
         Err(at) => {
             say(&format!(
@@ -112,14 +116,15 @@ pub fn run(
                  Rename it back before the next start, or download the printer connector again.",
                 at.display()
             ));
+            crate::screen::keep_window();
             std::process::exit(1);
         }
     }
 }
 
-fn not_updated(reason: &str, lock: Option<RunLock>) -> Option<RunLock> {
+fn not_updated(reason: Reason, lock: Option<RunLock>) -> Option<GoesOn> {
     say(&format!("Could not update the printer connector ({reason}); running the one on this computer."));
-    lock
+    lock.map(|lock| GoesOn { lock, fetched: Some(Err(reason)) })
 }
 
 /// The new program, downloaded beside `program`, checked and tried; None when PenguinSlicer
@@ -176,7 +181,7 @@ fn change_over(
     let home = lock.home().to_owned();
     drop(lock);
     let error = swap::start(program, given);
-    let reason = format!("the new one did not start: {error}");
+    let reason = format!("the new one did not start: {}", one_line(error));
     if let Err(error) = interrupt::held_off(|| swap::swap_back(program, new, &aside, &mut rename)) {
         // `Kept` here is the new program in the old one's place, which the next start tries.
         lost(error)?;
@@ -185,13 +190,14 @@ fn change_over(
 }
 
 fn cannot_write(error: &std::io::Error) -> Reason {
-    format!("its folder cannot be written to: {error}")
+    format!("its folder cannot be written to: {}", one_line(error))
 }
 
 /// Start the new program for a moment: this computer lets it run, and it says it is the code
 /// PenguinSlicer named.
 fn try_new(new: &Path, code: &str, limit: Duration) -> Result<(), Reason> {
-    let refused = |error: std::io::Error| format!("this computer did not start the new one: {error}");
+    let refused =
+        |error: std::io::Error| format!("this computer did not start the new one: {}", one_line(error));
     let mut command = Command::new(new);
     command.arg("version").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     #[cfg(unix)]
@@ -373,7 +379,7 @@ fn listen(
             Ok(Heard::Piece(piece)) => keep(&piece).map_err(NotFetched::Final)?,
             Ok(Heard::End) => return Ok(()),
             Ok(Heard::Failed(error)) => {
-                return Err(NotFetched::Passing(format!("PenguinSlicer could not be reached: {error}")));
+                return Err(NotFetched::Passing(error));
             }
             Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
                 return Err(NotFetched::Passing("PenguinSlicer did not answer in time".to_owned()));
@@ -407,7 +413,7 @@ pub fn agent() -> ureq::Agent {
 
 /// The request itself.
 fn request(url: &str, tell: &SyncSender<Heard>) -> Result<Heard, String> {
-    let answer = agent().get(url).call().map_err(|error| error.to_string())?;
+    let answer = agent().get(url).call().map_err(|error| words_of(&error))?;
     if tell.send(Heard::Status(answer.status().as_u16())).is_err() {
         return Ok(Heard::End);
     }
@@ -422,9 +428,14 @@ fn request(url: &str, tell: &SyncSender<Heard>) -> Result<Heard, String> {
                     return Ok(Heard::End);
                 }
             }
-            Err(error) => return Err(error.to_string()),
+            Err(error) => return Err(words_of(&error.into())),
         }
     }
+}
+
+/// The same words as every other request to PenguinSlicer has, whatever the system calls it.
+fn words_of(error: &ureq::Error) -> String {
+    in_words(over_https::failure(error)).to_owned()
 }
 
 #[cfg(test)]

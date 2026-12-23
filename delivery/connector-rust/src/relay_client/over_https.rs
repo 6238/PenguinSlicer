@@ -93,7 +93,7 @@ fn pieces(body: ureq::Body) -> Body {
 }
 
 /// A failure of the library as one of the words of the interface.
-fn failure(error: &Error) -> NoAnswer {
+pub fn failure(error: &Error) -> NoAnswer {
     match error {
         Error::Io(error) => match error.kind() {
             io::ErrorKind::ConnectionReset | io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionAborted => {

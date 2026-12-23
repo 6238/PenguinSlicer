@@ -347,7 +347,7 @@ written as unproven and only the events allowed before pairing are kept.
 | `connector` | The connector id |
 | `boot` | Eight lowercase hexadecimal digits the connector makes at each start of its process |
 | `version` | Retired on Sat 2026-12-05 ([old and new together](#old-and-new-together)): sent by a connector of before code ids, `"1.1.0"`; a connector of now leaves it out, and the relay reads it from no one. The code id and build time travel in the `User-Agent` |
-| `platform` | `os` (`Windows`, `macOS`, `Linux` or the system's own name), `os_version`, `machine` and `runtime` (`CPython 3.12.7`), each at most 64 characters |
+| `platform` | `os` (`Windows`, `macOS`, `Linux` or the system's own name), `os_version`, `machine` and `runtime` (`CPython 3.12.7`; the printer connector as one executable says `Rust` and its compiler's version, which is how the two are told apart), each at most 64 characters |
 | `reports` | 1 to 50 telemetry reports, in rising `n`; it may be empty when `printer_messages` is not |
 | `reports[].n` | The report's number in this `boot`, from 1, at most 10¹² |
 | `reports[].at` | When the connector noted it, by its own wall clock, UTC, RFC 3339 to the millisecond |
@@ -428,6 +428,12 @@ in the log, so a connector that sends a new event breaks nothing. A text field i
 characters, `detail` 1,000 and `trace` 2,000; a number is kept only when plain, finite and at
 most 10¹²; one report is at most 2,048 bytes as JSON, which the connector fits before it sends
 and the relay fits again.
+
+The `trace` of the event `error` is the places in the connector's own code, outermost first, each
+`module:function:line`, joined by ` > `. The printer connector as one executable knows one place, and not
+its function, so its `trace` is `module:line` (`run_loop:1330`), and its `kind` is `Panic` for a fault
+nobody foresaw. The front server keeps a place for Sentry only when the connector's own code has that
+function, or for `module:line` that module.
 
 **The connection check's reports.** The connector's `pair` and `status` run the connection
 check and send one telemetry report for each of its steps, the event `connection_checked`,
@@ -579,7 +585,7 @@ built from one state of its folder, `delivery/connector-rust/`. The files built 
 |---|---|
 | `mac`, `windows.exe`, `linux` | The program for each system. The Mac's runs on both kinds of Mac |
 | `mac.zip` | The Mac's program in a zip, under the name `penguinslicer-connector` |
-| `names.json` | `functions`, each `module:function`, and `classes`: the names of the source, which the front server keeps when it passes a connector's error to Sentry |
+| `names.json` | `functions`, each `module:function`, and `classes`, its types and the kinds it gives its errors: the names of the source, which the front server keeps when it passes a connector's error to Sentry |
 | `version.json` | The build's report of the other five ([example](examples/connector-relay/connector-version.json)) |
 
 `version.json` holds `format` (1), `code`, `built`, `commit` (the whole commit it was built from)

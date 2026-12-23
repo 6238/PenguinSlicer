@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -28,7 +29,7 @@ OWN, OTHER, THIRD = "0123456789ab", "ba9876543210", "aaaabbbbcccc"
 #: Only a hang meets it.
 HANG_GUARD_S = 60
 RUN_TWICE = "already running from this folder"
-ENDS = "cannot print yet"
+RUNS = "is running for PenguinSlicer at"
 NOT_UPDATED = "Could not update the printer connector"
 
 
@@ -89,6 +90,11 @@ class PenguinSlicer(http.server.ThreadingHTTPServer):
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        # The running connector's own requests, which are no part of an update.
+        self.rfile.read(int(self.headers["Content-Length"]))
+        self.answer(b"not found", 404)
+
     def do_GET(self):
         server = self.server
         server.asked.append(self.path)
@@ -120,10 +126,12 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 class ProgramCase(unittest.TestCase):
     """A test with a folder holding the connector, and a PenguinSlicer it is paired to."""
 
+    server_class = PenguinSlicer
+
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp(prefix="connector-test-")).resolve()
         self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
-        self.server = PenguinSlicer()
+        self.server = self.server_class()
         self.addCleanup(self.server.end)
         self.program = self.folder / NAME
         self.installed = install(self.program, connector())
@@ -163,11 +171,28 @@ class ProgramCase(unittest.TestCase):
         return process
 
     def run_it(self, *given, **more):
-        """Run the connector to its end; (its status, what it said)."""
-        done = subprocess.run([str(self.program), *given], stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                              encoding="utf-8", timeout=HANG_GUARD_S, env=self.environment(**more))
-        return done.returncode, done.stdout
+        """Run the connector to its end, by Ctrl-C once it runs; (its status, what it said)."""
+        process = self.start(*given, **more)
+        said = self.read_until(process, RUNS)
+        if RUNS in said:
+            self.interrupt(process)
+        return process.wait(HANG_GUARD_S), said + process.stdout.read()
+
+    def read_until(self, process, words):
+        """What it says up to the line with `words`, or to its end."""
+        guard = threading.Timer(HANG_GUARD_S, process.kill)
+        guard.start()
+        said = ""
+        try:
+            while words not in said and (line := process.stdout.readline()):
+                said += line
+        finally:
+            guard.cancel()
+        return said
+
+    def interrupt(self, process):
+        # On Windows the group's Ctrl-C is off, and Ctrl-Break takes the same way in.
+        process.send_signal(signal.CTRL_BREAK_EVENT if WINDOWS else signal.SIGINT)
 
     def files(self):
         """The names in the folder, but for the settings folder."""
@@ -177,6 +202,6 @@ class ProgramCase(unittest.TestCase):
         """The connector went on as it was, said why in one line, and left nothing."""
         self.assertEqual(said.count(NOT_UPDATED), 1, said)
         self.assertIn(reason, said)
-        self.assertIn(ENDS, said)
+        self.assertIn(RUNS, said)
         self.assertEqual(self.files(), [NAME])
         self.assertEqual(self.program.read_bytes(), self.installed)

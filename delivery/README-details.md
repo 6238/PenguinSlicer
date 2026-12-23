@@ -6675,10 +6675,12 @@ recorded exchange that differs. Read the difference, and when it is meant, recor
 again with `.venv/bin/python tests/harness/recording.py` in `delivery/`. The ids and times of the relay's
 answers change with each recording.
 
-**The Rust test build** speaks the wire only as far as `open`, a `tick` that does nothing, and
-`close`. `test_the_two_ends_of_the_wire_agree` plays those three to it and is skipped unless
-`PENGUIN_TEST_CONNECTOR` names one; `make -C delivery/connector-rust test` plays the same to
-the test build it makes, and so does the build workflow.
+**The Rust test build** passes the same tests as the Python one.
+`delivery/connector-rust/scripts/harness.sh` builds it and runs `tests/` with it, as the build workflow
+does on a Mac and on Linux; `PENGUIN_TEST_CONNECTOR=<its path>` in front of any test command here does
+the same. `test_moving_by_hand.py` runs only then: one settings folder used by one connector, then the other,
+then the first again, each making a print, at rest and with a start whose outcome is not known at each
+change. `test_words.py` reads the sentences in the Rust connector's source with either.
 
 **Planted faults.** `chosen_connector('skip-the-note')` is the connector without the note written
 before the start command. The wire's section

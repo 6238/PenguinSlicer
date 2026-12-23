@@ -36,6 +36,61 @@ pub fn utc(seconds: f64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{millis:03}Z")
 }
 
+/// A build time in UTC, `2026-12-05T22:03:11Z`, on this computer's clock: `Sat 2026-12-05 14:03 PST`.
+pub fn built(time: &str) -> Option<String> {
+    let seconds = seconds_of(time)?;
+    let [year, month, day, hour, minute, second] = local(seconds as f64);
+    let day_number = days(year, month, day);
+    // The first of January 1970 was a Thursday.
+    let weekday = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"][day_number.rem_euclid(7) as usize];
+    let ahead = (day_number * 86_400 + hour * 3600 + minute * 60 + second - seconds) / 60;
+    let zone = zone(seconds).unwrap_or_else(|| {
+        let sign = if ahead < 0 { '-' } else { '+' };
+        format!("UTC{sign}{:02}:{:02}", ahead.abs() / 60, ahead.abs() % 60)
+    });
+    Some(format!("{weekday} {year:04}-{month:02}-{day:02} {hour:02}:{minute:02} {zone}"))
+}
+
+/// Seconds since 1970 of a time in UTC to the second.
+fn seconds_of(time: &str) -> Option<i64> {
+    let form: String = time.chars().map(|c| if c.is_ascii_digit() { '0' } else { c }).collect();
+    if form != "0000-00-00T00:00:00Z" {
+        return None;
+    }
+    let part = |from: usize, to: usize| time[from..to].parse::<i64>().ok();
+    let seconds = part(11, 13)? * 3600 + part(14, 16)? * 60 + part(17, 19)?;
+    Some(days(part(0, 4)?, part(5, 7)?, part(8, 10)?) * 86_400 + seconds)
+}
+
+/// The days from the first of January 1970 to a date.
+fn days(year: i64, month: i64, day: i64) -> i64 {
+    // As in `utc`, a year begins in March.
+    let (year, month) = if month > 2 { (year, month - 3) } else { (year - 1, month + 9) };
+    365 * year + year.div_euclid(4) - year.div_euclid(100)
+        + year.div_euclid(400)
+        + (153 * month + 2) / 5
+        + day
+        - 1
+        - 719_468
+}
+
+/// The letters of this computer's time zone at that moment, where the system has them.
+#[cfg(unix)]
+fn zone(seconds: i64) -> Option<String> {
+    let mut parts: libc::tm = unsafe { std::mem::zeroed() };
+    unsafe { libc::localtime_r(&(seconds as libc::time_t), &mut parts) };
+    if parts.tm_zone.is_null() {
+        return None;
+    }
+    let zone = unsafe { std::ffi::CStr::from_ptr(parts.tm_zone) }.to_str().ok()?;
+    zone.starts_with(|first: char| first.is_ascii_alphabetic()).then(|| zone.to_owned())
+}
+
+#[cfg(windows)]
+fn zone(_: i64) -> Option<String> {
+    None
+}
+
 /// The year, month, day, hour, minute and second on this computer's clock.
 #[cfg(unix)]
 fn local(seconds: f64) -> [i64; 6] {
@@ -86,6 +141,22 @@ mod tests {
             (4_107_542_400.0, "2100-03-01T00:00:00.000Z"),
         ] {
             assert_eq!(utc(seconds), date);
+        }
+    }
+
+    #[test]
+    fn a_build_time_is_shown_on_this_computers_clock() {
+        for time in ["1970-01-01T00:00:00Z", "2000-02-29T12:00:00Z", "2026-12-05T22:03:11Z"] {
+            let seconds = seconds_of(time).unwrap() as f64;
+            assert_eq!(utc(seconds), time.replace('Z', ".000Z"));
+            let shown = built(time).unwrap();
+            let words: Vec<_> = shown.split(' ').collect();
+            assert_eq!([words[1], words[2]].join(" "), stamp(seconds)[..16], "{shown}");
+            assert!(words.len() == 4 && !words[3].is_empty(), "{shown}");
+        }
+        assert_eq!(days(2026, 12, 5).rem_euclid(7), 2, "a Saturday");
+        for wrong in ["", "at a time not known", "2026-12-05 22:03:11", "2026-12-05T22:03:11.5Z"] {
+            assert_eq!(built(wrong), None);
         }
     }
 
