@@ -1137,6 +1137,26 @@ class TestAfterARestart:
         shop.sync(finished)
         assert shop.report(job_id)['state'] == 'done'
 
+    def test_an_end_of_a_start_past_its_five_minutes_at_the_restart_is_taken_at_once(self, shop):
+        """The five minutes count from the gate's yes, not from the restart."""
+        job_id = self.said_sent(shop)
+        shop.clock.advance(dl.RESTORED_VANISH_SECONDS)
+        self.taken_up(shop, job_id)
+        shop.sync(dict(shop.printing(job_id, percent=100), state='finished'))
+        assert shop.report(job_id)['state'] == 'done'
+
+    def test_a_print_told_to_stop_ends_at_the_first_report_of_its_end(self, shop):
+        """The connector stops only a print it saw going, so an end after its stop is that
+        print's, however young the start."""
+        job_id = self.said_sent(shop)
+        self.taken_up(shop, job_id)
+        user = {'kind': 'user', 'user_key': ALEX.user_key, 'name': 'Alex Chen'}
+        assert shop.engine.print_stop_sent(job_id, user)
+        shop.sync(dict(shop.printing(job_id, percent=10), state='error'))
+        report = shop.report(job_id)
+        assert report['state'] == 'cancelled'
+        assert report['stopped_by'] == {'kind': 'user', 'name': 'Alex Chen', 'you': True}
+
     @pytest.mark.parametrize('seen', ['acknowledged', 'stage'])
     def test_a_print_the_record_says_was_seen_ends_at_the_first_report_of_its_end(
             self, shop, seen):
