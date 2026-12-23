@@ -1413,7 +1413,11 @@ outlives the connector and the relay, alone or together:
   When the relay followed that last start's print to the printer's own report of its end
   (its delivery job `done`), `previous_start` carries `ended: true`, and the connector holds
   nothing for it, dropping a hold its note rebuilt, so that a connector restarted during a
-  print that then finished does not hold the next send for minutes.
+  print that then finished does not hold the next send for minutes. That is so once the start
+  is `START_SETTLE_SECONDS` old. A younger one holds the printer whatever the relay says, since
+  the end it read may have been left over from the print before. A print that truly ended
+  sooner than that, with the connector restarted since, therefore keeps the next send in
+  `waiting_for_earlier_print` until its start is five minutes old; a cancel still ends it.
 
 While a job waits for an earlier start, its stage is `waiting_for_earlier_print`, "Waiting
 for the printer to show that no earlier print is about to start": true of a start known to
