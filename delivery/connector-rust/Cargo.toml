@@ -47,7 +47,8 @@ md-5 = "0.11"
 miniz_oxide = "0.9"
 serde = { version = "1", default-features = false, features = ["std"] }
 # An object keeps the order of its keys, as in Python: a message is sent as an H2S was seen to take it.
-serde_json = { version = "1", features = ["preserve_order"] }
+# A float is read exactly, so the printer's messages are passed on as they came.
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 sha2 = "0.11"
 socket2 = "0.6"
 toml = { version = "1", default-features = false, features = ["std", "parse", "display", "serde"] }

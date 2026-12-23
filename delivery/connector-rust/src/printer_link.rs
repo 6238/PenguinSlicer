@@ -21,9 +21,8 @@ use crate::printer_values::{
     FIRST_SEQUENCE, REPLIES_KEPT, REPLY_TEXT_LIMIT, message, model_answer, warning_command,
 };
 use crate::python_json::{self, whole_number, words};
+use crate::secrets::ACCESS_CODE_MARK;
 
-/// What stands in a note where the access code stood.
-const SECRET_MARK: &str = "[access code]";
 /// How often the wait before a start looks again.
 const BEFORE_START_POLL_S: f64 = 1.0;
 /// The greatest whole number a reply passes on: what a page reads exactly.
@@ -506,8 +505,8 @@ impl Inside {
         self.family.as_ref().map(|family| family.folder.clone()).unwrap_or_default()
     }
 
-    /// Whether a request for a whole report goes now. While there is no connection it is held: it
-    /// would reach nobody and use up the gap.
+    /// Whether a request for a whole report goes now. While there is no connection it is held, unlike in
+    /// the Python connector: it would reach nobody and use up the gap.
     fn ask(&mut self, now: f64) -> bool {
         self.gate.hold();
         self.tick(now)
@@ -536,7 +535,7 @@ impl Inside {
     fn note(&self, kind: &'static str, text: String, fields: Value) -> Note {
         let code = &self.place.access_code;
         let clean =
-            |text: String| if code.len() >= 4 { text.replace(code.as_str(), SECRET_MARK) } else { text };
+            |text: String| if code.len() >= 4 { text.replace(code.as_str(), ACCESS_CODE_MARK) } else { text };
         let Value::Object(fields) = fields else { unreachable!("the fields are an object") };
         let fields = fields.into_iter().map(|(name, value)| match value {
             Value::String(text) => (name, clean(text).into()),
@@ -1375,12 +1374,20 @@ mod tests {
         kit.link.picture();
         assert_eq!(kit.asks(), 1);
         kit.clock.advance(1.0);
+        kit.link.picture();
+        assert_eq!(kit.asks(), 2);
+    }
+
+    /// The Python connector sends it to nobody, and it uses up the gap. The port list names this.
+    #[test]
+    fn a_whole_report_asked_for_with_no_connection_is_held_until_there_is_one() {
+        let kit = connected(None);
         kit.loses();
-        kit.link.picture();
+        kit.clock.advance(400.0);
         kit.link.whole_report();
-        assert_eq!(kit.asks(), 1, "nobody would hear it");
-        kit.logs_in();
         kit.link.picture();
+        assert_eq!(kit.asks(), 1);
+        kit.logs_in();
         assert_eq!(kit.asks(), 2);
     }
 
@@ -1645,9 +1652,12 @@ mod tests {
         assert_eq!(kit.note_kinds(), kinds, "each once, and no start that did not go");
         for (kind, text, fields) in kit.notes() {
             let all = format!("{text} {fields:?}");
-            assert!(!all.contains(CODE) && all.contains(SECRET_MARK), "{kind}: {all}");
+            assert!(!all.contains(CODE) && all.contains(ACCESS_CODE_MARK), "{kind}: {all}");
         }
         assert_eq!(kit.tell.noted(kinds[2])[0]["url"], "file:///sdcard/[access code].3mf");
-        assert_eq!(kit.tell.noted(kinds[3])[0], fields(json!({"result": "failed", "reason": SECRET_MARK})));
+        assert_eq!(
+            kit.tell.noted(kinds[3])[0],
+            fields(json!({"result": "failed", "reason": ACCESS_CODE_MARK}))
+        );
     }
 }

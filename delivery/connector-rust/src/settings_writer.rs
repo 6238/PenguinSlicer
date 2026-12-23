@@ -11,9 +11,9 @@ use std::io;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use crate::paths;
 use crate::ports::{Clock, Place, Ports, Stop};
 use crate::settings::{self, MAX_PRINTERS, NotRead, Pairing, Printer, Settings};
+use crate::{paths, python_json};
 
 impl Printer {
     pub fn ports(&self) -> Ports {
@@ -83,7 +83,7 @@ fn printer_lines(out: &mut String, printer: &Printer) {
     line("printer_model", quoted(&printer.printer_model));
     if !printer.printer_found_by.is_empty() {
         line("printer_found_by", quoted(&printer.printer_found_by));
-        line("printer_found_at", float(printer.printer_found_at));
+        line("printer_found_at", python_json::float(printer.printer_found_at));
     }
     for (key, port) in
         [("printer_mqtt_port", printer.printer_mqtt_port), ("printer_ftps_port", printer.printer_ftps_port)]
@@ -113,18 +113,6 @@ fn quoted(text: &str) -> String {
     }
     out.push('"');
     out
-}
-
-/// A float as Python shows it: an exponent has its sign and two digits.
-fn float(number: f64) -> String {
-    let shown = format!("{number:?}").to_lowercase();
-    match shown.split_once('e') {
-        Some((digits, exponent)) => {
-            let (sign, exponent) = exponent.strip_prefix('-').map_or(('+', exponent), |rest| ('-', rest));
-            format!("{digits}e{sign}{exponent:0>2}")
-        }
-        None => shown,
-    }
 }
 
 /// A printer held, whatever its id is or becomes. A printer added later never has the same key.
@@ -604,12 +592,6 @@ mod tests {
         paths::remove(&home.pairing_code()).unwrap();
         last_connection::load(&path).unwrap().refreshed(1_766_500_120.0).save(&path).unwrap();
         hold(&home.0, "handed-on/3-rust");
-    }
-
-    #[test]
-    fn a_float_is_written_as_python_shows_it() {
-        let shown = [0.0, 1_766_500_000.5, 1e16, 2.5e-7, -1e300, f64::INFINITY, f64::NAN].map(float);
-        assert_eq!(shown, ["0.0", "1766500000.5", "1e+16", "2.5e-07", "-1e+300", "inf", "nan"]);
     }
 
     #[test]
