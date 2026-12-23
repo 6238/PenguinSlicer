@@ -304,14 +304,26 @@ file, nothing else.
   setting; the joined suite sets it to a small fraction of a second
   ([together/README.md, "No real waits"](together/README.md#no-real-waits)). A short real
   wait here and there in the few tests that run real processes is fine.
-- No test passes or fails by how long it took: failing a test for its duration turns a busy
-  machine into a false failure. A run reports its slow tests (the joined suite names each test
-  over its target of 10 s at the end of the run), and a slow test is a finding: confirm it on a
-  quiet machine, and if it holds there, treat the slowness as a defect and fix it (in a joined
-  test, find the wait and give its component a setting). A deadline on a real wait in a test
-  that runs real processes is a hang guard, generous enough that only a hang meets it, and
-  says so where it is set; the time limit and the memory limit on a whole run's pytest process
-  are hang guards too.
+- **No test's result depends on how fast the machine is,** or on anything the wall clock does. On a
+  slow or busy machine a test is slow and passes; it never fails for that. Raising a limit or
+  running a test again is no fix. What it asks of a test:
+  - A wait is for an event that must come, with no limit of time: no `timeout=` on a wait, no
+    deadline in a loop, no limit on a test or on a run.
+  - Time the product measures is moved by the test (a fake clock), or is out of the test's way.
+    Beside a joined test every limit of time of the components and of the page is taken out
+    (`together/joined/unhurried.py`), since the parts' own suites hold each on a clock they move. A
+    new limit in a component goes into its list.
+  - Two processes in a race are put in order by the test: it holds one (`hold_end` of the
+    simulated printer, a gate in a fake) until it has seen what the other must do first.
+  - A test in which nothing can move any more is found by `test_support/slow_and_stuck.py`: for a
+    minute added up, no thread of the test's processes ran or waited for a processor. A slow
+    machine never looks like that. It ends the test and says what was waited for. An endless loop
+    is found by the processor time it used, the one limit left, which a busy machine does not
+    use up.
+  - A slow test is named at the end of the run (`SLOW: …`) and passes. It is a finding: confirm it
+    on a quiet machine, and if it holds there, fix the slowness.
+- A failure's reason is written when it happens (`test_support/failures_at_once.py`), so a run that
+  is cut off keeps every reason it had found.
 - A passing run prints under a hundred lines.
 - Each behaviour is tested once, at the lowest level that can show it. The joined suite is
   a smoke run of what only real processes show (the real parts agree, start, and survive a
@@ -361,10 +373,11 @@ file, nothing else.
 - **Flask answers the first route registered for a path.** A route that a later module
   must answer differently is moved into that module, never registered twice (the slice
   service's `GET /settings-table` lives in `catalog_routes.py` for that reason).
-- **Bound anything that might hang, and bound the right process.** Run pytest directly
-  from the project's environment under a time limit and a memory limit. A timeout placed
-  on a wrapper such as `uv run` kills the wrapper and leaves pytest running; a test that
-  loops on a fake clock can then grow to gigabytes.
+- **Bound the memory of anything that might grow, on the right process.** Run pytest directly
+  from the project's environment under a memory limit: a test that loops on a fake clock can grow
+  to gigabytes. A limit placed on a wrapper such as `uv run` kills the wrapper and leaves pytest
+  running. A test that hangs needs no limit of time (`test_support/slow_and_stuck.py`, "The quality
+  bar").
 - **A main thread that waits for a signal's handler never waits without a bound.** A signal
   arriving in the instant before an unbounded queue or lock wait blocks is taken by Python's
   C-level handler, but its Python handler runs only when the main thread runs Python again,
