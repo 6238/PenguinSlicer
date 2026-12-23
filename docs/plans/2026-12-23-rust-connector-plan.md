@@ -123,8 +123,10 @@ comes as any message of the printer does: an event, with a line after the clock 
 knows it has no connection to the printer may leave `stop` and `answer_warning` unasked, and takes the message
 as not sent.
 
-`failed` of `http` and `broken` are one of `no_connection`, `reset`, `no_name`, `not_secure`,
-`connect_timeout` and `read_timeout`.
+`failed` of `http` and `broken` are one of `no_connection`, `reset`, `closed`, `no_name`,
+`not_secure`, `connect_timeout` and `read_timeout`. `closed` is a relay that closed the connection
+before it answered, as one that restarts does: the connector's sentence for it is another than
+for `reset`.
 
 ### Kill points
 

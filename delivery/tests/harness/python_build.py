@@ -60,6 +60,7 @@ POINTS = ('gate', 'noted', 'sent', 'marked')
 FAILURES = {
     'no_connection': lambda: requests.ConnectionError('[Errno 111] Connection refused'),
     'reset': lambda: requests.ConnectionError('Connection reset by peer'),
+    'closed': lambda: requests.ConnectionError("('Connection aborted.', RemoteDisconnected())"),
     'no_name': lambda: requests.ConnectionError('Failed to resolve (NameResolutionError)'),
     'not_secure': lambda: requests.exceptions.SSLError('certificate verify failed'),
     'connect_timeout': lambda: requests.exceptions.ConnectTimeout('connect timed out'),

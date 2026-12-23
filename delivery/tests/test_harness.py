@@ -51,10 +51,12 @@ def test_the_two_ends_of_the_wire_agree(tmp_path, connector):
     assert wire.open_tick_and_close(start, tmp_path) == connector
 
 
-def test_the_harness_has_the_start_rules_figures():
-    """The tests of the start rules count from the harness's figures, for any connector."""
-    assert harness.START_SLOW_SECONDS == run_loop.START_SLOW_SECONDS
-    assert harness.START_SETTLE_SECONDS == run_loop.START_SETTLE_SECONDS
+@pytest.mark.parametrize('name', ['START_SLOW_SECONDS', 'START_SETTLE_SECONDS',
+                                  'FRESH_REPORT_SECONDS', 'WARNING_REPORT_SECONDS',
+                                  'SYNC_INTERVAL'])
+def test_the_harness_has_the_run_loops_figures(name):
+    """The tests count from the harness's figures, for any connector."""
+    assert getattr(harness, name) == getattr(run_loop, name)
 
 
 # --- the stack rule ------------------------------------------------------------------------

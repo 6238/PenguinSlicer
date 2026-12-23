@@ -73,7 +73,7 @@ real ones, the second ones that ask on the wire. Nothing else in the run loop kn
 | Interface | What it offers | Released program (unit) | Test build |
 |---|---|---|---|
 | `Clock` | `now()` in seconds, monotonic. `wall()`, seconds since 1970. `sleep(seconds)`, which a stop ends early | The system's (C) | The wire's clock and `sleep` |
-| `Http` | `send(request) -> Answer` with status, headers and a body read in pieces. A failure is one of the wire's six words, before the answer or in the middle of the body | `ureq` (G) | `http` |
+| `Http` | `send(request) -> Answer` with status, headers and a body read in pieces. A failure is one of the wire's seven words, before the answer or in the middle of the body | `ureq` (G) | `http` |
 | `PrinterPort` | One printer's connections: `connect`, `disconnect`, `ask_report`, `upload(file, name, progress)`, `delete(name)`, and `send(command)` | F | `connect`, `ask_report`, `upload`, `delete`, `start`, `stop`, and `answer_warning` |
 | `Command` | The only things ever sent to a printer to act on: `Start`, `Stop`, `AnswerWarning`, `Light` | Turned into messages by `printer_values.rs` (C) | One question each |
 | `PrinterEvent` | What a connection says, in order: connecting, failed, connected, lost, a message as its bytes, another serial number, the form of the secure connection | F | The wire's `events` |
