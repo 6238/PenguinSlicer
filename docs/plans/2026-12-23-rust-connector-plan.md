@@ -50,6 +50,20 @@ loop on threads of their own and lets only one of them go on at a time.
 **The clock.** Every `do` and every `answer` carries `now` (seconds, monotonic, a float) and `wall`
 (seconds since 1970). Between two of them time stands still, and the process reads no other clock.
 
+**The printer's events.** Every `do` and every `answer` also carries `events`, what the connected
+printers did since the last line, in order; the key is left out when there is nothing. An event is
+`{"printer": <serial number>, …}` with `"connected": true`, `"connected": false` or
+`"message": {…}`, the last a whole message of the printer's report topic as the printer sends it.
+
+- **When they are read:** as soon as the process reads the line, once it has taken the line's
+  clock, and before it begins the command or goes on from the answer. An event that comes with a
+  line while another is still being read is read after that one. So both connectors make their
+  picture of the printer from the same messages at the same moments, and the code that reads
+  messages is under test too. A message's age counts from the line that brought it.
+- **Whose they are:** a printer's events begin with the answer to `connect` for it, and end when the
+  process tells `disconnect`. An event of any other printer is a mistake.
+- **When the harness gathers them:** as it sends the line, after whatever an answer did.
+
 ### Commands
 
 | `do` | Carries | What the process does |
@@ -78,8 +92,8 @@ What the process does as `run` does, and what it leaves out:
   names the note of a start as `run` does: `start-<printer>.json` for a printer with an id.
 - It sends no telemetry, asks for no held sync, and does not look at the network. A question none of
   those would need is not on the wire.
-- It asks no question for the printer's model. The answer to the model question is among the messages
-  the harness gives after each `connected`.
+- It asks no question for the printer's model. The answer to the model question is the first message
+  after each `connected`.
 - An exception out of a pass of the main loop, which `run` logs and goes on from, ends the process
   with a status other than 0, so that no test passes over one.
 
@@ -89,7 +103,7 @@ What the process does as `run` does, and what it leaves out:
 |---|---|---|
 | `http` | `method`, `path` (with its query), `headers`, `body` (JSON or null), `timeout` | `status`, `headers`, `chunks` (a list of base64 texts), and `broken` when the body stops after them; or `failed` alone |
 | `sleep` | `seconds` | Nothing but the clock, moved on |
-| `hear` | `printer` (its serial number) | `events`, in order, since the last `hear` |
+| `connect` | `printer` (its serial number) | Nothing. The connector began its connection to the printer, for the first time or again; the printer's events begin with this answer |
 | `ask_report` | `printer` | Nothing. The connector asked the printer for a whole report |
 | `upload` | `printer`, `name`, `file` (a path in `home`), `size` | `ok`, or `failed` with a sentence |
 | `delete` | `printer`, `name` | `outcome` (`removed`, `not_on_printer` or `failed`) and `said` |
@@ -100,13 +114,6 @@ What the process does as `run` does, and what it leaves out:
 
 `failed` of `http` and `broken` are one of `no_connection`, `reset`, `no_name`, `not_secure`,
 `connect_timeout` and `read_timeout`.
-
-An event of `hear` is `{"connected": true}`, `{"connected": false}` or `{"message": {…}}`, the last
-a whole message of the printer's report topic as the printer sends it. **The connector asks `hear`
-each time it is about to read the printer's state,** and at no other time. So both connectors make their
-picture of the printer from the same messages at the same moments, and the code that reads messages is under
-test too. While a job waits for a report before the start, each of its looks is such a moment: it asks
-`sleep`, then `hear`.
 
 ### Kill points
 
@@ -122,7 +129,8 @@ test too. While a job waits for a report before the start, each of its looks is 
 | `tell` | Carries |
 |---|---|
 | `hello` | `wire` (1), `connector` (`python` or `rust`). The first line of all |
-| `read` | `printer`, `state`, `whole`, `report_age_s`, `job_name`, `file`: the picture the connector made after a `hear`. The invariants of the start path need the evidence a start was sent on |
+| `read` | `printer`, `state`, `whole`, `report_age_s`, `job_name`, `file`: the picture the connector made, each time it reads the printer's state. The invariants of the start path need the evidence a start was sent on |
+| `disconnect` | `printer`. The connector ended its connection to the printer, and takes no more events of it |
 | `line` | `text`, `screen` (true for the screen, false for the log file only). A line of the screen is written to the log file too, and is told once |
 
 ### An example
@@ -210,8 +218,11 @@ connector runs is chosen by `PENGUIN_TEST_CONNECTOR`, `python` by default, or th
 - a process that ends without being told to fails the test, with its standard error shown;
 - a process that says nothing is ended by the guard;
 - an unknown question fails the test;
-- **a planted fault is caught:** a Python test build that skips the note before the command fails the
-  tests of the kill points `noted` and `sent`. Without this, passing would prove little.
+- **a planted fault is caught:** with a Python test build that skips the note before the command, the
+  tests of what is on the disk at the kill points `noted` and `sent` fail, and so does the sequence in
+  which a second start comes while the first is pending. Without this, passing would prove little. A
+  connector restarted alone at `noted` or `sent` starts no second print even with that fault, since
+  the relay tells it of the start it granted, so the tests of such a restart pass.
 
 **Finished** means:
 
@@ -349,9 +360,12 @@ touch the second, and takes the camera's merged version before its own review.
 ## The join
 
 When both units have merged into `feature/rust-connector`, one small step remains, done by unit A's
-agent: `test_harness.py` starts the Rust test build and plays `open`, one `tick` and `close` to it.
-That shows the two ends of the wire agree. The other examples become its tests as the port
-reaches them.
+agent: the harness starts the Rust test build and plays `open`, one `tick` and `close` to it
+(`open_tick_and_close` in `delivery/tests/harness/wire.py`). That shows the two ends of the wire
+agree. The Rust project's own test command runs it with the test build it makes, and so does the
+build workflow, on Mac and Linux. In printer delivery's suite, `test_harness.py` runs it when
+`PENGUIN_TEST_CONNECTOR` names a Rust test build, and is skipped otherwise, so that suite needs no
+Rust. The other examples become the Rust connector's tests as the port reaches them.
 
 ## Review and shipping
 

@@ -37,7 +37,7 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/interrupt.rs` | Ctrl-C before the connector runs |
 | `src/wire.rs`, `src/bin/connector-test-build.rs` | The test build, which speaks the plan's [wire](../../docs/plans/2026-12-23-rust-connector-plan.md#the-wire) with the harness. It is behind the feature `test-build`, and no released file holds it |
 | `scripts/build.sh`, `scripts/pack.py`, `scripts/identity.py` | One system's file, the joining of the three into a connector version, and which code a checkout is |
-| `tests/` | The programs run whole against a server on loopback, on Python's standard library |
+| `tests/` | The programs run whole against a server on loopback, on Python's standard library, and the test build started by the harness of printer delivery's tests |
 
 ## Rules the code keeps
 

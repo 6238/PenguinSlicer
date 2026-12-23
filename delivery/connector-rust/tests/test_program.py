@@ -123,6 +123,7 @@ class Wire(ProgramCase):
         for lines in ([self.do("jump", 1)], [self.do("tick", 1)], [self.open(wire=2)],
                       [self.open(), self.open(2)], [self.open(), self.do("tick", 3)],
                       [self.open(), self.do("tick", 2, 999.0)], [{"answer": 1, "now": 1, "wall": 1}],
+                      [self.open(), self.do("tick", 2, events=[{"printer": "A", "connected": True}])],
                       ["not JSON"], [self.open()], [{"do": "open", "n": 1}]):
             with self.subTest(lines=lines):
                 status, said, errors = self.exchange(*lines)

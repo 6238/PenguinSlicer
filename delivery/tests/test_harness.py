@@ -38,6 +38,19 @@ def test_one_print_from_pairing_to_its_end(tmp_path):
     shop.tick()
 
 
+@pytest.mark.parametrize('connector', ['python', 'rust'])
+def test_the_two_ends_of_the_wire_agree(tmp_path, connector):
+    """What only a real process of each kind shows. The Rust project's own test command does
+    the same with the test build it makes, so this suite needs no Rust."""
+    start = python_connector()
+    if connector == 'rust':
+        if wire.named_program() is None:
+            pytest.skip('PENGUIN_TEST_CONNECTOR names no Rust test build; '
+                        'make -C delivery/connector-rust test runs this with its own')
+        start = wire.chosen_connector()
+    assert wire.open_tick_and_close(start, tmp_path) == connector
+
+
 def test_the_harness_has_the_start_rules_figures():
     """The tests of the start rules count from the harness's figures, for any connector."""
     assert harness.START_SLOW_SECONDS == run_loop.START_SLOW_SECONDS
@@ -47,20 +60,20 @@ def test_the_harness_has_the_start_rules_figures():
 # --- the stack rule ------------------------------------------------------------------------
 
 def test_a_command_inside_an_unanswered_question_is_finished_first_three_deep(tmp_path):
-    """A job sleeps inside the first tick; a second tick goes inside that sleep and asks for
-    the printer's messages; a third command goes inside that question. Each ends before the
+    """A job sleeps inside the first tick; a second tick goes inside that sleep and syncs;
+    a third command goes inside that request. Each ends before the
     question it came in is answered, and the first tick ends last."""
     passed = []
     shop = ProcessShop(tmp_path, record=lambda arrow, line: passed.append(json.loads(line)))
     shop.online()
-    hear = shop.process.answers['hear']
+    http = shop.process.answers['http']
 
-    def hear_with_a_command_inside(printer):
+    def http_with_a_command_inside(**request):
         if len(shop.process._open) == 2:
             shop.process.do('addition')
-        return hear(printer)
+        return http(**request)
 
-    shop.process.answers['hear'] = hear_with_a_command_inside
+    shop.process.answers['http'] = http_with_a_command_inside
     shop.link.inject('start', 'timeout')                # the job then sleeps before it asks again
     job_id = shop.send()
     assert shop.drive(600, lambda: shop.final(job_id))
@@ -108,13 +121,13 @@ def test_a_silent_process_is_ended_by_the_guard():
 
 @pytest.mark.parametrize('lines, fault', [
     ((HELLO, '{"ask": "riddle", "n": 1}'), 'unknown question'),
-    ((HELLO, '{"ask": "hear", "n": 2}'), 'another number'),
+    ((HELLO, '{"ask": "sleep", "n": 2}'), 'another number'),
     ((HELLO, '{"done": 9}'), 'command 1 is open'),
     ((HELLO, 'a stray print'), 'not a line of the wire'),
     (('{"done": 1}',), 'not hello'),
     (('{"tell": "hello", "wire": 2}',), 'not hello of wire 1')])
 def test_a_line_that_breaks_the_wire_fails_the_test(lines, fault):
-    process = wire.Process(saying(*lines), answers={'hear': lambda **_fields: {}})
+    process = wire.Process(saying(*lines), answers={'sleep': lambda **_fields: {}})
     with pytest.raises(wire.WireFault, match=fault):
         process.do('open')
 
@@ -133,9 +146,19 @@ def test_an_exception_in_the_connectors_pass_ends_it_and_fails_the_test(tmp_path
     """`run` logs an exception out of a pass and goes on; here it must not pass unseen."""
     shop = ProcessShop(tmp_path)
     shop.online()
-    shop.process.answers['hear'] = lambda printer: {'events': [{'postcard': True}]}
+    shop.process.answers['http'] = lambda **_request: {'failed': 'a postcard'}
     with pytest.raises(wire.ProcessEnded, match='postcard'):
         shop.drive(10)
+
+
+@pytest.mark.parametrize('event', [
+    {'printer': 'STANDIN0001', 'postcard': True}, {'printer': 'ANOTHER0001', 'connected': True}])
+def test_an_event_it_does_not_know_ends_the_connector_with_status_70(tmp_path, event):
+    shop = ProcessShop(tmp_path)
+    shop.online()
+    shop.process.events = lambda: [event]
+    with pytest.raises(wire.ProcessEnded, match='status 70'):
+        shop.tick()
 
 
 # --- kill points ---------------------------------------------------------------------------

@@ -113,11 +113,17 @@ def program(*command):
     return start
 
 
+def named_program():
+    """The path of the Rust test build in `PENGUIN_TEST_CONNECTOR`; None for the Python one."""
+    chosen = os.environ.get('PENGUIN_TEST_CONNECTOR') or 'python'
+    return None if chosen == 'python' else chosen
+
+
 def chosen_connector():
     """The connector the tests run: `PENGUIN_TEST_CONNECTOR`, `python` (the default) or the
     path of a Rust test build."""
-    chosen = os.environ.get('PENGUIN_TEST_CONNECTOR') or 'python'
-    return python_connector() if chosen == 'python' else program(chosen)
+    chosen = named_program()
+    return python_connector() if chosen is None else program(chosen)
 
 
 # --- the exchange ----------------------------------------------------------------------------
@@ -136,13 +142,15 @@ class Process:
     """One connector's process. `answers` maps each question's name to a function given the
     question's fields and returning the answer's; `told(message)` is called with each `tell`
     but `hello`; `clock()` gives `(now, wall)`, which every command and answer carries;
+    `events()` gives the printers' events since the last line, which go with the next one;
     `record(arrow, line)` with each line as it passed (`→` to the process, `←` from it)."""
 
     def __init__(self, start, *, answers, told=None, clock=lambda: (0.0, 0.0),
-                 guard_s=GUARD_SECONDS, record=None):
+                 events=lambda: (), guard_s=GUARD_SECONDS, record=None):
         self.answers = answers
         self.told = told or (lambda message: None)
         self.clock = clock
+        self.events = events
         self.guard_s = guard_s
         self.record = record
         self.connector = None                   # what `hello` says it is
@@ -238,6 +246,9 @@ class Process:
 
     def _send(self, message):
         message['now'], message['wall'] = self.clock()
+        events = self.events()
+        if events:
+            message['events'] = events
         self.send_line(json.dumps(message))
 
     def send_line(self, line):
@@ -285,3 +296,24 @@ class Process:
         self._stderr.seek(0)
         said = self._stderr.read().decode('utf-8', 'replace').strip()
         return f'{what}. Its standard error:\n{said or "(nothing)"}'
+
+
+# --- the two ends agree ----------------------------------------------------------------------
+
+def open_tick_and_close(start, home):
+    """Start a connector in the settings folder `home`, let it make one pass with a relay that
+    cannot be reached, and close it: what every connector can do, however much of it is built.
+    What it says it is. The Rust project's own tests call this too, without this package's
+    other modules, so it needs Python's standard library only."""
+    with open(os.path.join(home, 'config.toml'), 'w', encoding='utf-8') as fh:
+        fh.write('backend_url = "http://127.0.0.1:9"\n')
+    process = Process(start, answers={'http': lambda **_request: {'failed': 'no_connection'}},
+                      clock=lambda: (1000.0, 1766500000.0))
+    try:
+        process.do('open', wire=WIRE, home=str(home), code='ABCD2345', new_codes=[], rand=[0.5],
+                   seconds={}, additions='at_once', points=[])
+        process.do('tick')
+        process.close()
+    finally:
+        process.end()
+    return process.connector

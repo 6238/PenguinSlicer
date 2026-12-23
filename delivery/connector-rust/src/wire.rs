@@ -2,7 +2,8 @@
 //! (docs/plans/2026-12-23-rust-connector-plan.md, "The wire"). Only the test build has it.
 //!
 //! Built so far: `hello`, `open`, `close`, the clock, and a `tick` that does nothing. No question
-//! is asked yet, so no two commands are ever open at once.
+//! is asked yet, `connect` among them, so no two commands are ever open at once and no line may
+//! bring an event of a printer.
 
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
@@ -54,6 +55,9 @@ fn exchange(lines: impl BufRead, out: &mut impl Write) -> Result<u8, String> {
         let n = message.get("n").and_then(Value::as_u64).filter(|n| *n == last + 1);
         last = n.ok_or("a command whose number does not follow the last one's")?;
         clock = read_clock(&message, clock)?;
+        if message.get("events").is_some() {
+            return Err("an event of a printer that is not connected".to_owned());
+        }
         match command.as_str() {
             Some("open") if opened.is_none() => match open(&message, out)? {
                 Some(connector) => opened = Some(connector),

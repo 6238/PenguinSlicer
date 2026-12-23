@@ -68,17 +68,26 @@ class SettingsFile:
 
 
 class Messages(ShopLibrary):
-    """The printer's side of the connection: the events of each `hear`. One for each connector
-    process, which connects anew."""
+    """The printer's side of the connection: the events since the last line to the connector's
+    process, none before it connected. One for each process, which connects anew."""
 
     def __init__(self, shop, printer, whole_after):
         super().__init__(shop, printer, whole_after)
         self._events = []
-        self._told_connected = False
+        self._listened_to = self._told_connected = False
         #: When the connector asked for a whole report.
         self.asked = []
         self.mqtt_client.on_connect_handler = self._on_connect
         self.mqtt_client.on_message_handler = self._on_message
+
+    def begin(self):
+        """The connector connects to the printer, for the first time or again."""
+        self.stop()
+        self._listened_to = True
+
+    def stop(self):
+        self._listened_to = self._told_connected = self.connected = False
+        self._events = []
 
     def _on_connect(self, *_args):
         if self._told_connected:
@@ -90,12 +99,15 @@ class Messages(ShopLibrary):
         self._events.append({'message': json.loads(message.payload)})
 
     def events(self):
+        if not self._listened_to:
+            return []
         self.hear()
         if self._told_connected and not self.connected:
             self._told_connected = False
             self._events.append({'connected': False})
         events, self._events = self._events, []
-        return events
+        return [{'printer': joined_steps.STAND_IN_VALUES['serial'], **event}
+                for event in events]
 
 
 class ConnectorProcess(wire.Process):
@@ -145,8 +157,8 @@ class ProcessShop(Shop):
                                                  seconds=JOB_SLEEP_LIMIT_SECONDS)
         self.process = ConnectorProcess(
             self._start, clock=lambda: (self.mono(), self()), told=self._told,
-            guard_s=self._guard_s, record=self._record,
-            answers={'http': self._http, 'sleep': self._slept, 'hear': self._hear,
+            events=self.heard.events, guard_s=self._guard_s, record=self._record,
+            answers={'http': self._http, 'sleep': self._slept, 'connect': self._connect,
                      'ask_report': self._ask_report, 'upload': self._upload,
                      'delete': self._delete, 'start': self._start_command,
                      'stop': self._stop, 'check_addition': self._check_addition,
@@ -196,9 +208,9 @@ class ProcessShop(Shop):
     def _is_ours(self, printer):
         assert printer == joined_steps.STAND_IN_VALUES['serial'], printer
 
-    def _hear(self, printer):
+    def _connect(self, printer):
         self._is_ours(printer)
-        return {'events': self.heard.events()}
+        self.heard.begin()
 
     def _ask_report(self, printer):
         self._is_ours(printer)
@@ -251,6 +263,9 @@ class ProcessShop(Shop):
                                                      'job_name', 'file')}
             self.printer.last_read = picture
             self.printer.reads.append((self(), picture))
+        elif message['tell'] == 'disconnect':
+            self._is_ours(message['printer'])
+            self.heard.stop()
         elif message['tell'] == 'line':
             # The suite's checks of every line a connector writes (conftest.py).
             if message['screen']:
