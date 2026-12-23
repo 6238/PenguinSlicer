@@ -332,7 +332,7 @@ def _walked(status, say):
 def _clients(command, environ):
     """The clients a command uses (its variables are present: `missing_for`)."""
     railway = Railway(environ[TOKENS["railway"]]) \
-        if command in ("setup", "deploy", "check", "walk", "sentry-revoke-key") else None
+        if TOKENS["railway"] in NEEDS[command] else None
     cloudflare = Cloudflare(environ[TOKENS["cloudflare"]], environ[ACCOUNT]) \
         if command in ("setup", "r2-calibration") else None
     return railway, cloudflare
