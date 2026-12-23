@@ -67,6 +67,9 @@ PROPERTY_SETTINGS = settings(
     deadline=None, derandomize=True, database=None, report_multiple_bugs=False,
     phases=(Phase.explicit, Phase.generate),
     suppress_health_check=[HealthCheck.function_scoped_fixture, HealthCheck.too_slow])
+#: A hang guard for the tests of random sequences, in place of pyproject.toml's 30 s: each
+#: starts some two hundred processes, which on a busy machine alone comes near that.
+PROPERTY_GUARD_SECONDS = 120
 CONTENT = b'sliced bytes for the stand-in printer' * 10
 
 FAULTS = ('timeout', 'late', 'reset_before', 'reset_after', 'dns', 'tls', '500', '502',
@@ -281,6 +284,12 @@ class CountingPrinter(StandInPrinter):
         self.report_extra = {}
         #: Whether a start leaves the loaded source as it was, whatever it names.
         self.ignores_slot = False
+        #: Every warning answer that reached it: (command, print_error, job_id). What it does
+        #: about one is the test's to say.
+        self.warnings_answered = []
+        #: The `result` of its reply to a stop or a warning answer; None, it gives none.
+        #: Replies are messages, so only a connector that is a process hears them (harness/).
+        self.reply = 'SUCCESS'
 
     @property
     def off(self):
@@ -416,6 +425,13 @@ class CountingPrinter(StandInPrinter):
         if self.off:
             return False
         return super().stop()
+
+    def answer_warning(self, command, print_error, job_id):
+        """The message that answers a warning: nothing reaches a printer that is off (False)."""
+        if self.off:
+            return False
+        self.warnings_answered.append((command, print_error, job_id))
+        return True
 
 
 #: How each snapshot `state` of the stand-in reads as the H2S's own `gcode_state`.

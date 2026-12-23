@@ -6387,11 +6387,12 @@ failures, 5xx, 429 with and without a hint, web pages, truncated and wrongly sha
 duplicates, slow answers, broken downloads, outages of seconds to hours, flapping, and
 restarts of the relay (a deploy: `Bench.restarted`, a new `Relay` on the same store) or of
 the connector between any two exchanges; Hypothesis runs random sequences of faults on both
-links. A report's `sequence` is checked to rise within each relay process; across a
+links. Its connector is a process of its own ([The harness](#the-harness)), as in
+`tests/test_start_decided.py`, `tests/test_print_stop_together.py` and
+`tests/test_warning_answer_together.py`. A report's `sequence` is checked to rise within each relay process; across a
 restart the relay goes on from the record's, which the contract allows to be lower.
 `tests/test_start_decided.py` plays [How a start is decided](#how-a-start-is-decided) on
-the same path with a connector that is a process of its own ([The harness](#the-harness)):
-the reviewer's sequences one by one, a restart of the connector, of the relay
+the same path: the reviewer's sequences one by one, a restart of the connector, of the relay
 and of both at each point between the gate and the settling, then random sequences; it
 scales the settings of that section down so each sequence runs in a fraction of a second.
 `tests/test_connector_relay_contract.py` holds both halves to
@@ -6405,27 +6406,25 @@ relay's url map, and no other.
 
 **The property tests are not in the fast suite.** The three of them (the two random ones
 of `test_start_decided.py` and the random faults of `test_link_faults.py`, marker
-`properties`) run 260 random sequences in about 25 s on two workers, about half as long as
+`properties`) run 260 random sequences in about 75 s on two workers, near the time of
 the whole fast suite, so `make -C delivery test-properties` runs them, before a commit and in
 every review. The fast suite keeps, in `tests/test_fixed_sequences.py`, one sequence written out by
 hand for each of nine known faults (its docstring names them), run through the same
-functions with the same invariants. Seven of the nine (G2, G9, G12, G13, N1, N2, N7) are
+functions with the same invariants. Eight of the nine (G2, G4, G9, G12, G13, N1, N2, N7) are
 caught by the random sequences as well, as seen on Wed 2026-12-23 with each fault put back.
-The fast suite alone catches the other two: G4 (no wait for a free printer before the start
-gate is asked) and N3 (a hold rebuilt from a `sending` note claims the command went), so
-with either of them put back `make -C delivery test-properties` passes. Which sequences are
+The fast suite alone catches the other: N3 (a hold rebuilt from a `sending` note claims the
+command went), so with it put back `make -C delivery test-properties` passes. Which sequences are
 drawn follows from the text of the property tests, so a change to one can change this list.
 
 **A real bug fails the properties target within about a minute.** A failing sequence is
 reported as it was found, never shrunk (`PROPERTY_SETTINGS` in `tests/link_faults.py`):
 Hypothesis takes pytest-timeout's failure for a failing example too, and shrinking it could
 run for five minutes past the limit. So each property test ends within its time limit plus one
-more run of the sequence that failed, a few seconds at most. The limit is 30 s (`timeout` in
-`pyproject.toml`), and 120 s (`PROPERTY_GUARD_SECONDS`) for the two of
-`test_start_decided.py`, which start some hundreds of processes between them. Both are hang
-guards.
+more run of the sequence that failed, a few seconds at most. The limit is 120 s
+(`PROPERTY_GUARD_SECONDS` in `tests/link_faults.py`), since they start some hundreds of processes
+between them. It is a hang guard.
 
-The three property tests hear the printer through the real `PrinterLink`, over
+The three property tests hear the printer through the connector's own `PrinterLink`, over
 `ShopLibrary` in `tests/link_faults.py`: a stand-in for the printer library that merges
 status documents, keeps the last connection's picture over a reconnect and sends only
 partial documents until the printer's whole one arrives. Their faults: a printer slow to
@@ -6639,7 +6638,13 @@ anything the harness runs for it raises `ConnectorDied`: the process is killed t
 unanswered, and the shop starts another in the same folder. `points=` names the kill points
 to stop at and `at_point(point, action)` what to do at one; `seconds=` scales the settings of
 time; `save_note` leaves a note as an earlier process would have. A test reads the connector's
-state in its folder, on the relay or at the printer. There is no way to look inside it.
+state in its folder, on the relay, at the printer, or in what it last told the relay (`synced`).
+There is no way to look inside it. `second_connector()` starts another with the same pairing.
+
+**The printer's replies.** The stand-in printer replies to a stop and to a warning answer with the
+`result` in `shop.printer.reply` (`SUCCESS`; None for no reply), as a message of its report a moment
+later, in the form the H2S was seen to use. What the printer does about a warning answer is the test's
+to say (`Warned` in `tests/test_warning_answer_together.py`).
 
 **What it costs.** One Python with the connector imported starts at the first process of a test
 run and forks each connector from itself: about 0.1 s once, then 2 to 4 ms for each connector and
@@ -6657,8 +6662,11 @@ answers change with each recording.
 `PENGUIN_TEST_CONNECTOR` names one; `make -C delivery/connector-rust test` plays the same to
 the test build it makes, and so does the build workflow.
 
-**A planted fault.** `python_connector('skip-the-note')` is the Python test build without the
-note written before the start command. `test_harness.py` shows that the tests which must see it fail.
+**Planted faults.** `chosen_connector('skip-the-note')` is the connector without the note written
+before the start command. The wire's section
+[Planted faults](../docs/plans/2026-12-23-rust-connector-plan.md#planted-faults) lists them all;
+`CAUGHT_BY` in `test_harness.py` names the tests that must fail with each, and runs them. A rule of
+starts, stops or warning answers that gets its test here gets its fault there too.
 
 ## Before trusting it at the H2S: what the session at the H2S must confirm
 

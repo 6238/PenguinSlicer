@@ -2,6 +2,10 @@
 scenario on fake clocks (see link_faults.py), and property-based runs of random faults on
 both links.
 
+The connector is a process of its own (harness/), killed where a test has it die: what these
+tests know of it is what the relay, the printer and its folder show, so they hold any
+connector that speaks the wire.
+
 For every exchange and every fault, the invariants are the brief's: the connector never
 crashes and never busy-loops, a sliced file is started on the printer at most once, the
 delivery job ends in the right state (here, done: every injected fault is one a job can
@@ -10,15 +14,15 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_relay import relay as relay_module
 
 from penguin_delivery_connector import printer as pr
 from penguin_delivery_relay import deliveries as dl
 from penguin_delivery_relay import errors
 
-from link_faults import BASE, CONTENT, DOWNLOAD_FAULTS, EXCHANGES, FAULTS, Canned, ConnectorDied, Shop
-from link_faults import PROPERTY_SETTINGS, check_start_path
+from harness import FRESH_REPORT_SECONDS, SYNC_INTERVAL, ProcessShop
+from link_faults import CONTENT, DOWNLOAD_FAULTS, EXCHANGES, FAULTS, Canned, ConnectorDied
+from link_faults import PROPERTY_GUARD_SECONDS, PROPERTY_SETTINGS, check_start_path, die
 
 # Generous for any honest backoff, far below a tight loop (which makes one a tick).
 MAX_REQUESTS_PER_SECOND = 1.5
@@ -69,7 +73,7 @@ def deliver_with(shop, exchange, faults, *, seconds=1200):
 @pytest.mark.parametrize('exchange', EXCHANGES)
 @pytest.mark.parametrize('fault', FAULTS)
 def test_every_exchange_survives_every_fault(tmp_path, exchange, fault):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     job_id, finished = deliver_with(shop, exchange, [fault])
     assert finished, (exchange, fault, shop.report(job_id))
     report = shop.report(job_id)
@@ -81,7 +85,7 @@ def test_every_exchange_survives_every_fault(tmp_path, exchange, fault):
 
 @pytest.mark.parametrize('fault', DOWNLOAD_FAULTS)
 def test_a_broken_download_is_caught_and_fetched_again(tmp_path, fault):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     job_id, finished = deliver_with(shop, 'download', [fault])
     assert shop.report(job_id)['state'] == 'done'
     # Never the damaged bytes: every upload, kept though the ended print's file was removed.
@@ -91,7 +95,7 @@ def test_a_broken_download_is_caught_and_fetched_again(tmp_path, fault):
 
 @pytest.mark.parametrize('fault', DOWNLOAD_FAULTS)
 def test_a_download_broken_every_time_fails_truthfully_and_starts_nothing(tmp_path, fault):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     job_id, finished = deliver_with(shop, 'download', [fault] * 3)
     report = shop.report(job_id)
     assert report['state'] == 'failed'
@@ -104,7 +108,7 @@ def test_a_download_broken_every_time_fails_truthfully_and_starts_nothing(tmp_pa
 
 @pytest.mark.parametrize('down_for', [5, 90, 900])
 def test_the_link_down_for_seconds_or_minutes_then_back_still_delivers(tmp_path, down_for):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     job_id = shop.send()
     shop.link.down_until = shop() + down_for
@@ -123,7 +127,7 @@ def test_the_link_down_for_seconds_or_minutes_then_back_still_delivers(tmp_path,
 def test_the_link_down_for_hours_before_the_gate_never_starts_the_file(tmp_path):
     """Cut while the connector holds the job and before it asks the gate: the gate is never
     passed, the relay gives the job up at its deadline, and the file is never started."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     shop.link.before['start'] = lambda: setattr(shop.link, 'down_until', shop() + 3 * 3600)
     job_id = shop.send()
@@ -143,7 +147,7 @@ def test_the_link_down_from_just_after_the_start_ends_done_not_failed(tmp_path,
     """Defect 1, route B, on the whole path: the start command went out, then the link was
     down past the relay's 15-minute deadline. The print runs meanwhile; the job is stale,
     never failed, and ends done when the link returns."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.printer.print_seconds = 75 * 60
     shop.online()
     shop.printer.after_start = lambda: setattr(shop.link, 'down_until',
@@ -162,7 +166,7 @@ def test_the_link_down_from_just_after_the_start_ends_done_not_failed(tmp_path,
 def test_the_printer_silent_after_an_accepted_start_then_printing_ends_done(tmp_path):
     """Defect 1, route A, on the whole path: the printer accepts the start, cannot be
     reached for 90 s, then reports our file running."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.printer.print_seconds = 600
     during = []
 
@@ -189,7 +193,7 @@ def test_the_printer_silent_after_an_accepted_start_then_printing_ends_done(tmp_
 def test_the_connectors_failure_sentences_carry_their_figures(tmp_path):
     """Defect 3, on the whole path: the busy printer named with its percent, the
     unreachable printer with its minutes; no "unknown" anywhere."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     shop.printer.off = True
     job_id = shop.send()
@@ -201,7 +205,7 @@ def test_the_connectors_failure_sentences_carry_their_figures(tmp_path):
 
 
 def test_a_start_the_printer_ignores_has_its_seconds_in_the_sentence(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     shop.printer.start = lambda name: True              # accepted; nothing happens
     job_id = shop.send()
@@ -213,7 +217,7 @@ def test_a_start_the_printer_ignores_has_its_seconds_in_the_sentence(tmp_path):
 
 
 def test_a_link_that_flaps_every_few_seconds_still_delivers(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     shop.link.flap_period = 3
     job_id = shop.send()
@@ -223,7 +227,7 @@ def test_a_link_that_flaps_every_few_seconds_still_delivers(tmp_path):
 
 
 def test_a_very_slow_but_alive_link_delivers(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     for exchange in EXCHANGES:
         shop.link.inject(exchange, *['slow'] * 5)
@@ -233,7 +237,7 @@ def test_a_very_slow_but_alive_link_delivers(tmp_path):
 
 
 def test_a_lost_acknowledgement_is_repeated_and_counted_once(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     job_id, finished = deliver_with(shop, 'ack', ['late', 'late'])
     assert shop.report(job_id)['state'] == 'done'
     acks = [path for _m, path in shop.link.delivered if path.endswith('/ack')]
@@ -244,14 +248,14 @@ def test_a_lost_acknowledgement_is_repeated_and_counted_once(tmp_path):
 def test_two_connectors_claiming_the_same_pairing_start_the_file_once(tmp_path):
     """The second connector runs the whole job while the first is at the start gate: both
     have the file uploaded, both ask the gate, and only one may start it."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
-    second = shop.new_connector(instance='second-connector')
-    shop.loops.append(second)
+    shop.second_connector()
+
     def the_other_runs_the_job():
-        shop.advance(rl.SYNC_INTERVAL + 1)         # its next sync is due
+        shop.advance(SYNC_INTERVAL + 1)         # its next sync is due
         for loop in shop.loops:
-            if loop.running_job_id is None:        # not the one at the gate now
+            if not loop.busy:                      # not the one at the gate now
                 loop.tick()
 
     shop.link.before['start'] = the_other_runs_the_job
@@ -265,7 +269,7 @@ def test_two_connectors_claiming_the_same_pairing_start_the_file_once(tmp_path):
 
 def test_a_clean_delivery_leaves_nothing_in_the_connectors_log_that_looks_like_an_error(
         tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     job_id = shop.send()
     assert shop.drive(900, lambda: shop.final(job_id))
@@ -281,7 +285,7 @@ def test_a_clean_delivery_leaves_nothing_in_the_connectors_log_that_looks_like_a
 
 
 def test_a_relay_that_restarts_reads_in_the_connectors_log_as_routine(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     shop.link.inject('sync', 'reset_after')
     shop.drive(30)
@@ -291,7 +295,7 @@ def test_a_relay_that_restarts_reads_in_the_connectors_log_as_routine(tmp_path):
 
 
 def test_a_connector_clock_wrong_by_hours_changes_nothing(tmp_path):
-    shop = Shop(tmp_path, connector_clock_offset=-9 * 3600)
+    shop = ProcessShop(tmp_path, connector_clock_offset=-9 * 3600)
     shop.online()
     job_id = shop.send()
     assert shop.drive(900, lambda: shop.final(job_id))
@@ -305,7 +309,7 @@ def test_the_relay_restarting_mid_job_carries_the_delivery_job_to_its_end(tmp_pa
     faults around it: the new relay takes the delivery job up from its record, the print
     starts once and the job ends done. (tests/test_deploys_together.py deploys before
     every request of a delivery job.)"""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     job_id = shop.send()
     hooks = {'before_download': 'download', 'before_start_gate': 'start',
@@ -322,15 +326,16 @@ def test_the_relay_restarting_mid_job_carries_the_delivery_job_to_its_end(tmp_pa
     assert len(shop.printer.started) == 1
     assert_truthful(shop, job_id)
     shop.drive(30)
-    assert shop.status()['state'] == 'free'          # the connector carries on
-    assert shop.loops[0].running_job_id is None
+    assert shop.status()['state'] == 'free'
+    second = shop.send()                             # the connector carries on
+    assert shop.drive(900, lambda: shop.final(second))
+    assert shop.report(second)['state'] == 'done'
 
 
 @pytest.mark.parametrize('point', ['before_pick_up', 'at_download', 'mid_upload',
                                    'at_start_gate', 'after_start', 'at_ack'])
 def test_the_connector_restarting_mid_job_never_starts_twice_and_loses_nothing(tmp_path, point):
-    from link_faults import die
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     job_id = shop.send()
     if point == 'before_pick_up':
@@ -353,7 +358,7 @@ def test_cancel_while_the_connector_is_unreachable_takes_effect_when_it_returns(
                                                                              waiting_in):
     """The connector holds the job and is cut off; the caller cancels; when the link returns
     the cancel reaches it, the file is never started, and the job ends cancelled."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     if waiting_in == 'waiting_for_printer':
         shop.printer.off = True
@@ -381,7 +386,7 @@ def test_cancel_while_the_connector_is_unreachable_takes_effect_when_it_returns(
 
 
 def test_the_printer_off_when_the_job_arrives_and_on_later(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     shop.printer.off = True
     job_id = shop.send()
@@ -394,7 +399,7 @@ def test_the_printer_off_when_the_job_arrives_and_on_later(tmp_path):
 
 
 def test_cancel_after_the_start_is_refused_and_the_print_goes_on(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.printer.print_seconds = 600
     shop.online()
     job_id = shop.send()
@@ -407,7 +412,7 @@ def test_cancel_after_the_start_is_refused_and_the_print_goes_on(tmp_path):
 
 
 def test_the_printer_dropping_off_mid_print_marks_it_stale_and_it_recovers(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.printer.print_seconds = 900
     shop.online()
     job_id = shop.send()
@@ -416,13 +421,13 @@ def test_the_printer_dropping_off_mid_print_marks_it_stale_and_it_recovers(tmp_p
     fresh = shop.report(job_id)
     assert 'stale' not in fresh and fresh['stage'] == 'printing'
     shop.printer.off = True
-    shop.drive(rl.SYNC_INTERVAL + 1)                   # the next sync carries the news
+    shop.drive(SYNC_INTERVAL + 1)                   # the next sync carries the news
     dropped = shop.report(job_id)
     assert (dropped['state'], dropped['stale']) == ('running', True)
     shop.drive(60)
     assert shop.report(job_id)['stale'] is True
     shop.printer.off = False
-    shop.drive(rl.SYNC_INTERVAL + 1)
+    shop.drive(SYNC_INTERVAL + 1)
     assert 'stale' not in shop.report(job_id)
     assert shop.drive(1200, lambda: shop.final(job_id))
     assert shop.report(job_id)['state'] == 'done'
@@ -444,10 +449,11 @@ def assert_started_only_on_fresh_word_of_a_free_printer(shop):
     for evidence in shop.printer.start_evidence:
         assert evidence is not None
         assert evidence['state'] in ('idle', 'finished', 'error'), evidence
-        assert evidence['report_age_s'] <= rl.FRESH_REPORT_SECONDS, evidence
+        assert evidence['report_age_s'] <= FRESH_REPORT_SECONDS, evidence
 
 
 @pytest.mark.properties
+@pytest.mark.timeout(PROPERTY_GUARD_SECONDS)
 @settings(PROPERTY_SETTINGS, max_examples=60)
 @given(faults=fault_lists, outages=printer_off,
        down=st.one_of(st.integers(0, 60), st.integers(0, 400)),
@@ -493,10 +499,15 @@ def faults_case(tmp_path, *, faults=None, outages=(), down=0, restart_connector_
                 jitter=0.0, after_start=None, quiet=(), whole_after=0, quiet_from_upload=None,
                 cancel_at=None, death=None, start_fault=None, someone=None):
     """One sequence of test_random_faults_never_print_twice_and_always_tell_the_truth."""
-    from link_faults import die
-    faults = faults or {}
-    outages, quiet = list(outages), list(quiet)
-    shop = Shop(tmp_path, rand=lambda: jitter, linked=True, whole_after=whole_after)
+    with ProcessShop(tmp_path, rand=[jitter], whole_after=whole_after,
+                     points=['gate', 'noted', 'sent']) as shop:
+        drive_random_faults(shop, faults or {}, list(outages), down, restart_connector_at,
+                            after_start, list(quiet), quiet_from_upload, cancel_at, death,
+                            start_fault, someone)
+
+
+def drive_random_faults(shop, faults, outages, down, restart_connector_at, after_start, quiet,
+                        quiet_from_upload, cancel_at, death, start_fault, someone):
     shop.online(seconds=600)
     if someone is not None:
         shop.printer.outage(shop, someone, 20)
@@ -510,33 +521,9 @@ def faults_case(tmp_path, *, faults=None, outages=(), down=0, restart_connector_
         seconds, gate_timeouts = quiet_from_upload
         shop.link.before['download'] = lambda: shop.printer.quiet(shop, 0, seconds)
         shop.link.inject('start', *['timeout'] * gate_timeouts)
-    cancels = []
     if death is not None:
-        real_save = rl.start_record.save
-        dying = {'armed': True}
-
-        def save(path, **fields):
-            first = dying['armed'] and fields['phase'] == ('sent' if death == 'sent'
-                                                           else 'sending')
-            if first and death in ('gate', 'sent'):
-                dying['armed'] = False
-                raise ConnectorDied()
-            real_save(path, **fields)
-            if first:
-                dying['armed'] = False
-                raise ConnectorDied()
-
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(rl.start_record, 'save', save)
-            random_faults(shop, die, outages, down, restart_connector_at, after_start, quiet,
-                          cancel_at, cancels)
-    else:
-        random_faults(shop, die, outages, down, restart_connector_at, after_start, quiet,
-                      cancel_at, cancels)
-
-
-def random_faults(shop, die, outages, down, restart_connector_at, after_start, quiet,
-                  cancel_at, cancels):
+        shop.at_point(death, die)
+    cancels = []
     if after_start is not None:
         side, seconds = after_start
 
@@ -590,7 +577,7 @@ def random_faults(shop, die, outages, down, restart_connector_at, after_start, q
 def test_an_outage_on_the_timers_reaches_the_job_inside_its_wait(tmp_path):
     """Round 2, defect 6: the printer cut in the start command itself is seen by the
     connector's start wait (it waits, not counting), not only by a later sync."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.printer.print_seconds = 600
     shop.printer.after_start = lambda: shop.printer.outage(shop, 0, 90)
     shop.online()
@@ -617,9 +604,11 @@ def to_printing(shop):
 
 
 def printer_says(shop, **fields):
-    """The stand-in printer reports this H2S document (mapped as the connector maps it)."""
+    """The stand-in printer reports this H2S document from now on."""
     document = dict(H2S_RUNNING, subtask_name=shop.printer._snapshot['job_name'], **fields)
     shop.printer._snapshot = pr.map_status(document, printer=shop.printer._snapshot['printer'])
+    # The connector is sent the document itself, not what is left of it in the snapshot.
+    shop.printer.report_extra = document
 
 
 @pytest.mark.parametrize('fault, waits', [
@@ -634,7 +623,7 @@ def printer_says(shop, **fields):
 def test_a_fault_someone_clears_at_the_printer_ends_done_not_failed(tmp_path, fault, waits):
     """The reviewer's probe H on the whole path: the printer waits for a person, the job
     says so with what to do there, the print resumes and finishes, and the job is done."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     job_id = to_printing(shop)
     printer_says(shop, **fault)
     shop.drive(30)
@@ -657,7 +646,7 @@ def test_a_fault_someone_clears_at_the_printer_ends_done_not_failed(tmp_path, fa
 
 
 def test_the_filament_wait_names_the_printers_code(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     job_id = to_printing(shop)
     printer_says(shop, gcode_state='PAUSE', stg_cur=6, print_error=0x07008011)
     shop.drive(30)
@@ -667,7 +656,7 @@ def test_the_filament_wait_names_the_printers_code(tmp_path):
 
 
 def test_an_error_that_ends_the_print_fails_it_with_the_printers_code(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     job_id = to_printing(shop)
     printer_says(shop, gcode_state='FAILED', stg_cur=255, print_error=0x07008011)
     assert shop.drive(60, lambda: shop.final(job_id))
@@ -697,7 +686,7 @@ def test_a_404_page_on_the_ok_acknowledgement_never_blocks_the_queue(tmp_path):
     """The reviewer's probe G: the job slot used to be held for ever. The connector now
     retries the acknowledgement, the relay frees the slot when the print ends either way,
     and the next send is accepted."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     used = answer_once_with_a_404_page(shop, 'ack')
     job_id = shop.send()
@@ -706,7 +695,9 @@ def test_a_404_page_on_the_ok_acknowledgement_never_blocks_the_queue(tmp_path):
     assert any('could not acknowledge' in line for line in shop.logged)
     shop.drive(120)
     assert shop.status()['current'] is None
-    assert shop.loops[0].pending_acks == {}
+    # It was acknowledged again, once: nothing is left waiting to be said.
+    assert [path for _m, path in shop.link.delivered if path.endswith('/ack')] == \
+        [f'/printer/connector/jobs/{job_id}/ack']
     shop.printer._snapshot = shop.printer._idle()
     shop.drive(10)
     second = shop.send()                            # accepted: the queue is free
@@ -715,7 +706,7 @@ def test_a_404_page_on_the_ok_acknowledgement_never_blocks_the_queue(tmp_path):
 
 
 def test_a_404_page_at_the_start_gate_is_asked_again_and_starts_once(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     used = answer_once_with_a_404_page(shop, 'start')
     job_id = shop.send()
@@ -733,7 +724,7 @@ def test_a_printer_off_for_a_day_shows_its_true_age_then_ends_with_the_outcome_u
     """Switched off mid-print and never back. The whole-path stale age is the printer's
     true age (defect 6); after a day of it the relay stops following (defect 3), saying the
     outcome is unknown, and the queue is free for the printer's return."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     job_id = to_printing(shop)
     shop.printer.off = True
     shop.drive(23 * 3600, step=60)
@@ -754,7 +745,7 @@ def test_a_printer_off_for_a_day_shows_its_true_age_then_ends_with_the_outcome_u
 def test_the_caller_stops_following_a_job_whose_connector_is_gone(tmp_path):
     """The reviewer's case D: the start command went out and the connector's computer was never
     heard from again. The caller stops following; the job slot is free."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     # The connector's computer's link is gone for good the moment the start command went out.
     shop.printer.after_start = lambda: setattr(shop.link, 'down_until', shop() + 10 ** 9)
@@ -775,7 +766,7 @@ def test_the_caller_stops_following_a_job_whose_connector_is_gone(tmp_path):
 
 
 def test_stop_following_a_print_the_printer_still_reports_is_refused(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     job_id = to_printing(shop)
     answer = shop.stop_following(job_id)
     assert answer.status == 409
@@ -816,7 +807,7 @@ def quiet_after_the_first_upload(shop, quiet_seconds):
 
 
 def test_a_second_file_waits_for_fresh_word_and_is_refused_by_the_running_first(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     first, seen = quiet_after_the_first_upload(shop, quiet_seconds=6 * 60)
     # The connector left the first job's start wait and holds the second, waiting honestly.
     shop.at(240, lambda: seen.update(stage=shop.report(seen['second'])['stage']))
@@ -833,7 +824,7 @@ def test_a_second_file_waits_for_fresh_word_and_is_refused_by_the_running_first(
 
 
 def test_a_second_file_waiting_for_fresh_word_can_be_cancelled(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     first, seen = quiet_after_the_first_upload(shop, quiet_seconds=10 ** 6)
 
     def cancel_while_waiting():
@@ -849,7 +840,7 @@ def test_a_second_file_waiting_for_fresh_word_can_be_cancelled(tmp_path):
 
 
 def test_a_printer_that_stays_quiet_ends_the_second_file_unstarted(tmp_path):
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     first, seen = quiet_after_the_first_upload(shop, quiet_seconds=10 ** 6)
     assert shop.drive(20 * 60, lambda: 'second' in seen and shop.final(seen['second']))
     report = shop.report(seen['second'])
@@ -860,19 +851,18 @@ def test_a_printer_that_stays_quiet_ends_the_second_file_unstarted(tmp_path):
 
 
 def test_a_quiet_printer_at_the_start_command_is_asked_and_started_on_fresh_word(tmp_path):
-    """The stream goes quiet after the upload and speaks again a minute later: the start
+    """The stream goes quiet in the upload and speaks again a minute after it: the start
     command waits for that word."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.printer.print_seconds = 300
     shop.online()
     job_id = shop.send()
 
-    def quiet_now():
-        shop.printer.quiet(shop, 0, 60)
-        shop.printer.frozen = dict(shop.printer.frozen)
-        shop.printer.quiet_since -= 30            # the last document is already 30 s old
+    def quiet_while_it_takes_the_file():
+        shop.printer.quiet(shop, 0, 90)
+        shop.advance(30)                          # the last document is then 30 s old
 
-    shop.printer.before_upload = quiet_now
+    shop.printer.before_upload = quiet_while_it_takes_the_file
     assert shop.drive(1200, lambda: shop.final(job_id))
     assert shop.report(job_id)['state'] == 'done'
     assert len(shop.printer.started) == 1

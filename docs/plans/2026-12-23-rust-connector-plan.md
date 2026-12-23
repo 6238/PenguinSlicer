@@ -47,6 +47,10 @@ moves the clock and sends `tick` inside it. At most four commands are open at on
 therefore hold no lock of its state while it asks. The Rust test build runs the job and the main
 loop on threads of their own and lets only one of them go on at a time.
 
+Three questions are asked by a connector that may hold the lock of its sync answers: `stop`,
+`answer_warning` and `ask_report`. The harness sends no command before their answer, and fails the
+test that makes it.
+
 **The clock.** Every `do` and every `answer` carries `now` (seconds, monotonic, a float) and `wall`
 (seconds since 1970). Between two of them time stands still, and the process reads no other clock.
 
@@ -76,8 +80,8 @@ printers did since the last line, in order; the key is left out when there is no
 - `code` is the pairing code offered first and `new_codes` the ones after it, so a test knows them.
 - `rand` is a list of numbers from 0 to 1, given out in turn and begun again at its end.
 - `seconds` replaces settings of time by the run loop's names in lower case: `start_slow_seconds`,
-  `start_settle_seconds`, `leftover_end_seconds`, `printer_wait_seconds`. A name left out keeps its
-  value.
+  `start_settle_seconds`, `leftover_end_seconds`, `printer_wait_seconds`,
+  `warning_report_wait_seconds`. A name left out keeps its value.
 - `additions` is `at_once` or `held`.
 - `points` lists the kill points to ask about. None is asked about by default.
 
@@ -108,12 +112,21 @@ What the process does as `run` does, and what it leaves out:
 | `upload` | `printer`, `name`, `file` (a path in `home`), `size` | `ok`, or `failed` with a sentence |
 | `delete` | `printer`, `name` | `outcome` (`removed`, `not_on_printer` or `failed`) and `said` |
 | `start` | `printer`, `name`, `source` (the job's `print_from`, or null) | `accepted` true or false; or `failed`: the command raised, and may have reached the printer |
-| `stop` | `printer` | `accepted` |
+| `stop` | `printer`, `sequence_id` | `accepted`: whether the message left for the printer |
+| `answer_warning` | `printer`, `command` (`resume` or `ignore`), `print_error` (a number), `job_id`, `sequence_id` | `accepted`, as for `stop` |
 | `check_addition` | `address`, `ports`, `serial` | `result`: `applied` or the contract's word for why not |
 | `point` | `point`, `file` | `go`, or `fail` for a note that cannot be written. To end the process here the harness gives no answer and kills it |
 
-`failed` of `http` and `broken` are one of `no_connection`, `reset`, `no_name`, `not_secure`,
-`connect_timeout` and `read_timeout`.
+`sequence_id` is the text the message to the printer carries. The printer's reply carries it back, and
+comes as any message of the printer does: an event, with a line after the clock has moved on. Its form is
+`{"print": {"command": …, "result": …, "reason": …, "err_code": …, "sequence_id": …}}`. A connector that
+knows it has no connection to the printer may leave `stop` and `answer_warning` unasked, and takes the message
+as not sent.
+
+`failed` of `http` and `broken` are one of `no_connection`, `reset`, `closed`, `no_name`,
+`not_secure`, `connect_timeout` and `read_timeout`. `closed` is a relay that closed the connection
+before it answered, as one that restarts does: the connector's sentence for it is another than
+for `reset`.
 
 ### Kill points
 
@@ -123,6 +136,28 @@ What the process does as `run` does, and what it leaves out:
 | `noted` | The note says `sending`. The command has not gone |
 | `sent` | The command went, or raised. The note still says `sending` |
 | `marked` | The note says `sent` |
+
+### Planted faults
+
+A test build is started with the names of the faults it is to have as its arguments, none for a true
+connector. A name it does not know ends it with status 70. They show that the tests catch what they are
+there for: `delivery/tests/test_harness.py` names, for each fault, the tests that must fail with it, and runs
+them.
+
+| Fault | What the connector then does |
+|---|---|
+| `skip-the-note` | Sends the start command without the note that says `sending` |
+| `skip-the-look-after-the-gate` | Starts on the picture it took before the start gate |
+| `start-after-the-gates-no` | Takes the start gate's `refused` for `start` |
+| `raised-start-is-refused` | Takes a start command that raised for one the printer refused, so nothing holds the printer |
+| `evidence-of-an-earlier-print` | Takes any end that names the file for the end of this print |
+| `stop-sent-again` | Forgets which print stops it acted on |
+| `warning-answer-sent-again` | Forgets which warning answers it acted on, and the pause it answered |
+| `pause-answered-again` | Forgets the pause it answered |
+| `warning-answer-on-an-old-report` | Answers a warning on a report of any age |
+| `warning-answer-for-another-pause` | Does not compare the pause |
+| `warning-answer-after-a-stop` | Answers a warning of a print it sent a stop to |
+| `stop-for-another-watch` | Does not compare the watch a print stop names with the present one |
 
 ### What the process tells
 

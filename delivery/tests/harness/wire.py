@@ -8,9 +8,11 @@ exception out of such a function, `link_faults.ConnectorDied` above all, passes 
 every open command: the question is never answered, and the process can only be ended.
 
 A process is started by `python_connector()`, a fork of one Python that has the connector
-imported already (python_build.py), or by `program(path)`, the Rust test build."""
+imported already (python_build.py), or by `program(path)`, the Rust test build. Both take the
+names of the faults to plant in it."""
 
 import atexit
+import functools
 import json
 import os
 import select
@@ -24,6 +26,9 @@ import tempfile
 WIRE = 1
 #: The most commands open at once.
 MOST_OPEN = 4
+#: The questions a connector may ask with a lock held (the plan's stack rule): a command sent
+#: before their answer could wait for that lock for ever.
+NO_COMMAND_INSIDE = frozenset({'stop', 'answer_warning', 'ask_report'})
 #: A hang guard, not a time any test waits: the longest the harness waits for one line of a
 #: process. Under pytest-timeout's 30 s, so that the test fails naming the silent process.
 GUARD_SECONDS = 20.0
@@ -48,13 +53,13 @@ class ProcessSilent(WireFault):
 class _Forks:
     """The one Python that has everything imported, and forks a process for each connector."""
 
-    def __init__(self, options=()):
+    def __init__(self):
         ours, its = socket.socketpair()
         self._socket = ours
         # A session of its own: a Ctrl-C at the terminal is pytest's, and its end closes the
         # socket, which ends this process and with it every connector's standard input.
         self._server = subprocess.Popen(
-            [sys.executable, _BUILD, '--serve', str(its.fileno()), *options],
+            [sys.executable, _BUILD, '--serve', str(its.fileno())],
             pass_fds=[its.fileno()], stdin=subprocess.DEVNULL, start_new_session=True)
         its.close()
         self._replies = ours.makefile('rb')
@@ -67,8 +72,8 @@ class _Forks:
             raise WireFault('the Python that forks the connectors is gone or silent')
         return json.loads(reply)
 
-    def fork(self, stdin, stdout, stderr):
-        return self._asked({'fork': True}, (stdin, stdout, stderr))['pid']
+    def fork(self, faults, stdin, stdout, stderr):
+        return self._asked({'fork': faults}, (stdin, stdout, stderr))['pid']
 
     def end(self, pid):
         """Kill the process if it still runs; its exit status (minus the signal's number for
@@ -81,22 +86,18 @@ class _Forks:
         self._server.wait()
 
 
-_forks = {}
+@functools.cache
+def _forks():
+    forks = _Forks()
+    atexit.register(forks.close)
+    return forks
 
 
-def _forks_of(options):
-    if options not in _forks:
-        _forks[options] = _Forks(options)
-        atexit.register(_forks[options].close)
-    return _forks[options]
-
-
-def python_connector(*options):
-    """Starts the Python test build. `options` are python_build.py's planted faults, each
-    set with a forking Python of its own."""
+def python_connector(*faults):
+    """Starts the Python test build, with these faults planted (python_build.py, `FAULTS`)."""
     def start(stdin, stdout, stderr):
-        forks = _forks_of(options)
-        pid = forks.fork(stdin, stdout, stderr)
+        forks = _forks()
+        pid = forks.fork(faults, stdin, stdout, stderr)
         return lambda: forks.end(pid)
     return start
 
@@ -119,11 +120,11 @@ def named_program():
     return None if chosen == 'python' else chosen
 
 
-def chosen_connector():
+def chosen_connector(*faults):
     """The connector the tests run: `PENGUIN_TEST_CONNECTOR`, `python` (the default) or the
-    path of a Rust test build."""
+    path of a Rust test build; with these faults planted in it."""
     chosen = named_program()
-    return python_connector() if chosen is None else program(chosen)
+    return python_connector(*faults) if chosen is None else program(chosen, *faults)
 
 
 # --- the exchange ----------------------------------------------------------------------------
@@ -157,6 +158,7 @@ class Process:
         self.status = None                      # its exit status, once it ended
         self.exchanges = 0                      # how many times it was waited for
         self._open = []                         # the numbers of the commands not done
+        self._asked = []                        # the questions not answered, by name
         self._commands = self._asks = 0
         self._unwound = False
         self._ended = False
@@ -182,6 +184,9 @@ class Process:
                             'left without its answer')
         if len(self._open) >= MOST_OPEN:
             raise WireFault(f'{command}: {MOST_OPEN} commands are open already')
+        if self._asked and self._asked[-1] in NO_COMMAND_INSIDE:
+            raise WireFault(f'{command}: no command goes inside {self._asked[-1]}, which a '
+                            'connector may ask with a lock held')
         self._commands += 1
         number = self._commands
         self._open.append(number)
@@ -242,7 +247,12 @@ class Process:
         if answer is None:
             raise WireFault(f"the process asked an unknown question: {message}")
         fields = {key: value for key, value in message.items() if key not in ('ask', 'n')}
-        self._send({'answer': message['n'], **(answer(**fields) or {})})
+        self._asked.append(message['ask'])
+        try:
+            given = answer(**fields) or {}
+        finally:
+            self._asked.pop()
+        self._send({'answer': message['n'], **given})
 
     def _send(self, message):
         message['now'], message['wall'] = self.clock()
