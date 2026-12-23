@@ -681,9 +681,7 @@ impl Looking {
             // Only an answer from now on is a reason to try it again.
             self.outage().take_answered();
         }
-        let mut state = self.state();
-        state.printer_answered &= !pending;
-        state.version += 1;
+        self.state().version += 1;
     }
 
     fn try_address(&self, address: &str) -> Outcome {
