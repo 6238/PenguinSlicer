@@ -7,7 +7,7 @@ of the Onshape group Quillmont Makers (and a second Onshape group, Fernwick Prin
 of a user in two), the printer connector Shop with the printers Shop H2S and Lab P1S, IP addresses
 in 192.0.2.0/24, serial numbers and access codes of letters that spell nothing, the parts bracket
 and pulley, and a clock fixed at Tue 2026-12-15 10:30 in America/Los_Angeles. No contract example
-and no fake default reaches a picture: the fake front server's own answers are never asked
+and no fake default reaches a picture (but the words of a paused printer's warning, `waits_on_a_warning`): the fake front server's own answers are never asked
 (`attach`), and a request this scene does not answer is recorded in `unanswered` and refused, which
 refuses the picture.
 
@@ -40,7 +40,7 @@ import urllib.parse
 from pathlib import Path
 
 from tests_browser.fake_configuration import KeptConfiguration, parsed
-from tests_browser.fake_front_server import EXAMPLES, progress_event, version_event
+from tests_browser.fake_front_server import EXAMPLES, camera_picture, printers_example, progress_event, version_event
 from tests_browser.fake_front_server import VERSION as VERSION_OF_SCENE   # the streams name the fake's: no reload
 
 WIZARD = Path(__file__).resolve().parent.parent
@@ -113,6 +113,8 @@ def printer_object(p, **fields):
         "printer_notice": None, "printer_connector": {"id": CONNECTOR_ID, "name": CONNECTOR_NAME},
         "model": p["model"], "nozzles": copy.deepcopy(p["nozzles"]), "revision": 3,
         "model_standing": p["standing"], "printer_warnings": [],
+        # the P1 family's camera is one PenguinSlicer cannot read
+        "camera": {"can_ask": True, "why": None} if p is H2S else None,
     }
     body.update(fields)
     return body
@@ -279,6 +281,7 @@ def _default_configuration():
 
 
 _VALUES_PATH = re.compile(r"/api/printer/printers/(p[0-9a-f]{16})/values")
+_PICTURE_PATH = re.compile(r"/api/printer/printers/p[0-9a-f]{16}/pictures(/i[0-9a-f]{16})?")
 _SLICE_PATH = re.compile(r"/api/slices/([0-9a-z]+)(?:/(summary|events|file))?")
 _DELIVERY_PATH = re.compile(r"/api/printer/deliveries/([0-9a-z]+)(?:/(events))?")
 _ENTRY_PATH = re.compile(r"/api/configuration/history/([a-z0-9]{20})(?:/(file))?")
@@ -301,6 +304,7 @@ class Scene:
         self.groups = [dict(GROUP)]
         self.kept = KeptConfiguration(_default_configuration(), GROUP["id"], GROUP["name"], USER["name"])
         self.printers = [printer_object(H2S), printer_object(P1S)]
+        self.paused_on = {}                  # what a print going on adds while it waits on a warning
         self.connectors = [connector_object()]
         self.additions = []
         self.mine = {"live": None, "last_print": None}
@@ -329,6 +333,17 @@ class Scene:
                                           "followed": {"age_s": 2280}})
         self.mine = {"live": {"id": DELIVERY_ID, "slice": SLICE_ID, "sent_at": ago(38), "ended_at": None,
                               "progress": progress}, "last_print": None}
+        if self.paused_on:
+            current.update(self.paused_on)
+            self.printer(H2S["name"])["state"] = "waiting_for_person"
+            progress.update({"stage": "waiting_for_person", "stage_label": "Waiting for a person",
+                             "printer_fault": self.paused_on["printer_fault"]})
+
+    def waits_on_a_warning(self):
+        """A print sent from here on is paused on a warning about the build plate, in the words of the
+        contract's example, which are the printer's and the relay's own and name nobody."""
+        current = printers_example("printer-warning-bed.json")["printer"]["current"]
+        self.paused_on = {k: current[k] for k in ("printer_fault", "at_the_printer", "pause_warning")}
 
     def other_printing(self, name=P1S["name"], percent=27):
         """Another user's print on a printer."""
@@ -353,7 +368,7 @@ class Scene:
 
     def not_connected(self):
         """Shop H2S cannot be connected to: the printer refused the access code."""
-        self.printer(H2S["name"]).update({"state": "unreachable", "nozzle": None, "outage": {
+        self.printer(H2S["name"]).update({"state": "unreachable", "nozzle": None, "camera": None, "outage": {
             "case": "access_code_rejected", "case_age_s": 25, "lost_at": ago(9), "lost_at_least": False,
             "last_message_from": "run", "tries": 41, "last_try_age_s": 20, "last_try_took_s": 0,
             "last_reason": "access_code", "rejected_age_s": 20, "ports": {"status_port": "open", "file_port": "open"},
@@ -497,6 +512,10 @@ class Scene:
         if method == "GET" and found:
             [p] = [p for p in PRINTERS if p["id"] == found.group(1)] or [None]
             return (200, {"serial": p["serial"], "address": p["address"], "access_code": p["access_code"]}) if p else None
+        found = _PICTURE_PATH.fullmatch(route)
+        if found and method == ("GET" if found.group(1) else "POST"):
+            # the simulated printer's drawn picture: nothing of a real room
+            return (200, camera_picture()) if found.group(1) else (202, printers_example("printer-picture-asked.json"))
         found = _DELIVERY_PATH.fullmatch(route)
         if method == "GET" and found and found.group(1) == DELIVERY_ID and self.delivery:
             if found.group(2) == "events":

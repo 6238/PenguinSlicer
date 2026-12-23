@@ -5205,6 +5205,24 @@ printed. Settled while building (each *proposed*):
   `front.delivery_unknown` as for Cancel sending (on another user's card, the status asked);
   `429` `delivery.rate_limited` its sentence in red, Stop print off for the `Retry-After`; any
   other its sentence in red.
+- **A warning answered from the card** ([design](../docs/specs/2026-12-22-printer-warnings-design.md);
+  the contract's "Answering a warning"). `src/pause-warning.js`: `warningParts` works out what the card
+  shows of the status's `current.pause_warning`, and `createPauseWarning` sends the answer; the card holds it
+  as `warning`, on the user's own print and on any other. The words are in `src/pause-warning-sentences.js`,
+  but for `todo` and `risk`, which are the relay's. Buttons stand only for what `answers` lists. **Try again** on
+  a camera warning is sent at once; every other press asks first. While buttons stand, `todo` takes the
+  place of `at_the_printer`. A `picture` of `offered` puts **Take a picture** beside the buttons, which never wait
+  for it; the request says nothing of a picture.
+  **The picture** comes from [the camera](#the-camera-view)'s `takePicture`, which `main.js` hands to
+  `createPrinting`; without it `createPauseWarning` throws, so that a page can never quietly say there is no
+  camera. The card shows the picture of this very pause with the camera view's own
+  lines, that of a light that is off among them; an `error` of its `<img>` (`pictureGone`) takes the picture away and says
+  so. What went wrong with a picture is `picture.error`, a message of its own, so that it never takes the place of
+  what is said of an answer. A press carries the id of the warning it was about, and nothing is sent when the card has moved on
+  to another. A picture that failed says so and changes no button. An error report's "Try again" is written "Take a new picture." here,
+  since the card's **Try again** answers the printer.
+  *Tests:* `tests/pause-warning.test.js`; in Chromium, `tests_browser/test_print_card.py`; and the whole
+  path with the real parts, the second test of `together/tests/test_browser_camera.py`.
 - **Waiting for a person** (PR-9): an amber message, `faultLine(printer_fault)` (the printer's
   sentence quoted with its code, `T.PRINTER_SAYS`, or, when `message` is null, empty or blank,
   the code with our words that the printer gave no description of it, `T.PRINTER_REPORTS`, "The
@@ -5610,6 +5628,40 @@ The style of the busy dot, the details' list and the Send step's nozzle lines ar
 mockup's rules appended to `src/css/config.css` (`panel.css` stays the version 8 mockup byte for
 byte). Tests: `tests/printer-icon-several.test.js`. The printer details for several printers have
 no mockup picture; `look-printer-choice` draws them.
+
+### The camera view
+
+Built Wed 2026-12-23 against the fake front servers, and joined with the real front server, relay and
+printer connector against the simulated printer. The shapes are
+[the contract's](../contracts/wizard-front-server.md#a-camera-picture); the reasons are
+[the design's](../docs/specs/2026-12-22-printer-camera-design.md).
+
+- **`src/camera.js`.** `hasCamera(printer)`: the printer object's `camera` is an object; `can_ask`
+  false still shows the button. `createCamera({api, clock, decoder, notShown})` gives
+  `takePicture(printerId, {signal})`, which posts the ask, fetches until the answer is not `202`, asks
+  once more after `delivery.picture_unknown`, and never throws: `{ok: true, id, url, takenAt, light}`
+  or `{ok: false, report: {message, remedy}}`. `takenAt` is the page's clock less the answer's `age_s`,
+  so the two clocks are never compared.
+- **`src/picture-decoding.js`.** `createPictureDecoder({clock, env})`: `h264` through the browser's
+  `VideoDecoder`, its codec name read from the stream (`codecOf`), one frame drawn on a canvas,
+  `PICTURE_DECODE_S` (10) at most; `jpeg` as it is; any other format, `NOT_SHOWN.format`. Either address is
+  given only after the browser's own `Image.decode()` took it (`PICTURE_DECODE_S` again), so an `id` and a
+  `url` always belong to a picture an `<img>` shows as soon as it holds the `url`. A picture that
+  cannot be shown gives no `id`.
+- **`src/panel/camera-view.js`.** `createCameraView({takePicture, clock, offsetMin, changed})` gives
+  `{node, show(printer), close()}`. `show` with the same printer keeps the picture and the focus, with
+  another one closes it, with none hides the view. A picture asked for before a close is dropped when
+  it arrives. `main.js` makes one for the printer details and one for the Send step (`#send-camera`,
+  shown with the plate-clear line); a warning on the print card shows its own picture with the same `takePicture`.
+- **Sentences** in `src/sentences/camera-sentences.js`, style in `src/css/camera.css`.
+- **The printer details' height.** `printer-icon.js` `place()` bounds them to the window, and they
+  scroll inside themselves.
+- **The page's line `camera_picture_not_shown`** (`printer`, `picture`, `reason` `browser`, `format` or
+  `damaged`): a note to the log, never to Sentry.
+
+*Tests:* `tests/camera.test.js`, `tests/picture-decoding.test.js`, `tests/camera-view.test.js`;
+`tests_browser/test_camera_view.py` (what only a browser shows); and the joined
+`together/tests/test_browser_camera.py`.
 
 ### The last print's ending
 
@@ -6639,7 +6691,7 @@ writes, component `wizard`, is routed by its `what`'s kind (`reports.WHAT_KINDS`
 | `part_not_drawable`, `storage_refused`, `storage_cleared`, `drawing_context_lost` | Can act on | Log line `user_failure`, warning |
 | `layout_failed`, `page_failed` | The service's | Error `Page failed: <what> on the <step> step (page)`, fingerprint `[page, <what>, <step>]` |
 | `loop_guard_tripped` | Its own row | Error `Loop guard tripped: <step> (page)`, fingerprint `[page, loop_guard_tripped, <step>]` |
-| `printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`, from stage 3 `config_file_chosen`, and from the user documentation `screen_help_opened` and `screen_help_link_followed` | A note | Nothing |
+| `printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, `camera_picture_not_shown`, from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`, from stage 3 `config_file_chosen`, and from the user documentation `screen_help_opened` and `screen_help_link_followed` | A note | Nothing |
 
 A `drawing_report` sends nothing, nor do the page's lines in Onshape's panel
 (`POST /api/onshape/lines`). An error carries the report's fields after the front server's gate:

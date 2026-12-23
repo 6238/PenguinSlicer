@@ -57,6 +57,7 @@ export function printerKind(method, route) {
   if (route === '/api/printer/pairing') return { POST: 'pair', DELETE: 'unpair' }[method] ?? null;
   if (route === '/api/printer/deliveries') return method === 'POST' ? 'send' : null;
   if (route === '/api/printer/print-stop') return method === 'POST' ? 'print_stop' : null;
+  if (route === '/api/printer/warning-answer') return method === 'POST' ? 'warning_answer' : null;
   if (route === CONNECTION_CHANGE) return method === 'POST' ? 'connection_change' : null;
   const m = /^\/api\/printer\/deliveries\/[\w-]+(\/events|\/cancel|\/stop-following)?$/.exec(route);
   if (!m) return null;
@@ -161,6 +162,7 @@ export class FakePrinter {
       case 'cancel': return this.cancel(id, delivery, ok, refuse);
       case 'stop_following': return this.stopFollowing(id, delivery, ok, refuse);
       case 'print_stop': return this.printStop(parse(body), ok, refuse);
+      case 'warning_answer': return this.warningAnswer(parse(body), ok, refuse);
       default: return null;
     }
   }
@@ -305,6 +307,22 @@ export class FakePrinter {
     const printStop = { state: 'asked', by: { name: ASKER, you: true }, asked_at: askedAt(this.printStops), error: null };
     this.printer = { printer: { ...p, current: { ...current, print_stop: printStop } } };
     if (delivery) this.feed(id, { ...delivery.report, print_stop: printStop, sequence: delivery.report.sequence + 1 });
+    return ok(202, this.printer);
+  }
+
+  // POST /api/printer/warning-answer (the contract's "Answering a warning"): the first answer to
+  // the pause going on is kept and answered to every later press; a test
+  // moves the answer on with `setPrinter`.
+  warningAnswer(body, ok, refuse) {
+    if (!isObject(body) || typeof body.print !== 'string' || typeof body.warning !== 'string'
+      || !['try_again', 'ignore'].includes(body.answer)) return refuse('front.bad_request');
+    const p = this.printer.printer;
+    const w = p.current && p.current.print === body.print ? p.current.pause_warning : null;
+    if (!w || w.id !== body.warning) return refuse('delivery.warning_gone');
+    if (w.answer && w.answer.state !== 'lapsed') return ok(202, this.printer);
+    if (!w.answers.includes(body.answer)) return refuse('delivery.warning_gone');
+    const answer = { state: 'asked', answer: body.answer, by: { name: ASKER, you: true }, asked_at: '2026-11-28T18:04:12Z', error: null };
+    this.printer = { printer: { ...p, current: { ...p.current, pause_warning: { ...w, answers: [], answer } } } };
     return ok(202, this.printer);
   }
 

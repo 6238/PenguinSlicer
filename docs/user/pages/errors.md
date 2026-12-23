@@ -248,7 +248,7 @@ Slicer refused. Set the **Supports** menu on the Settings step to Off, and slice
 
 ## The Send step and a print
 
-<!-- covers: codes front.delivery_unknown delivery.not_paired delivery.connector_never_reported delivery.no_printer_status delivery.connector_silent delivery.printer_busy delivery.printer_paused delivery.printer_unreachable delivery.printer_state_unrecognised delivery.job_in_flight delivery.nozzle_mismatch delivery.filament_source_gone delivery.filament_source_empty delivery.filament_source_unnamable delivery.rate_limited delivery.printer_not_named delivery.model_cannot_be_sent_to delivery.plate_for_another_model delivery.storage_card_missing delivery.storage_card_problem delivery.printer_was_removed delivery.connector_needs_restart delivery.cancel_too_late delivery.start_being_sent delivery.start_not_shown_yet delivery.already_finished delivery.not_started delivery.still_reporting delivery.nothing_printing delivery.print_stop_unavailable delivery.print_stop_lapsed delivery.printer_did_not_stop delivery.printer_refused_stop delivery.stop_after_removal delivery.start_without_instance delivery.job_not_picked_up delivery.job_not_confirmed delivery.cancelled delivery.printer_unreachable_at_start delivery.printer_busy_at_start delivery.printer_state_unrecognised_at_start delivery.earlier_start_unsettled delivery.start_not_recorded delivery.printer_error_at_start delivery.filament_source_empty_at_start delivery.download_failed delivery.download_corrupt delivery.upload_failed delivery.start_refused delivery.start_timeout delivery.start_other_file delivery.start_refused_unverified delivery.job_failed delivery.printer_removed delivery.print_failed delivery.print_ended_while_waiting delivery.print_vanished delivery.outcome_unknown -->
+<!-- covers: codes front.delivery_unknown delivery.not_paired delivery.connector_never_reported delivery.no_printer_status delivery.connector_silent delivery.printer_busy delivery.printer_paused delivery.printer_unreachable delivery.printer_state_unrecognised delivery.job_in_flight delivery.nozzle_mismatch delivery.filament_source_gone delivery.filament_source_empty delivery.filament_source_unnamable delivery.rate_limited delivery.printer_not_named delivery.model_cannot_be_sent_to delivery.plate_for_another_model delivery.storage_card_missing delivery.storage_card_problem delivery.printer_was_removed delivery.connector_needs_restart delivery.cancel_too_late delivery.start_being_sent delivery.start_not_shown_yet delivery.already_finished delivery.not_started delivery.still_reporting delivery.nothing_printing delivery.print_stop_unavailable delivery.print_stop_lapsed delivery.warning_gone delivery.warning_answer_lapsed delivery.warning_closed delivery.printer_refused_answer delivery.printer_ignored_answer delivery.printer_did_not_stop delivery.printer_refused_stop delivery.stop_after_removal delivery.start_without_instance delivery.job_not_picked_up delivery.job_not_confirmed delivery.cancelled delivery.printer_unreachable_at_start delivery.printer_busy_at_start delivery.printer_state_unrecognised_at_start delivery.earlier_start_unsettled delivery.start_not_recorded delivery.printer_error_at_start delivery.filament_source_empty_at_start delivery.download_failed delivery.download_corrupt delivery.upload_failed delivery.start_refused delivery.start_timeout delivery.start_other_file delivery.start_refused_unverified delivery.job_failed delivery.printer_removed delivery.print_failed delivery.print_ended_while_waiting delivery.print_vanished delivery.outcome_unknown -->
 
 These show on the Send step: in its lines before you press Send, when you press Send, and on the
 print card while a print goes. A print that ended shows how it ended on the last-print card, with
@@ -351,9 +351,35 @@ where it cannot tell whether a print started, it says so and leaves the decision
 | "The printer did not stop." with "Stop the print on the printer's screen." | Stop it on the printer's touchscreen. |
 | "The printer refused to stop the print." with "The print can be stopped on the printer's screen." | Stop it on the printer's touchscreen. |
 | "Alex Chen removed Shop H2S before the stop reached it." with "Stop the print on the printer's screen." | Another user removed the printer. |
+| "The printer is no longer waiting on this warning." with "Look at what the printer shows now." | Someone answered the warning first, or the printer moved on. Your answer was not sent. |
+| "The answer did not reach the printer." with "Answer again, or answer the warning on the printer's screen." | The printer connector could not pass the answer on, or had no recent word from the printer. Nothing was sent. |
+| "This warning can no longer be answered from PenguinSlicer." with "Answer it on the printer's screen." | An earlier answer may have reached the printer, or the printer was told to stop. Answer it on the printer's touchscreen. |
+| "The printer did not accept the answer." with "Answer the warning on the printer's screen." | Answer it on the printer's touchscreen. |
+| "The printer did not act on the answer." with "Answer the warning on the printer's screen." | Answer it on the printer's touchscreen. |
 
-Nobody has yet seen a stop while the printer prepares, or while it waits for a person, at a real
-printer. Look at the printer's touchscreen after you press **Stop print**.
+Nobody has yet seen, at a real printer, a stop while the printer prepares without a pause, or an answer to
+a warning from PenguinSlicer. Look at the printer's touchscreen after you press **Stop print**.
+
+### The camera
+
+<!-- covers: codes delivery.camera_none delivery.camera_off delivery.picture_unknown delivery.picture_failed delivery.picture_format -->
+
+These show where the picture would be, after you press **Show the camera** or **Take a new picture** in
+the [printer details](glossary.md#printer-details) or on the Send step, or **Take a picture** beside a
+printer's warning on the print card. None of them affects a print, an answer to a warning or Send.
+Where the text here says to try again, the print card says "Take a new picture." See [The camera](printer-status.md#the-camera).
+
+| What you see | What it means and what to do |
+|---|---|
+| "Shop H2S is not sharing its camera." with "On the printer's touchscreen, turn on LAN Only Liveview." | [LAN Only Liveview](glossary.md#lan-only-liveview) is off. Someone at the printer turns it on, then you press **Try again**. |
+| "The printer connector could not get a picture from Shop H2S." with "Try again in a moment." | The printer connector tried the printer's camera and no picture came in time. If it happens again, check that the printer is on and that LAN Only Liveview is on. |
+| "The printer connector Shop needs a restart before it can take pictures." with "Restart it on its computer, then try again." | The printer connector was started before PenguinSlicer could show the camera. See [Restart it](run-the-printer-connector.md#restart-it). |
+| "This picture is no longer kept." with "Take a new picture." | PenguinSlicer keeps a picture only until your page has it. Press **Try again**. |
+| "PenguinSlicer cannot show the camera of Lab P1S." with "Check the printer in person." | PenguinSlicer cannot read this model's camera, or the printer has just gone offline. |
+| "The camera of Shop H2S sends pictures PenguinSlicer cannot show yet." with "Check the printer in person." | The printer's camera sends another kind of video than PenguinSlicer can read. Nothing you change will fix it. |
+| "This browser cannot show the picture." | The picture arrived, and your browser cannot read the camera's video. Open PenguinSlicer in Chrome. |
+| "The picture arrived damaged." | The picture arrived, and your browser could not read it. Press **Try again**. |
+| "The printer's light is off, so the picture may be dark." | The printer connector could not turn the light on. Turn it on at the printer if you cannot see enough. |
 
 ### How a print ended
 
@@ -361,7 +387,7 @@ printer. Look at the printer's touchscreen after you press **Stop print**.
 |---|---|
 | "The print failed." with "Look at the printer and clear its screen, then send the print again." | The printer's own words follow, such as The printer says: "No print plate detected. Please make sure it is placed correctly." (0500-8061). On an X1, P1 or A1 printer only the error code shows, as in "The printer reports 0500-8061 and gives no description of it.", and with no reason at all, "The printer gave no reason." |
 | "The print ended while the printer was waiting for someone." with "Look at the printer and clear its screen, then send the print again." | The printer had paused for a fault, and the print was then ended. |
-| "Fix the error showing on the printer's screen, then resume the print from the printer's screen." | Shown while a print waits for a person. When **Stop print** is offered, it adds "To stop the print instead, press Stop print." |
+| "Fix the error showing on the printer's screen, then resume the print from the printer's screen." | Shown while a print waits for a person. For a warning about the camera or the build plate, it adds "If the same warning comes back and nothing is wrong, ignore it on the printer's screen." When **Stop print** is offered, it adds "To stop the print instead, press Stop print." |
 | "No news from Shop H2S since 11:02 am. The print may still be running; these figures are from then." | The printer connector or the printer has gone quiet. The card keeps its last figures. |
 | "The printer stopped reporting this print without saying it finished." with "Look at the printer to see whether the part is complete." | Look at the part on the printer. |
 | "Contact with the printer was lost after this print was handed over to be started, so PenguinSlicer cannot tell whether it is printing, has finished or never started." with "Check the printer to see whether the part printed, and send it again only if it did not." | Look at the printer before you send again. |

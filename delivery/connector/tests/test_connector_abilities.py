@@ -15,9 +15,9 @@ from test_connector_relay_client import FakeResponse, FakeSession
 
 JSON = {'Content-Type': 'application/json'}
 #: The connector's own list, as its header writes it.
-OURS = ('connection_change,connection_value_access_code,connection_value_address,'
+OURS = ('camera_picture,connection_change,connection_value_access_code,connection_value_address,'
         'fault_codes,filament_sources,print_stop,printer_messages,printer_values,remove_files,'
-        'several_printers')
+        'several_printers,warning_answers')
 
 
 def answer(payload=None, *, listed=None, status=200):
@@ -48,10 +48,11 @@ def seven_answers(listed=None):
 
 
 def test_the_connectors_own_list_is_every_name_the_contract_fixes():
-    assert abilities.OURS == ('connection_change', 'connection_value_access_code',
+    assert abilities.OURS == ('camera_picture',
+                              'connection_change', 'connection_value_access_code',
                               'connection_value_address', 'fault_codes', 'filament_sources',
                               'print_stop', 'printer_messages', 'printer_values',
-                              'remove_files', 'several_printers')
+                              'remove_files', 'several_printers', 'warning_answers')
     assert abilities.HEADER == 'X-PenguinSlicer-Abilities'
 
 

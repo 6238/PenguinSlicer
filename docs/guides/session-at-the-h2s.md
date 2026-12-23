@@ -89,7 +89,7 @@ from the AMS's first slot (slot 1 on the printer's screen). It showed:
 
 Each is made at the printer's own screen or from Bambu's own software, with the printer
 connector running. Nothing more needs building for these. Still unseen: a stop from
-PenguinSlicer while the printer prepares or waits for a person, a print that fails by itself
+PenguinSlicer while the printer prepares without a pause, a print that fails by itself
 (not stopped), and of the AMS everything but a print from its first slot: a print from
 another slot, a change of filament during a print, a slot that runs out, a spool with a tag,
 an AMS HT, and a print refused because its slot was emptied before the start.
@@ -125,10 +125,79 @@ an AMS HT, and a print refused because its slot was emptied before the start.
       seconds, put it back. This shows which presence field moves.
 
 What no print has shown yet, and so stays believed: a print stopped from PenguinSlicer
-while the printer prepares or waits for a person, a print that fails, a print stopped at the
+while the printer prepares without a pause, a print that fails, a print stopped at the
 printer's screen while it prints, and of the AMS everything but a print from its first
 slot, including a spool with a tag and an AMS HT. Each is a case above or a step of the
 walk below.
+
+## A warning answered from PenguinSlicer
+
+What this settles: whether the H2S takes `resume` and `ignore` from the network. Use a small print, stay
+at the printer, and leave the build plate clear and in place throughout.
+
+- [ ] Restart the printer connector, so that it runs the new code.
+- [ ] Cover the Live View camera with a piece of paper and send the small print. The printer pauses
+      on "Live View camera is blocked" (0500-8072), and the print card shows **Try again** and
+      **Ignore and continue** within about ten seconds.
+- [ ] With the camera still covered, press **Try again**. Expected: the same warning again, and the
+      card saying so.
+- [ ] Uncover the camera and press **Try again**. Expected: the print goes on. If the printer stops on
+      a warning about the build plate, answer it on the printer's screen; the next section is for those.
+- [ ] Stop the print. Cover the camera, send it again, and at the warning press **Ignore and
+      continue**, then the same in the question. Expected: the print goes on, or stops on another check.
+- [ ] At another such warning, answer on the printer's screen instead. Expected: the card follows by
+      itself, and nothing is sent twice.
+- [ ] If the card says that the printer did not accept the answer, or did not act on it, answer on the
+      printer's screen and go on. That is a result too.
+- [ ] Ask an agent to read the lines `warning_answer_accepted`, `warning_answer_refused`,
+      `warning_answer_no_effect`, `warning_answer_closed` and `warning_answer_held`, with the printer's messages around them.
+
+### A build plate warning, with a picture beside it
+
+What this settles: whether the picture shows enough to judge the build plate, and whether the H2S takes the
+answers to these warnings too. Stay at the printer. **Never answer from the page while the build plate is
+missing.** The buttons are on from the start: the picture is there to help and nothing waits for it. The pictures
+of Wed 2026-12-23 were almost black. LAN Only Liveview is on.
+
+- [ ] First look at the lens of the Live View camera: is anything over it, or is it dirty? Note what you find,
+      and clear it.
+- [ ] With nothing printing, press **Show the camera** in the printer details. Expected: a picture in which you
+      can see the build plate. If it is still black, note it and go on: you are at the printer and can look for yourself.
+- [ ] Take the build plate out and send the small print. The printer pauses on a warning about the build
+      plate, and the print card shows **Take a picture**, **Try again** and **Ignore and continue**, all on.
+- [ ] Press **Take a picture**. Expected: the light goes on and off again, and the card shows the printer
+      without its build plate. Note whether you could tell from the picture alone.
+- [ ] Put the build plate back, clear. Press **Try again**. Expected: a question that asks whether the
+      build plate is in place and clear. Press **Try again** in it. Expected: the print goes on. Note whether the printer checks the build plate again first.
+- [ ] Do the same once more, and with the build plate back in place press **Ignore and continue**, then the same in the
+      question. Expected: the print goes on.
+- [ ] At a build plate warning, turn LAN Only Liveview off on the printer's screen. Expected: within about ten
+      seconds **Take a picture** goes and the two other buttons stay.
+
+### An ignore that names another warning
+
+What this settles: whether the H2S compares the `err` of an `ignore` with the warning it shows. If it does, a
+late answer can never pass a later warning.
+
+**Only if the owner allows it, for this session.** PenguinSlicer cannot send such a message: the printer
+connector takes the code from the warning shown, and the debug mode can switch only the lights. So an agent
+writes a small script for the session, kept out of the repository, and the owner runs it once on the
+printer connector's computer. The script:
+
+- reads the printer's address, serial number and access code from the printer connector's settings file, and
+  prints none of them;
+- waits for a whole report, and goes on only when it shows a pause on 0500-8072;
+- publishes one message, at QoS 0:
+  `{"print": {"command": "ignore", "err": "83918980", "param": "reserve", "job_id": <the report's>, "sequence_id": "<one of its own>"}}`,
+  where 83918980 is 0500-8084, another warning about a camera, so that the worst it can pass is a camera check;
+- prints the printer's answer and its state for 15 seconds, and ends.
+
+- [ ] Build plate clear and in place, Live View camera covered, a small print paused on 0500-8072. Press
+      nothing on the print card.
+- [ ] Run the script. Record whether the printer refuses (`result` other than `SUCCESS`, still paused with the
+      same `err`), says `SUCCESS` and stays paused, or goes on printing.
+- [ ] Answer or stop the print at the printer's screen, delete the script, and have an agent write the
+      result in [what the H2S sends](../orchestration/printer/h2s-messages.md).
 
 ## The walk of what it is for
 

@@ -88,7 +88,8 @@ PRINTED_CONNECTOR_EVENTS = frozenset({
     "printer_connected", "printer_reconnected", "computer_slept", "connector_late",
     "reports_dropped", "printer_messages_dropped", "printer_report_cut", "job_received",
     "fetch_done", "upload_done", "gate_answered", "start_sent", "first_status_after_start",
-    "job_ended", "print_stop_sent", "print_stop_held", "connection_change"})
+    "job_ended", "print_stop_sent", "print_stop_held", "warning_answer_sent",
+    "warning_answer_held", "connection_change"})
 #: The only name withheld inside a printer message's `message` (the plan's decision 16): a
 #: printer's field named `download` or `token` is not the relay's secret, and a changed
 #: message would be false evidence of what the printer sent.

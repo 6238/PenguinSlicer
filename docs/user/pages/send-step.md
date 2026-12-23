@@ -170,6 +170,12 @@ Alex Chen's print failed at 3:12 pm ([The badge](printer-status.md#the-badge)). 
 touchscreen shows a message for a person, its sentences are above the line in amber, and Send stays
 on.
 
+If you cannot see the printer from where you are, press **Show the camera** under the line. It takes one
+picture of the inside of the printer. The picture helps you find a part someone left there, but thin or
+clear plastic may not show, so it does not replace a look at the plate. The button is there for a
+printer whose camera PenguinSlicer can read, and it never holds Send
+([The camera](printer-status.md#the-camera)).
+
 ## Send and Download
 
 The Send button is a wide blue button labelled with the printer's name, such as Send to Shop H2S. When
@@ -250,7 +256,8 @@ step.
   sentence for the code, the message says so, for example "The printer reports 0500-8061 and gives no
   description of it." A grey line marked as PenguinSlicer's note may add a hint under it. Then comes
   what to do at the printer. No expected finish is shown while it waits. This is a stage, not an end:
-  once the person acts, the print goes on.
+  once the person acts, the print goes on. A warning about the printer's camera or build plate can also be
+  answered on the card ([Try again and Ignore and continue](send-step.md#try-again-and-ignore-and-continue)).
 
 The card leaves out a figure the printer has not given, rather than showing a blank. While the printer
 gives no time left, the card estimates it from the sliced file's print time, counted from the send,
@@ -274,9 +281,36 @@ The card offers one of these at a time:
   told. Then stop the print on the printer's touchscreen.
 
 Anyone in the Onshape group may cancel or stop any of its prints: everyone in an Onshape group has the
-same rights. Pause and resume a print on the printer's touchscreen.
+same rights. Pause a print, and resume one you paused, on the printer's touchscreen.
 
-Nobody has yet tried, on a real printer, a stop while the printer prepares or waits for a person.
+Nobody has yet tried, on a real printer, a stop while the printer prepares without a pause.
+
+### Try again and Ignore and continue
+
+These stand on the card while the print is paused on one of two kinds of warning. About the printer's
+camera: error codes 0500-8072, 0500-8084, 0500-8085, 0500-8086, 0500-8092 and 0C00-8034. About the build
+plate: 0500-8051, 0500-8061, 0500-8062, 0500-806E and 0500-808C. They are offered on an H2S only, and
+need a printer connector that is up to date; [restart it](run-the-printer-connector.md#restart-it) to update it.
+
+- **Try again** has the printer make its check once more.
+- **Ignore and continue** goes on with the print without the check. It asks first, and names the risk. For a
+  camera warning that is "The printer's camera checks may miss a problem with this print."
+
+While the answer is on its way, a line says who pressed what, such as "Sam Rivera pressed Try again.
+Waiting for the printer.", and the buttons go. If the same warning comes back, the card says "The same
+warning came back after the last answer." and offers them again. If the answer does not reach the printer,
+the buttons come back. If the printer refuses the answer, or still shows the same warning thirty seconds
+later, they do not. Nor do they when an earlier answer to the same warning may have reached the printer, for
+example because the printer connector was restarted. Then answer the warning on the printer's touchscreen.
+
+For a warning about the build plate, both buttons ask first whether the build plate is in place and clear, and
+name the risk. Check that before you answer. **Take a picture** shows the inside of the printer on the card, when
+PenguinSlicer can take a picture of this printer. It is there to help you decide, and you can answer without one, for
+example when someone at the printer has looked. PenguinSlicer does not judge the picture.
+
+Every warning that is not in the list above is answered on the printer's touchscreen.
+
+Nobody has yet answered a warning from PenguinSlicer on a real printer.
 
 ### A print that has gone quiet
 

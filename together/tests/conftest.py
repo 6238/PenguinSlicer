@@ -55,6 +55,7 @@ def pytest_configure(config):
                                        "between the status documents of a print")
     config.addinivalue_line("markers", "upload_rate(bytes_per_second): the simulated printer "
                                        "reads an upload no faster")
+    config.addinivalue_line("markers", "printer_camera: the simulated printer has a camera")
 
 
 #: Each test over TEST_TARGET_S, its time with its setup and its name, in the order they ended.
@@ -202,7 +203,8 @@ def simulated_printer(tmp_path, request):
     rate = request.node.get_closest_marker("upload_rate")
     printer = SimulatedPrinter(tmp_path / "printer", *(marker.args if marker else ()),
                                step_s=step.args[0] if step else STEP_S,
-                               upload_rate=rate.args[0] if rate else None)
+                               upload_rate=rate.args[0] if rate else None,
+                               camera=request.node.get_closest_marker("printer_camera") is not None)
     try:
         yield printer.start()
     finally:

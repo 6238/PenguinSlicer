@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="0f1e1251490439f78e487c8e008d2f7cc59b0cc6970aac0261319e46b5a1101a">
+<meta name="penguin-docs-inputs" content="6b1ce2ed532a9172b0f93ea740f12332446b8e1fa43fe6dff31513597603da5a">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -657,7 +657,7 @@ Slicer refused. Set the <strong>Supports</strong> menu on the Settings step to O
 </table>
 </div>
 <h2 id="the-send-step-and-a-print">The Send step and a print</h2>
-<!-- covers: codes front.delivery_unknown delivery.not_paired delivery.connector_never_reported delivery.no_printer_status delivery.connector_silent delivery.printer_busy delivery.printer_paused delivery.printer_unreachable delivery.printer_state_unrecognised delivery.job_in_flight delivery.nozzle_mismatch delivery.filament_source_gone delivery.filament_source_empty delivery.filament_source_unnamable delivery.rate_limited delivery.printer_not_named delivery.model_cannot_be_sent_to delivery.plate_for_another_model delivery.storage_card_missing delivery.storage_card_problem delivery.printer_was_removed delivery.connector_needs_restart delivery.cancel_too_late delivery.start_being_sent delivery.start_not_shown_yet delivery.already_finished delivery.not_started delivery.still_reporting delivery.nothing_printing delivery.print_stop_unavailable delivery.print_stop_lapsed delivery.printer_did_not_stop delivery.printer_refused_stop delivery.stop_after_removal delivery.start_without_instance delivery.job_not_picked_up delivery.job_not_confirmed delivery.cancelled delivery.printer_unreachable_at_start delivery.printer_busy_at_start delivery.printer_state_unrecognised_at_start delivery.earlier_start_unsettled delivery.start_not_recorded delivery.printer_error_at_start delivery.filament_source_empty_at_start delivery.download_failed delivery.download_corrupt delivery.upload_failed delivery.start_refused delivery.start_timeout delivery.start_other_file delivery.start_refused_unverified delivery.job_failed delivery.printer_removed delivery.print_failed delivery.print_ended_while_waiting delivery.print_vanished delivery.outcome_unknown -->
+<!-- covers: codes front.delivery_unknown delivery.not_paired delivery.connector_never_reported delivery.no_printer_status delivery.connector_silent delivery.printer_busy delivery.printer_paused delivery.printer_unreachable delivery.printer_state_unrecognised delivery.job_in_flight delivery.nozzle_mismatch delivery.filament_source_gone delivery.filament_source_empty delivery.filament_source_unnamable delivery.rate_limited delivery.printer_not_named delivery.model_cannot_be_sent_to delivery.plate_for_another_model delivery.storage_card_missing delivery.storage_card_problem delivery.printer_was_removed delivery.connector_needs_restart delivery.cancel_too_late delivery.start_being_sent delivery.start_not_shown_yet delivery.already_finished delivery.not_started delivery.still_reporting delivery.nothing_printing delivery.print_stop_unavailable delivery.print_stop_lapsed delivery.warning_gone delivery.warning_answer_lapsed delivery.warning_closed delivery.printer_refused_answer delivery.printer_ignored_answer delivery.printer_did_not_stop delivery.printer_refused_stop delivery.stop_after_removal delivery.start_without_instance delivery.job_not_picked_up delivery.job_not_confirmed delivery.cancelled delivery.printer_unreachable_at_start delivery.printer_busy_at_start delivery.printer_state_unrecognised_at_start delivery.earlier_start_unsettled delivery.start_not_recorded delivery.printer_error_at_start delivery.filament_source_empty_at_start delivery.download_failed delivery.download_corrupt delivery.upload_failed delivery.start_refused delivery.start_timeout delivery.start_other_file delivery.start_refused_unverified delivery.job_failed delivery.printer_removed delivery.print_failed delivery.print_ended_while_waiting delivery.print_vanished delivery.outcome_unknown -->
 <p>These show on the Send step: in its lines before you press Send, when you press Send, and on the
 print card while a print goes. A print that ended shows how it ended on the last-print card, with
 the same sentences.</p>
@@ -932,7 +932,7 @@ where it cannot tell whether a print started, it says so and leaves the decision
 <h3 id="cancel-sending-stop-following-and-stop-print">Cancel sending, Stop following and Stop print</h3>
 <div class="table-wrap">
 <table>
-<colgroup><col class="w65"><col class="w35"></colgroup>
+<colgroup><col class="w60"><col class="w40"></colgroup>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
@@ -996,11 +996,86 @@ where it cannot tell whether a print started, it says so and leaves the decision
 <td class="cell-text">&quot;Alex Chen removed Shop H2S before the stop reached it.&quot; with &quot;Stop the print on the printer's screen.&quot;</td>
 <td class="cell-mid">Another user removed the printer.</td>
 </tr>
+<tr>
+<td class="cell-text">&quot;The printer is no longer waiting on this warning.&quot; with &quot;Look at what the printer shows now.&quot;</td>
+<td class="cell-mid">Someone answered the warning first, or the printer moved on. Your answer was not sent.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The answer did not reach the printer.&quot; with &quot;Answer again, or answer the warning on the printer's screen.&quot;</td>
+<td class="cell-mid">The printer connector could not pass the answer on, or had no recent word from the printer. Nothing was sent.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;This warning can no longer be answered from PenguinSlicer.&quot; with &quot;Answer it on the printer's screen.&quot;</td>
+<td class="cell-mid">An earlier answer may have reached the printer, or the printer was told to stop. Answer it on the printer's touchscreen.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The printer did not accept the answer.&quot; with &quot;Answer the warning on the printer's screen.&quot;</td>
+<td class="cell-mid">Answer it on the printer's touchscreen.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The printer did not act on the answer.&quot; with &quot;Answer the warning on the printer's screen.&quot;</td>
+<td class="cell-mid">Answer it on the printer's touchscreen.</td>
+</tr>
 </tbody>
 </table>
 </div>
-<p>Nobody has yet seen a stop while the printer prepares, or while it waits for a person, at a real
-printer. Look at the printer's touchscreen after you press <strong>Stop print</strong>.</p>
+<p>Nobody has yet seen, at a real printer, a stop while the printer prepares without a pause, or an answer to
+a warning from PenguinSlicer. Look at the printer's touchscreen after you press <strong>Stop print</strong>.</p>
+<h3 id="the-camera">The camera</h3>
+<!-- covers: codes delivery.camera_none delivery.camera_off delivery.picture_unknown delivery.picture_failed delivery.picture_format -->
+<p>These show where the picture would be, after you press <strong>Show the camera</strong> or <strong>Take a new picture</strong> in
+the <a href="/docs/glossary#printer-details">printer details</a> or on the Send step, or <strong>Take a picture</strong> beside a
+printer's warning on the print card. None of them affects a print, an answer to a warning or Send.
+Where the text here says to try again, the print card says &quot;Take a new picture.&quot; See <a href="/docs/printer-status#the-camera">The camera</a>.</p>
+<div class="table-wrap">
+<table>
+<colgroup><col class="w45"><col class="w55"></colgroup>
+<thead>
+<tr>
+<th class="cell-text">What you see</th>
+<th class="cell-text">What it means and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="cell-text">&quot;Shop H2S is not sharing its camera.&quot; with &quot;On the printer's touchscreen, turn on LAN Only Liveview.&quot;</td>
+<td class="cell-text"><a href="/docs/glossary#lan-only-liveview">LAN Only Liveview</a> is off. Someone at the printer turns it on, then you press <strong>Try again</strong>.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The printer connector could not get a picture from Shop H2S.&quot; with &quot;Try again in a moment.&quot;</td>
+<td class="cell-text">The printer connector tried the printer's camera and no picture came in time. If it happens again, check that the printer is on and that LAN Only Liveview is on.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The printer connector Shop needs a restart before it can take pictures.&quot; with &quot;Restart it on its computer, then try again.&quot;</td>
+<td class="cell-text">The printer connector was started before PenguinSlicer could show the camera. See <a href="/docs/run-the-printer-connector#restart-it">Restart it</a>.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;This picture is no longer kept.&quot; with &quot;Take a new picture.&quot;</td>
+<td class="cell-text">PenguinSlicer keeps a picture only until your page has it. Press <strong>Try again</strong>.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;PenguinSlicer cannot show the camera of Lab P1S.&quot; with &quot;Check the printer in person.&quot;</td>
+<td class="cell-text">PenguinSlicer cannot read this model's camera, or the printer has just gone offline.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The camera of Shop H2S sends pictures PenguinSlicer cannot show yet.&quot; with &quot;Check the printer in person.&quot;</td>
+<td class="cell-text">The printer's camera sends another kind of video than PenguinSlicer can read. Nothing you change will fix it.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;This browser cannot show the picture.&quot;</td>
+<td class="cell-text">The picture arrived, and your browser cannot read the camera's video. Open PenguinSlicer in Chrome.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The picture arrived damaged.&quot;</td>
+<td class="cell-text">The picture arrived, and your browser could not read it. Press <strong>Try again</strong>.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The printer's light is off, so the picture may be dark.&quot;</td>
+<td class="cell-text">The printer connector could not turn the light on. Turn it on at the printer if you cannot see enough.</td>
+</tr>
+</tbody>
+</table>
+</div>
 <h3 id="how-a-print-ended">How a print ended</h3>
 <div class="table-wrap">
 <table>
@@ -1022,7 +1097,7 @@ printer. Look at the printer's touchscreen after you press <strong>Stop print</s
 </tr>
 <tr>
 <td class="cell-text">&quot;Fix the error showing on the printer's screen, then resume the print from the printer's screen.&quot;</td>
-<td class="cell-text">Shown while a print waits for a person. When <strong>Stop print</strong> is offered, it adds &quot;To stop the print instead, press Stop print.&quot;</td>
+<td class="cell-text">Shown while a print waits for a person. For a warning about the camera or the build plate, it adds &quot;If the same warning comes back and nothing is wrong, ignore it on the printer's screen.&quot; When <strong>Stop print</strong> is offered, it adds &quot;To stop the print instead, press Stop print.&quot;</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;No news from Shop H2S since 11:02 am. The print may still be running; these figures are from then.&quot;</td>

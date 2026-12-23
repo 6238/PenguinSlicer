@@ -490,6 +490,25 @@ class FakePrinter:
             self.set(dict(self._snapshot, state=pr.ERROR))
         return True
 
+    #: The warning answers sent (`(command, print_error, job_id)`), what `answer_warning` gives,
+    #: and the printer's replies to the last, as PrinterLink keeps them.
+    warning_published = True
+    warning_replies_heard = 0
+    _warning_replies = ()
+
+    def answer_warning(self, command, print_error, job_id):
+        self.warnings_answered = [*getattr(self, 'warnings_answered', []),
+                                  (command, print_error, job_id)]
+        self._warning_replies = []
+        return self.warning_published
+
+    def reply_to_warning(self, reply):
+        self._warning_replies = [*self._warning_replies, dict(reply)]
+        self.warning_replies_heard += 1
+
+    def warning_replies(self):
+        return '900', [dict(r) for r in self._warning_replies]
+
     #: PrinterLink's answers to a stop: how many were heard, and stop_answers().
     stop_answers_heard = 0
     last_stop_sequence = None
@@ -547,6 +566,8 @@ class FakePaho:
         paho = self
 
         class Info:
+            rc = 0
+
             def wait_for_publish(self, timeout=None):
                 paho.publish_waits.append(timeout)
 

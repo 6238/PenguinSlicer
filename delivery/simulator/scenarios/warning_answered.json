@@ -1,0 +1,57 @@
+{
+ "base": "whole_print",
+ "source": "invented",
+ "description": "A print that pauses on a camera warning, then on two bed warnings, each standing until it is answered from outside (`warning` obey). The codes, their order, the stage and the form of `err` were SEEN on Fri 2026-12-18 (warnings_ignored_at_the_h2s); the numbers of the print are invented.",
+ "believed": [
+  "that the H2S takes `ignore` and `resume` over MQTT, and answers them as it answers its own screen's"
+ ],
+ "warning": "obey",
+ "print": [
+  {
+   "gcode_state": "RUNNING",
+   "stg_cur": 13,
+   "mc_percent": 0,
+   "mc_remaining_time": 18,
+   "layer_num": 0,
+   "total_layer_num": 50,
+   "gcode_file": "/data/Metadata/plate_1.gcode",
+   "subtask_name": "{subtask}",
+   "print_error": 0,
+   "err": "0",
+   "job_attr": 18,
+   "job_id": "0",
+   "hms": []
+  },
+  {
+   "gcode_state": "PAUSE",
+   "print_error": 83918962,
+   "err": "405008072"
+  },
+  {
+   "gcode_state": "PAUSE",
+   "print_error": 83918958,
+   "err": "80500806E"
+  },
+  {
+   "gcode_state": "PAUSE",
+   "print_error": 83918946,
+   "err": "B05008062"
+  },
+  {
+   "gcode_state": "RUNNING",
+   "stg_cur": 0,
+   "print_error": 0,
+   "err": "0",
+   "mc_percent": 40,
+   "mc_remaining_time": 11,
+   "layer_num": 20
+  },
+  {
+   "gcode_state": "FINISH",
+   "stg_cur": 255,
+   "mc_percent": 100,
+   "mc_remaining_time": 0,
+   "layer_num": 50
+  }
+ ]
+}

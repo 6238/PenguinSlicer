@@ -13,6 +13,7 @@ whose examples are the printer's files in [wizard-front/](../wizard-front/README
 | [log-line-printer-messages-day.json](log-line-printer-messages-day.json) | The relay's line `printer_messages_day` for one printer |
 | [paired-printer-record.json](paired-printer-record.json) | A paired-printer record of before several printers, which the relay reads only to upgrade it: the token collected and the connector online |
 | [paired-printer-print-stop.json](paired-printer-print-stop.json) | A paired-printer record holding a print stop, sent to the printer by the connector |
+| [printer-record-warning-answer.json](printer-record-warning-answer.json) | A printer record holding a warning answer the printer took |
 | [delivery-record.json](delivery-record.json) | A delivery job's record while its print goes on, the start allowed and sent |
 | [delivery-record-printing.json](delivery-record-printing.json) | A delivery job's record while printing, with the stages seen and the marks of this print's figures (`printer_stages_seen`, `figures_first`, `figures_given`), its first figures the ones a previous print left |
 | [delivery-record-stopped.json](delivery-record-stopped.json) | A delivery job's record of a print stopped at the printer's screen: `ended` `"cancelled"` with `stopped_by` `{"kind": "printer"}`, never a new value of `ended`, so that a relay of the previous deploy reads it |

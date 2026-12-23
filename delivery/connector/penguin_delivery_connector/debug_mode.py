@@ -53,8 +53,8 @@ MAX_FILES = 20
 #: The ports a Bambu Lab printer's camera answers on: 322 (seen in the H2S's own report), 6000 (believed, P1 and
 #: A1).
 CAMERA_PORTS = (322, 6000)
-#: The one command a script can have sent, and what it may switch. BELIEVED, not yet seen at
-#: a printer: the message's form and the second node's name.
+#: The one command a script can have sent, and what it may switch. The message's form and
+#: both nodes' names were seen at the H2S on Wed 2026-12-23.
 LIGHT_NODES = ('chamber_light', 'chamber_light2')
 LIGHT_MODES = ('on', 'off')
 #: The most seconds the printer is given to show a light back as it was, and between looks.
@@ -80,7 +80,7 @@ LIGHT_LEFT = ("Debug mode: the printer did not confirm that its light is back as
 
 
 def light_message(node, mode, sequence):
-    """The chamber light's command (BELIEVED)."""
+    """The chamber light's command, seen at the H2S on Wed 2026-12-23."""
     return {'system': {'sequence_id': str(sequence), 'command': 'ledctrl', 'led_node': node,
                        'led_mode': mode, 'led_on_time': 500, 'led_off_time': 500,
                        'loop_times': 0, 'interval_time': 0}}

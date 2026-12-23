@@ -756,6 +756,17 @@ def reach_print_card_printing(scene, open_page):
     panel.until("return document.querySelector('#send-live .print-card').textContent.includes('61');")
 
 
+def reach_print_card_warning(scene, open_page):
+    scene.waits_on_a_warning()
+    panel = open_page()
+    with_parts(panel, 2)
+    send_step(panel)
+    panel.until("return document.querySelector('#btn-do').textContent === 'Send to ' + arg && !document.querySelector('#btn-do').disabled;",
+                docs_scene.H2S["name"])
+    panel.page.click("#btn-do")
+    panel.until("return document.querySelectorAll('#send-live .pc-answer').length === 2;")
+
+
 def details(panel, until, row=None):
     """The printer details open from the printer-status icon; with `row`, that printer's own
     details opened from its row."""
@@ -776,6 +787,13 @@ def reach_printer_details_printing(scene, open_page):
 def reach_printer_details_several(scene, open_page):
     scene.other_printing()
     details(open_page(), "return document.querySelectorAll('#pstat-pop .pp-row-btn').length === 2;")
+
+
+def reach_camera_picture(scene, open_page):
+    panel = open_page()
+    details(panel, "return document.querySelector('#pstat-pop .camera-show') !== null;", docs_scene.H2S["name"])
+    panel.page.click("#pstat-pop .camera-show")
+    panel.until("const i = document.querySelector('#pstat-pop .camera-frame img'); return i !== null && i.complete && i.naturalWidth > 0;")
 
 
 def reach_last_ending_note(scene, open_page):
@@ -988,8 +1006,10 @@ REACHES = {
     "send_plate_clear": reach_send_plate_clear,
     "send_nozzle_held": reach_send_nozzle_held,
     "print_card_printing": reach_print_card_printing,
+    "print_card_warning": reach_print_card_warning,
     "printer_details_printing": reach_printer_details_printing,
     "printer_details_several": reach_printer_details_several,
+    "camera_picture": reach_camera_picture,
     "last_ending_note": reach_last_ending_note,
     "printer_not_connected": reach_printer_not_connected,
     "panel_line_retrying": reach_panel_line_retrying,

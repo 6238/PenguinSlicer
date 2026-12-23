@@ -136,6 +136,22 @@ CODES = {
     'delivery.printer_refused_stop': Code(
         'The printer refused to stop the print.',
         'The print can be stopped on the printer\'s screen.', True),
+    # -- the warning answer (warning_answers.py) ---------------------------------------------
+    'delivery.warning_gone': Code(
+        'The printer is no longer waiting on this warning.',
+        'Look at what the printer shows now.', False),
+    'delivery.warning_answer_lapsed': Code(
+        'The answer did not reach the printer.',
+        'Answer again, or answer the warning on the printer\'s screen.', True),
+    'delivery.warning_closed': Code(
+        'This warning can no longer be answered from PenguinSlicer.',
+        'Answer it on the printer\'s screen.', False),
+    'delivery.printer_refused_answer': Code(
+        'The printer did not accept the answer.',
+        'Answer the warning on the printer\'s screen.', False),
+    'delivery.printer_ignored_answer': Code(
+        'The printer did not act on the answer.',
+        'Answer the warning on the printer\'s screen.', False),
     'delivery.still_reporting': Code(
         'The printer is still reporting this print, so it is running and can only be '
         'stopped at the printer.',
@@ -208,6 +224,21 @@ CODES = {
     'delivery.values_no_answer': Code(
         '[{name} did not answer.|The printer connector did not answer.]',
         'Try again in a moment.', True),
+    # -- a camera picture (camera_pictures.py) ------------------------------------------
+    'delivery.camera_none': Code(
+        'PenguinSlicer cannot show the camera of [{name}|this printer].',
+        'Check the printer in person.', False),
+    'delivery.camera_off': Code(
+        '[{name}|The printer] is not sharing its camera.',
+        'On the printer\'s touchscreen, turn on LAN Only Liveview.', False),
+    'delivery.picture_unknown': Code(
+        'This picture is no longer kept.', 'Take a new picture.', True),
+    'delivery.picture_failed': Code(
+        'The printer connector could not get a picture from [{name}|the printer].',
+        'Try again in a moment.', True),
+    'delivery.picture_format': Code(
+        'The camera of [{name}|this printer] sends pictures PenguinSlicer cannot show yet.',
+        'Check the printer in person.', False),
     'delivery.printer_removed': Code(
         '[{remover} removed {name}|This printer was removed] before the print started.',
         'Choose another printer, then send again.', False),
@@ -383,6 +414,12 @@ VARIANTS = {
                  CODES['delivery.connector_needs_restart'].remedy),
         'values': ('[The printer connector {name}|The printer connector] needs a restart to take '
                    'PenguinSlicer\'s update.', 'Restart it on its computer, then try again.'),
+        'camera': ('[The printer connector {name}|The printer connector] needs a restart before '
+                   'it can take pictures.', 'Restart it on its computer, then try again.'),
+    },
+    'delivery.connector_offline': {
+        'picture': (CODES['delivery.connector_offline'].message,
+                    'Start it, then take the picture again.'),
     },
     'delivery.printer_was_removed': {
         'send': (CODES['delivery.printer_was_removed'].message,
@@ -436,7 +473,11 @@ _COMPILED = tuple((code, re.compile(pattern)) for code, pattern in RULES)
 #: Stop print when the print's `stop_offered` is true.
 AT_THE_PRINTER = ("Fix the error showing on the printer's screen, then resume the print from "
                   "the printer's screen.")
-AT_THE_PRINTER_WITH_STOP = AT_THE_PRINTER + ' To stop the print instead, press Stop print.'
+#: Said after it for a warning the printer lets a person ignore (pause_warnings.ANSWERABLE).
+IGNORE_AT_THE_PRINTER = (" If the same warning comes back and nothing is wrong, ignore it on the "
+                         "printer's screen.")
+STOP_INSTEAD = ' To stop the print instead, press Stop print.'
+AT_THE_PRINTER_WITH_STOP = AT_THE_PRINTER + STOP_INSTEAD
 
 
 #: The most characters of evidence an error report's `detail` carries, and of a connector's

@@ -15,7 +15,7 @@ import re
 
 import requests
 
-from penguin_delivery_connector import USER_AGENT, abilities, print_stop
+from penguin_delivery_connector import USER_AGENT, abilities, print_stop, warning_answer
 
 #: The most entries of a sync answer's `remove` that are read (the relay names at most 20 for
 #: each printer, and a connector holds at most ten).
@@ -25,6 +25,7 @@ MAX_REMOVE = 200
 MAX_LISTED = 50
 _PRINTER_ID = re.compile(r'p[0-9a-f]{16}')
 _ASK_ID = re.compile(r'v[0-9a-f]{16}')
+_PICTURE_ID = re.compile(r'i[0-9a-f]{16}')
 #: A serial number's first three characters, and a model's short form, as `model_marks` holds
 #: them.
 _MARK = re.compile(r'[0-9A-Za-z]{1,8}')
@@ -71,6 +72,17 @@ def _read_print_stops(value):
     return stops, dropped
 
 
+def _read_warning_answers(value):
+    """`warning_answers`: each checked against the contract's form (warning_answer.read), with its
+    printer; (the answers, how many were of another form)."""
+    items = value[:MAX_LISTED] if isinstance(value, list) else []
+    read = [warning_answer.read({k: v for k, v in item.items() if k != 'printer'})
+            if isinstance(item, dict) else None for item in items]
+    return ([dict(answer, printer=_printer_of(item)) for answer, item in zip(read, items)
+             if answer is not None],
+            read.count(None) + int(value is not None and not isinstance(value, list)))
+
+
 def _read_printers(value):
     """`printers`: `{"printer", "name", "printer_family"}` for each printer of the connector
     the relay knows, for its screen and the link's reading of its family; never a list to
@@ -103,6 +115,25 @@ def _read_asks(value):
     return [{'ask': item['ask'], 'printer': item['printer']} for item in value[:MAX_LISTED]
             if isinstance(item, dict) and isinstance(item.get('ask'), str)
             and _ASK_ID.fullmatch(item['ask']) and is_printer_id(item.get('printer'))]
+
+
+def _read_pictures(value):
+    """The asks for a camera picture, each `{"picture", "printer", "camera"}`; one of another
+    shape is dropped. The camera's form and path are judged where they are used, which can
+    answer (camera_pictures.py)."""
+    read = []
+    for item in value[:MAX_LISTED] if isinstance(value, list) else ():
+        camera = item.get('camera') if isinstance(item, dict) else None
+        if not isinstance(camera, dict) or not isinstance(item.get('picture'), str) \
+                or not _PICTURE_ID.fullmatch(item['picture']) \
+                or not is_printer_id(item.get('printer')):
+            continue
+        form, port, path = camera.get('form'), camera.get('port'), camera.get('path')
+        if isinstance(form, str) and isinstance(path, str) and type(port) is int \
+                and 0 < port < 65536:
+            read.append({'picture': item['picture'], 'printer': item['printer'],
+                         'camera': {'form': form, 'port': port, 'path': path}})
+    return read
 
 
 def _read_jobs(value):
@@ -408,9 +439,10 @@ class RelayClient:
     def sync_answer(self, body, job_progress=None, *, hold=False):
         """Post the sync body (contracts/connector-relay.md, To be built: `boot`, `os`,
         `connection_changes`, `checking`, `printers`) and read its whole answer, each list
-        checked item by item: {"jobs", "print_stops", "print_stops_dropped", "remove",
+        checked item by item: {"jobs", "print_stops", "print_stops_dropped",
+        "warning_answers", "warning_answers_dropped", "remove",
         "connection_changes", "printers", "forget", "assign", "connector_name",
-        "model_marks", "values_asked", "holds", "stopping", "printer_messages",
+        "model_marks", "values_asked", "pictures_asked", "holds", "stopping", "printer_messages",
         "printer_messages_filter", "token"}. With `hold`, the sync asks to be held (`"hold":
         true`) and waits up to HELD_SYNC_TIMEOUT for its answer. `token` is a new token when
         the relay hands one, else None. `holds` is true when the relay says it holds an idle
@@ -436,6 +468,7 @@ class RelayClient:
         # `print_stops`: each checked against the contract's form; one of another shape is
         # dropped (counted in `print_stops_dropped`), never acted on.
         stops, dropped = _read_print_stops(payload.get('print_stops'))
+        warned, warned_dropped = _read_warning_answers(payload.get('warning_answers'))
         changes = payload.get('connection_changes')
         assign = payload.get('assign')
         name = payload.get('connector_name')
@@ -449,6 +482,7 @@ class RelayClient:
                 'printer_messages': payload.get('printer_messages') is True,
                 'printer_messages_filter': payload.get('printer_messages_filter'),
                 'print_stops': stops, 'print_stops_dropped': dropped,
+                'warning_answers': warned, 'warning_answers_dropped': warned_dropped,
                 'remove': read_remove(payload.get('remove')),
                 'connection_changes': [c for c in changes[:MAX_LISTED] if isinstance(c, dict)]
                 if isinstance(changes, list) else [],
@@ -461,6 +495,7 @@ class RelayClient:
                 if isinstance(name, str) else None,
                 'model_marks': _read_marks(payload.get('model_marks')),
                 'values_asked': _read_asks(payload.get('values_asked')),
+                'pictures_asked': _read_pictures(payload.get('pictures_asked')),
                 'token': token if isinstance(token, str) and token else None}
 
     #: The most bytes of the answer for a printer's three values (the contract's figure).
@@ -487,6 +522,21 @@ class RelayClient:
         if self._relays_404(response, 'printer-values', 'unknown ask'):
             return False
         return True
+
+    def picture(self, body, *, timeout):
+        """Hand over a camera picture, or why there is none (camera_pictures.py). True when the
+        relay took it; False when it will never take it (`404 unknown picture`, or a body it
+        refuses), so it is not sent again."""
+        sent = self.token
+        response = self._request('POST', '/printer/connector/picture', json=body,
+                                 timeout=timeout)
+        self._refused(response, 'picture', sent)
+        if response.status_code in (200, 204):
+            return True
+        if response.status_code in (400, 413):
+            return False
+        self._check(response, 'picture', handled=(404,))
+        return not self._relays_404(response, 'picture', 'unknown picture')
 
     def ack(self, job_id, ok, error=None, *, code=None, detail=None, fields=None,
             printer_file=None, start_answer=None):

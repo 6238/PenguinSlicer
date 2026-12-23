@@ -59,13 +59,16 @@ export function configChangedLine(line) {
 // `root` is the panel, which holds the footer's button; `sending` is sending.js's (none: the step as
 // phase 2 built it); `openPrinterDetails()` opens the printer details (the link of a printer that
 // cannot be connected to); `caseShown(name)` is told each case whose text the step shows.
+// `camera` is the camera view (panel/camera-view.js; none: no camera), under the step's messages while
+// the plate-clear line is there: the printer is free and Send can be on. It never holds Send.
 // The line of a configuration changed after the slice (result.js's changed(), with its Slice again)
 // is the last of the step's lines, in the table's grey row (stage 3, unit 3W5).
-export function createSendStep(section, { slicing, result, store, root, sending = null, openPrinterDetails = () => {}, caseShown = () => {} }) {
+export function createSendStep(section, { slicing, result, store, root, sending = null, openPrinterDetails = () => {}, caseShown = () => {}, camera = null }) {
   const $ = (selector) => section.querySelector(selector);
   const summary = $('#send-summary');
   const printer = $('#send-printer');
   const errors = $('#send-errors');
+  if (camera) $('#send-camera').append(camera.node);
   const finalAction = root.querySelector('#final-action');
   const button = root.querySelector('#btn-do');
   button.textContent = R.DOWNLOAD;
@@ -415,6 +418,11 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       printer.replaceChildren(...orderedLines(rows).flat());
     } else { warningBox = null; printer.replaceChildren(...(changed ? [configChangedLine(changed)] : [])); }
     printerKey = key;
+    if (camera) {
+      const free = s && m.kind === 'done' && !holding && s.view.clearLine && !away && !(choice && choice.sendOff);
+      const status = store.get().printerStatus;
+      camera.show(free && store.get().step === 'send' && status ? status.printer : null);
+    }
     if (s && m.kind === 'done') setChoice(s);
     // the page's line when it first shows a case's text, here or in the printer details
     if (s && m.kind === 'done' && s.view.case && store.get().step === 'send') caseShown(s.view.case);

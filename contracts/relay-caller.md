@@ -42,6 +42,7 @@ file says only what the front server must know to route them
 - [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
 - [The last print's ending](#the-last-prints-ending)
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
+- [Camera pictures](#camera-pictures)
 
 ## Terms
 
@@ -182,7 +183,9 @@ seconds since the epoch; `sleep(seconds, stop) -> bool`, which waits until the t
 or the `threading.Event` `stop` is set, and gives whether it is set; and `wake()`, which the
 relay calls after it sets an event that a sleeper waits on, so that a fake clock's sleepers
 see it. The relay reads time and waits through it alone, so a test moves a fake clock and
-every deadline, limit and held wait of the relay moves with it.
+every deadline, limit and held wait of the relay moves with it. A clock may also
+give `steady()`, seconds from any fixed moment that are never set back: with it the relay sees when `now()` was set back, and moves the moments it holds for camera pictures back
+as well. The front server's does; a clock without it is taken as never set back.
 
 ### The log
 
@@ -223,6 +226,7 @@ answers a status or a body other than those the page's contract lists for its re
 | `mine(asker)` | `GET /api/printer/mine` | `200` `{"live": …, "last_print": …}`; `429` (counted with `printer`) |
 | `subscribe(asker, delivery_id: str, listener)` | `GET /api/printer/deliveries/<delivery>/events` | A `Subscription` ([Following a delivery job](#following-a-delivery-job)) |
 | `stop_print(asker, print_id: str)` | `POST /api/printer/print-stop` | `202` `{"printer": …}`; `409`, in this order, `delivery.already_finished`, `delivery.nothing_printing`, `delivery.not_started` (with `action` `cancel`), `delivery.print_stop_unavailable`; `429` `delivery.rate_limited` |
+| `answer_warning(asker, print_id: str, warning: str, answer: str)` | `POST /api/printer/warning-answer` | `202` `{"printer": …}`; `409` `delivery.warning_gone`; `429` `delivery.rate_limited` |
 | `connection_change(asker, printer: str, values: dict, change=None, entered_age_s=0)` | `POST /api/printer/connection-change` | `202` `{"printer": …}`; `404` `delivery.printer_unknown`; `409` `delivery.connection_change_unavailable`; `422` `delivery.access_code_invalid`, `delivery.address_invalid`; `429` `delivery.rate_limited` ([the call for a connection change](#the-call-for-a-connection-change)) |
 
 **`stop_print`** takes `print_id`, the printer object's `current.print`: a delivery job's id,
@@ -499,6 +503,28 @@ printer connector record and a printer record, and removes it at the end of the 
 | `state` | string | `asked`, `given`, `sent`, `lapsed` or `not_stopped` |
 | `refused` | object, optional | Only when the printer answered the stop message with a refusal (a `result` other than `SUCCESS`, the state then `not_stopped` at once): `{"result", "reason", "at"}`, the printer's `result` and `reason` as the connector passed them on (each at most 80 characters, `reason` `null` when it gave none) and when the relay read it. A record of before the field holds none, which means no refusal was heard |
 | `accepted_at` | string, optional | When the relay first read the printer's `SUCCESS` to the stop message; left out until then. The print's end still decides how it ended |
+
+**The printer record's `warning_answer`**
+([printer-record-warning-answer.json](examples/relay-caller/printer-record-warning-answer.json)): the
+printer's latest warning answer, left out until its first, one at a time. It is removed when the printer's
+report shows that the printer left its pause, but for one that `worked`, which stays while the same
+watch goes on. When the connector's watch changes and the pause does not, as after the connector's restart,
+it is removed only if it is certain that no message went for that pause; else it stays, and the
+pause takes no other answer.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | `a` and sixteen lowercase hexadecimal digits, the id the connector is given |
+| `warning` | string | The pause's id, `q` and sixteen lowercase hexadecimal digits, worked out from the watch, the code and the mark, so that every front server gives one pause the same id |
+| `watch`, `job` | string; string or null | The connector's watch of the print, and its delivery job when it has one |
+| `code`, `print_error`, `mark` | string; number; string | The warning's key (`05008072`), its number in the printer's report, and the report's `err` at that pause |
+| `answer` | string | `try_again` or `ignore` |
+| `asked_by` | object | `{"user_key", "name"}` |
+| `asked_at`, `given_at`, `sent_at` | string; string or null | When it was asked, first given to the connector, and first said to be sent |
+| `reply` | object or null | The printer's reply to the connector's message, `{"result", "reason", "err_code", "sequence_id"}`, those given |
+| `state` | string | `asked`, `given`, `sent`, `worked` (the printer left that pause after it), `lapsed`, `closed`, `refused` or `no_effect` |
+| `held` | string or null | Why the connector held it, its own word; `null` when it did not say so |
+| `earlier` | boolean | `true` when an answer before it to the same pause may have gone to the printer |
 
 ### A delivery job's record
 
@@ -1023,7 +1049,7 @@ listed for 10 minutes.
 | Record | Path | Fields |
 |---|---|---|
 | The printer connector record ([connector-record.json](examples/relay-caller/connector-record.json)) | `printer/connectors/<group>/<connector>.json` | `format`, `group`, `connector`, `name`, `state` (`paired`, `removed`), `revision`, `paired_by` `{user_key, name}`, `paired_at`, `code_hash`, `token_collected_at`, `token_key`, `silent_since`, `connector_os`, `upgraded_printer` (the printer id of the upgrade, or `null`), `renamed_by`, `renamed_at`, `history_due`; once removed, `removed_pairing`, `removed_by`, `removed_at`, the pairing fields cleared. The token's claims stay `{connector, group, paired}` |
-| The printer record ([printer-record.json](examples/relay-caller/printer-record.json)) | `printer/printers/<group>/<printer>.json` | `format`, `group`, `printer`, `addition`, `connector`, `name`, `state` (`adding`, `added`, `removing`, `ended`), `why`, `result`, `result_at`, `asked_at`, `revision`, `added_by` `{user_key, name}`, `added_at`, `renamed_by`, `renamed_at`, `removed_by`, `removed_at`, `history_due`, `serial_end` (the last 4 characters of the serial number, upper case), `model` ("Bambu Lab " and the model, or `null`), `nozzle` (`{diameter_mm, flow}` or `null`), `nozzles` (the list of nozzles), `changed_by`, `changed_at`, and moved unchanged in meaning from the paired-printer record: `last_ending`, `print_stop`, `printer_lost_at`, `printer_lost_at_least`, `address_entered` (who and when, never the address). An `ended` record keeps only `printer`, `addition`, `name`, `connector`, `removed_by`, `removed_at`, `why` and `result` with `format` and `group` ([printer-record-ended.json](examples/relay-caller/printer-record-ended.json)), and is deleted 24 hours after `removed_at` |
+| The printer record ([printer-record.json](examples/relay-caller/printer-record.json)) | `printer/printers/<group>/<printer>.json` | `format`, `group`, `printer`, `addition`, `connector`, `name`, `state` (`adding`, `added`, `removing`, `ended`), `why`, `result`, `result_at`, `asked_at`, `revision`, `added_by` `{user_key, name}`, `added_at`, `renamed_by`, `renamed_at`, `removed_by`, `removed_at`, `history_due`, `serial_end` (the last 4 characters of the serial number, upper case), `model` ("Bambu Lab " and the model, or `null`), `nozzle` (`{diameter_mm, flow}` or `null`), `nozzles` (the list of nozzles), `changed_by`, `changed_at`, and moved unchanged in meaning from the paired-printer record: `last_ending`, `print_stop`, `printer_lost_at`, `printer_lost_at_least`, `address_entered` (who and when, never the address); and `warning_answer`, left out until the first ([above](#the-paired-printer-record)). An `ended` record keeps only `printer`, `addition`, `name`, `connector`, `removed_by`, `removed_at`, `why` and `result` with `format` and `group` ([printer-record-ended.json](examples/relay-caller/printer-record-ended.json)), and is deleted 24 hours after `removed_at` |
 
 `history_due` is `null` or `{"entry", "user", "lines"}`, the history entry still to be
 written. No record holds a whole serial number, an IP address or an access code. A delivery
@@ -1084,3 +1110,60 @@ holds a whole serial number, an IP address, an access code or any of the three v
 
 `printer_messages_near_ceiling` and `telemetry_day_full` name `printer` when they count an
 added printer's messages.
+
+## Camera pictures
+
+A **camera picture** is one picture taken by a printer's camera because a user asked. The relay asks
+the printer's connector for it ([the connector and the relay](connector-relay.md#a-camera-picture))
+and holds it in its own memory. No picture is in a record, a line, an error report or anything sent
+to Sentry.
+
+### The calls for a camera picture
+
+| Call | For | Answers |
+|---|---|---|
+| `ask_picture(asker, printer)` | `POST /api/printer/printers/<id>/pictures` | `202 {"picture", "printer"}`; `404 delivery.printer_unknown`; `409`, in this order, `delivery.connector_offline`, `delivery.connector_needs_restart` (its variant `camera`), `delivery.camera_none`, `delivery.camera_off`; `429`. While a picture of the printer is being taken, a second ask is given the same id |
+| `picture(asker, printer, picture)` | `GET /api/printer/printers/<id>/pictures/<picture>` | `200` with the picture ([its fields](wizard-front-server.md#a-camera-picture)); `202 {"picture", "printer", "state": "taking"}` when it has not come within `RelaySettings.picture_hold_s` (10 s) of this call; `404 delivery.picture_unknown`; `409 delivery.camera_off`; `502 delivery.picture_failed`, `delivery.picture_format`; `429` |
+
+- **Who.** Only a user who asked for a picture is given it: for anyone else it is unknown.
+- **The user's limit.** 20 asks a minute, counted apart from the user's 10 changes a minute, so a user
+  who looked at the printer can still send, stop a print or answer a warning. No state of the printer refuses an ask while its
+  connector is online and its camera is shared: a paused print is no reason.
+- **How long.** An ask not answered within `RelaySettings.picture_wait_s` (45 s) ends
+  `delivery.picture_failed`. A picture is dropped once every user who asked for it was given it, or
+  `RelaySettings.picture_kept_s` (120 s) after it came. The relay holds at most 24; the oldest goes
+  first.
+
+### When a picture was taken
+
+The moment comes from the connector's capture, and no two clocks are compared:
+
+> taken at = the moment on the relay's clock at which the relay **first gave the ask out** in a sync
+> answer + `taken_s`, the seconds the connector measured from hearing the ask to the picture's first
+> byte; never later than the moment the answer arrived.
+
+- The connector's clock is used for a length of time only. A computer whose clock is wrong by hours
+  changes nothing.
+- The error has one direction. The time the sync answer took to reach the connector is left out, so
+  the moment is **early** by that time, normally well under a second, and by more when a sync answer was
+  lost or the computer slept. A picture is therefore never said to be newer than it is.
+- What is not covered is a delay inside the printer's camera itself, between its lens and its first
+  byte. It is believed to be under a second, and the calibration run at the H2S measures it.
+
+### Whether a picture can be asked for
+
+`relay.pictures.can_take(group, printer)` says whether a picture can be asked for now: the printer's
+connector is online and lists `camera_picture`, and the printer's last report shares a camera the relay
+knows. The printer object's `camera.can_ask` is this, and so is a `picture` of `offered` in
+`current.pause_warning`. A picture is an aid to the person who answers a warning; the relay keeps no
+account of who has looked, and no answer waits for one. The call reads no store, waits for nothing and
+raises nothing.
+
+### The log, for camera pictures
+
+| Line | Fields |
+|---|---|
+| `picture_asked` | `group`, `printer`, `connector`, `user_key`, `user_name`, `picture`, `shared` (the ask joined a picture already being taken) |
+| `picture_ended` | `group`, `printer`, `connector`, `picture`, `outcome` (`taken`, `no_answer`, or the connector's `failed` word), `took_s` (from the first ask), and with a picture `bytes`, `format`, `light` and `taken_s`; without one `detail` |
+| `picture_given` | `group`, `printer`, `user_key`, `user_name`, `picture`, `age_s` |
+| `picture_dropped` | `group`, `connector`, `printer`, `picture`, `why` (`unknown`, `never_fetched`, `too_many`) |

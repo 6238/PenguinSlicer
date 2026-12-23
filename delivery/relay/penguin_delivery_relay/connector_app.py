@@ -35,6 +35,7 @@ from flask import Flask, Response, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from . import abilities
+from . import camera_pictures
 from . import debug_mode
 from . import printer_reading
 from . import telemetry as tm
@@ -221,11 +222,12 @@ def make_connector_app(relay):
         decides its own limit from its token before it reads its body."""
         if request.endpoint in ('telemetry', 'debug', 'debug_operator'):
             return None
-        limit = MAX_SYNC_BYTES if request.endpoint == 'sync' else MAX_REQUEST_BYTES
+        limit = {'sync': MAX_SYNC_BYTES, 'picture': camera_pictures.MAX_REQUEST_BYTES}.get(
+            request.endpoint, MAX_REQUEST_BYTES)
         if (request.content_length or 0) > limit:
             return too_large(None, limit)
         if request.endpoint != 'sync':
-            request.max_content_length = MAX_REQUEST_BYTES
+            request.max_content_length = limit
         return None
 
     @app.before_request
@@ -356,6 +358,8 @@ def make_connector_app(relay):
             # alone and the printer notice, before the print stop's step can drop a stop sent
             # for the print that ended.
             relay.printer_seen(printer, snapshot, reading)
+            # The warning answer sent, the printer's reply, and the pause its report shows now.
+            relay.warning_answers.heard(printer, snapshot, reading)
             # A print going from another source than the one its send named: one line.
             relay.source_used(printer, reading)
             # A printer that cannot be connected to: the record's fields and the outage's
@@ -380,7 +384,7 @@ def make_connector_app(relay):
         except StoreUnavailable as error:
             return unavailable('sync', error, connector=connector, group=group)
         chooses = 'filament_sources' in listed
-        answer = {'jobs': [], 'print_stops': [], 'remove': [], 'connection_changes': [],
+        answer = {'jobs': [], 'print_stops': [], 'warning_answers': [], 'remove': [], 'connection_changes': [],
                   'holds': True, 'stopping': relay.stopping}
         try:
             for printer, snapshot, _progress, job in heard:
@@ -393,6 +397,10 @@ def make_connector_app(relay):
                 stop = relay.print_stop_for_sync(printer, 'print_stop' in listed)
                 if stop is not None:
                     answer['print_stops'].append(stop)
+                # `warning_answers`: each printer's warning answer, on the same terms.
+                warned = relay.warning_answers.for_sync(printer, listed)
+                if warned is not None:
+                    answer['warning_answers'].append(warned)
                 # `removed` and `remove`, read and given only with `remove_files`.
                 if 'remove_files' in listed:
                     relay.files_removed(printer, snapshot.get('removed'))
@@ -410,9 +418,9 @@ def make_connector_app(relay):
             answer['printers'] = relay.sync_printers(own)
         except StoreUnavailable as error:
             return unavailable('sync', error, connector=connector, group=group)
-        # `remove` and `print_stops` are left out when there is none to give, as built.
+        # `remove`, `print_stops` and `warning_answers` are left out when there is none to give.
         answer['remove'] = answer['remove'][:MAX_FILES_TO_REMOVE]
-        for key in ('remove', 'print_stops'):
+        for key in ('remove', 'print_stops', 'warning_answers'):
             if not answer[key]:
                 del answer[key]
         if assign is not None:
@@ -424,6 +432,11 @@ def make_connector_app(relay):
         asked = relay.values_asked(own)
         if asked:
             answer['values_asked'] = asked
+        # `pictures_asked`: the camera pictures to take, likewise.
+        pictures = relay.pictures.asks_for(group, connector) if 'camera_picture' in listed \
+            else None
+        if pictures:
+            answer['pictures_asked'] = pictures
         # `printer_messages`: whether the connector is to send the printer's messages, said
         # only to a connector whose request lists the ability (left out means false). With a
         # yes, `printer_messages_filter` (printer_reading.UNCHANGED_IGNORED).
@@ -562,6 +575,24 @@ def make_connector_app(relay):
         line('printer_values', 204 if taken else 404, connector=connector, group=group)
         if not taken:
             return jsonify({'error': 'unknown ask'}), 404
+        return Response(status=204)
+
+    @app.route('/printer/connector/picture', methods=['POST'])
+    def picture():
+        """The connector's answer to an ask for a camera picture (camera_pictures.py). Its body
+        is never written to a line."""
+        connector, group, refusal = gate('picture', 'connector',
+                                         settings.connector_requests_per_minute)
+        if refusal is not None:
+            return refusal
+        try:
+            taken = relay.pictures.answer(group, connector, json_object())
+        except camera_pictures.BadPicture as error:
+            line('picture', 400, connector=connector, group=group, error=str(error))
+            return jsonify({'error': str(error)}), 400
+        line('picture', 204 if taken else 404, connector=connector, group=group)
+        if not taken:
+            return jsonify({'error': 'unknown picture'}), 404
         return Response(status=204)
 
     @app.route('/printer/connector/telemetry', methods=['POST'])

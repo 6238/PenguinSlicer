@@ -77,11 +77,14 @@ CONNECTOR_INTERVALS = ("--tick-seconds", 0.02, "--sync-taking-seconds", 0.05,
 
 
 class SimulatedPrinter:
-    def __init__(self, folder, scenario="whole_print", step_s=STEP_S, upload_rate=None, serial=None):
+    def __init__(self, folder, scenario="whole_print", step_s=STEP_S, upload_rate=None, serial=None,
+                 camera=False):
         self.folder = Path(folder)
         #: `--serial`: its serial number, when not the simulated printer's own (a second
         #: simulated printer added to the same printer connector needs one of its own).
         self.given_serial = serial
+        #: `--camera`: it reports a camera and serves a made-up picture there.
+        self.camera = camera
         self.folder.mkdir(parents=True, exist_ok=True)
         self.kept = self.folder / "received"
         self.scenario = scenario
@@ -112,6 +115,8 @@ class SimulatedPrinter:
             argv += ["--upload-bytes-per-second", self.upload_rate]
         if access_code:
             argv += ["--access-code", access_code]
+        if self.camera:
+            argv += ["--camera"]
         if self.given_serial:
             argv += ["--serial", self.given_serial]
         self.running = Running(f"printer-{self.starts}", argv, cwd=DELIVERY,

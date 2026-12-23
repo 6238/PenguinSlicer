@@ -53,7 +53,8 @@ WHAT = ("part_not_drawable", "storage_refused", "storage_cleared", "drawing_cont
         "layout_failed", "page_failed", "loop_guard_tripped", "printer_case_shown",
         "last_ending_badge_shown", "last_ending_seen", "source_chosen", "printer_chosen",
         "catalog_lost_shown", "printer_type_none", "config_file_chosen",
-        "config_history_downloaded", "screen_help_opened", "screen_help_link_followed")
+        "config_history_downloaded", "camera_picture_not_shown",
+        "screen_help_opened", "screen_help_link_followed")
 #: The help overlay's two lines (contracts/wizard-front-server.md, "The user documentation",
 #: "The page's help lines"): a help text opened, with whether the page is in
 #: Onshape's panel, and its link followed, with the documentation page it opens. Notes, counted
@@ -86,6 +87,11 @@ HISTORY_ENTRY = re.compile(r"[a-z0-9]{20}")
 PRINTER_CHOSEN, CATALOG_LOST_SHOWN, PRINTER_TYPE_NONE = \
     "printer_chosen", "catalog_lost_shown", "printer_type_none"
 PRINTER_ID = re.compile(r"p[0-9a-f]{16}")
+#: The page's line when a camera picture arrived and could not be shown (contracts/wizard-front-server.md,
+#: "The page's line when a camera picture cannot be shown"): its printer, its id and why. Never the picture.
+CAMERA_PICTURE_NOT_SHOWN = "camera_picture_not_shown"
+CAMERA_PICTURE_ID = re.compile(r"i[0-9a-f]{16}")
+NOT_SHOWN_REASONS = ("browser", "format", "damaged")
 CHOSEN_WHERE = ("settings", "send")
 CHOSEN_OUTCOMES = ("same_slice", "slice_again", "lay_out", "change_settings", "kept_slice",
                    "download_only", "redrawn", "wait_for_swap", "slice_instead")
@@ -132,6 +138,8 @@ WHAT_KINDS = {
     "printer_type_none": KIND_NOTE,
     # stage 3's routine page lines
     "config_file_chosen": KIND_NOTE, "config_history_downloaded": KIND_NOTE,
+    # a camera picture the browser could not show
+    CAMERA_PICTURE_NOT_SHOWN: KIND_NOTE,
     # the help overlay's lines
     "screen_help_opened": KIND_NOTE, "screen_help_link_followed": KIND_NOTE,
 }
@@ -291,6 +299,10 @@ def _history_entry(value):
     return value if isinstance(value, str) and HISTORY_ENTRY.fullmatch(value) else _Bad
 
 
+def _camera_picture_id(value):
+    return value if isinstance(value, str) and CAMERA_PICTURE_ID.fullmatch(value) else _Bad
+
+
 def _help_id(value):
     return value if isinstance(value, str) and HELP_ID.fullmatch(value) else _Bad
 
@@ -342,6 +354,9 @@ FIELDS = {
         ("file_bytes", _bytes_or_null, ("with", CONFIG_FILE_CHOSEN)),
         ("file_read", _one_of_or_null(FILE_READS), ("with", CONFIG_FILE_CHOSEN)),
         ("entry", _history_entry, ("with", CONFIG_HISTORY_DOWNLOADED)),
+        ("printer", _printer_id, ("with", CAMERA_PICTURE_NOT_SHOWN)),
+        ("picture", _camera_picture_id, ("with", CAMERA_PICTURE_NOT_SHOWN)),
+        ("reason", _one_of(NOT_SHOWN_REASONS), ("with", CAMERA_PICTURE_NOT_SHOWN)),
         ("help", _help_id, ("with", SCREEN_HELP_OPENED)),
         ("in_onshape", _flag, ("with", SCREEN_HELP_OPENED)),
         ("help", _help_id, ("with", SCREEN_HELP_LINK_FOLLOWED)),

@@ -265,7 +265,7 @@ It writes only the pictures that show something else, into
   show something else than the committed ones, writing nothing in the checkout. Another machine or
   browser draws every picture slightly differently, so it runs in the agent container with the
   pinned Chromium. `ONLY="<name> …"` takes only those pictures.
-- A full run of the 41 pictures takes about a minute with the build on an aarch64 Linux machine.
+- A full run of the 43 pictures takes about a minute with the build on an aarch64 Linux machine.
 - After a change to the header, every picture changes; after a change to one screen, the pictures
   of that screen. Retake them, then render the pages again, since a picture is a recorded input
   of each page that shows it.

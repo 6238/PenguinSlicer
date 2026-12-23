@@ -6,8 +6,8 @@ a script that uses it, such as camera_series.py, and is no part of the product.
     for when, size, units in camera.pictures(): camera.complete(units)
 
 It reads RTSP over TLS, port 322, the video interleaved in the same connection, and takes the
-first complete H.264 picture. Everything here about the camera is BELIEVED until a calibration
-run has seen it. The only requests it sends are DESCRIBE, SETUP, PLAY and TEARDOWN."""
+first complete H.264 picture. The H2S answered it so on Wed 2026-12-23; every other
+model is BELIEVED. The only requests it sends are DESCRIBE, SETUP, PLAY and TEARDOWN."""
 
 import base64
 import hashlib

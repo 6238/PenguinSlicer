@@ -23,6 +23,7 @@
     "last_ending": null,
     "printer_notice": {"code": "07FF-2000-0002-0004", "message": "Please pull the external filament from the extruder.", "kind": "health"},
     "model_standing": "seen",
-    "printer_warnings": []
+    "printer_warnings": [],
+    "camera": null
   }
 }

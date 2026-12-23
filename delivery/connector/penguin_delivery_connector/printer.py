@@ -43,7 +43,9 @@ import time
 import bambulabs_api
 
 from penguin_delivery_connector import certificate as certificate_module
+from penguin_delivery_connector import chamber_light
 from penguin_delivery_connector import printer_report as report_module
+from penguin_delivery_connector import warning_answer as warning_module
 from penguin_delivery_connector.real_time import RealTime
 from penguin_delivery_connector.telemetry import connect_reason
 from penguin_delivery_connector.telling import SECRET_MARK
@@ -696,6 +698,11 @@ class PrinterLink:
         #: How many answers to a stop were heard since this link began (the run loop syncs
         #: at once when it rises).
         self.stop_answers_heard = 0
+        #: The same of a warning answer (answer_warning): the `sequence_id` of the last message
+        #: published, None before the first; the printer's replies since; how many were heard.
+        self.last_warning_sequence = None
+        self._warning_replies = []
+        self.warning_replies_heard = 0
         #: The serial check's hooks (certificate.CheckedContext): `on_certificate(port,
         #: certificate)` for each check that passed, `on_other_serial(port, error)` for each
         #: that failed. Read at each connection, so they may be set after the link is made.
@@ -1041,6 +1048,10 @@ class PrinterLink:
             except Exception:
                 pass
             try:
+                self._hear_warning_reply(bytes(message.payload))
+            except Exception:
+                pass
+            try:
                 self._hear_start_answer(bytes(message.payload))
             except Exception:
                 pass
@@ -1187,6 +1198,12 @@ class PrinterLink:
             return dict(report) if isinstance(report, dict) else {}
         except Exception:
             return {}
+
+    def current_report(self):
+        """The printer's report as merged, or {} while there is no connection to it: what a
+        light says now (chamber_light.py)."""
+        report = self.raw_report()
+        return dict(self._merged.print) if report and self._merged is not None else report
 
     def snapshot(self):
         """The status snapshot the connector posts in every sync, with `report_age_s`: how
@@ -1426,6 +1443,21 @@ class PrinterLink:
         except Exception:
             return False
 
+    def switch_light(self, light, mode):
+        """Send the printer the one message that switches a chamber light, `on` or `off`
+        (chamber_light.light_message). True when it left; never raises."""
+        try:
+            printer = self._require_printer()
+            if not printer.mqtt_client_connected():
+                return False
+            client = printer.mqtt_client
+            info = client._client.publish(client.command_topic, json.dumps(
+                chamber_light.light_message(light, mode, self._next_sequence())), qos=0)
+            info.wait_for_publish(timeout=STOP_PUBLISH_LIMIT_S)
+            return bool(info.is_published())
+        except Exception:
+            return False
+
     def _next_sequence(self):
         self._sequence += 1
         return self._sequence
@@ -1453,6 +1485,73 @@ class PrinterLink:
         at every sync while the relay still gives that print stop."""
         with self._answers_lock:
             return self.last_stop_sequence, [dict(a) for a in self._stop_answers]
+
+
+    def answer_warning(self, command, print_error, job_id):
+        """Send the printer the one message that answers the warning it paused on
+        (`warning_message`), and wait up to STOP_PUBLISH_LIMIT_S for it to leave. True once it was
+        handed over, a message that did not leave in time included, since it may still go; False
+        when it was not. Never raises. Whether to send it is the run loop's rule
+        (warning_answer.why_held).
+
+        At QoS 0, as the start is sent: at QoS 1 the paho client sends a message not yet
+        acknowledged again after a reconnection, when the printer may be paused on another
+        warning. An answer is sent once or not at all."""
+        try:
+            printer = self._require_printer()
+            if not printer.mqtt_client_connected():
+                return False
+            client = printer.mqtt_client
+            sequence = str(self._next_sequence())
+            text = json.dumps(warning_message(command, print_error, job_id, sequence))
+            with self._answers_lock:
+                self.last_warning_sequence = sequence
+                self._warning_replies = []
+            info = client._client.publish(client.command_topic, text, qos=0)
+            if info.rc != 0:
+                return False
+        except Exception:
+            return False
+        try:
+            info.wait_for_publish(timeout=STOP_PUBLISH_LIMIT_S)
+        except Exception:
+            pass
+        return True
+
+    def _hear_warning_reply(self, payload):
+        """Keep the printer's answer to `ignore` or `resume`, heard after this link published a
+        warning answer, and note it whole: no H2S had been seen to answer one from the
+        network when this was built (docs/orchestration/printer/h2s-messages.md)."""
+        if not any(f'"{command}"'.encode() in payload
+                   for command in warning_module.COMMANDS.values()):
+            return
+        document = json.loads(payload)
+        reply = command_answer(document, warning_module.COMMANDS.values())
+        if reply is None:
+            return
+        with self._answers_lock:
+            if self.last_warning_sequence is None:
+                return
+            self.warning_replies_heard += 1
+            self._warning_replies.append(reply)
+            del self._warning_replies[:-STOP_ANSWERS_KEPT]
+        text = json.dumps(document['print'])
+        self._note('warning_answer_reply', f'the printer answered: {text}', message=text)
+
+    def warning_replies(self):
+        """The printer's answers to `ignore` and `resume` heard since the last warning answer was
+        published, oldest first, with the `sequence_id` that message carried."""
+        with self._answers_lock:
+            return self.last_warning_sequence, [dict(r) for r in self._warning_replies]
+
+
+def warning_message(command, print_error, job_id, sequence):
+    """The message that answers the warning a print paused on: `ignore` passes it, `resume` has
+    the printer look again. The form Bambu Studio and OrcaSlicer send (`err` the report's
+    `print_error` in decimal, `job_id` the report's own). BELIEVED: the H2S was seen to take both
+    commands only from its own screen (Fri 2026-12-18)."""
+    return {'print': {'command': command, 'err': str(print_error), 'param': 'reserve',
+                      'job_id': job_id, 'sequence_id': sequence}}
 
 
 #: Which form of the stop message the connector sends. "orca": Orca's, with `param` and a
@@ -1565,11 +1664,17 @@ def stop_message(form, sequence):
 
 
 def stop_answer(document):
-    """The printer's answer to a stop in a message, as passed on to the relay: the fields of
-    STOP_ANSWER_FIELDS that are plain, or None when the message is no answer to a stop (no
-    `print.command` `"stop"`, or no `result`)."""
+    """The printer's answer to a stop in a message (`command_answer`), or None."""
+    return command_answer(document, ('stop',))
+
+
+def command_answer(document, commands):
+    """The printer's answer to one of `commands` in a message, as passed on to the relay: the
+    fields of STOP_ANSWER_FIELDS that are plain, or None when the message is no such answer (no
+    such `print.command`, or no `result`)."""
     part = document.get('print') if isinstance(document, dict) else None
-    if not isinstance(part, dict) or part.get('command') != 'stop' or 'result' not in part:
+    if not isinstance(part, dict) or part.get('command') not in commands \
+            or 'result' not in part:
         return None
     answer = {}
     for key in STOP_ANSWER_FIELDS:

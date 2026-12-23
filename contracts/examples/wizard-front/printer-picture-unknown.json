@@ -1,0 +1,7 @@
+{
+  "code": "delivery.picture_unknown",
+  "message": "This picture is no longer kept.",
+  "remedy": "Take a new picture.",
+  "retryable": true,
+  "detail": "this relay holds no picture i7c1e9a04b6d2f835 of printer p2179899153f1b1a3 for this user"
+}

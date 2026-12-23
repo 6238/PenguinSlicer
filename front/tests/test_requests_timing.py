@@ -72,7 +72,8 @@ def timing_of(app):
     ("GET", "/api/printer/deliveries/<delivery>/events", "stream_first"),
     ("GET", "/api/me", "page"), ("POST", "/api/slices", "page"),
     ("GET", "/assets/<file>", "page"), ("GET", "/health", None),
-    ("GET", "/health/joints", None)])
+    ("GET", "/health/joints", None),
+    ("GET", "/api/printer/printers/<printer>/pictures/<picture>", None)])
 def test_each_request_of_the_page_has_its_type(method, route, kind):
     assert requests_timing.front_type(method, route) == kind
 

@@ -122,7 +122,7 @@ What a printer's details say depends on its state:
 | Free | "Nothing is printing.", then a message from the printer's touchscreen in amber if there is one ([The printer notice](printer-status.md#the-printer-notice)), then the last print's ending. |
 | Sending | What is being sent, who sent it, the share uploaded and a bar. The time left and the expected finish come once the printer reports them. |
 | Preparing or printing | Who sent it (with you for your own), the percent done (preparing while the printer prepares), the time left and the expected finish. For a print someone started on the printer's touchscreen: "Started at the printer, not from PenguinSlicer.", then the same figures. |
-| Waiting for a person | Who sent it, the percent done, and what to do at the printer, in amber. |
+| Waiting for a person | Who sent it, the percent done, and what to do at the printer, in amber. A warning about the camera or the build plate can be answered on the print card ([Try again and Ignore and continue](send-step.md#try-again-and-ignore-and-continue)). |
 | A print gone quiet | The last figures, and when the last news came, for example "No news since 11:02 am." To stop following the print, use the print card on the Send step ([Stop following](send-step.md#stop-following)). |
 | Not connected, no print followed | The case's text and steps, as above, then the last print's ending. |
 | Not understood | "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen." The printer's screen here is its touchscreen. |
@@ -173,6 +173,49 @@ That is why the icon itself says Free, and the badge and these lines tell the en
 
 Nobody has yet seen, on a real printer, a print that fails by itself, or an ending given between two
 times or before a time.
+
+## The camera
+
+![The camera in the printer details, showing a drawn picture in place of a real one](picture:camera-picture)
+
+A printer whose camera PenguinSlicer can read has a **Show the camera** button in its own details, and
+on [the Send step](send-step.md#the-plate-clear-line) while the printer is free. Press it to see what
+is on the printer when you are not in the room with it.
+
+One press takes one picture, not a video. The page says "Taking a picture…" for up to 45
+seconds, then shows the picture and when it was taken. **Take a new picture** takes another. **Close the
+camera** puts the picture away; so does closing the printer details.
+
+If the printer's light is off, the printer connector turns it on for the picture and then turns it off
+again. If the printer connector loses the printer for more than five minutes in the middle, the light stays on. When
+it cannot turn the light on, the page says "The printer's light is off, so the picture may be dark."
+
+Look at the whole picture before you trust it. It can show a part someone left on the plate or a print
+that has come loose. A thin line of clear plastic or a dirty plate may not show, and nothing outside
+the camera's view does.
+
+A dark picture usually means that the printer's light is off. A picture that is almost black with the light on
+usually means that something covers the camera or that its lens is dirty. PenguinSlicer shows such a picture like
+any other. Someone at the printer can look at the camera and clean or uncover it.
+
+A printer connector that has been running since before PenguinSlicer could show the camera needs one
+[restart](run-the-printer-connector.md#restart-it). Until then the button is there, and the page says so when
+you press it. Prints work as before.
+
+- Everyone in your Onshape group can take a picture at any time, whoever is
+  printing. The camera may show the room behind the printer too.
+- No picture is kept. It goes from the printer connector to PenguinSlicer to your browser, and
+  PenguinSlicer does not store it or write it in its records.
+- To stop everyone from using the camera, turn off
+  [LAN Only Liveview](glossary.md#lan-only-liveview) on the printer's touchscreen. PenguinSlicer then cannot take a picture, and
+  says so when someone presses the button.
+
+PenguinSlicer can read the camera of the H2S and of other models whose camera works the same way. The
+P1 and A1 families have a camera of another kind, so those printers have no **Show the camera**
+button. A failed picture never affects a print, and Send works the same without the camera.
+
+Nobody has yet taken a picture from a real printer through PenguinSlicer, so the first one may show a
+problem this page does not describe. [Errors and warnings](errors.md#the-camera) lists the messages.
 
 ## The printer notice
 

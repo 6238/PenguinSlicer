@@ -109,6 +109,8 @@ EVENTS = {
     'job_ended': ('info', False, ('delivery', 'ok', 'code', 'stage')),
     'print_stop_sent': ('info', False, ('print_stop', 'watch', 'delivery', 'published')),
     'print_stop_held': ('info', False, ('print_stop', 'why', 'delivery')),
+    'warning_answer_sent': ('info', False, ('warning_answer', 'watch', 'delivery', 'published')),
+    'warning_answer_held': ('info', False, ('warning_answer', 'why', 'delivery')),
     'file_removed': ('info', False, ('delivery', 'outcome', 'detail')),
     # A printer that cannot be connected to (outage.py, looking.py, connection_change.py).
     'printer_probe': ('info', False,

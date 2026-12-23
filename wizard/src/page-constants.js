@@ -99,6 +99,10 @@ export const PAIRING_RATE_LIMIT_FALLBACK_S = 60;
 // as the relay holds it, and sends it again within that time only.
 export const CONNECTION_CHANGE_KEEP_S = 600;
 
+// A camera picture (wizard/README-details.md, "The camera view"): how long the browser's decoder is
+// given for its one picture, which takes it a small fraction of a second.
+export const PICTURE_DECODE_S = 10;
+
 // Reloading for a new version (the guide, "The page reloading itself for a new version"): the
 // time since the user last interacted before the page reloads itself.
 export const RELOAD_IDLE_S = 120;

@@ -1493,7 +1493,8 @@ phase 3.
   `same-origin`. These are: `POST /api/parts`, `POST /api/slices`, `PUT /api/configuration`,
   `POST /api/signout`, `POST /api/reports/failure`, `POST /api/reports/drawing`, and from
   phase 5 `POST /api/printer/deliveries`, its `/cancel` and its `/stop-following`,
-  `POST /api/printer/print-stop` and `POST /api/printer/connection-change`; from stage 2
+  `POST /api/printer/print-stop`, `POST /api/printer/warning-answer` and
+  `POST /api/printer/connection-change`; from stage 2
   before other Onshape groups `POST /api/printer/connectors`, `PATCH` and `DELETE
   /api/printer/connectors/<id>`, `POST /api/printer/printers`, `PATCH` and `DELETE
   /api/printer/printers/<id>`, and the retired `POST` and `DELETE /api/printer/pairing`, which
@@ -3810,7 +3811,7 @@ with no row, saying "give the event a row in `sentry.ROUTES`". The rows:
 | connector telemetry with a verified token, event `error` | Error `Printer connector failed: <class> in <function> (printer connector)`, fingerprint `[connector, error, <class>, <file>:<function>]`, within the connector's limit; `trace` and `kind` dropped, `frames` and `exception_class` rebuilt from what the connector's own code defines (below) |
 | connector telemetry with a verified token, `level` `warning` | Early warning `connector-warning`, by connector, printer and event |
 | any other connector telemetry, and any without a verified token | Nothing |
-| wizard `failure_report` | By `reports.WHAT_KINDS`: a `what` of the service's kind (`layout_failed`, `page_failed`) an error `Page failed: <what> on the <step> step (page)`, fingerprint `[page, <what>, <step>]`; one a user can act on (`part_not_drawable`, `storage_refused`, `storage_cleared`, `drawing_context_lost`) a line `user_failure`; `loop_guard_tripped` an error `Loop guard tripped: <step> (page)`; the notes (`printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`, and from stage 3 `config_file_chosen` and `config_history_downloaded`) nothing |
+| wizard `failure_report` | By `reports.WHAT_KINDS`: a `what` of the service's kind (`layout_failed`, `page_failed`) an error `Page failed: <what> on the <step> step (page)`, fingerprint `[page, <what>, <step>]`; one a user can act on (`part_not_drawable`, `storage_refused`, `storage_cleared`, `drawing_context_lost`) a line `user_failure`; `loop_guard_tripped` an error `Loop guard tripped: <step> (page)`; the notes (`printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, `camera_picture_not_shown`, from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`, and from stage 3 `config_file_chosen` and `config_history_downloaded`) nothing |
 | wizard `drawing_report`; the panel's lines (`onshape` `panel_*`) | Nothing |
 
 **What each carries** (`Sender._common`; the contract's names). `component` is the line's,
@@ -4066,7 +4067,7 @@ join of each with its row is `tests/test_sentry_front_lines.py` (J3).
   `/signin/callback`), `transfer` (`POST /api/parts`, a sliced file served), `stream_first`
   (the two progress streams), `page` (every other request of the page's), `connector`,
   `connector_fetch`, `call`, `store` and `onshape`. The health routes and the connector's held
-  sync are not timed. A request past its type's threshold writes `slow_request`
+  sync are not timed, nor is the page's fetch of a camera picture, which the relay holds. A request past its type's threshold writes `slow_request`
   (`direction` `in` or `out`, `type`, `route` a template, never the path, the query string or a
   host, `method`, `status`, `duration_s`, `bytes`, `in_flight`, `threads_in_use`, and
   `user_key` when signed in); a request with no signed-in user writes none, but for the entry
@@ -5122,6 +5123,7 @@ and then printer delivery's real one):
   `server.serve`).
 - **The page's requests** (`penguin_front.printer`): the requests of the contract's
   table, the print stop (`POST /api/printer/print-stop`, the relay's `stop_print`), the
+  warning answer (`POST /api/printer/warning-answer`, the relay's `answer_warning`), the
   connection change and, from stage 2, the requests of several printers among them
   ([Several printers: the front server's half](#several-printers-the-front-servers-half)),
   registered only when the application has a relay, so that without one each is `404`
@@ -5137,7 +5139,9 @@ and then printer delivery's real one):
   `StoreUnavailable` is `503` `front.state_bucket_unreachable`; any other exception is `500`
   `front.unexpected` with its trace. The send's `slice` and the print stop's `print` must be
   strings in a JSON object, or `400` `front.bad_request` before any call; the print stop's
-  `print` passes to `stop_print` as the page sent it, opaque. The send's `printer`, the
+  `print` passes to `stop_print` as the page sent it, opaque. The warning answer's `print` and
+  `warning` must be strings, its `answer` `try_again` or `ignore`, or the same `400`; which warning may be
+  answered is the relay's alone. The send's `printer`, the
   requests of several printers and the retired pairing routes are under
   [Several printers: the front server's half](#several-printers-the-front-servers-half). No
   limit of the front server's own applies.
@@ -5400,10 +5404,12 @@ an Onshape group and, hosted, needing the wizard's mark when it changes somethin
 | `PATCH /api/printer/printers/<id>` | `update_printer(asker, printer, save, name=, nozzles_added=, nozzles_removed=)` | `save`, and any of `name`, `nozzles_added` and `nozzles_removed`, each list at most `NOZZLES_MAX` (8) nozzles, each exactly `{"diameter_mm": <a finite number>, "flow": "standard" or "high_flow"}`; one not given is None |
 | `DELETE /api/printer/printers/<id>` | `remove_printer(asker, printer)` | no body |
 | `GET /api/printer/printers/<id>/values` | `printer_values(asker, printer)` | nothing more; never retried; its answer carries `Cache-Control: no-store`, as every answer of the front server but a page file |
+| `POST /api/printer/printers/<id>/pictures` | `ask_picture(asker, printer)` | no body ([a camera picture](../contracts/wizard-front-server.md#a-camera-picture)) |
+| `GET /api/printer/printers/<id>/pictures/<picture>` | `picture(asker, printer, picture)` | nothing more; the relay holds it up to 10 s while the picture is being taken, so it is not timed (`requests_timing.UNTIMED`); the picture is in this answer's body only, which no line and nothing sent to Sentry holds |
 
 The ids' forms: a printer connector `d` and sixteen lowercase hexadecimal digits
 (`CONNECTOR_ID`), a printer `p` and sixteen (`PRINTER_ID`), an addition `c` and sixteen
-(`ADDITION_ID`), a save 20 of `[a-z0-9]` (`SAVE_ID`). **Every other shape is `400`
+(`ADDITION_ID`), a camera picture `i` and sixteen (`PICTURE_ID`), a save 20 of `[a-z0-9]` (`SAVE_ID`). **Every other shape is `400`
 `front.bad_request`, and the relay is never called:** a body that is not a JSON object; a field
 missing; a field not listed (the detail names each, cut to 40 characters); a field of another
 type; an id in the path or the body not of its form; a nozzle list or a nozzle not of its form;
@@ -5450,7 +5456,8 @@ number: `connector_started`, `connector_stopping`, `connector_unpaired`, `pairin
 `printer_connected`, `printer_reconnected`, `computer_slept`, `connector_late`,
 `reports_dropped`, `printer_messages_dropped`, `printer_report_cut`, `job_received`,
 `fetch_done`, `upload_done`, `gate_answered`, `start_sent`, `first_status_after_start`,
-`job_ended`, `print_stop_sent`, `print_stop_held` and `connection_change`. Every other event
+`job_ended`, `print_stop_sent`, `print_stop_held`, `warning_answer_sent`,
+`warning_answer_held` and `connection_change`. Every other event
 (the printer's messages, `printer_connecting`, `printer_probe`, `printer_followed`,
 `printer_follow_refused`, `note`, `printer_certificate`, and every event carrying a free text
 from the connector's computer, `detail`, `message`, `trace` or `reason`) is written to the

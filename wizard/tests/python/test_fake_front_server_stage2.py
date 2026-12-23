@@ -3,6 +3,7 @@ the Node fake does (tests/fake-front-server-stage2.test.js): the printers list, 
 the fetch of a printer's three values from the examples to be built, a refusal a test asks for,
 the pairing routes retired when asked, and as a front server of before or of stage 1, which knows
 none of them. No browser: the fake's own server on a port the system chooses, read with urllib."""
+import base64
 import json
 import re
 import urllib.error
@@ -12,7 +13,7 @@ import urllib.request
 import pytest
 
 from tests_browser.fake_front_server import (
-    PRINTERS_REFUSALS, VERSION, FakeFrontServer, example, printers_example,
+    DRAWN_PICTURE, PRINTERS_REFUSALS, VERSION, FakeFrontServer, example, printers_example,
 )
 
 VERSION_META = '<meta name="penguinslicer-version" content="__PENGUINSLICER_VERSION__">'
@@ -29,6 +30,7 @@ DEFAULTS = [
     ("PATCH", "/api/printer/printers/p0c6f2a8e4d19b735", 200, "printer-updated.json"),
     ("DELETE", "/api/printer/printers/p0c6f2a8e4d19b735", 200, "printer-removed.json"),
     ("GET", "/api/printer/printers/p0c6f2a8e4d19b735/values", 200, "printer-values.json"),
+    ("POST", "/api/printer/printers/p0c6f2a8e4d19b735/pictures", 202, "printer-picture-asked.json"),
 ]
 
 
@@ -54,6 +56,15 @@ def ask(server, method, path, headers=None, body=b"{}"):
 def test_each_new_request_answers_its_example_by_default(dist, method, path, status, file):
     with FakeFrontServer(dist, printer=True) as server:
         assert ask(server, method, path) == (status, VERSION, "no-store", printers_example(file))
+
+
+def test_a_camera_picture_is_the_example_with_a_picture_a_browser_can_decode(dist):
+    with FakeFrontServer(dist, printer=True) as server:
+        status, _version, cache, body = ask(
+            server, "GET", "/api/printer/printers/p0c6f2a8e4d19b735/pictures/i7c1e9a04b6d2f835")
+    assert (status, cache) == (200, "no-store")
+    assert base64.b64decode(body["data"]) == DRAWN_PICTURE.read_bytes()
+    assert {**body, "data": None} == {**printers_example("printer-picture.json"), "data": None}
 
 
 def test_a_front_server_of_before_or_of_stage_1_answers_every_new_request_404(dist):

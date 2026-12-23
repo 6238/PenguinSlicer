@@ -340,11 +340,16 @@ export const PRINTERS_REFUSALS = {
   'printer-pairing-retired.json': 404, 'printer-send-model-cannot-be-sent-to.json': 409,
   'printer-send-plate-for-another-model.json': 409, 'printer-send-storage-card-missing.json': 409,
   'printer-send-storage-card-problem.json': 409,
+  'printer-camera-none.json': 409, 'printer-camera-off.json': 409, 'printer-picture-unknown.json': 404,
+  'printer-picture-failed.json': 502, 'printer-picture-format.json': 502,
 };
 
 const CONNECTOR_PATH = /^\/api\/printer\/connectors\/d[0-9a-f]{16}$/;
 const PRINTER_PATH = /^\/api\/printer\/printers\/p[0-9a-f]{16}$/;
 const VALUES_PATH = /^\/api\/printer\/printers\/p[0-9a-f]{16}\/values$/;
+// a camera picture ("A camera picture"): asked for, then given at the first fetch
+const PICTURES_PATH = /^\/api\/printer\/printers\/p[0-9a-f]{16}\/pictures$/;
+const PICTURE_PATH = /^\/api\/printer\/printers\/p[0-9a-f]{16}\/pictures\/i[0-9a-f]{16}$/;
 
 // The default answer of a stage 2 request, or null for any other request.
 function stage2Step(method, path) {
@@ -362,6 +367,8 @@ function stage2Step(method, path) {
     if (method === 'DELETE') return answer(200, 'printer-removed.json');
   }
   if (method === 'GET' && VALUES_PATH.test(route)) return answer(200, 'printer-values.json');
+  if (method === 'POST' && PICTURES_PATH.test(route)) return answer(202, 'printer-picture-asked.json');
+  if (method === 'GET' && PICTURE_PATH.test(route)) return answer(200, 'printer-picture.json');
   return null;
 }
 

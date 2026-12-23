@@ -73,6 +73,9 @@ function fakeSlicing(slice = SLICE) {
   };
 }
 
+// no test here answers a warning about the build plate (pause-warning.test.js)
+const noPicture = () => assert.fail('no picture is asked for');
+
 function fakePanel() {
   const notices = [];
   const went = [];
@@ -95,7 +98,7 @@ async function setUp({ printer = 'printer-free.json', start = true, offsetMin = 
   const printerStatus = createPrinterStatus({ api, clock, store });
   const slicing = fakeSlicing();
   const panel = fakePanel();
-  const printing = createPrinting({ api, clock, store, slicing, printerStatus, panel, offsetMin, random: () => 0.5 });
+  const printing = createPrinting({ api, clock, store, slicing, printerStatus, panel, offsetMin, random: () => 0.5, takePicture: noPicture });
   const sending = createSending({ api, clock, store, slicing, printerStatus, printing, offsetMin });
   if (start) printerStatus.start();
   await clock.advance(0);
@@ -1370,7 +1373,7 @@ test('the Send step leaves the ending to the card only while the card tells it: 
 test('the sender\'s card and note: a news window set by a test is the one figure', async () => {
   const t = await setUp({ start: false });
   const clock = t.clock;
-  const printing = createPrinting({ api: t.api, clock, store: t.store, slicing: t.slicing, printerStatus: t.printerStatus, panel: t.panel, offsetMin: UTC, newsWindowMs: 120_000 });
+  const printing = createPrinting({ api: t.api, clock, store: t.store, slicing: t.slicing, printerStatus: t.printerStatus, panel: t.panel, offsetMin: UTC, newsWindowMs: 120_000, takePicture: noPicture });
   t.printerStatus.show(ownEnding(t, { endedAfterMs: 20_000 }).printer);
   assert.equal(printing.model().note, 'Your print finished at 7:59 pm.');
   await clock.advance(60_000);

@@ -51,6 +51,7 @@ and the check (`profile_problems`) from the examples; with `keeps_configuration=
 writing another user's save first (tests_browser/fake_configuration.py); `refuse_configuration(method,
 path, file or code)` refuses the next such request.
 """
+import base64
 import hashlib
 import html
 import json
@@ -435,10 +436,23 @@ PRINTERS_REFUSALS = {
     "printer-pairing-retired.json": 404, "printer-send-model-cannot-be-sent-to.json": 409,
     "printer-send-plate-for-another-model.json": 409, "printer-send-storage-card-missing.json": 409,
     "printer-send-storage-card-problem.json": 409,
+    "printer-camera-none.json": 409, "printer-camera-off.json": 409, "printer-picture-unknown.json": 404,
+    "printer-picture-failed.json": 502, "printer-picture-format.json": 502,
 }
 _CONNECTOR_PATH = re.compile(r"/api/printer/connectors/d[0-9a-f]{16}")
 _PRINTER_PATH = re.compile(r"/api/printer/printers/p[0-9a-f]{16}")
 _VALUES_PATH = re.compile(r"/api/printer/printers/p[0-9a-f]{16}/values")
+_PICTURES_PATH = re.compile(r"/api/printer/printers/p[0-9a-f]{16}/pictures")
+_PICTURE_PATH = re.compile(r"/api/printer/printers/p[0-9a-f]{16}/pictures/i[0-9a-f]{16}")
+#: The drawn picture the simulated printer's camera gives: H.264 a browser can decode, where the
+#: contract's example shortens its data.
+DRAWN_PICTURE = Path(__file__).resolve().parents[2] / "delivery" / "simulator" / "camera_picture.h264"
+
+
+def camera_picture(**more):
+    """The answer that gives a camera picture: the contract's example with the drawn picture's bytes."""
+    data = base64.b64encode(DRAWN_PICTURE.read_bytes()).decode("ascii")
+    return {**printers_example("printer-picture.json"), "data": data, **more}
 
 
 def stage2_answer(method, path):
@@ -459,6 +473,10 @@ def stage2_answer(method, path):
         return 200, printers_example("printer-updated.json" if method == "PATCH" else "printer-removed.json")
     if method == "GET" and _VALUES_PATH.fullmatch(route):
         return 200, printers_example("printer-values.json")
+    if method == "POST" and _PICTURES_PATH.fullmatch(route):
+        return 202, printers_example("printer-picture-asked.json")
+    if method == "GET" and _PICTURE_PATH.fullmatch(route):
+        return 200, camera_picture()
     return None
 
 

@@ -595,6 +595,8 @@ class Answered:
         answer['job'] = one(answer.get('jobs'))
         if answer.get('print_stops'):
             answer['print_stop'] = one(answer['print_stops'])
+        if answer.get('warning_answers'):
+            answer['warning_answer'] = one(answer['warning_answers'])
         if answer.get('remove'):
             answer['remove'] = [item['file'] for item in answer['remove']]
         change = one(answer.get('connection_changes'))

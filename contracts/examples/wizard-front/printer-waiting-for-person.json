@@ -14,6 +14,16 @@
       "print": "j8c03a5f1",
       "stop_offered": true,
       "print_stop": null,
+      "pause_warning": {
+        "id": "q2b8f60d4c7a913e5",
+        "set": "bed",
+        "answers": ["try_again", "ignore"],
+        "picture": null,
+        "todo": "Check that the build plate is in place and clear before you answer.",
+        "risk": "If something is on the build plate, or the build plate is missing, wrong or out of place, the print can damage the printer.",
+        "again": false,
+        "answer": null
+      },
       "percent": null,
       "sent_percent": null,
       "layer": null,
@@ -25,7 +35,7 @@
         "message": "No print plate detected. Please make sure it is placed correctly.",
         "kind": "print_error"
       },
-      "at_the_printer": "Fix the error showing on the printer's screen, then resume the print from the printer's screen. To stop the print instead, press Stop print.",
+      "at_the_printer": "Fix the error showing on the printer's screen, then resume the print from the printer's screen. If the same warning comes back and nothing is wrong, ignore it on the printer's screen. To stop the print instead, press Stop print.",
       "stale": false,
       "stale_age_s": null
     },
@@ -46,6 +56,7 @@
     "last_ending": null,
     "printer_notice": null,
     "model_standing": "seen",
-    "printer_warnings": []
+    "printer_warnings": [],
+    "camera": null
   }
 }

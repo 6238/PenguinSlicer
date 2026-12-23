@@ -34,13 +34,18 @@ REQUESTS = {
     "stop_following": ("POST", "/api/printer/deliveries/j5b20e7c4/stop-following", None),
     "mine": ("GET", "/api/printer/mine", None),
     "stop_print": ("POST", "/api/printer/print-stop", {"print": "j5b20e7c4"}),
+    "answer_warning": ("POST", "/api/printer/warning-answer",
+                       {"print": "j5b20e7c4", "warning": "q5d0c3b7a91e2f486",
+                        "answer": "ignore"}),
 }
 #: What each call is given beside the asker.
 ARGUMENTS = {"printer": {"plate": None},
              "delivery": {"delivery_id": "j5b20e7c4"},
              "cancel": {"delivery_id": "j5b20e7c4"},
              "stop_following": {"delivery_id": "j5b20e7c4"},
-             "stop_print": {"print_id": "j5b20e7c4"}}
+             "stop_print": {"print_id": "j5b20e7c4"},
+             "answer_warning": {"print_id": "j5b20e7c4", "warning": "q5d0c3b7a91e2f486",
+                                "answer": "ignore"}}
 #: The calls that name a delivery job, or a print, and so may raise `UnknownDelivery`.
 NAMING = ["delivery", "cancel", "stop_following", "stop_print"]
 #: Every answer of the examples' README that a call of these requests may give.
@@ -58,11 +63,12 @@ def ask(client, call, headers=None, **kwargs):
 # Offered only with a relay.
 
 def test_with_a_relay_every_phase_2_and_phase_5_request_of_the_contract_is_offered(app):
-    # The page's eleven printer requests, the print stop and the connection change the last,
+    # The page's twelve printer requests, the warning answer and the connection change the last,
     # and the printer connector's file and its code.
     phase_5 = {request for request, phase in contract_requests().items() if phase == "5"}
-    assert len({(m, p) for m, p in phase_5 if p.startswith("/api/printer")}) == 11
+    assert len({(m, p) for m, p in phase_5 if p.startswith("/api/printer")}) == 12
     assert ("POST", "/api/printer/print-stop") in phase_5
+    assert ("POST", "/api/printer/warning-answer") in phase_5
     assert ("POST", "/api/printer/connection-change") in phase_5
     assert phase_5 - {(m, p) for m, p in phase_5 if p.startswith("/api/printer")} == {
         ("GET", "/connector.py"), ("GET", "/connector/<wheel>")}
@@ -253,6 +259,24 @@ def test_a_print_stop_passes_a_watchs_id_as_the_page_sent_it(client, relay):
     # and the relay alone decides whether it names the print going on.
     ask(client, "stop_print", data=json.dumps({"print": "w2b7e40c9d1a85f36"}))
     assert calls(relay, "stop_print") == [{"asker": ASKER, "print_id": "w2b7e40c9d1a85f36"}]
+
+
+@pytest.mark.parametrize("change, named", [
+    ({"answer": "resume"}, "'answer'"), ({"warning": 5}, "'warning'"), ({"print": None}, "'print'")])
+def test_a_warning_answer_of_another_form_never_reaches_the_relay(client, relay, change, named):
+    body = {**REQUESTS["answer_warning"][2], **change}
+    answer = ask(client, "answer_warning", data=json.dumps(body))
+    assert answer.status_code == 400 and named in answer.get_json()["detail"]
+    if change == {"answer": "resume"}:
+        assert answer.get_json() == example("printer-warning-answer-bad-request.json")
+    assert relay.calls == []
+
+
+def test_a_warning_answer_takes_the_fields_of_an_earlier_page_and_passes_none_on(client, relay):
+    # The page once sent the picture it had shown; an answer needs none.
+    ask(client, "answer_warning", data=json.dumps({
+        **REQUESTS["answer_warning"][2], "picture": "c1", "bed_checked": True}))
+    assert calls(relay, "answer_warning") == [{"asker": ASKER, **ARGUMENTS["answer_warning"]}]
 
 
 def test_the_last_ending_passes_through(client, relay):

@@ -30,7 +30,8 @@ ROWS = [
       for event in ("printer_values_asked", "printer_values_dropped",
                     "printer_listed_by_other_connector", "printer_model_disagrees",
                     "printer_model_unlisted", "paired_printer_record_removed",
-                    "printer_messages_day")],
+                    "printer_messages_day", "ask_picture", "picture", "picture_asked",
+                    "picture_ended", "picture_given", "picture_dropped")],
     *[("wizard", "failure_report", {"what": what, "step": "send", **SIGNED}, [])
       for what in ("printer_chosen", "catalog_lost_shown", "printer_type_none")],
 ]

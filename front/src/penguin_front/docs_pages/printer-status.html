@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="127eeb6ed71e104822700acb7c4107a9199413ca7c778317f1a97e61a2db99fd">
+<meta name="penguin-docs-inputs" content="8092b30dfe8116ebc889135a30e7d9f60fc5d44b256cb1637880b818b7c40f57">
 <title>The printer-status icon and the printer details · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -171,7 +171,7 @@ by its serial number and reconnected.&quot;</p>
 <p>Nobody has yet met these cases on a real printer, so a real one may show something this page does not
 describe.</p>
 <h2 id="the-badge">The badge</h2>
-<p><img src="/docs/assets/last-ending-note.d278258fc054.png" alt="The printer details, with how the last print on Shop H2S ended on its row" width="480" height="640"></p>
+<p><img src="/docs/assets/last-ending-note.9ca3f5530e0c.png" alt="The printer details, with how the last print on Shop H2S ended on its row" width="480" height="640"></p>
 <p>A badge, a small sign on the printer glyph, shows how the printer's last print ended:</p>
 <ul>
 <li>a red ! for a print that failed;</li>
@@ -196,7 +196,7 @@ hours, because there it tells you something about the plate.</p>
 PenguinSlicer does not keep this on its server, so another computer or browser shows the badge until
 the 12 hours pass.</p>
 <h2 id="the-printer-details">The printer details</h2>
-<p><img src="/docs/assets/printer-details-printing.a2015f2329be.png" alt="The printer details while Shop H2S prints, with who sent the print, percent done, time left and expected finish" width="480" height="640"></p>
+<p><img src="/docs/assets/printer-details-printing.fd9080cae7bb.png" alt="The printer details while Shop H2S prints, with who sent the print, percent done, time left and expected finish" width="480" height="640"></p>
 <p>Rest the pointer on the icon for a moment, or click it, to open the printer details. They stay open
 while the pointer is over the icon or the details, and close a moment after it leaves both. A click
 pins them open until you click elsewhere, press Escape, press × or click the icon again. A tap or
@@ -232,7 +232,7 @@ Serial number ending 7Q2X.</p>
 </tr>
 <tr>
 <td class="cell-mid">Waiting for a person</td>
-<td class="cell-text">Who sent it, the percent done, and what to do at the printer, in amber.</td>
+<td class="cell-text">Who sent it, the percent done, and what to do at the printer, in amber. A warning about the camera or the build plate can be answered on the print card (<a href="/docs/send-step#try-again-and-ignore-and-continue">Try again and Ignore and continue</a>).</td>
 </tr>
 <tr>
 <td class="cell-mid">A print gone quiet</td>
@@ -315,6 +315,40 @@ those are on the printer's screen in the configuration area.</p>
 That is why the icon itself says Free, and the badge and these lines tell the ending apart from it.</p>
 <p>Nobody has yet seen, on a real printer, a print that fails by itself, or an ending given between two
 times or before a time.</p>
+<h2 id="the-camera">The camera</h2>
+<p><img src="/docs/assets/camera-picture.f91a3c296544.png" alt="The camera in the printer details, showing a drawn picture in place of a real one" width="480" height="640"></p>
+<p>A printer whose camera PenguinSlicer can read has a <strong>Show the camera</strong> button in its own details, and
+on <a href="/docs/send-step#the-plate-clear-line">the Send step</a> while the printer is free. Press it to see what
+is on the printer when you are not in the room with it.</p>
+<p>One press takes one picture, not a video. The page says &quot;Taking a picture…&quot; for up to 45
+seconds, then shows the picture and when it was taken. <strong>Take a new picture</strong> takes another. <strong>Close the
+camera</strong> puts the picture away; so does closing the printer details.</p>
+<p>If the printer's light is off, the printer connector turns it on for the picture and then turns it off
+again. If the printer connector loses the printer for more than five minutes in the middle, the light stays on. When
+it cannot turn the light on, the page says &quot;The printer's light is off, so the picture may be dark.&quot;</p>
+<p>Look at the whole picture before you trust it. It can show a part someone left on the plate or a print
+that has come loose. A thin line of clear plastic or a dirty plate may not show, and nothing outside
+the camera's view does.</p>
+<p>A dark picture usually means that the printer's light is off. A picture that is almost black with the light on
+usually means that something covers the camera or that its lens is dirty. PenguinSlicer shows such a picture like
+any other. Someone at the printer can look at the camera and clean or uncover it.</p>
+<p>A printer connector that has been running since before PenguinSlicer could show the camera needs one
+<a href="/docs/run-the-printer-connector#restart-it">restart</a>. Until then the button is there, and the page says so when
+you press it. Prints work as before.</p>
+<ul>
+<li>Everyone in your Onshape group can take a picture at any time, whoever is
+printing. The camera may show the room behind the printer too.</li>
+<li>No picture is kept. It goes from the printer connector to PenguinSlicer to your browser, and
+PenguinSlicer does not store it or write it in its records.</li>
+<li>To stop everyone from using the camera, turn off
+<a href="/docs/glossary#lan-only-liveview">LAN Only Liveview</a> on the printer's touchscreen. PenguinSlicer then cannot take a picture, and
+says so when someone presses the button.</li>
+</ul>
+<p>PenguinSlicer can read the camera of the H2S and of other models whose camera works the same way. The
+P1 and A1 families have a camera of another kind, so those printers have no <strong>Show the camera</strong>
+button. A failed picture never affects a print, and Send works the same without the camera.</p>
+<p>Nobody has yet taken a picture from a real printer through PenguinSlicer, so the first one may show a
+problem this page does not describe. <a href="/docs/errors#the-camera">Errors and warnings</a> lists the messages.</p>
 <h2 id="the-printer-notice">The printer notice</h2>
 <p>Sometimes the printer's touchscreen shows a serious message for a person while no print is going, such
 as a problem the printer found with itself. When such a message is on the touchscreen for 30 seconds,
@@ -369,6 +403,7 @@ sentence for each printer that is not free, then the badge's news.</p>
 <li class="docs-nav"><a href="/docs/printer-status#every-state">Every state</a></li>
 <li class="docs-nav"><a href="/docs/printer-status#the-badge">The badge</a></li>
 <li class="docs-nav"><a href="/docs/printer-status#the-printer-details">The printer details</a></li>
+<li class="docs-nav"><a href="/docs/printer-status#the-camera">The camera</a></li>
 <li class="docs-nav"><a href="/docs/printer-status#the-printer-notice">The printer notice</a></li>
 <li class="docs-nav"><a href="/docs/printer-status#times">Times</a></li>
 <li class="docs-nav"><a href="/docs/printer-status#several-printers">Several printers</a></li>

@@ -67,6 +67,8 @@ def printer_kind(method, route):
         return "send" if method == "POST" else None
     if route == "/api/printer/print-stop":
         return "print_stop" if method == "POST" else None
+    if route == "/api/printer/warning-answer":
+        return "warning_answer" if method == "POST" else None
     if route == "/api/printer/connection-change":
         return "connection_change" if method == "POST" else None
     m =re.fullmatch(r"/api/printer/deliveries/[\w-]+(/events|/cancel|/stop-following)?", route)
@@ -197,6 +199,8 @@ class FakePrinter:
             return self.cancel(delivery_id, delivery, ok, refuse)
         if kind == "print_stop":
             return self.print_stop(parse(body), ok, refuse)
+        if kind == "warning_answer":
+            return self.warning_answer(parse(body), ok, refuse)
         if kind == "connection_change":
             return self.connection_change(parse(body), ok, refuse)
         return self.stop_following(delivery_id, delivery, ok, refuse)
@@ -242,6 +246,25 @@ class FakePrinter:
         if delivery:
             report = delivery["report"]
             self.feed(print_id, {**report, "print_stop": print_stop, "sequence": report["sequence"] + 1})
+        return ok(202, self.printer)
+
+    def warning_answer(self, body, ok, refuse):
+        """POST /api/printer/warning-answer, as tests/fakes/printer.js's warningAnswer answers it."""
+        if body is None or not isinstance(body.get("print"), str) or not isinstance(body.get("warning"), str) \
+                or body.get("answer") not in ("try_again", "ignore"):
+            return refuse("front.bad_request")
+        printer = self.printer["printer"]
+        current = printer.get("current") or {}
+        w = current.get("pause_warning") if current.get("print") == body["print"] else None
+        if not w or w["id"] != body["warning"]:
+            return refuse("delivery.warning_gone")
+        if w["answer"] and w["answer"]["state"] != "lapsed":
+            return ok(202, self.printer)
+        if body["answer"] not in w["answers"]:
+            return refuse("delivery.warning_gone")
+        answer = {"state": "asked", "answer": body["answer"], "by": {"name": ASKER, "you": True},
+                  "asked_at": "2026-11-28T18:04:12Z", "error": None}
+        self.printer = {"printer": {**printer, "current": {**current, "pause_warning": {**w, "answers": [], "answer": answer}}}}
         return ok(202, self.printer)
 
     def pair(self, body, ok, refuse):
