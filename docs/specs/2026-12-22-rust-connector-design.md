@@ -7,10 +7,11 @@ the entry "Moving the connector to Rust or Go" under
 **Terms.** The **Python connector** is the printer connector of today: the file `connector.py`,
 run with `uv`. The **Rust connector** is the same program written in Rust. The **executable** is
 the one file a user downloads that holds the Rust connector. The **settings folder** is
-`printer-connector`, the folder either connector keeps next to its own file. A **version** is the
-three executables (Mac, Windows, Linux) built from one state of the Rust connector's source, named
-by its **code id**. The **connector bucket** is `penguinslicer-connector`, a bucket at Cloudflare
-R2. **Trial users** are the few people who use the executable before it is signed.
+`printer-connector`, the folder either connector keeps next to its own file. A **connector version**
+is the executables for Mac, Windows and Linux built from one state of the Rust connector's folder,
+named by its **code id**. The **connector bucket** is `penguinslicer-connector`, a bucket at
+Cloudflare R2. The **kill points** are the places round the note of a start where a test ends the
+connector. **Trial users** are the few people who use the executable before it is signed.
 
 **Marks.** *Seen* means observed, with the evidence named. *Believed* means taken from
 documentation or general knowledge and not tried.
@@ -38,8 +39,13 @@ mkdir -p ~/penguinslicer && cd ~/penguinslicer && curl -fLo download https://pen
 Windows:
 
 ```
-mkdir -Force ~\penguinslicer; cd ~\penguinslicer; Invoke-WebRequest -Uri https://penguinslicer.popcornpenguins.com/connector/windows -OutFile penguinslicer-connector.exe; .\penguinslicer-connector.exe
+& { $ErrorActionPreference='Stop'; mkdir -Force ~\penguinslicer | Out-Null; cd ~\penguinslicer; Invoke-WebRequest -UseBasicParsing -Uri https://penguinslicer.popcornpenguins.com/connector/windows -OutFile download.exe; Move-Item -Force download.exe penguinslicer-connector.exe; .\penguinslicer-connector.exe }
 ```
+
+Each line downloads to another name first and stops at the first error, so a download cut short, or
+one made while the old program still runs, never replaces or starts anything. Without
+`-UseBasicParsing`, Windows may ask a security question
+([Microsoft](https://support.microsoft.com/help/5074596)).
 
 A smaller link, "Download the file instead", gives the same executable through the browser.
 
@@ -55,8 +61,9 @@ read.
 
 **One file for each system.** The Mac file holds both kinds of Mac program, Apple silicon and
 Intel, so nobody has to know which Mac they have. The Windows file is for 64-bit Intel and AMD
-computers; Windows on Arm runs it by translation (*believed*). A Linux file is built too: the
-contained tests need it, and today's documentation offers Linux.
+computers; Windows on Arm runs it by translation (*believed*). A Linux file for 64-bit Intel and AMD
+computers is built too, since today's documentation offers Linux. The contained tests build their
+own.
 
 ## The hard parts, riskiest first
 
@@ -106,8 +113,9 @@ build slower and the file larger, and changes nothing else.
 ### 3. Mac and Windows, where no contained test can run
 
 The container is Linux. The rest is checked where the files are built, on GitHub's Mac and Windows
-machines: the Rust tests, one print against the simulated printer and one update of itself, before
-a version can be deployed.
+machines: the Rust tests, one print against the simulated printer, one update of itself, and the
+lock taken by one connector and refused to the other, both ways. All of it passes before a connector
+version can be deployed.
 
 What that cannot show is a real home or school network. The connector reads the system's own
 `ping`, `arp`, `netsh` and `route` to explain why a printer does not answer, and every one of those
@@ -127,7 +135,8 @@ system it runs on failed to compile, and was not followed up. The
   also work on a network that inspects traffic (*believed*).
 - **Sentry.** Nothing to port. The connector sends reports to the relay, and the front server
   decides what goes to Sentry. But the front server keeps only names it finds in the Python source,
-  so the Rust build also writes a list of its own names, which is deployed with the version. Without
+  so the Rust build also writes a list of its own names, which is deployed with the connector
+  version. Without
   it, Rust errors would arrive with no place in the code.
 
 ## What must stay the same
@@ -145,8 +154,14 @@ keeps its files and their forms:
 | `running`, `run.lock` | Whether the last run ended on purpose; the lock that allows one run at a time |
 | `downloads/`, `logs/` | A sliced file on its way to the printer; the log, at most five files of 2 MB |
 
-**While the Python connector is supported, neither connector writes anything there that the other
-cannot read.** Going back depends on it.
+**While both connectors are supported, no key is added to `config.toml` and the start note keeps its
+present form.** The Python connector drops keys it does not know when it rewrites the settings, and
+takes a start note of another form as damaged, which holds the printer for a while. Going back
+depends on this rule.
+
+**The lock is the same one.** The Rust connector locks `run.lock` with the calls the Python one uses:
+`flock` on Mac and Linux, and a lock on the file's first byte on Windows. Another kind of lock would let both run on
+one settings folder unseen.
 
 The commands stay `run`, `pair` and `status`, with the hidden intervals the tests use.
 
@@ -156,7 +171,9 @@ Some behaviour is easy to miss because it lives mostly in the code:
   "426" after a whole file, and that counts as success.
 - The data connection is closed with a TLS goodbye first. Without it the end of a file can be lost.
 - A first Ctrl-C stops the connector cleanly, and later ones are ignored.
-- `run` refuses settings that belong to another PenguinSlicer.
+- `run` never points a token at another PenguinSlicer. The address in the settings is used whenever
+  there is one. The built-in address, or one given by `--backend`, is used only when there are no
+  settings, and `run` refuses to start when `--backend` differs from the settings.
 - Settings in the form of before several printers are read and rewritten.
 - The connector's group and pairing are read from inside its token.
 - On a Mac, when a printer has "no route", the system's own `nc` is asked, to tell a missing
@@ -206,26 +223,47 @@ So the trial should start on computers their users control.
 ## Updating at each start
 
 `run` brings itself up to date each time it starts, as the Python connector does, so "restart it"
-stays the answer whenever PenguinSlicer needs a newer connector.
+stays the answer whenever PenguinSlicer needs a newer connector. `pair` and `status` do not update.
 
-1. It asks PenguinSlicer which version it serves. When that is its own, it goes on.
-2. Otherwise it downloads the new executable to a file beside its own and checks its size and
-   SHA-256. When they do not match, because a deploy came in between, it asks once more.
-3. It starts the new file for a moment to see that the computer allows it to run.
-4. It puts the new file in place of its own by renaming, never by writing over it, and starts it.
-   On Windows a running program can be renamed but not deleted (*believed*), so the old file goes at
-   the next start.
+1. It reads the address from the settings. When there are none, or they cannot be read, it uses the
+   built-in address.
+2. It takes the lock that allows one run in a settings folder. When another run holds it, it says
+   the usual sentence and stops, and changes nothing.
+3. It asks PenguinSlicer which connector version it serves. When that is its own, it goes on.
+4. Otherwise it downloads the new executable beside its own, under a new random name, and checks its
+   size and SHA-256. When they do not match, because a deploy came in between, it asks once more.
+5. It starts the new file for a moment to see that the computer allows it to run and that it reports
+   the code id PenguinSlicer named.
+6. It renames its own file aside, under another random name, and the new file into its place. It
+   never writes over a program.
+7. It lets the lock go and starts the new program, telling it that it comes from an update. The new
+   program takes the lock and does not update again in that start.
 
-When any step fails, it runs the version it has and says so in one line, as today. A computer that
-is offline, or whose folder cannot be written to, therefore keeps a working connector. An update
-fetched this way carries no internet mark, so the warnings of the first download do not return
-(*believed*). Smart App Control can still block an unsigned update; the connector then stays on its
-old version.
+**One start makes at most one update.** So a mistake in the packing, or two front servers answering
+in turn during a deploy, costs one needless download and never a loop.
 
-**A faulty version** is mended as today: the previous release is deployed again, and the next
-restart takes it. The one fault this cannot mend is in the update itself. That step therefore comes
-first in the program, before anything that can fail, and is tried on each system by the build. If it
-ever breaks, users paste the line again.
+**The time it may take.** The question and the download each give up after ten seconds without an
+answer or a byte, and are tried once more, as the Python connector's are.
+
+**When a step fails,** it runs the connector version it has and says so in one line, as today. A
+computer that is offline, or whose folder cannot be written to, therefore keeps a working connector.
+When the second rename of step 6 fails, it renames its own file back and runs that. A power cut
+between the two renames leaves the folder with no `penguinslicer-connector`; the way back is to
+paste the line again. Files left over from an update are removed at the next start, once the lock is
+held. On Windows the old program cannot be deleted while it runs (*believed*), which is why each gets
+a name of its own.
+
+**The window** stays with the connector. On Mac and Linux the new program takes the old one's place.
+On Windows the old one waits for the new one, ignores Ctrl-C meanwhile, and ends as the new one ends.
+
+An update fetched this way carries no internet mark, so the warnings of the first download do not
+return (*believed*). Smart App Control can still block an unsigned update; the connector then stays on its
+old connector version.
+
+**A faulty connector version** is mended as today: the previous release is deployed again, and the
+next restart takes it. The one fault this cannot mend is in the update itself, or in reading the
+settings and taking the lock, which come before it. So those three are kept small, and the build
+tries them on each system. If it ever breaks, users paste the line again.
 
 Whoever controls PenguinSlicer's address controls the code that runs, as today. The SHA-256 catches
 a damaged download, not a hostile server. Signing would later let the connector check the signer
@@ -235,7 +273,7 @@ too. How a school's virus scanner reacts to a program that replaces itself is no
 
 ```mermaid
 flowchart TB
-    A["Change merged to main"] --> B["GitHub builds and tests<br/>one version"]
+    A["Change merged to main"] --> B["GitHub builds and tests<br/>one connector version"]
     B --> C["GitHub's build results<br/>kept 90 days"]
     C -->|"deploy command"| D[("Connector bucket<br/>at R2")]
     D -->|"deploy command"| E["Front server's image"]
@@ -243,69 +281,127 @@ flowchart TB
 ```
 
 1. **The build.** A merged change to the Rust connector starts GitHub Actions, which builds the
-   three executables, runs their tests on each system, adds Apple's ad-hoc signature, and keeps the
-   results. It holds no credential of PenguinSlicer's and makes no release or tag. A pull request
-   runs the same build as a test. GitHub's machines are
+   executables, runs their tests on each system, adds Apple's ad-hoc signature, and keeps the
+   results. It makes no release or tag. A pull request runs the same build as a test. GitHub's
+   machines are
    [free for public repositories](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
-2. **The code id** is made from everything a version is built from: the source, the pinned
-   libraries, the compiler's version and the build steps. So it can be worked out from any
-   commit without building, and a change that only adds signing is a new version too.
+2. **The code id** is made from the Rust connector's folder at a commit, which holds everything a
+   connector version is built from: the source, the list of exact libraries, the compiler's version
+   and the build script. So it can be worked out from any commit without building, and a change that
+   only adds signing gives a new connector version too.
 3. **The deploy command** works out the code id of the commit it deploys and looks in the connector
-   bucket. If the version is not there, it takes it from GitHub's results, checks it and stores it. A
-   version once stored is never replaced. It takes results only from this repository's own
-   build of `main`, since anyone may open a pull request, and its results look alike.
+   bucket. If the connector version is not there, it takes it from GitHub's results, checks it and
+   stores it. A connector version once stored is never replaced.
 4. **The front server gets the files in its image.** The deploy command puts them among the files it
    sends to Railway. The running front server never reads the connector bucket, so a trouble at R2
-   or GitHub cannot stop a download. It serves them at `/connector/mac`, `/connector/windows`
-   and `/connector/linux` with no sign-in, as it serves `connector.py`.
+   or GitHub cannot stop a download. It serves them with no sign-in, as it serves `connector.py`.
 
-So the page, the relay and the connector always come from the same deploy.
+### What the build may do
 
-**When a version is missing.** All of this happens before either service is touched, so a deploy
-that cannot find its version changes nothing.
+The build runs code written by others: libraries and GitHub's own actions. So the workflow file
+says, and a test holds it to these:
 
-| What the deploy command finds | What it does |
-|---|---|
-| The version is in the connector bucket | Uses it. This is every deploy that does not change the Rust connector, and GitHub is not asked |
-| GitHub is still building it | Waits for the build |
-| The build failed | Stops and names the failed build |
-| GitHub's results are gone, 90 days after the build | Asks GitHub to build that commit again, and waits. The new files have the same code id |
-| GitHub or R2 does not answer | Stops and says which |
+- it may read the repository and nothing else (`permissions: contents: read`), and holds no
+  credential of PenguinSlicer's;
+- it starts only on a push to `main`, on a pull request, and on a request that names a commit
+  (`push`, `pull_request`, `workflow_dispatch`), never on `pull_request_target` or `workflow_run`;
+- every action it uses is named by its full commit;
+- the libraries are the ones in the lock file, and a build that would change it fails;
+- it only checks out a commit and calls the build script in the Rust connector's folder.
 
-Ninety days is the longest GitHub allows for this repository (*seen* in its settings, Wed
-2026-12-23).
+### Which build is accepted
+
+Anyone may open a pull request, and its results can carry any name. So the deploy command never
+looks for results by name across the repository. It finds the commit on `main` that last changed the
+Rust connector's folder, following merges only (`--first-parent`), asks for this workflow's runs of
+that commit, and accepts a run only when all of these hold:
+
+- it is a run of this workflow's file, started by `push` or `workflow_dispatch`;
+- its code came from this repository, not from a fork, and from the branch `main`;
+- it succeeded, and its commit is on `main`;
+- the build's report names the commit asked for, and the code id worked out from that commit here;
+- each file has the SHA-256 the report gives, and carries that code id.
+
+It takes the results from that run alone, and checks the digest GitHub gives for them. A fork's
+branch may be called `main` as well; the test of this rule includes one.
+
+### When the connector version cannot be had
+
+**A deploy is never stopped by the connector.** When the connector version of its commit differs from the one
+served now, the deploy command looks for it once, without waiting. When it cannot be had, the front
+server ships with the connector version served now. The deploy says so plainly, and ends with a
+status of its own that is neither success nor failure. Connectors of an earlier version work with a
+newer relay, by the contract's abilities.
+
+An agent deploying a change to the connector gives an option that demands the new connector version.
+Only then does the deploy command wait, at most 30 minutes, or ask for a build.
+
+| What it finds | Without the option | With the option |
+|---|---|---|
+| The connector version is in the connector bucket, or built and accepted | Ships it | Ships it |
+| GitHub is still building it | Ships the one served now | Waits, then ships it |
+| The build failed | Ships the one served now and names the failed build | Stops before touching either service |
+| GitHub's results are gone, 90 days after the build | Ships the one served now | Asks for the build again and waits |
+| GitHub or R2 does not answer, or its token is missing | Ships the one served now | Stops before touching either service |
+| The commit is not on `main` (a deploy of unmerged work) and changed the connector | Ships the one served now | Stops before touching either service |
+
+The files of the connector version served now come from the connector bucket. When that cannot be
+read, they come from PenguinSlicer's own download addresses, checked against the SHA-256 given there.
+
+**A change to the connector alone is deployed too.** The front server counts as changed when the
+connector version of the commit is not the one served and can be had.
+
+**Building an old commit again.** GitHub starts a build only from a branch, and runs a finished one
+again only within 30 days. So the deploy command asks for a build on `main` and gives it the commit.
+The build checks out that commit and calls that commit's own build script. The deploy command checks
+first that the commit is on `main`. The files may differ byte for byte from the first ones, and have
+the same code id.
 
 **Putting an earlier release back.** The deploy command does the same with the earlier commit: its
-code id leads to the version stored in the connector bucket. Connectors take it at their next
-restart. A commit from before the Rust connector has no version. The three addresses then
-answer "not found", and a Rust connector goes on with the version it has.
+code id leads to the connector version stored in the connector bucket, and connectors take it at
+their next restart. A commit from before the Rust connector has none. The download addresses then
+answer "not found", and a Rust connector goes on with the connector version it has.
 
-**Clearing up.** After a successful deploy, the deploy command deletes all but the newest 50 versions
-and the one just deployed. A rule by age alone would be wrong, since a version that has not
-changed for a year may still be the one in use. A version is estimated at 10 to 15 MB, so 50 stay
-under 1 GB, within the 10 GB that [R2 gives free](https://developers.cloudflare.com/r2/pricing/). A
-deleted version can be built again from its commit.
+**Clearing up.** After a successful deploy, the deploy command deletes all but the newest 50
+connector versions and the one just deployed. A rule by age alone would be wrong, since one that has
+not changed for a year may still be in use. A connector version is estimated at 10 to 15 MB, so 50
+stay under 1 GB, within the 10 GB that [R2 gives free](https://developers.cloudflare.com/r2/pricing/).
+A failure to clear up is reported and stops nothing.
+
+### Credentials
 
 **No new credential is needed.** From the settings and [the hosting guide](../guides/hosting.md);
 nothing was made or changed at Cloudflare:
 
 - The agents' Cloudflare token may edit every R2 bucket of the account. The setup command already
-  makes buckets with it, and keys for reading and writing files are already derived from it. It
-  makes, fills and clears the connector bucket.
+  makes buckets with it, and keys for reading and writing files are already derived from it. The
+  deploy command has no code of its own for a bucket's files. It runs the front server's bucket code,
+  in the environment a deploy already needs, and gives it those keys.
 - The agents' GitHub token may start builds and read their results.
 - The front server's own R2 credential covers only its two buckets. It stays as it is, because the
   files travel in the image.
 
-A deploy today needs Railway's token alone. It will need the Cloudflare and GitHub tokens too; both
-are already where deploys are run.
+A deploy today needs Railway's token alone. It will use the Cloudflare and GitHub tokens too; both
+are already where deploys are run, and a deploy without them ships the connector version served now.
 
-**Room for signing.** The build has an empty step between building and keeping the results. Signing
-fills it. The addresses, file names, settings folder, pairing and update stay as they are.
+**Room for signing.** The build script has an empty step before it keeps the results. Signing fills
+it. The addresses, file names, settings folder, pairing and update stay as they are.
 
 **One file for every PenguinSlicer.** A signed file cannot have an address written into it at
 download, as `connector.py` has. The executable knows the hosted address. A PenguinSlicer on one
 machine serves the files from a folder it is given, and its line ends with `--backend <its address>`,
-which the connector saves at its first start.
+which the connector saves at its first start and uses from then on.
+
+### New names
+
+| Name | What it is |
+|---|---|
+| Connector version | The files built from one state of the Rust connector's folder. Never just "version", which already names the front server's release |
+| Code id | Twelve hexadecimal digits: the start of git's own hash of the folder `delivery/connector-rust/` at a commit. It decides nothing at the relay, as today |
+| `penguinslicer-connector` | The connector bucket, named in the deploy settings |
+| `versions/<code id>/` | One connector version in it: `mac`, `mac.zip`, `windows.exe`, `linux`, `names.json` (the names for Sentry) and `version.json` (the build's report), which is written last. Without it, the rest counts as absent |
+| `/connector/current` | What is served now: the code id, the build time, and each file's size and SHA-256 |
+| `/connector/mac`, `/connector/mac.zip`, `/connector/windows`, `/connector/linux`, `/connector/names.json` | The files. The zip is for the browser |
 
 ## Moving from the Python connector, by hand
 
@@ -330,7 +426,7 @@ These steps go on the documentation page. A print already going on the printer g
    Windows:
 
    ```
-   Invoke-WebRequest -Uri https://penguinslicer.popcornpenguins.com/connector/windows -OutFile penguinslicer-connector.exe; .\penguinslicer-connector.exe
+   & { $ErrorActionPreference='Stop'; Invoke-WebRequest -UseBasicParsing -Uri https://penguinslicer.popcornpenguins.com/connector/windows -OutFile download.exe; Move-Item -Force download.exe penguinslicer-connector.exe; .\penguinslicer-connector.exe }
    ```
 
 3. The window says the printer connector is running and names the printers. If it shows a pairing
@@ -372,10 +468,25 @@ One test is new: a settings folder used by the Python connector, then the Rust o
 one again, which is the move by hand and the way back.
 
 **The second row is where the risk is met, and it takes work.** Those tests run the Python run loop
-inside the test and move its clock. For Rust, a test build of the connector runs as a process that
-takes the time, the relay's answers and the printer's messages from the test, one step at a time.
-The released file does not contain it. Tests that look inside the Python run loop must be rewritten
-to look only at what goes out. How many is not known until the first group is moved.
+inside the test and move its clock. In the harness, the connector runs as a process of its own that takes the time,
+the relay's answers and the printer's messages from the test, one step at a time. A test build of
+the Rust connector speaks to it; the released file does not contain that part. The harness also
+gives:
+
+- **the kill points:** the test ends the process after the relay's grant and before the note, after
+  the note and before the command, and after the command and before the note says it went. These are
+  the tests of a second start of one print, and ending the process from outside would miss these
+  moments;
+- **the connector's settings of time** as values the test gives, which the random sequences shorten;
+- **the job's waits and the main loop's steps in an order the test fixes,** one inside the other;
+- **the check of a printer being added, held** until the test lets it go.
+
+A count of the code found about 200 such tests. At least 69 look inside the Python run loop and must
+be rewritten to look at what goes out: 20 need only the settings folder, 15 only the held check, and
+34 are rewritten one by one. The others need only their shared parts changed.
+
+The cost of a process for each restart is not measured. The harness reports it first on the
+start-rule file, whose fast cases take about 15 seconds today.
 
 The transition is safe when both connectors pass the same second and third rows.
 
@@ -385,19 +496,21 @@ The changes to the Python connector merge first: the camera's calibration, the f
 the warnings. **The port of the connector itself starts from the result.** From then until the
 Python connector is retired, a change to the connector's behaviour is made in both.
 
-**These parts do not depend on them and can be built now,** riskiest first:
+**These parts do not depend on them and can be built now,** riskiest first.
+[The plan](../plans/2026-12-23-rust-connector-plan.md) cuts them into two units.
 
 1. **The harness** that runs the start-rule tests against either connector, first with the Python
-   one. It shows how many tests look inside the run loop, which is the largest unknown here. The
-   camera and the warnings may add tests to the same files, so it is kept in step with them.
-2. **The build,** with a program that only starts and reports its version. It shows that the Mac,
-   Windows and Linux files can be made and run.
-3. **The self-update,** tried on all three systems with two versions of that same program.
+   one. The camera and the warnings change the connector and its tests meanwhile, so it merges in
+   small steps.
+2. **The build,** with a program that starts, reads the settings, takes the lock and reports its
+   connector version. It shows that the Mac, Windows and Linux files can be made and run.
+3. **The self-update,** tried on all three systems with two connector versions of that program.
 4. **The connector bucket, the deploy command's part and the download addresses,** which carry that
-   program's version. No page links to them until the Rust connector works.
+   program. No page links to them until the Rust connector works. A deploy is not held up by them
+   from the first day, as [above](#when-the-connector-version-cannot-be-had).
 
 **These wait:** the run loop, the printer's connections (also for the report of the cipher), the
-relay's client, the settings, and the two new abilities.
+relay's client, writing the settings, and the two new abilities.
 
 ## Signing, before wider release
 
@@ -423,22 +536,23 @@ Windows certificate.
 
 ## What must change elsewhere
 
-- **The contract with the connector:** the three download addresses, the question "which version do
-  you serve", the code id taken from the Rust source, `runtime` reading `Rust …`, and the form of an
+- **The contract with the connector:** the download addresses, what is served now, the code id taken
+  from the Rust connector's folder, `runtime` reading `Rust …`, and the form of an
   error's place in the code.
 - **The contract with the page:** the printer connector's object says Python or Rust. The relay
   keeps it from the connector's reports, as it keeps the computer's system.
 - **The front server:** serves the files, reads the list of Rust names for Sentry, gains the log's
   report of connectors, and its deploy check asks for each file.
 - **The deploy command and the setup command:** the connector bucket joins the buckets they may
-  touch, and the deploy command finds, stores, sends and clears versions.
+  touch, and the deploy command finds, stores, sends and clears connector versions.
 - **The page:** the lines on **Add a printer connector** and the note on a Python connector's screen,
   both after the trial.
 - **The documentation:** a new page with the lines, what a trial user sees, and moving by hand. After
   the trial, [Set up a printer](../user/pages/set-up-a-printer.md),
   [Keep the printer connector running](../user/pages/run-the-printer-connector.md) and
   [The printer connector](../user/pages/printer-connector.md) give the executable's steps.
-- **The hosting guide:** the connector bucket, and the tokens a deploy needs.
+- **The hosting guide and the deploy commands' README:** the connector bucket, the tokens a deploy
+  uses, the option, and the new status. Both say today that a deploy needs Railway's token alone.
 - **The connector's own sentences** that name a command give the executable's name instead.
 
 Starting by itself when the computer starts stays outside this design.
