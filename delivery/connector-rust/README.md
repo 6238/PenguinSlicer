@@ -51,11 +51,15 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/connections/` | The connections to a printer. `secure.rs` is the only file that names the TLS library, and gives a connection only once the certificate has named the printer's serial number (`certificate.rs`), so the access code goes to no other device. `status_port.rs` is a small MQTT client that never sends a command twice, `file_port.rs` the visits to the file port, `port.rs` the two as one interface, and `announcements.rs` hears a printer announce itself |
 | `src/connection_check.rs` | The six steps of the connection check with their sentences, and the check of a printer to be added |
 | `src/camera_reader.rs`, `src/chamber_light.rs`, `src/camera_pictures.rs` | A picture from the printer's camera, the light turned on for it and put back, and the asks PenguinSlicer makes |
+| `src/looking.rs` | What is done while a printer does not answer: the probe, the search, following the printer to another address once its certificate names the serial number, a changed address or access code, and the file of the last connection. One `Looking` for each printer, and one `Searcher` for them all |
+| `src/outage.rs` | An outage, and which of the eight cases it is |
+| `src/observe.rs`, `src/system_check.rs` | What the computer sees of its network, by each system's own tools. No shell takes part. What a tool did not say, or said in words that are not known, is said to be not read. `observe/this_computer.rs` is the one place that reaches the network, and its test reads this system's own tools |
+| `src/connection_change.rs` | A changed address or access code, tried before it is kept |
 | `src/python_json.rs` | JSON, byte for byte as the Python connector writes it |
 | The modules of one line | Not ported yet. Each names the Python module it is for |
 | `src/wire.rs`, `src/bin/connector-test-build.rs` | The test build, which speaks the plan's [wire](../../docs/plans/2026-12-23-rust-connector-plan.md#the-wire) with the harness. It is behind the feature `test-build`, and no released file holds it |
 | `scripts/build.sh`, `scripts/pack.py`, `scripts/identity.py` | One system's file, the joining of the three into a connector version, and which code a checkout is |
-| `tests/` | The programs run whole against a server on loopback, on Python's standard library, and the test build started by the harness of printer delivery's tests. `test_connections.py` drives the connections, through `programs/connections.rs`, against printer delivery's simulated printer and camera, whose certificates `openssl` makes |
+| `tests/` | The programs run whole against a server on loopback, on Python's standard library, and the test build started by the harness of printer delivery's tests. `test_connections.py` drives the connections, through `programs/connections.rs`, against printer delivery's simulated printer and camera, whose certificates `openssl` makes, and `test_network.py` a printer that goes away and is found again, through `programs/looks_at_a_network.rs` |
 
 ## Rules the code keeps
 
@@ -82,6 +86,9 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
   `../tests/test_rust_connector_files.py` says how to write them again.
 - **Both connectors make the same picture of a printer.** `tests/test_pictures_alike.py` plays every
   scenario of the simulated printer to both.
+- **Both connectors explain a printer that does not answer in the same words.** `tests/test_network_alike.py`
+  plays the same outages to both, on a network of each system. `../tests/ported_from_python.toml` names the
+  few places where the Rust one says "not read" and the Python one guesses.
 - **No lock is held while an interface of `src/ports.rs` is called,** but for the few it names. The
   harness runs a whole pass of the main loop inside one such call.
 - **A change to the Python connector fails a test until it is carried over here.**

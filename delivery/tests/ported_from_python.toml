@@ -54,6 +54,9 @@ rust = ["src/settings.rs", "src/settings_writer.rs"]
 ["penguin_delivery_connector/connection_change.py"]
 hash = "f7caa7456f416d4508401d928414907eb487da5c"
 rust = ["src/connection_change.rs"]
+differs = """
+A change given again tells its access code to the teller again, so that it is hidden whatever it says:
+`tests/test_network_alike.py`"""
 
 ["penguin_delivery_connector/connection_check.py"]
 hash = "a0f1317e8f58004abcccb68781dac55adb68f031"
@@ -90,14 +93,30 @@ rust = ["src/log_file.rs"]
 ["penguin_delivery_connector/looking.py"]
 hash = "ac58b9a3c4500d73c8944cd147181b35d6cd28e3"
 rust = ["src/looking.rs", "src/connections/announcements.rs"]
+differs = """
+That another printer's search looked for this one is forgotten when the outage ends. The Python connector
+would leave out the first search of the next outage: `outage.rs`,
+another_printers_search_takes_the_place_of_the_next_one_of_this_outage_only"""
 
 ["penguin_delivery_connector/observe.py"]
 hash = "e3cb18f14a3d2359daead18fcbb6b83f5b34f9f5"
-rust = ["src/observe.rs", "src/printer_values.rs"]
+rust = ["src/observe.rs", "src/observe/this_computer.rs", "src/printer_values.rs"]
+differs = """
+What is not known is said to be not read, where the Python connector says that nobody answered or is
+there: a tool that failed or printed nothing, an entry whose standing is a word that is not known, a table
+with no entry that can be read, and a port that failed for a reason not known. A network mask with a gap is
+not read either: `observe/tests.rs`, an_output_that_is_missing_or_not_understood_says_nothing,
+another_language_of_windows_is_read_where_it_can_be_and_else_is_not_known,
+a_network_mask_that_is_none_is_not_read and what_a_port_did_is_told_only_when_it_is_known. A tool is run
+from the system's own folders, and in English on Linux and a Mac: `system_check.rs`"""
 
 ["penguin_delivery_connector/outage.py"]
 hash = "991f1b305d2df3b30e5c231089c0f1ef7da1e136"
 rust = ["src/outage.rs", "src/timing.rs"]
+differs = """
+A try that fails for another reason while a probe is made is judged by the next probe. The Python connector
+judges it by the one that began before it, and makes no other for ten minutes: `outage.rs`,
+a_reason_that_comes_during_a_probe_waits_for_the_next"""
 
 ["penguin_delivery_connector/pairing.py"]
 hash = "93a0689d10a8ee24f2893e637536c80beeeef04e"
@@ -231,7 +250,7 @@ rust = ["src/outage.rs"]
 
 ["tests/test_connector_certificate_line.py"]
 hash = "443885fb36f4809654f76383968c0106e3456b83"
-rust = ["src/connections/certificate.rs", "src/looking.rs"]
+rust = ["src/connections/certificate.rs", "src/looking/tests.rs"]
 
 ["tests/test_connector_cli.py"]
 hash = "f2c9ad52e1abd30a22c0ec6beca5ce6f5487c5eb"
@@ -251,7 +270,7 @@ rust = ["src/settings.rs", "src/settings_writer.rs"]
 
 ["tests/test_connector_connection_change.py"]
 hash = "73f07de689da5bc4519e0c564de04ae5f7a828eb"
-rust = ["src/connection_change.rs", "src/looking.rs"]
+rust = ["src/connection_change.rs", "src/looking/tests.rs"]
 
 ["tests/test_connector_connection_check.py"]
 hash = "bf374b5cb19da8b01ac16e0c2899f5e985933bfb"
@@ -279,7 +298,7 @@ not_ported = "Python packaging: the wheel, the code id and the entry that connec
 
 ["tests/test_connector_incident.py"]
 hash = "09100e89bb50cf7ab42e09d99fbd37bff750773c"
-rust = ["src/looking.rs", "src/outage.rs"]
+rust = ["src/looking/tests.rs"]
 
 ["tests/test_connector_job_flow.py"]
 hash = "8a5bfadd6305d845cce685c12b33b5417419e505"
@@ -353,7 +372,12 @@ rust = ["src/printer_values.rs"]
 
 ["tests/test_connector_probe.py"]
 hash = "1522682b382f36fe85a3957ddf5acb551dc8c7a1"
-rust = ["src/observe.rs"]
+rust = [
+    "src/observe/tests.rs",
+    "src/observe/this_computer.rs",
+    "src/outage.rs",
+    "src/looking/tests.rs",
+]
 
 ["tests/test_connector_relay_client.py"]
 hash = "24d06caf2bfdd6eccf9762ccb94169e81d5e5ec3"
@@ -401,11 +425,11 @@ rust = ["src/run_loop.rs", "src/printer_run.rs", "src/job.rs", "src/start_hold.r
 
 ["tests/test_connector_search.py"]
 hash = "1d2ce0aa3bd06cc82c2e38ff275bc298bcbb505d"
-rust = ["src/observe.rs", "src/looking.rs"]
+rust = ["src/observe/tests.rs", "src/outage.rs", "src/looking/tests.rs"]
 
 ["tests/test_connector_search_several.py"]
 hash = "da3ce6c7ff9ed1d3eec67b43d7464fef809243f1"
-rust = ["src/looking.rs"]
+rust = ["src/observe/tests.rs", "src/outage.rs", "src/looking/tests.rs"]
 
 ["tests/test_connector_serial_check.py"]
 hash = "01d79ecc06fffe92050e4542076d19043bcd5949"
