@@ -225,8 +225,8 @@ So the trial should start on computers their users control.
 `run` brings itself up to date each time it starts, as the Python connector does, so "restart it"
 stays the answer whenever PenguinSlicer needs a newer connector. `pair` and `status` do not update.
 
-1. It reads the address from the settings. When there are none, or they cannot be read, it uses the
-   built-in address.
+1. It reads the address from the settings. When there are none, or they cannot be read, it uses
+   the one given by `--backend`, else the built-in address.
 2. It takes the lock that allows one run in a settings folder. When another run holds it, it says
    the usual sentence and stops, and changes nothing.
 3. It asks PenguinSlicer which connector version it serves. When that is its own, it goes on.
