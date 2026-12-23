@@ -37,6 +37,10 @@ the printer's error code. Do what the printer's touchscreen asks, and the print 
 pause, not an end. If the message is about the printer's camera or its build plate, you may be able to answer it from
 here: see [Answer a warning](watch-a-print.md#answer-a-warning).
 
+If you are in another room, press **Take a picture** on the card. It is there whenever the printer waits for someone,
+whatever the message says, on a printer whose camera PenguinSlicer can read. The picture stays on the card, with the time
+it was taken, until you press **Close the camera** or take a new one.
+
 While the print is on its way and the printer has not been told to start, the card offers
 **Cancel sending**. Cancelling stops everything before the printer begins, and the step says
 "Sending cancelled. Nothing reached Shop H2S and nothing will print." The sliced parts stay
@@ -95,9 +99,9 @@ such a stop does not seem to take, stop the print on the printer's touchscreen.
 
 ## Answer a warning
 
-Before and during a print, the printer checks its cameras and its build plate, and it pauses when
-something looks wrong. Sometimes the check is mistaken. For many of these warnings the print card
-offers two buttons, so that you can answer without going to the printer.
+Before and during a print, the printer checks its cameras, its build plate and the print itself, and it pauses
+when something looks wrong. Sometimes the check is mistaken. For many of these warnings the print card
+offers buttons, so that you can answer without going to the printer.
 
 ![The print card while the printer waits on a warning about the build plate, with Take a picture, Try again and Ignore and continue](picture:print-card-warning)
 
@@ -106,8 +110,8 @@ offers two buttons, so that you can answer without going to the printer.
 - **Ignore and continue** goes on with the print without that check. A question names the risk first.
   **Go back** closes it and changes nothing.
 
-When PenguinSlicer can take a picture with the printer's camera, **Take a picture** stands beside them. The
-picture is there to help you decide. The two buttons work without one, and PenguinSlicer does not judge what it shows.
+**Take a picture** stands beside them on a printer whose camera PenguinSlicer can read. The
+picture is there to help you decide. The buttons work without one, and PenguinSlicer does not judge what it shows.
 
 Anyone in the Onshape group can answer, and the card names who did. One press answers one warning. If the
 printer then stops on another check, or on the same one again, the card asks again.
@@ -117,20 +121,24 @@ For a warning about a camera that is dirty, blocked or not working, **Try again*
 A warning about the build plate, such as a plate that is missing or an object left on it, is different: if
 it is true, going on can damage the printer. So both buttons first ask "Is the build plate in place and
 clear?" To find out, look at the printer, ask someone who is there, or press **Take a picture**. A picture may not
-show thin or clear plastic. If you cannot tell, someone at the printer can, and **Stop print** ends the print.
+show the front edge of the plate, nor thin or clear plastic. If you cannot tell, someone at the printer can, and **Stop print** ends the print.
+
+The printer also pauses when the print seems to be failing. Its own sentence then speaks of spaghetti: loose, tangled
+filament. Then only **Ignore and continue** is there, since the printer has nothing to check again. Look at the print, or
+press **Take a picture**. To give the print up, press **Stop print**.
 
 Once you confirm, the buttons go and the card says that it is waiting for the printer. Then the print goes on, or
 the card shows what the printer stopped on next. If the card says that the printer did not accept the
 answer or did not act on it, answer the warning on the printer's touchscreen.
 
-Some warnings must be answered at the printer, and the card then shows no buttons:
+Some warnings must be answered at the printer, and the card then shows neither of these two buttons:
 
 - every warning whose error code is not under
   [Try again and Ignore and continue](send-step.md#try-again-and-ignore-and-continue), such as one about the
   filament, the nozzle, a temperature or a motor;
 - any warning on a printer that is not an H2S.
 
-If an H2S pauses on a warning whose code is listed there and the card shows no buttons, the printer connector may be older than
+If an H2S pauses on a warning whose code is listed there and the card shows neither, the printer connector may be older than
 these buttons. Restart it once, on the computer it runs on. The print goes on waiting meanwhile.
 
 Nobody has yet answered a warning from PenguinSlicer on a real printer.

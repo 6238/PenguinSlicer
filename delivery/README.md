@@ -428,8 +428,8 @@ state bucket, every log line, the printed output and the Sentry stand-in for the
 ### Camera pictures
 
 *Built Wed 2026-12-23 against the simulated printer. A trial at the H2S the same day read its
-camera and switched its light the same way; its pictures were almost black, so none has shown the build plate yet
-([what it found](../docs/specs/2026-12-22-printer-camera-design.md#what-the-calibration-run-found)).* Any user of the Onshape group can ask for one picture from a printer's camera. The relay
+camera and switched its light the same way, and pictures taken from the page in Onshape that day show the build plate
+([what they show](../docs/specs/2026-12-22-printer-camera-design.md#what-the-first-pictures-from-the-page-show)).* Any user of the Onshape group can ask for one picture from a printer's camera. The relay
 passes the request to the printer connector in the answer to its next sync, which ends at once when it is
 being held. The printer connector opens the camera with the access code it already has, keeps the
 first complete picture, closes the camera and sends the picture, which the relay holds in memory until
@@ -443,8 +443,8 @@ those who asked have it, two minutes at most. No picture is stored, logged or se
 - **A camera failure touches nothing else.** The work is done on a thread of its own: a sync, a print and
   a print stop never wait for it, and a fault there ends as a sentence on the page.
 - **When a picture was taken** is counted from the printer connector's capture. The two computers' clocks are never compared, and any
-  error makes a picture look older than it is, never newer. A picture
-  is offered beside a warning that waits for an answer, and no answer needs one.
+  error makes a picture look older than it is, never newer. The page offers
+  a picture whenever a print waits for a person or has failed, and no answer needs one.
 - **An earlier printer connector** prints as before; the page says that it needs a restart to
   use the camera. A model whose camera PenguinSlicer cannot read has no button. The P1 and A1 families are
   such models today.
@@ -1144,6 +1144,13 @@ out, the relay names the last start it allowed for that printer and how long ago
 connector that has no note rebuilds the hold from that. A connector that died between the
 gate's yes and the command cannot know whether the command went; it never claims that it
 did, and the user goes on being told that the command may have been sent.
+
+**The relay's word that a print ended counts once its start is five minutes old.** When the
+relay followed the last print to its end it says so, and a restarted connector then holds
+nothing for it. For a younger start that word is not enough: the end may have been left over
+from the print before. So when a print ends within five minutes of its start and the
+connector was restarted since, the next print waits for the rest of the five minutes, in the
+stage "waiting for an earlier print", and can be cancelled.
 
 **An end counts only if it is the end of this print.** A printer that has just been sent
 a start command may, for a moment, still show the previous print's "finished" with the

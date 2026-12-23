@@ -1376,7 +1376,7 @@ server restarted). It is `null` otherwise.
 | `remaining_min` | integer or null | The printer's own minutes left; `null` when not reported, and until the relay holds the print's figures to be this print's. It stays while the print waits for a person |
 | `printer_stages_seen` | list of strings | The stable names of the printer's stages this print has passed (`preparing_chamber`, `homing`, `leveling_bed`, `printing` and the rest of the relay's table), in the order first seen; a stage the relay's table does not list, and a stage in which the printer waits for a person, is never in it. Every name but `printing` is a stage of the printer's preparation. Empty before the first. The same for every user of the group |
 | `printer_fault` | object or null | With `waiting_for_person`, the fault the printer waits on ([a fault](#a-fault), below); `null` otherwise |
-| `at_the_printer` | string or null | With `waiting_for_person`, the relay's one fixed sentence: "Fix the error showing on the printer's screen, then resume the print from the printer's screen. To stop the print instead, press Stop print.", without its last sentence when `stop_offered` is `false`; for a warning of the two sets of [Answering a warning](#answering-a-warning), "If the same warning comes back and nothing is wrong, ignore it on the printer's screen." stands before that last sentence; `null` otherwise. The wait is said by `printer_fault`, and is never joined to a stage's name |
+| `at_the_printer` | string or null | With `waiting_for_person`, the relay's one fixed sentence: "Fix the error showing on the printer's screen, then resume the print from the printer's screen. To stop the print instead, press Stop print.", without its last sentence when `stop_offered` is `false`; for a warning of the sets `camera` and `bed` of [Answering a warning](#answering-a-warning), "If the same warning comes back and nothing is wrong, ignore it on the printer's screen." stands before that last sentence; `null` otherwise. The wait is said by `printer_fault`, and is never joined to a stage's name |
 | `stale` | boolean | `true` when nothing fresh has been heard of the print for more than 40 seconds (at exactly 40 it is still fresh), and at once when the printer cannot be reached or its own reports no longer show a print they showed (the figures then being from the last report that showed it): the print has gone quiet ([A print that has gone quiet](../wizard/README.md#a-print-that-has-gone-quiet)). Always `false` for a print started at the printer |
 | `stale_age_s` | integer or null | With `stale` true: the seconds since the last fresh word, as of this answer; `null` otherwise |
 
@@ -1447,14 +1447,18 @@ and [printer-print-stop-refused.json](examples/wizard-front/printer-print-stop-r
 Some warnings pause a print and may be wrong, and the printer lets a person pass them. Any user of
 the group may answer one from the print card
 ([`POST /api/printer/warning-answer`](#post-apiprinterwarning-answer--answer-a-warning)). The relay
-holds the list, in two sets:
+holds the list, in three sets:
 
-| `set` | Codes | Before an answer |
-|---|---|---|
-| `camera` | `0500-8072`, `0500-8084`, `0500-8085`, `0500-8086`, `0500-8092`, `0C00-8034` | Nothing |
-| `bed` | `0500-8051`, `0500-8061`, `0500-8062`, `0500-806E`, `0500-808C` | The page asks whether the build plate is in place and clear |
+| `set` | Codes | `answers` | The page's question |
+|---|---|---|---|
+| `camera` | `0500-8072`, `0500-8084`, `0500-8085`, `0500-8086`, `0500-8092`, `0C00-8034` | `try_again`, `ignore` | Before `ignore`, whether to go on, with the `risk` |
+| `bed` | `0500-8051`, `0500-8061`, `0500-8062`, `0500-806E`, `0500-808C` | `try_again`, `ignore` | Before either, whether the build plate is in place and clear, with the `risk` |
+| `failing` | `0300-8003`, the printer's own detection of a failing print | `ignore` | As `camera` |
 
-A code on neither list is never answered from the page, and no warning of a model whose pauses were not yet
+A page treats a `set` it does not know as `camera`. `failing` has no `try_again`, since the printer has no
+check to make again before it goes on.
+
+A code on no list is never answered from the page, and no warning of a model whose pauses were not yet
 seen is: today every model but the H2S. `current.pause_warning` is then `null`.
 
 **A pause warning**, `current.pause_warning`. It is one pause: the same warning coming back is
@@ -1463,9 +1467,9 @@ another, with another `id`.
 | Field | Type | Meaning |
 |---|---|---|
 | `id` | string | The pause's id, `q` and sixteen lowercase hexadecimal digits, which an answer names. The page treats it as opaque |
-| `set` | string | `camera` or `bed` |
-| `answers` | list of strings | What may be pressed now: `["try_again", "ignore"]`, or `[]` while an answer is on its way, once the printer was sent one that changed nothing, and while a print stop is on its way |
-| `picture` | string or null | `offered`: a picture can be taken, to look at before an answer. `null`: none can be taken. Neither changes what may be answered: what a picture shows is the user's to judge |
+| `set` | string | `camera`, `bed` or `failing` |
+| `answers` | list of strings | What may be pressed now: those of its set in the table above, or `[]` while an answer is on its way, once the printer was sent one that changed nothing, and while a print stop is on its way |
+| `picture` | string or null | `offered`: a picture can be taken, to look at before an answer. `null`: none can be taken. Neither changes what may be answered: what a picture shows is the user's to judge. For pages loaded before Wed 2026-12-23: a page of now offers a picture at every wait for a person, by the printer object's [`camera`](#a-camera-picture) |
 | `todo` | string | What to do, in the relay's words |
 | `risk` | string | What can go wrong if the warning is true, in the relay's words; the page's question says it |
 | `again` | boolean | `true` when the printer paused on the same warning after an answer to the pause before |
@@ -1487,7 +1491,8 @@ now.
 
 Examples: [printer-waiting-with-hint.json](examples/wizard-front/printer-waiting-with-hint.json) (the set
 `camera`), [printer-warning-bed.json](examples/wizard-front/printer-warning-bed.json) (`bed`, a picture
-offered), [printer-waiting-for-person.json](examples/wizard-front/printer-waiting-for-person.json) (`bed`, no
+offered), [printer-warning-failing.json](examples/wizard-front/printer-warning-failing.json) (`failing`),
+[printer-waiting-for-person.json](examples/wizard-front/printer-waiting-for-person.json) (`bed`, no
 picture to be had) and
 [printer-warning-answer-refused.json](examples/wizard-front/printer-warning-answer-refused.json).
 
@@ -2050,7 +2055,7 @@ while the printer still shows that same pause ([a warning answer](connector-rela
 |---|---|---|---|
 | `202` | Accepted, or this pause already has an answer | `{"printer": <the printer object>}`, the answer in its `current` | [printer-warning-answer-accepted.json](examples/wizard-front/printer-warning-answer-accepted.json) |
 | `429` | The user's limit of changes, shared with print stops | `delivery.rate_limited`, with `Retry-After` | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
-| `409` | The printer no longer waits on that pause, `print` is not the print going on, the connector is silent or does not list `warning_answers`, or a print stop is on its way | `delivery.warning_gone`, `retryable` false | [printer-warning-gone.json](examples/wizard-front/printer-warning-gone.json) |
+| `409` | The printer no longer waits on that pause, the answer is not one of its set, `print` is not the print going on, the connector is silent or does not list `warning_answers`, or a print stop is on its way | `delivery.warning_gone`, `retryable` false | [printer-warning-gone.json](examples/wizard-front/printer-warning-gone.json) |
 | `503` | The relay's store could not be written | `front.state_bucket_unreachable`, `retryable` true | [printer-state-bucket-unreachable.json](examples/wizard-front/printer-state-bucket-unreachable.json) |
 
 **Repeat:** safe: one pause takes one answer, and the printer is told once. **Limit:** ten a minute with
@@ -3380,7 +3385,8 @@ wizard's mark, check the current group and follow
 
 **The printer object's `camera`** ([printers.json](examples/wizard-front/printers.json), the printer Shop H2S):
 `null` when PenguinSlicer knows of no camera it can read: the printer is not connected, has not
-reported yet, or is a model whose camera has another form. The page then shows no button. Otherwise:
+reported yet, or is a model whose camera has another form. The page then shows no button. Otherwise the page offers one in the printer details, on the Send step while the
+printer is free, and on the print card whenever the print waits for a person or has failed, whatever `can_ask` says:
 
 | Field | Type | Meaning |
 |---|---|---|

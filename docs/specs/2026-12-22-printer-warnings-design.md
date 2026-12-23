@@ -3,7 +3,7 @@
 Written Tue 2026-12-22. The evidence is in
 [Printer warnings that block a print](../research/2026-12-22-printer-warnings.md).
 
-**Terms.** A **pause warning** is a warning on [the two lists](#which-warnings) that a paused print
+**Terms.** A **pause warning** is a warning on [the lists](#which-warnings) that a paused print
 waits on. A **warning answer** is one user's answer to one pause warning: **Try again** or
 **Ignore and continue**. A **camera picture** is as in the camera's design.
 
@@ -15,6 +15,8 @@ printer's Onshape group can answer it from the print card, without going to the 
 - **Camera warnings** can be answered at once.
 - **Bed warnings** can be answered after a question that asks whether the build plate is in place and
   clear. The card offers a camera picture to help with that, and never requires one.
+- **The printer's own warning that a print seems to be failing** can be answered after a question that names
+  the risk. It has one answer, **Ignore and continue**.
 - **Every other warning** needs a person at the printer.
 - **Only on the H2S** for now, the one model whose pauses were seen. Other models show today's text.
 - One press answers one warning. If the printer stops on another check, that is a new question.
@@ -25,16 +27,21 @@ printer's Onshape group can answer it from the print card, without going to the 
 
 The print card shows the printer's sentence and code, then:
 
-| | Camera warning | Bed warning |
-|---|---|---|
-| **Try again** | Sent at once. The printer makes its check again | After the question |
-| **Ignore and continue** | After a question that names the risk | After the question |
-| **Take a picture** | When a picture can be taken | When a picture can be taken |
-| **Stop print** | As for any print | As for any print |
+| | Camera warning | Bed warning | Failing print warning |
+|---|---|---|---|
+| **Try again** | Sent at once. The printer makes its check again | After the question | Not offered |
+| **Ignore and continue** | After a question that names the risk | After the question | After a question that names the risk |
+| **Take a picture** | When PenguinSlicer can read the printer's camera | The same | The same |
+| **Stop print** | As for any print | As for any print | As for any print |
 
 The question at a Bed warning: "Is the build plate in place and clear?", then the risk. **Try again** asks it too, and adds that the
 printer may start printing. The H2S was seen to repeat its check for a camera
 warning. For a Bed warning nobody has seen what it does, and it may simply print.
+
+The question at a Failing print warning: "Ignore this warning and go on with the print? If the print is failing,
+going on wastes filament, and loose plastic can damage the printer." There is no **Try again**, because going on
+is all that Bambu's programs offer for it: the printer has no check to make again first. If it pauses the print again
+later, that is a new question. No such pause was seen, so what the printer does is believed.
 
 While an answer is on its way, both buttons are off and the card names who pressed. Then one of these:
 
@@ -49,10 +56,11 @@ While an answer is on its way, both buttons are off and the card names who press
 | An earlier answer to this pause went, or may have gone, or the printer was sent a stop | "This warning can no longer be answered from PenguinSlicer." and to answer on the printer's screen. No buttons |
 
 The camera picture stands on the card above the buttons, with its time and, when the printer's light was off,
-that it may be dark. One that failed says so. When none can be taken, **Take a picture** is not there.
-An older printer connector gives neither set buttons.
+that it may be dark. One that failed says so. A pause that cannot be answered here, and a print that failed, have
+**Take a picture** too ([the camera's design](2026-12-22-printer-camera-design.md#on-the-print-card)).
+An older printer connector gives no set buttons.
 
-For every pause warning the sentence about the printer's screen also says that the warning can be
+For a Camera or Bed warning the sentence about the printer's screen also says that the warning can be
 ignored there.
 
 ## Which warnings
@@ -61,10 +69,15 @@ ignored there.
 |---|---|---|
 | **Camera** | `0500-8072`, `0500-8084`, `0500-8085`, `0500-8086`, `0500-8092`, `0C00-8034` | The printer's camera checks may miss a problem |
 | **Bed** | `0500-8061`, `0500-8062`, `0500-808C`, `0500-8051`, `0500-806E` | An object on the build plate, or a plate that is missing, wrong or out of place, can damage the printer |
+| **Failing print** | `0300-8003` | Going on wastes filament, and loose plastic can damage the printer |
 
 `0500-8072`, `0500-806E` and `0500-8062` were seen passed by `ignore` at the H2S's screen on
-Fri 2026-12-18. The other rows are believed, from Bambu Studio's and OrcaSlicer's tables. The list is
+Fri 2026-12-18. The others are believed, from Bambu Studio's and OrcaSlicer's tables. The list is
 the relay's, so changing it needs no new printer connector.
+
+**Near this kind, and left for a person at the printer:** filament piled up in the waste chute, a clogged or covered
+nozzle, filament that does not come out, and a skipped motor step. Each can harm the printer or needs a hand on it.
+[The details](../../delivery/README-details.md#the-warning-answer) name their codes.
 
 **Which models.** The rules below rest on the mark the printer gives each pause. A model is added when the
 log holds, from a printer of that model: whole status reports, at least two pauses of one print with
@@ -120,7 +133,8 @@ As Bambu Studio and OrcaSlicer send it (believed to be taken from the network; s
            "job_id": "0", "sequence_id": "<n>"}}
 ```
 
-Try again is the same with `resume`. `err` here is the report's `print_error` in decimal, and `job_id` the
+Try again is the same with `resume`, and so is Ignore and continue on a Failing print warning: it is what Bambu's
+programs send for their button "Resume (defects acceptable)". `err` here is the report's `print_error` in decimal, and `job_id` the
 report's own. The printer's answer is kept whole in the log, with what the printer did next, so
 the first real use settles whether this works.
 
@@ -134,10 +148,9 @@ job, `job_attr` bits 4 to 7 above 1) offers no buttons.
 
 ## The camera's place
 
-[The camera](2026-12-22-printer-camera-design.md) takes the picture. The relay asks it one thing: can a
-camera picture be taken of this printer now? The wizard asks it for one thing: take a picture of this
-printer, and give it with when it was taken and whether the light was on. The picture shown is of this pause; at the
-next pause the card starts without one.
+[The camera](2026-12-22-printer-camera-design.md) takes the picture. The wizard asks it for one thing: take a picture of this
+printer, and give it with when it was taken and whether the light was on. The picture shown is of this print and says
+when it was taken; it stays through the next pause.
 
 ## What changes elsewhere
 

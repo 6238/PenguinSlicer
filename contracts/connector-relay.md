@@ -240,6 +240,9 @@ A user's answer to one warning a paused print waits on. The relay decides which 
 answered and what must come first; the connector acts on what it is given, with these rules:
 
 - It takes each id once, for the life of its process.
+- Its `answer` names the message to send, which is not always the button the user pressed: **Ignore and
+  continue** on a warning of the set `failing` is given as `try_again`, since the printer goes on with
+  such a print on `resume`.
 - It reads the printer's report again just before it sends, and sends only when the report is whole
   and younger than 3 seconds, `gcode_state` is `PAUSE`, `print_error` is the answer's `print_error`,
   `err` is its `mark`, and the connector is watching a print under its `watch`. With an older report it
@@ -272,7 +275,7 @@ was seen to take both commands at its own screen (Fri 2026-12-18).
 | `cancel` | `true` once a user has asked to cancel |
 | `start_granted` | `true` once the start gate has said yes for this job |
 | `start_granted_age_s` | Whole seconds since that yes; only when it was given |
-| `previous_start` | Only when the printer's last start was given to another delivery job: `{"id", "filename", "age_s"}`, and `"ended": true` when the relay saw that print finish (its delivery job `done`); left out otherwise, a failed or cancelled earlier job included |
+| `previous_start` | Only when the printer's last start was given to another delivery job: `{"id", "filename", "age_s"}`, and `"ended": true` when the relay saw that print finish (its delivery job `done`), which the connector acts on only when `age_s` is 300 or more; left out otherwise, a failed or cancelled earlier job included |
 | `print_from` | The filament source to start from ([example](examples/connector-relay/job-print-from.json)): `{"kind": "external"}` or `{"kind": "ams", "unit": <int>, "slot": <int>}`; left out means the external spool. Given only to a connector that lists `filament_sources` |
 
 **The places a start can name**

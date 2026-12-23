@@ -3,23 +3,13 @@
 // camera. One view for each place that shows it (the printer details, the Send step). Nothing is
 // asked until the button is pressed; the picture goes when the view is closed, when its printer
 // changes and when its place goes.
-import { hasCamera } from '../camera.js';
+import { hasCamera, MINUTE_MS, takenLine } from '../camera.js';
 import { hoursMinutes } from '../printer-model.js';
 import {
-  CAMERA_CLOSE, CAMERA_LIGHT_OFF, CAMERA_PICTURE_OF, CAMERA_SHOW, CAMERA_TAKEN, CAMERA_TAKEN_AGO, CAMERA_TAKE_NEW, CAMERA_TAKING,
+  CAMERA_CLOSE, CAMERA_LIGHT_OFF, CAMERA_PICTURE_OF, CAMERA_SHOW, CAMERA_TAKE_NEW, CAMERA_TAKING,
 } from '../sentences/camera-sentences.js';
 import { TRY_AGAIN } from '../sentences.js';
-import { timeWithSeconds } from '../time-words.js';
 import { el, message } from './telling.js';
-
-const MINUTE_MS = 60_000;
-
-// The line of when a picture was taken: from a minute old, how old it is.
-export function takenLine(takenAt, now, offsetMin) {
-  const time = timeWithSeconds(takenAt, offsetMin);
-  const minutes = Math.floor((now - takenAt) / MINUTE_MS);
-  return minutes >= 1 ? CAMERA_TAKEN_AGO(time, hoursMinutes(minutes)) : CAMERA_TAKEN(time);
-}
 
 // createCameraView({takePicture, clock, offsetMin, changed}): `takePicture` is camera.js's;
 // `changed()` is called when the view's height may have changed.

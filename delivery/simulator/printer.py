@@ -134,10 +134,14 @@ def stop_taken(sequence_id):
 #: - `play`: the print plays on with no answer from here; the commands are only recorded.
 #: - `obey`: the pause stands until it is answered. `ignore` goes on with the print; `resume`
 #:   goes on for a moment and pauses on the same warning, the pause's mark (`err`) another, as
-#:   seen for 0x05008072.
+#:   seen for 0x05008072. On one of GOES_ON_AT_RESUME `resume` goes on with the print.
 #: - `refuse`: answered FAIL "ERROR STATE", as the H2S answered a `pause` it could not do.
 #: - `silent`: nothing is answered, and the pause stands.
 WARNING_ANSWERS = ('play', 'obey', 'refuse', 'silent')
+#: The errors with no check to make again when the print resumes: the printer's own detection of a
+#: failing print. BELIEVED, from the button Bambu's programs show for it, "Resume (defects
+#: acceptable)"; no such pause was seen.
+GOES_ON_AT_RESUME = frozenset({0x03008003})
 
 
 #: What a stopped print reports when its scenario does not say, as a stop at the screen was
@@ -762,7 +766,7 @@ class SimulatedPrinter:
         if not taken:
             return
         self.publish({'gcode_state': 'RUNNING', 'print_error': 0, 'err': '0'})
-        if command['command'] == 'resume':
+        if command['command'] == 'resume' and error not in GOES_ON_AT_RESUME:
             again = f'{int(mark[:-8] or "0", 16) + 1:X}{error:08X}'
             self.publish({'gcode_state': 'PAUSE', 'print_error': error, 'err': again})
 

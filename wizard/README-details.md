@@ -5209,20 +5209,27 @@ printed. Settled while building (each *proposed*):
   the contract's "Answering a warning"). `src/pause-warning.js`: `warningParts` works out what the card
   shows of the status's `current.pause_warning`, and `createPauseWarning` sends the answer; the card holds it
   as `warning`, on the user's own print and on any other. The words are in `src/pause-warning-sentences.js`,
-  but for `todo` and `risk`, which are the relay's. Buttons stand only for what `answers` lists. **Try again** on
-  a camera warning is sent at once; every other press asks first. While buttons stand, `todo` takes the
-  place of `at_the_printer`. A `picture` of `offered` puts **Take a picture** beside the buttons, which never wait
-  for it; the request says nothing of a picture.
-  **The picture** comes from [the camera](#the-camera-view)'s `takePicture`, which `main.js` hands to
-  `createPrinting`; without it `createPauseWarning` throws, so that a page can never quietly say there is no
-  camera. The card shows the picture of this very pause with the camera view's own
-  lines, that of a light that is off among them; an `error` of its `<img>` (`pictureGone`) takes the picture away and says
-  so. What went wrong with a picture is `picture.error`, a message of its own, so that it never takes the place of
-  what is said of an answer. A press carries the id of the warning it was about, and nothing is sent when the card has moved on
-  to another. A picture that failed says so and changes no button. An error report's "Try again" is written "Take a new picture." here,
-  since the card's **Try again** answers the printer.
+  but for `todo` and `risk`, which are the relay's. Buttons stand only for what `answers` lists: for the set `failing`, **Ignore and continue** alone. **Try again** on
+  a camera warning is sent at once; every other press asks first. Any set but `bed` asks the one question, whose
+  `risk` says what fits it. While buttons stand, `todo` takes the
+  place of `at_the_printer`. A press carries the id of the warning it was about, and nothing is sent when the card has
+  moved on to another.
   *Tests:* `tests/pause-warning.test.js`; in Chromium, `tests_browser/test_print_card.py`; and the whole
   path with the real parts, the second test of `together/tests/test_browser_camera.py`.
+- **The camera's picture on the card** ([design](../docs/specs/2026-12-22-printer-camera-design.md#on-the-print-card)).
+  `src/print-picture.js`: `pictureParts` works out the card's `picture`, and `createPrintPicture` (`printing.picture`) takes
+  one, through [the camera](#the-camera-view)'s `takePicture`, which `main.js` hands to `createPrinting`; without it
+  it throws, so that a page can never quietly say there is no camera. It is offered while the card's kind is
+  `waiting`, and by `endedCard` for a print that failed (`endedThere`: the printer object's last ending is that print and
+  no other goes on), when `hasCamera` says so of the printer object, as in the camera view; `pause_warning.picture` is not read.
+  The picture is kept by print and printer, so it stays through every change of the card of that print, and goes with
+  **Close the camera** or a change of group. Take a picture shares the row of the answers; once there is something to put
+  away, the picture's two buttons have a row of their own under it. The line of its time grows older in place, never by
+  building the card again under the pointer. An `error` of its `<img>` (`gone`) takes the picture away and says so. What
+  went wrong is `picture.error`, a message of its own beside what is said of an answer; an error report's "Try again" is
+  written "Take a new picture." here, since the card's **Try again** answers the printer. `main.js` gives the Send step
+  `cardHasPicture`, which hides its camera view while the failed print's card has the button.
+  *Tests:* `tests/print-picture.test.js`; in Chromium, `tests_browser/test_print_card.py`.
 - **Waiting for a person** (PR-9): an amber message, `faultLine(printer_fault)` (the printer's
   sentence quoted with its code, `T.PRINTER_SAYS`, or, when `message` is null, empty or blank,
   the code with our words that the printer gave no description of it, `T.PRINTER_REPORTS`, "The
