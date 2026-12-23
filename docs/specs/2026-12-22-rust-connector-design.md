@@ -308,7 +308,8 @@ says, and a test holds it to these:
   (`push`, `pull_request`, `workflow_dispatch`), never on `pull_request_target` or `workflow_run`;
 - every action it uses is named by its full commit;
 - the libraries are the ones in the lock file, and a build that would change it fails;
-- it only checks out a commit and calls the build script in the Rust connector's folder.
+- it only checks out a commit and calls the scripts in the Rust connector's folder. The tests that need
+  Python packages run in a job of their own, which makes no file that is released.
 
 ### Which build is accepted
 

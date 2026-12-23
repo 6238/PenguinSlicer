@@ -46,9 +46,9 @@ def test_each_printer_connector_is_told_by_its_newest_line(tmp_path):
                line("16:30:00", "c3", "Rust 1.92.0", verified=False),
                {"time": "2026-12-23T16:40:00Z", "component": "front", "event": "start"}) == [
         "c1: Rust, last heard Wed 12-23 08:20:00.000 PT; Rust 1.92.0, code ba9876543210, "
-        "on macOS 15.2 arm64; group g1",
+        "on macOS 15.2 arm64; Onshape group g1",
         "c2: Python, last heard Wed 12-23 08:10:00.000 PT; CPython 3.13.1, code not known, "
-        "on Windows arm64; group g1",
+        "on Windows arm64; Onshape group g1",
         "2 printer connectors: 1 Rust, 1 Python"]
 
 

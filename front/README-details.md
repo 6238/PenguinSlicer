@@ -3701,8 +3701,8 @@ outright; then any other route a line names, by its name; read over 7 days for
 the retirement rule, `make -C front log ARGS="--report kept-routes --since 7d"`), `connectors`
 (who runs the Rust connector and who the Python one, `log_reading.report_connectors`: for each
 printer connector that sent telemetry with its token, by the `runtime` of its newest line,
-"<connector>: Rust, last heard <Pacific time>; <runtime>, code <code id>, on <system>; group
-<group>", then "2 printer connectors: 1 Rust, 1 Python";
+"<connector>: Rust, last heard <Pacific time>; <runtime>, code <code id>, on <system>; Onshape
+group <group>", then "2 printer connectors: 1 Rust, 1 Python";
 `make -C front log ARGS="--report connectors --since 7d"`, `tests/test_log_reading_connectors.py`),
 and `panel` ([Reading a page's story](#reading-a-pages-story)). A G-Flex PETG plate's filament profile in
 `sends` reads "Generic PETG", its `filament_id` PMPE20, since the built-in default's G-Flex

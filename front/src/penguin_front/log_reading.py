@@ -474,7 +474,7 @@ def report_connectors(lines):
                           if line.get(name))
         out.append(f"{connector}: {kind}, last heard {pacific(moment)}; {line['runtime']}, code "
                    f"{line.get('code_of') or 'not known'}, on {system or 'a system not known'}; "
-                   f"group {line.get('group') or 'not known'}")
+                   f"Onshape group {line.get('group') or 'not known'}")
     total = sum(count.values())
     out.append(f"{total} printer {_plural(total, 'connector')}: {count['Rust']} Rust, "
                f"{count['Python']} Python")
