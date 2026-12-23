@@ -7,6 +7,7 @@ over the page's own reload to the wizard's page, its modules and its requests.""
 import json
 
 import pytest
+from playwright.sync_api import Error
 
 from tests_browser.fake_front_server import FakeFrontServer
 from tests_browser.conftest import DIST, HANG_GUARD_S
@@ -44,7 +45,12 @@ def connect_by_the_window(p):
     with page.expect_popup() as popup:
         frame.locator("#connect").click()
     p.wait_line("signin_window", state="message", outcome="signed_in")  # the window's script has run
-    popup.value.locator("#window-end-continue").click()
+    try:
+        popup.value.locator("#window-end-continue").click()
+    except Error as closed:
+        # the press closes the window, at times before Playwright has heard that the press was made
+        if "has been closed" not in closed.message:
+            raise
     until_closed(popup.value)
     frame.locator(MESSAGE).wait_for()
     assert frame.locator(MESSAGE).inner_text() == "Your browser keeps this panel signed out."
