@@ -31,7 +31,11 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 |---|---|
 | `src/commands.rs` | The commands and their options, and the order of a start |
 | `src/version.rs` | The code id and the build time, in one stamp that the build puts into the file |
-| `src/settings.rs` | Reading `config.toml` in every form the Python connector reads. It writes nothing yet |
+| `src/settings.rs` | Reading `config.toml` in every form the Python connector reads |
+| `src/settings_writer.rs`, `src/paths.rs`, `src/pairing.rs`, `src/last_connection.rs` | Writing the settings folder's files, in the bytes the Python connector writes. The settings file has one writer |
+| `src/relay_client.rs`, `src/relay_client/over_https.rs` | Everything asked of and sent to PenguinSlicer, over an interface, and that interface over HTTPS |
+| `src/printer_link.rs`, `src/printer_report.rs`, `src/print_names.rs` | The picture of one printer, merged from its messages, and the commands sent to it |
+| `src/abilities.rs` | What this connector says it can do |
 | `src/run_lock.rs` | The lock on `run.lock`, the same one the Python connector takes |
 | `src/update.rs`, `src/swap.rs` | The update: asking, downloading, checking and trying the new file, then putting it in the place of the one that runs |
 | `src/interrupt.rs` | Ctrl-C before the connector runs |
@@ -60,6 +64,11 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
   after.
 - **The settings are read alike by both connectors.** `tests/fixtures/settings/` holds each form
   with the reading expected of it, and one test on each side holds its connector to them.
+- **A settings folder goes from either connector to the other and back with nothing lost.**
+  `tests/fixtures/settings-written/` and `tests/fixtures/handed-on/` hold the bytes both write;
+  `../tests/test_rust_connector_files.py` says how to write them again.
+- **Both connectors make the same picture of a printer.** `tests/test_pictures_alike.py` plays every
+  scenario of the simulated printer to both.
 - **No lock is held while an interface of `src/ports.rs` is called,** but for the few it names. The
   harness runs a whole pass of the main loop inside one such call.
 - **A change to the Python connector fails a test until it is carried over here.**

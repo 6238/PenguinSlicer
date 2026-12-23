@@ -357,8 +357,9 @@ fn listen(
     }
 }
 
-/// The request itself. No redirect is followed: the address is the one in the settings.
-fn request(url: &str, tell: &SyncSender<Heard>) -> Result<Heard, String> {
+/// The library of requests, as every request to PenguinSlicer uses it. No redirect is followed: the
+/// address is the one in the settings.
+pub fn agent() -> ureq::Agent {
     use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
     // Marked deprecated only for lacking post-quantum key exchange; the library with it needs
     // more tools to build on each system.
@@ -369,15 +370,19 @@ fn request(url: &str, tell: &SyncSender<Heard>) -> Result<Heard, String> {
         .root_certs(RootCerts::PlatformVerifier)
         .unversioned_rustls_crypto_provider(Arc::new(provider))
         .build();
-    let agent = ureq::Agent::config_builder()
+    ureq::Agent::config_builder()
         .http_status_as_error(false)
         .max_redirects(0)
         .max_redirects_will_error(false)
         .user_agent(version::user_agent())
         .tls_config(tls)
         .build()
-        .new_agent();
-    let answer = agent.get(url).call().map_err(|error| error.to_string())?;
+        .new_agent()
+}
+
+/// The request itself.
+fn request(url: &str, tell: &SyncSender<Heard>) -> Result<Heard, String> {
+    let answer = agent().get(url).call().map_err(|error| error.to_string())?;
     if tell.send(Heard::Status(answer.status().as_u16())).is_err() {
         return Ok(Heard::End);
     }

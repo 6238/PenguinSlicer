@@ -1,5 +1,5 @@
 //! Reading the settings file, `config.toml` in the settings folder, in every form the Python
-//! connector reads (its `config.py`). Nothing here writes it.
+//! connector reads (its `config.py`). `settings_writer.rs` writes it.
 
 use std::fmt;
 use std::path::Path;
@@ -10,7 +10,7 @@ pub const FILE: &str = "config.toml";
 /// The PenguinSlicer this program belongs to, used only when there are no settings.
 pub const BUILT_IN_ADDRESS: &str = "https://penguinslicer.popcornpenguins.com";
 /// The most printers a connector holds.
-const MAX_PRINTERS: usize = 10;
+pub const MAX_PRINTERS: usize = 10;
 
 /// The settings. The token and the access codes are secrets: `Debug` shows neither.
 #[derive(Clone, Default, PartialEq)]
@@ -50,6 +50,12 @@ pub struct Printer {
 impl fmt::Debug for Settings {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "Settings({}, {}, printers={})", self.backend_url, self.connector_id, self.printers.len())
+    }
+}
+
+impl fmt::Debug for Printer {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "Printer({}, {}, unknown={})", self.printer, self.printer_ip, self.unknown)
     }
 }
 
@@ -153,7 +159,7 @@ fn printer(table: &Table) -> Printer {
     } else {
         entry.printer_found_by.clear();
     }
-    if !is_printer_id(&entry.printer) {
+    if !is_id('p', &entry.printer) {
         entry.printer.clear();
     }
     entry
@@ -202,9 +208,10 @@ fn port(table: &Table, key: &str) -> u16 {
     table.get(key).and_then(Value::as_integer).and_then(|n| u16::try_from(n).ok()).unwrap_or(0)
 }
 
-/// `p` and sixteen lowercase hexadecimal digits.
-fn is_printer_id(text: &str) -> bool {
-    text.strip_prefix('p')
+/// Whether this is `letter` and sixteen lowercase hexadecimal digits: the form of every id but a
+/// job's. A printer's letter is `p`, the connector's `d`.
+pub fn is_id(letter: char, text: &str) -> bool {
+    text.strip_prefix(letter)
         .is_some_and(|rest| rest.len() == 16 && rest.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
 }
 
