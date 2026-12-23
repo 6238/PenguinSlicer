@@ -1,4 +1,6 @@
-//! The connections to a printer (unit F).
+//! The connections to a printer: its status port, its file port and, for `camera_reader.rs`, its
+//! camera. Each is a `secure::Secure`, which exists only once the device's certificate has named the
+//! printer's serial number, so the access code goes to no other device.
 
 pub mod announcements;
 pub mod certificate;
@@ -6,3 +8,272 @@ pub mod file_port;
 pub mod port;
 pub mod secure;
 pub mod status_port;
+
+use std::fmt;
+use std::io;
+use std::net::{TcpStream, ToSocketAddrs};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use crate::ports::{ConnectReason, Hear, PortName, PrinterEvent, length};
+use crate::printer_values as values;
+use crate::system::{OnFault, said};
+use secure::Secure;
+
+/// CHOICE, the connection check's as well: the longest a login may take to be answered.
+pub const LOGIN_LIMIT_S: f64 = 10.0;
+/// The most characters of a printer's or a system's words in one line.
+const MOST_WORDS: usize = 200;
+
+/// How long each thing may take, in seconds. A person's connector runs at the defaults.
+#[derive(Clone, Copy, Debug)]
+pub struct Waits {
+    /// To reach the status port and make its connection secure.
+    pub connect_s: f64,
+    pub login_s: f64,
+    /// The silence after which the status port is asked whether it is there, and then the time
+    /// it has to answer.
+    pub keep_alive_s: f64,
+    /// For a command to leave.
+    pub publish_s: f64,
+    /// For the file port to move a byte.
+    pub file_silence_s: f64,
+    /// The real length of a second of the wait before the next try to connect. The wait told
+    /// (`next_try_s`) does not change with it.
+    pub reconnect_second_s: f64,
+}
+
+impl Default for Waits {
+    fn default() -> Self {
+        Self {
+            connect_s: values::CONNECT_LIMIT_S,
+            login_s: LOGIN_LIMIT_S,
+            keep_alive_s: values::KEEP_ALIVE_S.into(),
+            publish_s: values::PUBLISH_LIMIT_S,
+            file_silence_s: values::FILE_PORT_SILENCE_S,
+            reconnect_second_s: 1.0,
+        }
+    }
+}
+
+/// Why a connection to a printer failed. Its text holds no access code and, of a serial number, the
+/// last four characters.
+#[derive(Debug)]
+pub enum Failure {
+    /// The address is no address, or a name nobody knows.
+    Name(String),
+    Io(io::Error),
+    /// The secure connection.
+    Tls(String),
+    /// The device is another than the printer. The last four characters of the serial number its
+    /// certificate names, `""` when it names none.
+    OtherSerial(String),
+    /// The printer refused the access code.
+    AccessCode(String),
+    /// It answered the login, or a request, with another no.
+    TurnedDown(String),
+}
+
+impl Failure {
+    pub fn reason(&self) -> ConnectReason {
+        use io::ErrorKind as Kind;
+        // Linux, Mac and Windows: the host is down.
+        const HOST_DOWN: [i32; 3] = [112, 64, 10064];
+        match self {
+            Self::Name(_) => ConnectReason::Name,
+            Self::Tls(_) | Self::OtherSerial(_) => ConnectReason::Tls,
+            Self::AccessCode(_) => ConnectReason::AccessCode,
+            Self::TurnedDown(_) => ConnectReason::Other,
+            Self::Io(error) => match error.kind() {
+                Kind::TimedOut | Kind::WouldBlock => ConnectReason::Timeout,
+                Kind::ConnectionRefused => ConnectReason::Refused,
+                Kind::HostUnreachable | Kind::NetworkUnreachable => ConnectReason::NoRoute,
+                _ if error.raw_os_error().is_some_and(|number| HOST_DOWN.contains(&number)) => {
+                    ConnectReason::NoRoute
+                }
+                _ => ConnectReason::Other,
+            },
+        }
+    }
+}
+
+impl fmt::Display for Failure {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::Name(text) | Self::Tls(text) | Self::AccessCode(text) | Self::TurnedDown(text) => {
+                f.write_str(text)
+            }
+            Self::Io(error) if matches!(error.kind(), io::ErrorKind::WouldBlock) => f.write_str("timed out"),
+            Self::Io(error) => f.write_str(&one_line(error)),
+            Self::OtherSerial(end) => {
+                f.write_str("the device's certificate names another serial number, ")?;
+                if end.is_empty() {
+                    f.write_str("that could not be read")?;
+                } else {
+                    write!(f, "ending in {end}")?;
+                }
+                f.write_str(", not the paired printer's")
+            }
+        }
+    }
+}
+
+impl From<io::Error> for Failure {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+/// The first line of a text, at a length a log line bears.
+pub fn one_line(text: impl fmt::Display) -> String {
+    text.to_string().lines().next().unwrap_or_default().chars().take(MOST_WORDS).collect()
+}
+
+/// A device's words without the access code, which it might say back.
+pub fn without(text: &str, access_code: &str) -> String {
+    if access_code.is_empty() { text.to_owned() } else { text.replace(access_code, "<secret>") }
+}
+
+/// The time left for something, asked before each wait of it: an error once there is none, or once
+/// it is to end for another reason.
+pub type Left<'a> = &'a dyn Fn() -> io::Result<Duration>;
+
+/// `seconds` from now on, in all.
+pub fn within(seconds: f64) -> impl Fn() -> io::Result<Duration> {
+    let end = Instant::now() + length(seconds);
+    move || some(end.saturating_duration_since(Instant::now()))
+}
+
+/// `seconds` for each wait, however many there are.
+pub fn each(seconds: f64) -> impl Fn() -> io::Result<Duration> {
+    move || some(length(seconds))
+}
+
+fn some(left: Duration) -> io::Result<Duration> {
+    if left.is_zero() { Err(io::Error::new(io::ErrorKind::TimedOut, "timed out")) } else { Ok(left) }
+}
+
+/// A plain connection to `port` of `host`.
+pub fn reach(host: &str, port: u16, left: Left) -> Result<TcpStream, Failure> {
+    // Some systems ask the network for such a name, and others refuse it.
+    if host.is_empty() || host.contains("..") {
+        return Err(Failure::Name("the address has an empty part".into()));
+    }
+    let places = (host, port).to_socket_addrs().map_err(|error| Failure::Name(one_line(error)))?;
+    let mut failure = Failure::Name("the address leads nowhere".into());
+    for place in places {
+        match left().and_then(|left| TcpStream::connect_timeout(&place, left)) {
+            Ok(tcp) => {
+                // What is sent goes at once. It works without, a little later.
+                let _ = tcp.set_nodelay(true);
+                return Ok(tcp);
+            }
+            Err(error) => failure = error.into(),
+        }
+    }
+    Err(failure)
+}
+
+/// Where the events of one `connect` go, until it is closed.
+pub struct Heard {
+    hear: Hear,
+    on_fault: OnFault,
+    /// Held while the hearer hears, so that closing waits for it.
+    open: Mutex<bool>,
+}
+
+impl Heard {
+    pub fn new(hear: Hear, on_fault: OnFault) -> Self {
+        Self { hear, on_fault, open: Mutex::new(true) }
+    }
+
+    /// One event at a time. A fault of the hearer is told, and ends nothing.
+    pub fn say(&self, event: PrinterEvent) {
+        let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+        if *open && let Err(panic) = catch_unwind(AssertUnwindSafe(|| (self.hear)(event))) {
+            let _ = catch_unwind(AssertUnwindSafe(|| (self.on_fault)("printer", &said(&*panic))));
+        }
+    }
+
+    /// Nothing is heard once this returns.
+    pub fn close(&self) {
+        *self.open.lock().unwrap_or_else(PoisonError::into_inner) = false;
+    }
+
+    /// What the serial check found on `port`.
+    pub fn checked(&self, port: PortName, checked: &Result<Secure, Failure>) {
+        match checked {
+            Ok(secure) => {
+                let own = secure.certificate();
+                self.say(PrinterEvent::Certificate {
+                    port,
+                    common_name: own.common_name.clone(),
+                    issuer: own.issuer.clone(),
+                    key_digest: own.key_digest.clone(),
+                });
+                self.say(PrinterEvent::SecureForm { port, form: secure.form().clone() });
+            }
+            Err(Failure::OtherSerial(end)) => {
+                self.say(PrinterEvent::OtherSerial { port, serial_end: end.clone() });
+            }
+            Err(_) => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+
+    #[test]
+    fn each_failure_has_its_word() {
+        use io::ErrorKind as Kind;
+        let of = |kind: Kind| Failure::from(io::Error::from(kind)).reason().word();
+        let kinds = [Kind::WouldBlock, Kind::TimedOut, Kind::ConnectionRefused, Kind::HostUnreachable];
+        assert_eq!(kinds.map(of), ["timeout", "timeout", "refused", "no_route"]);
+        assert_eq!([Kind::NetworkUnreachable, Kind::ConnectionReset].map(of), ["no_route", "other"]);
+        let others = [
+            Failure::Tls("x".into()),
+            Failure::OtherSerial("4F2A".into()),
+            Failure::AccessCode("x".into()),
+            Failure::TurnedDown("x".into()),
+        ];
+        assert_eq!(others.map(|one| one.reason().word()), ["tls", "tls", "access_code", "other"]);
+    }
+
+    #[test]
+    fn an_address_that_is_none_is_the_names_failure() {
+        for host in ["192.168.1..5", ""] {
+            assert_eq!(reach(host, 1, &within(1.0)).unwrap_err().reason(), ConnectReason::Name);
+        }
+    }
+
+    #[test]
+    fn a_text_is_one_line_without_the_access_code() {
+        assert_eq!(one_line("a\nb"), "a");
+        assert_eq!(one_line("x".repeat(500)).len(), MOST_WORDS);
+        assert_eq!(without("no 1234 here", "1234"), "no <secret> here");
+        assert_eq!(without("abc", ""), "abc");
+    }
+
+    #[test]
+    fn a_hearer_that_fails_ends_nothing_and_a_closed_one_hears_nothing() {
+        let (tell, told) = std::sync::mpsc::channel();
+        let faults = tell.clone();
+        let heard = Heard::new(
+            Arc::new(move |event| match event {
+                PrinterEvent::Attempting => panic!("a fault"),
+                _ => tell.send("heard".to_owned()).unwrap(),
+            }),
+            Arc::new(move |_, said| faults.send(said.to_owned()).unwrap()),
+        );
+        heard.say(PrinterEvent::Attempting);
+        heard.say(PrinterEvent::Message(vec![]));
+        heard.close();
+        heard.say(PrinterEvent::Message(vec![]));
+        assert_eq!(told.try_iter().collect::<Vec<_>>(), ["a fault", "heard"]);
+    }
+}
