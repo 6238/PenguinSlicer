@@ -1,8 +1,9 @@
 """Pieces of the Python connector, read from its own files, so that the two are held to each
-other. Its dependencies need not be installed: the settings' writer (`tomli_w`) is never
-called here, and the lock is lifted out of its module."""
+other. Its dependencies need not be installed: the settings' writer (`tomli_w`), the requests and
+the printer library are never called here, and the lock is lifted out of its module."""
 
 import ast
+import importlib
 import os
 import sys
 import types
@@ -11,14 +12,22 @@ from pathlib import Path
 PACKAGE = Path(__file__).resolve().parents[2] / "connector"
 
 
-def config():
-    """The Python connector's `config` module."""
-    sys.modules.setdefault("tomli_w", types.ModuleType("tomli_w"))
+def _module(name, *without):
+    for library in without:
+        sys.modules.setdefault(library, types.ModuleType(library))
     if str(PACKAGE) not in sys.path:
         sys.path.insert(0, str(PACKAGE))
-    from penguin_delivery_connector import config as module
+    return importlib.import_module(f"penguin_delivery_connector.{name}")
 
-    return module
+
+def config():
+    """The Python connector's `config` module."""
+    return _module("config", "tomli_w")
+
+
+def printer():
+    """The Python connector's `printer` module."""
+    return _module("printer", "tomli_w", "requests", "bambulabs_api")
 
 
 def run_lock():

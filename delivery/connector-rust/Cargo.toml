@@ -30,6 +30,11 @@ name = "stand-in-program"
 path = "tests/programs/stand_in.rs"
 required-features = ["test-build"]
 
+[[bin]]
+name = "hears-a-printer"
+path = "tests/programs/hears_a_printer.rs"
+required-features = ["test-build"]
+
 [dependencies]
 base64 = "0.23"
 ctrlc = { version = "3.5", features = ["termination"] }
@@ -40,7 +45,6 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 # payload is compressed.
 md-5 = "0.11"
 miniz_oxide = "0.9"
-regex-lite = "0.1"
 serde = { version = "1", default-features = false, features = ["std"] }
 # An object keeps the order of its keys, as in Python: a message is sent as an H2S was seen to take it.
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -62,8 +66,9 @@ lto = true
 codegen-units = 1
 strip = true
 
-# The tests copy, serve and hash whole programs: small ones, and the libraries at speed.
+# The tests copy, serve and hash whole programs, and play a whole print to one: small ones, at speed.
 [profile.dev]
+opt-level = 1
 debug = false
 
 [profile.dev.package."*"]
