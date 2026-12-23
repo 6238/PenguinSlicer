@@ -428,8 +428,8 @@ state bucket, every log line, the printed output and the Sentry stand-in for the
 ### Camera pictures
 
 *Built Wed 2026-12-23 against the simulated printer. A trial at the H2S the same day read its
-camera and switched its light the same way; its pictures were almost black, so none has shown the build plate yet
-([what it found](../docs/specs/2026-12-22-printer-camera-design.md#what-the-calibration-run-found)).* Any user of the Onshape group can ask for one picture from a printer's camera. The relay
+camera and switched its light the same way, and pictures taken from the page in Onshape that day show the build plate
+([what they show](../docs/specs/2026-12-22-printer-camera-design.md#what-the-first-pictures-from-the-page-show)).* Any user of the Onshape group can ask for one picture from a printer's camera. The relay
 passes the request to the printer connector in the answer to its next sync, which ends at once when it is
 being held. The printer connector opens the camera with the access code it already has, keeps the
 first complete picture, closes the camera and sends the picture, which the relay holds in memory until

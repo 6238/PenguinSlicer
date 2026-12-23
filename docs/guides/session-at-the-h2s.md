@@ -156,8 +156,9 @@ at the printer, and leave the build plate clear and in place throughout.
 
 What this settles: whether the picture shows enough to judge the build plate, and whether the H2S takes the
 answers to these warnings too. Stay at the printer. **Never answer from the page while the build plate is
-missing.** The buttons are on from the start: the picture is there to help and nothing waits for it. The pictures
-of Wed 2026-12-23 were almost black. LAN Only Liveview is on.
+missing.** The buttons are on from the start: the picture is there to help and nothing waits for it. The first
+pictures of Wed 2026-12-23 were almost black; those since 13:03 PT show the back two thirds of the build plate. LAN Only
+Liveview is on.
 
 - [ ] First look at the lens of the Live View camera: is anything over it, or is it dirty? Note what you find,
       and clear it.

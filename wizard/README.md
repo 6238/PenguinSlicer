@@ -2744,8 +2744,8 @@ the spec and drawn from it.
 ### The camera
 
 Built Wed 2026-12-23 from [the camera's design](../docs/specs/2026-12-22-printer-camera-design.md),
-against the simulated printer. The H2S's pictures of the same day decode as this page decodes them, in a
-trial outside it; they were almost black, so no picture has shown the build plate yet.
+against the simulated printer, and used in Onshape with the H2S the same day: its pictures show about the back two
+thirds of the build plate ([what they show](../docs/specs/2026-12-22-printer-camera-design.md#what-the-first-pictures-from-the-page-show)).
 The page shows a black picture like any other.
 
 A printer whose camera PenguinSlicer can read has a button, Show the camera, at the end of its details

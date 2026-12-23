@@ -171,8 +171,8 @@ touchscreen shows a message for a person, its sentences are above the line in am
 on.
 
 If you cannot see the printer from where you are, press **Show the camera** under the line. It takes one
-picture of the inside of the printer. The picture helps you find a part someone left there, but thin or
-clear plastic may not show, so it does not replace a look at the plate. The button is there for a
+picture of the inside of the printer. The picture helps you find a part someone left there, but the front edge of
+the plate may be out of view and thin or clear plastic may not show, so it does not replace a look at the plate. The button is there for a
 printer whose camera PenguinSlicer can read, and it never holds Send
 ([The camera](printer-status.md#the-camera)).
 

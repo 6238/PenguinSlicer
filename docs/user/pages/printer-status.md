@@ -190,12 +190,15 @@ If the printer's light is off, the printer connector turns it on for the picture
 again. If the printer connector loses the printer for more than five minutes in the middle, the light stays on. When
 it cannot turn the light on, the page says "The printer's light is off, so the picture may be dark."
 
+The picture does not show the whole build plate. On an H2S the camera looks down from a front corner: about the
+back two thirds of the plate is in view, and its front edge is not. The tool head hangs at the top left.
+
 Look at the whole picture before you trust it. It can show a part someone left on the plate or a print
 that has come loose. A thin line of clear plastic or a dirty plate may not show, and nothing outside
 the camera's view does.
 
 A dark picture usually means that the printer's light is off. A picture that is almost black with the light on
-usually means that something covers the camera or that its lens is dirty. PenguinSlicer shows such a picture like
+can mean that something covers the camera or that its lens is dirty. PenguinSlicer shows such a picture like
 any other. Someone at the printer can look at the camera and clean or uncover it.
 
 A printer connector that has been running since before PenguinSlicer could show the camera needs one
@@ -214,8 +217,7 @@ PenguinSlicer can read the camera of the H2S and of other models whose camera wo
 P1 and A1 families have a camera of another kind, so those printers have no **Show the camera**
 button. A failed picture never affects a print, and Send works the same without the camera.
 
-Nobody has yet taken a picture from a real printer through PenguinSlicer, so the first one may show a
-problem this page does not describe. [Errors and warnings](errors.md#the-camera) lists the messages.
+Pictures have been taken through PenguinSlicer from a real H2S, and from no other model yet. [Errors and warnings](errors.md#the-camera) lists the messages.
 
 ## The printer notice
 

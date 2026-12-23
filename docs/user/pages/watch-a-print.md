@@ -117,7 +117,7 @@ For a warning about a camera that is dirty, blocked or not working, **Try again*
 A warning about the build plate, such as a plate that is missing or an object left on it, is different: if
 it is true, going on can damage the printer. So both buttons first ask "Is the build plate in place and
 clear?" To find out, look at the printer, ask someone who is there, or press **Take a picture**. A picture may not
-show thin or clear plastic. If you cannot tell, someone at the printer can, and **Stop print** ends the print.
+show the front edge of the plate, nor thin or clear plastic. If you cannot tell, someone at the printer can, and **Stop print** ends the print.
 
 The printer also pauses when the print seems to be failing. Its own sentence then speaks of spaghetti: loose, tangled
 filament. Then only **Ignore and continue** is there, since the printer has nothing to check again. Look at the print, or
