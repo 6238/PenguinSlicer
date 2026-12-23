@@ -1,8 +1,8 @@
-"""Pairing a printer connector and adding its printer, with both halves together: the
-connector's real RelayClient and RunLoop talking to the contract's Relay
-(`relay.connector_app`) through an in-process session, the page's calls made on the Relay as
-the front server makes them, the printer played by the stand-in, and both clocks fake and
-moved together. No socket, no thread, no waiting.
+"""Pairing a printer connector and adding its printer, with both halves together: a
+connector's process (harness/) talking to the contract's Relay (`relay.connector_app`) through
+an in-process session, the page's calls made on the Relay as the front server makes them, the
+printer played by the stand-in, and both clocks fake and moved together. No socket, no thread,
+no waiting.
 
 - pairing with a code used once, ending in the printer connector record, and the printer
   added to it (the several printers design, "The Printers section");
@@ -14,46 +14,48 @@ written by `cfg.save_config` and rewritten through its one writer, and the pairi
 file."""
 
 import os
+import re
 
 import pytest
 
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import pairing
-from penguin_delivery_connector import run_loop as rl
-from penguin_delivery_connector.relay_client import RelayClient
-from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
 from penguin_delivery_relay import records as rec
 
 import connector_fakes
 import joined_steps
+from harness import CONNECTOR_REMOVED, PAIRED_AS, Connector, Messages
+from link_faults import CountingPrinter
 from service_fakes import ALEX, GROUP, SAM, Bench, sliced_file
-from together.stand_in import StandInPrinter
 from together.transport import InProcessSession
 
 BASE = 'https://relay.test'
 CONNECTOR = 'd3f8a61c09b27e450'
 DATA = b'sliced file bytes'
 WEEK = 7 * 24 * 3600
+TIME_BEFORE = re.compile(r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ')
 
 
 class Shop:
-    """One relay on fakes, one connector started from its files, one stand-in printer."""
+    """One relay on fakes, one connector started from its files, one stand-in printer.
+    `opened` is what the connector is started with beside them (`Connector`)."""
 
-    def __init__(self, tmp_path):
+    def __init__(self, tmp_path, **opened):
         self.tmp_path = tmp_path
+        self.opened = opened
         self.relay_bench = Bench()
         self.relay = self.relay_bench.relay
         self.wall = self.relay_bench.clock
         self.mono = connector_fakes.FakeClock()
         self.session = InProcessSession(self.relay.connector_app)
-        self.printer = StandInPrinter()
+        #: Its prints go on until the test ends them.
+        self.printer = CountingPrinter(self, print_seconds=float('inf'))
         self.logged = []
         self.config_path = str(tmp_path / 'config.toml')
         self.code_path = str(tmp_path / 'pairing-code.json')
         cfg.save_config(cfg.ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR),
                         path=self.config_path)
         pairing.save_code(self.code_path, 'B6MQDN77')    # what `pair` wrote
-        self.codes = iter([f'NEWC0DE{n}' for n in range(1, 10)])
         self.printer_id = None
         self.loop = self.start_connector()
 
@@ -61,23 +63,20 @@ class Shop:
         self.wall.advance(seconds)
         self.mono.advance(seconds)
 
-    #: The connector's relay client (a test of a connector that lists no abilities gives
-    #: another).
-    client_class = RelayClient
+    def __call__(self):
+        return self.wall.now()
 
     def start_connector(self):
-        """A connector process starting from the files on disk, as `run` does."""
-        config = cfg.load_config(self.config_path)
-        client = self.client_class(BASE, token=config.token or None, session=self.session)
-        return RunLoop(config, client, None, clock=self.mono, sleep=self.advance,
-                       log=lambda *a: self.logged.append(' '.join(str(x) for x in a)),
-                       executor=InlineExecutor(),
-                       download_dir=str(self.tmp_path / 'downloads'),
-                       pairing_code_path=self.code_path,
-                       new_code=lambda: next(self.codes),
-                       start_printer=lambda _entry: (self.printer, None),
-                       check_addition=joined_steps.APPLIED_CHECK,
-                       addition_executor=InlineExecutor())
+        """A connector's process starting from the files on disk."""
+        return Connector(self.tmp_path, self.session, now=self.mono, wall=self,
+                         sleep=self.advance, printers=[Messages(self, self.printer)],
+                         code='NEWC0DE1', new_codes=[f'NEWC0DE{n}' for n in range(2, 10)],
+                         said=self.logged.append, **self.opened)
+
+    @property
+    def token(self):
+        """The connector's token, None without one."""
+        return cfg.load_config(self.config_path).token or None
 
     def tick(self, seconds=1):
         self.advance(seconds)
@@ -121,7 +120,8 @@ class Shop:
         return self.session.calls[count:]
 
     def lines(self, needle):
-        return [line for line in self.logged if needle in line]
+        """The lines with `needle` in them, each without the time the screen puts before it."""
+        return [TIME_BEFORE.sub('', line) for line in self.logged if needle in line]
 
 
 @pytest.fixture
@@ -143,13 +143,12 @@ def test_a_code_typed_once_pairs_the_onshape_group_with_the_connector_then_its_p
     shop.tick(30)                                 # the connector's next offer
     record = shop.relay_bench.connector_record()
     assert record['code_hash'] is None and record['token_collected_at'] is not None
-    assert shop.relay.read_token(shop.loop.relay.token) == (CONNECTOR, GROUP)
+    assert shop.relay.read_token(shop.token) == (CONNECTOR, GROUP)
     # The code is dead and kept nowhere: not in a file, not in the settings.
     assert not os.path.exists(shop.code_path)
     assert 'B6MQDN77' not in open(shop.config_path, encoding='utf-8').read()
-    assert cfg.load_config(shop.config_path).token == shop.loop.relay.token
     assert shop.relay.pair_connector(SAM, 'B6MQDN77', 'Other').status == 404
-    assert shop.lines(rl.PAIRED_AS.format(name=joined_steps.CONNECTOR_NAME))
+    assert shop.lines(PAIRED_AS.format(name=joined_steps.CONNECTOR_NAME))
     shop.tick()
     assert shop.printer_object()['state'] == 'no_printer'     # no printer added yet
 
@@ -211,7 +210,7 @@ def test_after_its_removal_the_connector_is_refused_forgets_its_printers_and_off
     made = len(shop.session.calls)
     shop.tick(5)                                  # the next sync is refused
     assert shop.relay_bench.log.events('connector_request')[-1]['status'] == 403
-    assert len(shop.lines(rl.CONNECTOR_REMOVED)) == 1
+    assert len(shop.lines(CONNECTOR_REMOVED)) == 1
     settings = cfg.load_config(shop.config_path)
     assert settings.token == '' and settings.printers == []
     # It forgot its token, so its only requests from now on are offers of a new code.
@@ -246,8 +245,8 @@ def test_pairing_again_after_a_removal_pairs_the_same_connector_id_and_starts_em
 
 def test_a_connector_off_for_a_week_syncs_with_its_saved_token_and_takes_a_send(shop):
     shop.paired()
-    token = shop.loop.relay.token
-    shop.loop.stop()                              # the computer is switched off
+    token = shop.token
+    shop.loop.end()                               # the computer is switched off
     shop.advance(WEEK)
     printer = shop.printer_object()
     assert printer['state'] == 'offline'
@@ -255,11 +254,11 @@ def test_a_connector_off_for_a_week_syncs_with_its_saved_token_and_takes_a_send(
     assert shop.send().body['code'] == 'delivery.connector_silent'
 
     shop.loop = shop.start_connector()               # switched on again: from its files
-    assert shop.loop.relay.token == token
     made = len(shop.session.calls)
     shop.loop.tick()
     assert [path for _method, path in shop.requests_since(made)] == ['/printer/connector/sync']
     assert shop.printer_object()['state'] == 'free'
+    assert shop.token == token
     answer = shop.send()
     assert answer.status == 202
     shop.tick(5)
@@ -269,16 +268,16 @@ def test_a_connector_off_for_a_week_syncs_with_its_saved_token_and_takes_a_send(
 
 def test_a_connector_off_through_a_restart_of_the_front_server_reconnects_too(shop):
     shop.paired()
-    token = shop.loop.relay.token
-    shop.loop.stop()
+    token = shop.token
+    shop.loop.end()
     shop.advance(3 * 24 * 3600)
     restarted = shop.relay_bench.restarted()      # the front server was deployed meanwhile
     shop.relay_bench, shop.relay = restarted, restarted.relay
     shop.session = InProcessSession(restarted.relay.connector_app)
     shop.loop = shop.start_connector()
-    assert shop.loop.relay.token == token
     shop.loop.tick()
     assert [path for _method, path in shop.session.calls] == ['/printer/connector/sync']
+    assert shop.token == token
     assert shop.printer_object()['state'] == 'free'
     answer = shop.send()
     assert answer.status == 202

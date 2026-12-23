@@ -14,6 +14,7 @@ Run with `--serve <descriptor>` it is the one Python with everything imported th
 process for each connector (wire.py's `_Forks`). It imports nothing of the harness."""
 
 import base64
+import errno
 import itertools
 import json
 import os
@@ -22,6 +23,7 @@ import sys
 import time
 import traceback
 from collections import deque
+from urllib.parse import urlparse
 
 MISTAKE = 70
 
@@ -45,10 +47,13 @@ time.sleep = _no_sleep
 import requests                                                                  # noqa: E402
 
 from penguin_delivery_connector import __main__ as connector_main                # noqa: E402
-from penguin_delivery_connector import config, pairing, paths                    # noqa: E402
+from penguin_delivery_connector import certificate, config, connection_check    # noqa: E402
+from penguin_delivery_connector import last_connection, looking, observe, outage # noqa: E402
+from penguin_delivery_connector import pairing, paths                            # noqa: E402
 from penguin_delivery_connector import printer as printer_module                 # noqa: E402
 from penguin_delivery_connector import print_stop, run_loop, start_record        # noqa: E402
-from penguin_delivery_connector import warning_answer                            # noqa: E402
+from penguin_delivery_connector import telemetry, warning_answer                 # noqa: E402
+from penguin_delivery_connector.printer_messages import PrinterMessages          # noqa: E402
 from penguin_delivery_connector.relay_client import RelayClient                  # noqa: E402
 from penguin_delivery_connector.telling import Telling                           # noqa: E402
 
@@ -213,8 +218,8 @@ class Session:
 # --- the printer -----------------------------------------------------------------------------
 
 class _Message:
-    def __init__(self, document):
-        self.payload = json.dumps(document).encode()
+    def __init__(self, payload):
+        self.payload = payload
 
 
 class _Sent:
@@ -231,12 +236,46 @@ class _Sent:
         return self._accepted
 
 
+class _Socket:
+    def __init__(self, tls_version):
+        self._tls_version = tls_version
+
+    def version(self):
+        return self._tls_version
+
+
 class _Paho:
     """The MQTT client under the printer library, as far as `PrinterLink` uses it."""
+
+    _reconnect_min_delay, _reconnect_max_delay = 1, 120
+    _reconnect_delay = None
+    tls_version = None
 
     def __init__(self, library):
         self._library = library
         self.on_message = library.read
+        self.on_pre_connect = self.on_connect_fail = None
+
+    def socket(self):
+        return _Socket(self.tls_version)
+
+    def failed(self, event):
+        """A try that failed, as paho says it: its callback inside the handler of the error,
+        or, for a refused login, the connection's own answer."""
+        library, next_try = self._library, event.get('next_try_s')
+        # What `PrinterLink` reads the next wait from: paho doubles the last one.
+        self._reconnect_delay = None if next_try in (None, 1) else next_try / 2
+        if event['failed'] == 'access_code':
+            refused = _Reason(event.get('detail') or 'Not authorized')
+            library.on_connect_handler(library, self, None, {}, refused, None)
+            library.on_disconnect_handler(library, self, None, {}, refused, None)
+            return
+        if event['failed'] not in ATTEMPT_ERRORS:
+            raise Mistake(f'unknown reason of a failed try: {event}')
+        try:
+            raise ATTEMPT_ERRORS[event['failed']](event.get('detail'))
+        except OSError:
+            self.on_connect_fail(self, None)
 
     def publish(self, _topic, payload, qos=0):
         message = json.loads(payload)
@@ -264,6 +303,44 @@ class _Paho:
         pass
 
 
+class _Reason(str):
+    """paho's reason code: a name, and a value that says whether it is a failure."""
+
+    value = 135
+    is_failure = True
+
+    def getName(self):  # noqa: N802  (paho's name)
+        return str(self)
+
+
+class _OnlyWords(OSError):
+    """An error whose text is the one given."""
+
+    def __init__(self, words, number):
+        super().__init__(number, words)
+        self._words = words
+
+    def __str__(self):
+        return self._words
+
+
+class _Refused(_OnlyWords, ConnectionRefusedError):
+    pass
+
+
+class _TimedOut(_OnlyWords, TimeoutError):
+    pass
+
+
+ATTEMPT_ERRORS = {
+    'refused': lambda words: _Refused(words or '[Errno 111] Connection refused',
+                                      errno.ECONNREFUSED),
+    'timeout': lambda words: _TimedOut(words or 'timed out', errno.ETIMEDOUT),
+    'no_route': lambda words: _OnlyWords(words or '[Errno 113] No route to host',
+                                         errno.EHOSTUNREACH),
+}
+
+
 class _MqttClient:
     """The printer library's MQTT client: it merges each message one level deep and keeps
     what it holds across a reconnect, as bambulabs_api's does."""
@@ -287,9 +364,24 @@ class _MqttClient:
         return True
 
     def read(self, _client, _userdata, message):
-        for key, value in json.loads(message.payload).items():
+        document = json.loads(message.payload)
+        if not isinstance(document, dict):
+            return                          # the real one raises here, and paho goes on
+        for key, value in document.items():
             self.held.setdefault(key, {}).update(value)
         self.on_message_handler(self, None, None, message)
+
+
+class _BrokenFiles:
+    """The printer library's file transfer, failing inside the library with an error that is
+    none of the network's."""
+
+    def __init__(self, fault):
+        self._fault = fault
+
+    @property
+    def ftps(self):
+        raise type(self._fault['kind'], (Exception,), {})(self._fault['message'])
 
 
 class Library:
@@ -303,14 +395,24 @@ class Library:
 
     def take(self, event):
         client = self.mqtt_client
+        paho = client._client
         if 'message' in event:
-            client._client.on_message(None, None, _Message(event['message']))
+            paho.on_message(None, None, _Message(json.dumps(event['message']).encode()))
+        elif 'raw' in event:
+            paho.on_message(None, None, _Message(base64.b64decode(event['raw'])))
+        elif event.get('connecting') is True:
+            paho.on_pre_connect(paho, None)
+        elif 'failed' in event:
+            paho.failed(event)
         elif event.get('connected') is True:
             self._connected = True
+            paho.tls_version = event.get('tls_version')
             client.on_connect_handler(client, None, None, None, 0, None)
         elif event.get('connected') is False:
             self._connected = False
-            client.on_disconnect_handler(client, None, None, None, None, None)
+            why = event.get('why')
+            client.on_disconnect_handler(client, None, None, None,
+                                         None if why is None else _Reason(why), None)
         else:
             raise Mistake(f'unknown event: {event}')
 
@@ -333,14 +435,15 @@ class Printer(printer_module.PrinterLink):
     """The real link, its picture made from the messages the harness gives; what goes to the
     printer otherwise is a question."""
 
-    def __init__(self, wire, entry, log):
+    def __init__(self, wire, entry, log, **heard):
         self._wire = wire
         super().__init__(entry.printer_ip, entry.printer_serial, entry.access_code,
                          model=entry.printer_model or None, log=log,
                          printer_factory=lambda *_args: Library(wire,
                                                                         entry.printer_serial),
                          ports=entry.printer_ports(), clock=lambda: Clock.now,
-                         wall_clock=lambda: Clock.wall, sleep=lambda seconds: wire.ask('sleep', seconds=seconds))
+                         wall_clock=lambda: Clock.wall,
+                         sleep=lambda seconds: wire.ask('sleep', seconds=seconds), **heard)
 
     def snapshot(self):
         picture = super().snapshot()
@@ -356,6 +459,10 @@ class Printer(printer_module.PrinterLink):
                                 file=os.path.abspath(local_path), size=size)
         if 'failed' in answer:
             raise printer_module.UploadFailed(answer['failed'])
+        if 'fault' in answer:
+            self._printer.ftp_client = _BrokenFiles(answer['fault'])
+            return super().upload(local_path, remote_name, progress=progress,
+                                  cancelled=cancelled)
         if progress is not None:
             progress(size, size)
         return f'the printer has all {size} bytes'
@@ -376,6 +483,67 @@ class Printer(printer_module.PrinterLink):
         if 'failed' in answer:
             raise OSError(answer['failed'])
         return answer['accepted']
+
+
+# --- the network -----------------------------------------------------------------------------
+
+LOOK_ERRORS = {
+    'refused': lambda: ConnectionRefusedError(errno.ECONNREFUSED, 'Connection refused'),
+    'silent': lambda: TimeoutError('timed out'),
+    'no_route': lambda: OSError(errno.EHOSTUNREACH, 'No route to host'),
+}
+
+
+class _Nothing:
+    def close(self):
+        pass
+
+
+class Network:
+    """The looks at the network (observe.Tools) and the try of an access code, each a
+    question."""
+
+    def __init__(self, wire, os_name):
+        self._wire = wire
+        self.os_name = os_name
+
+    def tools(self):
+        return observe.Tools(
+            open_port=self._open_port, read_certificate=self._read_certificate,
+            run=lambda argv, timeout_s: self._wire.ask(
+                'run_tool', argv=list(argv), timeout=timeout_s)['output'],
+            own_address=lambda host: self._wire.ask('own_address', host=host)['address'],
+            system_opens=lambda host, port: self._wire.ask('system_opens', host=host,
+                                                           port=port)['opens'],
+            clock=lambda: Clock.now, os_name=self.os_name, pool=self)
+
+    def map(self, look, addresses):
+        """A search's batch, one look after another."""
+        return [look(address) for address in addresses]
+
+    def shutdown(self, wait=True):
+        pass
+
+    def _open_port(self, host, port, timeout_s):
+        outcome = self._wire.ask('open_port', host=host, port=port, timeout=timeout_s)['outcome']
+        if outcome != 'open':
+            raise LOOK_ERRORS[outcome]()
+        return _Nothing()
+
+    def _read_certificate(self, host, port, timeout_s):
+        answer = self._wire.ask('read_certificate', host=host, port=port, timeout=timeout_s)
+        if 'certificate' not in answer:
+            raise LOOK_ERRORS[answer['outcome']]()
+        return certificate.read(base64.b64decode(answer['certificate']))
+
+    def login(self, host, port, _access_code, timeout_s, *, context=None):
+        answer = self._wire.ask('login', host=host, port=port, serial=context.expected(),
+                                timeout=timeout_s)['login']
+        if answer == 'refused':
+            raise connection_check.LoginRefused('Not authorized')
+        if answer != 'accepted':
+            raise TimeoutError('the printer did not answer the login')
+        return _Nothing()
 
 
 # --- planted faults --------------------------------------------------------------------------
@@ -507,14 +675,15 @@ FAULTS = {
 
 # --- the connector ---------------------------------------------------------------------------
 
-class HeldAdditions:
-    """The checks of added printers, each run at the command `addition`."""
+class SetAside:
+    """Work that `run` gives to a thread of its own, each piece carried out at a command: the
+    checks of added printers at `addition`, the held sync at `held`."""
 
     def __init__(self):
         self._waiting = deque()
 
-    def submit(self, check):
-        self._waiting.append(check)
+    def submit(self, work):
+        self._waiting.append(work)
 
     def run_next(self, _message):
         if not self._waiting:
@@ -543,14 +712,18 @@ class Lines:
 
 class Build:
     """One connector, made as `run` makes it (`__main__._run_locked`) but for what the wire
-    leaves out: telemetry, the held sync and the looking at the network."""
+    leaves out unless `open` turns it on: the reports, the held sync and the looking at the
+    network."""
 
     def __init__(self, wire, faults):
         self.wire = wire
         self.faults = faults
-        self.held = HeldAdditions()
+        self.additions = SetAside()
+        self.held_syncs = SetAside()
+        self.reports = self.running = self.telling = self.searcher = None
         self.loop = None
-        wire.commands = {'open': self.open, 'tick': self.tick, 'addition': self.held.run_next,
+        wire.commands = {'open': self.open, 'tick': self.tick,
+                         'addition': self.additions.run_next, 'held': self.held_syncs.run_next,
                          'close': self.close}
 
     def open(self, message):
@@ -566,15 +739,35 @@ class Build:
         if not self.lock.take():
             raise RuntimeError(connector_main.RUN_TWICE)
         lines = Lines(self.wire)
-        telling = Telling(lines.show, lines, None, lambda: Clock.wall)
+        telling = self.telling = Telling(lines.show, lines, None, lambda: Clock.wall)
         settings = config.load_config(home.config)
         connector_main._settle_connector_id(settings, home.pairing_code, telling.say)
         codes = iter([message['code'], *(message.get('new_codes') or ())])
         numbers = itertools.cycle(message.get('rand') or [0.5])
 
+        relay = RelayClient(settings.backend_url, token=settings.token or None,
+                            session=Session(self.wire, settings.backend_url))
+        rand = lambda: next(numbers)                                             # noqa: E731
+        if message.get('reports'):
+            self.reports = self._reports(message['reports'], relay, settings, home, rand)
+            telling.telemetry = self.reports
+
         def start_printer(entry):
-            return Printer(self.wire, entry,
-                           lambda line: telling.note('printer_library', line)), None
+            told = telemetry.PrinterTelling(telling, entry.printer or None)
+            heard = {}
+            if self.reports is not None:
+                heard = {'on_printer_message': lambda payload, at:
+                         self.reports.printer_messages.arrived(payload, at,
+                                                               printer=entry.printer or None)}
+            link = Printer(self.wire, entry, lambda line: told.note('printer_library', line),
+                           **heard)
+            if self.reports is not None:
+                link.on_connection = telemetry.PrinterWatch(
+                    told, lambda: Clock.now, address=entry.printer_ip,
+                    found_by=entry.printer_found_by or 'typed', name=entry.name)
+            if message.get('network') is None:
+                return link, None
+            return link, self._looking(message['network'], entry, link, told, settings, home)
 
         def start_record_for(entry):
             return (home.start_record if not entry.printer
@@ -584,23 +777,80 @@ class Build:
             return self.wire.ask('check_addition', address=host, ports=ports,
                                  serial=serial)['result']
 
+        self.writer = config.SettingsWriter(settings)
         self.loop = run_loop.RunLoop(
-            settings,
-            RelayClient(settings.backend_url, token=settings.token or None,
-                        session=Session(self.wire, settings.backend_url)),
-            None, clock=lambda: Clock.now,
+            settings, relay, None, clock=lambda: Clock.now,
             sleep=lambda seconds: self.wire.ask('sleep', seconds=seconds),
-            rand=lambda: next(numbers), executor=run_loop.InlineExecutor(),
+            rand=rand, executor=run_loop.InlineExecutor(), telemetry=self.reports,
             download_dir=connector_main._ensure_download_dir(home.downloads),
             start_record_path=home.start_record, pairing_code_path=home.pairing_code,
             new_code=lambda: next(codes), telling=telling,
-            writer=config.SettingsWriter(settings), start_printer=start_printer,
+            writer=self.writer, start_printer=start_printer,
             start_record_for=start_record_for, check_addition=check_addition,
-            addition_executor=(self.held if additions_ == 'held'
+            addition_executor=(self.additions if additions_ == 'held'
                                else run_loop.InlineExecutor()),
+            held_executor=self.held_syncs if message.get('held_sync') else None,
             home=home.root)
+        if self.reports is not None:
+            first = settings.first()
+            telling.note('connector_started', 'the printer connector started',
+                         paired=bool(settings.token),
+                         previous_run=telemetry.previous_run(home.running),
+                         relay_host=urlparse(settings.backend_url).hostname or '',
+                         printer_model=(first.printer_model if first is not None else None)
+                         or None)
+            telemetry.mark_run(home.running, telemetry.RUNNING)
+            self.running = home.running
         self.loop.preflight()
         self.loop.connect()
+
+    def _looking(self, about, entry, link, told, settings, home):
+        """The looking of one printer, as `run` makes it (`__main__._start_printer`), its work
+        done on this thread."""
+        network = Network(self.wire, about['os'])
+        if self.searcher is None:
+            self.searcher = looking.Searcher()
+        last = last_connection.path_in(home.root, entry.printer or None)
+        clock, wall = (lambda: Clock.now), (lambda: Clock.wall)
+
+        def add_secret(code):
+            if self.reports is not None:
+                self.reports.add_secret(code)
+                self.reports.printer_messages.add_access_code(code)
+
+        looker = looking.Looking(
+            entry, link, told, tools=network.tools(),
+            outage=outage.Outage(clock=clock, wall=wall, settings=outage.OutageSettings(),
+                                 last_file=last_connection.load(last)),
+            clock=clock, wall=wall, save_settings=self.writer.save_entry, last_path=last,
+            connector_id=settings.connector_id, os_name=network.os_name,
+            ports=entry.printer_ports() or {}, login=network.login,
+            found_by=entry.printer_found_by or 'typed',
+            found_at=connector_main._found_at(entry, clock=clock, wall=wall),
+            add_secret=add_secret, printer_id=lambda: entry.printer or None,
+            searcher=self.searcher)
+        watch = link.on_connection or telemetry.PrinterWatch(
+            told, clock, address=entry.printer_ip, found_by=entry.printer_found_by or 'typed',
+            name=entry.name)
+        link.on_connection = connector_main.Both(watch, looker.on_connection)
+        link.on_document = looker.heard
+        link.on_certificate = looker.certificate
+        link.on_other_serial = looker.other_serial
+        link.on_secure = looker.secured
+        return looker
+
+    @staticmethod
+    def _reports(about, relay, settings, home, rand):
+        """The reports and the store of the printers' messages, as `run` makes them."""
+        reports = telemetry.Telemetry(
+            relay, settings, clock=lambda: Clock.now, wall=lambda: Clock.wall, rand=rand,
+            boot=about['boot'], platform=about['platform'], homes=(home.root,),
+            folders=(home.downloads,))
+        reports.printer_messages = PrinterMessages(access_code=settings.access_code or '',
+                                                   clock=lambda: Clock.now)
+        for entry in settings.printers:
+            reports.printer_messages.add_access_code(entry.access_code)
+        return reports
 
     def _take_seconds(self, seconds):
         for name, value in seconds.items():
@@ -636,6 +886,10 @@ class Build:
     def close(self, _message):
         self.loop.stop()
         self.loop.shutdown()
+        if self.reports is not None:
+            self.telling.note('connector_stopping', 'stopping', why='signal', ran_s=Clock.now)
+            self.reports.flush()
+            telemetry.mark_run(self.running, telemetry.STOPPED)
         self.lock.release()
 
 

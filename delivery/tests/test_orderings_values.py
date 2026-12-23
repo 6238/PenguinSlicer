@@ -1,8 +1,8 @@
 """The table of required orderings, its row of the three values fetched for a printer's screen
 (the several printers design, "The three values fetched for a printer's screen"): the page's
 request waiting on one relay while the connector reaches the other, an answer reaching the
-relay that did not ask, and Try again reaching an online connector. The real connector run
-loop answers from its settings file; the page's request waits on a thread of its own on the
+relay that did not ask, and Try again reaching an online connector. The connector
+answers from its settings file; the page's request waits on a thread of its own on the
 fake clock, as it waits on a request thread of the front server. Each test ends with no value
 in a record, a line or the relays' hands."""
 
@@ -67,13 +67,8 @@ def test_the_ask_handed_out_by_a_and_the_connectors_answer_reaching_b(world):
     b = world.deploy(overlap=True)
     world.route_to(a)
     fetch = Fetch(a, printer)
-    real_answer = world.connector.relay.printer_values
-
-    def to_b(*args, **kwargs):
-        world.route_to(b)                         # the answer goes through the other relay
-        return real_answer(*args, **kwargs)
-
-    world.connector.relay.printer_values = to_b
+    # The answer goes through the other relay.
+    world.link.before['printer-values'] = lambda: world.route_to(b)
     assert world.drive(10, lambda: b.log.events('printer_values_dropped'))
     assert [line['why'] for line in b.log.events('printer_values_dropped')] == ['no_ask']
     world.drive(world.relay.relay.settings.values_wait_s)

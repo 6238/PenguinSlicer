@@ -7,25 +7,32 @@ end. (A connector that lists no abilities lacks `several_printers` and is given 
 relay: what a connector of before does across the deploy of this release is
 test_previous_connector.py's.)
 
-The connector is the real RunLoop and RelayClient, its job's waits ticking the loop as the job
+The connector is a process (harness/), its job's waits ticking its main loop as the job
 thread and the loop's thread would interleave (as in link_faults.Shop); the relay is the
 contract's Relay on the fakes of service_fakes, one store kept across every restart; the
-printer is link_faults' CountingPrinter, which finishes a print two minutes after it starts.
-Both clocks are fake and move together. No socket, no thread, no waiting."""
+printer is link_faults' CountingPrinter, which finishes a print PRINT_S after it starts.
+Both clocks are fake and move together. No socket, no thread, no waiting.
+
+What these show that no faster test can: that whichever request a deploy falls before, both
+halves come out of it agreed. Each half's own suite knows only the moments it was written for."""
 
 import pytest
 
 from penguin_delivery_connector import abilities
-from penguin_delivery_connector.config import ConnectorConfig, PrinterSettings
-from penguin_delivery_connector.relay_client import RelayClient
-from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
+from penguin_delivery_connector.config import ConnectorConfig, PrinterSettings, load_config, \
+    save_config
 
 import connector_fakes
 import joined_steps
+from harness import Connector, Messages
 from link_faults import BASE, CountingPrinter, FaultyLink
 from service_fakes import ALEX, CONNECTOR, GROUP, Bench, sliced_file
 
-#: Long enough for any delivery job here to end: the print is two minutes.
+#: The print's length and how long the printer is out of reach when the job arrives: a few
+#: syncs of each, since a deploy before each further one meets the same state again.
+PRINT_S = 40
+AWAY_S = 8
+#: Long enough for any delivery job here to end.
 DRIVE_S = 15 * 60
 DATA = b'sliced bytes for the deploys' * 20
 
@@ -94,26 +101,27 @@ class Page:
 
 
 class DeployShop:
-    def __init__(self, tmp_path, client=RelayClient, settings=None):
+    def __init__(self, tmp_path):
         self.tmp_path = tmp_path
-        self.client_class = client
-        self.bench = Bench(settings=settings)
+        self.bench = Bench()
         self.bench.paired()
         self.mono = connector_fakes.FakeClock()
         self.timers = []
         self.deploys = []               # (the stage at the deploy, the request's path, how)
         self.relays = [self.bench]
         self.link = DeployingLink(self)
-        self.printer = CountingPrinter(self)
+        self.printer = CountingPrinter(self, print_seconds=PRINT_S)
         # The settings file of the connector paired and its printer added: the token, the
         # pairing and the printer under the relay's id.
         paired_at = self.bench.connector_record()['paired_at']
-        self.config = ConnectorConfig(
+        tmp_path.mkdir(exist_ok=True)
+        self.config_path = str(tmp_path / 'config.toml')
+        save_config(ConnectorConfig(
             backend_url=BASE, token=self.bench.token, connector_id=CONNECTOR,
             pairing={'group': GROUP, 'paired_at': paired_at},
             printers=[PrinterSettings(printer=self.bench.printer_id, pairing=paired_at,
-                                      **joined_steps.STAND_IN_SETTINGS)],
-            path=str(tmp_path / 'config.toml'))
+                                      **joined_steps.STAND_IN_SETTINGS)]),
+            path=self.config_path)
         self.logged = []
         self._depth = 0
         self.loop = self.new_connector()
@@ -138,11 +146,11 @@ class DeployShop:
     def every_stage(self):
         """Make the delivery job pass through each of its stages for a few seconds, so that
         a deploy falls in each: called just after the send, the printer off the network for
-        20 s, so that the job arrives to an unreachable printer (`waiting_for_printer`); a
+        AWAY_S, so that the job arrives to an unreachable printer (`waiting_for_printer`); a
         fetch of three seconds (`downloading`); and an upload of three (`uploading`). The
         start gate and the start command fall in `starting`."""
         printer = self.printer
-        printer.outage(self, 0, 20)
+        printer.outage(self, 0, AWAY_S)
         self.slow_fetch = True
         printer.before_upload = lambda: self.job_sleep(3)
 
@@ -164,19 +172,12 @@ class DeployShop:
         return self.bench.relay
 
     def new_connector(self):
-        client = self.client_class(BASE, token=self.config.token, session=self.link)
-
-        def save_token(token, path):
-            self.config.token = token
-
+        """A connector's process starting from the settings folder."""
         sleep = connector_fakes.SleepBound(self.job_sleep, 'the deploying connector',
-                                        seconds=12 * 3600)
-        return RunLoop(self.config, client, self.printer, clock=self.mono, sleep=sleep,
-                       rand=lambda: 0.5,
-                       log=lambda *a: self.logged.append(' '.join(str(x) for x in a)),
-                       executor=InlineExecutor(), download_dir=str(self.tmp_path / 'downloads'),
-                       save_token=save_token,
-                       start_record_path=str(self.tmp_path / 'start.json'))
+                                           seconds=12 * 3600)
+        return Connector(self.tmp_path, self.link, now=self.mono, wall=self,
+                         sleep=lambda seconds: sleep(seconds),
+                         printers=[Messages(self, self.printer)], said=self.logged.append)
 
     # the deploy
     def stage(self):
@@ -199,9 +200,8 @@ class DeployShop:
         else:
             self.link.pending_switch = True
 
-    def start_new_relay(self, settings=None):
-        """The replacement, with the same settings unless the deploy brings `settings`."""
-        self.bench = self.bench.restarted(settings)
+    def start_new_relay(self):
+        self.bench = self.bench.restarted()
         self.relays.append(self.bench)
         self.link.use_app(self.relay.connector_app)
 
@@ -228,17 +228,15 @@ class DeployShop:
         return self.bench.record(self.page.delivery)['ended'] is not None
 
 
-def one_delivery(tmp_path, deploy_before=None, how='restart', stages=True,
-                 client=RelayClient):
-    shop = DeployShop(tmp_path, client)
+def one_delivery(tmp_path, deploy_before=None, how='restart'):
+    shop = DeployShop(tmp_path)
     shop.link.deploy_before = deploy_before
     shop.link.how = how
     for _ in range(3):                                     # the connector syncs idle first
         shop.advance(1)
         shop.loop.tick()
     delivery = shop.send()
-    if stages:
-        shop.every_stage()
+    shop.every_stage()
     shop.drive(DRIVE_S)
     return shop, delivery
 
@@ -258,7 +256,7 @@ def check_whole(shop, delivery):
             if shop.bench.store.json(name)['ended'] is None]
     assert live == []
     assert shop.bench.paired_record()['connector'] == CONNECTOR
-    assert shop.loop.relay.token == shop.bench.token
+    assert load_config(shop.config_path).token == shop.bench.token
     assert shop.page.reports[-1]['state'] == 'done'
     assert shop.page.reports[-1]['sliced_file_kept'] is not None
     # Within each stream the page opened, sequences only rise (after a restart the relay
@@ -275,7 +273,7 @@ def test_a_delivery_with_no_deploy_is_whole(tmp_path):
     shop, delivery = one_delivery(tmp_path)
     # The number of requests a delivery makes, from the send to its end, which the next
     # tests deploy before each of (read before check_whole, whose own sync is not one).
-    assert shop.link.counted == 43, shop.link.counted
+    assert shop.link.counted == 26, shop.link.counted
     check_whole(shop, delivery)
     assert shop.deploys == []
 
@@ -307,14 +305,14 @@ def test_two_deploys_in_one_delivery_leave_it_whole(tmp_path):
         shop.advance(1)
         shop.loop.tick()
     delivery = shop.send()
-    shop.drive(60)
-    shop.link.deploy_before = shop.link.counted + 3
+    shop.drive(10)                                # printing
+    shop.link.deploy_before = shop.link.counted + 2
     shop.drive(DRIVE_S)
     assert len(shop.deploys) == 2
     check_whole(shop, delivery)
 
 
-@pytest.mark.parametrize('before', [1, 5, 25, 30])
+@pytest.mark.parametrize('before', [1, 5, 13, 22])
 def test_a_relay_that_answers_nothing_for_a_while_is_waited_for(tmp_path, before):
     """A deploy whose replacement takes 90 s to answer: the connector waits and tries again,
     and takes the delivery job up from its record once the new relay answers."""
@@ -350,7 +348,7 @@ def test_a_deploy_while_the_connector_is_off_leaves_the_delivery_to_its_return(t
         shop.loop.tick()
         if shop.printer.commanded:
             break
-    shop.loop.stop()
+    shop.loop.end()
     shop.advance(30)
     shop.deploy('restart', None)
     shop.page.reopen_if_closed()

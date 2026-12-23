@@ -49,7 +49,7 @@ loop on threads of their own and lets only one of them go on at a time.
 
 Three questions are asked by a connector that may hold the lock of its sync answers: `stop`,
 `answer_warning` and `ask_report`. The harness sends no command before their answer, and fails the
-test that makes it.
+test that makes it. Nor does it send one inside the six questions about the network.
 
 **The clock.** Every `do` and every `answer` carries `now` (seconds, monotonic, a float) and `wall`
 (seconds since 1970). Between two of them time stands still, and the process reads no other clock.
@@ -58,6 +58,16 @@ test that makes it.
 printers did since the last line, in order; the key is left out when there is nothing. An event is
 `{"printer": <serial number>, …}` with `"connected": true`, `"connected": false` or
 `"message": {…}`, the last a whole message of the printer's report topic as the printer sends it.
+
+Four more say what a connection goes through and how a message came. A test that does not ask for
+them never sends them:
+
+| Event | What it says |
+|---|---|
+| `"connecting": true` | A try to connect begins |
+| `"failed": <reason>`, with `detail` and `next_try_s` | The try failed, the reason one of `refused`, `timeout`, `no_route` and `access_code`. The next begins with another `connecting` |
+| `"connected": false` with `why` | The connection was lost, in the words of the connection's own end. `"connected": true` may carry `tls_version` |
+| `"raw": <base64>` | A message as its bytes, for one that is not a JSON object, or whose bytes the test compares |
 
 - **When they are read:** as soon as the process reads the line, once it has taken the line's
   clock, and before it begins the command or goes on from the answer. An event that comes with a
@@ -72,9 +82,10 @@ printers did since the last line, in order; the key is left out when there is no
 
 | `do` | Carries | What the process does |
 |---|---|---|
-| `open` | `wire` (1), `home`, `code`, `new_codes`, `rand`, `seconds`, `additions`, `points` | Starts a connector from the settings folder `home`, as `run` does. Sent once, first |
+| `open` | `wire` (1), `home`, `code`, `new_codes`, `rand`, `seconds`, `additions`, `points`, and what a test turns on: `held_sync`, `reports`, `network` | Starts a connector from the settings folder `home`, as `run` does. Sent once, first |
 | `tick` | | One pass of the main loop |
 | `addition` | | Runs the next check of an added printer that is held; `done` carries `ran`, true or false |
+| `held` | | Carries out the held sync that waits to be asked; `done` carries `ran`, true or false |
 | `close` | | Stops as Ctrl-C does, then ends with status 0 |
 
 - `code` is the pairing code offered first and `new_codes` the ones after it, so a test knows them.
@@ -84,6 +95,19 @@ printers did since the last line, in order; the key is left out when there is no
   `warning_report_wait_seconds`. A name left out keeps its value.
 - `additions` is `at_once` or `held`.
 - `points` lists the kill points to ask about. None is asked about by default.
+- `held_sync` true turns the held sync on, as `run` has it. A pass of the main loop that begins one
+  only sets it aside, and the command `held` sends it: its question is an `http` whose body has
+  `hold`. While that is unanswered the harness sends the passes that `run`'s main loop goes on making.
+  Left out, or false, an idle connector syncs at its rhythm.
+- `reports` turns the reports on, with the printers' messages that go with them: `{"boot": …,
+  "platform": {"os": …, "os_version": …, "machine": …, "runtime": …}}`, what the reports and the syncs say of
+  this start and its computer. They go as `run` sends them, as an `http` of
+  `/printer/connector/telemetry`. The first is `connector_started`, with how the earlier start ended from
+  the file `running` in `home`; `close` sends the last. Their waits draw from `rand` too.
+- `network` turns the looking at the network on, with the changes of a printer's address and access code:
+  `{"os": <the system's name>}`, whose tools the connector then asks for. Every look is one of the questions
+  below, on the thread that reads the wire, and moves the clock by what it takes. The connector
+  hears no announcement.
 
 The connector reads and writes its real files in `home`: `config.toml`, `start.json` or
 `start-<printer>.json`, `downloads/`. A test that wants to know the token, the pairing code, the
@@ -94,8 +118,8 @@ What the process does as `run` does, and what it leaves out:
 
 - It takes `run`'s lock on `home`, reads a pairing code stored there before it offers `code`, and
   names the note of a start as `run` does: `start-<printer>.json` for a printer with an id.
-- It sends no telemetry, asks for no held sync, and does not look at the network. A question none of
-  those would need is not on the wire.
+- It sends no report, asks for no held sync, and does not look at the network, but where `open`
+  turns one on.
 - It asks no question for the printer's model. The answer to the model question is the first message
   after each `connected`.
 - An exception out of a pass of the main loop, which `run` logs and goes on from, ends the process
@@ -109,12 +133,18 @@ What the process does as `run` does, and what it leaves out:
 | `sleep` | `seconds` | Nothing but the clock, moved on |
 | `connect` | `printer` (its serial number) | Nothing. The connector began its connection to the printer, for the first time or again; the printer's events begin with this answer |
 | `ask_report` | `printer` | Nothing. The connector asked the printer for a whole report |
-| `upload` | `printer`, `name`, `file` (a path in `home`), `size` | `ok`, or `failed` with a sentence |
+| `upload` | `printer`, `name`, `file` (a path in `home`), `size` | `ok`, or `failed` with a sentence, or `fault` with `kind` and `message`: an error of the connector's own inside the upload, which it catches and reports |
 | `delete` | `printer`, `name` | `outcome` (`removed`, `not_on_printer` or `failed`) and `said` |
 | `start` | `printer`, `name`, `source` (the job's `print_from`, or null) | `accepted` true or false; or `failed`: the command raised, and may have reached the printer |
 | `stop` | `printer`, `sequence_id` | `accepted`: whether the message left for the printer |
 | `answer_warning` | `printer`, `command` (`resume` or `ignore`), `print_error` (a number), `job_id`, `sequence_id` | `accepted`, as for `stop` |
 | `check_addition` | `address`, `ports`, `serial` | `result`: `applied` or the contract's word for why not |
+| `open_port` | `host`, `port`, `timeout` | `outcome`: `open`, `refused`, `silent` or `no_route` |
+| `read_certificate` | `host`, `port`, `timeout` | `certificate`, its bytes (DER) in base64; or `outcome`, as for `open_port` |
+| `run_tool` | `argv`, `timeout` | `output`: what the system's tool printed, or null for one that did not run |
+| `own_address` | `host` | `address`: the computer's own toward `host`, or null |
+| `system_opens` | `host`, `port` | `opens`: true, false, or null where the system has no tool for it |
+| `login` | `host`, `port`, `serial`, `timeout` | `login`: `accepted`, `refused` or `silent`. A try of an access code. The certificate must name `serial` first. The access code is not on the wire |
 | `point` | `point`, `file` | `go`, or `fail` for a note that cannot be written. To end the process here the harness gives no answer and kills it |
 
 `sequence_id` is the text the message to the printer carries. The printer's reply carries it back, and
