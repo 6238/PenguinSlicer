@@ -208,21 +208,30 @@ among `seconds`, the printer's replies among the events, and the names of
 
 | Test file | Tests | What it holds |
 |---|---|---|
-| `test_start_decided.py` | 20 | Already moved: the start rules and the kill points |
+| `test_start_decided.py` | 22 | The start rules, the kill points, and a printer that changes while the start gate is asked |
 | `test_link_faults.py` | 36 | Every fault of the link round one print, and restarts |
-| `test_print_stop_together.py` | 6 | The print stop |
-| `test_warning_answer_together.py` | 4 | The warning answers |
+| `test_print_stop_together.py` | 8 | The print stop |
+| `test_warning_answer_together.py` | 14 | The warning answers |
 
-New tests, each for what the Python tests now show only from inside: a connector killed after a stop
-or a warning answer was sent and started again sends no second one; two syncs that give the same
-warning answer send one message; and a warning answer that has waited for a report is not sent once another
-warning shows.
+New tests, each for what the Python tests show only from inside: a connector killed after a stop
+or a warning answer was sent and started again sends no second one; syncs that give the same
+warning answer send one message; a warning answer that has waited for a report is not sent once another
+warning shows, nor once the relay stops giving it; one pause takes one message whatever the relay
+gives; no answer goes to a print a stop was sent to; a printer's refusal is synced at once; and a printer that
+is busy, silent or gone when the start gate says yes is not started.
+
+**Two rules the harness cannot reach,** because the relay keeps them too and never gives what would
+break them: that a warning answer names the present watch, and that a print stop is acted on before a warning
+answer of the same sync. They are held by the connector's own tests, so unit E writes those two in Rust:
+`test_a_restarted_connector_sends_nothing` and `test_a_stop_sent_holds_every_later_answer_of_that_print`.
 
 **Finished means:** all of these pass with the Python connector as a process, and
-**each planted fault is caught.** The Python test build has these faults to choose from, and a
-test names the tests that must fail for each: the note not written, the second look before the start
-skipped, the evidence of an earlier print taken for this one, a stop sent twice, a warning answer sent on an
-old report, a warning answer sent for another pause.
+**each planted fault is caught.** The test build takes
+[the names of the faults](2026-12-23-rust-connector-plan.md#planted-faults) as its arguments, and
+`CAUGHT_BY` in `test_harness.py` names the tests that must fail for each: among them the note not
+written, the look after the start gate skipped, the evidence of an earlier print taken for this one, a
+stop sent twice, a warning answer sent on an old report, and one sent for another pause. The Rust test
+build has the same faults by the same names, and that test then runs them.
 
 ## Unit E: the run loop
 
@@ -249,7 +258,7 @@ What is easy to miss:
 - `warning_answers_held` and the printer's replies make a sync due at once;
 - the order of things in one pass of the main loop.
 
-**Tests that prove it:** the 66 of unit D with `PENGUIN_TEST_CONNECTOR` naming the Rust test build, and the
+**Tests that prove it:** the 80 of unit D, and `test_harness.py`, with `PENGUIN_TEST_CONNECTOR` naming the Rust test build, and the
 harness's recorded examples. In Rust: `test_connector_run_loop`, `_job_flow`, `_rhythms`, `_start_record`, `_print_stop`, `_warning_answer`,
 `_print_sighting`, `_remove_files`, `_additions`, `_retrying`, `_several_printers`, `_seams_2a`,
 `_review_fixes`, `_closing_branches`, `_keys`, `test_forgetting`, `test_pairing_again` and `test_printer_values_answer`.

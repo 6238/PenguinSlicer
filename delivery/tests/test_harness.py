@@ -244,6 +244,15 @@ CAUGHT_BY = {
             meanwhile=meanwhile, code=code)
         for meanwhile, code in (('someone_prints', 'delivery.printer_busy_at_start'),
                                 ('silent', 'delivery.printer_unreachable_at_start'))},
+    'start-after-the-gates-no': {
+        'another has sent it': (
+            test_start_decided
+            .test_a_connector_refused_at_the_gate_never_starts_what_another_has_sent)},
+    'raised-start-is-refused': {
+        "test_fixed_sequences.py's G12": lambda tmp_path: test_start_decided.starts_case(
+            tmp_path, show_after=None, previous_end='error', linger=True,
+            partial=[(21, 2), (73, 21)], quiet=[(79, 30)], outages=[(33, 34), (72, 23)],
+            whole_after=17, start_fault='after')},
     'evidence-of-an-earlier-print': {
         'a left-over end': (
             test_start_decided.test_a_left_over_end_that_stays_is_a_start_the_printer_ignored)},

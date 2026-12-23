@@ -695,9 +695,9 @@ def test_a_404_page_on_the_ok_acknowledgement_never_blocks_the_queue(tmp_path):
     assert any('could not acknowledge' in line for line in shop.logged)
     shop.drive(120)
     assert shop.status()['current'] is None
-    asked = len(shop.link.calls)
-    shop.drive(120)                                 # it has nothing left to acknowledge
-    assert not [name for _at, name in shop.link.calls[asked:] if name == 'ack']
+    # It was acknowledged again, once: nothing is left waiting to be said.
+    assert [path for _m, path in shop.link.delivered if path.endswith('/ack')] == \
+        [f'/printer/connector/jobs/{job_id}/ack']
     shop.printer._snapshot = shop.printer._idle()
     shop.drive(10)
     second = shop.send()                            # accepted: the queue is free

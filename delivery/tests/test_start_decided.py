@@ -18,7 +18,7 @@ from penguin_delivery_relay import deliveries as dl
 
 import link_faults
 from harness import (FRESH_REPORT_SECONDS, START_SETTLE_SECONDS, START_SLOW_SECONDS,
-                     ProcessShop)
+                     SYNC_INTERVAL, ProcessShop)
 from link_faults import (PROPERTY_GUARD_SECONDS, PROPERTY_SETTINGS, ConnectorDied,
                          check_start_path)
 from test_link_faults import assert_no_tight_loop, assert_truthful, assert_truthful_reports
@@ -339,6 +339,39 @@ def test_a_printer_slow_to_show_the_print_is_not_failed_and_gets_no_second_start
     assert seen['resend'][0] == 409
     assert shop.report(job_id)['state'] == 'done'
     assert len(shop.printer.started) == 1 and model.overlaps == []
+
+
+def test_a_connector_refused_at_the_gate_never_starts_what_another_has_sent(tmp_path):
+    """Two connectors with one pairing have both uploaded the file. The second is granted the
+    start, sends it and is gone for good; the printer has not shown the print when the first
+    hears the gate's no, so only that no keeps it from a second start command."""
+    shop = ProcessShop(tmp_path)
+    model = PrinterModel(shop, show_after=90, print_seconds=60)
+    shop.online()
+    second = shop.second_connector()
+    shop.loops.remove(second)                       # it runs only while the first is at the gate
+    original = shop.printer.start
+
+    def start_then_die(name):
+        shop.printer.start = original
+        original(name)
+        raise ConnectorDied()
+
+    def the_second_starts_it():
+        shop.printer.start = start_then_die
+        with pytest.raises(ConnectorDied):
+            for _second in range(4 * int(SYNC_INTERVAL)):
+                shop.advance(1)
+                second.tick()
+        second.end()
+
+    shop.link.before['start'] = the_second_starts_it
+    job_id = shop.send()
+    assert shop.drive(900, lambda: shop.final(job_id))
+    assert len(shop.printer.uploads) == 2           # both had come as far as the gate
+    assert len(shop.printer.commanded) == 1 and model.overlaps == []
+    assert shop.report(job_id)['state'] == 'done'
+    assert_truthful(shop, job_id)
 
 
 def test_stop_following_then_a_resend_waits_for_the_earlier_start(tmp_path):

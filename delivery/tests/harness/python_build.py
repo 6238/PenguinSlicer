@@ -398,6 +398,26 @@ def _look_after_the_gate():
     Printer.snapshot, run_loop.PrinterRun._start = snapshot, start
 
 
+def _gates_no_is_yes():
+    real = RelayClient.start_gate
+
+    def start_gate(self, *args, **kwargs):
+        outcome = real(self, *args, **kwargs)
+        return 'start' if outcome == 'refused' else outcome
+    RelayClient.start_gate = start_gate
+
+
+def _raised_start_is_refused():
+    real = Printer.start
+
+    def start(self, *args, **kwargs):
+        try:
+            return real(self, *args, **kwargs)
+        except OSError:
+            return False
+    Printer.start = start
+
+
 def _evidence_of_an_earlier_print():
     run_loop.StartHold._end_counts = lambda self, now: True
 
@@ -472,6 +492,8 @@ def _another_watch():
 FAULTS = {
     'skip-the-note': lambda: None,
     'skip-the-look-after-the-gate': _look_after_the_gate,
+    'start-after-the-gates-no': _gates_no_is_yes,
+    'raised-start-is-refused': _raised_start_is_refused,
     'evidence-of-an-earlier-print': _evidence_of_an_earlier_print,
     'stop-sent-again': _stop_sent_again,
     'warning-answer-sent-again': _warning_answer_sent_again,

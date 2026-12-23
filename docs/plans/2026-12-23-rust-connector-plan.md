@@ -148,6 +148,8 @@ them.
 |---|---|
 | `skip-the-note` | Sends the start command without the note that says `sending` |
 | `skip-the-look-after-the-gate` | Starts on the picture it took before the start gate |
+| `start-after-the-gates-no` | Takes the start gate's `refused` for `start` |
+| `raised-start-is-refused` | Takes a start command that raised for one the printer refused, so nothing holds the printer |
 | `evidence-of-an-earlier-print` | Takes any end that names the file for the end of this print |
 | `stop-sent-again` | Forgets which print stops it acted on |
 | `warning-answer-sent-again` | Forgets which warning answers it acted on, and the pause it answered |
