@@ -70,9 +70,27 @@ form of those two calls does not change. The files are signed with nobody's name
 
 ## Seen and believed
 
-Every test above runs on Linux, and the build workflow runs them on Mac and Windows too. Until it
-has run, what the code does there is believed: that Windows lets a running program be renamed and
-not deleted, that `LockFile` on the first byte meets the lock Python takes with
-`msvcrt.locking`, that a Mac keeps no quarantine on a file the connector downloaded itself, and
-that a Mac or a virus scanner looks at a new program for less than the 30 seconds it is given. The
-code for both systems passes the compiler's and the linter's checks on Linux.
+**Seen** on GitHub's computers on Wed 2026-12-23
+([the run](https://github.com/6238/PenguinSlicer/actions/runs/51291028035), of a pull request): the
+whole fast suite passes on macOS 15 (Apple's own processor), Windows Server 2022 and Ubuntu 24.04, and
+each released file starts there and says its code id. Two tests of folder modes are left out on
+Windows, which has none, and one of Ctrl-C in a program that waits runs on Windows alone.
+
+| System | What was seen |
+|---|---|
+| Each | The update: the new program takes the old one's place and runs with what was typed; every failed update leaves the old one. The lock and the Python connector's keep each other out |
+| Windows | A running program can be renamed. It cannot be deleted, so the one set aside goes at the next start. A server that is not there takes two seconds to be refused, so that start waits four |
+| Mac | A program with its stamp changed runs again once signed with nobody's name. A file that begins as a Mac program and is none was handed to `/bin/sh` by Rust's usual way of starting a program, and ended with the shell's status 126. The connector now has the system start it, which refuses it (`swap::never_by_a_shell`) |
+
+A Mac program, one for both kinds of processor, is 3.4 MB (1.9 MB in its zip), the Windows one 2.0 MB
+and the Linux one 2.2 MB.
+
+**Believed**, since no computer of a user's has run it:
+
+- that the Mac file runs on Apple's Intel computers and on macOS 11, and the Windows file on Windows
+  10 and 11;
+- what a browser, Gatekeeper, SmartScreen or a virus scanner does with the file, and that any look they take
+  at a new program is shorter than the 30 seconds it is given;
+- that a Mac keeps no quarantine on a file the connector downloaded itself;
+- that the system's own certificates let it reach the hosted address: every test talks to loopback
+  over plain HTTP.

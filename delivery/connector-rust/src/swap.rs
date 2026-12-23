@@ -2,7 +2,7 @@
 //!
 //! A program is never written over: this one is renamed aside, then the new one is renamed into
 //! its place. When the second rename fails, the first is undone. Windows lets a running
-//! program be renamed and not deleted (believed), so the one set aside is removed at the next
+//! program be renamed and not deleted, so the one set aside is removed at the next
 //! start, as every leftover of an update is.
 
 use std::ffi::OsString;

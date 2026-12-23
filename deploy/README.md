@@ -40,7 +40,9 @@ with where, or believed.
 
 ## The connector version
 
-Built Wed 2026-12-23 against stand-ins only; no real build has been fetched yet. The Rust printer
+Built Wed 2026-12-23 against stand-ins. That day a pull request's real build was fetched by hand with
+this code, matched its digest and its report, and was refused as a pull request's; the bucket and a
+build of `main` have not been met yet. The Rust printer
 connector's programs are built by GitHub Actions, never here. A deploy finds the **connector
 version** of its commit, keeps it in the bucket `penguinslicer-connector`, and puts its files into
 `front/connector-version/` of the files it sends to Railway (`penguin_deploy/connector_version.py`,

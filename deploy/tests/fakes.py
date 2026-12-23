@@ -370,8 +370,11 @@ class FakeGitHub:
     SEEN (read-only calls on public repositories, Wed 2026-12-23): a run's keys, its `path`, its
     `display_title` the workflow's `run-name`, a fork's run naming the fork as `head_repository`
     and the repository asked as `repository`; an artifact's `digest`, `expired` and `created_at`;
-    the zip's address answering 302 to another host with a signed query. BELIEVED (GitHub's
-    documentation): the `event`, `branch` and `head_sha` filters, 204 to a request for a build,
+    the zip's address answering 302 to another host with a signed query; and, with a real run of
+    this repository's that day, the packed results downloaded whole and equal to their digest,
+    the `head_sha` filter giving that commit's run alone, and a pull request's run absent from a
+    list asked by `event` and `branch`. BELIEVED (GitHub's
+    documentation): 204 to a request for a build,
     410 for results no longer kept. A new run is listed at once here; at GitHub it may take
     some seconds (BELIEVED)."""
 

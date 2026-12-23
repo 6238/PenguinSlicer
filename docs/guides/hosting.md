@@ -332,8 +332,8 @@ Until it is made, the owner or an agent runs the deploy command after each merge
 A second form of the printer connector is being built: one program for each of Mac, Windows and
 Linux. GitHub builds the three when a change to them reaches `main`. A deploy takes them from
 GitHub, checks them, keeps them in the bucket `penguinslicer-connector` and sends them to Railway
-with the front server. None of this has run against the real GitHub or the real bucket yet, and
-no page links to the programs.
+with the front server. GitHub has built all three, on Wed 2026-12-23. No deploy has taken them yet, the bucket has not been
+made, and no page links to the programs.
 
 **An ordinary deploy never waits for them and never fails because of them.** When the programs of
 its commit cannot be had, because GitHub is still building, the build failed, or GitHub or
