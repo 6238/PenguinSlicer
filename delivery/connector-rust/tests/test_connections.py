@@ -386,7 +386,7 @@ class StatusPort(ConnectionsCase):
         mute = socket.create_server(("127.0.0.1", 0))
         self.addCleanup(mute.close)
         for port, reason, detail in (
-                (refusing, "refused", ""), (silent.port, "timeout", "did not answer the login"),
+                (refusing, "refused", "the connection was refused"), (silent.port, "timeout", "did not answer the login"),
                 (turns_down.port, "other", "Server unavailable"),
                 (mute.getsockname()[1], "timeout", "timed out"),
                 (self.printer("tls_fail").mqtt_port, "tls", "")):

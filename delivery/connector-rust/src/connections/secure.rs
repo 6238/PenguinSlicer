@@ -250,15 +250,10 @@ fn until_readable(tcp: &TcpStream, left: Option<Left>, over: &AtomicBool) -> io:
     }
 }
 
-/// An error of the system's, with one word for a wait that was too long, whatever this system
+/// An error of the system's, with one kind for a wait that was too long, whatever this system
 /// calls it.
 fn in_time(error: io::Error) -> io::Error {
-    match error.kind() {
-        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => {
-            io::Error::new(io::ErrorKind::TimedOut, "timed out")
-        }
-        _ => error,
-    }
+    if error.kind() == io::ErrorKind::WouldBlock { io::ErrorKind::TimedOut.into() } else { error }
 }
 
 /// The certificate the device at `host` shows, and nothing sent to it but the handshake. For
