@@ -125,16 +125,15 @@ answer or did not act on it, answer the warning on the printer's touchscreen.
 
 Some warnings must be answered at the printer, and the card then shows no buttons:
 
-- every warning that is not about a camera or the build plate, such as one about the filament, the nozzle, a
-  temperature or a motor;
+- every warning whose error code is not under
+  [Try again and Ignore and continue](send-step.md#try-again-and-ignore-and-continue), such as one about the
+  filament, the nozzle, a temperature or a motor;
 - any warning on a printer that is not an H2S.
 
-If an H2S pauses on one of these warnings and the card shows no buttons, the printer connector may be older than
-this feature. [Restart it](run-the-printer-connector.md#restart-it) once, on its computer. The print goes on waiting
-meanwhile.
+If an H2S pauses on a warning whose code is listed there and the card shows no buttons, the printer connector may be older than
+these buttons. Restart it once, on the computer it runs on. The print goes on waiting meanwhile.
 
 Nobody has yet answered a warning from PenguinSlicer on a real printer.
-[Try again and Ignore and continue](send-step.md#try-again-and-ignore-and-continue) lists the error codes.
 
 ## When a print ends
 

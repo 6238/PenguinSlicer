@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="dea53d03b3a0d53e74e79974d3563fe161fb803677c0225d8a8e454090254388">
+<meta name="penguin-docs-inputs" content="6e4b54c01ebb3bf3dd47a0947e149e9fa02fff9f9c1370ce268f51c2efc4225a">
 <title>4. Watch a print and stop it · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -163,15 +163,14 @@ the card shows what the printer stopped on next. If the card says that the print
 answer or did not act on it, answer the warning on the printer's touchscreen.</p>
 <p>Some warnings must be answered at the printer, and the card then shows no buttons:</p>
 <ul>
-<li>every warning that is not about a camera or the build plate, such as one about the filament, the nozzle, a
-temperature or a motor;</li>
+<li>every warning whose error code is not under
+<a href="/docs/send-step#try-again-and-ignore-and-continue">Try again and Ignore and continue</a>, such as one about the
+filament, the nozzle, a temperature or a motor;</li>
 <li>any warning on a printer that is not an H2S.</li>
 </ul>
-<p>If an H2S pauses on one of these warnings and the card shows no buttons, the printer connector may be older than
-this feature. <a href="/docs/run-the-printer-connector#restart-it">Restart it</a> once, on its computer. The print goes on waiting
-meanwhile.</p>
-<p>Nobody has yet answered a warning from PenguinSlicer on a real printer.
-<a href="/docs/send-step#try-again-and-ignore-and-continue">Try again and Ignore and continue</a> lists the error codes.</p>
+<p>If an H2S pauses on a warning whose code is listed there and the card shows no buttons, the printer connector may be older than
+these buttons. Restart it once, on the computer it runs on. The print goes on waiting meanwhile.</p>
+<p>Nobody has yet answered a warning from PenguinSlicer on a real printer.</p>
 <h2 id="when-a-print-ends">When a print ends</h2>
 <p>When a print ends, the printer-status icon goes back to Free at once, since the printer can take
 the next print. A badge on the printer glyph of the icon says how the print ended:</p>
