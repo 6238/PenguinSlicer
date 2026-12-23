@@ -233,6 +233,12 @@ at hand.
   the counts; places count from 0 (unit 0 slot 1 is the
   slot users call slot 2), and `--event send --json` prints the whole lines with the sources
   the printer reported ([the line of a send](contracts/relay-caller.md#the-line-of-a-send)).
+- **Who runs which printer connector** is read with `make -C front log ARGS="--report connectors --since 7d"`:
+  one line for each printer connector heard, Rust or Python, with its code, its system and when it was last heard.
+- **The printer connector exists twice,** in Python (`delivery/connector/`) and in Rust
+  ([delivery/connector-rust/](delivery/connector-rust/README.md)). A change to a Python file fails
+  `delivery/tests/test_ported_from_python.py` until the Rust one has it too or the port list says why not.
+  `delivery/connector-rust/scripts/harness.sh` runs the tests of the relay and the connector together with the Rust one.
 - **Every reading of Onshape is a believed table:** the reader's rows and the units, kind,
   parts and definition readers in `front/src/penguin_front/pick_reading.py`, the export's
   values in `picks.py`, the fake's answers in `contracts/examples/onshape-interface/` and
