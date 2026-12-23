@@ -253,10 +253,19 @@ impl Changes {
 
     fn not_read(&self, change: &Value) {
         // Its keys alone: a value may be a secret.
-        let mut keys: Vec<_> = change.as_object().map(|own| own.keys().collect()).unwrap_or_default();
-        keys.sort();
-        let keys: Vec<_> = keys.into_iter().map(|key| format!("'{key}'")).collect();
-        let shown: String = format!("[{}]", keys.join(", ")).chars().take(120).collect();
+        let shown = match change {
+            Value::Object(own) => {
+                let mut keys: Vec<_> = own.keys().map(|key| format!("'{key}'")).collect();
+                keys.sort();
+                format!("[{}]", keys.join(", ")).chars().take(120).collect()
+            }
+            Value::Array(_) => "list".to_owned(),
+            Value::String(_) => "str".to_owned(),
+            Value::Bool(_) => "bool".to_owned(),
+            Value::Number(own) => if own.is_f64() { "float" } else { "int" }.to_owned(),
+            // None was given.
+            Value::Null => return,
+        };
         if self.state().unread_said.replace(shown.clone()).as_ref() != Some(&shown) {
             let text = "PenguinSlicer gave a change of the printer's connection of a shape this version does \
                         not read; it is not taken";

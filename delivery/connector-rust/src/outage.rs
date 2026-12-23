@@ -169,6 +169,8 @@ impl State {
     fn begin(&mut self, now: f64) {
         if self.began_at.is_none() {
             self.began_at = Some(now);
+            // One wished for in an outage that ended is not made in this one.
+            self.given = self.wishes;
             self.now = Now::default();
             self.version += 1;
         }
@@ -335,7 +337,7 @@ impl Outage {
     pub fn take_probe(&self, probe: Probe, wish: u64) {
         let now = self.clock.now();
         let mut state = self.state();
-        state.given = wish;
+        state.given = state.given.max(wish);
         state.now.other_serial_end.clone_from(&probe.other_serial_end);
         (state.now.probe, state.now.probe_at) = (Some(probe), Some(now));
         if state.began_at.is_some() && state.wishes == wish {
@@ -675,6 +677,21 @@ mod tests {
         assert!(outage.probe_due());
         probed(&outage, silent());
         outage.failed(ConnectReason::Refused);
+        assert!(outage.probe_due());
+    }
+
+    /// The comparison with the Python connector found this one.
+    #[test]
+    fn a_probe_wished_for_in_an_outage_that_ended_is_not_made_in_the_next() {
+        let (_, outage) = outage(|_| {});
+        outage.failed(ConnectReason::Timeout);
+        let wish = outage.last_try().wish;
+        outage.heard();
+        outage.lost();
+        assert!(!outage.probe_due());
+        // Nor does the end of a probe that began before it count for the next one's try.
+        outage.failed(ConnectReason::Timeout);
+        outage.take_probe(silent(), wish);
         assert!(outage.probe_due());
     }
 
