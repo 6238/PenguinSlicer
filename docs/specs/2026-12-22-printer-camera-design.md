@@ -36,9 +36,9 @@ over. On the H2S it shows about the back two thirds of the plate, not the front 
 
 ## What a user sees
 
-**Show the camera** is in three places: the printer details, the Send step while the printer is
-free, and beside a printer's warning, where
-[the work on warnings](#the-work-on-warnings) places it.
+**Show the camera** is in the printer details, and on the Send step while the printer is free. On the print
+card the same picture is behind **Take a picture**, [whenever the print waits for a person or has
+failed](#on-the-print-card).
 
 Pressing it shows "Taking a picture…", then the camera picture with "Taken at 4:12:07 pm" and a
 button **Take a new picture**. A picture more than a minute old says how old it is. Nothing is
@@ -374,11 +374,22 @@ The user judges by the time under the picture, so that time has to be trustworth
   newer.
 - **Not covered:** a delay inside the camera itself, believed to be under a second.
 
+### On the print card
+
+Somebody who is not next to the printer needs the picture most when a print has stopped. So the card offers it
+whenever the print waits for a person, whatever the reason: a warning that can be answered here or not, an answer on its
+way or refused, a pause with no message. The card of a print that failed offers it too, until the printer begins
+another print. The Send step's own **Show the camera** stands back meanwhile, so that one screen has one button.
+
+The picture belongs to its print. It stays on the card, with its time, when the warning changes, when an answer goes,
+when the print goes on and when it fails, until the user presses **Close the camera** or a new one has come.
+What a user sees when there is no picture is the same as in the printer details.
+
 ### The work on warnings
 
 [It](2026-12-22-printer-warnings-design.md) decides which warnings a user may pass over and where. This
 design gives it a picture of a named printer, in any printer state in which the printer
-connector reaches the printer, a paused print included. The print card offers it beside the warning, and no
+connector reaches the printer, a paused print included. [The print card](#on-the-print-card) offers it, and no
 answer waits for it.
 
 ### The Rust printer connector

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="645830fced9cf4dca098bffe6f61ee1c1c8f295dd5404350cb7043e7b247f28f">
+<meta name="penguin-docs-inputs" content="f27eaaf7ecd46f2868c9e94ff07f2731be49fb969aa154675cb323e0f1ec5fa7">
 <title>4. Watch a print and stop it · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -91,6 +91,9 @@ card's head reads Waiting for a person. An amber message quotes the printer's ow
 the printer's error code. Do what the printer's touchscreen asks, and the print goes on. It is a
 pause, not an end. If the message is about the printer's camera or its build plate, you may be able to answer it from
 here: see <a href="/docs/watch-a-print#answer-a-warning">Answer a warning</a>.</p>
+<p>If you are in another room, press <strong>Take a picture</strong> on the card. It is there whenever the printer waits for someone,
+whatever the message says, on a printer whose camera PenguinSlicer can read. The picture stays on the card, with the time
+it was taken, until you press <strong>Close the camera</strong> or take a new one.</p>
 <p>While the print is on its way and the printer has not been told to start, the card offers
 <strong>Cancel sending</strong>. Cancelling stops everything before the printer begins, and the step says
 &quot;Sending cancelled. Nothing reached Shop H2S and nothing will print.&quot; The sliced parts stay
@@ -149,7 +152,7 @@ correct the build plate.</li>
 <li><strong>Ignore and continue</strong> goes on with the print without that check. A question names the risk first.
 <strong>Go back</strong> closes it and changes nothing.</li>
 </ul>
-<p>When PenguinSlicer can take a picture with the printer's camera, <strong>Take a picture</strong> stands beside them. The
+<p><strong>Take a picture</strong> stands beside them on a printer whose camera PenguinSlicer can read. The
 picture is there to help you decide. The buttons work without one, and PenguinSlicer does not judge what it shows.</p>
 <p>Anyone in the Onshape group can answer, and the card names who did. One press answers one warning. If the
 printer then stops on another check, or on the same one again, the card asks again.</p>
@@ -164,14 +167,14 @@ press <strong>Take a picture</strong>. To give the print up, press <strong>Stop 
 <p>Once you confirm, the buttons go and the card says that it is waiting for the printer. Then the print goes on, or
 the card shows what the printer stopped on next. If the card says that the printer did not accept the
 answer or did not act on it, answer the warning on the printer's touchscreen.</p>
-<p>Some warnings must be answered at the printer, and the card then shows no buttons:</p>
+<p>Some warnings must be answered at the printer, and the card then shows neither of these two buttons:</p>
 <ul>
 <li>every warning whose error code is not under
 <a href="/docs/send-step#try-again-and-ignore-and-continue">Try again and Ignore and continue</a>, such as one about the
 filament, the nozzle, a temperature or a motor;</li>
 <li>any warning on a printer that is not an H2S.</li>
 </ul>
-<p>If an H2S pauses on a warning whose code is listed there and the card shows no buttons, the printer connector may be older than
+<p>If an H2S pauses on a warning whose code is listed there and the card shows neither, the printer connector may be older than
 these buttons. Restart it once, on the computer it runs on. The print goes on waiting meanwhile.</p>
 <p>Nobody has yet answered a warning from PenguinSlicer on a real printer.</p>
 <h2 id="when-a-print-ends">When a print ends</h2>

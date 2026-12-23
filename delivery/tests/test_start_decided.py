@@ -544,6 +544,37 @@ def test_a_left_over_end_after_both_restart_lets_no_second_start_go(tmp_path):
     assert shop.report(first)['state'] == 'done'
 
 
+def test_a_relay_wrong_about_an_end_lets_no_second_start_go(tmp_path, monkeypatch):
+    """The connector's own half of the rule above. The relay here takes the left-over end at
+    once, says the first print is done and takes the next send; the restarted connector holds
+    the printer all the same, since the start said ended is young, and the first print shows."""
+    monkeypatch.setattr(dl, 'RESTORED_VANISH_SECONDS', 0)
+    shop = Shop(tmp_path)
+    model = PrinterModel(shop, show_after=100, lingering='finished', print_seconds=600)
+    shop.online()
+    first = shop.send()
+    seen = {}
+
+    def die():
+        raise ConnectorDied()
+
+    def after_command():
+        shop.at(5, shop.restart_relay)
+        shop.at(10, die)
+        shop.at(15, lambda: seen.update(first=shop.report(first)['state'], sent=resend(shop)))
+        shop.at(60, lambda: seen.update(stage=shop.report(seen['sent'][1])['stage']))
+
+    shop.printer.after_start = after_command
+    assert drive_with_deaths(shop, 1200, lambda: 'stage' in seen
+                             and shop.final(seen['sent'][1])), seen
+    assert (seen['first'], seen['sent'][0]) == ('done', 202), seen
+    assert seen['stage'] == 'waiting_for_earlier_print'
+    assert model.overlaps == [], model.overlaps
+    assert len(shop.printer.commanded) == 1, shop.printer.commanded
+    second = shop.report(seen['sent'][1])
+    assert second['error']['code'] == 'delivery.printer_busy_at_start', second
+
+
 def test_a_hold_from_the_note_counts_the_watched_time_once_when_it_takes_the_gates_age(
         tmp_path):
     """Review 6, defect 1: the connector restarts 10 s after the start command, so its hold

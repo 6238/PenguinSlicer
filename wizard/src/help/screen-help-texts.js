@@ -1254,7 +1254,13 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
             "bold": "Stop print"
           },
           {
-            "text": " while it prints. On an H2S you can answer some printer warnings. The last-print card says how it ended. Send stays off while the printer is printing and while it reports another nozzle than one you picked. For a P2S, choose "
+            "text": " while it prints. At a printer warning, "
+          },
+          {
+            "bold": "Take a picture"
+          },
+          {
+            "text": " shows it. On an H2S you can answer some. Send stays off while the printer is printing and while it reports another nozzle than one you picked. For a P2S, choose "
           },
           {
             "bold": "Download the sliced file"
@@ -1269,7 +1275,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Send step and the print card",
       "href": "/docs/send-step"
     },
-    "source": "e29df99794bff58c9ecf6a317a7e1b34dc3b6f556fe2ac9104ac3efa47a413cd"
+    "source": "4850c7b5d02ae77b1db8a8c9bb1ae1f9312c4e96fa4bb5283405006fb365b916"
   },
   "step-settings": {
     "title": "The Settings step",

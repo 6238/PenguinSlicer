@@ -9,7 +9,8 @@ import { installDocument } from './fakes/dom.js';
 import * as S from '../src/sentences.js';
 
 installDocument();
-const { createCameraView, takenLine } = await import('../src/panel/camera-view.js');
+const { createCameraView } = await import('../src/panel/camera-view.js');
+const { takenLine } = await import('../src/camera.js');
 
 const CAMERA = { can_ask: true, why: null };
 const H2S = { id: 'p1', name: 'Shop H2S', camera: CAMERA };

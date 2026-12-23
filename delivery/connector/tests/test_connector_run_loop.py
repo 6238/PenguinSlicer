@@ -1530,11 +1530,12 @@ class TestHowAStartIsDecided(RunLoopTestCase):
     def test_a_previous_start_the_relay_saw_end_holds_nothing(self):
         """The final review: after a restart during a print that then finished, the next
         send waited three minutes for the rebuilt hold, though the relay had followed that
-        print to its end. The relay's word that it ended settles it at once."""
+        print to its end. The relay's word that it ended settles it at once, for a start as
+        old as the settle time."""
         self.printer.starts_running = True
         loop = self.make_paired()
-        previous = {'id': 'j00000001', 'filename': 'other_part.gcode.3mf', 'age_s': 30,
-                    'ended': True}
+        previous = {'id': 'j00000001', 'filename': 'other_part.gcode.3mf',
+                    'age_s': int(rl.START_SETTLE_SECONDS), 'ended': True}
         self.printer.set(dict(running('other_part-j00000001'), state='finished'))
         self.at_sleep(loop, {1: lambda: self.printer.set(IDLE)})
         self.deliver(loop, dict(JOB, previous_start=previous))
@@ -1543,6 +1544,42 @@ class TestHowAStartIsDecided(RunLoopTestCase):
         self.assertEqual(self.relay.acks, [('j8f3a2c1', True, None)])
         self.assertLessEqual(sum(self.clock.slept), rl.PRINTER_POLL_SECONDS)
         self.assertFalse(self.lines('waiting for the printer to show what became of'))
+
+    def test_a_young_previous_start_said_ended_still_holds_the_printer(self):
+        """The relay may be wrong (it once took an end left over from the print before for
+        this one's): the printer shows that print later, and no second start goes."""
+        loop = self.make_paired()
+        previous = {'id': 'j00000001', 'filename': 'other_part.gcode.3mf', 'age_s': 10,
+                    'ended': True}
+        self.printer.set(dict(running('other_part-j00000001'), state='finished'))
+        self.at_sleep(loop, {3: lambda: self.printer.set(running('other_part-j00000001'))})
+        self.deliver(loop, dict(JOB, previous_start=previous))
+        self.assertEqual(self.relay.ack_codes, ['delivery.printer_busy_at_start'])
+        self.assertEqual(self.printer.starts, [])
+
+    def test_a_print_that_truly_ended_young_holds_the_next_until_its_start_is_five_minutes_old(
+            self):
+        """The price of the rule above: the next send waits, says so, can be cancelled, and
+        then prints."""
+        self.printer.starts_running = True
+        loop = self.make_paired()
+        previous = {'id': 'j00000001', 'filename': 'other_part.gcode.3mf', 'age_s': 200,
+                    'ended': True}
+        self.printer.set(dict(running('other_part-j00000001'), state='finished'))
+        stages = []
+        original = loop._stage
+
+        def stage(job_id, name, **fields):
+            stages.append(name)
+            original(job_id, name, **fields)
+
+        loop._stage = stage
+        self.deliver(loop, dict(JOB, previous_start=previous))
+        self.assertEqual(self.relay.acks, [('j8f3a2c1', True, None)])
+        self.assertIn('waiting_for_earlier_print', stages)
+        waited = sum(self.clock.slept)
+        self.assertGreaterEqual(waited, 100 - rl.PRINTER_POLL_SECONDS)
+        self.assertLessEqual(waited, 100 + 2 * rl.PRINTER_POLL_SECONDS)
 
     def test_a_held_wait_stays_in_one_stage_while_the_printer_is_slow_to_report(self):
         """The final review: the stage flipped between waiting_for_earlier_print and

@@ -31,7 +31,7 @@ The print card shows the printer's sentence and code, then:
 |---|---|---|---|
 | **Try again** | Sent at once. The printer makes its check again | After the question | Not offered |
 | **Ignore and continue** | After a question that names the risk | After the question | After a question that names the risk |
-| **Take a picture** | When a picture can be taken | When a picture can be taken | When a picture can be taken |
+| **Take a picture** | When PenguinSlicer can read the printer's camera | The same | The same |
 | **Stop print** | As for any print | As for any print | As for any print |
 
 The question at a Bed warning: "Is the build plate in place and clear?", then the risk. **Try again** asks it too, and adds that the
@@ -56,7 +56,8 @@ While an answer is on its way, both buttons are off and the card names who press
 | An earlier answer to this pause went, or may have gone, or the printer was sent a stop | "This warning can no longer be answered from PenguinSlicer." and to answer on the printer's screen. No buttons |
 
 The camera picture stands on the card above the buttons, with its time and, when the printer's light was off,
-that it may be dark. One that failed says so. When none can be taken, **Take a picture** is not there.
+that it may be dark. One that failed says so. A pause that cannot be answered here, and a print that failed, have
+**Take a picture** too ([the camera's design](2026-12-22-printer-camera-design.md#on-the-print-card)).
 An older printer connector gives no set buttons.
 
 For a Camera or Bed warning the sentence about the printer's screen also says that the warning can be
@@ -147,10 +148,9 @@ job, `job_attr` bits 4 to 7 above 1) offers no buttons.
 
 ## The camera's place
 
-[The camera](2026-12-22-printer-camera-design.md) takes the picture. The relay asks it one thing: can a
-camera picture be taken of this printer now? The wizard asks it for one thing: take a picture of this
-printer, and give it with when it was taken and whether the light was on. The picture shown is of this pause; at the
-next pause the card starts without one.
+[The camera](2026-12-22-printer-camera-design.md) takes the picture. The wizard asks it for one thing: take a picture of this
+printer, and give it with when it was taken and whether the light was on. The picture shown is of this print and says
+when it was taken; it stays through the next pause.
 
 ## What changes elsewhere
 
