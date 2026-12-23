@@ -22,6 +22,7 @@ is a contract like any other, and a change to it follows the rules of
 - [Tests on each side](#tests-on-each-side)
 - [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
+- [A camera picture](#a-camera-picture)
 
 ## Every request
 
@@ -50,12 +51,12 @@ is a contract like any other, and a change to it follows the rules of
   abilities, names joined by commas in alphabetical order. No header means none, a name the
   reader does not know is ignored, and only the first 512 characters are read. Each side
   uses a new thing only when the other side has listed its name, read afresh from each
-  request or answer, which replaces the last. The names are `fault_codes`,
+  request or answer, which replaces the last. The names are `camera_picture`, `fault_codes`,
   `filament_sources`, `print_stop`, `printer_messages`, `printer_values`, `remove_files`,
   `several_printers` and the three of
   [a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
   (`connection_change`, `connection_value_access_code`, `connection_value_address`), and each
-  side lists all ten. `several_printers` is the one ability the relay does not wait for: a
+  side lists all eleven. `several_printers` is the one ability the relay does not wait for: a
   connector that does not list it is given no delivery job and no printer
   ([several printers](#several-printers-and-other-bambu-lab-models)). The relay keeps the
   list a paired connector sent in its last request heard, in memory, and calls the
@@ -183,8 +184,9 @@ cut: `gcode_state`, `stg_cur`, `mc_print_stage`, `mc_print_sub_stage`, `print_er
 `mc_print_error_code`, `hms`, `mc_percent`, `mc_remaining_time`, `layer_num`,
 `total_layer_num`, `gcode_file_prepare_percent`, `subtask_name`, `subtask_id`, `task_id`,
 `job_id`, `print_type`, `nozzle_diameter`, `nozzle_type`, `flag3`, `device`, `ams`,
-`vt_tray`, `vir_slot`, `command`, `result`, `reason`, `fun`, `home_flag`, `aux` (the last
-three, from which the relay reads a model's storage card and signing).
+`vt_tray`, `vir_slot`, `command`, `result`, `reason`, `fun`, `home_flag`, `aux` (these last
+three, from which the relay reads a model's storage card and signing), `ipcam` and
+`lights_report` (the camera's address and the lights).
 
 `job_progress.stage` is one of `waiting_for_printer`, `waiting_for_earlier_print`,
 `downloading`, `uploading`, `starting` and `start_not_shown`; `downloading` and `uploading`
@@ -208,7 +210,7 @@ not know is read as not known.
 **The answer** ([example](examples/connector-relay/sync-answer-printers.json)). `jobs`,
 `connection_changes`, `printers`, `forget`, `connector_name`, `model_marks`, `holds` and
 `stopping` are in every answer to a connector that lists `several_printers`; `print_stops`,
-`remove`, `values_asked`, `assign` and `token` are left out when there is nothing to give:
+`remove`, `values_asked`, `pictures_asked`, `assign` and `token` are left out when there is nothing to give:
 
 | Field | Meaning |
 |---|---|
@@ -217,6 +219,7 @@ not know is read as not known.
 | `job`, `print_stop`, `connection_change` | Retired on Thu 2026-12-17 as single values, by `jobs`, `print_stops` and `connection_changes`. A connector that does not list `several_printers` is answered `{"job": null, "jobs": [], "holds": true, "stopping": <as below>}` and nothing else ([several printers](#several-printers-and-other-bambu-lab-models)) |
 | `holds` | `true`: this relay holds an idle sync that asks to be held. A connector holds no sync with a relay that does not say so |
 | `stopping` | `true` while the relay stops for a deploy: the connector then waits a short random time before its next sync |
+| `pictures_asked` | The camera pictures to take, given only to a connector that lists `camera_picture` ([a camera picture](#a-camera-picture)) |
 | `printer_messages` | Whether the connector is to send the printer's messages in its telemetry: `true` or `false`; left out means `false`. Given only to a connector whose sync lists the ability `printer_messages` |
 | `printer_messages_filter` | Given with `printer_messages` `true`: which of the printer's messages the connector leaves out as unchanged ([the filter](#the-filter-of-the-printers-messages)), `{"ignored_paths": [<key path>, ...], "pass_on_every_s": <seconds>}`; left out means no filter, every message passed on |
 | `print_stops` | The print stops, each `{"id": "s" and 16 hexadecimal digits, "printer": <the printer's id>, "watch": <a watch id> or null, "job": <a delivery job's id> or null}`; each given at each sync until the print ends, the print stop lapses or the printer is found not to have stopped, and only to a connector that lists `print_stop`; left out when there is none. The connector sends a printer its stop message at most once for each print stop, only while what it knows of that printer is whole and fresh and it watches a print, and only when the print stop names that watch, or names no watch and the connector's own process started its delivery job under that watch; a print stop of another shape is dropped |
@@ -790,3 +793,71 @@ lists keys under.
 | `connector-relay/printer-values-missing.json` | `ask`, `printer`, `missing` |
 | `connector-relay/telemetry-printers.json` | `connector`, `boot`, `platform`, `reports`, `printer_messages`, `reports[].n`, `reports[].at`, `reports[].event`, `reports[].level`, `reports[].fields`, `reports[].fields.printer`, `reports[].fields.address`, `reports[].fields.attempt`, `printer_messages[].seq`, `printer_messages[].at`, `printer_messages[].bytes`, `printer_messages[].printer`, `printer_messages[].message`, `printer_messages[].raw_base64` |
 | `connector-relay/ack-start-answer.json` | `ok`, `error`, `code`, `detail`, `printer_file`, `start_answer`, `start_answer.command`, `start_answer.result`, `start_answer.reason` |
+
+## A camera picture
+
+One picture from a printer's camera, taken when a user asks. The connector opens the camera, keeps
+its first complete picture, closes the camera and hands the picture to the relay, which holds it in
+memory only ([the relay and its caller](relay-caller.md#camera-pictures)). Each half lists the
+ability `camera_picture`. A connector that does not is never asked, and prints as before.
+
+**The ask.** The sync answer's `pictures_asked`, a list, oldest first, of
+`{"picture", "printer", "camera": {"form", "port", "path"}}`
+([example](examples/connector-relay/sync-answer-printers.json)): `picture` is the picture's id, `i`
+and 16 lowercase hexadecimal digits. The relay ends a held sync at once for a new ask, and names the
+ask at every sync until it is answered or given up. `form` is `rtsps`, H.264 video over RTSP inside
+TLS, the only form there is today. The relay reads the form, port and path from the printer's own
+report (`ipcam.rtsp_url`) and never sends the address in it: the connector adds the address it holds
+for the printer.
+
+**What the connector does.**
+
+- It takes each `picture` id once in the life of its process, on a thread of its own, one at a time
+  for each printer. A sync, a print and a print stop never wait for it.
+- It sends the access code only after the camera's certificate names the printer's serial number.
+- **The light.** It turns on each chamber light the printer reports `off`, waits until the printer
+  reports it on, takes the picture and puts those same lights back. A light that is on, or whose
+  state the printer does not report, is left alone. No picture is taken of a printer whose light
+  is still being put back until the printer reports it off.
+- It gives up 15 seconds after it began to open the camera.
+
+### `POST /printer/connector/picture`
+
+The connector's answer to an ask, with its token. A body is at most 2,900,000 bytes (`413` above
+that, before the token is read).
+
+| Field | Meaning |
+|---|---|
+| `picture`, `printer` | As in the ask |
+| `taken_s` | With a picture: the seconds, on the connector's own steady clock, from its first hearing of the ask to the picture's first byte reaching it. The relay adds them to the moment it gave the ask out ([when a picture was taken](relay-caller.md#when-a-picture-was-taken)) |
+| `light` | `as_it_was`, `turned_on`, or `off`: a chamber light reads off and could not be turned on, so the picture may be dark |
+| `format` | With a picture: `h264`, one complete picture as an Annex B byte stream that begins with its parameter sets, or `jpeg` |
+| `data` | With a picture: its bytes in base64, at most 2,000,000 bytes before it |
+| `failed` | Without a picture, one of the words below; `detail` beside it, at most 300 characters, holds no address, serial number or access code |
+
+| `failed` | Meaning |
+|---|---|
+| `camera_off` | The printer refused the connection to its camera, or ended it before it was secure |
+| `not_reached` | Nothing answered at the camera's port |
+| `login_refused` | The camera refused the access code |
+| `other_serial` | The camera's certificate does not name this printer's serial number |
+| `no_picture` | No complete picture came in time, or the camera ended the connection |
+| `too_large` | The picture is over the limit |
+| `unknown_format` | The camera's video is not H.264, or the ask names a form this connector does not know |
+| `not_held` | The connector does not hold this printer |
+| `stopped` | The connector is stopping |
+| `fault` | Anything else |
+
+Examples: [picture-taken.json](examples/connector-relay/picture-taken.json),
+[picture-failed.json](examples/connector-relay/picture-failed.json).
+
+| Status | Body | When |
+|---|---|---|
+| `204` | none | The relay took it, or had taken it before: a repeat is harmless |
+| `400` | `{"error": <what is wrong>}` | A body not of this shape; the ask ends as `fault` when the body names it |
+| `404` | `{"error": "unknown picture"}` | An ask this relay does not hold; the connector does not send it again |
+
+The route's other answers are those of every route with a token. The connector sends an answer that
+got through to nobody twice more, then drops it. It writes the telemetry event `picture_taken`
+(`picture`, `took_ms`, `bytes`, `format`, `light`) or `picture_not_taken` (`picture`, `reason`,
+`took_ms`, `light`, `detail`), never the picture.

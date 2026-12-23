@@ -1296,6 +1296,7 @@ the answer.
 | `connector` | object or null | `{"code_of": "fd9f31483dc2", "build_time": "2026-12-05T22:03:11Z", "outdated": false}`: the code id and build time the connector named in its last request ([the connector and the relay](connector-relay.md#every-request)), each `null` when not known, kept for support and deciding nothing; the page shows neither. Its `version`, which no page read, is retired on Sat 2026-12-05 and no longer sent. Then whether the relay lists an ability the connector did not list in that request (`X-PenguinSlicer-Abilities`). `null` while the relay has heard nothing from the connector since the front server started, and with `no_printer` |
 | `nozzle`, `filament_sources`, `for_plate` | object, list, object, each or null | The nozzle and the filament sources as the printer reports them, and the relay's verdict on one sliced plate: [The nozzle, the filament sources and the plate](#the-nozzle-the-filament-sources-and-the-plate) |
 | `id`, `serial_end`, `address`, `address_source`, `connector_os`, `paired`, `outage`, `followed`, `connection_change` | (below) | [The printer object gains](#the-printer-object-gains), for a printer that cannot be connected to |
+| `camera` | object or null | Whether a camera picture can be asked for: [A camera picture](#a-camera-picture) |
 | `last_ending`, `printer_notice` | object or null | How the printer's last print ended, and a health report standing on an idle printer: [The last print's ending and the printer's state](#the-last-prints-ending-and-the-printers-state) |
 
 **`state`.** The rules are tried in order; the first that holds decides.
@@ -3247,3 +3248,63 @@ page's help lines, never its failure reports or printer lines.
 
 The page sends each at most once for each help id in a page load, on a budget of its own of
 four help lines a minute, apart from its failure reports' budget.
+
+## A camera picture
+
+A user asks for one picture from the printer's camera, and the page shows it. The relay's calls are
+[the relay and its caller's](relay-caller.md#camera-pictures). Both requests are signed in, carry the
+wizard's mark, check the current group and follow
+[the rules for every printer request](#rules-for-every-printer-request).
+
+**The printer object's `camera`** ([printer-free.json](examples/wizard-front/printer-free.json)):
+`null` when PenguinSlicer knows of no camera it can read: the printer is not connected, has not
+reported yet, or is a model whose camera has another form. The page then shows no button. Otherwise:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `can_ask` | boolean | Whether a picture can be asked for now |
+| `why` | string or null | When it cannot: `camera_off` (LAN Only Liveview is off at the printer) or `connector_needs_restart` (the printer connector was started before it could take pictures) |
+
+A printer object without the field, from a front server of before, is read as `null`.
+
+**`POST /api/printer/printers/<id>/pictures`**, no body: ask for a picture. `202 {"picture",
+"printer"}` ([printer-picture-asked.json](examples/wizard-front/printer-picture-asked.json)), `picture` the
+picture's id, `i` and 16 lowercase hexadecimal digits. A user who asks while a picture of the printer is being
+taken is given that one. `404 delivery.printer_unknown`; `409 delivery.connector_offline`,
+`delivery.connector_needs_restart`, `delivery.camera_none`, `delivery.camera_off`;
+`429 delivery.rate_limited`, over 20 asks a minute for the user, which count toward no other limit. A repeat after a
+lost answer is safe.
+
+**`GET /api/printer/printers/<id>/pictures/<picture>`**, no query: fetch it. The front server
+holds the request up to 10 seconds while the picture is being taken.
+
+| Status | Answer |
+|---|---|
+| `200` | The picture ([printer-picture.json](examples/wizard-front/printer-picture.json), its data shortened), with `Cache-Control: no-store` |
+| `202` | `{"picture", "printer", "state": "taking"}` ([printer-picture-taking.json](examples/wizard-front/printer-picture-taking.json)): ask again at once |
+| `404` | `delivery.picture_unknown`: no picture of this id for this user. It was fetched before, was kept too long, was asked for by somebody else, or the front server restarted. The page asks for a new one by itself, once |
+| `409`, `502` | `delivery.camera_off`; `delivery.picture_failed`, `delivery.picture_format` |
+| `429` | `delivery.rate_limited`, counted with the user's questions about the printer's status |
+
+| Field of the picture | Type | Meaning |
+|---|---|---|
+| `picture`, `printer` | string | The two ids |
+| `format` | string | `h264`: one complete picture as an Annex B byte stream that begins with its parameter sets, which the page decodes; or `jpeg` |
+| `data` | string | Its bytes in base64, at most 2,000,000 bytes before it |
+| `age_s` | number | The seconds since it was taken, when the answer was written. The page subtracts them from its own clock to show the time |
+| `light` | string | `as_it_was`, `turned_on` or `off` ([the connector and the relay](connector-relay.md#post-printerconnectorpicture)) |
+
+A `format` the page does not know, or one its browser cannot decode, is said plainly in place of
+the picture. No line of the log, no error report and nothing sent to Sentry holds a picture.
+
+### The codes of a camera picture
+
+| Code | Status | When | `retryable` | Example |
+|---|---|---|---|---|
+| `delivery.camera_none` | `409` | PenguinSlicer knows of no camera it can read on this printer | false | [printer-camera-none.json](examples/wizard-front/printer-camera-none.json) |
+| `delivery.camera_off` | `409` | The printer does not share its camera | false | [printer-camera-off.json](examples/wizard-front/printer-camera-off.json) |
+| `delivery.picture_unknown` | `404` | Above | true | [printer-picture-unknown.json](examples/wizard-front/printer-picture-unknown.json) |
+| `delivery.picture_failed` | `502` | The printer connector could not get a picture, or did not answer in time | true | [printer-picture-failed.json](examples/wizard-front/printer-picture-failed.json) |
+| `delivery.picture_format` | `502` | The camera sends video of another format | false | [printer-picture-format.json](examples/wizard-front/printer-picture-format.json) |
+
+Their sentences are [the error report's](error-report.md#printer-deliverys).

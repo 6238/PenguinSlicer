@@ -42,6 +42,7 @@ file says only what the front server must know to route them
 - [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
 - [The last print's ending](#the-last-prints-ending)
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
+- [Camera pictures](#camera-pictures)
 
 ## Terms
 
@@ -1084,3 +1085,70 @@ holds a whole serial number, an IP address, an access code or any of the three v
 
 `printer_messages_near_ceiling` and `telemetry_day_full` name `printer` when they count an
 added printer's messages.
+
+## Camera pictures
+
+A **camera picture** is one picture taken by a printer's camera because a user asked. The relay asks
+the printer's connector for it ([the connector and the relay](connector-relay.md#a-camera-picture))
+and holds it in its own memory. No picture is in a record, a line, an error report or anything sent
+to Sentry.
+
+### The calls for a camera picture
+
+| Call | For | Answers |
+|---|---|---|
+| `ask_picture(asker, printer)` | `POST /api/printer/printers/<id>/pictures` | `202 {"picture", "printer"}`; `404 delivery.printer_unknown`; `409`, in this order, `delivery.connector_offline`, `delivery.connector_needs_restart` (its variant `camera`), `delivery.camera_none`, `delivery.camera_off`; `429`. While a picture of the printer is being taken, a second ask is given the same id |
+| `picture(asker, printer, picture)` | `GET /api/printer/printers/<id>/pictures/<picture>` | `200` with the picture ([its fields](wizard-front-server.md#a-camera-picture)); `202 {"picture", "printer", "state": "taking"}` when it has not come within `RelaySettings.picture_hold_s` (10 s) of this call; `404 delivery.picture_unknown`; `409 delivery.camera_off`; `502 delivery.picture_failed`, `delivery.picture_format`; `429` |
+
+- **Who.** Only a user who asked for a picture is given it: for anyone else it is unknown.
+- **The user's limit.** 20 asks a minute, counted apart from the user's 10 changes a minute, so a user
+  who looked at the printer can still send, stop a print or answer a warning. No state of the printer refuses an ask while its
+  connector is online and its camera is shared: a paused print is no reason.
+- **How long.** An ask not answered within `RelaySettings.picture_wait_s` (45 s) ends
+  `delivery.picture_failed`. A picture is dropped once every user who asked for it was given it, or
+  `RelaySettings.picture_kept_s` (120 s) after it came. The relay holds at most 24; the oldest goes
+  first.
+
+### When a picture was taken
+
+The moment comes from the connector's capture, and no two clocks are compared:
+
+> taken at = the moment on the relay's clock at which the relay **first gave the ask out** in a sync
+> answer + `taken_s`, the seconds the connector measured from hearing the ask to the picture's first
+> byte; never later than the moment the answer arrived.
+
+- The connector's clock is used for a length of time only. A computer whose clock is wrong by hours
+  changes nothing.
+- The error has one direction. The time the sync answer took to reach the connector is left out, so
+  the moment is **early** by that time, normally well under a second, and by more when a sync answer was
+  lost or the computer slept. A picture is therefore never said to be newer than it is.
+- What is not covered is a delay inside the printer's camera itself, between its lens and its first
+  byte. It is believed to be under a second, and the calibration run at the H2S measures it.
+
+### Has this user seen the printer since then?
+
+For the rule that a warning about the build plate needs a look first. The relay holds
+`relay.pictures`:
+
+| Call | Answer |
+|---|---|
+| `can_take(group, printer)` | Whether a picture can be asked for now: the printer's connector is online and lists `camera_picture`, and the printer's last report shares a camera the relay knows. The printer object's `camera.can_ask` is this |
+| `given_after(group, printer, user_key, moment, picture=None)` | `None`, or the latest picture of this printer that **this user was given** and that was **taken after** `moment`: `Given(picture, taken_at)`, its id and when it was taken, both times in seconds on the relay's clock (`clock.now()`). With `picture`, only that one counts |
+
+- **Given** means the relay answered this user's own request with the whole picture. An ask, a
+  failure, or a picture given only to somebody else does not count.
+- **How long it is remembered.** `RelaySettings.picture_given_s` (600 s) after the picture was taken, in memory, for each
+  user, long after the picture itself is dropped. A caller sets its own shorter limit from
+  `taken_at`.
+- **After a restart, and between the two relays of a deploy,** the answer is `None`: the user takes a new picture. The
+  relay never answers that a user has looked when it does not know it.
+- Neither call reads the store, waits or raises.
+
+### The log, for camera pictures
+
+| Line | Fields |
+|---|---|
+| `picture_asked` | `group`, `printer`, `connector`, `user_key`, `user_name`, `picture`, `shared` (the ask joined a picture already being taken) |
+| `picture_ended` | `group`, `printer`, `connector`, `picture`, `outcome` (`taken`, `no_answer`, or the connector's `failed` word), `took_s` (from the first ask), and with a picture `bytes`, `format`, `light` and `taken_s`; without one `detail` |
+| `picture_given` | `group`, `printer`, `user_key`, `user_name`, `picture`, `age_s` |
+| `picture_dropped` | `group`, `connector`, `printer`, `picture`, `why` (`unknown`, `never_fetched`, `too_many`) |
