@@ -1,0 +1,79 @@
+# Builds and tests one connector version (delivery/connector-rust/README.md). What this file may
+# do is in the design, "What the build may do", and
+# delivery/connector-rust/tests/test_workflow.py holds it to that. The deploy command finds a
+# run by this file's name, by the run's name and by the results called connector-version.
+name: Connector
+run-name: Connector ${{ inputs.commit || github.sha }}
+
+on:
+  push:
+    branches: [main]
+    paths: ["delivery/connector-rust/**", ".github/workflows/connector.yml"]
+  pull_request:
+    paths: ["delivery/connector-rust/**", ".github/workflows/connector.yml"]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The commit of main to build, whole
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      # Each run tells about all three systems, whichever of them fails.
+      fail-fast: false
+      matrix:
+        include:
+          - system: mac
+            runner: macos-15
+          - system: windows
+            runner: windows-2022
+          - system: linux
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      SYSTEM: ${{ matrix.system }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - run: delivery/connector-rust/scripts/build.sh "$SYSTEM" --release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: system-${{ matrix.system }}
+          path: delivery/connector-rust/out/
+          if-no-files-found: error
+          retention-days: 1
+
+  pack:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: system-*
+          path: systems
+          merge-multiple: true
+      - run: python3 delivery/connector-rust/scripts/pack.py --from systems --to connector-version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: connector-version
+          path: connector-version/
+          if-no-files-found: error
+          retention-days: 90

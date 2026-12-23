@@ -1,0 +1,61 @@
+[package]
+name = "penguinslicer-connector"
+# A placeholder that never changes and is never shown: the code id says which code runs.
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "PenguinSlicer's printer connector, as one executable"
+default-run = "penguinslicer-connector"
+
+[features]
+# The test build's end of the wire and the stand-in program of the update's tests. The
+# released file is built without it (scripts/build.sh).
+test-build = []
+
+[lib]
+name = "penguinslicer_connector"
+
+[[bin]]
+name = "penguinslicer-connector"
+path = "src/main.rs"
+
+[[bin]]
+name = "connector-test-build"
+path = "src/bin/connector-test-build.rs"
+required-features = ["test-build"]
+
+[[bin]]
+name = "stand-in-program"
+path = "tests/programs/stand_in.rs"
+required-features = ["test-build"]
+
+[dependencies]
+ctrlc = { version = "3.5", features = ["termination"] }
+getrandom = "0.4"
+# `ring` rather than the default, which needs more tools to build on each system.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+serde_json = "1"
+sha2 = "0.11"
+toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
+# The certificates the computer trusts, not a list of the program's own.
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_SystemInformation"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+
+# The tests copy, serve and hash whole programs: small ones, and the libraries at speed.
+[profile.dev]
+debug = false
+
+[profile.dev.package."*"]
+opt-level = 2

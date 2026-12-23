@@ -5,6 +5,7 @@ be given a new token after the relay's secret key is replaced.
     uv run --project front python -m penguin_front previous-key-connectors
     uv run --project front python -m penguin_front onshape-calibration [--host] [--out]
     uv run --project front python -m penguin_front check-credentials
+    uv run --project front python -m penguin_front connector-bucket list | get | put | delete
     uv run --project front python -m penguin_front log [--report NAME] [filters]
     uv run --project front python -m penguin_front check-deploy --url URL --expect COMMIT \\
         --expect-slice COMMIT
@@ -52,6 +53,8 @@ def parse_args(argv):
     commands.add_parser("check-deploy", help="check the hosted service after a deploy")
     commands.add_parser("check-credentials",
                         help="try the owner's R2 credentials on the two buckets")
+    commands.add_parser("connector-bucket",
+                        help="read and write the connector bucket, for the deploy command")
     commands.add_parser("profile-to-default",
                         help="copy a profile an Onshape group made into the built-in default")
     commands.add_parser("sentry-test",
@@ -73,13 +76,16 @@ def main(argv=None, environ=None, stdout=None, stderr=None, clock=None):
         return sentry.test_command(list(argv[1:]),
                                    environ=os.environ if environ is None else environ,
                                    stdout=stdout, stderr=stderr)
-    if argv and argv[0] in ("log", "check-deploy", "check-credentials", "profile-to-default"):
+    if argv and argv[0] in ("log", "check-deploy", "check-credentials", "connector-bucket",
+                            "profile-to-default"):
         # Their arguments, options among them, are read by their own modules.
-        from . import credentials_check, deploy_check, log_reading, profile_to_default
+        from . import connector_bucket, credentials_check, deploy_check, log_reading
+        from . import profile_to_default
         from .clock import RealClock
 
         run = {"log": log_reading.main, "check-deploy": deploy_check.main,
                "check-credentials": credentials_check.main,
+               "connector-bucket": connector_bucket.main,
                "profile-to-default": profile_to_default.main}[argv[0]]
         return run(list(argv[1:]), environ=os.environ if environ is None else environ,
                    stdout=stdout, stderr=stderr, clock=clock or RealClock())

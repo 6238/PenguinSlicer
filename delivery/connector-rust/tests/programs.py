@@ -1,0 +1,182 @@
+"""The programs the tests run, and a folder and a PenguinSlicer for them.
+
+The programs come from the folder PENGUIN_TEST_PROGRAMS, where scripts/build.sh or the Makefile
+built them. A test gives a program a code id by writing it over the one in the file's stamp
+(src/version.rs), so one build stands for every connector version."""
+
+import hashlib
+import http.server
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+WINDOWS = os.name == "nt"
+MAC = sys.platform == "darwin"
+EXE = ".exe" if WINDOWS else ""
+#: This system's name in the download addresses.
+SYSTEM = "windows" if WINDOWS else "mac" if MAC else "linux"
+NAME = "penguinslicer-connector" + EXE
+STAMP = b"penguinslicer-connector code "
+OWN, OTHER, THIRD = "0123456789ab", "ba9876543210", "aaaabbbbcccc"
+#: Only a hang meets it.
+HANG_GUARD_S = 60
+RUN_TWICE = "already running from this folder"
+ENDS = "cannot print yet"
+NOT_UPDATED = "Could not update the printer connector"
+
+
+def program(which, code=OWN, *, built="2026-12-23T16:00:00Z"):
+    """The bytes of a built program with this code id and build time in its stamp."""
+    data = (Path(os.environ["PENGUIN_TEST_PROGRAMS"]) / (which + EXE)).read_bytes()
+    (at,) = [m.start() for m in re.finditer(re.escape(STAMP) + b".{12} built ", data)]
+    stamp = STAMP + code.encode() + b" built " + built.encode()
+    return data[:at] + stamp + data[at + len(stamp):]
+
+
+def connector(code=OWN):
+    return program("penguinslicer-connector", code)
+
+
+def stand_in(code=OTHER):
+    return program("stand-in-program", code)
+
+
+def install(path, data):
+    path.write_bytes(data)
+    path.chmod(0o755)
+    if MAC:  # the stamp written over broke the signature, without which nothing runs
+        subprocess.run(["codesign", "--force", "--sign", "-", str(path)], check=True,
+                       capture_output=True)
+        return path.read_bytes()
+    return data
+
+
+class PenguinSlicer(http.server.ThreadingHTTPServer):
+    """The two addresses an update asks, on loopback. `program` is what it serves, None for "not
+    found". `answers` replaces an answer by path: a function given the request."""
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), _Handler)
+        self.asked, self.answers = [], {}
+        self.program = self.code = None
+        self.let_go = threading.Event()
+        threading.Thread(target=self.serve_forever, kwargs={"poll_interval": 0.01},
+                         daemon=True).start()
+
+    @property
+    def address(self):
+        return f"http://127.0.0.1:{self.server_address[1]}"
+
+    def serve(self, code, data):
+        self.code, self.program = code, data
+
+    def current(self, **changed):
+        file = {"size": len(self.program), "sha256": hashlib.sha256(self.program).hexdigest(),
+                **changed}
+        return {"code": self.code, "built": "2026-12-23T16:00:00Z", "files": {SYSTEM: file}}
+
+    def end(self):
+        self.let_go.set()
+        self.shutdown()
+        self.server_close()
+
+
+class _Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        server = self.server
+        server.asked.append(self.path)
+        if self.path in server.answers:
+            return server.answers[self.path](self)
+        if server.program is None:
+            return self.answer(b"not found", 404)
+        if self.path == "/connector/current":
+            return self.answer(json.dumps(server.current()).encode())
+        if self.path == "/connector/" + SYSTEM:
+            return self.answer(server.program)
+        return self.answer(b"not found", 404)
+
+    def answer(self, body, status=200, length=None, **headers):
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(body) if length is None else length))
+        for name, value in headers.items():
+            self.send_header(name, value)
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except OSError:
+            pass
+
+    def log_message(self, *args):
+        pass
+
+
+class ProgramCase(unittest.TestCase):
+    """A test with a folder holding the connector, and a PenguinSlicer it is paired to."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="connector-test-")).resolve()
+        self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
+        self.server = PenguinSlicer()
+        self.addCleanup(self.server.end)
+        self.program = self.folder / NAME
+        self.installed = install(self.program, connector())
+        self.home = self.folder / "printer-connector"
+        self.home.mkdir()
+        self.settings(f'backend_url = "{self.server.address}"\ntoken = "made-up"\n')
+
+    def settings(self, text):
+        (self.home / "config.toml").write_text(text, encoding="utf-8")
+
+    def signed(self, data):
+        """A program as it is served: on a Mac, signed again."""
+        path = self.folder / "to-serve"
+        try:
+            return install(path, data)
+        finally:
+            path.unlink()
+
+    def serve(self, code, data):
+        self.server.serve(code, self.signed(data))
+
+    def environment(self, **more):
+        kept = {k: v for k, v in os.environ.items()
+                if not k.lower().endswith("_proxy") and not k.startswith("PENGUIN_CONNECTOR_")}
+        return {**kept, **more}
+
+    def start(self, *given, **more):
+        """Start the connector; the process, its input and output open."""
+        flags = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {}
+        process = subprocess.Popen([str(self.program), *given], stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                   encoding="utf-8", env=self.environment(**more), **flags)
+        self.addCleanup(process.stdout.close)
+        self.addCleanup(process.stdin.close)
+        self.addCleanup(process.wait)
+        self.addCleanup(process.kill)
+        return process
+
+    def run_it(self, *given, **more):
+        """Run the connector to its end; (its status, what it said)."""
+        done = subprocess.run([str(self.program), *given], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                              encoding="utf-8", timeout=HANG_GUARD_S, env=self.environment(**more))
+        return done.returncode, done.stdout
+
+    def files(self):
+        """The names in the folder, but for the settings folder."""
+        return sorted(f.name for f in self.folder.iterdir() if f != self.home)
+
+    def assert_kept(self, said, reason=""):
+        """The connector went on as it was, said why in one line, and left nothing."""
+        self.assertEqual(said.count(NOT_UPDATED), 1, said)
+        self.assertIn(reason, said)
+        self.assertIn(ENDS, said)
+        self.assertEqual(self.files(), [NAME])
+        self.assertEqual(self.program.read_bytes(), self.installed)

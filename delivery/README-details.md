@@ -6258,9 +6258,10 @@ the connector between any two exchanges; Hypothesis runs random sequences of fau
 links. A report's `sequence` is checked to rise within each relay process; across a
 restart the relay goes on from the record's, which the contract allows to be lower.
 `tests/test_start_decided.py` plays [How a start is decided](#how-a-start-is-decided) on
-the same path: the reviewer's sequences one by one, a restart of the connector, of the relay
+the same path with a connector that is a process of its own ([The harness](#the-harness)):
+the reviewer's sequences one by one, a restart of the connector, of the relay
 and of both at each point between the gate and the settling, then random sequences; it
-scales the settings of that section down so each sequence runs in milliseconds.
+scales the settings of that section down so each sequence runs in a fraction of a second.
 `tests/test_connector_relay_contract.py` holds both halves to
 [the connector and the relay](../contracts/connector-relay.md) on the same path: a shop's
 connector, hearing the printer through the real `PrinterLink`, pairs and prints one delivery
@@ -6272,22 +6273,25 @@ relay's url map, and no other.
 
 **The property tests are not in the fast suite.** The three of them (the two random ones
 of `test_start_decided.py` and the random faults of `test_link_faults.py`, marker
-`properties`) run 260 random sequences in about 5 s, more than the rest of the fast suite
-together, so `make -C delivery test-properties` runs them, before a commit and in every
-review. The fast suite keeps, in `tests/test_fixed_sequences.py`, one sequence written out by
+`properties`) run 260 random sequences in about 25 s on two workers, about half as long as
+the whole fast suite, so `make -C delivery test-properties` runs them, before a commit and in
+every review. The fast suite keeps, in `tests/test_fixed_sequences.py`, one sequence written out by
 hand for each of nine known faults (its docstring names them), run through the same
-functions with the same invariants. Seven of the nine (G2, G9, G12, G13, N1, N3, N7) are
-caught by the random sequences as well. Two are caught only by the fixed sequences: G4
-(no wait for a free printer before the start gate is asked) and N2 (the note written only
-after the start command): the random sequences no longer reach them, so with either fault
-put back `make -C delivery test-properties` passes and only the fast suite fails.
+functions with the same invariants. Seven of the nine (G2, G9, G12, G13, N1, N2, N7) are
+caught by the random sequences as well, as seen on Wed 2026-12-23 with each fault put back.
+The fast suite alone catches the other two: G4 (no wait for a free printer before the start
+gate is asked) and N3 (a hold rebuilt from a `sending` note claims the command went), so
+with either of them put back `make -C delivery test-properties` passes. Which sequences are
+drawn follows from the text of the property tests, so a change to one can change this list.
 
 **A real bug fails the properties target within about a minute.** A failing sequence is
 reported as it was found, never shrunk (`PROPERTY_SETTINGS` in `tests/link_faults.py`):
 Hypothesis takes pytest-timeout's failure for a failing example too, and shrinking it could
-run for five minutes past the limit. So each property test ends within the per-test limit
-of 30 s (`timeout` in `pyproject.toml`) plus one more run of the sequence that failed, a
-few seconds at most, and the target, three tests on two workers, within about a minute.
+run for five minutes past the limit. So each property test ends within its time limit plus one
+more run of the sequence that failed, a few seconds at most. The limit is 30 s (`timeout` in
+`pyproject.toml`), and 120 s (`PROPERTY_GUARD_SECONDS`) for the two of
+`test_start_decided.py`, which start some hundreds of processes between them. Both are hang
+guards.
 
 The three property tests hear the printer through the real `PrinterLink`, over
 `ShopLibrary` in `tests/link_faults.py`: a stand-in for the printer library that merges
@@ -6477,6 +6481,52 @@ makes the old report fresh (the age reads 0, not 300), a simulator that never st
 
 `connector/tests/hardware_smoke.py` starts a real print on a real printer and is never
 collected (`make hardware-smoke`).
+
+### The harness
+
+`tests/harness/` runs a connector as a process of its own and plays the clock, the relay's
+transport and the printer to it, so that one set of tests holds the Python connector and the
+Rust one. The process says and hears one JSON object a line on its standard output and input:
+the wire, fixed in
+[the plan of the Rust connector](../docs/plans/2026-12-23-rust-connector-plan.md#the-wire).
+Such a test shows what a test of the run loop in pytest's own process cannot: a connector that
+is killed leaves only its files behind, and whatever it does is seen only from outside.
+
+| File | Holds |
+|---|---|
+| `wire.py` | The harness's end of the wire, on Python's standard library alone, since the Rust project's tests use it too: `Process`, which starts a connector, sends it commands and answers its questions, and the guard that ends a silent one after `GUARD_SECONDS` |
+| `python_build.py` | The Python test build: the real run loop, relay client, settings file, note of a start and `PrinterLink`, over the wire |
+| `process_shop.py` | `ProcessShop`, a `Shop` whose connector is such a process |
+| `recording.py`, `examples/` | Whole recorded exchanges, and what records and plays them |
+
+**Which connector runs** is `PENGUIN_TEST_CONNECTOR`: `python`, the default, or the path of a Rust
+test build.
+
+**A test** makes a `ProcessShop(tmp_path)` and uses it as a `Shop`. The connector dies when
+anything the harness runs for it raises `ConnectorDied`: the process is killed there, its question
+unanswered, and the shop starts another in the same folder. `points=` names the kill points
+to stop at and `at_point(point, action)` what to do at one; `seconds=` scales the settings of
+time; `save_note` leaves a note as an earlier process would have. A test reads the connector's
+state in its folder, on the relay or at the printer. There is no way to look inside it.
+
+**What it costs.** One Python with the connector imported starts at the first process of a test
+run and forks each connector from itself: about 0.1 s once, then 2 to 4 ms for each connector and
+0.05 ms for each question or command. The tests of `test_start_decided.py` take about 1.7 times
+as long as with the run loop in pytest's process (8.8 s against 5.1 s on a quiet machine). That Python and every process it forked end
+with the test run, and `tests/conftest.py` ends the ones a test left.
+
+**When the wire changes, or what a connector asks changes,** `test_harness.py` fails at the
+recorded exchange that differs. Read the difference, and when it is meant, record the exchanges
+again with `.venv/bin/python tests/harness/recording.py` in `delivery/`. The ids and times of the relay's
+answers change with each recording.
+
+**The Rust test build** speaks the wire only as far as `open`, a `tick` that does nothing, and
+`close`. `test_the_two_ends_of_the_wire_agree` plays those three to it and is skipped unless
+`PENGUIN_TEST_CONNECTOR` names one; `make -C delivery/connector-rust test` plays the same to
+the test build it makes, and so does the build workflow.
+
+**A planted fault.** `python_connector('skip-the-note')` is the Python test build without the
+note written before the start command. `test_harness.py` shows that the tests which must see it fail.
 
 ## Before trusting it at the H2S: what the session at the H2S must confirm
 

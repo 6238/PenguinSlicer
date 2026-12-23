@@ -1,0 +1,542 @@
+"""The Python test build: the Python connector, speaking the wire
+(docs/plans/2026-12-23-rust-connector-plan.md, "The wire") instead of using the network, the
+printer and the clock.
+
+What is real: the run loop, the relay's client, the settings file, the note of a start, and
+`PrinterLink` with its merge, reading the printer's messages. What asks the harness: the HTTP
+session under the relay's client, the sleep, the printer library under `PrinterLink`, and the
+file sent to the printer, its removal, the start and the stop. The kill points are placed by
+wrapping the note's `save` in this process; the connector's own code knows nothing of them.
+
+Run with `--serve <descriptor>` it is the one Python with everything imported that forks a
+process for each connector (wire.py's `_Forks`). It imports nothing of the harness."""
+
+import base64
+import itertools
+import json
+import os
+import signal
+import sys
+import time
+import traceback
+from collections import deque
+
+MISTAKE = 70
+
+
+class Clock:
+    """The only clock of this process: moved by each command and each answer."""
+
+    now = 0.0
+    wall = 0.0
+
+
+def _no_sleep(_seconds):
+    raise RuntimeError('the connector slept on the real clock')
+
+
+# Before the connector is imported, so that the clocks it binds as defaults are these too.
+time.monotonic = lambda: Clock.now
+time.time = lambda: Clock.wall
+time.sleep = _no_sleep
+
+import requests                                                                  # noqa: E402
+
+from penguin_delivery_connector import __main__ as connector_main                # noqa: E402
+from penguin_delivery_connector import config, pairing, paths                    # noqa: E402
+from penguin_delivery_connector import printer as printer_module                 # noqa: E402
+from penguin_delivery_connector import run_loop, start_record                    # noqa: E402
+from penguin_delivery_connector.relay_client import RelayClient                  # noqa: E402
+from penguin_delivery_connector.telling import Telling                           # noqa: E402
+
+#: The settings of time `open` may replace, by the run loop's names in lower case.
+SECONDS = ('start_slow_seconds', 'start_settle_seconds', 'leftover_end_seconds',
+           'printer_wait_seconds')
+POINTS = ('gate', 'noted', 'sent', 'marked')
+#: Faults planted on purpose, for the tests that show the harness catches them.
+FAULTS = ('skip-the-note',)
+
+FAILURES = {
+    'no_connection': lambda: requests.ConnectionError('[Errno 111] Connection refused'),
+    'reset': lambda: requests.ConnectionError('Connection reset by peer'),
+    'no_name': lambda: requests.ConnectionError('Failed to resolve (NameResolutionError)'),
+    'not_secure': lambda: requests.exceptions.SSLError('certificate verify failed'),
+    'connect_timeout': lambda: requests.exceptions.ConnectTimeout('connect timed out'),
+    'read_timeout': lambda: requests.exceptions.ReadTimeout('read timed out'),
+}
+
+
+class Mistake(BaseException):
+    """The harness said something this build does not know: the process ends with 70."""
+
+
+# --- this end of the wire --------------------------------------------------------------------
+
+class Wire:
+    def __init__(self):
+        self.commands = {}
+        self._read = b''
+        self._said = []
+        self._asks = 0
+        #: What takes the events of each connected printer, by its serial number.
+        self.listeners = {}
+        self._events = deque()
+        self._taking = False
+
+    def tell(self, what, **fields):
+        """Kept until the next question or `done`, which go in the same write."""
+        self._said.append(json.dumps({'tell': what, **fields}))
+
+    def ask(self, what, **fields):
+        """Ask, and carry out whatever the harness commands before it answers."""
+        self._asks += 1
+        number = self._asks
+        self._send({'ask': what, 'n': number, **fields})
+        while True:
+            message = self._next()
+            if 'do' in message:
+                self.carry_out(message)
+            elif message.get('answer') == number:
+                return message
+            else:
+                raise Mistake(f'question {number} is open, and the harness said {message}')
+
+    def listen(self):
+        while True:
+            message = self._next()
+            if 'do' not in message:
+                raise Mistake(f'no question is open, and the harness said {message}')
+            self.carry_out(message)
+
+    def carry_out(self, message):
+        command = self.commands.get(message['do'])
+        if command is None:
+            raise Mistake(f'unknown command {message}')
+        self._send({'done': message['n'], **(command(message) or {})})
+        if message['do'] == 'close':
+            _exit(0)
+
+    def _send(self, message):
+        self._said.append(json.dumps(message))
+        data = ('\n'.join(self._said) + '\n').encode()
+        self._said.clear()
+        while data:
+            data = data[os.write(1, data):]
+
+    def _next(self):
+        while b'\n' not in self._read:
+            data = os.read(0, 1 << 18)
+            if not data:
+                _exit(1)                        # the harness is gone
+            self._read += data
+        line, _, self._read = self._read.partition(b'\n')
+        message = json.loads(line)
+        Clock.now, Clock.wall = message['now'], message['wall']
+        self._take(message.get('events') or ())
+        return message
+
+    def _take(self, events):
+        """The events that came with a line, before anything is done about the line itself. One
+        that comes while another is taken (which may ask a question) is taken after it."""
+        self._events.extend(events)
+        if self._taking:
+            return
+        self._taking = True
+        try:
+            while self._events:
+                event = self._events.popleft()
+                if event.get('printer') not in self.listeners:
+                    raise Mistake(f'an event of a printer that is not connected: {event}')
+                self.listeners[event['printer']](event)
+        finally:
+            self._taking = False
+
+
+# --- the relay's transport -------------------------------------------------------------------
+
+class Answer:
+    """An `http` answer as the relay's client reads a `requests.Response`."""
+
+    def __init__(self, message):
+        self.status_code = message['status']
+        self.headers = requests.structures.CaseInsensitiveDict(message.get('headers') or {})
+        self._chunks = [base64.b64decode(chunk) for chunk in message.get('chunks') or ()]
+        self._broken = message.get('broken')
+
+    def iter_content(self, chunk_size=None):
+        yield from self._chunks
+        if self._broken:
+            raise FAILURES[self._broken]()
+
+    @property
+    def text(self):
+        return b''.join(self.iter_content()).decode('utf-8', 'replace')
+
+    def json(self):
+        return json.loads(self.text)
+
+    def close(self):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        return False
+
+
+class Session:
+    def __init__(self, wire, address):
+        self._wire = wire
+        self._address = address
+
+    def _send(self, method, url, headers=None, json=None, timeout=None, **_ignored):
+        answer = self._wire.ask('http', method=method, path=url[len(self._address):],
+                                headers=headers or {}, body=json, timeout=timeout)
+        if 'failed' in answer:
+            raise FAILURES[answer['failed']]()
+        return Answer(answer)
+
+    def post(self, url, **kwargs):
+        return self._send('POST', url, **kwargs)
+
+    def get(self, url, **kwargs):
+        return self._send('GET', url, **kwargs)
+
+
+# --- the printer -----------------------------------------------------------------------------
+
+class _Message:
+    def __init__(self, document):
+        self.payload = json.dumps(document).encode()
+
+
+class _Paho:
+    """The MQTT client under the printer library, as far as `PrinterLink` uses it."""
+
+    def __init__(self, library):
+        self._library = library
+        self.on_message = library.read
+
+    def publish(self, _topic, payload, qos=0):
+        message = json.loads(payload)
+        if message == printer_module.PUSHALL_MESSAGE:
+            self._library.pushall()
+        elif message != printer_module.MODEL_QUESTION:
+            # The model question needs no asking: its answer is among the messages the
+            # harness gives after each connection.
+            raise RuntimeError(f'a message to the printer the wire has no question for: '
+                               f'{payload}')
+
+    def disconnect(self):
+        pass
+
+
+class _MqttClient:
+    """The printer library's MQTT client: it merges each message one level deep and keeps
+    what it holds across a reconnect, as bambulabs_api's does."""
+
+    command_topic = 'device/request'
+    pushall_aggressive = True
+
+    def __init__(self, ask_report):
+        self._ask_report = ask_report
+        self.on_message_handler = self.on_connect_handler = self.on_disconnect_handler = None
+        self.held = {}
+        self._client = _Paho(self)
+
+    def pushall(self):
+        self._ask_report()
+        return True
+
+    def read(self, _client, _userdata, message):
+        for key, value in json.loads(message.payload).items():
+            self.held.setdefault(key, {}).update(value)
+        self.on_message_handler(self, None, None, message)
+
+
+class Library:
+    """bambulabs_api.Printer as `PrinterLink` meets it, fed by the events of the wire."""
+
+    def __init__(self, wire, serial):
+        self._wire = wire
+        self._serial = serial
+        self.mqtt_client = _MqttClient(lambda: wire.ask('ask_report', printer=serial))
+        self._connected = False
+
+    def take(self, event):
+        client = self.mqtt_client
+        if 'message' in event:
+            client._client.on_message(None, None, _Message(event['message']))
+        elif event.get('connected') is True:
+            self._connected = True
+            client.on_connect_handler(client, None, None, None, 0, None)
+        elif event.get('connected') is False:
+            self._connected = False
+            client.on_disconnect_handler(client, None, None, None, None, None)
+        else:
+            raise Mistake(f'unknown event: {event}')
+
+    def mqtt_start(self):
+        self._wire.listeners[self._serial] = self.take
+        self._wire.ask('connect', printer=self._serial)
+
+    def mqtt_stop(self):
+        if self._wire.listeners.pop(self._serial, None) is not None:
+            self._wire.tell('disconnect', printer=self._serial)
+
+    def mqtt_client_connected(self):
+        return self._connected
+
+    def mqtt_dump(self):
+        return self.mqtt_client.held
+
+
+class Printer(printer_module.PrinterLink):
+    """The real link, its picture made from the messages the harness gives; what goes to the
+    printer otherwise is a question."""
+
+    def __init__(self, wire, entry, log):
+        self._wire = wire
+        super().__init__(entry.printer_ip, entry.printer_serial, entry.access_code,
+                         model=entry.printer_model or None, log=log,
+                         printer_factory=lambda *_args: Library(wire,
+                                                                        entry.printer_serial),
+                         ports=entry.printer_ports(), clock=lambda: Clock.now,
+                         wall_clock=lambda: Clock.wall, sleep=lambda seconds: wire.ask('sleep', seconds=seconds))
+
+    def snapshot(self):
+        picture = super().snapshot()
+        self._wire.tell('read', printer=self.serial, state=picture['state'],
+                        whole=picture.get('whole') is not False,
+                        report_age_s=picture['report_age_s'], job_name=picture['job_name'],
+                        file=picture['file'])
+        return picture
+
+    def upload(self, local_path, remote_name, *, progress=None, cancelled=None):
+        size = os.path.getsize(local_path)
+        answer = self._wire.ask('upload', printer=self.serial, name=remote_name,
+                                file=os.path.abspath(local_path), size=size)
+        if 'failed' in answer:
+            raise printer_module.UploadFailed(answer['failed'])
+        if progress is not None:
+            progress(size, size)
+        return f'the printer has all {size} bytes'
+
+    def delete(self, remote_name):
+        answer = self._wire.ask('delete', printer=self.serial, name=remote_name)
+        outcome = answer['outcome']
+        return (printer_module.UNCONFIRMED if outcome == 'failed' else outcome), answer['said']
+
+    def start(self, remote_name, source=None):
+        if source is not None:
+            printer_module.start_fields(source)
+        with self._answers_lock:
+            # As the real start does: from here the printer's answer is kept for this job.
+            self._start_job = printer_module.job_in_name(remote_name) or remote_name
+            self._start_answer = None
+        answer = self._wire.ask('start', printer=self.serial, name=remote_name, source=source)
+        if 'failed' in answer:
+            raise OSError(answer['failed'])
+        return answer['accepted']
+
+    def stop(self):
+        return self._wire.ask('stop', printer=self.serial)['accepted']
+
+
+# --- the connector ---------------------------------------------------------------------------
+
+class HeldAdditions:
+    """The checks of added printers, each run at the command `addition`."""
+
+    def __init__(self):
+        self._waiting = deque()
+
+    def submit(self, check):
+        self._waiting.append(check)
+
+    def run_next(self, _message):
+        if not self._waiting:
+            return {'ran': False}
+        self._waiting.popleft()()
+        return {'ran': True}
+
+
+class Lines:
+    """The connector's screen and log file. A line of the screen is written to the log file
+    too, undated; it is told once."""
+
+    def __init__(self, wire):
+        self._wire = wire
+        self._shown = None
+
+    def show(self, line):
+        self._shown = line
+        self._wire.tell('line', text=line, screen=True)
+
+    def write(self, text):
+        shown, self._shown = self._shown, None
+        if shown is None or not shown.endswith(text):
+            self._wire.tell('line', text=text, screen=False)
+
+
+class Build:
+    """One connector, made as `run` makes it (`__main__._run_locked`) but for what the wire
+    leaves out: telemetry, the held sync and the looking at the network."""
+
+    def __init__(self, wire, faults):
+        self.wire = wire
+        self.faults = faults
+        self.held = HeldAdditions()
+        self.loop = None
+        wire.commands = {'open': self.open, 'tick': self.tick, 'addition': self.held.run_next,
+                         'close': self.close}
+
+    def open(self, message):
+        if message['wire'] != 1 or self.loop is not None:
+            raise Mistake(f'not an open of wire 1, or a second one: {message}')
+        self._take_seconds(message.get('seconds') or {})
+        self._place_points(message.get('points') or ())
+        additions_ = message.get('additions', 'at_once')
+        if additions_ not in ('at_once', 'held'):
+            raise Mistake(f'unknown additions: {additions_}')
+        home = paths.home_for(message['home'])
+        self.lock = pairing.RunLock(pairing.lock_path(home.root))
+        if not self.lock.take():
+            raise RuntimeError(connector_main.RUN_TWICE)
+        lines = Lines(self.wire)
+        telling = Telling(lines.show, lines, None, lambda: Clock.wall)
+        settings = config.load_config(home.config)
+        connector_main._settle_connector_id(settings, home.pairing_code, telling.say)
+        codes = iter([message['code'], *(message.get('new_codes') or ())])
+        numbers = itertools.cycle(message.get('rand') or [0.5])
+
+        def start_printer(entry):
+            return Printer(self.wire, entry,
+                           lambda line: telling.note('printer_library', line)), None
+
+        def start_record_for(entry):
+            return (home.start_record if not entry.printer
+                    else os.path.join(home.root, f'start-{entry.printer}.json'))
+
+        def check_addition(host, ports, serial, _access_code):
+            return self.wire.ask('check_addition', address=host, ports=ports,
+                                 serial=serial)['result']
+
+        self.loop = run_loop.RunLoop(
+            settings,
+            RelayClient(settings.backend_url, token=settings.token or None,
+                        session=Session(self.wire, settings.backend_url)),
+            None, clock=lambda: Clock.now,
+            sleep=lambda seconds: self.wire.ask('sleep', seconds=seconds),
+            rand=lambda: next(numbers), executor=run_loop.InlineExecutor(),
+            download_dir=connector_main._ensure_download_dir(home.downloads),
+            start_record_path=home.start_record, pairing_code_path=home.pairing_code,
+            new_code=lambda: next(codes), telling=telling,
+            writer=config.SettingsWriter(settings), start_printer=start_printer,
+            start_record_for=start_record_for, check_addition=check_addition,
+            addition_executor=(self.held if additions_ == 'held'
+                               else run_loop.InlineExecutor()),
+            home=home.root)
+        self.loop.preflight()
+        self.loop.connect()
+
+    def _take_seconds(self, seconds):
+        for name, value in seconds.items():
+            if name not in SECONDS:
+                raise Mistake(f'unknown setting of time: {name}')
+            setattr(run_loop, name.upper(), float(value))
+
+    def _place_points(self, points):
+        """The kill points, round the note's `save`."""
+        if set(points) - set(POINTS):
+            raise Mistake(f'unknown kill points: {points}')
+        real_save = start_record.save
+
+        def reach(point, path):
+            if point in points and 'fail' in self.wire.ask('point', point=point, file=path):
+                raise OSError(f'the harness let the note fail at {point}')
+
+        def save(path, **fields):
+            before, after = (('gate', 'noted') if fields['phase'] == start_record.SENDING
+                             else ('sent', 'marked'))
+            reach(before, path)
+            if not ('skip-the-note' in self.faults and before == 'gate'):
+                real_save(path, **fields, wall=lambda: Clock.wall)
+            reach(after, path)
+
+        start_record.save = save
+
+    def tick(self, _message):
+        """One pass. `run` would log an exception out of it and go on; here it ends the
+        process, so that no test passes over one."""
+        self.loop.tick()
+
+    def close(self, _message):
+        self.loop.stop()
+        self.loop.shutdown()
+        self.lock.release()
+
+
+def _exit(status):
+    sys.stderr.flush()
+    os._exit(status)
+
+
+def speak(faults):
+    """Be one connector on standard input and output, until the end of this process."""
+    status = 1
+    try:
+        wire = Wire()
+        wire.tell('hello', wire=1, connector='python')
+        Build(wire, faults)
+        wire.listen()
+    except Mistake as mistake:
+        print(mistake, file=sys.stderr)
+        status = MISTAKE
+    except BaseException:                       # noqa: BLE001  (its end is this process's)
+        traceback.print_exc()
+    _exit(status)
+
+
+# --- one process for each connector ----------------------------------------------------------
+
+def serve(control, faults):
+    """Fork a connector for each `fork` (its three descriptors come with it), and end and
+    reap one for each `end`, until the harness closes its side."""
+    import gc
+    import socket
+    gc.freeze()
+    control = socket.socket(fileno=control)
+    while True:
+        request, fds, _flags, _address = socket.recv_fds(control, 4096, 3)
+        if not request:
+            return
+        request = json.loads(request)
+        if 'fork' in request:
+            pid = os.fork()
+            if pid == 0:
+                control.close()
+                for number, fd in enumerate(fds):
+                    os.dup2(fd, number)
+                    os.close(fd)
+                speak(faults)
+            for fd in fds:
+                os.close(fd)
+            reply = {'pid': pid}
+        else:
+            # Not reaped before this, so the number is still this process's: a kill of one
+            # that ended already changes nothing, its status included.
+            os.kill(request['end'], signal.SIGKILL)
+            _pid, status = os.waitpid(request['end'], 0)
+            reply = {'status': os.waitstatus_to_exitcode(status)}
+        control.sendall(json.dumps(reply).encode() + b'\n')
+
+
+if __name__ == '__main__':
+    given = sys.argv[1:]
+    planted = [option for option in given if option in FAULTS]
+    if given[:1] == ['--serve']:
+        serve(int(given[1]), planted)
+    else:
+        speak(planted)

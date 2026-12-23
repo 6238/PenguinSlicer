@@ -208,10 +208,10 @@ class Redactor:
 
 
 def secrets_in(environ, settings):
-    """The secrets the deploy command holds: the Sentry token, Railway's and Cloudflare's, the
-    Cloudflare account's id and each of the owner's values the settings file names."""
+    """The secrets the deploy command holds: the Sentry token, Railway's, Cloudflare's and
+    GitHub's, the Cloudflare account's id and each of the owner's values the settings file names."""
     names = [TOKEN_VARIABLE, "RAILWAY_API_TOKEN", "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN",
-             "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID"]
+             "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID", "GH_TOKEN"]
     names += [source for service in settings.ordered_services()
               for source in settings.owner_secrets(service.name).values()]
     return [environ[name] for name in names if environ.get(name)]

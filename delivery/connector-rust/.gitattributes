@@ -1,0 +1,3 @@
+# The same bytes on every system: a build script with Windows' line ends does not run.
+* text=auto eol=lf
+tests/fixtures/** -text

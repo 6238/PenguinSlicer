@@ -3,6 +3,7 @@ production).
 
     python -m penguin_deploy setup
     python -m penguin_deploy deploy --commit <commit> [--every-service] [--allow-unmerged]
+        [--require-connector]
     python -m penguin_deploy check
     python -m penguin_deploy check-credentials
     python -m penguin_deploy r2-calibration
@@ -33,7 +34,8 @@ Sentry use at its end; Sentry not answering never stops it.
 Status: 0 done; 1 failed (a deploy, a check or the walk failed, something is missing,
 Railway, Cloudflare or Sentry refused or was asked too often); 2 refused (an argument, a name or
 a state the commands will not act on); 3 the walk not finished because the slicer was busy
-with a user's slice, which is not a failure of the release. Guide: docs/guides/hosting.md.
+with a user's slice, which is not a failure of the release; 4 all of it passed, and the front
+server does not serve the commit's own connector version, which could not be had. Guide: docs/guides/hosting.md.
 """
 
 import argparse
@@ -44,12 +46,14 @@ import subprocess
 import sys
 import time
 
-from . import config, connector_debug, deploy as deploy_module, r2_calibration, setup as setup_module
+from . import config, connector_debug, connector_version, deploy as deploy_module
+from . import r2_calibration, setup as setup_module
 from . import sentry as sentry_module, sentry_calibration, sentry_hosted, sentry_read
 from . import sentry_send, sentry_setup
-from . import walk as walk_module
+from . import walk as walk_module, web
 from .cloudflare import Cloudflare, CloudflareError
 from .git import Git
+from .github import TOKEN_VARIABLE as GITHUB_TOKEN, GitHub
 from .railway import RAILWAY_CLI, Railway, RailwayError, RateLimited
 
 TOKENS = {"railway": "RAILWAY_API_TOKEN", "cloudflare": "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN",
@@ -65,7 +69,8 @@ HOSTED_COMMANDS = ("sentry-hosted-test", "sentry-workfolder-check")
 #: names itself (`setup.owner_secrets_missing`).
 #: The deploy check holds no credential (it asks the front server's report of its joints), so
 #: deploying and checking need Railway's token alone; the deploy reads Sentry's DSN with
-#: SENTRY_AUTH_TOKEN when it is there and goes on without it.
+#: SENTRY_AUTH_TOKEN when it is there, and finds a new connector version with GitHub's token and
+#: Cloudflare's, and goes on without any of them.
 NEEDS = {"setup": (TOKENS["railway"], TOKENS["cloudflare"], ACCOUNT),
          "deploy": (TOKENS["railway"],),
          "check": (TOKENS["railway"],),
@@ -105,6 +110,9 @@ def parse(argv):
                         help="deploy both services whatever changed")
     deploy.add_argument("--allow-unmerged", action="store_true",
                         help="take a commit that is not on main")
+    deploy.add_argument("--require-connector", action="store_true",
+                        help="stop before touching anything unless the commit's own connector "
+                             "version can be had, waiting for its build")
     commands.add_parser("check", help="run the deploy check alone")
     commands.add_parser("check-credentials",
                         help="try the owner's R2 credential on the two buckets")
@@ -182,11 +190,12 @@ def missing_for(command, settings, environ, found=_found):
 def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=None,
          try_credentials=None, calibrate=None, found=_found, walk=None, clock=time.monotonic,
          sleep=time.sleep, settings=None, sentry_opener=None, now=time.time,
-         ssh_run=subprocess.run, shapes=None):
+         ssh_run=subprocess.run, shapes=None, connector=None):
     """The command; its status. `clients`, `git`, `check`, `try_credentials`, `calibrate`,
     `found` and `walk` (`walk(railway)`, the walk's status) are replaced in tests;
     `sentry_opener` (FakeSentry), `now` (Sentry's clock), `ssh_run` (a stand-in for the
-    `railway` program) and `shapes` (the calibration's folder) too."""
+    `railway` program) and `shapes` (the calibration's folder) too, and `connector`
+    (the deploy's `ConnectorVersions`)."""
     environ = dict(os.environ) if environ is None else environ
     out = out or sys.stdout
     redactor = sentry_module.Redactor()
@@ -218,11 +227,18 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
                                                   redactor=redactor, sleep=sleep)
         railway, cloudflare = clients or _clients(args.command, environ)
         git = git or Git()
+        if args.command == "deploy":
+            connector = connector or connector_version.ConnectorVersions(
+                settings, git, connector_version.Bucket(settings, environ, cloudflare,
+                                                        hide=redactor.add),
+                GitHub(environ.get(GITHUB_TOKEN)), require=args.require_connector, say=say,
+                clock=clock, sleep=sleep)
         # Once the owner's values are here, the check fails a front server that runs reduced:
         # a release can never quietly fall back to the reduced form.
         check = check or (lambda commits: deploy_module.run_check(
             settings, commits, environ,
-            whole=setup_module.owner_values_complete(settings, environ)))
+            whole=setup_module.owner_values_complete(settings, environ),
+            connector=connector.shipping.expected if connector else None))
         try_credentials = try_credentials or (
             lambda: deploy_module.run_credentials_check(settings, environ))
         walk = walk or (lambda client: walk_module.walk(settings, client, environ, say=say))
@@ -248,7 +264,8 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
                 return 1
         elif args.command == "deploy":
             return _deploy(args, settings, environ, railway, git, check, walk, say, redactor,
-                           opener=sentry_opener, now=now, clock=clock, sleep=sleep)
+                           opener=sentry_opener, now=now, clock=clock, sleep=sleep,
+                           connector=connector)
         else:
             railway.resolve(settings.project_id)
             commits = {name: railway.variables(name, settings.environment.name).get(
@@ -335,6 +352,10 @@ def _clients(command, environ):
         if TOKENS["railway"] in NEEDS[command] else None
     cloudflare = Cloudflare(environ[TOKENS["cloudflare"]], environ[ACCOUNT]) \
         if command in ("setup", "r2-calibration") else None
+    if command == "deploy" and environ.get(TOKENS["cloudflare"]) and environ.get(ACCOUNT):
+        # For the connector bucket alone; a silence never holds a deploy long.
+        cloudflare = Cloudflare(environ[TOKENS["cloudflare"]], environ[ACCOUNT],
+                                timeout=web.FETCH_TIMEOUT_S)
     return railway, cloudflare
 
 
@@ -356,7 +377,7 @@ def _read_dsn(settings, environ, opener, redactor):
 
 
 def _deploy(args, settings, environ, railway, git, check, walk, say, redactor, *, opener, now,
-            clock, sleep):
+            clock, sleep, connector):
     """The deploy with its run lines, then the walk, then the month's Sentry use; Sentry not
     answering never changes the outcome."""
     full = git.resolve(args.commit)
@@ -374,7 +395,8 @@ def _deploy(args, settings, environ, railway, git, check, walk, say, redactor, *
     try:
         deploy_module.deploy(settings, full, railway, git, check, say=run.say, clock=clock,
                              sleep=sleep, allow_unmerged=args.allow_unmerged,
-                             every_service=args.every_service, run=run)
+                             every_service=args.every_service, run=run,
+                             connector=connector)
         # After the deploy check passed: the walk, which fails the command as a failed check
         # does (nothing is rolled back by itself).
         with run.step("walk") as step:
@@ -383,12 +405,18 @@ def _deploy(args, settings, environ, railway, git, check, walk, say, redactor, *
             run.walk = {walk_module.FAILED: "failed", walk_module.BUSY: "busy"}.get(
                 walked, "passed")
         status = _walked(walked, run.say)
+        if status == 0 and connector.shipping.short:
+            shipping = connector.shipping
+            run.say("the deploy passed, without the connector version of its own commit (why is "
+                    "above)" + (f"; it serves {shipping.code or 'NONE'}" if shipping.known else ""))
+            status = connector_version.NOT_ITS_OWN
         outcome = "ok"
         return status
     except KeyboardInterrupt:
         outcome = "stopped"
         raise
     finally:
+        connector.close()
         month = _month_use(api, settings, say, now) if run.started is not None or api else None
         if run.started is not None:
             run.finish(outcome, month_errors=month)

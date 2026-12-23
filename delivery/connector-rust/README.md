@@ -1,0 +1,98 @@
+# The printer connector as one executable
+
+This Rust project builds PenguinSlicer's printer connector as one file a person downloads and
+starts, with nothing to install. [Its design](../../docs/specs/2026-12-22-rust-connector-design.md)
+says why and what it is to be, and [its plan](../../docs/plans/2026-12-23-rust-connector-plan.md)
+in which steps. It is not the printer connector anyone uses yet: that is still `connector.py`, from
+[`../connector/`](../connector/).
+
+**Built so far:** it starts, says which code it is, reads the settings, takes the lock that allows
+one run in a folder, and brings itself up to date. Then it says that it cannot print yet and ends.
+`pair` and `status` say that they are not built. The window of a program started by a double-click
+closes when the program ends, so its last lines are not seen there; the port to come keeps it
+open.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `make install` | Fetches the libraries of `Cargo.lock` once. It is the only one of these that reaches the network, but for `make build` |
+| `make test` | The fast suite, in random order, in about two seconds once built. `SEED=<n>` runs one order again |
+| `make lint` | The formatter's and the linter's check, a warning being a fault |
+| `make build` | This computer's file in `out/here`, built as the released files are |
+
+The compiler's version is in `rust-toolchain.toml` and is taken by `rustup` when it is missing.
+In a place several agents share, set `RUSTUP_HOME`, `CARGO_HOME` and `CARGO_TARGET_DIR` to folders
+outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small number.
+
+## What the parts are
+
+| File | What it holds |
+|---|---|
+| `src/commands.rs` | The commands and their options, and the order of a start |
+| `src/version.rs` | The code id and the build time, in one stamp that the build puts into the file |
+| `src/settings.rs` | Reading `config.toml` in every form the Python connector reads. It writes nothing yet |
+| `src/run_lock.rs` | The lock on `run.lock`, the same one the Python connector takes |
+| `src/update.rs`, `src/swap.rs` | The update: asking, downloading, checking and trying the new file, then putting it in the place of the one that runs |
+| `src/interrupt.rs` | Ctrl-C before the connector runs |
+| `src/wire.rs`, `src/bin/connector-test-build.rs` | The test build, which speaks the plan's [wire](../../docs/plans/2026-12-23-rust-connector-plan.md#the-wire) with the harness. It is behind the feature `test-build`, and no released file holds it |
+| `scripts/build.sh`, `scripts/pack.py`, `scripts/identity.py` | One system's file, the joining of the three into a connector version, and which code a checkout is |
+| `tests/` | The programs run whole against a server on loopback, on Python's standard library, and the test build started by the harness of printer delivery's tests |
+
+## Rules the code keeps
+
+- **The update is the one part a later connector version cannot mend** in a program that is already
+  on somebody's computer, with reading the settings and taking the lock, which come before it.
+  They stay small, and a change to them needs a test of each way it can fail.
+- **A failed update never stops the connector.** It says why in one line and goes on as it is.
+- **An answer never keeps the connector from starting.** Ten seconds of silence, two minutes for
+  all of an update's questions and downloads, or one byte more than the size named end it.
+- **One start makes at most one update.** The new program is started with
+  `PENGUIN_CONNECTOR_FROM_UPDATE` set, and asks nothing.
+- **These never change their form,** since programs already downloaded read them: the first line
+  that `version` prints, `penguinslicer-connector code <code id>`; the answer of
+  `/connector/current`; and the download addresses.
+- **A file is never written over.** The old program is renamed aside, and removed at the start
+  after.
+- **The settings are read alike by both connectors.** `tests/fixtures/settings/` holds each form
+  with the reading expected of it, and one test on each side holds its connector to them.
+- **An interval is an option the help does not show,** as in the Python connector.
+
+## Which code a file is of
+
+The code id is the first twelve digits of git's hash of this folder at a commit:
+`git rev-parse <commit>:delivery/connector-rust`. Any change in this folder, this page included,
+gives a new one, and so a new connector version. The build time is the time of the last commit
+on the first-parent line that changed the folder. Neither depends on the computer that builds.
+
+[The build workflow](../../.github/workflows/connector.yml) calls `scripts/build.sh <system>
+--release` on a computer of each system and then `scripts/pack.py`, for commits however old, so the
+form of those two calls does not change. The files are signed with nobody's name;
+`scripts/build.sh` has the place for it.
+
+## Seen and believed
+
+**Seen** on GitHub's computers on Wed 2026-12-23
+([the run](https://github.com/6238/PenguinSlicer/actions/runs/51291028035), of a pull request): the
+whole fast suite passes on macOS 15 (Apple's own processor), Windows Server 2022 and Ubuntu 24.04, and
+each released file starts there and says its code id. Two tests of folder modes are left out on
+Windows, which has none, and one of Ctrl-C in a program that waits runs on Windows alone.
+
+| System | What was seen |
+|---|---|
+| Each | The update: the new program takes the old one's place and runs with what was typed; every failed update leaves the old one. The lock and the Python connector's keep each other out |
+| Windows | A running program can be renamed. It cannot be deleted, so the one set aside goes at the next start. A server that is not there takes two seconds to be refused, so that start waits four |
+| Mac | A program with its stamp changed runs again once signed with nobody's name. A file that begins as a Mac program and is none was handed to `/bin/sh` by Rust's usual way of starting a program, and ended with the shell's status 126. The connector now has the system start it, which refuses it (`swap::never_by_a_shell`) |
+
+A Mac program, one for both kinds of processor, is 3.4 MB (1.9 MB in its zip), the Windows one 2.0 MB
+and the Linux one 2.2 MB.
+
+**Believed**, since no computer of a user's has run it:
+
+- that the Mac file runs on Apple's Intel computers and on macOS 11, and the Windows file on Windows
+  10 and 11;
+- what a browser, Gatekeeper, SmartScreen or a virus scanner does with the file, and that any look they take
+  at a new program is shorter than the 30 seconds it is given;
+- that a Mac keeps no quarantine on a file the connector downloaded itself;
+- that the system's own certificates let it reach the hosted address: every test talks to loopback
+  over plain HTTP.

@@ -23,6 +23,9 @@ PROJECT_ID = "5efcca6a-ec51-449a-8bd2-e5d42569d74f"
 BUCKET_PREFIX = "penguinslicer-"
 #: Buckets the commands never touch whatever the file says (a trial is watching it).
 UNTOUCHABLE_BUCKETS = ("penguinslicer-trial-1206",)
+#: The connector bucket: a constant here, which the settings file may only repeat. The front
+#: server's command for it refuses any other (penguin_front/connector_bucket.py).
+CONNECTOR_BUCKET = "penguinslicer-connector"
 #: The DNS zone and the hosted address's name: constants here, never taken from the settings
 #: file, which may only repeat them (the security review's F1: a name taken from the file it
 #: guards let one mistaken line overwrite another site of the zone).
@@ -232,6 +235,7 @@ class Environment:
     address: str
     state_bucket: str
     log_bucket: str
+    connector_bucket: str
 
 
 @dataclass(frozen=True)
@@ -299,12 +303,15 @@ def load(path=SETTINGS):
             raise Refused(f"the bucket name {bucket!r} is not of R2's form")
     if env["state_bucket"] == env["log_bucket"]:
         raise Refused("the state bucket and the log bucket must differ")
+    if env["connector_bucket"] != CONNECTOR_BUCKET:
+        raise Refused(f"the connector bucket {env['connector_bucket']!r} is not PenguinSlicer's: "
+                      f"the settings file may only name {CONNECTOR_BUCKET}")
     guard_zone(cloud["zone"])
     if env["address"] != ADDRESS:
         raise Refused(f"the address {env['address']!r} is not PenguinSlicer's: the settings "
                       f"file may only name {ADDRESS}")
     environment = Environment(env["name"], env["address"], env["state_bucket"],
-                              env["log_bucket"])
+                              env["log_bucket"], env["connector_bucket"])
     services = {}
     for name, svc in raw["services"].items():
         guard_service(name)

@@ -917,7 +917,8 @@ def _going(picture, job_id):
 
 
 def check_start_path(shop, jobs, *, shown, cancels=(), exempt_done=False, exempt_end=False,
-                     slow=False, allow_overlap=False, longer_hold=False):
+                     slow=False, allow_overlap=False, longer_hold=False,
+                     settle_seconds=None):
     """The start path's invariants, from what the printer was sent and what everyone was
     told. `shown`: the files the printer showed as printing (its own truth). `cancels`:
     (job, error code or None, shop time, the files commanded by then) of each cancel and
@@ -925,8 +926,12 @@ def check_start_path(shop, jobs, *, shown, cancels=(), exempt_done=False, exempt
     that the two stated limits of README-details.md allow a done, or an end, without the print shown;
     `slow` the same for "did not start", and `allow_overlap` for a start command while
     the printer prints. `longer_hold`: a damaged note, which holds the printer for longer
-    on purpose. Returns nothing; raises AssertionError naming the broken invariant."""
+    on purpose. `settle_seconds`: the START_SETTLE_SECONDS the connector was given, when it
+    is not the run loop's of this process. Returns nothing; raises AssertionError naming the
+    broken invariant."""
     from penguin_delivery_connector import run_loop as rl
+    if settle_seconds is None:
+        settle_seconds = rl.START_SETTLE_SECONDS
     printer = shop.printer
     # 1. One start command per file, counting the ones that never reached the printer;
     #    none while the printer was printing (its own truth).
@@ -1003,5 +1008,5 @@ def check_start_path(shop, jobs, *, shown, cancels=(), exempt_done=False, exempt
             if previous is not None and ok and previous[1]:
                 fresh += read_at - previous[0]
             previous = (read_at, ok)
-        assert fresh <= rl.START_SETTLE_SECONDS, \
+        assert fresh <= settle_seconds, \
             ('held past the settle time of whole, fresh pictures', job_id, other, fresh)
