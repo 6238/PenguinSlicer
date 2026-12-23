@@ -79,11 +79,11 @@ coverage:
 	$(UV) coverage combine -q
 	$(UV) coverage report
 
-# Three tests of 60 to 120 random sequences each, on two workers, in a few seconds. A
-# failing sequence is reported as found, never shrunk, so a real bug fails the target
-# within the per-test limit (30 s, pyproject.toml) plus one more run of that sequence.
+# Three tests of 60 to 120 random sequences each, a worker for each (README-details.md, "The
+# property tests", says how long they take). A failing sequence is reported as found, never
+# shrunk, so a real bug fails the target soon after it is found. No limit of time.
 test-properties:
-	$(UV) pytest -q -m properties -n 2 -p no:randomly
+	$(UV) pytest -q -m properties -n 3 -p no:randomly
 
 # One worker: each test starts its own simulated printer on ports the system picks.
 test-sim:

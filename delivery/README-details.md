@@ -6481,9 +6481,10 @@ relay's url map, and no other.
 
 **The property tests are not in the fast suite.** The three of them (the two random ones
 of `test_start_decided.py` and the random faults of `test_link_faults.py`, marker
-`properties`) run 260 random sequences in about 5 s, more than the rest of the fast suite
-together, so `make -C delivery test-properties` runs them, before a commit and in every
-review. The fast suite keeps, in `tests/test_fixed_sequences.py`, one sequence written out by
+`properties`) run 260 random sequences, some 25,000 syncs against the real relay, so
+`make -C delivery test-properties` runs them, each test in a worker of its own, before a commit
+and in every review. On Wed 2026-12-23 the three together took about 55 to 80 s of processor
+time on a busy aarch64 Linux machine. The fast suite keeps, in `tests/test_fixed_sequences.py`, one sequence written out by
 hand for each of nine known faults (its docstring names them), run through the same
 functions with the same invariants. Seven of the nine (G2, G9, G12, G13, N1, N3, N7) are
 caught by the random sequences as well. Two are caught only by the fixed sequences: G4
@@ -6493,8 +6494,13 @@ put back `make -C delivery test-properties` passes and only the fast suite fails
 
 **A real bug fails the properties target within about a minute** on a machine that is not
 busy. A failing sequence is reported as it was found, never shrunk (`PROPERTY_SETTINGS` in
-`tests/link_faults.py`). The target, three tests on two workers, has no limit of time: on a
+`tests/link_faults.py`). The target, three tests on three workers, has no limit of time: on a
 busy machine it takes longer and says the same.
+
+**Two things keep the sequences cheap.** The relay copies its records with `records.copied`, not
+`copy.deepcopy`, about forty times a sync. And each sequence runs `on_one_chunk`
+(`tests/link_faults.py`): CPython maps and unmaps a piece of its stack at every call made at the
+edge of one.
 
 The three property tests hear the printer through the real `PrinterLink`, over
 `ShopLibrary` in `tests/link_faults.py`: a stand-in for the printer library that merges

@@ -18,7 +18,7 @@ from penguin_delivery_relay import deliveries as dl
 from penguin_delivery_relay import errors
 
 from link_faults import BASE, CONTENT, DOWNLOAD_FAULTS, EXCHANGES, FAULTS, Canned, ConnectorDied, Shop
-from link_faults import PROPERTY_SETTINGS, check_start_path
+from link_faults import PROPERTY_SETTINGS, check_start_path, on_one_chunk
 
 # Generous for any honest backoff, far below a tight loop (which makes one a tick).
 MAX_REQUESTS_PER_SECOND = 1.5
@@ -489,6 +489,7 @@ def test_random_faults_never_print_twice_and_always_tell_the_truth(
                 cancel_at=cancel_at, death=death, start_fault=start_fault, someone=someone)
 
 
+@on_one_chunk
 def faults_case(tmp_path, *, faults=None, outages=(), down=0, restart_connector_at=None,
                 jitter=0.0, after_start=None, quiet=(), whole_after=0, quiet_from_upload=None,
                 cancel_at=None, death=None, start_fault=None, someone=None):
