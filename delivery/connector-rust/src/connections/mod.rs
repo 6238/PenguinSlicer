@@ -78,8 +78,6 @@ pub enum Failure {
 impl Failure {
     pub fn reason(&self) -> ConnectReason {
         use io::ErrorKind as Kind;
-        // Linux, Mac and Windows: the host is down.
-        const HOST_DOWN: [i32; 3] = [112, 64, 10064];
         match self {
             Self::Name(_) => ConnectReason::Name,
             Self::Tls(_) | Self::OtherSerial(_) => ConnectReason::Tls,
@@ -89,9 +87,7 @@ impl Failure {
                 Kind::TimedOut | Kind::WouldBlock => ConnectReason::Timeout,
                 Kind::ConnectionRefused => ConnectReason::Refused,
                 Kind::HostUnreachable | Kind::NetworkUnreachable => ConnectReason::NoRoute,
-                _ if error.raw_os_error().is_some_and(|number| HOST_DOWN.contains(&number)) => {
-                    ConnectReason::NoRoute
-                }
+                _ if host_down(error) => ConnectReason::NoRoute,
                 _ => ConnectReason::Other,
             },
         }
@@ -104,8 +100,7 @@ impl fmt::Display for Failure {
             Self::Name(text) | Self::Tls(text) | Self::AccessCode(text) | Self::TurnedDown(text) => {
                 f.write_str(text)
             }
-            Self::Io(error) if matches!(error.kind(), io::ErrorKind::WouldBlock) => f.write_str("timed out"),
-            Self::Io(error) => f.write_str(&one_line(error)),
+            Self::Io(error) => f.write_str(&in_words(error)),
             Self::OtherSerial(end) => {
                 f.write_str("the device's certificate names another serial number, ")?;
                 if end.is_empty() {
@@ -122,6 +117,35 @@ impl fmt::Display for Failure {
 impl From<io::Error> for Failure {
     fn from(error: io::Error) -> Self {
         Self::Io(error)
+    }
+}
+
+/// Linux, Mac and Windows: the host is down, for which the standard library has no kind.
+fn host_down(error: &io::Error) -> bool {
+    const HOST_DOWN: [i32; 3] = [112, 64, 10064];
+    error.raw_os_error().is_some_and(|number| HOST_DOWN.contains(&number))
+}
+
+/// What ended or prevented a connection, the same on each system: each has its own words for it,
+/// and Windows a paragraph of them. None for what has no such words here.
+pub fn of_a_connection(error: &io::Error) -> Option<&'static str> {
+    use io::ErrorKind as Kind;
+    Some(match error.kind() {
+        Kind::TimedOut | Kind::WouldBlock => "timed out",
+        Kind::ConnectionRefused => "the connection was refused",
+        // Which of them the same end of a connection gives depends on the system.
+        Kind::ConnectionReset | Kind::ConnectionAborted | Kind::BrokenPipe => "the connection was broken off",
+        Kind::HostUnreachable | Kind::NetworkUnreachable => "no route to the address",
+        _ if host_down(error) => "no route to the address",
+        _ => return None,
+    })
+}
+
+/// A connection's error for a log line and a sentence. One of the connector's own keeps its text.
+pub fn in_words(error: &io::Error) -> String {
+    match of_a_connection(error) {
+        Some(said) if error.get_ref().is_none() => said.into(),
+        _ => one_line(error),
     }
 }
 
@@ -154,14 +178,19 @@ fn some(left: Duration) -> io::Result<Duration> {
     if left.is_zero() { Err(io::Error::new(io::ErrorKind::TimedOut, "timed out")) } else { Ok(left) }
 }
 
+/// Not in the system's words, which differ.
+fn nowhere() -> Failure {
+    Failure::Name("the address leads nowhere".into())
+}
+
 /// A plain connection to `port` of `host`.
 pub fn reach(host: &str, port: u16, left: Left) -> Result<TcpStream, Failure> {
     // Some systems ask the network for such a name, and others refuse it.
     if host.is_empty() || host.contains("..") {
         return Err(Failure::Name("the address has an empty part".into()));
     }
-    let places = (host, port).to_socket_addrs().map_err(|error| Failure::Name(one_line(error)))?;
-    let mut failure = Failure::Name("the address leads nowhere".into());
+    let places = (host, port).to_socket_addrs().map_err(|_| nowhere())?;
+    let mut failure = nowhere();
     for place in places {
         match left().and_then(|left| TcpStream::connect_timeout(&place, left)) {
             Ok(tcp) => {
@@ -242,6 +271,44 @@ mod tests {
             Failure::TurnedDown("x".into()),
         ];
         assert_eq!(others.map(|one| one.reason().word()), ["tls", "tls", "access_code", "other"]);
+    }
+
+    /// By the numbers of the system the test runs on, and by the kinds all systems share.
+    #[test]
+    fn each_system_says_the_same_of_a_connection() {
+        use io::ErrorKind as Kind;
+        // Refused, reset, aborted, host unreachable, network unreachable, timed out, would block,
+        // host down.
+        let numbers = if cfg!(windows) {
+            [10061, 10054, 10053, 10065, 10051, 10060, 10035, 10064]
+        } else if cfg!(target_os = "macos") {
+            [61, 54, 53, 65, 51, 60, 35, 64]
+        } else {
+            [111, 104, 103, 113, 101, 110, 11, 112]
+        };
+        let (refused, broken) = ("the connection was refused", "the connection was broken off");
+        let (no_route, late) = ("no route to the address", "timed out");
+        let said = |error: io::Error| Failure::from(error).to_string();
+        assert_eq!(
+            numbers.map(|number| said(io::Error::from_raw_os_error(number))),
+            [refused, broken, broken, no_route, no_route, late, late, no_route]
+        );
+        let kinds = [
+            Kind::ConnectionRefused,
+            Kind::ConnectionReset,
+            Kind::ConnectionAborted,
+            Kind::BrokenPipe,
+            Kind::HostUnreachable,
+            Kind::NetworkUnreachable,
+            Kind::TimedOut,
+            Kind::WouldBlock,
+        ];
+        assert_eq!(
+            kinds.map(|kind| said(kind.into())),
+            [refused, broken, broken, broken, no_route, no_route, late, late]
+        );
+        // The connector's own text says more.
+        assert_eq!(said(io::Error::new(Kind::TimedOut, "no answer to the login")), "no answer to the login");
     }
 
     #[test]

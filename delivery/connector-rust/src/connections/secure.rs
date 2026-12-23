@@ -8,6 +8,7 @@
 
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -135,8 +136,10 @@ impl Tls {
             certificate_version: certificate.version,
             key_type: certificate.key_type.clone(),
         };
-        let state = State { tls, came: Vec::new(), ended: false, broken: false };
-        Ok(Secure { tcp, state: Mutex::new(state), certificate, form })
+        let mut state = State { tls, came: Vec::new(), ended: false, broken: false };
+        // A device may speak at once, and its first words come with the end of the handshake.
+        state.unpack()?;
+        Ok(Secure { tcp, over: AtomicBool::new(false), state: Mutex::new(state), certificate, form })
     }
 
     /// The certificate is None when it cannot be read.
@@ -155,8 +158,8 @@ impl Tls {
             if !tls.is_handshaking() {
                 break;
             }
-            tcp.set_read_timeout(Some(left()?))?;
-            if tls.read_tls(&mut tcp)? == 0 {
+            until_readable(&tcp, Some(left), &AtomicBool::new(false))?;
+            if tls.read_tls(&mut tcp).map_err(in_time)? == 0 {
                 return Err(Failure::Tls("the device ended the connection before it was secure".into()));
             }
             if let Err(error) = tls.process_new_packets() {
@@ -193,11 +196,55 @@ fn usual_name(name: &str) -> String {
 fn flush(tls: &mut ClientConnection, mut tcp: &TcpStream, left: Left) -> io::Result<()> {
     while tls.wants_write() {
         tcp.set_write_timeout(Some(left()?))?;
-        if tls.write_tls(&mut tcp)? == 0 {
+        if tls.write_tls(&mut tcp).map_err(in_time)? == 0 {
             return Err(io::ErrorKind::WriteZero.into());
         }
     }
     Ok(())
+}
+
+/// Have the next read of `tcp` wait no longer than `left` says, or until `over`.
+#[cfg(not(windows))]
+fn until_readable(tcp: &TcpStream, left: Option<Left>, _over: &AtomicBool) -> io::Result<()> {
+    // `over` comes with a `shutdown`, which ends a read that waits.
+    tcp.set_read_timeout(left.map(|left| left()).transpose()?)
+}
+
+/// Wait until `tcp` has something to read, as long as `left` says, or until `over`. On Windows a
+/// `shutdown` does not end a read that waits (SEEN), so no read is begun before there is
+/// something for it, and the wait looks up now and then.
+#[cfg(windows)]
+fn until_readable(tcp: &TcpStream, left: Option<Left>, over: &AtomicBool) -> io::Result<()> {
+    use std::os::windows::io::AsRawSocket;
+    use std::time::{Duration, Instant};
+    use windows_sys::Win32::Networking::WinSock::{POLLRDNORM, WSAPOLLFD, WSAPoll};
+    const LOOK: Duration = Duration::from_millis(100);
+    let end = left.map(|left| left()).transpose()?.map(|left| Instant::now() + left);
+    loop {
+        if over.load(Ordering::SeqCst) {
+            return Err(io::Error::new(io::ErrorKind::NotConnected, "the connection was ended"));
+        }
+        // Asked again, since it may say that the wait is to end.
+        left.map(|left| left()).transpose()?;
+        let wait = end.map_or(LOOK, |end| end.saturating_duration_since(Instant::now()).min(LOOK));
+        if wait.is_zero() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        let mut asked = WSAPOLLFD { fd: tcp.as_raw_socket() as _, events: POLLRDNORM, revents: 0 };
+        // At least a thousandth, or the last of the wait would be no wait.
+        match unsafe { WSAPoll(&mut asked, 1, wait.as_millis().max(1) as i32) } {
+            0 => {}
+            // Something to read, the end, or an error that the read will tell.
+            1.. => return Ok(()),
+            _ => return Err(io::Error::last_os_error()),
+        }
+    }
+}
+
+/// An error of the system's, with one kind for a wait that was too long, whatever this system
+/// calls it.
+fn in_time(error: io::Error) -> io::Error {
+    if error.kind() == io::ErrorKind::WouldBlock { io::ErrorKind::TimedOut.into() } else { error }
 }
 
 /// The certificate the device at `host` shows, and nothing sent to it but the handshake. For
@@ -214,6 +261,8 @@ pub fn read_certificate(host: &str, port: u16, limit_s: f64) -> Result<Certifica
 /// thread reads, and any may send meanwhile.
 pub struct Secure {
     tcp: TcpStream,
+    /// Ended by `end`.
+    over: AtomicBool,
     state: Mutex<State>,
     certificate: Certificate,
     form: SecureForm,
@@ -297,13 +346,10 @@ impl Secure {
                 }
             }
             // Waited for with nothing held, so that others can send.
-            self.tcp.set_read_timeout(left.map(|left| left()).transpose()?)?;
+            until_readable(&self.tcp, left, &self.over).map_err(in_time)?;
             let count = match (&self.tcp).read(&mut arrived) {
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                    return Err(io::Error::new(io::ErrorKind::TimedOut, "timed out"));
-                }
-                other => other?,
+                other => other.map_err(in_time)?,
             };
             if count == 0 {
                 return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "the connection dropped"));
@@ -343,7 +389,8 @@ impl Secure {
 
     /// End the connection now, from any thread. Whoever reads or sends stops.
     pub fn end(&self) {
-        // First, since one who sends may be waiting with the state in hand.
+        self.over.store(true, Ordering::SeqCst);
+        // Before the state, since one who sends may be waiting with the state in hand.
         let _ = self.tcp.shutdown(Shutdown::Both);
         self.state().broken = true;
     }
@@ -360,12 +407,18 @@ impl State {
     fn take(&mut self, mut arrived: &[u8]) -> io::Result<()> {
         while !arrived.is_empty() && !self.ended {
             self.tls.read_tls(&mut arrived)?;
-            let told = self.tls.process_new_packets().map_err(io::Error::other)?;
-            let start = self.came.len();
-            self.came.resize(start + told.plaintext_bytes_to_read(), 0);
-            self.tls.reader().read_exact(&mut self.came[start..])?;
-            self.ended = told.peer_has_closed();
+            self.unpack()?;
         }
+        Ok(())
+    }
+
+    /// Take what the library has made readable.
+    fn unpack(&mut self) -> io::Result<()> {
+        let told = self.tls.process_new_packets().map_err(io::Error::other)?;
+        let start = self.came.len();
+        self.came.resize(start + told.plaintext_bytes_to_read(), 0);
+        self.tls.reader().read_exact(&mut self.came[start..])?;
+        self.ended = told.peer_has_closed();
         Ok(())
     }
 }
@@ -415,9 +468,9 @@ mod tests {
         }
     }
 
-    /// A device on loopback that shows `shown`'s certificate and signs with `own`. It hands over
-    /// what it receives, up to the end, once `go` lets it read.
-    fn device(shown: u8, own: u8, version: usize) -> (u16, JoinHandle<Vec<u8>>, Sender<()>) {
+    /// The listener and the settings of a device that shows `shown`'s certificate and signs with
+    /// `own`.
+    fn listening(shown: u8, own: u8, version: usize) -> (TcpListener, Arc<ServerConfig>) {
         let provider = Arc::new(CryptoProvider {
             cipher_suites: ring::ALL_CIPHER_SUITES.to_vec(),
             kx_groups: vec![kx_group::X25519],
@@ -430,12 +483,18 @@ mod tests {
             .unwrap()
             .with_no_client_auth()
             .with_cert_resolver(Arc::new(Shows(Arc::new(shows))));
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        (TcpListener::bind("127.0.0.1:0").unwrap(), Arc::new(config))
+    }
+
+    /// Such a device on loopback. It hands over what it receives, up to the end, once `go` lets it
+    /// read.
+    fn device(shown: u8, own: u8, version: usize) -> (u16, JoinHandle<Vec<u8>>, Sender<()>) {
+        let (listener, config) = listening(shown, own, version);
         let port = listener.local_addr().unwrap().port();
         let (go, wait) = channel();
         let serving = std::thread::spawn(move || {
             let (mut tcp, _) = listener.accept().unwrap();
-            let mut tls = ServerConnection::new(Arc::new(config)).unwrap();
+            let mut tls = ServerConnection::new(config).unwrap();
             while tls.is_handshaking() {
                 if tls.complete_io(&mut tcp).is_err() {
                     return Vec::new();
@@ -504,5 +563,54 @@ mod tests {
                 "ECDHE-RSA-CHACHA20-POLY1305",
             ]
         );
+    }
+
+    /// Seen on a Mac: a printer of TLS 1.2 speaks last in the handshake, so its greeting can come
+    /// in the same packet as the handshake's end.
+    #[test]
+    fn what_comes_with_the_end_of_the_handshake_is_received() {
+        let (listener, config) = listening(1, 1, 0);
+        let port = listener.local_addr().unwrap().port();
+        let serving = std::thread::spawn(move || {
+            let (mut tcp, _) = listener.accept().unwrap();
+            let mut tls = ServerConnection::new(config).unwrap();
+            while tls.is_handshaking() {
+                while tls.wants_write() {
+                    tls.write_tls(&mut tcp).unwrap();
+                }
+                tls.read_tls(&mut tcp).unwrap();
+                tls.process_new_packets().unwrap();
+            }
+            tls.writer().write_all(b"220 ready").unwrap();
+            tls.send_close_notify();
+            let mut together = Vec::new();
+            while tls.wants_write() {
+                tls.write_tls(&mut together).unwrap();
+            }
+            tcp.write_all(&together).unwrap();
+            // Until the other end has read it.
+            let _ = tcp.read(&mut [0]);
+        });
+        let secure = secured(port, "S1").expect("the printer");
+        assert_eq!(secure.receive(Some(&within(5.0))).unwrap(), b"220 ready");
+        assert_eq!(secure.receive(Some(&within(5.0))).unwrap(), b"");
+        drop(secure);
+        serving.join().unwrap();
+    }
+
+    /// A device that takes no notice of the end, as one whose plug was pulled.
+    #[test]
+    fn the_end_wakes_whoever_waits_for_a_device_that_says_nothing() {
+        let (port, serving, go) = device(1, 1, 1);
+        let secure = Arc::new(secured(port, "S1").expect("the printer"));
+        let (waiting, (tell, told)) = (secure.clone(), channel());
+        std::thread::spawn(move || tell.send(waiting.receive(None).is_err()));
+        // Time for the wait to begin. It ends either way.
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        secure.end();
+        // A hang guard.
+        assert_eq!(told.recv_timeout(std::time::Duration::from_secs(60)), Ok(true));
+        drop(go);
+        serving.join().unwrap();
     }
 }
