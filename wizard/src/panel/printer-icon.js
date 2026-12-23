@@ -57,9 +57,12 @@ const DETAILS_LEFT_GAP_PX = 8;
 // unseen, nothing kept) says whether this user has seen an ending, is told each badge drawn, and is
 // told the ending the details show when they open (opening them counts as seeing it); the badge
 // sits on the glyph (`.pbadge`), apart from the word. `newsWindowMs` is the news window.
+//
+// `cameraView({changed})` makes the camera view (panel/camera-view.js; none: no camera), kept here and
+// put at the end of the open printer's details at each drawing; it closes with the details.
 export function createPrinterIcon(root, {
   store, clock, closeChangeDetails = () => {}, offsetMin, pairing = null, confirm = null, printing = null,
-  connectionChange = null, caseShown = () => {}, seen = null, newsWindowMs = NEWS_WINDOW_MS, openConfig = null,
+  connectionChange = null, caseShown = () => {}, seen = null, newsWindowMs = NEWS_WINDOW_MS, openConfig = null, cameraView = null,
 }) {
   const icon = root.querySelector('#pstat');
   const pop = root.querySelector('#pstat-pop');
@@ -72,6 +75,7 @@ export function createPrinterIcon(root, {
   let closeTimer = null;
   let place_ = 'header';        // where the icon sits: 'header', 'advanced' or 'config'
   let openRow = null;           // the printer whose details are open in the list, by id
+  const camera = cameraView ? cameraView({ changed: () => place() }) : null;
 
   // The rows, drawn afresh, and below them the pairing form or Unpair this printer, kept.
   const main = el('div', 'pp-main');
@@ -349,6 +353,7 @@ export function createPrinterIcon(root, {
     const seenOf = seen ? (id) => !seen.known() || seen.isSeen(id) : () => false;
     const title = printers.length === 0 ? T.NO_PRINTER_TITLE : (printers.length === 1 ? S.DETAILS_PRINTER : S.DETAILS_PRINTERS);
     const nodes = [headOf(title)];
+    const focused = camera && camera.node.contains(document.activeElement) ? document.activeElement : null;
     shownInDetails = null;
     if (!printers.length) {
       if (list.printers.length) nodes.push(el('div', 'pp-note', S.CANNOT_SEND_YET));
@@ -392,13 +397,17 @@ export function createPrinterIcon(root, {
         shownInDetails = model.shown ?? null;
         const detail = el('div', 'pp-detail');
         detail.append(el('div', 'pp-sub', printerSubOf(p)), ...rowNodes(model.rows));
+        if (camera) { camera.show(p); detail.append(camera.node); }
         if (model.case) caseShown(model.case);
         li.append(detail);
       }
       ul.append(li);
     }
     if (printers.length) nodes.push(ul);
+    if (camera && !openRow) camera.show(null);
     main.replaceChildren(...nodes);
+    // the camera view is kept across a drawing, and so is the focus on one of its buttons
+    if (focused && camera.node.contains(focused)) focused.focus({ preventScroll: true });
     trouble.hidden = true;
     trouble.replaceChildren();
     drawChange();
@@ -516,6 +525,7 @@ export function createPrinterIcon(root, {
     if (!isOpen()) return;
     pop.hidden = true;
     icon.setAttribute('aria-expanded', 'false');
+    if (camera) camera.close();
     // a refusal of an unpairing goes with the details; a code being typed stays
     if (pairing) pairing.detailsClosed();
     // the fields open again as the case asks, at the next opening

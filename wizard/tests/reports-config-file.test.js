@@ -64,3 +64,10 @@ test('a front server that refuses config_file_chosen ends that line, and the lin
   assert.equal(await reports.pageLine('catalog_lost_shown', { lost: lost.lost }), true);
   assert.deepEqual(sent(server).map((b) => b.what), ['config_file_chosen', 'catalog_lost_shown']);
 });
+
+test('camera_picture_not_shown carries exactly its example\'s fields, nothing of the picture', async () => {
+  const { server, reports } = setUp();
+  const line = example('wizard-front/report-failure-camera-picture-not-shown.json');
+  await reports.pageLine('camera_picture_not_shown', { ...fieldsOf(line), data: 'AAAA' });
+  assert.deepEqual(fieldsOf(sent(server)[0]), fieldsOf(line));
+});

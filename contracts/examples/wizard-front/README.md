@@ -229,6 +229,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [report-failure-printer-case-printer.json](report-failure-printer-case-printer.json) | The page's line `printer_case_shown` naming `printer` | stage 2 |
 | [report-failure-catalog-lost-shown.json](report-failure-catalog-lost-shown.json) | The page's line `catalog_lost_shown` | stage 2 |
 | [report-failure-printer-type-none.json](report-failure-printer-type-none.json) | The page's line `printer_type_none` | stage 2 |
+| [report-failure-camera-picture-not-shown.json](report-failure-camera-picture-not-shown.json) | The page's line `camera_picture_not_shown` | camera pictures |
 
 The printer objects written before a printer that cannot be connected to was built carry its
 nine fields as the relay gives them for a printer connector that names no address and no

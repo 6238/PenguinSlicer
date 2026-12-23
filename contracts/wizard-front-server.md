@@ -3297,6 +3297,15 @@ holds the request up to 10 seconds while the picture is being taken.
 A `format` the page does not know, or one its browser cannot decode, is said plainly in place of
 the picture. No line of the log, no error report and nothing sent to Sentry holds a picture.
 
+### The page's line when a camera picture cannot be shown
+
+A picture that reached the page and could not be shown is known only to the page, so it says so once for
+each picture: `POST /api/reports/failure` with `what` `camera_picture_not_shown`, `printer` and
+`picture` (the two ids) and `reason`: `browser` (it has no decoder for the video), `format` (a
+`format` the page does not know) or `damaged` (the decoder gave no picture)
+([report-failure-camera-picture-not-shown.json](examples/wizard-front/report-failure-camera-picture-not-shown.json)).
+A note: it goes to the log, never to Sentry, and carries nothing of the picture.
+
 ### The codes of a camera picture
 
 | Code | Status | When | `retryable` | Example |

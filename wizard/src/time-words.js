@@ -7,3 +7,9 @@ export function timeOfDay(ms, offsetMin = new Date(ms).getTimezoneOffset()) {
   const h = d.getUTCHours();
   return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h >= 12 ? 'pm' : 'am'}`;
 }
+
+// The same with its seconds ("4:12:07 pm"), for the moment a camera picture was taken.
+export function timeWithSeconds(ms, offsetMin = new Date(ms).getTimezoneOffset()) {
+  const seconds = String(new Date(ms).getUTCSeconds()).padStart(2, '0');
+  return timeOfDay(ms, offsetMin).replace(' ', `:${seconds} `);
+}

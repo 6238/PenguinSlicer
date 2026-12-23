@@ -247,11 +247,11 @@ keeps reading them from a front server of before.
 | `delivery.connector_offline` | Can act on | "The printer connector <name> is offline." / "Start it, then press Add printer again." `retryable` true. For a camera picture the second is "Start it, then take the picture again." |
 | `delivery.nozzles_invalid` | Can act on | "A printer has at least one nozzle, each of a size and flow PenguinSlicer slices for." / "Look at the list of nozzles again." |
 | `delivery.values_no_answer` | Can act on | "<connector name> did not answer." / "Try again in a moment." `retryable` true |
-| `delivery.camera_none` | Can act on | "PenguinSlicer cannot show the camera of <name>." / "Look at the printer itself." |
+| `delivery.camera_none` | Can act on | "PenguinSlicer cannot show the camera of <name>." / "Check the printer in person." |
 | `delivery.camera_off` | Can act on | "<name> is not sharing its camera." / "On the printer's touchscreen, turn on LAN Only Liveview." |
 | `delivery.picture_unknown` | Can act on | "This picture is no longer kept." / "Take a new picture." `retryable` true; the page asks for a new one by itself first |
 | `delivery.picture_failed` | Can act on | "The printer connector could not get a picture from <name>." / "Try again in a moment." `retryable` true |
-| `delivery.picture_format` | Can act on | "The camera of <name> sends pictures PenguinSlicer cannot show yet." / "Look at the printer itself." |
+| `delivery.picture_format` | Can act on | "The camera of <name> sends pictures PenguinSlicer cannot show yet." / "Check the printer in person." |
 | `delivery.printer_removed` | Can act on | A delivery job's final report, by the `detail` (`not_started`, `starting`, `printing`): "<remover> removed <name> before the print started." / "Choose another printer, then send again."; "<remover> removed <name> as the print was starting." / "Check the printer's screen to see whether it started."; "<remover> removed <name>, and PenguinSlicer no longer follows this print." / "Check the printer's screen to see how it ends." For a removed printer connector, <name> is "the printer connector <its name>" |
 | `delivery.stop_after_removal` | Can act on | A print stop's `error`, its state `lapsed`: "<remover> removed <name> before the stop reached it." / "Stop the print on the printer's screen." |
 | `delivery.printer_was_removed` | Can act on | "<remover> removed <name>." / "Choose another printer, then send." (a rename or an addition: "Look at the list of printers again."); `where.printer` names the printer |

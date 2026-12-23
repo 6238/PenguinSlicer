@@ -34,6 +34,9 @@ import { registerStage3Sections } from './config/stage-3.js';
 import { createPairing } from './pairing.js';
 import { createConnectionChange } from './connection-change.js';
 import { createPrintCard } from './panel/print-card.js';
+import { createCamera } from './camera.js';
+import { createPictureDecoder } from './picture-decoding.js';
+import { createCameraView } from './panel/camera-view.js';
 import { createPrinting } from './printing.js';
 import { createSending } from './sending.js';
 import { createPreviewStep } from './panel/preview-step.js';
@@ -345,6 +348,13 @@ const configArea = createConfigArea({
 // The help icon and the help overlay: the help text for the screen the user is on, its two lines
 // through the reports on their own budget and family.
 createScreenHelp({ doc: document, store, reports, texts: SCREEN_HELP_TEXTS, inOnshape });
+// One camera picture of a printer when the user asks for it: a view of its own in the printer details
+// and on the Send step.
+const camera = createCamera({
+  api, clock: realClock, decoder: createPictureDecoder({ clock: realClock }),
+  notShown: (fields) => { reports.pageLine('camera_picture_not_shown', fields).catch(() => {}); },
+});
+const cameraView = (options = {}) => createCameraView({ takePicture: camera.takePicture, clock: realClock, ...options });
 printing = createPrinting({ api, clock: realClock, store, slicing, printerStatus, panel });
 const pairing = createPairing({ api, clock: realClock, store, panel, printerStatus });
 const confirm = (anchor, spec) => panel.tell.confirm(anchor, spec);
@@ -367,7 +377,7 @@ const seen = createSeenEndings({
 store.subscribe((state, before) => { if (before && state.printerStatus !== before.printerStatus) seen.refresh(); });
 const printerIcon = createPrinterIcon(document.getElementById('wizard'), {
   store, clock: realClock, closeChangeDetails: () => panel.closeChangeDetails(), pairing, confirm, printing,
-  connectionChange, caseShown, seen,
+  connectionChange, caseShown, seen, cameraView,
   // "How to pair a printer" opens the configuration area on Add a printer connector
   openConfig: (section, screen) => configArea.open(section, screen),
 });
@@ -388,7 +398,7 @@ const sending = createSending({
 });
 const sendStep = createSendStep(document.querySelector('section.step[data-step="send"]'), {
   slicing, result, store, root: document.getElementById('wizard'), sending,
-  openPrinterDetails: () => printerIcon.open(), caseShown,
+  openPrinterDetails: () => printerIcon.open(), caseShown, camera: cameraView(),
   // (stage 3: the line "The configuration changed after these parts were sliced." with Slice again
   // comes from result.changed(), which takes the configuration waiting)
 });

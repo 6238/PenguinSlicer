@@ -63,7 +63,7 @@ async function keyLists() {
 
 test('every sentence file of the build is part of the text table, none exporting a name another exports', async () => {
   assert.deepEqual(UNIT_FILES, [
-    'advanced-sentences.js', 'config-sentences.js', 'filaments-sentences.js', 'history-sentences.js', 'open-plate-sentences.js',
+    'advanced-sentences.js', 'camera-sentences.js', 'config-sentences.js', 'filaments-sentences.js', 'history-sentences.js', 'open-plate-sentences.js',
     'printers-sentences.js', 'profile-words-sentences.js', 'profiles-sentences.js', 'screen-help-sentences.js', 'send-sentences.js',
     'settings-sentences.js',
   ]);

@@ -1,0 +1,16 @@
+/* The camera view (panel/camera-view.js): Show the camera, and the picture with its lines and its two
+   buttons, in the printer details and on the Send step. A camera's picture is 16 by 9 (the H2S's is
+   1920 by 1080), and the frame keeps that shape while a picture is taken; one of another shape is
+   shown whole. */
+#wizard .camera-view { margin-top: 12px; }
+#wizard .camera-view[hidden], #wizard .camera-view [hidden] { display: none; }
+#wizard .camera-frame { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; background: #1f2328;
+                        border-radius: 6px; overflow: hidden; }
+#wizard .camera-frame img { width: 100%; height: 100%; object-fit: contain; }
+#wizard .camera-taking { color: #ffffff; font-size: var(--text-body); line-height: var(--lh-body); }
+#wizard .camera-failed .msg { margin: 0; }
+#wizard .camera-said { font-size: var(--text-small); line-height: var(--lh-small); color: var(--muted); }
+#wizard .camera-said > div { margin-top: 4px; }
+#wizard .camera-said .camera-taken { margin-top: 8px; color: var(--ink); }
+#wizard .camera-said .camera-dark { color: var(--warn); }
+#wizard .camera-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }

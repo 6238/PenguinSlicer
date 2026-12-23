@@ -211,7 +211,7 @@ CODES = {
     # -- a camera picture (camera_pictures.py) ------------------------------------------
     'delivery.camera_none': Code(
         'PenguinSlicer cannot show the camera of [{name}|this printer].',
-        'Look at the printer itself.', False),
+        'Check the printer in person.', False),
     'delivery.camera_off': Code(
         '[{name}|The printer] is not sharing its camera.',
         'On the printer\'s touchscreen, turn on LAN Only Liveview.', False),
@@ -222,7 +222,7 @@ CODES = {
         'Try again in a moment.', True),
     'delivery.picture_format': Code(
         'The camera of [{name}|this printer] sends pictures PenguinSlicer cannot show yet.',
-        'Look at the printer itself.', False),
+        'Check the printer in person.', False),
     'delivery.printer_removed': Code(
         '[{remover} removed {name}|This printer was removed] before the print started.',
         'Choose another printer, then send again.', False),

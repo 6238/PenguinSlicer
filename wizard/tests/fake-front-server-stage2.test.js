@@ -28,6 +28,8 @@ const DEFAULTS = [
   ['PATCH', '/api/printer/printers/p0c6f2a8e4d19b735', 200, 'printer-updated.json'],
   ['DELETE', '/api/printer/printers/p0c6f2a8e4d19b735', 200, 'printer-removed.json'],
   ['GET', '/api/printer/printers/p0c6f2a8e4d19b735/values', 200, 'printer-values.json'],
+  ['POST', '/api/printer/printers/p0c6f2a8e4d19b735/pictures', 202, 'printer-picture-asked.json'],
+  ['GET', '/api/printer/printers/p0c6f2a8e4d19b735/pictures/i7c1e9a04b6d2f835', 200, 'printer-picture.json'],
 ];
 
 for (const [method, path, status, file] of DEFAULTS) {
