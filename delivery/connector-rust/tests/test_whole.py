@@ -10,7 +10,7 @@ import re
 import unittest
 
 import test_connections as connections
-from programs import HANG_GUARD_S, OWN, ProgramCase
+from programs import HANG_GUARD_S, MAC, OWN, SYSTEM, ProgramCase
 from relay_stand_in import FAMILY, Relay
 
 PRINTER = "p0123456789abcdef"
@@ -116,6 +116,31 @@ class Whole(ProgramCase):
         log = (self.home / "logs" / "connector.log").read_text(encoding="utf-8")
         for secret in (CODE, self.server.typed):
             self.assertNotIn(secret, log + said + json.dumps(self.server.events()))
+        self.status_and_a_new_code()
+
+    def status_and_a_new_code(self):
+        """On the settings the run left. `pair` gives up the token, not the printer."""
+        self.server.heard.clear()
+        status, said = self.run_it("status")
+        self.assertEqual(status, 0)
+        for words in ("token: set", "printer: Shop H2S\n",
+                      "printer: answering; all six steps of the connection check passed\n",
+                      "hears the printer connector and shows the printer as online"):
+            self.assertIn(words, said)
+        self.assertNotIn(CODE, said)
+        checked = [report["fields"] for report in self.server.events()]
+        self.assertEqual([(step["outcome"], step["command"], step["system"]) for step in checked],
+                         [("ok", "status", "macos" if MAC else SYSTEM)] * 6)
+        self.assertFalse(any(body["proven"] for _, body in self.server.heard))
+
+        status, said = self.run_it("pair")
+        self.assertEqual(status, 0)
+        self.assertRegex(said, r"Pairing code:  \w{4}-\w{4}\n")
+        self.assertNotIn(self.server.typed[:4], said)
+        status, said = self.run_it("status")
+        self.assertIn("token: not set", said)
+        self.assertIn("printer: Shop H2S\n", said)
+        self.assertIn("not paired yet", said)
 
 
 if __name__ == "__main__":

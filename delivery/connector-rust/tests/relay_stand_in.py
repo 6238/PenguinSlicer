@@ -96,7 +96,8 @@ class _Relay(_Handler):
         server = self.server
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         route = self.path.removeprefix("/printer/connector/")
-        server.note(route, body)
+        proven = self.headers.get("Authorization", "").startswith("Bearer ")
+        server.note(route, {**body, "proven": proven} if route == "telemetry" else body)
         if route == "pair":
             if server.typed is None or body["code"] != server.typed:
                 return self.tell({"error": "not paired"}, 404)
@@ -108,7 +109,7 @@ class _Relay(_Handler):
             if messages:
                 answer["printer_messages_through"] = max(message["seq"] for message in messages)
             return self.tell(answer)
-        if not self.headers.get("Authorization", "").startswith("Bearer "):
+        if not proven:
             return self.tell({"error": "repair"}, 401)
         if route == "sync":
             with server.changed:
