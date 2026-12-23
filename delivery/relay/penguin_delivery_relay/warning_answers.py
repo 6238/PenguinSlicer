@@ -149,7 +149,7 @@ class WarningAnswers:
     def _held(self, printer):
         record = self._relay._printer_record(*printer) or {}
         answer = record.get('warning_answer')
-        return copy.deepcopy(answer) if record.get('state') == 'added' \
+        return rec.copied(answer) if record.get('state') == 'added' \
             and isinstance(answer, dict) else None
 
     def _sent(self, printer, ids, now):

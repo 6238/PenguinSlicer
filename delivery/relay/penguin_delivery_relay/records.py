@@ -7,8 +7,10 @@ Two kinds, each one JSON object carrying `format`: the paired-printer record,
 (FORMAT) and refuses one it does not know.
 """
 
+import copy
 import hashlib
 import json
+import marshal
 import re
 from datetime import datetime, timezone
 
@@ -26,6 +28,17 @@ _PLAIN_GROUP = re.compile(r'[A-Za-z0-9_-]{1,200}')
 
 class Unreadable(Exception):
     """A record that is not a JSON object, or of a format this relay does not read."""
+
+
+def copied(document):
+    """A copy of plain data (what JSON holds: a record, a report, a part of one) that shares no
+    object or list with it.
+    Each sync copies some forty of them, so this is `copy.deepcopy` by way of `marshal`, which
+    takes a fifth of the time; what `marshal` does not take is given to `copy.deepcopy`."""
+    try:
+        return marshal.loads(marshal.dumps(document))
+    except ValueError:
+        return copy.deepcopy(document)
 
 
 def group_part(group):

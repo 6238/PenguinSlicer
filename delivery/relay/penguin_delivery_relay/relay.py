@@ -22,6 +22,7 @@ from . import deliveries as dl
 from . import errors
 from . import outage
 from . import printer_reading as pr
+from .records import copied
 
 #: The connector's run: eight lowercase hexadecimal digits, as its telemetry names it.
 BOOT_RE = re.compile(r'[0-9a-f]{8}')
@@ -760,7 +761,7 @@ class PrinterRelay:
                 return None
             if delivery.refresh(self._clock()):
                 self._note(delivery)
-            return copy.deepcopy(delivery.report)
+            return copied(delivery.report)
 
     def sweep(self):
         """Drop every expired record and every final delivery job past its keeping time,
@@ -936,7 +937,7 @@ class PrinterRelay:
                 'going_at': delivery.going_at,
                 'end_read_at': delivery.end_read_at,
                 'sequence': delivery.sequence,
-                'report': copy.deepcopy(delivery.report),
+                'report': copied(delivery.report),
                 'marks': delivery.seen.as_record(),
                 'printer_codes': list(delivery.printer_codes),
             }
@@ -953,7 +954,7 @@ class PrinterRelay:
             # it is not copied out at every status answer.
             status = None if record.status is None else {
                 key: value for key, value in record.status.items() if key != 'printer_report'}
-            return copy.deepcopy(status), record.status_received_at
+            return copied(status), record.status_received_at
 
     def refusal_for(self, code):
         """Why a send to this printer cannot go ahead now, as `claim_job` would say it, or
