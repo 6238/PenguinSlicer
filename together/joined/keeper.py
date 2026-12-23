@@ -1,8 +1,8 @@
 """Every process a run starts ends with the run, however the run ends.
 
-A test stops its own servers at its end. A run that is cut off (its time limit, a kill, memory
-running out) reaches no test's end, and its servers would live on with no parent, each taking a
-part of a processor for ever. The keeper is one small process beside the run, started with the
+A test stops its own servers at its end. A run that is cut off (a kill, memory running
+out) reaches no test's end, and its servers would live on with no parent, each taking a part of a
+processor for ever. The keeper is one small process beside the run, started with the
 run's first server: it reads a pipe that only the run holds open, on which the run names each
 server's process group as it starts it and again as it stops it. The system closes the pipe when
 the run is gone, whatever ended it, and the keeper then kills every group still named, with all a

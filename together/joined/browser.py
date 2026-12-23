@@ -3,8 +3,7 @@ through Playwright for Python, headless, with no graphics card (Chromium draws 3
 
 The page runs on its own real clock, as it does for a user: the two servers are real processes,
 which take no fake clock. Every wait is for an event, the page reaching a state it is asked
-about on each animation frame (Playwright's `wait_for_function`), behind the suite's backstop,
-which fails the test naming what it waited for. The running wizard is reached as the page's own
+about on each animation frame (Playwright's `wait_for_function`), with no limit of time. The running wizard is reached as the page's own
 entry module exports it (`(await import(<main.js>)).wizard`), as the wizard's own browser tests
 reach it; a test acts through what a user sees (the buttons, the file chooser, the layer bar)
 and reads the wizard's state only to know when a step has settled.
@@ -15,10 +14,11 @@ import re
 from playwright.sync_api import Error as PlaywrightError
 
 from .paths import ROOT
-from .waits import BACKSTOP_S
+from .waits import waiting_for
 
 WIZARD_DIST = ROOT / "wizard" / "dist"
-BACKSTOP_MS = BACKSTOP_S * 1000
+#: Playwright's word for no limit (waits.py says what ends a wait that can never end).
+NO_LIMIT = 0
 
 
 def main_module(dist=WIZARD_DIST):
@@ -35,7 +35,7 @@ class Wizard:
         self.front = front
         self.main = main_module(dist)
         self.page = context.new_page()
-        self.page.set_default_timeout(BACKSTOP_MS)
+        self.page.set_default_timeout(NO_LIMIT)
         self.page.set_viewport_size({"width": width, "height": height})
         #: What the page's own code threw or wrote as an error: a test ends asserting none.
         self.problems = []
@@ -80,13 +80,15 @@ class Wizard:
             f"async ([url, arg]) => {{ const {{ wizard }} = await import(url); "
             f"return (async (wizard, arg) => {{ {body} }})(wizard, arg); }}", [self.main, arg])
 
-    def until(self, condition, arg=None, what=None, backstop_ms=BACKSTOP_MS):
+    def until(self, condition, arg=None, what=None):
         """Wait until `condition`, the body of a function of (wizard, arg), is true, asked on
-        each animation frame; fails at the backstop naming what was awaited and the state."""
+        each animation frame. A condition that throws fails, naming what was awaited and the
+        page's state."""
         try:
-            self.page.wait_for_function(
-                f"([arg]) => {{ const wizard = window.__joinedWizard; if (!wizard) return false; "
-                f"return Boolean((() => {{ {condition} }})()); }}", arg=[arg], timeout=backstop_ms)
+            with waiting_for(lambda: f"the page to reach {what or condition}; its problems: {self.problems}"):
+                self.page.wait_for_function(
+                    f"([arg]) => {{ const wizard = window.__joinedWizard; if (!wizard) return false; "
+                    f"return Boolean((() => {{ {condition} }})()); }}", arg=[arg], timeout=NO_LIMIT)
         except PlaywrightError as exc:
             state = self.state()
             raise AssertionError(f"the page never reached {what or condition}: {exc.message.splitlines()[0]}"

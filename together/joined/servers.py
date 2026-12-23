@@ -1,6 +1,7 @@
 """The two servers, each started from its start command
 (front/README-details.md, "Running phase 2 on one machine") on a port the system chooses,
-with fresh folders, and found listening by the line each writes when it listens.
+with fresh folders, and found listening by the line each writes when it listens. Each start
+command runs without the component's limits of real time (unhurried.py), as does the page.
 
 - `SliceService`: `python -m penguin_slice serve --work <folder> --port 0`, its Orca named by
   `PENGUIN_SLICE_ORCA`. With the stand-in Orca, the wrapper the suite writes reads the
@@ -23,9 +24,10 @@ from pathlib import Path
 
 import httpx
 
-from .paths import FAKE_ORCA, FRONT_PYTHON, ROOT, SLICE_PYTHON
+from .paths import FAKE_ORCA, FRONT_PYTHON, ROOT, SLICE_PYTHON, UNHURRIED
 from .processes import Running
-from .waits import BACKSTOP_S
+from .unhurried import pages_without_limits
+from .waits import waiting_for
 
 LOOPBACK = "127.0.0.1"
 #: The development identity's user key (front/README-details.md, "The development identity's
@@ -59,7 +61,9 @@ def write_fake_orca(folder, kept=None):
     pad_file.write_text("")
     wrapper = folder / "fake-orca"
     run = f'"{sys.executable}" -I -S "{FAKE_ORCA}" --mode "$mode" "$@"'
-    wrapper.write_text("#!/bin/sh\n" f'mode=$(cat "{mode_file}")\n'
+    # The stand-in ends itself 25 s after its start, by an alarm, so that no test leaves one behind.
+    # Here the run's end does that (keeper.py), and a slice held on a slow machine must not end.
+    wrapper.write_text("#!/bin/sh\ntrap '' ALRM\n" f'mode=$(cat "{mode_file}")\n'
                        + _run_padding(run, pad_file) + _run_keeping(run, kept))
     wrapper.chmod(wrapper.stat().st_mode | stat.S_IXUSR)
     return wrapper, mode_file
@@ -166,27 +170,18 @@ class SliceService:
     def release_orca(self):
         """Let the one stand-in Orca held in mode `gate` go on and slice: one byte into the
         FIFO it made in its output folder before its first progress message. Opening the FIFO
-        waits until that Orca opens it to read, which is the event; the backstop fails the
-        test should it never."""
+        waits until that Orca opens it to read, which is the event."""
         gates = list(self.work.rglob("fake-orca.gate"))
         assert len(gates) == 1, f"one Orca held at its gate, not {gates}"
-        opened = threading.Event()
-
-        def write():
-            with open(gates[0], "wb") as fh:
-                opened.set()
-                fh.write(b"g")
-        writer = threading.Thread(target=write, daemon=True, name="orca-gate")
-        writer.start()
-        writer.join(BACKSTOP_S)
-        assert opened.is_set(), f"no Orca read {gates[0]} within the backstop"
+        with waiting_for(f"an Orca to read {gates[0]}"), open(gates[0], "wb") as fh:
+            fh.write(b"g")
 
     def start(self):
         """Start a slice service process and wait until it listens: on a port the system
         chooses the first time, on the same one after."""
         self.starts += 1
         before = {path.name for path in self.kept.iterdir()} if self.kept is not None and self.kept.is_dir() else set()
-        argv = [SLICE_PYTHON, "-m", "penguin_slice", "serve", "--work", self.work,
+        argv = [SLICE_PYTHON, UNHURRIED, "penguin_slice", "serve", "--work", self.work,
                 "--host", LOOPBACK, "--port", self.port]
         self.running = Running(f"slice-{self.starts}", argv, cwd=ROOT,
                                env=_clean_environ({"PENGUIN_SLICE_ORCA": self.orca, **self.env}),
@@ -229,7 +224,7 @@ class SliceService:
         makes it: for a test to compare what the page was given with the slice service's own
         answer."""
         headers = {USER_KEY_HEADER: user_key} if user_key else {}
-        with httpx.Client(base_url=self.url, trust_env=False, timeout=BACKSTOP_S) as client:
+        with httpx.Client(base_url=self.url, trust_env=False, timeout=None) as client:
             return client.request(method, path, headers={**headers, **kwargs.pop("headers", {})},
                                   **kwargs)
 
@@ -277,12 +272,8 @@ def page_files(folder):
 #: from one address and 60 from all, joined.printer), so the run raises those counts rather than
 #: wait (`PENGUIN_RELAY_RATE_LIMITS`): a connector past the 60 waits out the rest of the minute,
 #: which a pairing met whenever its code was typed too long after the start.
-#: The relay's 40 s before a running print is stale is left as it is: it is a threshold, not a
-#: wait, so no test waits on it; and it must stay longer than the connector's silence while a
-#: front server restarts (a process's start-up, which no setting shortens), or the restart during
-#: a print would show the print gone quiet. The page's loop guard (300 requests of one path a
-#: minute) would stop asks this frequent beside the page's others, so the run raises its
-#: ceilings twenty times (`PENGUIN_LOOP_GUARD_TIMES`).
+#: The page's loop guard (300 requests of one path a minute) would stop asks this frequent beside
+#: the page's others, so the run raises its ceilings twenty times (`PENGUIN_LOOP_GUARD_TIMES`).
 FRONT_INTERVALS = {"PENGUIN_LOG_GATHER_S": "0.05", "PENGUIN_RELAY_HELD_WAIT_S": "0.5",
                    "PENGUIN_PRINTER_POLL_S": "0.2", "PENGUIN_RETRY_FIRST_WAIT_S": "0.05",
                    "PENGUIN_LOOP_GUARD_TIMES": "20",
@@ -297,7 +288,8 @@ class FrontServer:
         self.folder.mkdir(parents=True, exist_ok=True)
         self.state = self.folder / "state"
         self.log_dir = self.folder / "log"
-        self.wizard_dist = wizard_dist or page_files(self.folder / "pages")
+        self.wizard_dist = page_files(self.folder / "pages") if wizard_dist is None \
+            else pages_without_limits(wizard_dist, self.folder / "pages")
         self.slice_url = slice_url
         self.cookie_key = secrets.token_hex(32)       # the form the front server requires
         # The relay's secret key, given like the cookie key, so that a restart keeps every
@@ -317,7 +309,7 @@ class FrontServer:
     def start(self):
         """Start a front server and wait until it listens; on the same port after the first."""
         self.starts += 1
-        argv = [FRONT_PYTHON, "-m", "penguin_front", "serve", "--host", LOOPBACK,
+        argv = [FRONT_PYTHON, UNHURRIED, "penguin_front", "serve", "--host", LOOPBACK,
                 "--port", self.port]
         env = _clean_environ({
             "PENGUIN_DEV_IDENTITY": "1", "PENGUIN_SLICE_URL": self.slice_url,
@@ -332,7 +324,7 @@ class FrontServer:
         # As Railway's health check does before it gives a new front server traffic: the front
         # server claims its background work (collecting at start, the gathering, the sweep)
         # only once its health route has answered, never at the start of its process.
-        assert httpx.get(f"{self.url}/health", timeout=BACKSTOP_S).status_code == 200
+        assert httpx.get(f"{self.url}/health", timeout=None).status_code == 200
         return self
 
     def stop(self):

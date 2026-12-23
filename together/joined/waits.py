@@ -1,26 +1,21 @@
-"""The backstop behind every wait of the joined suite.
+"""How the joined suite waits.
 
-A test waits on an event (a line a server writes, a report on a progress stream, a process
-ending); the backstop is only what fails the test when the event never comes, so that a
-hang is a failure that names what was awaited, never a run that stands still. It is never
-a duration a test waits for to see whether something has happened.
+A test waits for an event (a line a server writes, a report on a progress stream, a process
+ending), with no limit of time: on a slow machine it comes late, and the test passes late. What an
+event rules out, a process that ended first or a stream that closed, fails the wait at once. A
+test in which nothing can move any more is ended by test_support/slow_and_stuck.py, which prints
+what was waited for and does not judge it by how long it took.
 """
 
-import time
-
-#: The longest any one event is awaited. The slowest honest event in the suite, a stopping
-#: slice service draining after its slice, takes about a second on an aarch64 Linux machine.
-BACKSTOP_S = 60.0
+from slow_and_stuck import waiting_for
 
 
-class Backstop:
-    def __init__(self, seconds, what):
-        self.what = what
-        self._end = time.monotonic() + seconds
+def seen_last(what, seen):
+    """For `waiting_for` and a failure: `what`, and the last things seen, read when it is asked."""
+    def text():
+        lines = "\n".join(f"  {item!r}" for item in list(seen)[-20:])
+        return f"{what}\nlast seen:\n{lines or '  nothing'}"
+    return text
 
-    def left(self):
-        return max(0.0, self._end - time.monotonic())
 
-    def fail(self, why, seen=()):
-        seen = "\n".join(f"  {item!r}" for item in seen)
-        raise AssertionError(f"waiting for {self.what}: {why}" + (f"\nlast seen:\n{seen}" if seen else ""))
+__all__ = ["seen_last", "waiting_for"]

@@ -14,11 +14,6 @@ import pytest
 
 from joined.plates import PULLEY
 
-#: The real Orca's slice of one small part takes about a second; this bounds the wait for it,
-#: inside pytest-timeout's 180 s for the whole test (pyproject.toml), so that it is this
-#: backstop, naming what was awaited and the page's state, that ends a slice that never ends.
-SLICE_BACKSTOP_MS = 120_000
-
 
 @pytest.mark.keep_sliced
 def test_a_plate_the_page_made_is_sliced_by_the_real_orca_and_drawn_and_downloaded(wizard, slice_service):
@@ -36,8 +31,7 @@ def test_a_plate_the_page_made_is_sliced_by_the_real_orca_and_drawn_and_download
     w.layout_settled(1)
     w.next("preview")
     w.until("const m = wizard.slicing.model(); return (m.kind === 'done' && m.details) "
-            "|| ['failed', 'busy', 'expired'].includes(m.kind);", what="the real Orca's slice",
-            backstop_ms=SLICE_BACKSTOP_MS)
+            "|| ['failed', 'busy', 'expired'].includes(m.kind);", what="the real Orca's slice")
     details = w.sliced()
     summary = details["summary"]
     assert re.fullmatch(r"pulley-v3-\d{8}-\d{4}\.gcode\.3mf", details["file"]), details["file"]

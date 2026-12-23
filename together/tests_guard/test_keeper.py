@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from joined.paths import ROOT
-from joined.waits import BACKSTOP_S
+from joined.waits import waiting_for
 
 #: A run of its own: it starts a server through the one place servers are started, waits until it is
 #: up, says so, and goes on until it is killed. The server, a shell, has a child as `uv` has: both
@@ -36,9 +36,9 @@ def test_a_run_cut_off_leaves_no_server_nor_what_the_server_started(tmp_path, ho
         assert run.stdout.readline() == "started\n"
         run.send_signal(how)
         run.wait()
-        # the pipe ends with the last process holding it: an event, the backstop its hang guard
-        ended, _, _ = select.select([reader], [], [], BACKSTOP_S)
-        assert ended, "the server, or its child, outlived the run"
+        # the pipe ends with the last process holding it
+        with waiting_for("the server and its child to end after the run"):
+            select.select([reader], [], [])
         assert os.read(reader, 1) == b""
     finally:
         run.kill()

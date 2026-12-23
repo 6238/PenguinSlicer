@@ -16,7 +16,7 @@ Each half's rules are held by the fast suites against fakes of the other
 (delivery/tests/test_connection_change_together.py joins the two halves in one process, on a
 fake printer link).
 
-Every wait is on an event behind the suite's backstop. The intervals it would wait through are
+Every wait is on an event. The intervals it would wait through are
 the run's settings set near zero: the page's asks (`PENGUIN_PRINTER_POLL_S`), the relay's held
 wait and the connector's rhythms (`joined.printer.CONNECTOR_INTERVALS`). The one real wait is
 the printer library's own first reconnection after the simulated printer's restart, a second

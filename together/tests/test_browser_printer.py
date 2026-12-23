@@ -12,7 +12,7 @@ know when something has settled. Every other case of the printer's page (a busy 
 sending, a refresh, a print gone quiet, a failed print, unpairing) is held by the wizard's own
 suites against the fake front server, and the relay's rules by printer delivery's.
 
-Every wait is on an event behind the suite's backstop, and every interval waited on is a
+Every wait is on an event, and every interval waited on is a
 fraction of a second: the page asks the printer's status every 0.2 s (the front server's
 `PENGUIN_PRINTER_POLL_S`, `joined.servers.FRONT_INTERVALS`), so the icon follows a print at
 that rhythm; the print card follows the delivery job's progress stream. The simulated printer

@@ -3,7 +3,7 @@ printer-status icon", "Pairing a printer", "The Send step", "After Send"): the i
 header and its printer details, the configuration area's Printers section (Add a printer
 connector, Add a printer), Send, the print card and its buttons. A test acts through what a user
 sees and reads the wizard's state only to know when something has settled; every wait is on the
-page reaching a state, asked on each animation frame, behind the suite's backstop.
+page reaching a state, asked on each animation frame.
 
 What the page showed along the way is kept by the page itself, so that a test can say the icon
 and the print card followed a delivery job through every stage without having been looking at
@@ -33,10 +33,10 @@ def seen(w):
     return w.run("return window.__seen;")
 
 
-def wait_icon(w, test, what, backstop_ms=None):
+def wait_icon(w, test, what):
     """Wait until the icon's word passes `test`, a JavaScript expression of `t`."""
     w.until(f"const t = document.querySelector('#pstat .ptext').textContent; return {test};",
-            what=what, **({"backstop_ms": backstop_ms} if backstop_ms else {}))
+            what=what)
 
 
 def open_details(w):
@@ -133,10 +133,9 @@ def press_send(w):
     return w.run("return wizard.printing.model().card.id;")
 
 
-def wait_card(w, test, what, backstop_ms=None):
+def wait_card(w, test, what):
     """Wait until the print card's model `c` (null when there is none) passes `test`."""
-    w.until(f"const c = wizard.printing.model().card; return {test};", what=what,
-            **({"backstop_ms": backstop_ms} if backstop_ms else {}))
+    w.until(f"const c = wizard.printing.model().card; return {test};", what=what)
 
 
 def last_print_note(w):

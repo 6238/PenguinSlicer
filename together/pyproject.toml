@@ -17,7 +17,6 @@ dependencies = [
 dev = [
     "pytest>=8.0",
     "pytest-randomly>=3.15",
-    "pytest-timeout>=2.3",
 ]
 
 [build-system]
@@ -28,10 +27,8 @@ build-backend = "hatchling.build"
 packages = ["joined"]
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
-addopts = ["-p", "no:cacheprovider", "--strict-markers"]
-# The hard limit for one test, from outside it: a hang guard, never a check of speed (a slow
-# test is reported, tests/conftest.py, TEST_TARGET_S). Each wait inside a test has its own,
-# shorter backstop (joined.waits.BACKSTOP_S), which fails the test with what it waited for.
-timeout = 180
-timeout_method = "thread"
+pythonpath = [".", "../test_support"]
+addopts = ["-p", "no:cacheprovider", "--strict-markers", "-p", "slow_and_stuck", "-p", "failures_at_once"]
+# No limit of time on a test: test_support/slow_and_stuck.py names a test over this target, which
+# passes, and ends one that is stuck.
+slow_test_s = "10"

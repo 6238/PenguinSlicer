@@ -129,27 +129,26 @@ syncs, 120 asks of the status, ten offers from one address and 60 from all). Tho
 otherwise keep an interval long, so the run raises them instead, with the front server's
 `PENGUIN_RELAY_RATE_LIMITS`; production keeps the relay's own.
 
-One figure the run leaves at its default: the relay's 40 s before a running print is stale
-(`PENGUIN_RELAY_STALE_AFTER_S`). It is a threshold, not a wait, so no test waits on it, and it
-must stay longer than the connector's silence while the front server restarts, which is a
-process's start-up and no setting shortens; shorter, the restart during a print would show the
-print gone quiet.
+**No limit of real time.** A component gives up on another after so many seconds: the printer
+connector on a printer whose last report is 15 s old, the relay on a connector silent for 40 s, the
+page on a request with no answer in 15 s. Beside a joined test those limits would measure the
+machine. So each component runs through `joined/unhurried.py`, which takes its limits out of its
+source as Python loads it, and the front server serves a copy of the wizard's build whose page has
+none. The list of limits is there; `tests_guard/test_unhurried.py` holds that each is still where
+the list says. Each limit's rule and figure is tested in its component, on a clock the test moves.
+The downloaded `connector.py` (`tests/test_connector_file.py`) runs as a user's does but for the limit
+on `uv`'s fetch of its code; the test only pairs it, which no other limit changes.
 
 A stop sent to the front server the moment its start line is written, a failure the joined suite
 once found, is held by the front server's fast suite with the real signal and no second process
 (`front/tests/test_server.py`), not here.
 
-**A target for each test, reported, never failed.** No test passes or fails by how long it
-took: on a busy machine every test is slower, and failing one for it would be a false failure.
-A test that takes longer than `TEST_TARGET_S` (10 s, over twice the slowest test's 4.81 s of
-stage 1's run, in `tests/conftest.py`), its own servers' start-ups included, still passes, and the run names it
-in one line at the end as a finding, not a failure. The start of the servers the run shares,
-and of Chromium, falls in whichever test runs first: the run says its time on a line of its own
-and leaves it out of that test's time (`shared_start`). Confirm a finding on a quiet machine, with
-`make -C together test` and nothing else running; if the test is over the target there too, it
-waits on something real: find the wait and give its component a setting, rather than raise the
-target. The run also prints its ten slowest tests; a test that has grown by a second or two,
-one of the components' intervals, can be under the target and is found there.
+**A target for each test, reported, never failed.** A test that takes longer than 10 s
+(`slow_test_s`, `pyproject.toml`), its own servers' start-ups included, passes, and the run names it
+at the end (`SLOW: …`). The start of the servers the run shares, and of Chromium, falls in
+whichever test runs first. Confirm a finding on a quiet machine, with `make -C together test` and
+nothing else running; if the test is over the target there too, it waits on something real: find
+the wait and give its component a setting. The run also prints its ten slowest tests.
 
 ## How it runs
 
@@ -170,8 +169,9 @@ wizard's built page, never by importing their code.
   wrapper keep a copy of each sliced file the stand-in writes, to compare with a download. A
   test can have the wrapper pad each sliced file to an exact size (`joined/pad_sliced.py`, one
   more member of the archive, stored), so that an upload to the simulated printer lasts long
-  enough for its share sent to be seen. The stand-in ends itself 25 seconds after it starts
-  whatever it was asked to do, so a slice held for the test is let go by then at the latest.
+  enough for its share sent to be seen. The stand-in's own alarm, which
+  ends it 25 seconds after it starts, is off: a slice held for the test is held until the test
+  lets it go.
   A restart starts a new slice service process on the same port.
 - **The front server** runs with the development identity, a cookie key the suite makes (so
   a restart signs nobody out, unless a test changes the key), a relay key given the same way
@@ -246,21 +246,19 @@ wizard's built page, never by importing their code.
 
 Every wait is on an event: a line a server writes when it listens or when something
 happens, a report on a progress stream, a process ending, the page reaching a state it is
-asked about on each animation frame. Behind each is a backstop (`joined/waits.py`, 60 s) that
-fails the test, naming what it waited for: a hang guard, many times longer than any wait of a
-passing run, never a check of speed. Each server's output is kept in `slice.log` and
+asked about on each animation frame. No wait has a limit of time. A test in which nothing can move
+any more is ended by `test_support/slow_and_stuck.py`, which says what was waited for
+(`joined/waits.py`). Each server's output is kept in `slice.log` and
 `front.log` in the test's temporary folder, which pytest prints when a test fails.
 
-**Limits.** The limits are hang guards, never a check of speed. The run has a time limit on
-pytest's own process (600 s) and pytest-timeout's limit on each test (180 s), and each server an
-address-space limit of 4 GB that the suite gives it (`JOINED_SERVER_AS_BYTES`); pytest itself
-has none, since Chromium cannot start under one. The real-Orca run gives none, since the
-slice service sets Orca's own.
+**Limits.** Each server has an address-space limit of 4 GB that the suite gives it
+(`JOINED_SERVER_AS_BYTES`); pytest itself has none, since Chromium cannot start under one. The
+real-Orca run gives none, since the slice service sets Orca's own.
 
 **A run cut off leaves nothing behind.** Each server is started in one place
 (`joined/processes.py`, `Running`), which names it to the run's keeper (`joined/keeper.py`): one
 small process that reads a pipe only the run holds open. When the run is gone, whatever ended it
-(its time limit, a kill, memory running out), the pipe ends and the keeper kills every server
+(a kill, memory running out), the pipe ends and the keeper kills every server
 still named, with all it started. `tests_guard/test_keeper.py` cuts a run off and sees nothing
 left.
 

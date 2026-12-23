@@ -32,12 +32,10 @@ import signal
 import subprocess
 from pathlib import Path
 
-from .paths import ROOT
+from .paths import DELIVERY, ROOT, UNHURRIED
 from .processes import Running
 from .servers import _clean_environ, _each
-from .waits import BACKSTOP_S
 
-DELIVERY = ROOT / "delivery"
 DELIVERY_PYTHON = DELIVERY / ".venv" / "bin" / "python"
 LOOPBACK = "127.0.0.1"
 #: Seconds between the simulated printer's status documents once a print has started
@@ -188,14 +186,14 @@ class Connector:
         self.code = None
 
     def _command(self, *args):
-        return [str(a) for a in (DELIVERY_PYTHON, "-m", "penguin_delivery_connector", *args,
+        return [str(a) for a in (DELIVERY_PYTHON, UNHURRIED, "penguin_delivery_connector", *args,
                                  "--home", self.home)]
 
     def try_pair(self):
         """`pair`, which asks nothing: the finished process, its screen in `pair.log`."""
         argv = self._command("pair", "--backend", self.front_url)
         done = subprocess.run(argv, capture_output=True, text=True, cwd=DELIVERY,
-                              env=_clean_environ({}), timeout=BACKSTOP_S, stdin=subprocess.DEVNULL)
+                              env=_clean_environ({}), stdin=subprocess.DEVNULL)
         (self.home / "pair.log").write_text(done.stdout + done.stderr)
         return done
 
@@ -286,10 +284,14 @@ class FetchedConnector(Connector):
         """GET `/connector.py` with no cookie; the file written beside its settings folder."""
         import httpx
 
-        with httpx.Client(trust_env=False, timeout=BACKSTOP_S) as client:
+        with httpx.Client(trust_env=False, timeout=None) as client:
             answer = client.get(f"{self.front.url}/connector.py")
         assert answer.status_code == 200, (answer.status_code, answer.text)
-        self.script.write_bytes(answer.content)
+        # The file as served, but for its 10 s limit on `uv`'s fetch: past it a slow machine would run
+        # the copy on the computer, as it should for a front server that cannot be reached.
+        limit = b'"UV_HTTP_TIMEOUT": "10"'
+        assert answer.content.count(limit) == 1, "connector.py's limit on its fetch is written another way"
+        self.script.write_bytes(answer.content.replace(limit, b'"UV_HTTP_TIMEOUT": "1000000"'))
         return answer
 
     def _command(self, *args):
@@ -298,12 +300,12 @@ class FetchedConnector(Connector):
     def command(self, *args):
         """One command of the file, as `uv run connector.py <args>`: the finished process."""
         return subprocess.run(self._command(*args), capture_output=True, text=True,
-                              cwd=self.folder, env=self.env, timeout=BACKSTOP_S,
+                              cwd=self.folder, env=self.env,
                               stdin=subprocess.DEVNULL)
 
     def try_pair(self):
         done = subprocess.run(self._command("pair"), capture_output=True, text=True,
-                              cwd=self.folder, env=self.env, timeout=BACKSTOP_S,
+                              cwd=self.folder, env=self.env,
                               stdin=subprocess.DEVNULL)
         (self.folder / "pair.log").write_text(done.stdout + done.stderr)
         return done
