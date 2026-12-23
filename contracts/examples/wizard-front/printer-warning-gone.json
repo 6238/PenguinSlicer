@@ -1,0 +1,7 @@
+{
+  "code": "delivery.warning_gone",
+  "message": "The printer is no longer waiting on this warning.",
+  "remedy": "Look at what the printer shows now.",
+  "retryable": false,
+  "detail": "the printer now shows None, the page answered q5d0c3b7a91e2f486"
+}

@@ -355,6 +355,8 @@ def make_connector_app(relay):
             # alone and the printer notice, before the print stop's step can drop a stop sent
             # for the print that ended.
             relay.printer_seen(printer, snapshot, reading)
+            # The warning answer sent, the printer's reply, and the pause its report shows now.
+            relay.warning_answers.heard(printer, snapshot, reading)
             # A print going from another source than the one its send named: one line.
             relay.source_used(printer, reading)
             # A printer that cannot be connected to: the record's fields and the outage's
@@ -379,7 +381,7 @@ def make_connector_app(relay):
         except StoreUnavailable as error:
             return unavailable('sync', error, connector=connector, group=group)
         chooses = 'filament_sources' in listed
-        answer = {'jobs': [], 'print_stops': [], 'remove': [], 'connection_changes': [],
+        answer = {'jobs': [], 'print_stops': [], 'warning_answers': [], 'remove': [], 'connection_changes': [],
                   'holds': True, 'stopping': relay.stopping}
         try:
             for printer, snapshot, _progress, job in heard:
@@ -392,6 +394,10 @@ def make_connector_app(relay):
                 stop = relay.print_stop_for_sync(printer, 'print_stop' in listed)
                 if stop is not None:
                     answer['print_stops'].append(stop)
+                # `warning_answers`: each printer's warning answer, on the same terms.
+                warned = relay.warning_answers.for_sync(printer, listed)
+                if warned is not None:
+                    answer['warning_answers'].append(warned)
                 # `removed` and `remove`, read and given only with `remove_files`.
                 if 'remove_files' in listed:
                     relay.files_removed(printer, snapshot.get('removed'))
@@ -409,9 +415,9 @@ def make_connector_app(relay):
             answer['printers'] = relay.sync_printers(own)
         except StoreUnavailable as error:
             return unavailable('sync', error, connector=connector, group=group)
-        # `remove` and `print_stops` are left out when there is none to give, as built.
+        # `remove`, `print_stops` and `warning_answers` are left out when there is none to give.
         answer['remove'] = answer['remove'][:MAX_FILES_TO_REMOVE]
-        for key in ('remove', 'print_stops'):
+        for key in ('remove', 'print_stops', 'warning_answers'):
             if not answer[key]:
                 del answer[key]
         if assign is not None:

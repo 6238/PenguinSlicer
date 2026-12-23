@@ -460,6 +460,16 @@ class Reading:
     #: that says so (`fun` or `flag3`); None when not known.
     signed_only: Optional[bool] = None
     signed_field: Optional[str] = None
+    #: `print_error` as the printer's unsigned number (None for none), and the mark the printer
+    #: gives each pause, the report's `err` (warning_answers.py): `405008072` and `505008072`
+    #: were two pauses of one print on one warning, Fri 2026-12-18. That it is new for each
+    #: pause is believed from the six seen.
+    print_error: Optional[int] = None
+    pause_mark: Optional[str] = None
+    #: False when the report says the job is not a plain print, one that Bambu Studio and
+    #: OrcaSlicer refuse to resume from outside (a laser job; `job_attr` bits 4 to 7 above 1:
+    #: believed, from their source).
+    plain_print: bool = True
 
 
 NOTHING = Reading()
@@ -513,7 +523,25 @@ def read(printer_report, serial, log: Callable[[str, object], None]) -> Reading:
         sources=tuple(found) if found is not None else None,
         end_fault=end_fault(printer_report, serial, log),
         health=_health(printer_report, serial),
-        given=_given(printer_report), **values)
+        given=_given(printer_report), **_pause(printer_report), **values)
+
+
+_PAUSE_MARK = re.compile(r'[0-9A-F]{9,24}')
+JOB_KIND_SHIFT, JOB_KIND_MASK = 4, 0xF
+
+
+def _pause(report):
+    """What a warning answer needs of the report: the error of the print, the mark of the pause
+    and whether the job is a plain print. A mark of another form is none, so that no
+    answer is offered for it."""
+    key = faults.print_error_key(report.get('print_error'))
+    mark = report.get('err')
+    mark = mark.upper() if isinstance(mark, str) else ''
+    kind = report.get('job_attr')
+    return {'print_error': int(key, 16) if key else None,
+            'pause_mark': mark if _PAUSE_MARK.fullmatch(mark) else None,
+            'plain_print': kind is None or (
+                _int(kind) and (kind >> JOB_KIND_SHIFT) & JOB_KIND_MASK <= 1)}
 
 
 def _given(report):

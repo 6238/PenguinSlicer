@@ -15,7 +15,7 @@ import re
 
 import requests
 
-from penguin_delivery_connector import USER_AGENT, abilities, print_stop
+from penguin_delivery_connector import USER_AGENT, abilities, print_stop, warning_answer
 
 #: The most entries of a sync answer's `remove` that are read (the relay names at most 20 for
 #: each printer, and a connector holds at most ten).
@@ -69,6 +69,17 @@ def _read_print_stops(value):
             continue
         stops.append(dict(stop, printer=_printer_of(item)))
     return stops, dropped
+
+
+def _read_warning_answers(value):
+    """`warning_answers`: each checked against the contract's form (warning_answer.read), with its
+    printer; (the answers, how many were of another form)."""
+    items = value[:MAX_LISTED] if isinstance(value, list) else []
+    read = [warning_answer.read({k: v for k, v in item.items() if k != 'printer'})
+            if isinstance(item, dict) else None for item in items]
+    return ([dict(answer, printer=_printer_of(item)) for answer, item in zip(read, items)
+             if answer is not None],
+            read.count(None) + int(value is not None and not isinstance(value, list)))
 
 
 def _read_printers(value):
@@ -408,7 +419,8 @@ class RelayClient:
     def sync_answer(self, body, job_progress=None, *, hold=False):
         """Post the sync body (contracts/connector-relay.md, To be built: `boot`, `os`,
         `connection_changes`, `checking`, `printers`) and read its whole answer, each list
-        checked item by item: {"jobs", "print_stops", "print_stops_dropped", "remove",
+        checked item by item: {"jobs", "print_stops", "print_stops_dropped",
+        "warning_answers", "warning_answers_dropped", "remove",
         "connection_changes", "printers", "forget", "assign", "connector_name",
         "model_marks", "values_asked", "holds", "stopping", "printer_messages",
         "printer_messages_filter", "token"}. With `hold`, the sync asks to be held (`"hold":
@@ -436,6 +448,7 @@ class RelayClient:
         # `print_stops`: each checked against the contract's form; one of another shape is
         # dropped (counted in `print_stops_dropped`), never acted on.
         stops, dropped = _read_print_stops(payload.get('print_stops'))
+        warned, warned_dropped = _read_warning_answers(payload.get('warning_answers'))
         changes = payload.get('connection_changes')
         assign = payload.get('assign')
         name = payload.get('connector_name')
@@ -449,6 +462,7 @@ class RelayClient:
                 'printer_messages': payload.get('printer_messages') is True,
                 'printer_messages_filter': payload.get('printer_messages_filter'),
                 'print_stops': stops, 'print_stops_dropped': dropped,
+                'warning_answers': warned, 'warning_answers_dropped': warned_dropped,
                 'remove': read_remove(payload.get('remove')),
                 'connection_changes': [c for c in changes[:MAX_LISTED] if isinstance(c, dict)]
                 if isinstance(changes, list) else [],

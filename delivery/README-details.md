@@ -2518,6 +2518,11 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.print_stop_unavailable` | A print stop while the paired connector did not list `print_stop` in its last request (`409`) | no |
 | `delivery.print_stop_lapsed` | In `current.print_stop.error` (and a delivery job's report's `print_stop`): the connector did not say it sent the print stop within a minute of the asking | yes |
 | `delivery.printer_did_not_stop` | In the same place: the print still went or waited thirty seconds after the connector said it sent the print stop | yes |
+| `delivery.warning_gone` | A warning answer (`answer_warning`) for a pause the printer has left, or that cannot be answered now (`409`; [The warning answer](#the-warning-answer)) | no |
+| `delivery.warning_needs_picture` | A warning answer to a warning of the set `bed` without a picture of this pause this user was given, or without the user's word; `detail` says which (`409`) | no |
+| `delivery.warning_answer_lapsed` | In `current.pause_warning.answer.error`: the connector did not say it sent the answer within a minute of the asking | yes |
+| `delivery.printer_refused_answer` | In the same place: the printer replied with a `result` other than `SUCCESS`; its `result` and `reason` in `detail` | no |
+| `delivery.printer_ignored_answer` | In the same place: the same pause still stood thirty seconds after the connector sent the answer | no |
 | `delivery.still_reporting` | Stop-following while the printer still reports the print (it is running, or waiting for a person): only the printer can stop it | no |
 | `delivery.start_not_shown_yet` | Stop-following past the gate while the printer answers but has not shown the print yet: the connector is still watching for it | no |
 | `delivery.not_started` | Stop-following or a print stop before the start gate (`action`: `cancel`; "…so it can still be cancelled.") | no |
@@ -2937,6 +2942,41 @@ happens to a print stop", the minute and the thirty seconds, the store, restarts
 at once, each refusal, the connector without the ability, hostile `watching` and
 `print_stops_sent`), `test_each_step_is_a_line_with_the_user` in
 `relay/tests/test_relay_log.py`.
+
+### The warning answer
+
+A user's answer to the warning a paused print waits on
+([design](../docs/specs/2026-12-22-printer-warnings-design.md)). The shapes are in
+[the wizard and the front server](../contracts/wizard-front-server.md#answering-a-warning) and
+[the connector and the relay](../contracts/connector-relay.md#a-warning-answer).
+
+| Module | Holds |
+|---|---|
+| `relay/…/pause_warnings.py` | The two sets of codes (`ANSWERABLE`), with the day each was seen passed at the H2S or None for one only believed; the relay's words; `pause_of`, which reads a pause from a report |
+| `relay/…/warning_answers.py` | `WarningAnswers`: the answer in the printer record, its states, what a sync is given, what the page reads |
+| `relay/…/pictures.py` | `relay.pictures`, the one interface to the camera: `can_take(group, printer)` and `asked_at(group, printer, picture, user_key)`. `NoPictures` says no to both |
+| `connector/…/warning_answer.py` | The connector's own look before it sends (`why_held`) |
+
+**To add or remove a code,** change `ANSWERABLE`. No new connector is needed.
+
+**Why a pause has a mark.** The H2S gives the same code for the same warning raised twice, and nothing
+else in its report tells the two pauses apart but `err`. An answer without that check could pass a
+warning nobody has seen. A report with no `err` of that form therefore offers no buttons.
+
+**A `bed` warning** is refused by the relay itself without the user's word and a picture asked for after
+`_Heard.pause["since"]`, the moment this process first heard of the pause. After a restart that moment is
+the first sync's, so an earlier picture no longer counts. Until a camera is joined `NoPictures` stands and
+a `bed` warning has no buttons.
+
+**Settings** (`RelaySettings`): `warning_answer_lapse_s` 60, `warning_not_answered_s` 30,
+`warning_picture_fresh_s` 120.
+
+**Lines**, each with who pressed, the printer, the fault, the mark and the watch: `warning_answer_asked`,
+`_given`, `_sent`, `_accepted` and `_refused` (each with the printer's `result`, `reason` and `err_code`),
+`_worked`, `_lapsed`, `_no_effect`, `_dropped` (`why`), and `answer_warning` for the request. The connector
+writes `warning_answer_sent` and `warning_answer_held` (`why`). The printer's whole reply is a printer
+message in the log like any other. Whether the H2S takes these commands from the network is not yet
+seen: the first `warning_answer_accepted` or `warning_answer_refused` line settles it.
 
 ### Printed files removed from the printer: the connector's half
 

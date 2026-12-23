@@ -32,7 +32,7 @@ MODULES = tuple(f'penguin_delivery_connector.{name}' for name in (
     'paths', 'print_sighting', 'print_stop', 'printer',
     'printer_messages', 'printer_report', 'relay_client', 'retrying', 'run_loop', 'start_record',
     'system_check',
-    'telemetry', 'telling', '__main__')) + ('penguin_delivery_connector', 'bambulabs_api')
+    'telemetry', 'telling', 'warning_answer', '__main__')) + ('penguin_delivery_connector', 'bambulabs_api')
 
 
 def run(*, address, script, home, fetched, fetch_error, argv):

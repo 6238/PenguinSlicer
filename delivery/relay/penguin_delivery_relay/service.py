@@ -54,8 +54,11 @@ from . import records as rec
 from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, PlateNeeds,
                        RelaySettings, SliceUse, StoreUnavailable, UnknownDelivery)
 from .limits import Limit, RateLimiter
+from .pause_warnings import at_the_printer
+from .pictures import NoPictures
 from .relay import (BOOT_RE, PrinterRelay, bounded_report, held_value, new_job_id,
                     normalize_code)
+from .warning_answers import WarningAnswers
 
 #: A connector id: `d` and sixteen lowercase hexadecimal digits.
 CONNECTOR_ID_RE = re.compile(r'd[0-9a-f]{16}')
@@ -400,6 +403,11 @@ class _Heard:
     abilities: frozenset = frozenset()
     #: The print the connector watched at its last sync (`watching`), or None.
     watching: Optional[dict] = None
+    #: The pause its report showed at its last sync, when a warning answer may be given for it,
+    #: with `since`, when this relay first heard of it (pause_warnings.pause_of); and whether
+    #: a sync has said so since the relay started.
+    pause: Optional[dict] = None
+    pause_known: bool = False
     #: The connector's run at its last sync: the sync body's `boot`, else (a connector of
     #: before) the `boot` of its latest telemetry request whose token verified; None when
     #: neither has been heard.
@@ -512,6 +520,9 @@ class Relay:
                                    stale_after_s=self.settings.stale_after_s,
                                    end_settle_s=self.settings.end_settle_s)
         self.limiter = RateLimiter(clock.now)
+        #: Answering a printer's warning from the page, and what it asks of the camera.
+        self.warning_answers = WarningAnswers(self)
+        self.pictures = NoPictures()
         #: The `printer_report_unread` lines, at most once an hour for each printer and path.
         self._unread = pr.Unread(lambda **fields: self.log('printer_report_unread', **fields),
                                  clock.now)
@@ -834,6 +845,7 @@ class Relay:
                     # A print stop's minute and its thirty seconds, between the syncs and the
                     # status requests that also apply them.
                     self._print_stop_step(group_id, printer_id)
+                self.warning_answers.step(group_id, printer_id)
         for group_id, group in groups:
             self._undo_uncollected(group_id, group, now)
             self._printers_round(group_id, group, now)
@@ -1878,7 +1890,8 @@ class Relay:
         if self._names(stop, delivery_id):
             report['print_stop'] = self._print_stop_shown(stop, asker)
         if report.get('at_the_printer') and can_stop:
-            report['at_the_printer'] = errors.AT_THE_PRINTER_WITH_STOP
+            report['at_the_printer'] = at_the_printer(
+                (report.get('printer_fault') or {}).get('code'), True)
         return report
 
     # -- the printer object --------------------------------------------------------------
@@ -1897,6 +1910,10 @@ class Relay:
         paired = self._paired_view(asker.group, printer_id) if printer_id is not None else None
         printer = self._printer_object_as_built(asker, group, paired)
         printer.update(self._unreachable_fields(asker, group, paired, printer['state']))
+        if printer['current'] is not None:
+            printer['current']['pause_warning'] = self.warning_answers.for_page(
+                asker, printer_id, paired['connector'], printer['current']['print']) \
+                if printer['state'] == 'waiting_for_person' else None
         printer['last_ending'] = None
         printer['printer_notice'] = None
         if paired is not None:
@@ -2066,7 +2083,8 @@ class Relay:
             'remaining_min': self._figure(report.get('remaining_min')),
             'printer_stages_seen': list(stages) if isinstance(stages, list) else [],
             'printer_fault': report.get('printer_fault') if waiting else None,
-            'at_the_printer': self._at_the_printer(offered) if waiting else None,
+            'at_the_printer': at_the_printer(
+                (report.get('printer_fault') or {}).get('code'), offered) if waiting else None,
             'stale': stale,
             'stale_age_s': int(report['stale_age_s']) if stale and 'stale_age_s' in report
             else None,
@@ -2129,15 +2147,10 @@ class Relay:
             'remaining_min': figures['remaining_min'],
             'printer_stages_seen': stages,
             'printer_fault': fault.as_object() if waiting and fault else None,
-            'at_the_printer': self._at_the_printer(offered) if waiting else None,
+            'at_the_printer': at_the_printer(fault.code_shown if fault else None, offered)
+            if waiting else None,
             'stale': False, 'stale_age_s': None,
         }
-
-    @staticmethod
-    def _at_the_printer(offered):
-        """The relay's sentence at the printer, offering Stop print when the print can be
-        stopped from here."""
-        return errors.AT_THE_PRINTER_WITH_STOP if offered else errors.AT_THE_PRINTER
 
     # -- the print stop ----------------------------------------------------------------------
 
@@ -3341,6 +3354,7 @@ class Relay:
         its `for_plate`."""
         if printer_id is not None:
             self._print_stop_step(asker.group, printer_id)    # its minute and thirty seconds
+            self.warning_answers.step(asker.group, printer_id)
         printer = self._printer_object(asker, group, printer_id, listed=listed)
         if plate is not None and printer_id is not None:
             reading, can_choose = self._reading(asker, printer_id)
@@ -3464,6 +3478,33 @@ class Relay:
                  delivery=job, print_stop=made[0]['id'] if made else None,
                  repeat=not made or None)
         return Answer(202, {'printer': self._printer_object(asker, group, printer_id)})
+
+    @_uncounted_on_store_failure
+    def answer_warning(self, asker, print_id, warning, answer, picture=None,
+                       bed_checked=False):
+        """`POST /api/printer/warning-answer` (warning_answers.WarningAnswers.answer)."""
+        return self.warning_answers.answer(asker, print_id, warning, answer, picture,
+                                           bed_checked)
+
+    def stopping_print(self, printer):
+        """Is a print stop of this printer (`(group, printer id)`) on its way?"""
+        stop = (self._printer_record(*printer) or {}).get('print_stop')
+        return isinstance(stop, dict) and stop.get('state') in LIVE_STOP
+
+    def change_printer(self, printer, change, what):
+        """Write a change to a printer record (`_update_record`), for a rule kept outside this
+        module: the record as it stands, or None when there is none or the store refused, then
+        with a line naming `what`; with `what` None, StoreUnavailable is the caller's."""
+        try:
+            return self._update_printer(*printer, change)
+        except _Abort:
+            return None
+        except StoreUnavailable as error:
+            if what is None:
+                raise
+            self.log('record_write_failed', group=printer[0], printer=printer[1],
+                     connector=self._connector_of(printer), what=what, error=str(error))
+            return None
 
     def _going_delivery(self, asker, group, job, printer_id):
         """Is `job` the printer's delivery job, sent while it is `added`, that has not ended

@@ -1,0 +1,457 @@
+"""Answering a printer's warning from the page, the relay's side (warning_answers.py;
+docs/specs/2026-12-22-printer-warnings-design.md): which warnings, what a Bed warning needs first,
+and each row of the design's table "When things cross" that the relay decides. The fake clock
+moves every time; the pictures are a fake of the relay's one interface to the camera."""
+
+import re
+
+import pytest
+
+from penguin_delivery_relay import RelaySettings, StoreUnavailable, pause_warnings
+from penguin_delivery_relay import warning_answers as wa
+from penguin_delivery_relay import printer_reading as pr
+
+from service_fakes import (AGENT, ALEX, ALEX_ELSEWHERE, IDLE, SAM, Bench, example, reported,
+                           running)
+
+W1, W2 = 'w' + '1' * 16, 'w' + '2' * 16
+CAMERA, BED = '05008072', '0500806E'
+BOTH = ['try_again', 'ignore']
+
+
+class FakePictures:
+    """The camera, as `relay.pictures`: a picture is one a test took for a user."""
+
+    def __init__(self, clock):
+        self.clock, self.taken, self.working = clock, {}, True
+
+    def can_take(self, group, printer):
+        return self.working
+
+    def take(self, bench, user=ALEX, picture='c1', printer=None):
+        self.taken[(user.group, printer or bench.printer_id, picture, user.user_key)] = \
+            self.clock.now()
+        return picture
+
+    def asked_at(self, group, printer, picture, user_key):
+        return self.taken.get((group, printer, picture, user_key))
+
+
+@pytest.fixture
+def bench():
+    return Bench().paired()
+
+
+@pytest.fixture
+def camera(bench):
+    bench.relay.pictures = FakePictures(bench.clock)
+    return bench.relay.pictures
+
+
+def paused(job, code=CAMERA, mark='4', **report):
+    """The printer paused on a warning, as the H2S reports it: `err` holds a mark of the pause
+    before the code."""
+    file = f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'
+    snapshot = reported(dict(running(file), state='paused', error=f'PRINT_ERROR_{code}'))
+    snapshot['printer_report'].update({'err': mark + code, 'job_attr': 18}, **report)
+    return snapshot
+
+
+def sync(bench, snapshot, *, watch=W1, job=None, sent=(), replies=None, stops=()):
+    body = dict(snapshot, watching=None if watch is None else {'id': watch, 'job': job},
+                print_stops_sent=list(stops), print_stop_answers=None,
+                warning_answers_sent=list(sent), warning_answer_replies=replies)
+    answer = bench.sync(body)
+    assert answer.status_code == 200, answer.get_json()
+    return answer.get_json()
+
+
+def current(bench, asker=ALEX):
+    return bench.relay.printer(asker).body['printer']['current']
+
+
+def warned(bench, asker=ALEX):
+    return current(bench, asker)['pause_warning']
+
+
+def record(bench):
+    return bench.paired_record().get('warning_answer')
+
+
+@pytest.fixture
+def stopped_on(bench):
+    """`stopped_on(code)`: a print of Alex's, paused on that warning. Its delivery job's id."""
+    def make(code=CAMERA, **fields):
+        job = bench.printing(ALEX)
+        sync(bench, paused(job, code, **fields), job=job)
+        return job
+    return make
+
+
+def press(bench, job, kind='ignore', asker=ALEX, warning=None, **fields):
+    warning = warning or warned(bench, asker)['id']
+    return bench.relay.answer_warning(asker, job, warning, kind, **fields)
+
+
+def refused(answer, code):
+    assert (answer.status, answer.body['code']) == (409, code)
+
+
+# -- which warnings, and the two sets ---------------------------------------------------------
+
+def test_a_camera_warning_goes_to_the_connector_and_the_print_goes_on(bench, stopped_on):
+    job = stopped_on()
+    shown = warned(bench)
+    assert (shown['set'], shown['answers'], shown['picture'], shown['answer']) == (
+        'camera', BOTH, None, None)
+    answer = press(bench, job, asker=SAM)
+    assert answer.status == 202
+    by = answer.body['printer']['current']['pause_warning']
+    assert (by['answers'], by['answer']['state'], by['answer']['by']) == (
+        [], 'asked', {'name': 'Sam Rivera', 'you': True})
+    assert warned(bench, ALEX)['answer']['by'] == {'name': 'Sam Rivera', 'you': False}
+    given = sync(bench, paused(job), job=job)['warning_answer']
+    assert given == {'id': record(bench)['id'], 'watch': W1, 'answer': 'ignore',
+                     'print_error': 0x05008072, 'mark': '405008072'}
+    assert re.fullmatch(r'a[0-9a-f]{16}', given['id'])
+    # The word that it was sent, and the print going on, in one sync.
+    after = sync(bench, running(f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'), job=job,
+                 sent=[given['id']])
+    assert 'warning_answers' not in after
+    assert record(bench)['state'] == 'worked'
+    assert current(bench)['pause_warning'] is None
+    names = [line[1] for line in bench.log if line[1].startswith('warning_answer')]
+    assert names == [f'warning_answer_{n}' for n in ('asked', 'given', 'sent', 'worked')]
+
+
+@pytest.mark.parametrize('code, report', [
+    ('03008003', {}),                                   # a failing print: on no list
+    (CAMERA, {'err': '0'}), (CAMERA, {'err': None}),       # no mark of the pause
+    (CAMERA, {'err': '40500806E'}),                     # a mark of another warning
+    (CAMERA, {'job_attr': 0x20}),                       # a laser job
+    (CAMERA, {'gcode_state': 'RUNNING'}),               # not paused
+])
+def test_a_warning_that_may_not_be_answered_has_no_buttons(bench, camera, stopped_on, code,
+                                                           report):
+    job = stopped_on(code, **report)
+    assert (warned(bench) if current(bench) else None) is None
+    refused(press(bench, job, warning='q' + '0' * 16), 'delivery.warning_gone')
+
+
+def test_an_earlier_connector_shows_the_text_and_no_buttons(bench, stopped_on):
+    bench.agent['X-PenguinSlicer-Abilities'] = AGENT['X-PenguinSlicer-Abilities'].replace(
+        ',warning_answers', '')
+    stopped_on()
+    assert warned(bench) is None
+    assert current(bench)['at_the_printer'].startswith('Fix the error')
+
+
+def test_the_sentence_at_the_printer_says_a_listed_warning_can_be_ignored_there():
+    assert 'ignore it' in pause_warnings.at_the_printer('0500-8072', False)
+    assert 'ignore it' in pause_warnings.at_the_printer('0500-806E', True)
+    assert 'ignore it' not in pause_warnings.at_the_printer('0300-8003', True)
+    assert pause_warnings.at_the_printer(None, True).endswith('press Stop print.')
+
+
+# -- a Bed warning: the server's conditions ------------------------------------------------------
+
+def test_a_bed_warning_with_no_camera_has_no_buttons_and_says_why(bench, stopped_on):
+    job = stopped_on(BED)
+    shown = warned(bench)
+    assert (shown['answers'], shown['picture']) == ([], None)
+    assert 'cannot take a picture' in shown['todo']
+    for kind in BOTH:
+        refused(press(bench, job, kind, picture='c1', bed_checked=True),
+                'delivery.warning_needs_picture')
+    assert record(bench) is None
+
+
+@pytest.mark.parametrize('kind', BOTH)
+def test_a_bed_warning_is_answered_after_a_picture_and_the_users_word(bench, camera, stopped_on,
+                                                                   kind):
+    job = stopped_on(BED)
+    assert (warned(bench)['answers'], warned(bench)['picture']) == (BOTH, 'needed')
+    bench.clock.advance(5)
+    camera.take(bench)
+    assert press(bench, job, kind, picture='c1', bed_checked=True).status == 202
+    assert record(bench)['picture'] == 'c1'
+
+
+def too_old(bench, camera):
+    job = camera.take(bench) and current(bench)['delivery']
+    bench.clock.advance(100)
+    sync(bench, paused(job, BED), job=job)
+    bench.clock.advance(21)
+
+
+def before_the_pause(bench, camera):
+    camera.take(bench)
+    camera.taken = {key: at - 60 for key, at in camera.taken.items()}
+
+
+@pytest.mark.parametrize('prepare, fields', [
+    (lambda b, c: c.take(b), {'picture': 'c1'}),                      # no word of the user
+    (lambda b, c: c.take(b), {'picture': 'c1', 'bed_checked': 'yes'}),
+    (lambda b, c: c.take(b), {'bed_checked': True}),                  # no picture named
+    (lambda b, c: c.take(b), {'picture': 'c2', 'bed_checked': True}),
+    (lambda b, c: c.take(b, SAM), {'picture': 'c1', 'bed_checked': True}),
+    (lambda b, c: c.take(b, printer='p' + '9' * 16), {'picture': 'c1', 'bed_checked': True}),
+    (before_the_pause, {'picture': 'c1', 'bed_checked': True}),
+    (too_old, {'picture': 'c1', 'bed_checked': True}),
+], ids=['no word', 'word of another form', 'no picture', 'unknown picture', 'another user',
+        'another printer', 'before the pause', 'too old'])
+def test_no_fresh_picture_no_answer(bench, camera, stopped_on, prepare, fields):
+    job = stopped_on(BED)
+    warning = warned(bench)['id']
+    prepare(bench, camera)
+    refused(press(bench, job, warning=warning, **fields), 'delivery.warning_needs_picture')
+    assert record(bench) is None
+
+
+def test_a_picture_of_the_pause_before_does_not_answer_the_next(bench, camera, stopped_on):
+    job = stopped_on(BED)
+    camera.take(bench)
+    bench.clock.advance(5)
+    sync(bench, paused(job, BED, mark='5'), job=job)
+    refused(press(bench, job, picture='c1', bed_checked=True), 'delivery.warning_needs_picture')
+
+
+# -- when things cross ----------------------------------------------------------------------------
+
+def test_the_first_of_two_users_is_kept_and_shown_to_the_second(bench, stopped_on):
+    job = stopped_on()
+    warning = warned(bench)['id']
+    press(bench, job, 'try_again', SAM)
+    first = record(bench)
+    answer = press(bench, job, 'ignore', ALEX, warning=warning)
+    assert answer.status == 202
+    shown = answer.body['printer']['current']['pause_warning']['answer']
+    assert (shown['answer'], shown['by']['name']) == ('try_again', 'Sam Rivera')
+    assert record(bench) == first
+
+
+def test_a_warning_changed_before_the_press_is_not_answered(bench, stopped_on):
+    job = stopped_on()
+    warning = warned(bench)['id']
+    sync(bench, paused(job, mark='5'), job=job)             # the same warning, another pause
+    refused(press(bench, job, warning=warning), 'delivery.warning_gone')
+
+
+def test_an_answer_not_yet_sent_is_dropped_when_the_pause_changes(bench, stopped_on):
+    job = stopped_on()
+    press(bench, job)
+    assert 'warning_answers' not in sync(bench, paused(job, mark='5'), job=job)
+    assert record(bench) is None
+    assert warned(bench)['answers'] == BOTH
+
+
+def test_one_report_without_the_mark_is_not_another_pause(bench, stopped_on):
+    job = stopped_on()
+    press(bench, job)
+    given = sync(bench, paused(job, err='?'), job=job)['warning_answer']
+    sync(bench, paused(job, err='?'), job=job, sent=[given['id']])
+    assert record(bench)['state'] == 'sent'
+
+
+def test_the_same_warning_after_an_answer_is_a_new_question_and_says_so(bench, stopped_on):
+    job = stopped_on()
+    press(bench, job, 'try_again')
+    sent = [sync(bench, paused(job), job=job)['warning_answer']['id']]
+    assert warned(bench)['again'] is False
+    sync(bench, paused(job, mark='5'), job=job, sent=sent)
+    shown = warned(bench)
+    assert (shown['again'], shown['answers'], shown['answer']) == (True, BOTH, None)
+    sync(bench, paused(job, BED, mark='8'), job=job)
+    assert warned(bench)['again'] is False
+
+
+def test_given_again_until_the_outcome_is_known_and_not_after(bench, stopped_on):
+    job = stopped_on()
+    press(bench, job)
+    given = sync(bench, paused(job), job=job)['warning_answer']
+    assert sync(bench, paused(job), job=job)['warning_answer'] == given
+    assert sync(bench, paused(job), job=job, sent=[given['id']])['warning_answer'] == given
+    bench.clock.advance(30)
+    assert 'warning_answers' not in sync(bench, paused(job), job=job, sent=[given['id']])
+    shown = warned(bench)
+    assert (shown['answers'], shown['answer']['state'], shown['answer']['error']['code']) == (
+        [], 'no_effect', 'delivery.printer_ignored_answer')
+    # That pause takes no other answer.
+    assert press(bench, job).body['printer']['current']['pause_warning']['answer'][
+        'state'] == 'no_effect'
+
+
+def test_an_answer_not_sent_in_a_minute_lapses_and_may_be_given_again(bench, stopped_on):
+    job = stopped_on()
+    press(bench, job)
+    bench.clock.advance(60)
+    shown = warned(bench)
+    assert (shown['answers'], shown['answer']['error']['code']) == (
+        BOTH, 'delivery.warning_answer_lapsed')
+    first = record(bench)['id']
+    assert press(bench, job).status == 202
+    assert record(bench)['id'] != first
+
+
+@pytest.mark.parametrize('replies, state', [
+    ([{'result': 'FAIL', 'reason': 'ERROR STATE', 'err_code': 7, 'sequence_id': '900'}],
+     'refused'),
+    ([{'result': 'success', 'sequence_id': '900'}], 'sent'),
+    ([{'result': 'FAIL', 'sequence_id': '14109'}], 'sent'),       # one given at the screen
+    ([{'result': 'FAIL'}, 'x', {}], 'sent'),
+])
+def test_the_printers_reply_to_our_own_message_decides(bench, stopped_on, replies, state):
+    job = stopped_on()
+    press(bench, job)
+    sent = sync(bench, paused(job), job=job)['warning_answer']['id']
+    sync(bench, paused(job), job=job, sent=[sent],
+         replies={'id': sent, 'sequence_id': '900', 'answers': replies})
+    assert record(bench)['state'] == state
+    if state == 'refused':
+        assert warned(bench)['answer']['error']['code'] == 'delivery.printer_refused_answer'
+        line = bench.log.events('warning_answer_refused')[0]
+        assert (line['result'], line['reason'], line['err_code']) == ('FAIL', 'ERROR STATE', '7')
+
+
+@pytest.mark.parametrize('value', [None, [], {'id': 'x', 'sequence_id': '1', 'answers': []},
+                                   {'id': 'a' + '1' * 16, 'sequence_id': 1, 'answers': []},
+                                   {'id': 'a' + '1' * 16, 'sequence_id': '1', 'answers': {}}])
+def test_replies_of_another_form_are_none(value):
+    assert wa.read_replies(value) is None
+
+
+def test_a_restarted_connector_is_not_given_it(bench, stopped_on):
+    job = stopped_on()
+    press(bench, job)
+    sync(bench, paused(job), job=job)
+    assert 'warning_answers' not in sync(bench, paused(job), watch=W2, job=job)
+    assert record(bench) is None
+
+
+def test_it_goes_on_across_a_restart_of_the_front_server(bench, stopped_on):
+    job = stopped_on()
+    press(bench, job)
+    after = bench.restarted()
+    assert current(after)['pause_warning'] is None           # until the next sync
+    assert sync(after, paused(job), job=job)['warning_answer']['id'] == record(bench)['id']
+
+
+def test_a_restart_asks_for_a_new_picture(bench, camera, stopped_on):
+    job = stopped_on(BED)
+    camera.take(bench)
+    bench.clock.advance(5)
+    after = bench.restarted()
+    after.relay.pictures = camera
+    sync(after, paused(job, BED), job=job)
+    refused(press(after, job, picture='c1', bed_checked=True), 'delivery.warning_needs_picture')
+
+
+def test_a_print_stop_wins_over_an_answer_not_yet_sent(bench, stopped_on):
+    job = stopped_on()
+    warning = warned(bench)['id']
+    press(bench, job)
+    assert bench.relay.stop_print(SAM, job).status == 202
+    answer = sync(bench, paused(job), job=job)
+    assert 'warning_answers' not in answer and answer['print_stop']
+    assert record(bench) is None
+    assert warned(bench)['answers'] == []
+    refused(press(bench, job, warning=warning), 'delivery.warning_gone')
+
+
+def test_the_end_of_the_print_drops_it(bench, stopped_on):
+    job = stopped_on()
+    press(bench, job)
+    sync(bench, IDLE, watch=None)
+    assert record(bench) is None
+
+
+def test_a_connector_gone_quiet_offers_no_answer(bench, stopped_on):
+    stopped_on()
+    warning = warned(bench)['id']
+    bench.clock.advance(121)
+    assert current(bench)['pause_warning'] is None
+    refused(bench.relay.answer_warning(ALEX, W1, warning, 'ignore'), 'delivery.warning_gone')
+
+
+def test_another_group_and_a_print_of_no_form_are_answered_as_gone(bench, stopped_on):
+    job = stopped_on()
+    warning = warned(bench)['id']
+    refused(bench.relay.answer_warning(ALEX_ELSEWHERE, job, warning, 'ignore'),
+            'delivery.warning_gone')
+    refused(bench.relay.answer_warning(ALEX, '../x', warning, 'ignore'), 'delivery.warning_gone')
+    assert record(bench) is None
+
+
+def test_a_store_that_refuses_the_press_changes_nothing(bench, stopped_on):
+    job = stopped_on()
+    warning = warned(bench)['id']
+    bench.store.fail_writes = True
+    with pytest.raises(StoreUnavailable):
+        press(bench, job, warning=warning)
+    bench.store.fail_writes = False
+    assert record(bench) is None
+    # Not written as given: not handed out, so that what was handed out is always known.
+    press(bench, job, warning=warning)
+    bench.store.fail_writes = True
+    assert 'warning_answers' not in sync(bench, paused(job), job=job)
+    bench.store.fail_writes = False
+    assert sync(bench, paused(job), job=job)['warning_answer']
+
+
+def test_presses_are_counted_with_the_other_changes():
+    bench = Bench(settings=RelaySettings(end_settle_s=0.0, changes_per_minute=1)).paired()
+    bench.relay.answer_warning(ALEX, W1, 'q' + '0' * 16, 'ignore')
+    assert bench.relay.answer_warning(ALEX, W1, 'q' + '0' * 16, 'ignore').status == 429
+
+
+@pytest.mark.parametrize('report, expected', [
+    ({'print_error': 0x05008072, 'err': '405008072', 'job_attr': 18},
+     (0x05008072, '405008072', True)),
+    ({'print_error': 0, 'err': '0'}, (None, None, True)),
+    ({'err': 405008072, 'job_attr': 'x'}, (None, None, False)),
+    ({}, (None, None, True)),
+])
+def test_the_reading_of_the_pause(report, expected):
+    read = pr.read(report, '093', lambda *_: None)
+    assert (read.print_error, read.pause_mark, read.plain_print) == expected
+
+
+# -- the contracts' examples --------------------------------------------------------------------
+
+@pytest.mark.parametrize('name, camera_works, kind', [
+    ('printer-waiting-with-hint', False, None), ('printer-waiting-for-person', False, None),
+    ('printer-warning-bed', True, None), ('printer-warning-answer-accepted', False, 'asked'),
+    ('printer-warning-answer-refused', False, 'refused')])
+def test_the_page_is_given_the_examples_warning(bench, camera, stopped_on, name, camera_works,
+                                                kind):
+    camera.working = camera_works
+    shown = example(f'wizard-front/{name}.json')['printer']['current']
+    job = stopped_on(shown['printer_fault']['code'].replace('-', ''))
+    if kind:
+        press(bench, job)
+    if kind == 'refused':
+        given = sync(bench, paused(job, '05008086'), job=job)['warning_answer']
+        sync(bench, paused(job, '05008086'), job=job, sent=[given['id']], replies={
+            'id': given['id'], 'sequence_id': '1',
+            'answers': [{'result': 'FAIL', 'reason': 'ERROR STATE', 'sequence_id': '1'}]})
+    ours, theirs = dict(warned(bench)), dict(shown['pause_warning'])
+    assert re.fullmatch(r'q[0-9a-f]{16}', ours.pop('id')) and theirs.pop('id')
+    for answer in (ours['answer'], theirs['answer']):
+        if answer:
+            assert answer.pop('asked_at')
+            if answer['error']:
+                assert answer['error'].pop('detail')
+                answer['error'] = {k: answer['error'][k]
+                                   for k in ('code', 'message', 'remedy', 'retryable')}
+    assert ours == theirs
+    assert current(bench)['at_the_printer'] == shown['at_the_printer']
+
+
+def test_the_contracts_example_of_a_reply_is_read_and_the_record_has_its_keys(bench, stopped_on):
+    body = example('connector-relay/sync-body-warning-answered.json')
+    answer_id, sequence, (reply,) = wa.read_replies(body['warning_answer_replies'])
+    assert answer_id in body['warning_answers_sent']
+    assert (reply['sequence_id'], reply['result']) == (sequence, 'FAIL')
+    press(bench, stopped_on())
+    assert set(record(bench)) == set(
+        example('relay-caller/printer-record-warning-answer.json')['warning_answer'])

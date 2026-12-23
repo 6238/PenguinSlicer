@@ -74,6 +74,9 @@ given at the screen ([what the H2S sends](../orchestration/printer/h2s-messages.
 named a file already in the printer's storage. A command that did come over the network that evening, at 20:04, had
 `is_from_mqtt` and sequence id 20003. The file may still have been sliced in Bambu Studio.
 
+The owner said on Tue 2026-12-22 that they believe the person passed the warnings on the printer's own
+screen, which agrees.
+
 ### The two days compared
 
 - **Same first warning.** Tue 2026-12-22 never got past it, so the log cannot say whether
@@ -241,7 +244,6 @@ could then be stopped there.
 | Whether the H2S takes `ignore` and `resume` from the network | One calibration run with a person at the H2S: cover the live view camera, start a small print, send each command and read the answer. **It should come before the buttons are built**, since they depend on it. |
 | Why the live view camera reads as blocked | Look at the lens and the live picture. The two paused prints began at 16:23 and 06:46, the two others at 09:05 and 08:46, so low light is possible, but four prints prove nothing. |
 | Whether something was on the bed on Fri 2026-12-18 at 18:18 | Ask the person who printed |
-| Where the warnings were passed that day | Ask the same person: the printer's screen or Bambu Studio |
 | Every other listed code, and every other model | Believed from the tables until seen in the log |
 
 The log also settles a point that was believed: a stop from PenguinSlicer works while the H2S waits

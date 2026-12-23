@@ -14,6 +14,7 @@
       "print": "w5c8a13e7f02d4b69",
       "stop_offered": true,
       "print_stop": null,
+      "pause_warning": null,
       "percent": 12,
       "sent_percent": null,
       "layer": 9,

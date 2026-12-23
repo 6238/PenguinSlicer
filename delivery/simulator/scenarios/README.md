@@ -1,7 +1,8 @@
 # Scenarios for the simulated printer
 
 Each file scripts one run of the simulated printer (`../printer.py`). Every sequence here
-but `first_print_at_the_h2s` and `ams_spools_set_at_the_h2s` (below) is **invented**: only one real status document of the H2S was recorded when they were
+but `first_print_at_the_h2s`, `ams_spools_set_at_the_h2s` and `warnings_ignored_at_the_h2s` (below)
+is **invented**: only one real status document of the H2S was recorded when they were
 written (its fields are in `connector/tests/fixtures/h2s_status.json`,
 `running_as_reported_by_h2s`), and the rest follows the first hardware test's notes and what
 the printer library reads. Since the H2S's first real print of Sat 2026-12-05, the ordinary
@@ -11,7 +12,7 @@ then the layers, then `FINISH` with no stage), and `left_over_finish.json` pairs
 with no stage, `-1`; their numbers are still invented
 ([what the H2S sends](../../../docs/orchestration/printer/h2s-messages.md#the-first-real-print-read-on-sat-2026-12-05)).
 
-Two scenarios are cut from the log, every message seen. The first is `first_print_at_the_h2s`, the first
+Three scenarios are cut from the log, every message seen. The first is `first_print_at_the_h2s`, the first
 real print at the H2S on Sat 2026-12-05, sent from PenguinSlicer (1,187 messages over 22
 minutes, about 11 MB). Before the start, 17 messages of the print before it, `FINISH` with
 stage -1. After the start: the printer's echo of the start and of its own instructions, a
@@ -32,6 +33,13 @@ its own instructions for each (`ams_filament_setting`, `ams_select_slot`,
 `extrusion_cali_get` and `extrusion_cali_sel`, some `gcode_line`), one start of drying for
 PETG (`ams_filament_drying`, the unit's `dry_setting` and `dry_time` following), the
 external spool under `vir_slot`, and the light control's answers.
+
+The third is `warnings_ignored_at_the_h2s`: a print of Fri 2026-12-18 that paused on three warnings,
+each passed at the printer's own screen (51 messages, about 340 kB, only the seconds around each
+change kept). On `0500-8072` a `resume` brought the same warning back a second later and `ignore`
+passed it; `ignore` then passed `0500-806E` and `0500-8062`. `err` differs at every pause.
+`warning_answered` is invented on the same codes, with each pause standing until it is answered from
+outside.
 
 Each description says what in it was **seen** (and where: on the printer's screen, or in the
 hardware walk of Thu 2026-12-03) and what is **believed**, as the spec's table "What is not
@@ -116,6 +124,7 @@ a PenguinSlicer that is not hosted.
 | `upload` | How the FTPS server answers a `STOR`: `{}` stores it and answers 226; `reply` another final line (the 426 case); `short_by` keeps that many bytes fewer; `cut_bytes` drops the connection after that many bytes and answers 426; `refuse` answers 550 |
 | `start` | `accept` (the default) starts the uploaded file; `ignore` does nothing |
 | `stop` | How a stop is answered, in the printer library's plain form (`{"print": {"command": "stop"}}`) or Orca's (with `param` and `sequence_id`, at QoS 1, acknowledged): `obey` (the default), as the H2S was seen to on Sat 2026-12-05, refuses a stop with no `sequence_id` (the plain form) with `{"command": "stop", "is_from_mqtt": true, "reason": "ERROR COMMAND", "result": "FAIL"}`, and takes one with a `sequence_id`, echoing it with `result` `SUCCESS` and its `sequence_id`, then ends a print going or waiting with `stopped`; `refuse` answers every stop with that `FAIL` and the print plays on; `ignore` answers nothing and the print plays on. A stop with no print going or waiting ends nothing. Every stop is in the printer's `stops`, with its command, its QoS and whether it ended a print. An answer to a command is sent but is no part of the status a `pushall` is answered with |
+| `warning` | How `ignore` and `resume` are answered while the print is paused on an error. `play` (the default): they are only recorded and the scenario plays on. `obey`: the pause stands until it is answered; `ignore` goes on with the print, `resume` goes on for a moment and pauses on the same warning with another `err`. `refuse`: `FAIL`, "ERROR STATE". `silent`: no answer, and the pause stands. Every one is in the printer's `warnings_answered`. Believed of commands from the network |
 | `remove` | How the file port answers a `DELE` of a file it holds: `obey` (the default) removes it with 250; `refuse_while_printing` answers 450 while a print is going or waiting and removes it after. A file it does not hold is 550 either way. Every one is in the printer's `removals` |
 | `start_from_slot` | `obey` (the default): a start's `use_ams` and `ams_mapping` load the source it names, `ams.tray_now` (and the extruder's `snow` in the new form) moved in a message of its own before the print's first document, the external spool (254) when `use_ams` is false; a number no start can name changes nothing. `ignore`: the loaded source stays. Only a printer whose status has `ams`, and never in a scenario from the log |
 | `believed` | A list of texts, each a thing in the scenario believed and not yet seen from the H2S; every invented scenario that reports a nozzle or filament sources has it |

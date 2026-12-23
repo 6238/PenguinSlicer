@@ -33,11 +33,12 @@ SOMETIMES = {'hold', 'boot', 'os'}
 #: The keys of a printer's entry a connector sends only once the relay has listed
 #: `print_stop` (`watching`, `print_stops_sent`, `print_stop_answers`) and `remove_files`
 #: (`removed`).
-AFTER_ABILITIES = {'watching', 'print_stops_sent', 'print_stop_answers', 'removed'}
+AFTER_ABILITIES = {'watching', 'print_stops_sent', 'print_stop_answers', 'removed',
+                   'warning_answers_sent', 'warning_answer_replies'}
 #: The keys of a sync answer left out when there is nothing to give (contracts/connector-
 #: relay.md, "Several printers and other Bambu Lab models"), and `token`, given only with a
 #: renewed one.
-LEFT_OUT_WHEN_EMPTY = {'print_stops', 'remove', 'values_asked', 'assign', 'token'}
+LEFT_OUT_WHEN_EMPTY = {'print_stops', 'warning_answers', 'remove', 'values_asked', 'assign', 'token'}
 
 
 def example(name):

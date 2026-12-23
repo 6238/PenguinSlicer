@@ -85,6 +85,7 @@
         "print": "j5b20e7c4",
         "stop_offered": true,
         "print_stop": null,
+        "pause_warning": null,
         "percent": 61,
         "sent_percent": null,
         "layer": 122,

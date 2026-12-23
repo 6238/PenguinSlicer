@@ -31,6 +31,8 @@
       "watching": {"id": "w0c4e8a2f6b1d3957", "job": "j5b20e7c4"},
       "print_stops_sent": [],
       "print_stop_answers": null,
+      "warning_answers_sent": [],
+      "warning_answer_replies": null,
       "removed": [],
       "outage": null,
       "followed": null
@@ -57,6 +59,8 @@
       "watching": null,
       "print_stops_sent": [],
       "print_stop_answers": null,
+      "warning_answers_sent": [],
+      "warning_answer_replies": null,
       "removed": [],
       "outage": {
         "case": "no_answer",

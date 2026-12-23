@@ -15,7 +15,7 @@ HEADER = 'X-PenguinSlicer-Abilities'
 RELAYS: tuple[str, ...] = ('connection_change', 'connection_value_access_code',
                            'connection_value_address', 'fault_codes', 'filament_sources',
                            'print_stop', 'printer_messages', 'printer_values', 'remove_files',
-                           'several_printers')
+                           'several_printers', 'warning_answers')
 
 #: The ability a connection change needs, and the ability of each connection value
 #: (contracts/connector-relay.md, "A printer that cannot be connected to").

@@ -54,7 +54,8 @@ def test_the_header_and_the_relays_first_ability_are_the_contracts():
     assert abilities.RELAYS == ('connection_change', 'connection_value_access_code',
                                 'connection_value_address', 'fault_codes', 'filament_sources',
                                 'print_stop', 'printer_messages', 'printer_values',
-                                'remove_files', 'several_printers')
+                                'remove_files', 'several_printers',
+                                'warning_answers')
     assert abilities.HEARD == set(abilities.RELAYS)
 
 
