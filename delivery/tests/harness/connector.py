@@ -19,6 +19,17 @@ from secret_guard import GUARD
 from service_fakes import CODE
 
 
+#: Sentences of the connector's screen and log file that the tests look for, the same in every
+#: connector. test_harness.py holds the Python connector to them.
+CONNECTOR_REMOVED = ('Someone removed this printer connector in PenguinSlicer. It no longer '
+                     'keeps the access codes of the printers it served there.')
+NOT_RECOGNISED = ("PenguinSlicer did not recognise this printer connector's pairing. It keeps "
+                  "trying. If this goes on, run {pair} on this computer to pair it again.")
+PAIRED_AS = 'The printer connector is paired with PenguinSlicer as {name}.'
+TOKEN_REFUSED = ("PenguinSlicer no longer accepts this printer connector's pairing. Type the "
+                 "new pairing code into PenguinSlicer to pair it again. Its printers stay.")
+
+
 def model_answer(model):
     """A printer's answer to the model question, as `_ShopMqtt` of link_faults.py gives the
     H2S's."""

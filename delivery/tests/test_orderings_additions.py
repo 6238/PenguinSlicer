@@ -12,7 +12,7 @@ import pytest
 
 from penguin_delivery_relay import printer_records as prc
 
-from orderings import SERIALS, Held, World
+from orderings import SERIALS, World
 from service_fakes import CONNECTOR
 
 TEN_MINUTES = 600
@@ -23,25 +23,19 @@ def world(tmp_path):
     return World(tmp_path).paired()
 
 
-def collected(world, printer):
-    """The connector has collected the addition of `printer` (it lists it in `checking`)."""
-    return printer in world.connector.additions.checking()
-
-
 # -- a new relay replaces the old, or the connector restarts, at each moment ------------------
 
 @pytest.mark.parametrize('moment', ['before_collection', 'after_collection', 'after_applied'])
 @pytest.mark.parametrize('resend', ['before_sync', 'after_sync'])
 def test_an_addition_across_a_deploy_at_each_moment(tmp_path, moment, resend):
     world = World(tmp_path).paired()
-    world.executor = Held()
-    world.connector.additions.executor = world.executor
+    world.checks_held = True
     answer = world.tab.add()
     printer = answer.body['printer']
     if moment != 'before_collection':
-        assert world.drive(10, lambda: collected(world, printer))
+        assert world.drive(10, lambda: world.collected(printer))
     if moment == 'after_applied':
-        world.executor.release()                  # checked and written; its result not sent
+        world.run_checks()                  # checked and written; its result not sent
     world.deploy()                                # the new relay holds no values
     if resend == 'before_sync':
         again = world.tab.add()                   # the tab's resend, the same addition id
@@ -49,8 +43,7 @@ def test_an_addition_across_a_deploy_at_each_moment(tmp_path, moment, resend):
     world.tick()
     if resend == 'after_sync':
         assert world.tab.add().body['printer'] == printer
-    world.executor.holding = False
-    world.executor.release()
+    world.let_checks_run()
     assert world.drive(30, lambda: world.record(printer)['state'] == 'added'), \
         world.record(printer)
     held = world.settled()
@@ -60,15 +53,13 @@ def test_an_addition_across_a_deploy_at_each_moment(tmp_path, moment, resend):
 @pytest.mark.parametrize('moment', ['before_collection', 'after_collection', 'after_applied'])
 def test_an_addition_across_a_restart_of_the_connector_at_each_moment(tmp_path, moment):
     world = World(tmp_path).paired()
-    world.executor = Held()
-    world.connector.additions.executor = world.executor
+    world.checks_held = True
     printer = world.tab.add().body['printer']
     if moment != 'before_collection':
-        assert world.drive(10, lambda: collected(world, printer))
+        assert world.drive(10, lambda: world.collected(printer))
     if moment == 'after_applied':
-        world.executor.release()
-    world.executor = Held()
-    world.executor.holding = False
+        world.run_checks()
+    world.checks_held = False
     world.start_connector()                       # a new process from its home
     assert world.drive(30, lambda: world.record(printer)['state'] == 'added'), \
         world.record(printer)
@@ -78,12 +69,10 @@ def test_an_addition_across_a_restart_of_the_connector_at_each_moment(tmp_path, 
 @pytest.mark.parametrize('order', ['restart_then_deploy', 'deploy_then_restart'])
 def test_an_addition_across_a_restart_and_a_deploy_in_both_orders(tmp_path, order):
     world = World(tmp_path).paired()
-    world.executor = Held()
-    world.connector.additions.executor = world.executor
+    world.checks_held = True
     printer = world.tab.add().body['printer']
-    assert world.drive(10, lambda: collected(world, printer))
-    world.executor = Held()
-    world.executor.holding = False
+    assert world.drive(10, lambda: world.collected(printer))
+    world.checks_held = False
     for step in order.split('_then_'):
         if step == 'restart':
             world.start_connector()
@@ -117,8 +106,7 @@ def test_a_repeat_after_applied_with_the_connector_offline_answers_applied(world
 
 def test_a_repeat_at_minute_nine_does_not_move_its_ten_minutes(tmp_path):
     world = World(tmp_path).paired()
-    world.executor = Held()                       # the check never ends
-    world.connector.additions.executor = world.executor
+    world.checks_held = True                      # the check never ends
     printer = world.tab.add().body['printer']
     asked = world.record(printer)['asked_at']
     world.drive(540)
@@ -165,13 +153,11 @@ def test_the_sync_carrying_the_addition_or_its_answer_lost(world, fault):
 
 def test_the_sync_reporting_applied_lost_and_sent_again(tmp_path):
     world = World(tmp_path).paired()
-    world.executor = Held()
-    world.connector.additions.executor = world.executor
+    world.checks_held = True
     printer = world.tab.add().body['printer']
-    assert world.drive(10, lambda: collected(world, printer))
+    assert world.drive(10, lambda: world.collected(printer))
     world.link.inject('sync', 'late')            # the sync after the check: answer lost
-    world.executor.holding = False
-    world.executor.release()
+    world.let_checks_run()
     assert world.drive(60, lambda: world.record(printer)['state'] == 'added')
     assert world.checked == [SERIALS[0]]
     world.settled()
@@ -182,13 +168,11 @@ def test_the_sync_reporting_applied_lost_and_sent_again(tmp_path):
 @pytest.mark.parametrize('away_s, ends', [(TEN_MINUTES + 30, 'not_added'), (120, 'added')])
 def test_the_connectors_network_lost_after_collection(tmp_path, away_s, ends):
     world = World(tmp_path).paired()
-    world.executor = Held()
-    world.connector.additions.executor = world.executor
+    world.checks_held = True
     printer = world.tab.add().body['printer']
-    assert world.drive(10, lambda: collected(world, printer))
+    assert world.drive(10, lambda: world.collected(printer))
     world.link.down_until = world() + away_s
-    world.executor.holding = False
-    world.executor.release()                      # it writes the printer, its result unsent
+    world.let_checks_run()                      # it writes the printer, its result unsent
     world.drive(away_s + 60)
     record = world.record(printer)
     if ends == 'added':
@@ -229,25 +213,24 @@ def test_the_tab_closed_before_collection_then_a_deploy(tmp_path):
 @pytest.mark.parametrize('first', ['expiry', 'completion'])
 def test_applied_reaching_relay_b_as_relay_a_writes_the_expiry(tmp_path, first):
     world = World(tmp_path).paired()
-    world.executor = Held()
-    world.connector.additions.executor = world.executor
+    world.checks_held = True
     printer = world.tab.add().body['printer']
-    assert world.drive(10, lambda: collected(world, printer))
+    assert world.drive(10, lambda: world.collected(printer))
     world.link.down_until = world() + TEN_MINUTES + 5
     world.drive(TEN_MINUTES - 5)
     world.link.down_until = None
-    world.executor.holding = False
+    world.checks_held = False
     a = world.relay
     world.deploy(overlap=True)                    # B answers the connector, A ticks
     world.route_to(world.relay)
     world.advance(10)                             # past the ten minutes
     if first == 'expiry':
         a.relay.tick()
-        world.executor.release()
+        world.run_checks()
         world.drive(30)
     else:
-        world.executor.release()
-        world.connector.tick()
+        world.run_checks()
+        world.connector_tick()
         a.relay.tick()
         world.drive(30)
     world.drive(60)
@@ -267,18 +250,16 @@ def test_applied_reaching_relay_b_as_relay_a_writes_the_expiry(tmp_path, first):
 
 def test_the_same_addition_handed_out_by_both_relays_while_its_check_runs(tmp_path):
     world = World(tmp_path).paired()
-    world.executor = Held()
-    world.connector.additions.executor = world.executor
+    world.checks_held = True
     printer = world.tab.add().body['printer']
-    assert world.drive(10, lambda: collected(world, printer))
+    assert world.drive(10, lambda: world.collected(printer))
     other = world.deploy(overlap=True)
     world.tab.add(relay=other)                    # the tab resends to the new relay: B holds it
     world.drive(5)
     world.route_to(world.other)
     world.drive(5)
     world.route_to(world.relay)
-    world.executor.holding = False
-    world.executor.release()
+    world.let_checks_run()
     assert world.drive(30, lambda: world.record(printer)['state'] == 'added')
     assert world.checked == [SERIALS[0]]          # one check
     world.settled()
@@ -286,13 +267,11 @@ def test_the_same_addition_handed_out_by_both_relays_while_its_check_runs(tmp_pa
 
 def test_rejected_reported_to_the_relay_that_does_not_hold_the_addition(tmp_path):
     world = World(tmp_path, check=lambda *a: 'rejected').paired()
-    world.executor = Held()
-    world.connector.additions.executor = world.executor
+    world.checks_held = True
     printer = world.tab.add().body['printer']
-    assert world.drive(10, lambda: collected(world, printer))
+    assert world.drive(10, lambda: world.collected(printer))
     world.deploy(overlap=True)                    # B holds no values of it
-    world.executor.holding = False
-    world.executor.release()
+    world.let_checks_run()
     world.drive(30)
     listed = world.tab.listed()['additions']
     assert [a['result'] for a in listed if a['printer'] == printer] == ['rejected']

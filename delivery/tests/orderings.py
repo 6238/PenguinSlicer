@@ -1,33 +1,32 @@
 """The world of the table of required orderings (the several printers design, "Adding and
-removing across a restart", "Tests: the orderings required"): the real connector run loop and
-the relay on one fake clock, the store in memory shared between two relays, the page's calls
+removing across a restart", "Tests: the orderings required"): a connector's process (harness/)
+and the relay on one fake clock, the store in memory shared between two relays, the page's calls
 made by a fake tab, and a fake network between the connector and the relays that holds, drops
 or repeats each request and each answer until the test says (link_faults.FaultyLink). No test
 waits on a real interval.
 
 `World` holds them: `relay` the relay answering now (a `Bench`), `other` a second one on the
-same store during a deploy's overlap, `connector` the connector process running from its home
-(its settings file on disk, so a restart reads what it wrote), `link` the network, `tab` the
-page's calls with what each answered. `settled()` is the table's stated end, checked at the end
+same store during a deploy's overlap, `connector` the connector's process running from its home
+(a restart ends it, and the next reads what it wrote there), `link` the network, `tab` the
+page's calls with what each answered. The check of an added printer runs at once, unless
+`checks_held`: then at `run_checks()`. `settled()` is the table's stated end, checked at the end
 of each test.
 """
 
 import json
 from collections import Counter
 
-from penguin_delivery_connector import additions
 from penguin_delivery_connector import config as cfg
-from penguin_delivery_connector.relay_client import RelayClient
-from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
+from penguin_delivery_connector import pairing
 from penguin_delivery_relay import RelaySettings
 from penguin_delivery_relay import printer_records as prc
 
 import connector_fakes
-from link_faults import BASE, FaultyLink
+from harness import Connector, Messages
+from link_faults import BASE, CountingPrinter, FaultyLink
 from service_fakes import ALEX, CODE, CONNECTOR, GROUP, KEY, Bench, Clock, MemoryStore, \
     SlicedFiles, sliced_file
 from penguin_delivery_relay import SecretKeys
-from together.stand_in import StandInPrinter
 
 #: The relays' settings: the overlap of a deploy kept (each reads the store anew while another
 #: may write it), an end read at once.
@@ -42,25 +41,6 @@ def values(serial=SERIALS[0], access_code='73915820'):
 
 def addition(number):
     return f'c{number:016x}'
-
-
-class Held:
-    """An executor that holds each check of an addition until the test lets it run."""
-
-    def __init__(self):
-        self.pending = []
-        self.holding = True
-
-    def submit(self, fn, *args, **kwargs):
-        if self.holding:
-            self.pending.append((fn, args, kwargs))
-        else:
-            fn(*args, **kwargs)
-
-    def release(self):
-        while self.pending:
-            fn, args, kwargs = self.pending.pop(0)
-            fn(*args, **kwargs)
 
 
 class Tab:
@@ -104,15 +84,17 @@ class World:
         self.relay = self.new_relay()
         self.other = None
         self.link = FaultyLink(self.relay.relay.connector_app, self)
-        self.printers = {serial: StandInPrinter() for serial in SERIALS}
+        #: Their prints go on until the test ends them.
+        self.printers = {serial: CountingPrinter(self, print_seconds=float('inf'))
+                         for serial in SERIALS}
         self.checked = []
         self.check = check or self.applied
-        self.executor = InlineExecutor()
+        self.checks_held = False
         self.config_path = str(tmp_path / 'config.toml')
+        self.code_path = str(tmp_path / 'pairing-code.json')
         cfg.save_config(cfg.ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR),
                         path=self.config_path)
-        self.codes = iter([CODE] + [f'NEWC0DE{n}' for n in range(1, 10)])
-        self.code = None
+        self.codes = [CODE] + [f'NEWC0DE{n}' for n in range(1, 10)]
         self.tab = Tab(self)
         self.logged = []
         self.connector = None
@@ -167,32 +149,54 @@ class World:
         """The connector's requests reach this relay from now on (a deploy's overlap)."""
         self.link.use_app(bench.relay.connector_app)
 
-    def applied(self, host, ports, serial, access_code):
+    def applied(self, address, ports, serial):
         self.checked.append(serial)
-        return additions.APPLIED
+        return 'applied'
 
     def start_connector(self):
-        """A connector process starting from its home, as `run` does."""
-        config = cfg.load_config(self.config_path)
-        client = RelayClient(BASE, token=config.token or None, session=self.link)
-
-        def start_printer(entry):
-            return self.printers[entry.printer_serial], None
-
-        self.connector = RunLoop(
-            config, client, None, clock=self.mono, sleep=self.sleep, rand=lambda: 0.5,
-            log=lambda *a: self.logged.append(' '.join(map(str, a))),
-            executor=InlineExecutor(), download_dir=str(self.tmp_path / 'downloads'),
-            start_printer=start_printer, check_addition=lambda *a: self.check(*a),
-            addition_executor=self.executor, new_code=lambda: next(self.codes))
+        """A connector's process starting from its home; the one that ran is ended."""
+        if self.connector is not None:
+            self.connector.end()
+        self.connector = Connector(
+            self.tmp_path, self.link, now=self.mono, wall=self, sleep=self.sleep,
+            printers=[Messages(self, printer, serial=serial)
+                      for serial, printer in self.printers.items()],
+            code=self.codes.pop(0), new_codes=self.codes[:3], additions='held',
+            check=lambda *asked: self.check(*asked), said=self.logged.append)
         return self.connector
+
+    def run_checks(self):
+        """The checks of added printers that wait, carried out."""
+        while self.connector.do('addition')['ran']:
+            pass
+
+    def let_checks_run(self):
+        """The checks that wait, and each later one at once."""
+        self.checks_held = False
+        self.run_checks()
+
+    def pair_command(self, code):
+        """`pair` run on the connector's computer, which it does only while the connector is
+        not running: the token goes, the printers stay, and the connector started next offers
+        the code. (The code is given, where the command draws one.)"""
+        self.connector.end()
+        config = cfg.load_config(self.config_path)
+        config.token = ''
+        cfg.save_config(config, path=self.config_path)
+        pairing.save_code(self.code_path, code)
+        self.start_connector()
 
     def sleep(self, seconds):
         self.advance(seconds)
 
     def tick(self, seconds=1):
         self.advance(seconds)
+        self.connector_tick()
+
+    def connector_tick(self):
         self.connector.tick()
+        if not self.checks_held:
+            self.run_checks()
 
     def drive(self, seconds, until=None):
         for _ in range(int(seconds)):
@@ -206,11 +210,10 @@ class World:
     def paired(self):
         """The connector paired: its code offered, typed on the page, its token collected and
         its first sync made."""
-        self.connector.tick()
-        code = self.connector.config.pairing_code
-        assert self.tab.call('pair_connector', code, 'Shop').status == 201
+        self.connector_tick()
+        assert self.tab.call('pair_connector', self.code, 'Shop').status == 201
         made = len(self.link.delivered)
-        assert self.drive(60, lambda: self.connector.relay.token and any(
+        assert self.drive(60, lambda: self.token and any(
             path.endswith('/sync') for _m, path in self.link.delivered[made:]))
         return self
 
@@ -232,6 +235,27 @@ class World:
         return self.tab.call('send', sliced, None, printer=printer)
 
     # -- what is where ------------------------------------------------------------------------
+
+    @property
+    def token(self):
+        """The connector's token, None without one."""
+        return cfg.load_config(self.config_path).token or None
+
+    @property
+    def code(self):
+        """The pairing code the connector shows and offers."""
+        return pairing.load_code(self.code_path)
+
+    def collected(self, printer):
+        """Has the connector collected the addition of `printer`? A sync answer that reached
+        it handed the addition out, or it says itself that it checks it."""
+        given = (self.connector.answer('sync') or {}).get('connection_changes') or ()
+        return self.checking(printer) or any(
+            change['printer'] == printer and change.get('add') for change in given)
+
+    def checking(self, printer):
+        """Did the connector's last sync say that it checks the addition of `printer`?"""
+        return printer in (self.connector.synced or {}).get('checking', ())
 
     def record(self, printer):
         name = prc.printer_name(GROUP, printer)
