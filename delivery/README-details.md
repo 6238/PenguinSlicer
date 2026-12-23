@@ -1451,7 +1451,11 @@ Otherwise it is the previous print's end with our name already on it: "not showi
 print yet", counted towards `START_SETTLE_SECONDS` like any other picture without our
 print. The relay holds to the same rule: it moves a job to `printing` on its own only when
 the printer's report names the file under a going state; an end is taken from the
-connector's acknowledgement.
+connector's acknowledgement. A delivery job the relay took up after a restart, its start
+command said sent and its print never seen, has no such acknowledgement to come: there an
+end counts once the gate's yes is `RESTORED_VANISH_SECONDS` old (the same five minutes).
+Taken sooner, a left-over end would tell a restarted connector that the start had ended, and
+let a second start command go.
 
 #### Two limits that wait for the real printer
 
@@ -3431,7 +3435,12 @@ of the gate kept for the process it named, its stage `waiting_for_connector`, `s
 `sequence` plus one. A print taken up as `printing` (its start command said sent) may not
 have been shown by the printer yet, which the record cannot say: until this process sees
 it under way, it vanishes only after five minutes of reports without it
-(`RESTORED_VANISH_SECONDS`, the connector's `START_SETTLE_SECONDS`), not two. A record whose cancel was written before the restart and whose job
+(`RESTORED_VANISH_SECONDS`, the connector's `START_SETTLE_SECONDS`), not two. Until its start
+is five minutes old, counted from the gate's yes, an end that names its file is not taken for
+this print's, since it may be the previous print's with our name already on it
+([How a start is decided](#how-a-start-is-decided)), unless the record says the print was
+seen: a stage of it marked, or the connector's acknowledgement (`printer_file`).
+A record whose cancel was written before the restart and whose job
 was not collected ends `cancelled` at once. A record that is not a JSON object, has no
 `format`, is of a format above `records.FORMAT` (1), lacks a field the relay reads, or
 holds a time it cannot read is refused: a `record_unreadable` line, and `StoreUnavailable`
@@ -3466,7 +3475,11 @@ sync. Nothing in either record is enough to start a print or pose as a connector
 goes on from its record, its `sequence` one more, its figures `null` until the next sync;
 a print said sent and not yet shown, taken up after a restart, does not vanish in four
 minutes of an idle printer and ends done once shown, vanishes after five that never show
-it, and has the usual two minutes once seen (`test_relay_deliveries.TestAfterARestart`);
+it, and has the usual two minutes once seen; a left-over end with its name does not end it
+in the start's first five minutes, one that stays longer does, and a print the record says
+was seen ends at once
+(`test_relay_deliveries.TestAfterARestart`), so that no second start goes when the connector
+restarts too (`test_start_decided.py`);
 a restart between the gate's yes and the command gives no second yes to another process; a
 cancel written before a restart ends the waiting job; the 3 minutes count from `sent_at`
 across a restart; a store that fails the write of the grant gets no yes; a record of
@@ -6476,7 +6489,8 @@ Hypothesis takes pytest-timeout's failure for a failing example too, and shrinki
 run for five minutes past the limit. So each property test ends within its time limit plus one
 more run of the sequence that failed, a few seconds at most. The limit is 120 s
 (`PROPERTY_GUARD_SECONDS` in `tests/link_faults.py`), since they start some hundreds of processes
-between them. It is a hang guard.
+between them. It is a hang guard, far above what a test takes: a limit reached on a busy
+machine would look like a failing sequence.
 
 The three property tests hear the printer through the connector's own `PrinterLink`, over
 `ShopLibrary` in `tests/link_faults.py`: a stand-in for the printer library that merges

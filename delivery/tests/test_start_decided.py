@@ -650,6 +650,36 @@ def test_both_halves_restarted_inside_the_hold_keep_the_printer_held(tmp_path):
     assert len(shop.printer.started) == 1 and model.overlaps == []
 
 
+def test_a_left_over_end_after_both_restart_lets_no_second_start_go(tmp_path):
+    """The printer puts the first print's name on the previous print's end and shows the
+    print 100 s later; the relay restarts 5 s after the start command, the connector at 10 s,
+    and the user sends again from 15 s on. Were that end taken for the first print's, the
+    relay would call the first start ended, the restarted connector would drop its hold on the
+    printer for it, and a second start command would reach a printer about to print."""
+    shop = ProcessShop(tmp_path)
+    model = PrinterModel(shop, show_after=100, lingering='finished', print_seconds=600)
+    shop.online()
+    first = shop.send()
+    answers = []
+
+    def die():
+        raise ConnectorDied()
+
+    def after_command():
+        shop.at(5, shop.restart_relay)
+        shop.at(10, die)
+        for at in (15, 40, 90):
+            shop.at(at, lambda: answers.append(resend(shop)))
+
+    shop.printer.after_start = after_command
+    assert drive_with_deaths(shop, 1200, lambda: len(answers) == 3 and model.showed
+                             and shop.final(first))
+    assert model.overlaps == [], model.overlaps
+    assert len(shop.printer.commanded) == 1, shop.printer.commanded
+    assert answers == [(409, None, 'delivery.job_in_flight')] * 3
+    assert shop.report(first)['state'] == 'done'
+
+
 def test_a_hold_from_the_note_counts_the_watched_time_once_when_it_takes_the_gates_age(
         tmp_path):
     """Review 6, defect 1: the connector restarts 10 s after the start command, so its hold
