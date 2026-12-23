@@ -408,6 +408,20 @@ fn a_port_that_cannot_be_had_is_tried_once_in_an_outage() {
     assert_eq!(tried.load(Ordering::SeqCst), 1);
 }
 
+#[test]
+fn a_panic_of_the_listener_is_told() {
+    let computer = Computer::new(&[serial()]);
+    let listen: Listen = Box::new(|| Ok(Box::new(|| panic!("a fault"))));
+    let kit = computer.looking(0, FakeRunner::held(), Some(listen));
+    kit.fails(ConnectReason::Timeout);
+    kit.looking.tick();
+    let told = || computer.tell.told().into_iter().find(|told| format!("{told:?}").contains("a fault"));
+    while told().is_none() {
+        std::thread::yield_now();
+    }
+    assert!(format!("{:?}", told()).contains("announcements"));
+}
+
 // -- the work ----------------------------------------------------------------------------------------------
 
 #[test]

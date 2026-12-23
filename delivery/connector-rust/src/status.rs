@@ -86,7 +86,7 @@ pub fn status(home: &Path, typed: &Typed, show: &dyn Fn(&str)) -> u8 {
             shown(&code)
         ),
         (true, None) => format!("not paired: run {} to show a pairing code", typed.say("run")),
-        (false, _) => paired(client(&settings.token).ping(), typed),
+        (false, _) => paired(client(&settings.token).ping(), !settings.printers.is_empty(), typed),
     };
     show(&format!("PenguinSlicer: {of_penguinslicer}"));
     if reachable {
@@ -107,6 +107,7 @@ fn report(printer: &Printer, step: &Step) -> crate::ports::Fields {
 
 fn reports(home: &Path, settings: &Settings, relay: Arc<RelayClient>, clock: Arc<dyn Clock>) -> Telemetry {
     relay.secrets().add_settings(settings);
+    crate::screen::hide(relay.secrets());
     let chance = Arc::new(SystemChance);
     let sender = Sender {
         connector: &settings.connector_id,
@@ -119,7 +120,7 @@ fn reports(home: &Path, settings: &Settings, relay: Arc<RelayClient>, clock: Arc
 }
 
 /// PenguinSlicer's answer about a connector that has a token, in words.
-fn paired(answer: Result<Value, RelayError>, typed: &Typed) -> String {
+fn paired(answer: Result<Value, RelayError>, holds_a_printer: bool, typed: &Typed) -> String {
     let type_the_code = || format!("run {} and type the code it shows into PenguinSlicer", typed.say("run"));
     match answer {
         Ok(said) => {
@@ -128,6 +129,9 @@ fn paired(answer: Result<Value, RelayError>, typed: &Typed) -> String {
             } else {
                 "hears the printer connector"
             };
+            if !holds_a_printer {
+                return format!("answering; it {heard}");
+            }
             let online = if said["online"] == true { "online" } else { "offline" };
             format!("answering; it {heard} and shows the printer as {online}")
         }
@@ -175,8 +179,10 @@ mod tests {
             (Err(RelayError::Challenge("a page".into())), "bot challenge".into()),
             (Err(RelayError::Unreachable("no answer".into())), "not reachable (no answer)".into()),
         ] {
-            let said = paired(answer, &typed);
+            let said = paired(answer, true, &typed);
             assert!(said.contains(&words), "{said}");
         }
+        let said = paired(Ok(json!({"online": false})), false, &typed);
+        assert_eq!(said, "answering; it hears the printer connector");
     }
 }

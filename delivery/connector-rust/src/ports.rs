@@ -112,9 +112,23 @@ pub struct Request {
     pub body: Option<Value>,
     /// The longest wait for the connection, and then for each piece of the answer.
     pub timeout_s: f64,
+    /// The answer is a file, which may take as long as its bytes come. Any other request has an end
+    /// (`whole_s`).
+    pub file: bool,
 }
 
+/// The bytes a second of the slowest line a request is sent on.
+const SLOWEST_LINE: f64 = 16_384.0;
+
 impl Request {
+    /// The longest the whole request may take, from finding the host to the answer's last byte, or an
+    /// answer that comes a byte at a time would never end. It is the request's one wait, and the time
+    /// its body takes on a slow line: a report may be of a megabyte. None for a file, whose fetch a
+    /// cancel and a stop end between two pieces.
+    pub fn whole_s(&self, body_bytes: usize) -> Option<f64> {
+        (!self.file).then_some(self.timeout_s + body_bytes as f64 / SLOWEST_LINE)
+    }
+
     /// The body's text, exactly as it is sent: what a limit on size is measured on.
     pub fn body_text(&self) -> Option<String> {
         self.body.as_ref().map(python_json::text)

@@ -22,6 +22,7 @@ pub mod wire;
 // What the parts below stand on.
 #[cfg(any(test, feature = "test-build"))]
 pub mod fakes;
+pub mod faults;
 pub mod planted;
 pub mod ports;
 pub mod printer_values;

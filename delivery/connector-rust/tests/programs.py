@@ -33,6 +33,10 @@ RUNS = "is running for PenguinSlicer at"
 NOT_UPDATED = "Could not update the printer connector"
 
 
+class Hung(AssertionError):
+    """A program met its hang guard. tests/run.py runs no test after it."""
+
+
 def program(which, code=OWN, *, built="2026-12-23T16:00:00Z"):
     """The bytes of a built program with this code id and build time in its stamp."""
     data = (Path(os.environ["PENGUIN_TEST_PROGRAMS"]) / (which + EXE)).read_bytes()
@@ -180,7 +184,8 @@ class ProgramCase(unittest.TestCase):
 
     def read_until(self, process, words):
         """What it says up to the line with `words`, or to its end."""
-        guard = threading.Timer(HANG_GUARD_S, process.kill)
+        hung = threading.Event()
+        guard = threading.Timer(HANG_GUARD_S, lambda: (hung.set(), process.kill()))
         guard.start()
         said = ""
         try:
@@ -188,6 +193,8 @@ class ProgramCase(unittest.TestCase):
                 said += line
         finally:
             guard.cancel()
+        if hung.is_set():
+            raise Hung(f"it never said {words!r}: {said}")
         return said
 
     def interrupt(self, process):

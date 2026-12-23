@@ -22,6 +22,7 @@ use regex_lite::Regex;
 
 use crate::connections::secure::{Secure, Tls};
 use crate::connections::{Failure, each, of_a_connection, reach};
+use crate::faults::{carried, take as brought};
 use crate::ports::{Clock, length};
 use crate::printer_values::{CAMERA_FORMAT, CAMERA_LOGINS, MAX_PICTURE_BYTES, USER};
 
@@ -66,7 +67,7 @@ pub struct Cancel {
     connecting: Mutex<Option<Sender<Reached>>>,
 }
 
-type Reached = Option<Result<TcpStream, Failure>>;
+type Reached = Option<Result<Result<TcpStream, Failure>, String>>;
 
 impl Cancel {
     pub fn ask(&self) {
@@ -195,12 +196,12 @@ fn reached(
     limit.cancel.look()?;
     let connecting = std::thread::Builder::new().name("camera-connecting".into());
     let started = connecting.spawn(move || {
-        let _ = tell.send(Some(reach()));
+        let _ = tell.send(Some(carried(reach)));
     });
     started.map_err(|error| no("not_reached", words(&error.into())))?;
     let answer = told.recv_timeout(limit.left("not_reached")?);
     limit.cancel.look()?;
-    match answer {
+    match answer.map(|answer| answer.map(brought)) {
         Ok(Some(Ok(tcp))) => Ok(tcp),
         Ok(Some(Err(Failure::Io(error)))) if error.kind() == ErrorKind::ConnectionRefused => {
             Err(no("camera_off", "the printer refused the connection"))

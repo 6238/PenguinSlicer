@@ -12,13 +12,13 @@ pub mod status_port;
 use std::fmt;
 use std::io;
 use std::net::{TcpStream, ToSocketAddrs};
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use crate::faults::told;
 use crate::ports::{ConnectReason, Hear, PortName, PrinterEvent, length};
 use crate::printer_values as values;
-use crate::system::{OnFault, said};
+use crate::system::OnFault;
 use secure::Secure;
 
 /// CHOICE, the connection check's as well: the longest a login may take to be answered.
@@ -220,9 +220,14 @@ impl Heard {
     /// One event at a time. A fault of the hearer is told, and ends nothing.
     pub fn say(&self, event: PrinterEvent) {
         let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
-        if *open && let Err(panic) = catch_unwind(AssertUnwindSafe(|| (self.hear)(event))) {
-            let _ = catch_unwind(AssertUnwindSafe(|| (self.on_fault)("printer", &said(&*panic))));
+        if *open {
+            self.caught(|| (self.hear)(event));
         }
+    }
+
+    /// Do a piece of the connection's own work; a panic in it is told, and None.
+    pub fn caught<T>(&self, work: impl FnOnce() -> T) -> Option<T> {
+        told("printer", &self.on_fault, work)
     }
 
     /// Nothing is heard once this returns.
