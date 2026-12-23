@@ -136,7 +136,7 @@ rust = ["src/printer_report.rs"]
 
 ["penguin_delivery_connector/relay_client.py"]
 hash = "6815b59feb7b5645a0c67527abb374226e7cf488"
-rust = ["src/relay_client.rs"]
+rust = ["src/relay_client.rs", "src/relay_client/over_https.rs"]
 
 ["penguin_delivery_connector/retrying.py"]
 hash = "2ebc355d42b446d0c2649540ba3e46c037f93b7a"
@@ -337,7 +337,7 @@ rust = ["src/observe.rs"]
 
 ["tests/test_connector_relay_client.py"]
 hash = "24d06caf2bfdd6eccf9762ccb94169e81d5e5ec3"
-rust = ["src/relay_client.rs"]
+rust = ["src/relay_client.rs", "src/relay_client/over_https.rs"]
 
 ["tests/test_connector_relay_client_printers.py"]
 hash = "2448f00179e658110448bdae1a9c4f2ba9d62c74"
