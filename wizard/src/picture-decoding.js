@@ -1,7 +1,9 @@
 // A camera picture's bytes as an address an <img> can show (wizard/README-details.md, "The camera
-// view"). `jpeg` is shown as it is. `h264` is one complete picture as an Annex B byte stream that
+// view"). `jpeg` is one as it stands. `h264` is one complete picture as an Annex B byte stream that
 // begins with its parameter sets, decoded by the browser's own decoder (WebCodecs' VideoDecoder) and
-// drawn once onto a canvas: no video library, and no video ever plays.
+// drawn once onto a canvas: no video library, and no video ever plays. Either way the browser has
+// decoded the address as an image before it is given, so whoever is given one can show the picture at
+// once, and a picture that cannot be shown gives none: an answer to a printer's warning rests on that.
 //
 // That the H2S sends H.264 is believed: the relay names the format, so another one reaches the page
 // as a name it does not know, which is said plainly.
@@ -40,8 +42,28 @@ function drawnAddress(frame, doc) {
 }
 
 // createPictureDecoder({clock, env}): showable({format, data}) resolves to {url} or {reason}, one of
-// NOT_SHOWN's; it never throws. `env` holds the browser's VideoDecoder, EncodedVideoChunk and document.
+// NOT_SHOWN's; it never throws. `env` holds the browser's VideoDecoder, EncodedVideoChunk, Image and
+// document.
 export function createPictureDecoder({ clock, env = globalThis }) {
+  // Rejects when `work(resolve, reject)` answers nothing at all in time.
+  async function inTime(work) {
+    let timer = null;
+    try {
+      return await new Promise((resolve, reject) => {
+        timer = clock.after(PICTURE_DECODE_S * 1000, () => reject(new Error('no answer from the decoder')));
+        work(resolve, reject);
+      });
+    } finally { clock.cancel(timer); }
+  }
+
+  // The address, once the browser has decoded all of it as an image.
+  async function decoded(url) {
+    const image = new env.Image();
+    image.src = url;
+    await inTime((resolve, reject) => { image.decode().then(resolve, reject); });
+    return image.naturalWidth > 0 ? { url } : { reason: NOT_SHOWN.damaged };
+  }
+
   async function h264(bytes) {
     const codec = codecOf(bytes);
     if (!codec) return { reason: NOT_SHOWN.damaged };
@@ -52,17 +74,14 @@ export function createPictureDecoder({ clock, env = globalThis }) {
     if (!support || !support.supported) return { reason: NOT_SHOWN.browser };
     let url = null;
     let decoder = null;
-    let timer = null;
     try {
-      await new Promise((resolve, reject) => {
+      await inTime((resolve, reject) => {
         decoder = new VideoDecoder({
           output: (frame) => {
             try { url = url ?? drawnAddress(frame, env.document); } catch (error) { reject(error); } finally { frame.close(); }
           },
           error: reject,
         });
-        // a decoder that answers nothing at all
-        timer = clock.after(PICTURE_DECODE_S * 1000, () => reject(new Error('no picture from the decoder')));
         decoder.configure(config);
         decoder.decode(new EncodedVideoChunk({ type: 'key', timestamp: 0, data: bytes }));
         decoder.flush().then(resolve, reject);
@@ -70,7 +89,6 @@ export function createPictureDecoder({ clock, env = globalThis }) {
     } catch {
       return { reason: NOT_SHOWN.damaged };
     } finally {
-      if (timer !== null) clock.cancel(timer);
       if (decoder && decoder.state !== 'closed') decoder.close();
     }
     return url ? { url } : { reason: NOT_SHOWN.damaged };
@@ -81,7 +99,8 @@ export function createPictureDecoder({ clock, env = globalThis }) {
       if (format !== 'h264' && format !== 'jpeg') return { reason: NOT_SHOWN.format };
       try {
         const bytes = bytesOf(data);
-        return format === 'jpeg' ? { url: `data:image/jpeg;base64,${data}` } : await h264(bytes);
+        const made = format === 'jpeg' ? { url: `data:image/jpeg;base64,${data}` } : await h264(bytes);
+        return made.url ? await decoded(made.url) : made;
       } catch {
         return { reason: NOT_SHOWN.damaged };
       }

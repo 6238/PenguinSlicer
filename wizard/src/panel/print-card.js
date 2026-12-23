@@ -50,14 +50,15 @@ export function createPrintCard(root, { printing, store, confirm }) {
   }
 
   // An answer to the printer's warning, after its question when it has one; Go back changes nothing
-  async function answer(anchor, b) {
+  async function answer(anchor, b, about) {
     const go = confirm && b.question ? await confirm(anchor, { question: b.question, go: b.label, keep: W.GO_BACK }) : true;
-    if (go) await printing.warning.answer(b.answer);
+    if (go) await printing.warning.answer(b.answer, about);
     else if (anchor.isConnected) anchor.focus();
   }
 
   // The parts of a warning that may be answered here, under the printer's own sentence: what was
-  // pressed and what became of it, the camera's picture, and the buttons.
+  // pressed and what became of it, the camera's picture, and the buttons. The picture and the buttons it
+  // turns on are put on the page in one step.
   function buildWarning(box, w) {
     if (w.lines.length) box.append(el('div', 'pc-note pc-warning-lines', w.lines.join(' ')));
     if (w.note) box.append(message({ kind: w.note.kind, what: w.note.what, todo: w.note.todo }));
@@ -66,6 +67,7 @@ export function createPrintCard(root, { printing, store, confirm }) {
       const img = el('img');
       img.src = w.picture.shown.url;
       img.alt = W.PICTURE_ALT;
+      img.addEventListener('error', () => printing.warning.pictureGone(w.picture.shown.id));
       const said = el('figcaption', 'camera-said');
       said.append(el('div', 'camera-taken', w.picture.shown.taken));
       if (w.picture.shown.dark) said.append(el('div', 'camera-dark', w.picture.shown.dark));
@@ -75,13 +77,14 @@ export function createPrintCard(root, { printing, store, confirm }) {
     }
     if (!w.picture && !w.buttons.length) return;
     const acts = el('div', 'pc-acts pc-answers');
+    const about = { warning: w.warning, picture: w.picture && w.picture.shown ? w.picture.shown.id : null };
     if (w.picture) {
       const b = button(w.picture.label, 'btn small pc-take', () => printing.warning.takePicture());
       b.disabled = w.picture.disabled;
       acts.append(b);
     }
     for (const spec of w.buttons) {
-      const b = button(spec.label, 'btn small pc-answer', (event) => { event.stopPropagation(); answer(b, spec); });
+      const b = button(spec.label, 'btn small pc-answer', (event) => { event.stopPropagation(); answer(b, spec, about); });
       b.dataset.answer = spec.answer;
       b.disabled = spec.disabled;
       acts.append(b);

@@ -3,9 +3,13 @@ light's rules against a stand-in for a printer's link on a clock the test moves,
 answers and failures between them (contracts/connector-relay.md, "A camera picture")."""
 
 import base64
+import itertools
 import json
 import os
+import selectors
+import socket
 import threading
+from types import SimpleNamespace
 
 import pytest
 
@@ -44,9 +48,10 @@ def read(camera, *, serial=SERIAL, code=CODE, wait_s=HANG_GUARD_S, clock=None, *
 
 def iter_clock(step=0.0):
     """A clock that moves by `step` at each look."""
-    now = [100.0]
+    now, looks = [100.0], itertools.count()
 
     def look():
+        assert next(looks) < 1_000_000, 'the reading never ended'
         now[0] += step
         return now[0]
     return look
@@ -83,17 +88,74 @@ def test_each_way_a_picture_does_not_come_has_its_word(tmp_path, settings, code,
         assert camera.asked == []           # not one request, so no login, went to it
 
 
-@pytest.mark.parametrize('video', ['silent', 'changes'])
-def test_a_camera_that_never_gives_a_whole_picture_ends_at_the_time_limit(tmp_path, video):
+@pytest.mark.parametrize('video', ['silent', 'changes', 'late', 'slow', 'endless'])
+def test_a_camera_that_gives_no_whole_picture_in_time_ends_at_the_time_limit(tmp_path, video):
+    """One limit for the whole picture, whatever the camera sends meanwhile: each arrival costs
+    this clock a thousandth, and a late or slow picture needs more of them than the limit has."""
     with camera_of(tmp_path, video=video) as camera, pytest.raises(NoPicture) as failed:
         read(camera, wait_s=0.5, clock=iter_clock(0.001))
     assert failed.value.reason == 'no_picture'
+
+
+@pytest.mark.parametrize('video', ['late', 'slow'])
+def test_a_late_or_slow_picture_within_the_limit_is_whole(tmp_path, video):
+    with camera_of(tmp_path, video=video) as camera:
+        assert read(camera)[0] == PICTURE
 
 
 def test_a_reading_in_hand_ends_when_the_connector_stops(tmp_path):
     with camera_of(tmp_path, video='silent') as camera, pytest.raises(NoPicture) as failed:
         read(camera, on_open=lambda cancel: cancel())
     assert failed.value.reason == 'stopped'
+
+
+def test_a_stop_ends_a_secure_connection_that_does_not_come(tmp_path):
+    """A camera that takes the connection and says nothing: `cancel` ends it at once, from
+    another thread, with no wait for the picture's own limit."""
+    cancels, ended = [], []
+
+    def reading():
+        with pytest.raises(NoPicture) as failed:
+            read(silent, on_open=cancels.append, clock=iter_clock())
+        ended.append(failed.value.reason)
+    with socket.create_server(('127.0.0.1', 0)) as listener:
+        silent = SimpleNamespace(port=listener.getsockname()[1])
+        thread = threading.Thread(target=reading, daemon=True)
+        thread.start()
+        with listener.accept()[0] as conn:
+            assert conn.recv(1)                     # the reader's side of the secure connection
+            cancels[0]()
+            thread.join(HANG_GUARD_S / 2)
+            assert ended == ['stopped']
+
+
+@pytest.mark.parametrize('stops, reason', [(True, 'stopped'), (False, 'not_reached')])
+def test_a_connection_no_one_answers_ends_at_the_stop_or_the_limit(monkeypatch, stops, reason):
+    """An address that answers nothing. The system's answer, that nothing has come yet, is the
+    test's."""
+    looks, cancels, now = [], [], [100.0]
+
+    class NothingYet(selectors.DefaultSelector):
+        def select(self, timeout=None):
+            looks.append(timeout)
+            now[0] += timeout
+            if stops and len(looks) == 3:
+                cancels[0]()
+            assert len(looks) < 10, 'the wait to connect did not end'
+            return []
+    monkeypatch.setattr(camera_reader.selectors, 'DefaultSelector', NothingYet)
+    with socket.create_server(('127.0.0.1', 0)) as listener, \
+            pytest.raises(NoPicture) as failed:
+        read(SimpleNamespace(port=listener.getsockname()[1]), on_open=cancels.append,
+             clock=lambda: now[0], wait_s=1.0)
+    assert failed.value.reason == reason
+    assert max(looks) <= camera_reader.LOOK_S
+
+
+def test_a_failure_s_words_hold_no_address():
+    error = OSError(113, 'No route to host 192.168.1.40')
+    assert camera_reader._words(error) == 'OSError 113'
+    assert camera_reader._words(ValueError('192.168.1.40')) == 'ValueError'
 
 
 def test_the_code_reads_no_camera_past_its_bounds():
@@ -143,7 +205,7 @@ def clock():
 
 def light_of(link, tmp_path, clock):
     return chamber_light.ChamberLight(link, str(tmp_path), PRINTER, clock=clock,
-                                      pause=clock.advance)
+                                      pause=clock.advance, wall=clock)
 
 
 def test_a_light_that_is_off_is_turned_on_and_put_back(tmp_path, clock):
@@ -241,7 +303,8 @@ class Bench:
         self.pictures = camera_pictures.CameraPictures(
             relay=self.client, token=lambda: 'signed', printer=self.held.get,
             note=lambda kind, text, **fields: self.notes.append((kind, text, fields)),
-            home=str(tmp_path), clock=self.clock, pause=self.clock.advance, take=self.take)
+            home=str(tmp_path), clock=self.clock, wall=self.clock,
+            pause=self.clock.advance, take=self.take)
 
     def client(self, token):
         assert token == 'signed'
@@ -317,6 +380,23 @@ def test_a_printer_not_held_and_each_failure_is_answered(bench):
     assert bench.link.lights['chamber_light'] == 'off'
 
 
+def test_after_a_camera_that_drips_for_ever_the_light_is_back_and_the_next_ask_works(
+        bench, tmp_path):
+    with camera_of(tmp_path, video='endless') as bad, camera_of(tmp_path) as good:
+        cameras = [(bad, 0.5), (good, HANG_GUARD_S)]
+
+        def real(on_open):
+            camera, wait_s = cameras.pop(0)
+            return read(camera, wait_s=wait_s, clock=iter_clock(0.001), on_open=on_open)
+        bench.read = real
+        body = bench.asked(ask(1))[-1]
+        assert (body['failed'], body['light']) == ('no_picture', 'turned_on')
+        assert bench.link.lights == {'chamber_light': 'off', 'chamber_light2': 'off'}
+        assert chamber_light.owed_notes(tmp_path) == []
+        assert bench.asked(ask(2))[-1]['data'] == base64.b64encode(PICTURE).decode()
+    assert bench.link.lights == {'chamber_light': 'off', 'chamber_light2': 'off'}
+
+
 def test_two_asks_for_one_printer_are_taken_one_after_the_other(bench):
     reading, go_on = threading.Event(), threading.Event()
 
@@ -369,7 +449,7 @@ def test_a_stop_ends_the_reading_and_puts_the_light_back(bench):
 
 
 def test_a_light_an_earlier_run_left_on_goes_off_when_the_printer_answers(tmp_path):
-    (tmp_path / f'light-{PRINTER}.json').write_text('{"turned_on": ["chamber_light"]}')
+    (tmp_path / f'light-{PRINTER}.json').write_text('{"turned_on": ["chamber_light"], "at": 900}')
     bench = Bench(tmp_path)
     bench.link.lights = {'chamber_light': 'on', 'chamber_light2': 'on'}
     bench.link.connected = False
@@ -383,6 +463,64 @@ def test_a_light_an_earlier_run_left_on_goes_off_when_the_printer_answers(tmp_pa
     assert chamber_light.owed_notes(tmp_path) == []
     bench.pictures.tick()
     assert bench.link.sent == [('chamber_light', 'off')]
+
+
+@pytest.mark.parametrize('at', ['', ', "at": 600', ', "at": "x"', ', "at": 5000'])
+def test_a_debt_older_than_a_few_minutes_is_dropped_with_one_line(tmp_path, at):
+    """The bench's time of day is 1000: a note with no time, of 400 s ago, or of a clock since
+    set back. The light may be on for someone else by now."""
+    (tmp_path / f'light-{PRINTER}.json').write_text('{"turned_on": ["chamber_light"]%s}' % at)
+    bench = Bench(tmp_path)
+    bench.link.lights = {'chamber_light': 'on', 'chamber_light2': 'on'}
+    for _ in range(3):
+        bench.pictures.tick()
+        bench.settle()
+        bench.clock.advance(camera_pictures.PUT_BACK_AGAIN_S)
+    assert bench.link.sent == []
+    assert chamber_light.owed_notes(tmp_path) == []
+    assert [kind for kind, *_ in bench.notes] == ['light_left_on']
+
+
+def test_a_new_picture_does_not_renew_an_old_debt(tmp_path):
+    (tmp_path / f'light-{PRINTER}.json').write_text('{"turned_on": ["chamber_light"], "at": 600}')
+    bench = Bench(tmp_path)
+    bench.link.lights['chamber_light'] = 'on'       # by someone else, long after
+    bench.asked(ask())
+    assert bench.link.lights == {'chamber_light': 'on', 'chamber_light2': 'off'}
+
+
+def test_a_light_the_printer_never_reports_off_is_tried_a_few_times_only(bench):
+    def stuck(**_):
+        bench.link.obeys = False
+        return b'picture', bench.clock()
+    bench.read = stuck
+    bench.asked(ask())
+    for _ in range(40):
+        bench.pictures.tick()
+        bench.settle()
+        bench.clock.advance(camera_pictures.PUT_BACK_AGAIN_S)
+    kinds = [kind for kind, *_ in bench.notes]
+    assert kinds.count('light_not_put_back') <= chamber_light.TRIES
+    assert kinds[-1] == 'light_left_on' and kinds.count('light_left_on') == 1
+    said = len(bench.link.sent)
+    bench.pictures.tick()
+    bench.settle()
+    assert len(bench.link.sent) == said
+    assert chamber_light.owed_notes(bench.pictures.home) == []
+
+
+def test_the_tries_of_a_debt_have_a_ceiling_of_their_own(tmp_path, clock):
+    link = Lit(clock)
+    light = light_of(link, tmp_path, clock)
+    light.wall = lambda: 1000.0                     # so its age alone never ends it
+    light.turn_on()
+    link.obeys = False
+    tries = 0
+    while not light.gave_up():
+        assert light.put_back() is False
+        tries += 1
+    assert tries == chamber_light.TRIES
+    assert light.owed == []
 
 
 def test_a_printer_forgotten_takes_its_debt_with_it(tmp_path):

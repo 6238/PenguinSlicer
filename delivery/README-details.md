@@ -4287,21 +4287,27 @@ joins the one being taken of the same printer; `asks_for` puts it in each sync a
 connector that lists `camera_picture`, and no sync is held while one waits; `answer` takes the
 connector's request; `fetch` hands the picture to each user who asked. `picture_wait_s` bounds the
 whole of it. A picture is held in memory only, `picture_kept_s` at most, 24 at once for all Onshape
-groups (`MAX_HELD`), and goes once everyone who asked has it. `given_after` says whether a user was given
+groups (`MAX_HELD`, held as each picture comes: the one that came first goes, never an ask still waited
+for), and goes once everyone who asked has it. `given_after` says whether a user was given
 a picture taken after a moment, and `given` whether a user was given this one, which
-[the warning answer](#the-warning-answer) asks. The camera's form, port and path are
+[the warning answer](#the-warning-answer) asks. `_now` reads the clock for all of it and, when
+the time of day was set back by more than `SET_BACK_S` (0.5), moves every moment held back with it. The camera's form, port and path are
 read from `ipcam.rtsp_url` by `printer_reading.camera`, a table row like every other reading.
 
 **The connector** (three modules, all of them given their clock):
 
 - `camera_reader.py` reads one complete H.264 picture over RTSP inside TLS with the standard library.
   It sends `DESCRIBE`, `SETUP`, `PLAY` and `TEARDOWN`, and the access code only after the
-  certificate named the serial number. `USER`, `FORMAT` and `PICTURE_WAIT_S` (15) are its believed
+  certificate named the serial number. One deadline holds the whole of it: the time left is read
+  before every wait, for the connection, the handshake, each arrival and each request, so a camera that drips gains nothing.
+  `cancel` ends any of those waits at once (the wait to connect within `LOOK_S`, 0.25). `USER`, `FORMAT` and `PICTURE_WAIT_S` (15) are its believed
   values.
 - `chamber_light.py` turns on the chamber lights the printer reports `off` and puts those same ones
   back. The lights it owes are written to `light-<printer id>.json` in the home before the first
   command goes, so that the next start can put them back. With no way to write that note it
-  switches nothing. `light_message`, `LIGHTS`, `LIGHT_ON_S` (4) and `SETTLE_S` (1) are its believed
+  switches nothing. The note holds the time of day too: a debt older than `OWED_S` (300), one tried
+  `TRIES` (8) times, or a note with no time is dropped, the light left as it is (`gave_up`, line
+  `light_left_on`). `light_message`, `LIGHTS`, `LIGHT_ON_S` (4) and `SETTLE_S` (1) are its believed
   values.
 - `camera_pictures.py` takes each ask once, on one thread for each printer, and sends the answer
   with a relay client of its own, three times at most. The run loop only hands asks over
@@ -4310,7 +4316,7 @@ read from `ipcam.rtsp_url` by `printer_reading.camera`, a table row like every o
   links end.
 
 Its lines in the log file are `picture_taken`, `picture_not_taken`, `light_not_put_back`,
-`picture_not_sent` and `picture_fault`; none holds the picture, an address or a value of the printer.
+`light_left_on`, `picture_not_sent` and `picture_fault`; none holds the picture, an address or a value of the printer.
 
 **What a calibration run changes.** The believed values above, the row of `printer_reading.py`, and the
 simulated camera ([The simulated camera](#the-simulated-camera)), together.
@@ -6157,7 +6163,9 @@ and `lights_report` with both chamber lights off, and `ledctrl` switches them. I
 `simulator/camera_picture.h264`, is a drawn plate that a browser can show;
 `simulator/draw_camera_picture.py` draws it. `login` is `digest` or `basic`, `listening` false is
 LAN Only Liveview off, `serial` another printer's certificate, and `video` one of `pictures`, `silent`,
-`changes`, `large` and `other_format`. The module's opening text says which of this was seen at the H2S.
+`changes`, `late` (a key picture after 1,000 others), `slow` (every byte on its own), `endless` (no key
+picture, until the reader leaves), `large` and `other_format`. None of them waits: a test's clock says how
+long each arrival took. The module's opening text says which of this was seen at the H2S.
 
 ## A printer that cannot be connected to: the connector's half
 

@@ -10,7 +10,7 @@ import { timeWithSeconds } from './time-words.js';
 import { PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
 import { isPrinter } from './printer-model.js';
 import * as T from './pause-warning-sentences.js';
-import { CAMERA_LIGHT_OFF, CAMERA_LOOK, CAMERA_TAKEN, CAMERA_TAKE_NEW, CAMERA_TAKING } from './sentences/camera-sentences.js';
+import { CAMERA_DAMAGED, CAMERA_LIGHT_OFF, CAMERA_LOOK, CAMERA_TAKEN, CAMERA_TAKE_NEW, CAMERA_TAKING } from './sentences/camera-sentences.js';
 
 export const WARNING_ANSWER = '/api/printer/warning-answer';
 // How long a refusal stands on the card once the warning it was about is no longer there.
@@ -20,6 +20,8 @@ const LIVE = new Set(['asked', 'given', 'sent']);
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const words = (v) => (typeof v === 'string' && v ? v : null);
 const sentence = (kind, report) => ({ kind, what: report.message, todo: words(report.remedy) });
+// "Try again" is the name of the button beside it that answers the printer
+const pictureError = (report) => sentence('error', { ...report, remedy: /^Try again\b/.test(report.remedy ?? '') ? T.TAKE_ANOTHER : report.remedy });
 
 function readWarning(current) {
   const w = isObject(current) ? current.pause_warning : null;
@@ -34,7 +36,7 @@ function readWarning(current) {
 //             null: the card's own `at_the_printer` stands
 //   also      a sentence before `at_the_printer`: why there are no buttons
 //   note      {kind, what, todo}: a refusal, or what became of the answer
-//   picture   {label, disabled, shown: {url, taken, dark, look}} or null: `dark` the line of a light that is off
+//   picture   {label, disabled, shown: {id, url, taken, dark, look}} or null: `dark` the line of a light that is off
 //   buttons   [{answer, label, disabled, question}]
 export function warningParts(current, state, { offsetMin = null }) {
   const w = readWarning(current);
@@ -76,7 +78,7 @@ export function warningParts(current, state, { offsetMin = null }) {
     picture: open && (needs || w.picture === 'offered') ? {
       label: mine && mine.busy ? CAMERA_TAKING : mine ? CAMERA_TAKE_NEW : T.TAKE_PICTURE,
       disabled: Boolean(mine && mine.busy) || busy,
-      shown: shown ? { url: shown.url, taken: CAMERA_TAKEN(timeWithSeconds(shown.takenAt, offsetMin ?? undefined)), dark: dark && !needs ? CAMERA_LIGHT_OFF : null, look: CAMERA_LOOK } : null,
+      shown: shown ? { id: shown.id, url: shown.url, taken: CAMERA_TAKEN(timeWithSeconds(shown.takenAt, offsetMin ?? undefined)), dark: dark && !needs ? CAMERA_LIGHT_OFF : null, look: CAMERA_LOOK } : null,
     } : null,
     buttons: open ? offered.map((a) => ({
       answer: a,
@@ -90,9 +92,11 @@ export function warningParts(current, state, { offsetMin = null }) {
 // createPauseWarning({api, clock, printerStatus, printer, tell, takePicture}): `printer()` the
 // status's printer object or null, `tell()` says that what the card shows may have changed.
 //   state             what warningParts reads
-//   answer(kind)      POST /api/printer/warning-answer for the warning shown; the 202's printer
-//                     shown at once
+//   answer(kind, about)  POST /api/printer/warning-answer for the warning shown; the 202's printer
+//                     shown at once. `about` is {warning, picture}, the ids the user's press was about:
+//                     when the card has moved on to another since, nothing is sent
 //   takePicture()     a picture of the printer the card is about, for the warning shown
+//   pictureGone(id)   the picture shown can no longer be seen: its buttons go off
 //   clear()           forgets all of it (a change of group)
 export function createPauseWarning({ api, clock, printerStatus, printer, tell, takePicture }) {
   if (typeof takePicture !== 'function') throw new TypeError('createPauseWarning needs camera.js\'s takePicture');
@@ -132,21 +136,23 @@ export function createPauseWarning({ api, clock, printerStatus, printer, tell, t
       if (state.picture !== mine) return { ok: false };
       mine.busy = false;
       if (got && got.ok) Object.assign(mine, { id: got.id, url: got.url, takenAt: got.takenAt, light: got.light });
-      else if (got && got.report) {
-        // "Try again" is the name of the button beside it that answers the printer
-        const remedy = /^Try again\b/.test(got.report.remedy ?? '') ? T.TAKE_ANOTHER : got.report.remedy;
-        mine.error = sentence('error', { ...got.report, remedy });
-      }
+      else if (got && got.report) mine.error = pictureError(got.report);
       tell();
       return { ok: Boolean(got && got.ok) };
     },
-    async answer(kind) {
+    pictureGone(id) {
+      if (!state.picture || state.picture.id === null || state.picture.id !== id) return;
+      state.picture = { warning: state.picture.warning, busy: false, id: null, url: null, takenAt: null, light: null, error: pictureError(CAMERA_DAMAGED) };
+      tell();
+    },
+    async answer(kind, about) {
       const at = warning();
+      if (at && about.warning !== at.w.id) return { ok: false };
       if (!at || state.busy !== null || state.limited || !at.w.answers.includes(kind)) return { ok: false };
       const body = { print: at.print, warning: at.w.id, answer: kind };
       if (at.w.picture === 'needed') {
         const mine = state.picture;
-        if (!mine || mine.warning !== at.w.id || !mine.id || mine.light === 'off') return { ok: false };
+        if (!mine || mine.warning !== at.w.id || !mine.id || mine.id !== about.picture || mine.light === 'off') return { ok: false };
         body.picture = mine.id;
         body.bed_checked = true;
       }

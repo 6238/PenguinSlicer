@@ -4,7 +4,9 @@
 Only a light the printer reports `off` is turned on, and the lights turned on are **owed**: the
 debt is written to a note beside the settings before the first command goes, and ends when the
 printer reports them off again. A debt that could not be paid (the printer out of reach, this
-program killed) is paid later: `put_back` again, or at the next start from the note.
+program killed) is paid later: `put_back` again, or at the next start from the note. It is
+given up, the light left as it is, once it is older than OWED_S or was tried TRIES times: by then
+someone may have turned the light on for themselves (`gave_up`).
 
 BELIEVED, until a calibration run at the H2S: the command's form (`light_message`), the two
 lights' names in a command, and that the report follows it within LIGHT_ON_S. SEEN: the
@@ -15,6 +17,7 @@ printer takes the same command: change the two together.
 import json
 import os
 import re
+import time
 
 LIGHTS = ('chamber_light', 'chamber_light2')
 ON, OFF = 'on', 'off'
@@ -25,6 +28,9 @@ LIGHT_ON_S = 4.0
 SETTLE_S = 1.0
 LIGHT_OFF_S = 10.0
 LOOK_S = 0.25
+#: How long after the light was turned on it may still be put back, and the most tries.
+OWED_S = 300.0
+TRIES = 8
 AGAIN_S = 3.0
 
 #: The contract's words for the light of a picture.
@@ -59,20 +65,28 @@ def owed_notes(home):
 
 class ChamberLight:
     """`link` gives `current_report()` and `switch_light(light, mode)`; `clock` and
-    `pause(seconds)` are the caller's."""
+    `pause(seconds)` are the caller's. `wall` is the time of day, which a note needs to be read
+    by a later run."""
 
-    def __init__(self, link, home, printer, *, clock, pause):
-        self.link, self.clock, self.pause = link, clock, pause
+    def __init__(self, link, home, printer, *, clock, pause, wall=time.time):
+        self.link, self.clock, self.pause, self.wall = link, clock, pause, wall
         self._note = os.path.join(home, f'light-{printer}.json') if home else None
+        self._tries = 0
+        #: When the lights owed were last turned on, on `wall`.
+        self._at = 0.0
         self.owed = self._read_note()
 
     def _read_note(self):
+        """The lights of the note. One with no time is taken as too old to be paid."""
         try:
             with open(self._note, encoding='utf-8') as handle:
-                lights = json.loads(handle.read(4096))['turned_on']
-            return [light for light in LIGHTS if light in lights]
+                note = json.loads(handle.read(4096))
+            lights = [light for light in LIGHTS if light in note['turned_on']]
         except (OSError, TypeError, ValueError, KeyError):
             return []
+        at = note.get('at')
+        self._at = float(at) if type(at) in (int, float) else 0.0
+        return lights
 
     def _write_note(self):
         """The debt in the note, or no note without one. False when it could not be written."""
@@ -83,7 +97,7 @@ class ChamberLight:
                 os.unlink(self._note)
                 return True
             with open(f'{self._note}.tmp', 'w', encoding='utf-8') as handle:
-                json.dump({'turned_on': self.owed}, handle)
+                json.dump({'turned_on': self.owed, 'at': self._at}, handle)
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(f'{self._note}.tmp', self._note)
@@ -106,6 +120,7 @@ class ChamberLight:
         if not dark:
             return TURNED_ON if self.owed else AS_IT_WAS
         before, self.owed = self.owed, [x for x in LIGHTS if x in self.owed or x in dark]
+        self._at, self._tries = self.wall(), 0
         if not self._write_note():
             # With no note a light left on would stay on for good: it is not touched.
             self.owed = before
@@ -121,9 +136,18 @@ class ChamberLight:
         for light in self.owed:
             self.link.switch_light(light, OFF)
 
+    def gave_up(self):
+        """Whether the debt was too old, or tried too often, and is now dropped. A time of day
+        set back since makes it too old as well."""
+        if not self.owed or (0 <= self.wall() - self._at < OWED_S and self._tries < TRIES):
+            return False
+        self.forget()
+        return True
+
     def put_back(self):
         """Turns off the lights owed and waits until the printer reports them off. True when
         nothing is owed any more; else the debt stays, here and in the note."""
+        self._tries += 1
         if self.owed and self._switched(self.owed, OFF, LIGHT_OFF_S, at_least_once=True):
             self.owed = []
             self._write_note()

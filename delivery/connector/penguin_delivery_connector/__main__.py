@@ -568,7 +568,7 @@ def _run_locked(args, config, *, telling, download_dir, clock, wall, boot, home)
                        read_certificate=tools.read_certificate,
                        serial_check_s=args.serial_check_seconds,
                        first_status_s=args.first_status_seconds))
-    loop.pictures = _camera_pictures(loop, config, telling, home, clock=clock)
+    loop.pictures = _camera_pictures(loop, config, telling, home, clock=clock, wall=wall)
     # TEMPORARY: the debug mode (debug_mode.py), only for a start with its option.
     debug = _debug_mode(loop, config, telling, home, clock=clock, wall=wall) \
         if args.debug_mode else None
@@ -627,7 +627,7 @@ def _run_locked(args, config, *, telling, download_dir, clock, wall, boot, home)
     return status
 
 
-def _camera_pictures(loop, config, telling, home, *, clock):
+def _camera_pictures(loop, config, telling, home, *, clock, wall):
     """The camera pictures PenguinSlicer asks for, with relay clients of their own."""
     def printer(printer_id):
         run = loop.run_for(printer_id)
@@ -639,7 +639,7 @@ def _camera_pictures(loop, config, telling, home, *, clock):
     return camera_pictures.CameraPictures(
         relay=lambda token: RelayClient(config.backend_url, token=token),
         token=lambda: loop.relay.token, printer=printer, note=telling.note, home=home,
-        clock=clock)
+        clock=clock, wall=wall)
 
 
 def _debug_mode(loop, config, telling, home, *, clock, wall):

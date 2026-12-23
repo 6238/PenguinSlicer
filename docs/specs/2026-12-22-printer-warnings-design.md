@@ -106,6 +106,7 @@ could show a new warning under the last one's mark for one message.
 | The answer lapses just as the printer connector sends it, and the user presses again | The second is not sent. The card sends the user to the printer's screen |
 | The printer's reports stall | No answer goes. The card says that it did not reach the printer |
 | The front server restarts | The answer is in the printer's record and goes on. For a Bed warning not yet answered, the user takes a new picture |
+| The server's time of day is set back after the pause | No picture counts until the clock has passed the moment of the pause. The card asks for a new picture again; the printer's screen always works |
 | Stop print and an answer together | Asked before the answer is sent: only the stop goes. After: both reach the printer in that order |
 | The print ends | The answer is dropped |
 
@@ -143,7 +144,15 @@ moment the picture was first asked for. Users who ask at the same time share one
 joins after the pause a picture asked for before it must take another.
 
 The wizard asks the camera for one thing: take a picture of this printer, and give it with its id, when it
-was taken, and whether the light was on. The card shows it above the buttons, with when it was taken.
+was taken, and whether the light was on. It gives an id only once the browser has decoded the picture. The
+card puts the picture and the buttons it turns on on the page in one step, and turns the buttons off if the
+picture goes.
+
+**What the server's check proves, and what it does not.** It proves that the server gave this user this
+picture. It cannot see that the picture was on the screen or that anybody looked: the page sees to the first,
+and the user's confirmation stands for the second. A signed-in user's own program could fetch a picture and
+answer without showing it. The rule guards against a careless press, not against somebody who means to pass
+over a warning.
 
 ## What changes elsewhere
 

@@ -183,7 +183,9 @@ seconds since the epoch; `sleep(seconds, stop) -> bool`, which waits until the t
 or the `threading.Event` `stop` is set, and gives whether it is set; and `wake()`, which the
 relay calls after it sets an event that a sleeper waits on, so that a fake clock's sleepers
 see it. The relay reads time and waits through it alone, so a test moves a fake clock and
-every deadline, limit and held wait of the relay moves with it.
+every deadline, limit and held wait of the relay moves with it. A clock may also
+give `steady()`, seconds from any fixed moment that are never set back: with it the relay sees when `now()` was set back, and moves the moments it holds for camera pictures back
+as well. The front server's does; a clock without it is taken as never set back.
 
 ### The log
 
@@ -1164,8 +1166,20 @@ For the rule that a warning about the build plate needs a look first. The relay 
   pause was also taken after it. Users who ask while a picture is being taken share it, and it then keeps
   the moment of its first ask: a user who joins after the pause a picture asked for before it must take
   another.
-- **Given** means the relay answered this user's own request with the whole picture. An ask, a
-  failure, or a picture given only to somebody else does not count.
+- **Given** means one thing: the relay made the whole answer, picture included, to this user's own `GET`
+  for it. An ask, a failure, a `HEAD` (which the front server refuses) or a picture given only to somebody
+  else does not count.
+- **What given does not prove.** The relay cannot see that the answer arrived, that the browser could
+  decode the picture, that it was on the screen, or that anybody looked. A caller that lets a user answer a warning
+  therefore holds the answer to a picture's id (`picture`), and never takes the latest given picture in
+  its place. The page has an id to send only once its browser has decoded that picture
+  ([`takePicture`](../wizard/README-details.md#the-camera-view)), so through the page no answer names a picture that
+  could not be shown. A signed-in user's own program can fetch a picture and answer with its id
+  without showing it: the record is no defence against somebody who means to pass over a warning.
+- **One clock.** `moment` is read from the same clock in the same process as the relay's. If the server's time of
+  day is set back meanwhile, the relay moves what it remembers back with it, so an earlier
+  picture does not come to seem a later one. A `moment` the caller read before that is ahead of the clock, and no
+  picture counts until the clock has passed it.
 - **How long it is remembered.** `RelaySettings.picture_given_s` (600 s) after the picture was taken, in memory, for each
   user, long after the picture itself is dropped. A caller sets its own shorter limit from
   `asked_at`.

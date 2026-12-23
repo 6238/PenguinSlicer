@@ -107,11 +107,16 @@ A picture taken in the dark is useless, so the printer connector lights the plat
   the printer connector turned on is never taken for one that was on before.
 - **The connection to the printer is lost in the middle:** the lights to put back are kept, and put
   back when the printer answers again.
-- **The printer connector is stopped in the middle:** it puts the light back before it ends. If it is
+- **A light is put back within five minutes or not at all.** By then somebody may have turned it on for
+  themselves, so the printer connector leaves it as it is and says so once in its log file. It also stops
+  after eight tries at a printer that never reports the light off.
+- **The printer connector is stopped in the middle:** it puts the light back before it ends, also while it
+  still waits for the camera to answer. If it is
   killed or its computer loses power, a note beside its settings, written before the light was
-  switched, lets its next start put the light back.
+  switched, lets a start within those five minutes put the light back.
 
-What remains possible: a printer connector killed and never started again leaves the light on. A person
+What remains possible: a printer connector killed, or a connection lost, for longer than five minutes
+leaves the light on. A person
 who turns the light on at the printer in the seconds of the picture sees it go off again.
 
 The light's command is the one new thing the printer connector sends the printer. Its form is
@@ -123,6 +128,10 @@ A camera in a workshop or a home may show people.
 
 - **Who:** signed-in users of the printer's Onshape group, the same people who may send to the
   printer and stop its prints. There are no permissions within a group.
+- **Somebody removed from the Onshape company** keeps the camera while their sign-in lasts, as they keep
+  the group's configuration and its printers: until thirty days pass without use, and each use starts the
+  thirty days again. [The open choice](#an-open-choice-somebody-removed-from-the-onshape-company) below is
+  whether that is right for a camera.
 - **Always available:** there is no switch in PenguinSlicer. Every user of the group can ask for a
   picture whenever the printer shares its camera.
 - **The person at the printer has the last word.** With LAN Only Liveview off on the
@@ -134,6 +143,35 @@ A camera in a workshop or a home may show people.
 - **The access code** goes only to the printer connector's own address for the printer, never
   to an address read from a message, and only after the camera's certificate names the right
   serial number.
+
+## An open choice: somebody removed from the Onshape company
+
+**What happens as built.** PenguinSlicer reads which groups a user is in when they sign in, and keeps the
+list in their sign-in. It reads it again only inside Onshape's panel, when Onshape names a company the list
+lacks. A sign-in lasts thirty days from its last use. So a person who leaves the Onshape company, and
+goes on opening PenguinSlicer outside Onshape, can go on using that group's configuration, send to its
+printers and stop their prints. That was accepted
+([the architecture](../architecture.md#security)) until the Onshape app is public; from then on groups are read every day. The camera adds a view into the room.
+
+**Why it is not simply read more often.** Until the app is public each reading spends one of the 2,500 calls
+a year that Onshape allows the app
+([the allowance](../../front/README.md#onshapes-yearly-allowance-of-calls)).
+
+| Option | What it costs | What a user sees |
+|---|---|---|
+| **A. As built,** until the daily reading begins with the public app | Nothing | No difference. A removed person can take pictures for as long as they keep using PenguinSlicer |
+| **B. Read the groups again before a picture when the last reading is over a day old** | At most one call for each user on each day they use the camera: ten people who use it on 100 days a year spend up to 1,000 of the 2,500. Some work: the sign-in has to keep the time of the last reading | The first picture of a day takes a little longer. While Onshape does not answer, there is no picture. A removed person loses the group, its printers included, within a day of their next use of the camera |
+| **C. The same, when the last reading is over a week old** | The same work, and at most 52 calls a year for each user: 520 for ten people | As B, but a removed person may keep the camera for a week |
+
+Under each of them, turning LAN Only Liveview off on the printer's touchscreen ends all pictures at once, for
+everybody.
+
+**Recommendation: A.** The same person can already start and stop prints on that printer, which B
+and C would end only for somebody who uses the camera; and the daily reading closes all of it, at no cost, when the app is public.
+If a printer stands in a home, or people often leave the group, C buys most of the protection for about half of B's calls.
+
+**Not known:** when the app becomes public, how often people leave the groups that use PenguinSlicer, and
+how often they will use the camera.
 
 ## What is known about the camera
 
@@ -182,7 +220,8 @@ scenarios are then:
 - LAN Only Liveview off;
 - a wrong access code;
 - a camera that opens and sends nothing;
-- a complete picture that comes late;
+- a complete picture that comes late, one that comes a byte at a time, and pictures without end of which
+  none is complete;
 - a picture over the size limit;
 - video in another format;
 - a certificate with another serial number.
@@ -284,7 +323,8 @@ trustworthy.
 - **The two computers' clocks are never compared.** Any error makes the picture look older than it is, never
   newer.
 - **The relay remembers for ten minutes** who was given which picture, when it was asked for and when it was
-  taken. The picture itself is long gone. After a restart it remembers nothing, and the user looks again.
+  taken. The picture itself is long gone. That it was given means that the server answered this user's request with it,
+  not that they looked; the page holds a picture's id only once the browser has decoded it. After a restart it remembers nothing, and the user looks again.
 - **Not covered:** a delay inside the camera itself, believed to be under a second.
 
 ### The work on warnings

@@ -187,7 +187,8 @@ seconds, then shows the picture and when it was taken. **Take a new picture** ta
 camera** puts the picture away; so does closing the printer details.
 
 If the printer's light is off, the printer connector turns it on for the picture and then turns it off
-again. When it cannot, the page says "The printer's light is off, so the picture may be dark."
+again. If the printer connector loses the printer for more than five minutes in the middle, the light stays on. When
+it cannot turn the light on, the page says "The printer's light is off, so the picture may be dark."
 
 Look at the whole picture before you trust it. It can show a part someone left on the plate or a print
 that has come loose. A thin line of clear plastic or a dirty plate may not show, and nothing outside

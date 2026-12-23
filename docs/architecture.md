@@ -912,6 +912,12 @@ touchscreen there is no picture. The printer connector opens the camera only for
 address it holds for that printer, and gives the access code only after the camera's certificate names
 the printer's serial number
 ([the camera's design](specs/2026-12-22-printer-camera-design.md#who-may-see-it-and-what-is-kept)).
+A user removed from the Onshape company keeps the camera, as the configuration and the printers, while
+their sign-in lasts: thirty days from its last use, so for as long as they keep using PenguinSlicer
+outside Onshape. Whether that is right for a view into a room is an open choice for the owner: to accept
+it until the app is public and groups are read daily, which costs nothing and is recommended, or to read the groups again before a picture, at a
+cost in calls to Onshape
+([the options and their cost](specs/2026-12-22-printer-camera-design.md#an-open-choice-somebody-removed-from-the-onshape-company)).
 
 **What goes to Sentry, and what never does.** Sentry is an outside service, so what reaches
 it is held to a rule. Everything an error or a line carries goes, its cause text first (the
