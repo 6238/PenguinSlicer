@@ -5,6 +5,7 @@
 //! starts, link faults, print stops and warning answers): the port list says which.
 
 mod answers;
+mod evidence;
 mod jobs;
 mod pairing;
 mod syncs;
@@ -53,13 +54,15 @@ pub struct Relay {
     pub down: Option<&'static str>,
 }
 
+type OnStart = Box<dyn Fn(&str) -> Sent + Send>;
+
 /// A printer that repeats its status before each pass and in each wait.
 pub struct Machine {
     pub port: Arc<FakePort>,
     /// The `print` of its status; none while it is quiet.
     pub status: Mutex<Option<Value>>,
     /// What a start command does to it, by the file's name.
-    pub on_start: Mutex<Box<dyn Fn(&str) -> Sent + Send>>,
+    pub on_start: Mutex<OnStart>,
 }
 
 type Then = Box<dyn FnOnce(&World) + Send>;

@@ -22,11 +22,9 @@ fn a_code_is_offered_every_six_seconds_until_it_runs_out() {
     assert!(world.sent("sync").is_empty());
     world.tick(900.0);
     assert_eq!(world.said("The pairing code ABCD-2345 ran out after 15 minutes. The new pairing code: "), 1);
-    let new = world.sent("pair").pop().unwrap()["code"].clone();
+    let new = world.sent("pair").pop().unwrap()["code"].as_str().unwrap().to_owned();
     assert_ne!(new, CODE);
-    assert_eq!(crate::pairing::load_code(&world.home().join("pairing-code.json")).map(Value::from), {
-        Some(new).filter(|new| new.as_str().is_some_and(crate::pairing::is_code))
-    });
+    assert_eq!(crate::pairing::load_code(&world.home().join("pairing-code.json")), Some(new));
 }
 
 #[test]
@@ -90,7 +88,7 @@ fn a_refused_token_brings_a_new_code_and_the_printers_stay() {
     world.next("sync", Reply::Json(401, json!({"error": "repair"})));
     world.tick(1.0);
     assert_eq!((world.saved().token.as_str(), world.saved().printers.len()), ("", 1));
-    assert_eq!((world.said(TOKEN_REFUSED), world.said("Pairing code: CODE-0001.")), (1, 1));
+    assert_eq!((world.said(TOKEN_REFUSED), world.said("Pairing code: CAFE-0001.")), (1, 1));
     // A late refusal of a token no longer held changes nothing.
     world.run_loop.shared.relay.set_token("TOKEN-TWO");
     world.run_loop.token_rejected("TOKEN-ONE");
@@ -159,4 +157,17 @@ fn a_new_token_is_used_once_it_is_saved() {
     world.next("sync", Reply::Json(200, json!({"token": "TOKEN-THREE"})));
     world.tick(5.0);
     assert_eq!(world.saved().token, "TOKEN-THREE");
+}
+
+#[test]
+fn a_new_code_that_cannot_be_written_is_offered_from_memory() {
+    let settings = Settings { token: String::new(), ..paired(vec![]) };
+    let making = Making { settings, ..Making::default() };
+    std::fs::create_dir(making.folder.path().join("pairing-code.json")).unwrap();
+    let world = World::made(making);
+    world.tick(1.0);
+    world.tick(6.0);
+    let offered: Vec<_> = world.sent("pair").iter().map(|body| body["code"].clone()).collect();
+    assert_eq!((offered.len(), &offered[0]), (2, &offered[1]));
+    assert_eq!(world.tell.noted("code_not_written").len(), 1);
 }

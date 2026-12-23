@@ -1,10 +1,9 @@
 //! PenguinSlicer's printer connector as one executable (README.md).
 //!
 //! Built so far: it starts, says what it is, reads the settings, takes the lock and brings
-//! itself up to date. The modules keep the Python connector's names where they port one. Of the
-//! port, the interfaces between its parts are here (`ports`), and a module whose first line names
-//! a unit is still to be written
-//! (docs/plans/2026-12-23-rust-connector-port-plan.md).
+//! itself up to date. The parts of the port are here and tested, the run loop (`run_loop`) among them;
+//! the command `run` does not put them together yet (docs/plans/2026-12-23-rust-connector-port-plan.md).
+//! The modules keep the Python connector's names where they port one.
 
 // The program and its way to a user.
 pub mod commands;

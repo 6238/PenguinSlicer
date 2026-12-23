@@ -101,8 +101,7 @@ mod tests {
 
     #[test]
     fn a_stop_taken_is_remembered_and_named_while_it_is_given() {
-        let mut acted = Acted::default();
-        acted.last_given = Some("s1".into());
+        let mut acted = Acted { last_given: Some("s1".into()), ..Acted::default() };
         assert_eq!((acted.took("s1"), acted.sent()), (false, None));
         acted.take("s1", false);
         assert_eq!((acted.took("s1"), acted.sent()), (true, None));

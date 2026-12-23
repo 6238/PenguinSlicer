@@ -3,9 +3,10 @@
 #
 # `hash` is git's hash of the file as ported (`git hash-object <file>`). `rust` names the files of
 # delivery/connector-rust that answer to it, a test file's being those that hold its tests, and
-# `not_ported` says why none does. `differs` names what the Rust connector does otherwise on purpose, with
-# the test that shows it. The hashes are of Wed 2026-12-23, when the port began: which Rust
-# modules are still empty is said in their first lines.
+# `not_ported` says why none does. `harness` names the tests of delivery/tests that show the rest of
+# a test file for the Rust connector too, run with PENGUIN_TEST_CONNECTOR. `differs` names what the
+# Rust connector does otherwise on purpose, with the test that shows it. The hashes are of Wed
+# 2026-12-23, when the port began.
 
 ["connector.py"]
 hash = "d77a3b878a4ff7e0890113de1243b95f0301de07"
@@ -179,6 +180,13 @@ rust = [
     "src/timing.rs",
     "src/printer_values.rs",
 ]
+differs = """
+The jobs of an answer are handed on once its lock is let go, and a file's removal is a mark, not a lock, with
+the jobs that come meanwhile kept for its end: `run_loop/tests/answers.rs`,
+a_job_that_comes_during_a_removal_waits_for_its_end. A job whose printer was removed while the gate was
+asked ends at once: `run_loop/tests/jobs.rs`, a_stop_or_a_removal_with_the_gates_yes_in_hand_sends_no_start.
+A panic while the start command goes is one more way not to know whether it went:
+`run_loop/tests/jobs.rs`, a_fault_while_the_command_goes_is_one_more_way_not_to_know"""
 
 ["penguin_delivery_connector/start_record.py"]
 hash = "421b46ec96238b9843ae5a33cb26f945189b7bac"
@@ -258,7 +266,12 @@ rust = ["src/commands.rs", "src/main.rs"]
 
 ["tests/test_connector_closing_branches.py"]
 hash = "b9f0414cbf76a9671f511b6db2be69b92274af00"
-rust = ["src/run_loop.rs", "src/printer_run.rs", "src/job.rs", "src/start_hold.rs"]
+rust = [
+    "src/run_loop/tests/pairing.rs",
+    "src/telemetry.rs",
+    "src/watches.rs",
+    "src/start_hold.rs",
+]
 
 ["tests/test_connector_code_id.py"]
 hash = "b69c523f0a038311660c43745805eab70f827c63"
@@ -302,11 +315,12 @@ rust = ["src/looking/tests.rs"]
 
 ["tests/test_connector_job_flow.py"]
 hash = "8a5bfadd6305d845cce685c12b33b5417419e505"
-rust = ["src/job.rs", "src/start_hold.rs"]
+rust = ["src/run_loop/tests/jobs.rs", "src/run_loop/tests/evidence.rs"]
+harness = ["test_start_decided.py", "test_link_faults.py"]
 
 ["tests/test_connector_keys.py"]
 hash = "7e3286b5c9b7cd952684538f4f30ad035cab5bac"
-rust = ["src/run_loop.rs"]
+rust = ["src/run_loop/tests/pairing.rs", "src/relay_client.rs"]
 
 ["tests/test_connector_last_connection.py"]
 hash = "2a073e489b1de2abe075518b18c0f778752ed6e8"
@@ -342,7 +356,8 @@ rust = ["src/print_sighting.rs"]
 
 ["tests/test_connector_print_stop.py"]
 hash = "7888a1617843c81554130ff4fe1e99ee3242984e"
-rust = ["src/print_stop.rs", "src/printer_run.rs"]
+rust = ["src/print_stop.rs", "src/run_loop/tests/answers.rs"]
+harness = ["test_print_stop_together.py"]
 
 ["tests/test_connector_printer.py"]
 hash = "644d8729e4c77c79dbac72ea6bbe1e6bfe2b8386"
@@ -389,7 +404,7 @@ rust = ["src/relay_client.rs"]
 
 ["tests/test_connector_remove_files.py"]
 hash = "3748be4aa1800242b23395d7e74f33323e416f9a"
-rust = ["src/file_removal.rs", "src/printer_run.rs"]
+rust = ["src/file_removal.rs", "src/run_loop/tests/answers.rs"]
 
 ["tests/test_connector_retrying.py"]
 hash = "d00bbfe07e9fe93eedf9ad788e74de8808111060"
@@ -401,7 +416,7 @@ rust = ["src/run_loop.rs", "src/printer_run.rs", "src/job.rs", "src/start_hold.r
 
 ["tests/test_connector_rhythms.py"]
 hash = "f06a8a35f41b63137fbbc6a0a174f36db844cbf9"
-rust = ["src/run_loop.rs"]
+rust = ["src/run_loop/tests/syncs.rs", "src/run_loop/tests/pairing.rs"]
 
 ["tests/test_connector_run_lock.py"]
 hash = "16f920a8a6706e708b233c914aed283f3acba176"
@@ -409,7 +424,15 @@ rust = ["src/run_lock.rs"]
 
 ["tests/test_connector_run_loop.py"]
 hash = "feb8e6025ce4ad8bc0c9d4a53943560f10b3bbb9"
-rust = ["src/run_loop.rs", "src/printer_run.rs", "src/job.rs", "src/start_hold.rs"]
+rust = [
+    "src/run_loop/tests/jobs.rs",
+    "src/run_loop/tests/evidence.rs",
+    "src/run_loop/tests/syncs.rs",
+    "src/run_loop/tests/pairing.rs",
+    "src/run_loop/tests/answers.rs",
+    "src/start_hold.rs",
+]
+harness = ["test_start_decided.py", "test_link_faults.py"]
 
 ["tests/test_connector_run_wiring.py"]
 hash = "45fc576c5f301650860e67a5a1e79f88106d5265"
@@ -421,7 +444,7 @@ rust = ["src/telling.rs", "src/commands.rs"]
 
 ["tests/test_connector_seams_2a.py"]
 hash = "333b7dca0fdbe87523a88503a181fba7260addeb"
-rust = ["src/run_loop.rs", "src/printer_run.rs", "src/job.rs", "src/start_hold.rs"]
+rust = ["src/run_loop/tests/evidence.rs", "src/printer_link.rs", "src/timing.rs"]
 
 ["tests/test_connector_search.py"]
 hash = "1d2ce0aa3bd06cc82c2e38ff275bc298bcbb505d"
@@ -441,11 +464,17 @@ rust = ["src/settings.rs", "src/settings_writer.rs"]
 
 ["tests/test_connector_several_printers.py"]
 hash = "7b82a4a3e4ea442353a5b3d5f37292e9058d318d"
-rust = ["src/run_loop.rs", "src/printer_run.rs"]
+rust = ["src/run_loop/tests/answers.rs", "src/run_loop/tests/syncs.rs"]
 
 ["tests/test_connector_start_record.py"]
 hash = "10f042f78d28052f594b70ffaa2895f53d69bc32"
-rust = ["src/start_record.rs", "src/start_hold.rs"]
+rust = [
+    "src/start_record.rs",
+    "src/start_hold.rs",
+    "src/run_loop/tests/jobs.rs",
+    "src/run_loop/tests/evidence.rs",
+]
+harness = ["test_start_decided.py"]
 
 ["tests/test_connector_system_check.py"]
 hash = "4bdee9b77a9d1b4abb430ead817e0ece66be9aa7"
@@ -461,7 +490,8 @@ rust = ["src/telling.rs"]
 
 ["tests/test_connector_warning_answer.py"]
 hash = "66e885c41957545b3cbca8047438e8c7df5df481"
-rust = ["src/warning_answer.rs", "src/printer_run.rs"]
+rust = ["src/warning_answer.rs", "src/run_loop/tests/answers.rs"]
+harness = ["test_warning_answer_together.py"]
 
 ["tests/test_connector_whole_report_gate.py"]
 hash = "7e2b4cb12d0523c6a2939170bddea06854b4b606"
@@ -470,15 +500,24 @@ differs = "A request with no connection: see penguin_delivery_connector/printer.
 
 ["tests/test_forgetting.py"]
 hash = "40c45a61841a61fe7c7c37d63e1958f536daa9cd"
-rust = ["src/run_loop.rs"]
+rust = [
+    "src/run_loop/tests/pairing.rs",
+    "src/run_loop/tests/answers.rs",
+    "src/run_loop/tests/jobs.rs",
+    "src/additions.rs",
+]
 
 ["tests/test_pairing_again.py"]
 hash = "73a50e57552d2182bd87e08469304dffb5d8df17"
-rust = ["src/run_loop.rs"]
+rust = [
+    "src/run_loop/tests/pairing.rs",
+    "src/run_loop/tests/answers.rs",
+    "src/settings_writer.rs",
+]
 
 ["tests/test_printer_values_answer.py"]
 hash = "de606a41715e82852f64469ad9276ddff3944199"
-rust = ["src/run_loop.rs"]
+rust = ["src/run_loop/tests/answers.rs"]
 
 ["tests/test_start_message.py"]
 hash = "69e2d93609ea0d272da0c40c1f6e6ba51f95cd07"
