@@ -71,7 +71,7 @@ _EXCLUDED = (os.path.join(ROOT, '.venv') + os.sep, os.path.abspath(__file__))
 _SITE = os.path.dirname(os.path.dirname(os.path.abspath(_pytest.__file__)))
 _TOOLS = tuple(os.path.join(_SITE, name) + os.sep
                for name in ('_pytest', 'pytest', 'pluggy', 'xdist', 'execnet', 'hypothesis',
-                            'coverage', 'pytest_randomly', 'pytest_timeout')) + (
+                            'coverage', 'pytest_randomly')) + (
     os.path.dirname(os.path.abspath(os.__file__)) + os.sep,)
 
 REAL = {name: getattr(time, name.split('.')[1]) for name in (
