@@ -18,7 +18,7 @@ rust = ["src/version.rs", "src/relay_client.rs"]
 
 ["penguin_delivery_connector/__main__.py"]
 hash = "0844de442ece4c6f208d0ae02756bc6cc26fcb96"
-rust = ["src/commands.rs", "src/main.rs", "src/timing.rs"]
+rust = ["src/commands.rs", "src/main.rs", "src/timing.rs", "src/starting.rs"]
 
 ["penguin_delivery_connector/abilities.py"]
 hash = "f0ac10c9ae2caeb1488d39cc8a11cf6e364d8513"
@@ -149,7 +149,8 @@ rust = [
 differs = """
 A whole report asked for while there is no connection is held until there is one. The Python connector
 sends it then, to nobody, and it uses up the gap:
-`printer_link.rs`, a_whole_report_asked_for_with_no_connection_is_held_until_there_is_one"""
+`printer_link.rs`, a_whole_report_asked_for_with_no_connection_is_held_until_there_is_one. So the Rust connector
+asks fewer `ask_report` on the wire during an outage"""
 
 ["penguin_delivery_connector/printer_messages.py"]
 hash = "d537c46ab7a158a9cb9c34347addfe4b684108fc"
@@ -165,6 +166,9 @@ rust = ["src/printer_report.rs"]
 ["penguin_delivery_connector/relay_client.py"]
 hash = "6815b59feb7b5645a0c67527abb374226e7cf488"
 rust = ["src/relay_client.rs", "src/relay_client/over_https.rs"]
+differs = """
+The sentence of an answer that is no whole JSON, or JSON of another shape, does not name the place in the text
+or the Python type"""
 
 ["penguin_delivery_connector/retrying.py"]
 hash = "2ebc355d42b446d0c2649540ba3e46c037f93b7a"
@@ -186,7 +190,14 @@ the jobs that come meanwhile kept for its end: `run_loop/tests/answers.rs`,
 a_job_that_comes_during_a_removal_waits_for_its_end. A job whose printer was removed while the gate was
 asked ends at once: `run_loop/tests/jobs.rs`, a_stop_or_a_removal_with_the_gates_yes_in_hand_sends_no_start.
 A panic while the start command goes is one more way not to know whether it went:
-`run_loop/tests/jobs.rs`, a_fault_while_the_command_goes_is_one_more_way_not_to_know"""
+`run_loop/tests/jobs.rs`, a_fault_while_the_command_goes_is_one_more_way_not_to_know.
+The word for a fault, `kind` of a report `error`, is the class of the exception in Python. Rust has no
+exceptions, so it is `Panic` for a fault nobody foresaw, `BadJob` for a job that cannot be read (Python's
+KeyError, TypeError and the like) and `StartInDoubt` for a start command that may have gone (Python's OSError or
+whatever was raised). A file that cannot be written stays `OSError`, and a failed request keeps the name of its
+class. A line of the log file ends with the fault's word and message where Python's ends with a trace.
+A download that broke says so in words, "the connection to PenguinSlicer was reset", where Python names the
+class of its library, `ConnectionError`, and so do the detail and the error of its acknowledgement"""
 
 ["penguin_delivery_connector/start_record.py"]
 hash = "421b46ec96238b9843ae5a33cb26f945189b7bac"
@@ -206,8 +217,9 @@ rust = [
     "src/dates.rs",
 ]
 differs = """
-A secret is found escaped and in pieces too: `secrets.rs`. An error has the place it came from and no
-trace. The computer having slept and a late wait are lines of the log file too: `watches.rs`"""
+A secret is found escaped and in pieces too: `secrets.rs`. An error has no trace, and its
+`where` is `unknown` until something names the place, which nothing does yet: test_telemetry_together.py asks for the
+place of the Python connector alone. The computer having slept and a late wait are lines of the log file too: `watches.rs`"""
 
 ["penguin_delivery_connector/telling.py"]
 hash = "8374f236ec43997846d5296e48f577985bdd2023"
@@ -239,6 +251,7 @@ not_ported = "Stand-ins of the Python tests. The Rust tests have src/fakes.rs"
 ["tests/test_connector_abilities.py"]
 hash = "6ffccb079b4ac62db6249323fc73976e4f8638cb"
 rust = ["src/abilities.rs", "src/relay_client.rs"]
+harness = ["test_abilities_together.py"]
 
 ["tests/test_connector_additions.py"]
 hash = "df7df140bbb68362a52c829ccc70dfd61c75f19a"
@@ -250,7 +263,12 @@ rust = ["src/printer_link.rs"]
 
 ["tests/test_connector_camera_pictures.py"]
 hash = "93ca9cbe24a0e5aa29e1015629a3f2bf199db730"
-rust = ["src/camera_pictures.rs", "src/camera_reader.rs", "src/chamber_light.rs"]
+rust = [
+    "src/camera_pictures.rs",
+    "src/camera_reader.rs",
+    "src/chamber_light.rs",
+    "src/run_loop/tests/pictures.rs",
+]
 
 ["tests/test_connector_cases.py"]
 hash = "a9e595632075b535c352cede1b277b3bcf00fcb6"
@@ -284,6 +302,7 @@ rust = ["src/settings.rs", "src/settings_writer.rs"]
 ["tests/test_connector_connection_change.py"]
 hash = "73f07de689da5bc4519e0c564de04ae5f7a828eb"
 rust = ["src/connection_change.rs", "src/looking/tests.rs"]
+harness = ["test_connection_change_together.py"]
 
 ["tests/test_connector_connection_check.py"]
 hash = "bf374b5cb19da8b01ac16e0c2899f5e985933bfb"
@@ -345,6 +364,7 @@ not_ported = "Python packaging: the wheel, the code id and the entry that connec
 ["tests/test_connector_pairing.py"]
 hash = "f2df3907a3b43748e6e2bd880366e67409e2d8cc"
 rust = ["src/pairing.rs", "src/run_loop.rs"]
+harness = ["test_pairing_together.py"]
 
 ["tests/test_connector_portability.py"]
 hash = "9b7d85cb0f82bc9d176a3f62cce3b5fd79a89826"
@@ -372,6 +392,7 @@ rust = [
 ["tests/test_connector_printer_messages.py"]
 hash = "16e6fc92dd3192badf6009c06a80daba3fb688dc"
 rust = ["src/printer_messages.rs"]
+harness = ["test_telemetry_together.py", "test_abilities_together.py"]
 
 ["tests/test_connector_printer_messages_by_printer.py"]
 hash = "4dcf6711682362f8539fc28ba73e06d23b74caa1"
@@ -417,6 +438,7 @@ rust = ["src/run_loop.rs", "src/printer_run.rs", "src/job.rs", "src/start_hold.r
 ["tests/test_connector_rhythms.py"]
 hash = "f06a8a35f41b63137fbbc6a0a174f36db844cbf9"
 rust = ["src/run_loop/tests/syncs.rs", "src/run_loop/tests/pairing.rs"]
+harness = ["test_rhythms_together.py"]
 
 ["tests/test_connector_run_lock.py"]
 hash = "16f920a8a6706e708b233c914aed283f3acba176"
@@ -483,6 +505,7 @@ rust = ["src/system_check.rs"]
 ["tests/test_connector_telemetry.py"]
 hash = "580fd050cbadcc773983ec5f2fbd987801203ec0"
 rust = ["src/telemetry.rs", "src/watches.rs", "src/secrets.rs", "src/computer.rs"]
+harness = ["test_telemetry_together.py", "test_connector_relay_contract.py"]
 
 ["tests/test_connector_telling.py"]
 hash = "05d242913b1bd4de88b9ddcdb06d9271fd36b81f"
