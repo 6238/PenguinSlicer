@@ -15,8 +15,10 @@ import harness
 import test_print_stop_together as print_stop
 import test_start_decided
 import test_warning_answer_together as warning_answer
-from harness import ProcessShop, program, python_connector, recording, wire
+from harness import Connector, ProcessShop, program, python_connector, recording, wire
 from link_faults import ConnectorDied
+from secret_guard import GUARD
+from together.transport import InProcessSession
 
 HELLO = '{"tell": "hello", "wire": 1, "connector": "made up"}'
 
@@ -181,6 +183,31 @@ def test_an_event_it_does_not_know_ends_the_connector_with_status_70(tmp_path, e
     shop.process.events = lambda: [event]
     with pytest.raises(wire.ProcessEnded, match='status 70'):
         shop.tick()
+
+
+# --- the guard that looks for secrets ------------------------------------------------------
+
+@pytest.mark.parametrize('line', [
+    {'tell': 'line', 'screen': True, 'text': '2026-11-28 18:12:30 its code is 40917253'},
+    {'tell': 'line', 'screen': False, 'text': 'its code is 40917253'},
+    {'ask': 'http', 'n': 1, 'method': 'POST', 'path': '/printer/connector/telemetry',
+     'headers': {}, 'timeout': 10, 'body': {'reports': [{'event': 'note', 'n': 1, 'fields': {
+         'kind': 'idle', 'text': 'its code is 40917253'}}]}},
+    {'ask': 'http', 'n': 1, 'method': 'POST', 'path': '/printer/connector/telemetry',
+     'headers': {}, 'timeout': 10, 'body': {'printer_messages': [
+         {'seq': 1, 'raw_base64': 'aXRzIGNvZGUgaXMgNDA5MTcyNTM='}]}}],
+    ids=['screen', 'log file', 'report', "printer's message"])
+def test_the_guard_sees_an_access_code_a_process_tells_or_sends(tmp_path, line):
+    def no_relay(_environ, start_response):
+        start_response('200 OK', [])
+        return [b'{}']
+
+    GUARD.note_secret('40917253')
+    Connector(tmp_path, InProcessSession(no_relay), now=lambda: 0.0, wall=lambda: 0.0,
+              sleep=None, printers=[],
+              start=saying(HELLO, json.dumps(line), '{"done": 1}'))
+    assert {secret for secret, _line in GUARD.found()} == {'40917253'}
+    GUARD.reset()                                 # seen: this test does not fail for it
 
 
 # --- kill points ---------------------------------------------------------------------------
