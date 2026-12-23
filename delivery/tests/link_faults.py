@@ -281,6 +281,12 @@ class CountingPrinter(StandInPrinter):
         self.report_extra = {}
         #: Whether a start leaves the loaded source as it was, whatever it names.
         self.ignores_slot = False
+        #: Every warning answer that reached it: (command, print_error, job_id). What it does
+        #: about one is the test's to say.
+        self.warnings_answered = []
+        #: The `result` of its reply to a stop or a warning answer; None, it gives none.
+        #: Replies are messages, so only a connector that is a process hears them (harness/).
+        self.reply = 'SUCCESS'
 
     @property
     def off(self):
@@ -416,6 +422,13 @@ class CountingPrinter(StandInPrinter):
         if self.off:
             return False
         return super().stop()
+
+    def answer_warning(self, command, print_error, job_id):
+        """The message that answers a warning: nothing reaches a printer that is off (False)."""
+        if self.off:
+            return False
+        self.warnings_answered.append((command, print_error, job_id))
+        return True
 
 
 #: How each snapshot `state` of the stand-in reads as the H2S's own `gcode_state`.

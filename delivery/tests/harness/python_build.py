@@ -3,10 +3,12 @@
 printer and the clock.
 
 What is real: the run loop, the relay's client, the settings file, the note of a start, and
-`PrinterLink` with its merge, reading the printer's messages. What asks the harness: the HTTP
-session under the relay's client, the sleep, the printer library under `PrinterLink`, and the
-file sent to the printer, its removal, the start and the stop. The kill points are placed by
-wrapping the note's `save` in this process; the connector's own code knows nothing of them.
+`PrinterLink` with its merge, reading the printer's messages and its replies. What asks the
+harness: the HTTP session under the relay's client, the sleep, the printer library under
+`PrinterLink` (which a stop and a warning answer go through), and the file sent to the printer,
+its removal and the start. The kill points are placed by wrapping the note's `save` in this
+process; the connector's own code knows nothing of them, and nothing of the planted faults
+(`FAULTS`), which are patched into it here.
 
 Run with `--serve <descriptor>` it is the one Python with everything imported that forks a
 process for each connector (wire.py's `_Forks`). It imports nothing of the harness."""
@@ -45,16 +47,15 @@ import requests                                                                 
 from penguin_delivery_connector import __main__ as connector_main                # noqa: E402
 from penguin_delivery_connector import config, pairing, paths                    # noqa: E402
 from penguin_delivery_connector import printer as printer_module                 # noqa: E402
-from penguin_delivery_connector import run_loop, start_record                    # noqa: E402
+from penguin_delivery_connector import print_stop, run_loop, start_record        # noqa: E402
+from penguin_delivery_connector import warning_answer                            # noqa: E402
 from penguin_delivery_connector.relay_client import RelayClient                  # noqa: E402
 from penguin_delivery_connector.telling import Telling                           # noqa: E402
 
 #: The settings of time `open` may replace, by the run loop's names in lower case.
 SECONDS = ('start_slow_seconds', 'start_settle_seconds', 'leftover_end_seconds',
-           'printer_wait_seconds')
+           'printer_wait_seconds', 'warning_report_wait_seconds')
 POINTS = ('gate', 'noted', 'sent', 'marked')
-#: Faults planted on purpose, for the tests that show the harness catches them.
-FAULTS = ('skip-the-note',)
 
 FAILURES = {
     'no_connection': lambda: requests.ConnectionError('[Errno 111] Connection refused'),
@@ -211,6 +212,20 @@ class _Message:
         self.payload = json.dumps(document).encode()
 
 
+class _Sent:
+    """What the MQTT client says of a message it was given."""
+
+    def __init__(self, accepted):
+        self._accepted = accepted
+        self.rc = 0 if accepted else 4                      # paho's "not connected"
+
+    def wait_for_publish(self, timeout=None):
+        pass
+
+    def is_published(self):
+        return self._accepted
+
+
 class _Paho:
     """The MQTT client under the printer library, as far as `PrinterLink` uses it."""
 
@@ -220,13 +235,25 @@ class _Paho:
 
     def publish(self, _topic, payload, qos=0):
         message = json.loads(payload)
+        command = message.get('print') or {}
+        sequence = command.get('sequence_id')
         if message == printer_module.PUSHALL_MESSAGE:
             self._library.pushall()
-        elif message != printer_module.MODEL_QUESTION:
-            # The model question needs no asking: its answer is among the messages the
-            # harness gives after each connection.
-            raise RuntimeError(f'a message to the printer the wire has no question for: '
-                               f'{payload}')
+        elif message == printer_module.MODEL_QUESTION:
+            # Needs no asking: its answer is among the messages the harness gives after each
+            # connection.
+            pass
+        elif message == printer_module.stop_message(printer_module.STOP_FORM, sequence):
+            return _Sent(self._library.asks('stop', sequence_id=sequence))
+        elif message == printer_module.warning_message(
+                command.get('command'), command.get('err'), command.get('job_id'), sequence):
+            return _Sent(self._library.asks(
+                'answer_warning', command=command['command'],
+                print_error=int(command['err']), job_id=command['job_id'],
+                sequence_id=sequence))
+        else:
+            raise Mistake(f'a message to the printer the wire has no question for: {payload}')
+        return _Sent(True)
 
     def disconnect(self):
         pass
@@ -239,14 +266,19 @@ class _MqttClient:
     command_topic = 'device/request'
     pushall_aggressive = True
 
-    def __init__(self, ask_report):
-        self._ask_report = ask_report
+    def __init__(self, wire, serial):
+        self._wire = wire
+        self._serial = serial
         self.on_message_handler = self.on_connect_handler = self.on_disconnect_handler = None
         self.held = {}
         self._client = _Paho(self)
 
+    def asks(self, what, **fields):
+        """Hand the printer a message, as the wire's question `what`: whether it took it."""
+        return self._wire.ask(what, printer=self._serial, **fields).get('accepted')
+
     def pushall(self):
-        self._ask_report()
+        self.asks('ask_report')
         return True
 
     def read(self, _client, _userdata, message):
@@ -261,7 +293,7 @@ class Library:
     def __init__(self, wire, serial):
         self._wire = wire
         self._serial = serial
-        self.mqtt_client = _MqttClient(lambda: wire.ask('ask_report', printer=serial))
+        self.mqtt_client = _MqttClient(wire, serial)
         self._connected = False
 
     def take(self, event):
@@ -340,8 +372,113 @@ class Printer(printer_module.PrinterLink):
             raise OSError(answer['failed'])
         return answer['accepted']
 
-    def stop(self):
-        return self._wire.ask('stop', printer=self.serial)['accepted']
+
+# --- planted faults --------------------------------------------------------------------------
+
+def _look_after_the_gate():
+    """The look past the start gate gives the picture taken before the gate."""
+    real_start, real_snapshot = run_loop.PrinterRun._start, Printer.snapshot
+    taken = {}
+
+    def snapshot(self):
+        if taken.pop('again', False):
+            return dict(taken['picture'])
+        taken['picture'] = real_snapshot(self)
+        return taken['picture']
+
+    def start(self, *args, **kwargs):
+        taken['again'] = True
+        return real_start(self, *args, **kwargs)
+
+    Printer.snapshot, run_loop.PrinterRun._start = snapshot, start
+
+
+def _evidence_of_an_earlier_print():
+    run_loop.StartHold._end_counts = lambda self, now: True
+
+
+class _Forgets(print_stop.Acted):
+    """Never remembers that it acted."""
+
+    def __contains__(self, _id):
+        return False
+
+    def claim(self, _id):
+        return True
+
+
+def _each_run(change):
+    """`change(run)` for each printer's run loop, once it is made."""
+    real = run_loop.PrinterRun.__init__
+
+    def made(self, *args, **kwargs):
+        real(self, *args, **kwargs)
+        change(self)
+    run_loop.PrinterRun.__init__ = made
+
+
+def _why_held(change):
+    """The rule of a warning answer, asked with what `change` makes of its arguments."""
+    real = warning_answer.why_held
+
+    def why_held(answer, watch, known, report, stopped_watch, answered=None):
+        return real(**change(dict(answer=answer, watch=watch, known=known, report=report,
+                                  stopped_watch=stopped_watch, answered=answered)))
+    warning_answer.why_held = why_held
+
+
+def _stop_sent_again():
+    _each_run(lambda run: setattr(run, 'print_stops', _Forgets()))
+
+
+def _pause_forgotten():
+    _why_held(lambda given: dict(given, answered=None))
+
+
+def _warning_answer_sent_again():
+    _each_run(lambda run: setattr(run, 'warning_answers', _Forgets()))
+    _pause_forgotten()
+
+
+def _old_report():
+    run_loop.WARNING_REPORT_SECONDS = float('inf')
+
+
+def _another_pause():
+    def of_the_report(given):
+        shown = warning_answer.pause_of(given['report'])
+        return given if shown is None else dict(given, answer=dict(
+            given['answer'], print_error=shown[0], mark=shown[1]))
+    _why_held(of_the_report)
+
+
+def _stop_does_not_hold():
+    _why_held(lambda given: dict(given, stopped_watch=None))
+
+
+def _another_watch():
+    """A print stop or a warning answer for an earlier watch is taken for the one now."""
+    real = print_stop.may_stop
+    print_stop.may_stop = lambda stop, watch, *rest: real(
+        dict(stop, watch=watch.id) if watch is not None else stop, watch, *rest)
+    _why_held(lambda given: given if given['watch'] is None else dict(
+        given, answer=dict(given['answer'], watch=given['watch'].id)))
+
+
+#: Faults planted on purpose, for the tests that show the harness catches them (the wire's
+#: section "Planted faults"), each with what plants it; `skip-the-note` is in `_place_points`.
+FAULTS = {
+    'skip-the-note': lambda: None,
+    'skip-the-look-after-the-gate': _look_after_the_gate,
+    'evidence-of-an-earlier-print': _evidence_of_an_earlier_print,
+    'stop-sent-again': _stop_sent_again,
+    'warning-answer-sent-again': _warning_answer_sent_again,
+    'pause-answered-again': _pause_forgotten,
+    'warning-answer-on-an-old-report': _old_report,
+    'warning-answer-for-another-pause': _another_pause,
+    'warning-answer-after-a-stop': _stop_does_not_hold,
+    'another-watch': _another_watch,
+}
 
 
 # --- the connector ---------------------------------------------------------------------------
@@ -487,6 +624,10 @@ def speak(faults):
     """Be one connector on standard input and output, until the end of this process."""
     status = 1
     try:
+        for fault in faults:
+            if fault not in FAULTS:
+                raise Mistake(f'unknown fault to plant: {fault}')
+            FAULTS[fault]()
         wire = Wire()
         wire.tell('hello', wire=1, connector='python')
         Build(wire, faults)
@@ -501,9 +642,10 @@ def speak(faults):
 
 # --- one process for each connector ----------------------------------------------------------
 
-def serve(control, faults):
-    """Fork a connector for each `fork` (its three descriptors come with it), and end and
-    reap one for each `end`, until the harness closes its side."""
+def serve(control):
+    """Fork a connector for each `fork`, with the faults it names planted (its three
+    descriptors come with it), and end and reap one for each `end`, until the harness closes
+    its side."""
     import gc
     import socket
     gc.freeze()
@@ -520,7 +662,7 @@ def serve(control, faults):
                 for number, fd in enumerate(fds):
                     os.dup2(fd, number)
                     os.close(fd)
-                speak(faults)
+                speak(request['fork'])
             for fd in fds:
                 os.close(fd)
             reply = {'pid': pid}
@@ -534,9 +676,7 @@ def serve(control, faults):
 
 
 if __name__ == '__main__':
-    given = sys.argv[1:]
-    planted = [option for option in given if option in FAULTS]
-    if given[:1] == ['--serve']:
-        serve(int(given[1]), planted)
+    if sys.argv[1:2] == ['--serve']:
+        serve(int(sys.argv[2]))
     else:
-        speak(planted)
+        speak(sys.argv[1:])

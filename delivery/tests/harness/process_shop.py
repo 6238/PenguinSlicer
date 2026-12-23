@@ -75,6 +75,7 @@ class Messages(ShopLibrary):
         super().__init__(shop, printer, whole_after)
         self._events = []
         self._listened_to = self._told_connected = False
+        self._replies = []
         #: When the connector asked for a whole report.
         self.asked = []
         self.mqtt_client.on_connect_handler = self._on_connect
@@ -88,6 +89,16 @@ class Messages(ShopLibrary):
     def stop(self):
         self._listened_to = self._told_connected = self.connected = False
         self._events = []
+        self._replies = []
+
+    def reply(self, command, result, sequence_id):
+        """The printer replies to a command, a moment later: with a line after the clock
+        moved on. The form is the H2S's answer to a stop and to `ignore` as seen
+        (docs/orchestration/printer/h2s-messages.md); that it answers `ignore` and `resume`
+        from the network the same way is believed."""
+        self._replies.append((self.shop(), {'message': {'print': {
+            'command': command, 'err_code': 0, 'is_from_mqtt': True, 'param': '',
+            'reason': result, 'result': result, 'sequence_id': sequence_id}}}))
 
     def _on_connect(self, *_args):
         if self._told_connected:
@@ -104,7 +115,10 @@ class Messages(ShopLibrary):
         self.hear()
         if self._told_connected and not self.connected:
             self._told_connected = False
+            self._replies = []
             self._events.append({'connected': False})
+        while self._replies and self._replies[0][0] < self.shop():
+            self._events.append(self._replies.pop(0)[1])
         events, self._events = self._events, []
         return [{'printer': joined_steps.STAND_IN_VALUES['serial'], **event}
                 for event in events]
@@ -161,7 +175,8 @@ class ProcessShop(Shop):
             answers={'http': self._http, 'sleep': self._slept, 'connect': self._connect,
                      'ask_report': self._ask_report, 'upload': self._upload,
                      'delete': self._delete, 'start': self._start_command,
-                     'stop': self._stop, 'check_addition': self._check_addition,
+                     'stop': self._stop, 'answer_warning': self._answer_warning,
+                     'check_addition': self._check_addition,
                      'point': self._point})
         self.processes.append(self.process)
         self.process.do('open', wire=wire.WIRE, home=str(self.tmp_path), code=CODE,
@@ -241,9 +256,19 @@ class ProcessShop(Shop):
             return {'failed': str(error)}
         return {'accepted': accepted}
 
-    def _stop(self, printer):
+    def _stop(self, printer, sequence_id):
         self._is_ours(printer)
-        return {'accepted': self.printer.stop()}
+        accepted = self.printer.stop()
+        if accepted and self.printer.reply:
+            self.heard.reply('stop', self.printer.reply, sequence_id)
+        return {'accepted': accepted}
+
+    def _answer_warning(self, printer, command, print_error, job_id, sequence_id):
+        self._is_ours(printer)
+        accepted = self.printer.answer_warning(command, print_error, job_id)
+        if accepted and self.printer.reply:
+            self.heard.reply(command, self.printer.reply, sequence_id)
+        return {'accepted': accepted}
 
     def _check_addition(self, address, ports, serial):
         return {'result': joined_steps.APPLIED_CHECK(address, ports, serial, None)}

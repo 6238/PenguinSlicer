@@ -99,6 +99,14 @@ def test_no_more_than_four_commands_are_open_at_once(tmp_path):
         shop.process.do('tick')
 
 
+@pytest.mark.parametrize('question', sorted(wire.NO_COMMAND_INSIDE))
+def test_no_command_goes_inside_a_question_asked_with_a_lock_held(question):
+    process = wire.Process(saying(HELLO, json.dumps({'ask': question, 'n': 1})),
+                           answers={question: lambda: process.do('tick')})
+    with pytest.raises(wire.WireFault, match=f'no command goes inside {question}'):
+        process.do('open')
+
+
 # --- a process that breaks the rules -------------------------------------------------------
 
 def test_a_process_that_ends_untold_fails_the_test_and_shows_its_standard_error():
@@ -140,6 +148,12 @@ def test_a_connector_told_what_it_does_not_know_ends_with_status_70(command, fie
     process = wire.Process(wire.chosen_connector(), answers={})
     with pytest.raises(wire.ProcessEnded, match='status 70'):
         process.do(command, **fields)
+
+
+def test_a_fault_it_does_not_know_ends_a_test_build_with_status_70():
+    process = wire.Process(wire.chosen_connector('tea-in-the-printer'), answers={})
+    with pytest.raises(wire.ProcessEnded, match='status 70'):
+        process.do('tick')
 
 
 def test_an_exception_in_the_connectors_pass_ends_it_and_fails_the_test(tmp_path):

@@ -201,9 +201,10 @@ every constant in the tables above.
 It works on the Python side only, so it needs nothing from C.
 
 **Owns:** `delivery/tests/harness/`, `link_faults.py`, and the test files below. It adds to
-[the wire](2026-12-23-rust-connector-plan.md#the-wire) the question `answer_warning` (`printer`, `answer`,
-`print_error`, `job_id`; answered with `accepted`), the wait of 5 s among `seconds`, and the printer's
-replies among the events, and writes them into that section.
+[the wire](2026-12-23-rust-connector-plan.md#the-wire) the question `answer_warning` (`printer`, `command`,
+`print_error`, `job_id`, `sequence_id`; answered with `accepted`), the `sequence_id` of `stop`, the wait of 5 s
+among `seconds`, the printer's replies among the events, and the names of
+[the planted faults](2026-12-23-rust-connector-plan.md#planted-faults), and writes them into that section.
 
 | Test file | Tests | What it holds |
 |---|---|---|
