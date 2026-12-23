@@ -15,6 +15,13 @@ fn main() -> ExitCode {
                     std::thread::park();
                 }
             }
+            "spoils itself" => {
+                // It passes the trial, and what then takes the place is SPOILED_WITH.
+                let file = std::env::current_exe().unwrap();
+                println!("{}", version::words());
+                std::fs::remove_file(&file).unwrap();
+                std::fs::copy(std::env::var_os("SPOILED_WITH").unwrap(), &file).unwrap();
+            }
             "ends with an error" => return ExitCode::from(3),
             "is another" => println!("{}", version::mark("ffffffffffff")),
             _ => println!("{}", version::words()),

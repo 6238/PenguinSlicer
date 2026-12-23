@@ -9,6 +9,7 @@ the connector version is the one served and the front server is not deployed, ne
 R2 is asked anything.
 """
 
+import functools
 import json
 import re
 import shutil
@@ -26,6 +27,11 @@ from .github import Gone, GitHubError, NotAccepted, accepted_files, refusal, siz
 WAIT_S = 30 * 60
 POLL_S = 30
 KEPT = 50
+#: The waits before the front server is asked again for what it serves: one lost answer is no
+#: reason to ship another connector version.
+AGAIN_S = (2, 5, 10)
+#: On every answer of the front server, and on no answer given in its place.
+VERSION_HEADER = "X-PenguinSlicer-Version"
 #: A hang guard on one run of the front server's command, whose own requests each wait 10 s.
 COMMAND_S = 600
 CODE = re.compile(r"[0-9a-f]{12}")
@@ -44,6 +50,20 @@ class NotHad(Exception):
 
 class Absent(Exception):
     """The connector bucket holds no such connector version."""
+
+
+def _stops_no_deploy(finding):
+    """A way of finding files, any error of which is a connector version not had. The kind of
+    an unexpected one is named, never its words, which might hold a secret."""
+    @functools.wraps(finding)
+    def found(*given):
+        try:
+            return finding(*given)
+        except (NotHad, Absent):
+            raise
+        except Exception as exc:
+            raise NotHad(f"an unexpected error ({type(exc).__name__})") from None
+    return found
 
 
 class Bucket:
@@ -88,10 +108,19 @@ class Bucket:
                 said = (done.stderr or "").strip().splitlines() or ["it said nothing"]
                 raise NotHad(said[-1])
             return done.stdout
+        except Absent:
+            raise
         except subprocess.TimeoutExpired:
             self._down = "the connector bucket did not answer in time"
         except NotHad as exc:
             self._down = f"the connector bucket cannot be used: {exc}"
+        except FileNotFoundError:
+            self._down = ("the connector bucket cannot be used: the front server's environment is "
+                          "not installed (make -C front install)")
+        except Exception as exc:
+            # Its kind alone: its words might hold a secret.
+            self._down = ("the connector bucket cannot be used: an unexpected error "
+                          f"({type(exc).__name__})")
         raise NotHad(self._down)
 
     def get(self, code, folder):
@@ -176,41 +205,67 @@ class ConnectorVersions:
         return self._keep(wanted, served, current, front_changed, short)
 
     def _keep(self, wanted, served, current, front_changed, short):
-        """Go on with the connector version served now."""
+        """Go on with the connector version served now. One that cannot be read or had is never
+        dropped for that: the newest whole one of the connector bucket takes its place."""
+        answered = current is not None
         self._say(f"connector version {wanted}: cannot be had: {short}")
         if not front_changed:
             self._say("the front server is not deployed for it, and goes on serving "
-                      f"{served or 'none'}")
-            return Shipping(False, served, known=current is not None, short=short)
+                      f"{(served or 'none') if answered else 'what it serves now'}")
+            return Shipping(False, served, known=answered, short=short)
+        if answered and served is None:
+            self._say("the front server serves no connector version now, and ships with none")
+            return Shipping(True, None, short=short)
+        if not answered:
+            self._say(f"{self._address}/connector/current could not be read, so which connector "
+                      "version is served now is not known")
         if served and served != wanted:
             try:
                 folder = self._served_files(current or {"code": served})
-                self._say(f"the front server ships with {served}, the connector version served "
-                          "now")
+                self._say(f"the front server ships with {served}, the connector version "
+                          + ("served now" if answered else "of the commit it runs"))
                 return Shipping(True, served, folder=folder, short=short)
             except NotHad as exc:
-                self._say(f"connector version {served}, served now, cannot be had either: {exc}")
-        self._say("the front server ships with no connector version: a Rust connector goes on with "
-                  "the one it has")
+                self._say(f"connector version {served} cannot be had either: {exc}")
+        try:
+            newest, folder = self._newest()
+            self._say(f"the front server ships with {newest}, the newest of the connector bucket")
+            return Shipping(True, newest, folder=folder, short=short)
+        except NotHad as exc:
+            self._say(f"WARNING: the front server ships with NO connector version, since none can "
+                      f"be had: {exc}. The download addresses answer \"not found\" until a later "
+                      "deploy ships one, and a Rust connector goes on with the one it has. Deploy "
+                      "again once the cause is gone")
         return Shipping(True, None, short=short)
 
     # The one served now.
 
-    def _get(self, path, limit):
-        try:
-            return self._fetch("GET", f"{self._address}/connector/{path}", limit=limit)
-        except web.WebError as exc:
-            raise NotHad(str(exc)) from None
+    def _get(self, path, limit, read):
+        """What `read(status, headers, data)` makes of a download address's answer. While that is
+        None, or nothing answers, it is asked again after each wait of `AGAIN_S`."""
+        found = None
+        for wait in (0, *AGAIN_S):
+            if wait:
+                self._sleep(wait)
+            try:
+                found = read(*self._fetch("GET", f"{self._address}/connector/{path}",
+                                          limit=limit))
+            except Exception:                              # As good as no answer.
+                continue
+            if found is not None:
+                break
+        return found
 
     def _current(self):
         """What `/connector/current` says: its object, `{"code": None}` when the front server
         serves none, None when it cannot be read."""
-        try:
-            status, _, data = self._get("current", 1 << 16)
-        except NotHad:
-            return None
+        return self._get("current", 1 << 16, self._read_current)
+
+    @staticmethod
+    def _read_current(status, headers, data):
         if status == 404:
-            return {"code": None}
+            # Railway or Cloudflare says "not found" too, while the front server is away.
+            return {"code": None} if headers.get(VERSION_HEADER) else None
         try:
             current = json.loads(data) if status == 200 else None
             files = current["files"]
@@ -223,6 +278,7 @@ class ConnectorVersions:
             right = False
         return current if right else None
 
+    @_stops_no_deploy
     def _served_files(self, current):
         """The files of the connector version served now: from the connector bucket, else from
         PenguinSlicer's own download addresses, held to the SHA-256 given there."""
@@ -232,11 +288,12 @@ class ConnectorVersions:
             if "files" not in current:
                 raise NotHad("it is not in the connector bucket, and the front server does not "
                              "answer" if isinstance(exc, Absent) else str(exc)) from None
-        files, sizes = {}, {}
+        files = {}
         for address, name in ADDRESSES.items():
-            status, _, data = self._get(address, github_module.MAX_FILE)
-            sizes[name] = current["files"][address]
-            if status != 200 or sized(data) != {k: sizes[name][k] for k in ("size", "sha256")}:
+            named = {k: current["files"][address][k] for k in ("size", "sha256")}
+            data = self._get(address, github_module.MAX_FILE, lambda status, _, data:
+                             data if status == 200 and sized(data) == named else None)
+            if data is None:
                 raise NotHad(f"{self._address}/connector/{address} does not answer with the file "
                              "it names")
             files[name] = data
@@ -244,6 +301,18 @@ class ConnectorVersions:
             {"format": github_module.FORMAT, "code": current["code"], "built": current["built"],
              "files": {name: sized(data) for name, data in files.items()}}).encode()
         return self._written(files)
+
+    @_stops_no_deploy
+    def _newest(self):
+        """The code id and the files of the newest whole connector version of the bucket."""
+        whole = [each for each in self._bucket.list() if each["whole"]]
+        if not whole:
+            raise NotHad("the connector bucket holds none")
+        code = max(whole, key=lambda each: each["stored_at"])["code"]
+        try:
+            return code, self._from_bucket(code)
+        except Absent:
+            raise NotHad(f"{code} is no longer in the connector bucket") from None
 
     # The commit's own.
 
@@ -262,6 +331,7 @@ class ConnectorVersions:
         self._bucket.get(code, folder)
         return folder
 
+    @_stops_no_deploy
     def _find(self, code, full):
         """The files of the connector version `code`: from the connector bucket, else from the
         build GitHub made of it, which is then stored."""
@@ -364,8 +434,11 @@ class ConnectorVersions:
                     self._bucket.delete(each["code"])
                     self._say(f"connector version {each['code']}: deleted from the connector "
                               "bucket")
-        except (NotHad, Absent, ValueError, KeyError, TypeError) as exc:
+        except NotHad as exc:
             self._say(f"the connector bucket was not cleared up: {exc}")
+        except Exception as exc:
+            self._say("the connector bucket was not cleared up: an unexpected error "
+                      f"({type(exc).__name__})")
 
     def close(self):
         """Remove the folders made here."""

@@ -49,6 +49,9 @@ const PIECE: usize = 64 * 1024;
 pub struct Waits {
     /// Without an answer or a byte for this long, a request is given up.
     pub silence: Duration,
+    /// How long all of an update's questions and downloads may take together, however steadily
+    /// they answer. For a program of 15 MB, that is a connection of 1 Mbit/s.
+    pub whole: Duration,
     /// How long the new program may take to say what it is. A Mac or a virus scanner may look
     /// at it first (believed).
     pub first_start: Duration,
@@ -56,8 +59,19 @@ pub struct Waits {
 
 impl Default for Waits {
     fn default() -> Waits {
-        Waits { silence: Duration::from_secs(10), first_start: Duration::from_secs(30) }
+        Waits {
+            silence: Duration::from_secs(10),
+            whole: Duration::from_secs(120),
+            first_start: Duration::from_secs(30),
+        }
     }
+}
+
+/// How long a request may take: `silence` without anything heard, and nothing past `end`.
+#[derive(Clone, Copy)]
+struct Limits {
+    silence: Duration,
+    end: Instant,
 }
 
 /// Why there was no update, in words for the screen.
@@ -112,13 +126,14 @@ fn not_updated(reason: &str, lock: Option<RunLock>) -> Option<RunLock> {
 /// serves the one that runs.
 fn fetch_new(address: &str, program: &Path, own: &str, waits: Waits) -> Result<Option<PathBuf>, Reason> {
     let mut asked_again = false;
+    let limits = Limits { silence: waits.silence, end: Instant::now() + waits.whole };
     loop {
-        let current = ask_current(address, waits.silence)?;
+        let current = ask_current(address, limits)?;
         if current.code == own {
             return Ok(None);
         }
         let new = swap::new_name(program).map_err(|error| cannot_write(&error))?;
-        match download(address, &current, &new, waits).and_then(|matches| {
+        match download(address, &current, &new, limits).and_then(|matches| {
             if matches { try_new(&new, &current.code, waits.first_start).map(|()| true) } else { Ok(false) }
         }) {
             Ok(true) => return Ok(Some(new)),
@@ -219,11 +234,11 @@ fn try_new(new: &Path, code: &str, limit: Duration) -> Result<(), Reason> {
     }
 }
 
-fn ask_current(address: &str, silence: Duration) -> Result<Current, Reason> {
+fn ask_current(address: &str, limits: Limits) -> Result<Current, Reason> {
     let mut body = Vec::new();
     twice(|| {
         body.clear();
-        fetch(&format!("{address}/connector/current"), silence, &mut |piece| {
+        fetch(&format!("{address}/connector/current"), limits, &mut |piece| {
             body.extend_from_slice(piece);
             if body.len() as u64 > MAX_ANSWER { Err(not_as_expected()) } else { Ok(()) }
         })
@@ -249,17 +264,17 @@ fn read_current(body: &[u8]) -> Option<Current> {
 }
 
 /// Download the program to `new`; whether its size, its SHA-256 and its beginning are right.
-fn download(address: &str, current: &Current, new: &Path, waits: Waits) -> Result<bool, Reason> {
+fn download(address: &str, current: &Current, new: &Path, limits: Limits) -> Result<bool, Reason> {
     say("Updating the printer connector.");
     let mut matches = false;
     twice(|| {
         let _ = std::fs::remove_file(new);
         let mut file = create(new).map_err(|error| NotFetched::Final(cannot_write(&error)))?;
         let (mut sum, mut size, mut beginning) = (Sha256::new(), 0u64, Vec::new());
-        let done = fetch(&format!("{address}/connector/{SYSTEM}"), waits.silence, &mut |piece| {
+        let done = fetch(&format!("{address}/connector/{SYSTEM}"), limits, &mut |piece| {
             size += piece.len() as u64;
             if size > current.size {
-                return Ok(()); // of the wrong size: read on, keep nothing more
+                return Err(String::new()); // not the one named: nothing more is read or kept
             }
             if beginning.len() < 4 {
                 beginning.extend_from_slice(&piece[..piece.len().min(4)]);
@@ -267,6 +282,9 @@ fn download(address: &str, current: &Current, new: &Path, waits: Waits) -> Resul
             sum.update(piece);
             file.write_all(piece).map_err(|error| cannot_write(&error))
         });
+        if size > current.size {
+            return Ok(());
+        }
         done?;
         file.sync_all().map_err(|error| NotFetched::Final(cannot_write(&error)))?;
         let digest: String = sum.finalize().iter().map(|b| format!("{b:02x}")).collect();
@@ -311,10 +329,11 @@ enum Heard {
 
 /// `GET` an address, giving `keep` each piece of a `200` answer. The request runs on a thread of
 /// its own, so that one rule covers all of it, from finding the host to the last byte: nothing
-/// heard for `silence` gives it up. A thread given up on only waits, and ends with the program.
+/// heard for `silence` gives it up, and so does the end of the whole time. A
+/// thread given up on only waits, and ends with the program.
 fn fetch(
     url: &str,
-    silence: Duration,
+    limits: Limits,
     keep: &mut dyn FnMut(&[u8]) -> Result<(), Reason>,
 ) -> Result<(), NotFetched> {
     let (tell, heard) = sync_channel(4);
@@ -323,16 +342,22 @@ fn fetch(
         let last = request(&url, &tell).unwrap_or_else(Heard::Failed);
         let _ = tell.send(last);
     });
-    listen(&heard, silence, keep)
+    listen(&heard, limits, keep)
 }
 
 fn listen(
     heard: &Receiver<Heard>,
-    silence: Duration,
+    limits: Limits,
     keep: &mut dyn FnMut(&[u8]) -> Result<(), Reason>,
 ) -> Result<(), NotFetched> {
+    let too_long = || Err(NotFetched::Final("PenguinSlicer's answer took too long".to_owned()));
     loop {
-        match heard.recv_timeout(silence) {
+        let left = limits.end.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return too_long();
+        }
+        match heard.recv_timeout(limits.silence.min(left)) {
+            Err(RecvTimeoutError::Timeout) if left < limits.silence => return too_long(),
             Ok(Heard::Status(200)) => {}
             Ok(Heard::Status(404)) => {
                 return Err(NotFetched::Final("PenguinSlicer has no printer connector to give".to_owned()));
@@ -434,7 +459,9 @@ mod tests {
         tell.send(Heard::Status(200)).unwrap();
         tell.send(Heard::Piece(vec![1])).unwrap();
         let mut kept = 0;
-        let ended = listen(&heard, Duration::from_millis(1), &mut |piece| {
+        let limits =
+            Limits { silence: Duration::from_millis(1), end: Instant::now() + Duration::from_secs(60) };
+        let ended = listen(&heard, limits, &mut |piece| {
             kept += piece.len();
             Ok(())
         });
@@ -443,8 +470,18 @@ mod tests {
     }
 
     #[test]
+    fn once_the_whole_time_is_over_nothing_more_is_kept_or_tried() {
+        let (tell, heard) = sync_channel(4);
+        tell.send(Heard::Piece(vec![1])).unwrap();
+        let limits = Limits { silence: Duration::from_secs(60), end: Instant::now() };
+        let ended = listen(&heard, limits, &mut |_| panic!("kept"));
+        assert!(matches!(ended, Err(NotFetched::Final(_))));
+    }
+
+    #[test]
     fn the_waits_a_person_has() {
         assert_eq!(Waits::default().silence, Duration::from_secs(10));
+        assert_eq!(Waits::default().whole, Duration::from_secs(120));
         assert_eq!(Waits::default().first_start, Duration::from_secs(30));
     }
 }

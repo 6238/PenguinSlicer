@@ -154,8 +154,8 @@ code in one commit, and tells the coordinator, who tells unit B. Unit B changes 
 
 ## The shared toolchain
 
-Rust 1.100.1 is kept once, for both units, under
-`/tmp/claude-1000/s/340691360051/scratchpad/rust/`:
+Rust 1.100.1 is kept once, for both units, in a scratch folder outside the checkout, which each
+unit's brief names:
 
 - `RUSTUP_HOME` is `rustup/` in it and `CARGO_HOME` is `cargo/`. Neither unit writes under the home
   directory.

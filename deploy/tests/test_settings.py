@@ -1,6 +1,7 @@
 """The settings file and the names the commands act on."""
 
 import re
+import subprocess
 import tempfile
 
 import pytest
@@ -242,6 +243,14 @@ def test_each_dockerfile_copies_only_from_its_folders_in_the_settings_file(servi
     # release of a service whose image did not change.
     for folder in svc.folders:
         assert any(re.match(re.escape(folder.rstrip("/")), s) for s in sources), folder
+
+
+def test_no_document_names_a_sessions_scratch_folder():
+    # Such a path means nothing to a reader. The build records of docs/orchestration are kept
+    # as they were written.
+    found = subprocess.run(["git", "-C", str(config.REPOSITORY), "grep", "-lE", "/tmp/claude-[0-9]",
+                            "--", "*.md", ":!docs/orchestration"], capture_output=True, text=True)
+    assert (found.returncode, found.stdout, found.stderr) == (1, "", "")
 
 
 # Sentry's settings (docs/plans/2026-12-16-sentry-plan.md, unit D).
