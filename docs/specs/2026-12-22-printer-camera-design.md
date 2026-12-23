@@ -16,8 +16,9 @@ A user presses **Show the camera** and sees one camera picture, taken at that mo
 time. It is enough to judge whether the plate is clear and whether a warning can be passed over.
 
 - **The H2S allows it now.** It serves its camera on the local network by a standard protocol,
-  with the access code the printer connector already holds. The owner's H2S reported on
-  Sat 2026-12-05 that LAN Only Liveview was on, and gave the camera's address.
+  with the access code the printer connector already holds. The owner's H2S
+  reported LAN Only Liveview on, with the camera's address, in every status message kept from
+  Sat 2026-12-19 to Tue 2026-12-22.
 - **No video program is needed.** The printer connector takes one complete picture out of the
   camera's video and passes it on as it is. The user's browser, which can already show such
   video, turns it into a picture.
@@ -180,7 +181,8 @@ privacy is a reason.
 ### 4. The printer's light
 
 What it is: with the light off the picture may be useless. The printer reports whether its light is on,
-and other programs switch it by a message to the printer. PenguinSlicer never does.
+and other programs switch it by a message to the printer. PenguinSlicer never does. On the
+owner's H2S the light was reported on in every message of the last four days.
 
 - **Say that it is off.** Nothing more to build. A remote user can do nothing about it.
 - **A button, Turn on the light.** The remote user can see. The printer connector learns a new command,
@@ -197,8 +199,8 @@ dark they are is one of the calibration run's questions.
 
 | Fact | Standing |
 |---|---|
-| The H2S's status messages hold an `ipcam` part with the camera's address, `rtsps://<printer>:322/streaming/live/1`, and `1080p` | Seen, in [the first print's messages](../../delivery/simulator/scenarios/first_print_at_the_h2s.json), Sat 2026-12-05 |
-| The same messages say whether the lights are on | Seen, same place |
+| The H2S's status messages hold an `ipcam` part with the camera's address, `rtsps://<printer>:322/streaming/live/1`, and `1080p` | Seen, in [the first print's messages](../../delivery/simulator/scenarios/first_print_at_the_h2s.json), Sat 2026-12-05, and in the log up to Tue 2026-12-22 |
+| The same messages say whether the lights are on | Seen, same places. The chamber's lights read on in every message from Sat 2026-12-19 to Tue 2026-12-22, idle included |
 | With LAN Only Liveview off, that address reads `disable` and the port closes at once | Believed: [OpenBambuAPI](https://github.com/Doridian/OpenBambuAPI/blob/main/video.md), from an H2S and an H2D. OrcaSlicer reads `disable` the same way and tells the user to turn the setting on |
 | LAN Only Liveview does not need LAN Only Mode | Believed: [ha-bambulab](https://github.com/greghesp/ha-bambulab). PenguinSlicer needs LAN Only Mode in any case |
 | Whether Developer Mode matters to the camera | Not known. The owner's H2S has it on |
