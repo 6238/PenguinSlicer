@@ -460,7 +460,10 @@ mod tests {
             let (port, serving, go) = device(1, 1, version);
             let secure = secured(port, "S1").expect("the printer");
             secure.send(b"the login", &within(60.0)).unwrap();
-            drop((secure, go));
+            drop(go);
+            // An end without a goodbye may take from the device what it has not read yet: Windows
+            // throws it away.
+            let _ = secure.goodbye(&within(60.0));
             assert_eq!(serving.join().unwrap(), b"the login");
             // Another's certificate, which anyone who once asked the printer has.
             let (port, serving, go) = device(1, 2, version);
