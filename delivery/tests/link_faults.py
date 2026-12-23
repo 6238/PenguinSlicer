@@ -67,6 +67,9 @@ PROPERTY_SETTINGS = settings(
     deadline=None, derandomize=True, database=None, report_multiple_bugs=False,
     phases=(Phase.explicit, Phase.generate),
     suppress_health_check=[HealthCheck.function_scoped_fixture, HealthCheck.too_slow])
+#: A hang guard for the tests of random sequences, in place of pyproject.toml's 30 s: each
+#: starts some two hundred processes, which on a busy machine alone comes near that.
+PROPERTY_GUARD_SECONDS = 120
 CONTENT = b'sliced bytes for the stand-in printer' * 10
 
 FAULTS = ('timeout', 'late', 'reset_before', 'reset_after', 'dns', 'tls', '500', '502',

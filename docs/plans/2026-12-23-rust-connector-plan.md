@@ -155,7 +155,7 @@ them.
 | `warning-answer-on-an-old-report` | Answers a warning on a report of any age |
 | `warning-answer-for-another-pause` | Does not compare the pause |
 | `warning-answer-after-a-stop` | Answers a warning of a print it sent a stop to |
-| `another-watch` | Takes a print stop or a warning answer of an earlier watch for the present one |
+| `stop-for-another-watch` | Does not compare the watch a print stop names with the present one |
 
 ### What the process tells
 

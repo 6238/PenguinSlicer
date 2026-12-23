@@ -2,15 +2,19 @@
 becomes of a process that breaks them, a planted fault it must catch, and the recorded
 exchanges played to a connector."""
 
+import functools
 import json
 import os
+import re
 
 import pytest
 
 from penguin_delivery_connector import run_loop, start_record
 
 import harness
+import test_print_stop_together as print_stop
 import test_start_decided
+import test_warning_answer_together as warning_answer
 from harness import ProcessShop, program, python_connector, recording, wire
 from link_faults import ConnectorDied
 
@@ -220,22 +224,76 @@ def _the_note_at(point, phase, commands):
             tmp_path, point, phase, commands))
 
 
-@pytest.mark.parametrize('case', [
-    pytest.param(_the_note_at('noted', start_record.SENDING, 0), id='noted'),
-    pytest.param(_the_note_at('sent', start_record.SENDING, 1), id='sent'),
-    # test_fixed_sequences.py's N2: a second start command while the first is pending.
-    pytest.param(lambda tmp_path: test_start_decided.resend_case(
-        tmp_path, show_after=50, death='sent', relay_restart='both'), id='two-starts')])
-def test_a_connector_that_skips_the_note_before_the_command_is_caught(
-        tmp_path, monkeypatch, case):
-    """The fault the kill points are there for, planted in the Python test build: each test
-    that must see it fails, and by its own assertion, not by a fault of the wire. (A
-    connector alone restarted at `noted` or `sent` starts no second print even so: the relay
-    tells it of the start it granted.)"""
-    monkeypatch.setattr(wire, 'chosen_connector', lambda: python_connector('skip-the-note'))
-    with pytest.raises(AssertionError) as fault:
-        case(tmp_path)
-    assert not isinstance(fault.value, wire.WireFault), fault.value
+def _warned(test):
+    return lambda tmp_path: test(warning_answer.Warned(tmp_path))
+
+
+#: Each planted fault, with the tests that must fail with it, by name.
+CAUGHT_BY = {
+    'skip-the-note': {
+        'noted': _the_note_at('noted', start_record.SENDING, 0),
+        'sent': _the_note_at('sent', start_record.SENDING, 1),
+        # test_fixed_sequences.py's N2: a second start command while the first is pending. (A
+        # connector alone restarted at `noted` or `sent` starts no second print even so: the
+        # relay tells it of the start it granted.)
+        'two starts': lambda tmp_path: test_start_decided.resend_case(
+            tmp_path, show_after=50, death='sent', relay_restart='both')},
+    'skip-the-look-after-the-gate': {
+        meanwhile: functools.partial(
+            test_start_decided.test_a_printer_that_changes_while_the_gate_is_asked_is_not_started,
+            meanwhile=meanwhile, code=code)
+        for meanwhile, code in (('someone_prints', 'delivery.printer_busy_at_start'),
+                                ('silent', 'delivery.printer_unreachable_at_start'))},
+    'evidence-of-an-earlier-print': {
+        'a left-over end': (
+            test_start_decided.test_a_left_over_end_that_stays_is_a_start_the_printer_ignored)},
+    'stop-sent-again': {
+        'the relay gives it on': (
+            print_stop.test_a_printer_that_ignores_the_stop_is_said_not_to_have_stopped)},
+    'warning-answer-sent-again': {
+        'the relay gives it on': _warned(
+            warning_answer.test_an_answer_given_at_sync_after_sync_is_sent_once)},
+    'pause-answered-again': {
+        'a relay that forgot': _warned(
+            warning_answer.test_one_pause_takes_one_message_whatever_the_relay_gives)},
+    'warning-answer-on-an-old-report': {
+        'another pause since': _warned(
+            warning_answer.test_an_answer_that_waited_is_not_sent_once_another_warning_shows),
+        'waited in vain': (
+            warning_answer.test_an_answer_that_waited_in_vain_is_never_sent_later)},
+    'warning-answer-for-another-pause': {
+        'during the sync': _warned(
+            warning_answer
+            .test_a_warning_that_comes_back_while_the_sync_is_answered_is_not_answered),
+        'during the wait': _warned(
+            warning_answer.test_an_answer_that_waited_is_not_sent_once_another_warning_shows)},
+    'warning-answer-after-a-stop': {
+        'a stop ignored': _warned(
+            warning_answer.test_no_answer_goes_to_a_print_a_stop_was_sent_to)},
+    'stop-for-another-watch': {
+        'killed': (
+            print_stop.test_a_connector_killed_as_a_stop_was_sent_sends_no_second_one),
+        'out of sight': (
+            print_stop.test_a_break_in_the_watch_is_another_print_and_is_never_stopped)},
+}
+
+
+def test_every_fault_of_the_python_test_build_has_its_tests():
+    text = open(os.path.join(os.path.dirname(wire.__file__), 'python_build.py')).read()
+    named = re.findall(r"^    '([a-z-]+)': ", text.split('\nFAULTS = {')[1].split('\n}')[0], re.M)
+    assert named == list(CAUGHT_BY)
+
+
+@pytest.mark.parametrize('fault, by', [(fault, by) for fault in CAUGHT_BY
+                                       for by in CAUGHT_BY[fault]])
+def test_a_planted_fault_is_caught(tmp_path, monkeypatch, fault, by):
+    """Each test that must see the fault fails, and by its own assertion, not by a fault of the
+    wire. Without this, that they pass would show little."""
+    faulty = wire.chosen_connector(fault)
+    monkeypatch.setattr(wire, 'chosen_connector', lambda: faulty)
+    with pytest.raises(AssertionError) as caught:
+        CAUGHT_BY[fault][by](tmp_path)
+    assert not isinstance(caught.value, wire.WireFault), caught.value
 
 
 # --- the recorded exchanges ----------------------------------------------------------------

@@ -192,11 +192,15 @@ class Session:
         self._wire = wire
         self._address = address
 
-    def _send(self, method, url, headers=None, json=None, timeout=None, **_ignored):
+    def _send(self, method, url, headers=None, json=None, timeout=None, stream=False,
+              **_ignored):
         answer = self._wire.ask('http', method=method, path=url[len(self._address):],
                                 headers=headers or {}, body=json, timeout=timeout)
         if 'failed' in answer:
             raise FAILURES[answer['failed']]()
+        if not stream and 'broken' in answer:
+            # requests reads such a body whole before it returns.
+            raise FAILURES[answer['broken']]()
         return Answer(answer)
 
     def post(self, url, **kwargs):
@@ -458,12 +462,9 @@ def _stop_does_not_hold():
 
 
 def _another_watch():
-    """A print stop or a warning answer for an earlier watch is taken for the one now."""
     real = print_stop.may_stop
     print_stop.may_stop = lambda stop, watch, *rest: real(
         dict(stop, watch=watch.id) if watch is not None else stop, watch, *rest)
-    _why_held(lambda given: given if given['watch'] is None else dict(
-        given, answer=dict(given['answer'], watch=given['watch'].id)))
 
 
 #: Faults planted on purpose, for the tests that show the harness catches them (the wire's
@@ -478,7 +479,7 @@ FAULTS = {
     'warning-answer-on-an-old-report': _old_report,
     'warning-answer-for-another-pause': _another_pause,
     'warning-answer-after-a-stop': _stop_does_not_hold,
-    'another-watch': _another_watch,
+    'stop-for-another-watch': _another_watch,
 }
 
 

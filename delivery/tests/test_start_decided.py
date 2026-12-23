@@ -17,8 +17,10 @@ from hypothesis import strategies as st
 from penguin_delivery_relay import deliveries as dl
 
 import link_faults
-from harness import START_SETTLE_SECONDS, START_SLOW_SECONDS, ProcessShop
-from link_faults import PROPERTY_SETTINGS, ConnectorDied, check_start_path
+from harness import (FRESH_REPORT_SECONDS, START_SETTLE_SECONDS, START_SLOW_SECONDS,
+                     ProcessShop)
+from link_faults import (PROPERTY_GUARD_SECONDS, PROPERTY_SETTINGS, ConnectorDied,
+                         check_start_path)
 from test_link_faults import assert_no_tight_loop, assert_truthful, assert_truthful_reports
 
 PREVIOUS = 'previous_part-j00000001'
@@ -178,6 +180,36 @@ def test_a_picture_not_whole_since_the_reconnect_starts_nothing_until_a_whole_on
     assert_truthful(shop, job_id)
 
 
+@pytest.mark.parametrize('meanwhile, code', [
+    ('someone_prints', 'delivery.printer_busy_at_start'),
+    ('out_of_sight', 'delivery.printer_unreachable_at_start'),
+    ('silent', 'delivery.printer_unreachable_at_start')])
+def test_a_printer_that_changes_while_the_gate_is_asked_is_not_started(tmp_path, meanwhile,
+                                                                       code):
+    """The printer was free on fresh word when the connector asked the start gate, and is not
+    when the yes comes: the connector looks once more, and sends no start command."""
+    shop = ProcessShop(tmp_path)
+    shop.online()
+
+    def while_the_gate_is_asked():
+        if meanwhile == 'someone_prints':
+            shop.printer._snapshot = someone_elses_print(shop.printer)
+        elif meanwhile == 'out_of_sight':
+            shop.printer.off = True
+        else:
+            shop.printer.quiet(shop, 0, 300)
+        shop.advance(FRESH_REPORT_SECONDS + 1 if meanwhile == 'silent' else 1)
+
+    shop.link.before['start'] = while_the_gate_is_asked
+    job_id = shop.send()
+    assert shop.drive(600, lambda: shop.final(job_id))
+    assert shop.printer.commanded == []
+    assert shop.report(job_id)['error']['code'] == code
+    assert shop.relay_granted(job_id)               # it was refused past the gate
+    assert shop.printer.received == {}              # the connector removed its upload
+    assert_truthful(shop, job_id)
+
+
 # --- defect 2: an end counts only if it is the end of this print -------------------------
 
 @pytest.mark.parametrize('lingering', ['finished', 'error', 'idle_error'])
@@ -216,6 +248,7 @@ def test_a_left_over_end_that_stays_is_a_start_the_printer_ignored(tmp_path):
     job_id = shop.send()
     assert shop.drive(1800, lambda: shop.final(job_id))
     report = shop.report(job_id)
+    assert report['state'] == 'failed', report
     assert report['error']['code'] == 'delivery.start_timeout'
     assert len(shop.printer.started) == 1
     assert_truthful(shop, job_id)
@@ -795,9 +828,6 @@ def test_a_note_that_cannot_be_written_reaches_the_caller_as_not_started(tmp_pat
 #: figure of their own, so the invariants hold at any scale.
 SCALED = {'start_slow_seconds': 10.0, 'start_settle_seconds': 60.0,
           'leftover_end_seconds': 15.0, 'printer_wait_seconds': 120.0}
-#: A hang guard for the two tests of random sequences, in place of pyproject.toml's 30 s: each
-#: starts some two hundred processes, which on a busy machine alone comes near that.
-PROPERTY_GUARD_SECONDS = 120
 END_STATE = {'finished': 'finished', 'error': 'error', 'idle_error': 'error'}
 
 
