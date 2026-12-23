@@ -14,6 +14,7 @@
       "print": "j5b20e7c4",
       "stop_offered": true,
       "print_stop": null,
+      "pause_warning": null,
       "percent": 0,
       "sent_percent": null,
       "layer": 0,
@@ -42,6 +43,7 @@
     "last_ending": null,
     "printer_notice": null,
     "model_standing": "seen",
-    "printer_warnings": []
+    "printer_warnings": [],
+    "camera": null
   }
 }

@@ -621,6 +621,7 @@ class Delivery:
         resumes."""
         extras.update({
             'printer_fault': fault.as_object() if waiting and fault else None,
+            # The page's own words for this warning are the service's (pause_warnings.py).
             'at_the_printer': errors.AT_THE_PRINTER if waiting else None,
             'unrecognised': snapshot.get('unrecognised') or None,
         })

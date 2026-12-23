@@ -13,6 +13,7 @@ import time
 
 import pytest
 
+from tests_browser.fake_front_server import camera_picture
 from tests_browser.test_panel import no_sideways_scroll
 from tests_browser.test_printer_icon import example
 from tests_browser.test_result_send import JOB
@@ -509,4 +510,58 @@ def test_another_user_stops_a_print_from_its_card(page, printer_server):
     confirm.get_by_role("button", name="Stop print").click()
     w.until("return document.querySelector('#send-live .pc-halt')?.textContent === 'Stopping…';")
     assert stop_prints(printer_server) == [{"print": ID}]
+    assert w.problems == []
+
+
+# ---- a warning answered from the card (the contract's "Answering a warning"): what the built page
+# draws and sends; its rules are tests/pause-warning.test.js's
+
+@pytest.mark.parametrize("width", [320, 680])
+def test_a_camera_warning_is_ignored_from_the_users_own_card_after_its_question(page, printer_server, width):
+    shown = example("printer-waiting-with-hint.json")["printer"]["current"]
+    w = sent(page, printer_server, width=width)
+    printer_server.set_printer(printing_status("waiting_for_person", **{
+        key: shown[key] for key in ("printer_fault", "at_the_printer", "pause_warning")}))
+    printer_server.feed_delivery(ID, waiting(57, printer_fault=shown["printer_fault"]))
+    w.until("return document.querySelectorAll('#send-live .pc-answer').length === 2;")
+    buttons = card(w).locator(".pc-answer")
+    assert buttons.all_inner_texts() == ["Try again", "Ignore and continue"]
+    assert no_sideways_scroll(w.page) == []
+    buttons.nth(1).click()
+    confirm = w.page.locator(".confirm-pop")
+    assert shown["pause_warning"]["risk"] in confirm.locator("p").inner_text()
+    confirm.get_by_role("button", name="Ignore and continue").click()
+    w.until("return document.querySelector('#send-live .pc-warning-lines') !== null;")
+    assert card(w).locator(".pc-warning-lines").inner_text() == "You pressed Ignore and continue. Waiting for the printer."
+    assert card(w).locator(".pc-answer").count() == 0
+    assert [json.loads(b) for (m, p, b) in printer_server.bodies if p == "/api/printer/warning-answer"] == [
+        {"print": ID, "warning": shown["pause_warning"]["id"], "answer": "ignore"}]
+    assert w.problems == []
+
+
+@pytest.mark.parametrize("width", [320, 480, 800])
+def test_a_bed_warnings_picture_fits_the_card_and_turns_its_buttons_on(page, printer_server, width):
+    shown = example("printer-warning-bed.json")["printer"]["current"]
+    asked = example("printer-picture-asked.json")
+    pictures = f"/api/printer/printers/{asked['printer']}/pictures"
+    printer_server.script("POST", pictures, (202, asked))
+    printer_server.script("GET", f"{pictures}/{asked['picture']}", (200, camera_picture()))
+    w = sent(page, printer_server, width=width)
+    printer_server.set_printer(printing_status("waiting_for_person", **{
+        key: shown[key] for key in ("printer_fault", "at_the_printer", "pause_warning")}))
+    printer_server.feed_delivery(ID, waiting(57, printer_fault=shown["printer_fault"]))
+    w.until("return document.querySelectorAll('#send-live .pc-answer').length === 2;")
+    ignore = card(w).get_by_role("button", name="Ignore and continue")
+    assert ignore.is_disabled()
+    card(w).get_by_role("button", name="Take a picture").click()
+    w.until("const i = document.querySelector('#send-live .pc-picture img'); return i !== null && i.complete && i.naturalWidth > 0;")
+    assert not ignore.is_disabled()
+    assert no_sideways_scroll(w.page) == []
+    assert w.run("""const img = document.querySelector('#send-live .pc-picture img').getBoundingClientRect();
+        const card = document.querySelector('#send-live .print-card').getBoundingClientRect();
+        return img.left >= card.left && img.right <= card.right && Math.abs(img.width / img.height - 16 / 9) < 0.05;""") is True
+    # a picture the browser stops being able to show takes its buttons with it
+    w.run("document.querySelector('#send-live .pc-picture img').src = 'data:image/png;base64,AAAA';")
+    w.until("return document.querySelector('#send-live .pc-picture') === null;")
+    assert ignore.is_disabled()
     assert w.problems == []

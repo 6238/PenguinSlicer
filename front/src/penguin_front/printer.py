@@ -86,6 +86,8 @@ def register(app):
     app.add_url_rule("/api/printer/mine", "printer_mine", mine, methods=["GET"])
     app.add_url_rule("/api/printer/print-stop", "printer_print_stop", print_stop,
                      methods=["POST"])
+    app.add_url_rule("/api/printer/warning-answer", "printer_warning_answer", warning_answer,
+                     methods=["POST"])
     app.add_url_rule("/api/printer/connection-change", "printer_connection_change",
                      connection_change, methods=["POST"])
     app.teardown_request(_release_held)
@@ -108,6 +110,10 @@ def _register_several(app):
                      methods=["DELETE"])
     app.add_url_rule("/api/printer/printers/<printer>/values", "printer_values",
                      printer_values, methods=["GET"])
+    app.add_url_rule("/api/printer/printers/<printer>/pictures", "printer_ask_picture",
+                     ask_picture, methods=["POST"])
+    app.add_url_rule("/api/printer/printers/<printer>/pictures/<picture>", "printer_picture",
+                     camera_picture, methods=["GET"])
 
 
 # Values the request holds: never in a line, never in Sentry.
@@ -332,6 +338,31 @@ def print_stop():
     who = asker()
     print_id = _object_with("print")
     return answered(call("stop_print", who, print_id, delivery_id=print_id))
+
+
+#: What a user may answer a warning with.
+WARNING_ANSWERS = ("try_again", "ignore")
+
+
+@acts_for_group
+def warning_answer():
+    """`POST /api/printer/warning-answer`: the user's answer to the warning a paused print waits
+    on, to the relay's `answer_warning`, which any user of the group may ask. The relay holds
+    every rule of which warning, and of the picture; here only the body's form is held."""
+    who = asker()
+    body = _body_with("print")
+    if not isinstance(body.get("warning"), str):
+        raise FrontError("front.bad_request", "the body's 'warning' is missing or not a string")
+    if body.get("answer") not in WARNING_ANSWERS:
+        raise FrontError("front.bad_request",
+                         "the body's 'answer' is neither 'try_again' nor 'ignore'")
+    if not isinstance(body.get("picture", ""), str):
+        raise FrontError("front.bad_request", "the body's 'picture' is not a string")
+    if not isinstance(body.get("bed_checked", False), bool):
+        raise FrontError("front.bad_request", "the body's 'bed_checked' is not a boolean")
+    return answered(call("answer_warning", who, body["print"], body["warning"], body["answer"],
+                         picture=body.get("picture"),
+                         bed_checked=body.get("bed_checked", False)))
 
 
 #: The connection values a change may hold, and the longest of each the front server reads.
@@ -694,3 +725,31 @@ def printer_values(printer):
     if answer.status < 300 and isinstance(answer.body, dict):
         _hold(lambda: [answer.body.get(name) for name in ADDITION_VALUES])
     return answered(answer)
+
+
+#: A camera picture's id.
+PICTURE_ID = re.compile(r"i[0-9a-f]{16}")
+
+
+@acts_for_group
+def ask_picture(printer):
+    """`POST /api/printer/printers/<id>/pictures`: ask for one picture from the printer's
+    camera."""
+    who = asker()
+    _id(printer, PRINTER_ID, "printer's id")
+    _no_body()
+    return answered(call("ask_picture", who, printer))
+
+
+@acts_for_group
+def camera_picture(printer, picture):
+    """`GET /api/printer/printers/<id>/pictures/<picture>`: the picture, held by the relay while
+    it is being taken. It passes through this answer only: no line and nothing sent to Sentry
+    holds an answer's body. A `HEAD` is refused: it would count as this user having been given
+    the picture, and use it up, with none in the answer."""
+    if request.method != "GET":
+        raise FrontError("front.no_such_request", f"a camera picture is not offered to {request.method}")
+    who = asker()
+    _id(printer, PRINTER_ID, "printer's id")
+    _id(picture, PICTURE_ID, "picture's id")
+    return answered(call("picture", who, printer, picture))

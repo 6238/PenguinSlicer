@@ -23,6 +23,7 @@
     {"name": "print-card-printing", "shows": "The print card printing at 61%", "width": 480, "pages": ["watch-a-print", "send-step"], "reach": "print_card_printing"},
     {"name": "printer-details-printing", "shows": "The printer details open, printing", "width": 480, "pages": ["watch-a-print", "printer-status"], "reach": "printer_details_printing"},
     {"name": "printer-details-several", "shows": "The printer details with two printers", "width": 480, "pages": ["printer-status"], "reach": "printer_details_several"},
+    {"name": "camera-picture", "shows": "The camera in the printer details, the simulated camera's drawn picture", "width": 480, "pages": ["printer-status"], "reach": "camera_picture"},
     {"name": "last-ending-note", "shows": "The printer details with the last print's ending on Shop H2S's row", "width": 480, "pages": ["watch-a-print", "printer-status"], "reach": "last_ending_note"},
     {"name": "printer-not-connected", "shows": "The printer details: Not connected, access code rejected, its steps", "width": 480, "pages": ["when-something-goes-wrong", "errors"], "reach": "printer_not_connected"},
     {"name": "panel-line-retrying", "shows": "The line under the tabs while a request is retried", "width": 480, "pages": ["when-something-goes-wrong"], "reach": "panel_line_retrying"},

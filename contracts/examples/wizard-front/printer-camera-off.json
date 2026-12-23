@@ -1,0 +1,7 @@
+{
+  "code": "delivery.camera_off",
+  "message": "Shop H2S is not sharing its camera.",
+  "remedy": "On the printer's touchscreen, turn on LAN Only Liveview.",
+  "retryable": false,
+  "detail": "printer p2179899153f1b1a3 reports its camera address as off"
+}

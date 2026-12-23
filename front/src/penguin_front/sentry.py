@@ -784,6 +784,11 @@ ROUTES = {
             "printer_message", "pair", "unpair", "token_collected", "token_key_moved",
             "token_reissued", "connection_change", "connection_change_result_dropped",
             "printer_ending", "printer_notice", "connector_request", "stop_print",
+            "answer_warning", "warning_answer_asked", "warning_answer_given",
+            "warning_answer_sent", "warning_answer_accepted", "warning_answer_refused",
+            "warning_answer_worked", "warning_answer_lapsed", "warning_answer_closed",
+            "warning_answer_no_effect",
+            "warning_answer_dropped",
             "relay_started", "relay_stopped", "relay_stood_down", "relay_took_up",
             "record_found", "record_gone", "record_removed", "listener_closed",
             "delivery_unknown", "delivery_heard_again", "printer", "printer_case",
@@ -794,6 +799,9 @@ ROUTES = {
             # several printers and other models: lines the log keeps, read by its reports;
             # the Sentry design gives them no row of their own
             "printer_values_asked", "printer_values_dropped",
+            # camera pictures: the page's two calls and each picture's story
+            "ask_picture", "picture", "picture_asked", "picture_ended", "picture_given",
+            "picture_dropped",
             "printer_listed_by_other_connector", "printer_model_disagrees",
             "printer_model_unlisted", "paired_printer_record_removed",
             "printer_messages_day",

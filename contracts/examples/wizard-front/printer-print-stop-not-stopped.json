@@ -25,6 +25,7 @@
           "detail": "print stop s7a1d5e3c90b2f648 of watch w2b7e40c9d1a85f36 was sent to the printer at 2026-11-28T19:21:42Z and the printer still showed the print RUNNING at 2026-11-28T19:22:12Z"
         }
       },
+      "pause_warning": null,
       "percent": 27,
       "sent_percent": null,
       "layer": 44,
@@ -53,6 +54,7 @@
     "last_ending": null,
     "printer_notice": null,
     "model_standing": "seen",
-    "printer_warnings": []
+    "printer_warnings": [],
+    "camera": null
   }
 }

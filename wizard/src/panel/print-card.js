@@ -11,6 +11,7 @@
 // The card is built afresh only when what it holds changes (its stage, its lines, its buttons);
 // between, only its figures change in place, so that Cancel sending, Stop print and Stop following
 // are never replaced under the pointer at each report. Every sentence is set as text.
+import * as W from '../pause-warning-sentences.js';
 import * as T from '../printer-sentences.js';
 import { SLICE_AGAIN } from '../slicing-sentences.js';
 import { el, message } from './telling.js';
@@ -46,6 +47,49 @@ export function createPrintCard(root, { printing, store, confirm }) {
     const go = confirm ? await confirm(anchor, { question, go: T.STOP_PRINT, keep: T.KEEP_PRINTING }) : true;
     if (go) await printing.stopPrint();
     else if (anchor.isConnected) anchor.focus();
+  }
+
+  // An answer to the printer's warning, after its question when it has one; Go back changes nothing
+  async function answer(anchor, b, about) {
+    const go = confirm && b.question ? await confirm(anchor, { question: b.question, go: b.label, keep: W.GO_BACK }) : true;
+    if (go) await printing.warning.answer(b.answer, about);
+    else if (anchor.isConnected) anchor.focus();
+  }
+
+  // The parts of a warning that may be answered here, under the printer's own sentence: what was
+  // pressed and what became of it, the camera's picture, and the buttons. The picture and the buttons it
+  // turns on are put on the page in one step.
+  function buildWarning(box, w) {
+    if (w.lines.length) box.append(el('div', 'pc-note pc-warning-lines', w.lines.join(' ')));
+    if (w.note) box.append(message({ kind: w.note.kind, what: w.note.what, todo: w.note.todo }));
+    if (w.picture && w.picture.shown) {
+      const shown = el('figure', 'pc-picture');
+      const img = el('img');
+      img.src = w.picture.shown.url;
+      img.alt = W.PICTURE_ALT;
+      img.addEventListener('error', () => printing.warning.pictureGone(w.picture.shown.id));
+      const said = el('figcaption', 'camera-said');
+      said.append(el('div', 'camera-taken', w.picture.shown.taken));
+      if (w.picture.shown.dark) said.append(el('div', 'camera-dark', w.picture.shown.dark));
+      said.append(el('div', null, w.picture.shown.look));
+      shown.append(img, said);
+      box.append(shown);
+    }
+    if (!w.picture && !w.buttons.length) return;
+    const acts = el('div', 'pc-acts pc-answers');
+    const about = { warning: w.warning, picture: w.picture && w.picture.shown ? w.picture.shown.id : null };
+    if (w.picture) {
+      const b = button(w.picture.label, 'btn small pc-take', () => printing.warning.takePicture());
+      b.disabled = w.picture.disabled;
+      acts.append(b);
+    }
+    for (const spec of w.buttons) {
+      const b = button(spec.label, 'btn small pc-answer', (event) => { event.stopPropagation(); answer(b, spec, about); });
+      b.dataset.answer = spec.answer;
+      b.disabled = spec.disabled;
+      acts.append(b);
+    }
+    box.append(acts);
   }
 
   // The one line for how the user's print ended, in the place of the last-print note: the line, the
@@ -176,6 +220,7 @@ export function createPrintCard(root, { printing, store, confirm }) {
     }
     if (c.refusal) box.append(message({ kind: c.refusal.kind, what: c.refusal.what, todo: c.refusal.todo }));
     if (c.waiting) box.append(message({ kind: 'warn', what: c.waiting.what, hint: c.waiting.hint, todo: c.waiting.todo }));
+    if (c.warning) buildWarning(box, c.warning);
     if (c.stopNote) box.append(message({ kind: c.stopNote.kind, what: c.stopNote.what, todo: c.stopNote.todo }));
     if (c.cancel.offered || c.printStop.offered || c.stop.offered) {
       const acts = el('div', 'pc-acts');

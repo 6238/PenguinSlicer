@@ -260,6 +260,12 @@ def model_refusal(model, serial=None, *, name=None, printer=None) -> Optional[di
         detail=f'{variant}: printer {printer or "of the send"} {what}, standing {standing}')
 
 
+def record_model(printer) -> Optional[str]:
+    """The listed model of a printer's record in the short form ("H2S"), or None when none is
+    known, no table lists it, or the answer and the serial's prefix disagree."""
+    return pr.model_identity(*_record_model(printer)).model
+
+
 def _same_model(one, other):
     """Do two models name the same one, compared in the one form (a name no table lists by
     its text after the maker's name, case aside)?"""

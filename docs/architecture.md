@@ -905,6 +905,20 @@ slice service, or a Railway project of PenguinSlicer's own), and nothing closes 
 [the hosting design](specs/2026-12-05-phase-3-hosting-design.md#what-the-private-network-lets-through)
 gives each closing, its cost and what is not known.
 
+**Who may see a printer's camera.** Any signed-in user of the printer's Onshape group can ask for one
+picture at a time, the same people who may send to the printer and stop its prints; a picture may show
+the room and the people in it. The printer has the last word: with LAN Only Liveview off on its
+touchscreen there is no picture. The printer connector opens the camera only for an ask, only at the
+address it holds for that printer, and gives the access code only after the camera's certificate names
+the printer's serial number
+([the camera's design](specs/2026-12-22-printer-camera-design.md#who-may-see-it-and-what-is-kept)).
+A user removed from the Onshape company keeps the camera, as the configuration and the printers, while
+their sign-in lasts: thirty days from its last use, so for as long as they keep using PenguinSlicer
+outside Onshape. Whether that is right for a view into a room is an open choice for the owner: to accept
+it until the app is public and groups are read daily, which costs nothing and is recommended, or to read the groups again before a picture, at a
+cost in calls to Onshape
+([the options and their cost](specs/2026-12-22-printer-camera-design.md#an-open-choice-somebody-removed-from-the-onshape-company)).
+
 **What goes to Sentry, and what never does.** Sentry is an outside service, so what reaches
 it is held to a rule. Everything an error or a line carries goes, its cause text first (the
 slice service's own account of a failure, Orca's reason and warnings, the printer's fault
@@ -916,7 +930,9 @@ names a group gives its printers, connectors and profiles. The rule is **the nev
 - **secrets:** access codes, pairing codes, tokens, cookies, keys, the DSN, and the one-time
   code a sign-in carries back from Onshape; every request header, cookie and query string;
 - **whole printer serial numbers and IP addresses** (the last four characters of a serial
-  number go).
+  number go);
+- **camera pictures.** They reach no log line and no bucket either: the relay holds one in memory
+  until those who asked have it, two minutes at most.
 
 Each sender holds the list at its one **gate**, the one place in its code where everything it
 sends is built and checked. The gate drops by name, at any depth, the fields that hold the

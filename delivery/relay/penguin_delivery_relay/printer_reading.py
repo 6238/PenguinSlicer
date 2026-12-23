@@ -460,6 +460,22 @@ class Reading:
     #: that says so (`fun` or `flag3`); None when not known.
     signed_only: Optional[bool] = None
     signed_field: Optional[str] = None
+    #: The printer's camera: a Camera, CAMERA_OFF, or None when the report names none that can
+    #: be read.
+    camera: object = None
+    #: The chamber lights: 'on' when the report names one that is on, else 'off' when it names
+    #: one that is off, else None: it does not say (chamber_light.py names them for a command).
+    light: Optional[str] = None
+    #: `print_error` as the printer's unsigned number (None for none), and the mark the printer
+    #: gives each pause, the report's `err` (warning_answers.py): `405008072` and `505008072`
+    #: were two pauses of one print on one warning, Fri 2026-12-18. That it is new for each
+    #: pause is believed from the six seen.
+    print_error: Optional[int] = None
+    pause_mark: Optional[str] = None
+    #: False when the report says the job is not a plain print, one that Bambu Studio and
+    #: OrcaSlicer refuse to resume from outside (a laser job; `job_attr` bits 4 to 7 above 1:
+    #: believed, from their source).
+    plain_print: bool = True
 
 
 NOTHING = Reading()
@@ -504,6 +520,8 @@ def read(printer_report, serial, log: Callable[[str, object], None]) -> Reading:
     found = sources(printer_report, log)
     values['card'], values['card_field'] = card(printer_report, log)
     values['signed_only'], values['signed_field'] = signed_only(printer_report, log)
+    values['camera'] = camera(printer_report, log)
+    values['light'] = light(printer_report)
     return Reading(
         stage=stage, stage_number=number, main=main,
         waiting=main in PAUSED_MAIN_STATES or number in WAITING_STAGES,
@@ -513,7 +531,25 @@ def read(printer_report, serial, log: Callable[[str, object], None]) -> Reading:
         sources=tuple(found) if found is not None else None,
         end_fault=end_fault(printer_report, serial, log),
         health=_health(printer_report, serial),
-        given=_given(printer_report), **values)
+        given=_given(printer_report), **_pause(printer_report), **values)
+
+
+_PAUSE_MARK = re.compile(r'[0-9A-F]{9,24}')
+JOB_KIND_SHIFT, JOB_KIND_MASK = 4, 0xF
+
+
+def _pause(report):
+    """What a warning answer needs of the report: the error of the print, the mark of the pause
+    and whether the job is a plain print. A mark of another form is none, so that no
+    answer is offered for it."""
+    key = faults.print_error_key(report.get('print_error'))
+    mark = report.get('err')
+    mark = mark.upper() if isinstance(mark, str) else ''
+    kind = report.get('job_attr')
+    return {'print_error': int(key, 16) if key else None,
+            'pause_mark': mark if _PAUSE_MARK.fullmatch(mark) else None,
+            'plain_print': kind is None or (
+                _int(kind) and (kind >> JOB_KIND_SHIFT) & JOB_KIND_MASK <= 1)}
 
 
 def _given(report):
@@ -1123,6 +1159,61 @@ def signed_only(report, log: Callable[[str, object], None] = lambda path, value:
     if _int(flag3) and flag3 >= 0:
         return bool(flag3 & FLAG3_SIGNED_BIT), 'flag3'
     return None, None
+
+
+# -- the camera ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Camera:
+    """Where the printer's camera answers, less the printer's address: `form` is the camera's
+    form in the contract with the connector."""
+
+    form: str
+    port: int
+    path: str
+
+
+#: The report says that the printer does not share its camera (LAN Only Liveview off).
+CAMERA_OFF = 'off'
+#: What `ipcam.rtsp_url` reads then. BELIEVED (OpenBambuAPI, from an H2S and an H2D, and how
+#: OrcaSlicer reads it); never seen from the owner's H2S, whose camera is shared.
+CAMERA_OFF_WORDS = frozenset({'disable'})
+#: The address of a camera that is shared, `rtsps://<address>:322/streaming/live/1`: SEEN from
+#: the H2S in every report since Sat 2026-12-05. That the X1, P2S and other H2 models give the
+#: same is BELIEVED. A P1 or an A1 gives none: its camera has another form, not read here.
+_CAMERA_URL = re.compile(r'(rtsps)://(?:\[[0-9a-fA-F:.]+\]|[^/:\[\]@\s]+)(?::([0-9]{1,5}))?'
+                         r'(/[A-Za-z0-9_./-]{0,100})')
+_CAMERA_PORT = 322
+
+
+def camera(report, log: Callable[[str, object], None] = lambda path, value: None):
+    """The camera the report names: a Camera, CAMERA_OFF, or None. An address of a form not
+    known makes a line that holds its scheme only, never the address."""
+    about = report.get('ipcam') if isinstance(report, dict) else None
+    url = about.get('rtsp_url') if isinstance(about, dict) else None
+    if url is None or url == '':
+        return None
+    if isinstance(url, str) and url in CAMERA_OFF_WORDS:
+        return CAMERA_OFF
+    found = _CAMERA_URL.fullmatch(url) if isinstance(url, str) else None
+    port = int(found[2] or _CAMERA_PORT) if found else 0
+    if not 1 <= port <= 65535:
+        log('print.ipcam.rtsp_url',
+            url.partition(':')[0][:16] if isinstance(url, str) else type(url).__name__)
+        return None
+    return Camera(found[1], port, found[3])
+
+
+_CHAMBER_LIGHTS = ('chamber_light', 'chamber_light2')
+
+
+def light(report):
+    """Whether the report says that a chamber light is 'on' or 'off', or None."""
+    lights = report.get('lights_report') if isinstance(report, dict) else None
+    modes = [one.get('mode') for one in lights
+             if isinstance(one, dict) and one.get('node') in _CHAMBER_LIGHTS] \
+        if isinstance(lights, list) else []
+    return next((mode for mode in ('on', 'off') if mode in modes), None)
 
 
 # -- only this print's figures ------------------------------------------------------------

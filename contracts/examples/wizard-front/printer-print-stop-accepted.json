@@ -19,6 +19,7 @@
         "asked_at": "2026-11-28T18:40:02Z",
         "error": null
       },
+      "pause_warning": null,
       "percent": 39,
       "sent_percent": null,
       "layer": 78,
@@ -47,6 +48,7 @@
     "last_ending": null,
     "printer_notice": null,
     "model_standing": "seen",
-    "printer_warnings": []
+    "printer_warnings": [],
+    "camera": null
   }
 }

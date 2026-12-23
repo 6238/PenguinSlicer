@@ -1,6 +1,7 @@
 """The page's lines of several printers and the wider catalog (contracts/wizard-front-server.md,
 "Several printers and other Bambu Lab models", the page's lines): `printer_chosen`,
-`printer_case_shown`'s `printer`, `catalog_lost_shown` and `printer_type_none`, read from the
+`printer_case_shown`'s `printer`, `catalog_lost_shown` and `printer_type_none`, and the camera's
+`camera_picture_not_shown`, read from the
 page's examples."""
 
 import json
@@ -22,6 +23,7 @@ CHOSEN = _example("report-failure-printer-chosen.json")
 CASE = _example("report-failure-printer-case-printer.json")
 LOST = _example("report-failure-catalog-lost-shown.json")
 NONE = _example("report-failure-printer-type-none.json")
+NOT_SHOWN = _example("report-failure-camera-picture-not-shown.json")
 PAGE_VERSION = "20261127T221405Z-1a2b3c4"
 
 
@@ -59,7 +61,7 @@ def refused(answer, log, field):
 
 
 @pytest.mark.parametrize("body", [
-    CHOSEN, LOST, NONE, CASE,
+    CHOSEN, LOST, NONE, CASE, NOT_SHOWN,
     dict(CHOSEN, to="download", fitted=None, slice=None, outcome="download_only"),
     dict(CHOSEN, **{"from": "download"}, where="settings", outcome="redrawn"),
     dict(CHOSEN, fitted={"diameter_mm": 0.4, "flow": None}, outcome="wait_for_swap"),

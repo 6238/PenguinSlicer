@@ -9,6 +9,7 @@ need real request threads (a held sync, a stop). The stand-in relay's tests
 (`test_relay_fake.py` and the rest) hold each of the front server's answers to every example
 file; these hold that the real relay meets the same seam."""
 
+import base64
 import hashlib
 import io
 import json
@@ -378,6 +379,37 @@ def test_a_paired_connectors_printer_messages_reach_the_log_through_the_real_rel
                                 headers=connector.headers())
     assert again.get_json()["printer_messages_through"] == 6
     assert len(log.events("printer_message")) == 6
+
+
+def test_a_camera_picture_of_the_largest_size_reaches_the_page_and_no_line(
+        client, connector, log, sentry_sent):
+    """The connector's request is larger than any other the front server takes from one: the
+    real relay's own limit is the one that holds, and no line has the picture."""
+    paired(client, connector)
+    shares = dict(IDLE, printer_report={"ipcam": {
+        "rtsp_url": "rtsps://192.0.2.10:322/streaming/live/1"}})
+    assert connector.sync(shares).status_code == 200
+    place = f"/api/printer/printers/{connector.printer}/pictures"
+    asked = page(client, "POST", place)
+    assert asked.status_code == 202, asked.get_json()
+    picture = asked.get_json()["picture"]
+    [told] = connector.sync(shares).get_json()["pictures_asked"]
+    assert told["picture"] == picture
+    data = base64.b64encode(b"\0\0\0\1" + b"Uu" * 999_998).decode()
+    sent = connector.http.post("/printer/connector/picture", headers=connector.headers(), json={
+        "picture": picture, "printer": connector.printer, "taken_s": 0.5, "light": "turned_on",
+        "format": "h264", "data": data})
+    assert sent.status_code == 204
+    # A HEAD carries no picture, so it neither counts as given nor uses the picture up.
+    assert page(client, "HEAD", f"{place}/{picture}").status_code == 404
+    assert not log.events("picture_given")
+    answer = page(client, "GET", f"{place}/{picture}")
+    assert answer.status_code == 200 and answer.get_json()["data"] == data
+    assert answer.headers["Cache-Control"] == "no-store"
+    assert log.events("picture_given") and data[1000:1040] not in repr(log.lines)
+    assert data[1000:1040] not in repr(sentry_sent)
+    gone = page(client, "GET", f"{place}/{picture}")
+    assert (gone.status_code, gone.get_json()["code"]) == (404, "delivery.picture_unknown")
 
 
 def test_a_cancel_of_a_job_the_real_relays_connector_holds_is_202_then_cancelled(

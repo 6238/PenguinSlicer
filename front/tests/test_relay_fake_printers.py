@@ -33,6 +33,8 @@ CALLS = {
                            save="a1b2c3d4e5f6g7h8i9j0", name="Garage H2S"),
     "printer_values": dict(asker=ASKER, printer="p0c6f2a8e4d19b735"),
     "remove_printer": dict(asker=ASKER, printer="p0c6f2a8e4d19b735"),
+    "ask_picture": dict(asker=ASKER, printer="p0c6f2a8e4d19b735"),
+    "picture": dict(asker=ASKER, printer="p0c6f2a8e4d19b735", picture="i7c1e9a04b6d2f835"),
 }
 DEFAULTS = {"printers": (200, "printers.json"),
             "pair_connector": (201, "printer-connector-paired.json"),
@@ -41,7 +43,9 @@ DEFAULTS = {"printers": (200, "printers.json"),
             "add_printer": (202, "printer-add-accepted.json"),
             "update_printer": (200, "printer-updated.json"),
             "printer_values": (200, "printer-values.json"),
-            "remove_printer": (200, "printer-removed.json")}
+            "remove_printer": (200, "printer-removed.json"),
+            "ask_picture": (202, "printer-picture-asked.json"),
+            "picture": (200, "printer-picture.json")}
 
 
 def _example(name):

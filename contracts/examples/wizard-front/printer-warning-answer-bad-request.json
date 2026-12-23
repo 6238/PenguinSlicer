@@ -1,0 +1,7 @@
+{
+  "code": "front.bad_request",
+  "message": "Something went wrong inside PenguinSlicer.",
+  "remedy": "Tell PenguinSlicer developers what you were doing when it happened.",
+  "retryable": false,
+  "detail": "The server could not read this request.\nthe body's 'answer' is neither 'try_again' nor 'ignore'"
+}

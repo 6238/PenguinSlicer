@@ -28,6 +28,9 @@ What it does, in order:
    [printer-status icon](glossary.md#printer-status-icon), the
    [printer details](glossary.md#printer-details) and the print card.
 4. When someone presses **Stop print**, it tells the printer to stop.
+5. When someone presses **Show the camera**, it takes one picture from the printer's camera and passes
+   it on. If the printer's light is off, it turns the light on for the picture and off again
+   afterwards. It never reads the camera at any other time and keeps no picture.
 
 ### Why the access code never leaves it
 

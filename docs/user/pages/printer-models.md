@@ -73,6 +73,10 @@ Checked on a Bambu Lab H2S.
 
 The page LAN Only now shows both switches on.
 
+A third switch, [LAN Only Liveview](glossary.md#lan-only-liveview), lets programs on the printer's
+network see its camera. PenguinSlicer uses it for [the camera](printer-status.md#the-camera) and prints
+without it.
+
 ### The X1 family: the Bambu Lab X1 Carbon, X1 and X1E
 
 Nobody has checked these steps on an X1 for PenguinSlicer yet. A guide written by others says this

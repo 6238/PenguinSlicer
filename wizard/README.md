@@ -2533,6 +2533,7 @@ same words over an empty bar.
 | On its way, until printer delivery allows the print to start | **Cancel sending** is offered. Cancelling leaves a notification: "Sending cancelled. Nothing reached Shop H2S and nothing will print. Your sliced plate is still here." It goes when the plate is sent again. From the moment the relay has allowed the start, a cancel is refused and Cancel sending is no longer offered. A cancel that arrives just after that moment is answered with printer delivery's sentence, shown on the card: that the start command may already have been sent, or has been sent, so the plate can no longer be cancelled from here. Neither says that the print started; the card goes on following the plate |
 | From the moment printer delivery allows the print to start until it ends | The figures, and **Stop print** in Cancel sending's place, so that the card offers exactly one of the two at any moment. Stop print asks first: "Stop your print of 8 instances of Gusset Plate? This cannot be undone.", with Stop print and Keep printing, which changes nothing. While the stop is on its way the button reads "Stopping…" and cannot be pressed again, also after the front server restarts. If the printer connector could not pass the stop on within a minute, the printer refused it, or the printer still prints thirty seconds after it was told, the card says so in amber in printer delivery's words ("The print could not be stopped from here. Stop it on the printer's screen."; for a refusal, at once, "The printer refused to stop the print. The print can be stopped on the printer's screen.") and Stop print comes back. A printer connector too old to stop a print offers no Stop print. Pausing and resuming are done at the printer's screen |
 | Waiting for a person | The card's head says "Waiting for a person", and an amber message quotes what the printer says, marked as the printer's, with the fault's code: The printer says: "No print plate detected. Please make sure it is placed correctly." (0500-8061), or, when the printer's table holds no sentence for it or an empty one, the code with the page's own words that the printer gives no description of it, never a blank line; under the printer's sentence, on a line of its own in grey and marked "PenguinSlicer's note:", a hint of PenguinSlicer's own when printer delivery has one for that code (for the H2S's dirty toolhead camera: that this can also mean something is still on the plate); then what to do at the printer. No expected finish is shown while it waits, and the line under the stages says the printer is waiting without naming a stage. It is a stage, never an end |
+| Waiting on a warning that may be answered here | **Try again** and **Ignore and continue** under the printer's sentence, for a warning about the printer's camera; Ignore asks first and names the risk. Once pressed, the card names who pressed what and waits; then the print goes on, or the card shows the next warning, or says that the printer did not take the answer and sends the user to the printer's screen. A warning about the build plate needs a camera picture first: **Take a picture** shows it on the card, and the two buttons, each with a question, come on once it is there. When no picture can be taken, or it may be dark, the card says so and sends the user to the printer's screen ([the design](../docs/specs/2026-12-22-printer-warnings-design.md)) |
 | Ended, other than finished | The print card goes, and the **card of the last print** takes the top of the step, with no red box: a mark and a head saying how it ended, "Print failed", "Print ended while the printer waited", "Stopped at the printer", "Stopped by Alex Chen" or "Stopped by you", or for a send that failed before the print "Print not started" with printer delivery's own sentences under it; what was printed; when it ended, in the browser's time, how long it took from the send (not for a print that never started), the layer reached and when it was sent; the printer's own sentence for its fault, in amber, as while it waited; folded under Details, the stages the printer was seen in and the fault's code. A print that was stopped never says "Sending cancelled" |
 | Finished | The card of the last print, with a green tick, "Print finished", a full green bar, when it finished, how long it took and when it was sent ([The user's last print](#the-users-last-print)) |
 
@@ -2732,6 +2733,28 @@ free, since a plate cannot be checked against it.
 
 The printer details for several printers were never drawn in a mockup; they are designed in
 the spec and drawn from it.
+
+### The camera
+
+Built Wed 2026-12-23 from [the camera's design](../docs/specs/2026-12-22-printer-camera-design.md),
+against the simulated printer; no picture from a real printer has been shown yet.
+
+A printer whose camera PenguinSlicer can read has a button, Show the camera, at the end of its details
+and, on the Send step, under the line that asks for a clear plate. One press takes one picture. The
+button gives way to "Taking a picture…", then to the picture with when it was taken, a line that says
+what a picture cannot settle, and two buttons, Take a new picture and Close the camera.
+
+- **It holds nothing.** Send stays as it is while a picture is on its way and when none comes.
+- **A failure is said where the picture would be,** with what to do and Try again. A camera that is
+  switched off still has its button, since what the page knows may be a few seconds old and the person
+  at the printer may have just switched it on.
+- **The browser turns the camera's video into the picture,** with the decoder it already has. A browser
+  without one says so. A camera that sends another kind of video is said plainly too. Both leave a line
+  in the log, so that support can see it.
+- **The page keeps no picture.** Closing the camera or the printer details, or leaving the step, lets it go.
+- **The picture is as wide as the space it is in,** about 250 to 480 pixels, with no larger view.
+- **In a short panel** the printer details scroll inside themselves.
+- **The same view can stand elsewhere,** for a named printer: beside a warning, for one.
 
 ### The last print's ending
 

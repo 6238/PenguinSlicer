@@ -36,7 +36,8 @@ def test_the_changing_requests_are_the_contracts(app):
         "/api/parts", "/api/slices", "/api/configuration", "/api/signout",
         "/api/reports/failure", "/api/reports/drawing", "/api/printer/pairing",
         "/api/printer/deliveries", "/api/printer/deliveries/x1/cancel",
-        "/api/printer/deliveries/x1/stop-following", "/api/printer/print-stop"}
+        "/api/printer/deliveries/x1/stop-following", "/api/printer/print-stop",
+        "/api/printer/warning-answer"}
 
 
 @pytest.mark.parametrize("headers, why", [

@@ -45,7 +45,8 @@ def end_held(steps, hold_end_while):
 
 def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=None,
         ready=None, clock=time.monotonic, keep_files=None, upload_bytes_per_second=None,
-        as_recorded=False, access_code=None, hold_end_while=None, serial=None):
+        as_recorded=False, access_code=None, hold_end_while=None, serial=None,
+        camera=False):
     """Serve until `stop` is set (or Ctrl-C). `ready(printer)` is called once listening.
     What the scenario plays goes one every `step_seconds`; `as_recorded`, a message of a
     scenario of whole messages goes its own `after_s` after the one before it.
@@ -63,7 +64,8 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
 
     printer = SimulatedPrinter(scenario, upload_bytes_per_second=upload_bytes_per_second,
                                **({'access_code': access_code} if access_code else {}),
-                               **({'serial': serial} if serial else {}))
+                               **({'serial': serial} if serial else {}),
+                               **({'camera': {}} if camera else {}))
     printer.start(mqtt_port=mqtt_port, ftps_port=ftps_port)
     say(f"simulated printer, scenario {scenario}, on 127.0.0.1: MQTT {printer.mqtt_port}, "
         f"FTPS {printer.ftps_port}")
@@ -158,12 +160,15 @@ def main(argv=None):
     parser.add_argument('--serial', type=_serial, default=None, metavar='SERIAL',
                         help='the serial number it has (default 0930SIM00000001), so that two '
                              'simulated printers can be added to one printer connector')
+    parser.add_argument('--camera', action='store_true',
+                        help='with a camera, named in its report, that gives a made-up picture, '
+                             'and two chamber lights, both off')
     args = parser.parse_args(argv)
     return run(args.scenario, mqtt_port=args.mqtt_port, ftps_port=args.ftps_port,
                step_seconds=args.step_seconds, keep_files=args.keep_files,
                upload_bytes_per_second=args.upload_bytes_per_second,
                as_recorded=args.as_recorded, access_code=args.access_code,
-               hold_end_while=args.hold_end_while, serial=args.serial)
+               hold_end_while=args.hold_end_while, serial=args.serial, camera=args.camera)
 
 
 def _serial(text):

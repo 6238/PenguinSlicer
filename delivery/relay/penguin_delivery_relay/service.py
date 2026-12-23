@@ -50,13 +50,16 @@ from . import plate_fit
 from . import printer_reading as pr
 from . import printer_records as prc
 from . import printer_values as pv
+from .camera_pictures import Pictures
 from . import records as rec
 from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, PlateNeeds,
                        RelaySettings, SliceUse, StoreUnavailable, UnknownDelivery)
 from .debug_mode import DebugMode
 from .limits import Limit, RateLimiter
+from .pause_warnings import at_the_printer
 from .relay import (BOOT_RE, PrinterRelay, bounded_report, held_value, new_job_id,
                     normalize_code)
+from .warning_answers import WarningAnswers
 
 #: A connector id: `d` and sixteen lowercase hexadecimal digits.
 CONNECTOR_ID_RE = re.compile(r'd[0-9a-f]{16}')
@@ -401,6 +404,13 @@ class _Heard:
     abilities: frozenset = frozenset()
     #: The print the connector watched at its last sync (`watching`), or None.
     watching: Optional[dict] = None
+    #: The pause its report showed at its last sync, when a warning answer may be given for it,
+    #: with `since`, when this relay first heard of it (pause_warnings.pause_of); and whether
+    #: a sync has said so since the relay started.
+    pause: Optional[dict] = None
+    #: What that report said of the pause, whoever watched the print (pause_warnings.shown_by).
+    pause_shown: object = None
+    pause_known: bool = False
     #: The connector's run at its last sync: the sync body's `boot`, else (a connector of
     #: before) the `boot` of its latest telemetry request whose token verified; None when
     #: neither has been heard.
@@ -519,6 +529,10 @@ class Relay:
         #: TEMPORARY: the printer connector's debug mode (debug_mode.py), off until the front
         #: server gives it its key.
         self.debug = DebugMode(clock, self.log)
+        #: The camera pictures asked for and held, in memory (camera_pictures.py).
+        self.pictures = Pictures(self)
+        #: Answering a printer's warning from the page, on what `pictures` says a user was given.
+        self.warning_answers = WarningAnswers(self)
         self._lock = threading.RLock()
         self._groups = {}               # group -> _Group, once its records are read
         self._deliveries = {}           # delivery id -> _Delivery
@@ -781,6 +795,7 @@ class Relay:
             self.telemetry.flush(now)
             return
         self.engine.tick()
+        self.pictures.tick()
         self.telemetry.flush(now)
         if not self._all_read:
             self._read_every_group()
@@ -838,6 +853,7 @@ class Relay:
                     # A print stop's minute and its thirty seconds, between the syncs and the
                     # status requests that also apply them.
                     self._print_stop_step(group_id, printer_id)
+                self.warning_answers.step(group_id, printer_id)
         for group_id, group in groups:
             self._undo_uncollected(group_id, group, now)
             self._printers_round(group_id, group, now)
@@ -1881,8 +1897,10 @@ class Relay:
             can_stop = heard is not None and 'print_stop' in heard.abilities
         if self._names(stop, delivery_id):
             report['print_stop'] = self._print_stop_shown(stop, asker)
-        if report.get('at_the_printer') and can_stop:
-            report['at_the_printer'] = errors.AT_THE_PRINTER_WITH_STOP
+        if report.get('at_the_printer'):
+            report['at_the_printer'] = at_the_printer(
+                (report.get('printer_fault') or {}).get('code'), can_stop,
+                mf.record_model(record))
         return report
 
     # -- the printer object --------------------------------------------------------------
@@ -1901,6 +1919,15 @@ class Relay:
         paired = self._paired_view(asker.group, printer_id) if printer_id is not None else None
         printer = self._printer_object_as_built(asker, group, paired)
         printer.update(self._unreachable_fields(asker, group, paired, printer['state']))
+        if printer['current'] is not None:
+            current = printer['current']
+            if current['at_the_printer'] is not None:
+                current['at_the_printer'] = at_the_printer(
+                    (current['printer_fault'] or {}).get('code'), current['stop_offered'],
+                    mf.record_model(paired))
+            printer['current']['pause_warning'] = self.warning_answers.for_page(
+                asker, printer_id, paired['connector'], printer['current']['print']) \
+                if printer['state'] == 'waiting_for_person' else None
         printer['last_ending'] = None
         printer['printer_notice'] = None
         if paired is not None:
@@ -1916,6 +1943,8 @@ class Relay:
         reading = self.engine.printer_reading((asker.group, printer_id))[0] \
             if paired is not None else None
         printer.update(mf.printer_fields(paired, reading=reading))
+        printer['camera'] = self.pictures.camera(asker.group, printer_id) \
+            if paired is not None else None
         if listed:
             printer.pop('address', None)
             printer['outage'] = og.listed_outage(printer['outage'])
@@ -2070,7 +2099,7 @@ class Relay:
             'remaining_min': self._figure(report.get('remaining_min')),
             'printer_stages_seen': list(stages) if isinstance(stages, list) else [],
             'printer_fault': report.get('printer_fault') if waiting else None,
-            'at_the_printer': self._at_the_printer(offered) if waiting else None,
+            'at_the_printer': errors.AT_THE_PRINTER if waiting else None,
             'stale': stale,
             'stale_age_s': int(report['stale_age_s']) if stale and 'stale_age_s' in report
             else None,
@@ -2133,15 +2162,9 @@ class Relay:
             'remaining_min': figures['remaining_min'],
             'printer_stages_seen': stages,
             'printer_fault': fault.as_object() if waiting and fault else None,
-            'at_the_printer': self._at_the_printer(offered) if waiting else None,
+            'at_the_printer': errors.AT_THE_PRINTER if waiting else None,
             'stale': False, 'stale_age_s': None,
         }
-
-    @staticmethod
-    def _at_the_printer(offered):
-        """The relay's sentence at the printer, offering Stop print when the print can be
-        stopped from here."""
-        return errors.AT_THE_PRINTER_WITH_STOP if offered else errors.AT_THE_PRINTER
 
     # -- the print stop ----------------------------------------------------------------------
 
@@ -3345,6 +3368,7 @@ class Relay:
         its `for_plate`."""
         if printer_id is not None:
             self._print_stop_step(asker.group, printer_id)    # its minute and thirty seconds
+            self.warning_answers.step(asker.group, printer_id)
         printer = self._printer_object(asker, group, printer_id, listed=listed)
         if plate is not None and printer_id is not None:
             reading, can_choose = self._reading(asker, printer_id)
@@ -3468,6 +3492,33 @@ class Relay:
                  delivery=job, print_stop=made[0]['id'] if made else None,
                  repeat=not made or None)
         return Answer(202, {'printer': self._printer_object(asker, group, printer_id)})
+
+    @_uncounted_on_store_failure
+    def answer_warning(self, asker, print_id, warning, answer, picture=None,
+                       bed_checked=False):
+        """`POST /api/printer/warning-answer` (warning_answers.WarningAnswers.answer)."""
+        return self.warning_answers.answer(asker, print_id, warning, answer, picture,
+                                           bed_checked)
+
+    def stopping_print(self, printer):
+        """Is a print stop of this printer (`(group, printer id)`) on its way?"""
+        stop = (self._printer_record(*printer) or {}).get('print_stop')
+        return isinstance(stop, dict) and stop.get('state') in LIVE_STOP
+
+    def change_printer(self, printer, change, what):
+        """Write a change to a printer record (`_update_record`), for a rule kept outside this
+        module: the record as it stands, or None when there is none or the store refused, then
+        with a line naming `what`; with `what` None, StoreUnavailable is the caller's."""
+        try:
+            return self._update_printer(*printer, change)
+        except _Abort:
+            return None
+        except StoreUnavailable as error:
+            if what is None:
+                raise
+            self.log('record_write_failed', group=printer[0], printer=printer[1],
+                     connector=self._connector_of(printer), what=what, error=str(error))
+            return None
 
     def _going_delivery(self, asker, group, job, printer_id):
         """Is `job` the printer's delivery job, sent while it is `added`, that has not ended
@@ -4558,7 +4609,8 @@ class Relay:
             if any(gid == group_id and a.connector == connector_id
                    for (gid, _pid), a in self._additions.items()):
                 return False
-        if self.forget_for(connector) or self.values_asked(connector):
+        if self.forget_for(connector) or self.values_asked(connector) \
+                or self.pictures.waiting(*connector):
             return False
         return not any(self.change_waiting((group_id, pid))
                        for pid in self._printers_of(group_id, connector_id))
@@ -5398,6 +5450,38 @@ class Relay:
         """The code a printer's answer to the start ends its delivery job with
         (model_families.start_refusal), or None."""
         return mf.start_refusal(answer)
+
+    @_uncounted_on_store_failure
+    def ask_picture(self, asker, printer):
+        """`POST /api/printer/printers/<id>/pictures` (contracts/relay-caller.md, "Camera
+        pictures"): the user's asks a minute, the printer's record, then camera_pictures."""
+        retry = self._hit('pictures', asker, self.settings.pictures_per_minute)
+        if retry is not None:
+            return self._limited('ask_picture', asker, retry, 'Too many camera pictures.',
+                                 f'{self.settings.pictures_per_minute} pictures asked for by '
+                                 'this user in the last minute, the limit')
+        self._group(asker.group)
+        record = self._fresh_printer(asker.group, printer) if isinstance(printer, str) else None
+        if record is None or record.get('state') != 'added':
+            shown = printer[:MAX_ID_CHARS] if isinstance(printer, str) else None
+            return self._refused('ask_picture', asker, 404, errors.report_for_code(
+                'delivery.printer_unknown',
+                detail=f'printer {shown} is no printer of Onshape group {asker.group} that is added'))
+        name = (self._connector_record(asker.group, record['connector']) or {}).get('name')
+        return self.pictures.ask(asker, record, name)
+
+    def picture(self, asker, printer, picture):
+        """`GET /api/printer/printers/<id>/pictures/<picture>`: camera_pictures, for the asker
+        only."""
+        limited = self._status_limited('picture', asker)
+        return limited if limited is not None else self.pictures.fetch(asker, printer, picture)
+
+    def connector_online(self, group_id, connector):
+        """Whether this relay heard a sync of the connector within `online_s`, in memory."""
+        with self._lock:
+            heard = self._heard.get((group_id, connector))
+            last_sync = heard.last_sync if heard is not None else None
+        return last_sync is not None and self.clock.now() - last_sync <= self.settings.online_s
 
     def connector_can(self, connector_id: str, ability: str) -> bool:
         """Did this connector list `ability` in the last request the relay heard from it? False

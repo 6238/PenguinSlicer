@@ -1,8 +1,10 @@
 # The printer's camera: design
 
-**Tue 2026-12-22, with the owner's choices of Wed 2026-12-23.** Built so far:
-[the debug mode](#the-debug-mode) and the scripts for [the calibration run](#the-calibration-run).
-The camera picture itself is built after that run.
+**Tue 2026-12-22, with the owner's choices of Wed 2026-12-23.** Built:
+[the debug mode](#the-debug-mode), the scripts for [the calibration run](#the-calibration-run) and, on
+Wed 2026-12-23, the camera picture itself, against the simulated printer. What the H2S has not yet shown is
+marked believed and kept in few places, so that the calibration run changes a value and the simulated
+printer together.
 
 **Terms.** A **camera picture** is one still picture from the printer's camera. A **picture
 request** is one user asking for one. **LAN Only Liveview** is the setting on the printer's
@@ -26,7 +28,7 @@ picture is enough to judge whether the plate is clear and whether a warning can 
 - **It is a small addition to either printer connector,** Python or Rust, and costs almost
   nothing to run: 1,000 pictures cost about 1 cent to send.
 - **The riskiest part is untested:** nobody has yet read a picture from the real H2S this way.
-  [The calibration run](#the-calibration-run) settles it before the feature is built.
+  [The calibration run](#the-calibration-run) settles it.
 
 ## What a user sees
 
@@ -38,16 +40,16 @@ Pressing it shows "Taking a picture…", then the camera picture with "Taken at 
 button **Take a new picture**. A picture more than a minute old says how old it is. Nothing is
 fetched until someone presses, and the picture goes when the user closes it.
 
-Under the picture: "Look at the whole plate. Thin or clear plastic may not show."
+Under the picture: "Look at the whole picture. Thin or clear plastic may not show."
 
 When the light was off and could not be turned on, the page adds: "The printer's light is off, so
 the picture may be dark."
 
 | When there is no picture | What the page says |
 |---|---|
-| LAN Only Liveview is off | "The printer is not sharing its camera. On the printer's touchscreen, turn on LAN Only Liveview." |
-| The printer connector is of an earlier version | "Restart the printer connector to use the camera." |
-| The picture did not arrive | "The printer connector could not get a picture from the printer." and **Try again** |
+| LAN Only Liveview is off | "Shop H2S is not sharing its camera. On the printer's touchscreen, turn on LAN Only Liveview." |
+| The printer connector is of an earlier version | "The printer connector Shop needs a restart before it can take pictures. Restart it on its computer, then try again." |
+| The picture did not arrive | "The printer connector could not get a picture from Shop H2S. Try again in a moment." and **Try again** |
 | The browser cannot show it | "This browser cannot show the picture. Try Chrome." |
 
 Every printer whose camera PenguinSlicer can read has the button, with nothing to turn on in
@@ -81,8 +83,8 @@ sequenceDiagram
 - **The printer connector only calls out,** as today. While the printer is idle its sync is
   already waiting at the relay, so a picture request reaches it at once. During a print it syncs
   every 10 seconds, so a picture may take up to 10 seconds longer.
-- **The camera is open only while a picture is taken.** The connector gives up after 15 seconds
-  (*proposed*). Taking a picture never delays a sync, a print or a stop.
+- **The camera is open only while a picture is taken.** The connector gives up after 15 seconds.
+  Taking a picture never delays a sync, a print or a stop.
 - **One picture at a time for each printer.** Two users who ask together get the same picture.
   Bambu Lab's cameras are reported to cope badly with several viewers at once.
 - **The browser does the conversion.** So neither the printer connector nor the server carries
@@ -105,11 +107,16 @@ A picture taken in the dark is useless, so the printer connector lights the plat
   the printer connector turned on is never taken for one that was on before.
 - **The connection to the printer is lost in the middle:** the lights to put back are kept, and put
   back when the printer answers again.
-- **The printer connector is stopped in the middle:** it puts the light back before it ends. If it is
+- **A light is put back within five minutes or not at all.** By then somebody may have turned it on for
+  themselves, so the printer connector leaves it as it is and says so once in its log file. It also stops
+  after eight tries at a printer that never reports the light off.
+- **The printer connector is stopped in the middle:** it puts the light back before it ends, also while it
+  still waits for the camera to answer. If it is
   killed or its computer loses power, a note beside its settings, written before the light was
-  switched, lets its next start put the light back.
+  switched, lets a start within those five minutes put the light back.
 
-What remains possible: a printer connector killed and never started again leaves the light on. A person
+What remains possible: a printer connector killed, or a connection lost, for longer than five minutes
+leaves the light on. A person
 who turns the light on at the printer in the seconds of the picture sees it go off again.
 
 The light's command is the one new thing the printer connector sends the printer. Its form is
@@ -121,17 +128,50 @@ A camera in a workshop or a home may show people.
 
 - **Who:** signed-in users of the printer's Onshape group, the same people who may send to the
   printer and stop its prints. There are no permissions within a group.
+- **Somebody removed from the Onshape company** keeps the camera while their sign-in lasts, as they keep
+  the group's configuration and its printers: until thirty days pass without use, and each use starts the
+  thirty days again. [The open choice](#an-open-choice-somebody-removed-from-the-onshape-company) below is
+  whether that is right for a camera.
 - **Always available:** there is no switch in PenguinSlicer. Every user of the group can ask for a
   picture whenever the printer shares its camera.
 - **The person at the printer has the last word.** With LAN Only Liveview off on the
   touchscreen, no picture can be taken.
 - **Kept:** no camera picture is stored. The relay holds one in memory until it is fetched, at most
-  two minutes (*proposed*). No picture goes to the log, Sentry or the state bucket.
+  two minutes. No picture goes to the log, Sentry or the state bucket.
 - **Recorded:** each picture request writes a log line: who asked, for which printer, how long it took,
   the picture's size and format, or why it failed.
 - **The access code** goes only to the printer connector's own address for the printer, never
   to an address read from a message, and only after the camera's certificate names the right
   serial number.
+
+## An open choice: somebody removed from the Onshape company
+
+**What happens as built.** PenguinSlicer reads which groups a user is in when they sign in, and keeps the
+list in their sign-in. It reads it again only inside Onshape's panel, when Onshape names a company the list
+lacks. A sign-in lasts thirty days from its last use. So a person who leaves the Onshape company, and
+goes on opening PenguinSlicer outside Onshape, can go on using that group's configuration, send to its
+printers and stop their prints. That was accepted
+([the architecture](../architecture.md#security)) until the Onshape app is public; from then on groups are read every day. The camera adds a view into the room.
+
+**Why it is not simply read more often.** Until the app is public each reading spends one of the 2,500 calls
+a year that Onshape allows the app
+([the allowance](../../front/README.md#onshapes-yearly-allowance-of-calls)).
+
+| Option | What it costs | What a user sees |
+|---|---|---|
+| **A. As built,** until the daily reading begins with the public app | Nothing | No difference. A removed person can take pictures for as long as they keep using PenguinSlicer |
+| **B. Read the groups again before a picture when the last reading is over a day old** | At most one call for each user on each day they use the camera: ten people who use it on 100 days a year spend up to 1,000 of the 2,500. Some work: the sign-in has to keep the time of the last reading | The first picture of a day takes a little longer. While Onshape does not answer, there is no picture. A removed person loses the group, its printers included, within a day of their next use of the camera |
+| **C. The same, when the last reading is over a week old** | The same work, and at most 52 calls a year for each user: 520 for ten people | As B, but a removed person may keep the camera for a week |
+
+Under each of them, turning LAN Only Liveview off on the printer's touchscreen ends all pictures at once, for
+everybody.
+
+**Recommendation: A.** The same person can already start and stop prints on that printer, which B
+and C would end only for somebody who uses the camera; and the daily reading closes all of it, at no cost, when the app is public.
+If a printer stands in a home, or people often leave the group, C buys most of the protection for about half of B's calls.
+
+**Not known:** when the app becomes public, how often people leave the groups that use PenguinSlicer, and
+how often they will use the camera.
 
 ## What is known about the camera
 
@@ -180,7 +220,8 @@ scenarios are then:
 - LAN Only Liveview off;
 - a wrong access code;
 - a camera that opens and sends nothing;
-- a complete picture that comes late;
+- a complete picture that comes late, one that comes a byte at a time, and pictures without end of which
+  none is complete;
 - a picture over the size limit;
 - video in another format;
 - a certificate with another serial number.
@@ -256,44 +297,44 @@ design to look at again.
 
 ## What changes elsewhere
 
-**[The connector and the relay](../../contracts/connector-relay.md).** An addition, with the names
-*proposed* until the contract is written:
+Built as the contracts say; they hold the names and shapes.
 
-- A new ability, `camera_picture`. The relay asks only a printer connector that lists it, and a
-  connector uses the new route only with a relay that lists it. An earlier printer connector is
-  called out of date, by the existing rule, and prints as before.
-- The sync answer gains `pictures_asked`, a list of
-  `{"id", "printer", "camera": {"form": "rtsps", "port": 322, "path": "/streaming/live/1"}}`. A waiting sync is
-  answered at once for one. The relay reads the form, port and path from the printer's report; the connector
-  adds the printer's address, which it alone holds, and refuses a form it does not know. `jpeg` is
-  the form kept for the P1 and A1 families.
-- The printer connector decides about the light from the printer's own report. The picture's request
-  carries `light`: `as_it_was`, `turned_on` or `off` (it could not be switched).
-- A new route, `POST /printer/connector/pictures/<id>`, takes the picture as
-  `video/h264` (one complete picture with what is needed to decode it) or `image/jpeg`, at most
-  2 MB, or a JSON body with the reason there is none: `camera_off`, `login_refused`,
-  `other_serial`, `no_picture`, `too_large` or `unknown_format`. A repeat is harmless.
-- `ipcam` and `lights_report` join the list of keys kept when a printer's report is cut.
+- **[The connector and the relay](../../contracts/connector-relay.md#a-camera-picture).** The ability
+  `camera_picture`, the asks in a sync's answer, and the printer connector's request with the picture or
+  the reason there is none. An earlier printer connector is never asked and prints as before; the page
+  says that it needs a restart to take pictures.
+- **[The wizard and the front server](../../contracts/wizard-front-server.md#a-camera-picture).** The
+  printer object says whether a picture can be asked for and, if not, why. Two requests: ask for a
+  picture, and fetch it by its id. A user can ask 20 times a minute, and an ask ends after 45 seconds.
+- **[The architecture](../architecture.md#security).** Camera pictures are on the list of what never
+  goes to Sentry, and Security says who may see the camera.
+- **The documentation.** The printer-status page has the camera, and setting up a printer has LAN Only
+  Liveview.
+- **[Known future work](../plans/penguin-slicer-plan.md#known-future-work).** The entry on whether the
+  plate is clear when a print starts names the camera.
 
-**[The wizard and the front server](../../contracts/wizard-front-server.md).** The printer object says whether a
-camera picture can be asked for and, if not, why. Two requests are added: ask for a picture, and fetch it by its
-id. Both follow the rules of every printer request, with a limit on asks for each user.
+### When a picture was taken
 
-**[The architecture](../architecture.md#security).** Camera pictures join the list of what never
-goes to Sentry. Security says who may see the camera.
+An answer to a warning may ask for a look first, so the moment a picture was taken has to be
+trustworthy.
 
-**The documentation.** Setting up a printer gains LAN Only Liveview.
-
-**[Known future work](../plans/penguin-slicer-plan.md#known-future-work).** The entry on whether the plate is clear
-when a print starts says the camera is not verified; the calibration run changes that.
+- **It comes from the capture, not from the request.** The printer connector says how many seconds after
+  it was given the ask it took the picture. The relay adds them to the moment it first gave out the ask.
+- **The two computers' clocks are never compared.** Any error makes the picture look older than it is, never
+  newer.
+- **The relay remembers for ten minutes** who was given which picture, when it was asked for and when it was
+  taken. The picture itself is long gone. That it was given means that the server answered this user's request with it,
+  not that they looked; the page holds a picture's id only once the browser has decoded it. After a restart it remembers nothing, and the user looks again.
+- **Not covered:** a delay inside the camera itself, believed to be under a second.
 
 ### The work on warnings
 
-It decides which warnings a user may pass over and where. This design gives it one thing to place:
-the **Show the camera** view for a named printer, which works in any printer state in which the
-printer connector reaches the printer. Whether a user must look before passing over a warning is
-that work's question. The H2S's own warning "Foreign objects detected on heatbed" is the clearest
-case for the picture.
+[It](2026-12-22-printer-warnings-design.md) decides which warnings a user may pass over and where. This
+design gives it two things. One is a picture of a named printer, in any printer state in which the printer
+connector reaches the printer, a paused print included; the print card shows it beside the warning. The
+other is the relay's answer to whether this user was given this picture of this printer, when it was first
+asked for and whether it may be dark. A warning about the build plate, such as the H2S's "Foreign
+objects detected on heatbed", is answered only after such a picture.
 
 ### The Rust printer connector
 

@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="css/history.css">
 <link rel="stylesheet" href="css/open-plate.css">
 <link rel="stylesheet" href="css/screen-help.css">
+<link rel="stylesheet" href="css/camera.css">
 <script type="module" src="main.js"></script>
 </head>
 <body>
@@ -206,7 +207,8 @@
            sending again (#send-again); the card of what will be printed with Print from in it
            (#send-summary); a refused Download's or send's red message (#send-errors); then the
            step's messages, the plate-clear line last above the button (#send-printer,
-           panel/send-step.js), or the expired message in place of Send. -->
+           panel/send-step.js), or the expired message in place of Send; and under them, while the
+           printer is free, Show the camera (#send-camera, panel/camera-view.js). -->
       <div id="send-ended"></div>
       <div id="send-live"></div>
       <h3 id="send-again" class="send-again" hidden></h3>
@@ -214,6 +216,7 @@
         <div id="send-summary"></div>
         <div id="send-errors" aria-live="polite"></div>
         <div id="send-printer"></div>
+        <div id="send-camera"></div>
       </div>
     </section>
   </main>

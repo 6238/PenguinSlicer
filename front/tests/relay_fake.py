@@ -59,6 +59,7 @@ REQUESTS = {
     "mine": {("GET", "/api/printer/mine")},
     "subscribe": {("GET", "/api/printer/deliveries/<delivery>/events")},
     "stop_print": {("POST", "/api/printer/print-stop")},
+    "answer_warning": {("POST", "/api/printer/warning-answer")},
     "connection_change": {("POST", "/api/printer/connection-change")},
 }
 #: The calls that name a delivery job (or, for `stop_print`, a print), the only ones that
@@ -298,6 +299,8 @@ STAGE_2_REQUESTS = {
     "update_printer": {("PATCH", "/api/printer/printers/<id>")},
     "printer_values": {("GET", "/api/printer/printers/<id>/values")},
     "remove_printer": {("DELETE", "/api/printer/printers/<id>")},
+    "ask_picture": {("POST", "/api/printer/printers/<id>/pictures")},
+    "picture": {("GET", "/api/printer/printers/<id>/pictures/<picture>")},
 }
 STAGE_2_ANSWERS = {
     ("printers", "printers.json"): 200, ("printers", "printers-for-plate.json"): 200,
@@ -332,6 +335,14 @@ STAGE_2_ANSWERS = {
     ("printer_values", "printer-values-needs-restart.json"): 409,
     ("remove_printer", "printer-removed.json"): 200,
     ("remove_printer", "printer-remove-nothing.json"): 200,
+    ("ask_picture", "printer-picture-asked.json"): 202,
+    ("ask_picture", "printer-camera-none.json"): 409,
+    ("ask_picture", "printer-camera-off.json"): 409,
+    ("picture", "printer-picture.json"): 200,
+    ("picture", "printer-picture-taking.json"): 202,
+    ("picture", "printer-picture-unknown.json"): 404,
+    ("picture", "printer-picture-failed.json"): 502,
+    ("picture", "printer-picture-format.json"): 502,
     ("send", "printer-was-removed.json"): 404,
     ("send", "printer-send-printer-not-named.json"): 409,
     ("send", "printer-send-model-cannot-be-sent-to.json"): 409,
@@ -524,6 +535,13 @@ class Relay:
     def remove_printer(self, asker, printer):
         return self._answer("remove_printer", {"asker": asker, "printer": printer})
 
+    def ask_picture(self, asker, printer):
+        return self._answer("ask_picture", {"asker": asker, "printer": printer})
+
+    def picture(self, asker, printer, picture):
+        return self._answer("picture", {"asker": asker, "printer": printer,
+                                        "picture": picture})
+
     def delivery(self, asker, delivery_id):
         return self._answer("delivery", {"asker": asker, "delivery_id": delivery_id})
 
@@ -538,6 +556,11 @@ class Relay:
 
     def stop_print(self, asker, print_id):
         return self._answer("stop_print", {"asker": asker, "print_id": print_id})
+
+    def answer_warning(self, asker, print_id, warning, answer, picture=None, bed_checked=False):
+        return self._answer("answer_warning", {
+            "asker": asker, "print_id": print_id, "warning": warning, "answer": answer,
+            "picture": picture, "bed_checked": bed_checked})
 
     def connection_change(self, asker, printer, values, change=None, entered_age_s=0):
         # An access code is a secret: in no line and no answer of the front server.

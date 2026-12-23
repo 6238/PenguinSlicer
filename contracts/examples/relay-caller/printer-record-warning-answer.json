@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "group": "61a9c0d2e4b7f80012345678",
+  "printer": "p2179899153f1b1a3",
+  "addition": "c5a0e93d17b4f628c",
+  "connector": "d3f8a61c09b27e450",
+  "name": "Shop H2S",
+  "state": "added",
+  "why": null,
+  "result": "applied",
+  "result_at": "2026-12-18T09:14:02Z",
+  "asked_at": "2026-12-18T09:13:41Z",
+  "revision": 3,
+  "added_by": {
+    "user_key": "5f0c2a9e1b7d4c3a8e6f1234",
+    "name": "Alex Chen"
+  },
+  "added_at": "2026-12-18T09:14:02Z",
+  "renamed_by": null,
+  "renamed_at": null,
+  "removed_by": null,
+  "removed_at": null,
+  "history_due": null,
+  "serial_end": "0001",
+  "model": "Bambu Lab H2S",
+  "nozzle": {
+    "diameter_mm": 0.4,
+    "flow": "standard"
+  },
+  "nozzles": [
+    {
+      "diameter_mm": 0.4,
+      "flow": "standard"
+    },
+    {
+      "diameter_mm": 0.6,
+      "flow": "standard"
+    }
+  ],
+  "changed_by": {
+    "user_key": "5f0c2a9e1b7d4c3a8e6f1234",
+    "name": "Alex Chen"
+  },
+  "changed_at": "2026-12-18T09:22:15Z",
+  "last_ending": null,
+  "print_stop": null,
+  "printer_lost_at": null,
+  "printer_lost_at_least": null,
+  "address_entered": null,
+  "warning_answer": {
+    "id": "a7c2e90b14d5f8361",
+    "warning": "q5d0c3b7a91e2f486",
+    "watch": "w91c3e07a5b2d84f6",
+    "job": "j5b20e7c4",
+    "code": "05008072",
+    "print_error": 83918962,
+    "mark": "405008072",
+    "answer": "ignore",
+    "asked_by": {
+      "user_key": "7c1e4b9a2d6f3e8b0a5c4321",
+      "name": "Sam Rivera"
+    },
+    "asked_at": "2026-11-28T18:40:02Z",
+    "given_at": "2026-11-28T18:40:03Z",
+    "sent_at": "2026-11-28T18:40:04Z",
+    "reply": {
+      "result": "SUCCESS",
+      "reason": "SUCCESS",
+      "err_code": "0",
+      "sequence_id": "153820472"
+    },
+    "picture": null,
+    "state": "sent",
+    "held": null,
+    "earlier": false
+  }
+}

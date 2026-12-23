@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="46136365e9db597cba5f8829ad4cc1604f370a4ef92a3a7f5d7003877dd8f0c2">
+<meta name="penguin-docs-inputs" content="8f14ad6faa0635d40ee2179babfb8c57a7fdaa673fc5d4a8eef33eba78acff8b">
 <title>The Send step and the print card · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -85,7 +85,7 @@ printers' state on every step, and opens the <a href="/docs/glossary#printer-det
 The bar's colour says what kind it is: amber for a caution, red for a failure, blue for a fact, as
 on every step.</p>
 <h2 id="the-printer-choice">The printer choice</h2>
-<p><img src="/docs/assets/send-printer-choice.af8270343f30.png" alt="The Send step with Shop H2S chosen, its nozzle lines, the line asking you to check the plate, and the Send button" width="480" height="640"></p>
+<p><img src="/docs/assets/send-printer-choice.5644e17b033a.png" alt="The Send step with Shop H2S chosen, its nozzle lines, the line asking you to check the plate, and the Send button" width="480" height="640"></p>
 <p>The card that shows what will be printed names the printer, the
 <a href="/docs/glossary#instance">instances</a> of each part, such as 2 × Bracket and 1 × Pulley, the print time and
 the grams of filament. Its Printer row is a menu of your Onshape group's printers that PenguinSlicer
@@ -231,6 +231,11 @@ a print ended, but not that someone has taken it off the plate, so the check is 
 Alex Chen's print failed at 3:12 pm (<a href="/docs/printer-status#the-badge">The badge</a>). When the printer's
 touchscreen shows a message for a person, its sentences are above the line in amber, and Send stays
 on.</p>
+<p>If you cannot see the printer from where you are, press <strong>Show the camera</strong> under the line. It takes one
+picture of the inside of the printer. The picture helps you find a part someone left there, but thin or
+clear plastic may not show, so it does not replace a look at the plate. The button is there for a
+printer whose camera PenguinSlicer can read, and it never holds Send
+(<a href="/docs/printer-status#the-camera">The camera</a>).</p>
 <h2 id="send-and-download">Send and Download</h2>
 <p>The Send button is a wide blue button labelled with the printer's name, such as Send to Shop H2S. When
 the name is too long for the button, it says <strong>Send</strong> alone; the card above still names the printer.
@@ -327,7 +332,8 @@ the printer says, marked as the printer's, with the fault's error code. If the p
 sentence for the code, the message says so, for example &quot;The printer reports 0500-8061 and gives no
 description of it.&quot; A grey line marked as PenguinSlicer's note may add a hint under it. Then comes
 what to do at the printer. No expected finish is shown while it waits. This is a stage, not an end:
-once the person acts, the print goes on.</li>
+once the person acts, the print goes on. A warning about the printer's camera or build plate can also be
+answered on the card (<a href="/docs/send-step#try-again-and-ignore-and-continue">Try again and Ignore and continue</a>).</li>
 </ul>
 <p>The card leaves out a figure the printer has not given, rather than showing a blank. While the printer
 gives no time left, the card estimates it from the sliced file's print time, counted from the send,
@@ -349,8 +355,33 @@ within a minute, if the printer refused it, or if the printer still prints thirt
 told. Then stop the print on the printer's touchscreen.</li>
 </ul>
 <p>Anyone in the Onshape group may cancel or stop any of its prints: everyone in an Onshape group has the
-same rights. Pause and resume a print on the printer's touchscreen.</p>
-<p>Nobody has yet tried, on a real printer, a stop while the printer prepares or waits for a person.</p>
+same rights. Pause a print, and resume one you paused, on the printer's touchscreen.</p>
+<p>Nobody has yet tried, on a real printer, a stop while the printer prepares without a pause.</p>
+<h3 id="try-again-and-ignore-and-continue">Try again and Ignore and continue</h3>
+<p>These stand on the card while the print is paused on one of two kinds of warning. About the printer's
+camera: error codes 0500-8072, 0500-8084, 0500-8085, 0500-8086, 0500-8092 and 0C00-8034. About the build
+plate: 0500-8051, 0500-8061, 0500-8062, 0500-806E and 0500-808C. They are offered on an H2S only, and
+need a printer connector that is up to date; <a href="/docs/run-the-printer-connector#restart-it">restart it</a> to update it.</p>
+<ul>
+<li><strong>Try again</strong> has the printer make its check once more.</li>
+<li><strong>Ignore and continue</strong> goes on with the print without the check. It asks first, and names the risk. For a
+camera warning that is &quot;The printer's camera checks may miss a problem with this print.&quot;</li>
+</ul>
+<p>While the answer is on its way, a line says who pressed what, such as &quot;Sam Rivera pressed Try again.
+Waiting for the printer.&quot;, and the buttons go. If the same warning comes back, the card says &quot;The same
+warning came back after the last answer.&quot; and offers them again. If the answer does not reach the printer,
+the buttons come back. If the printer refuses the answer, or still shows the same warning thirty seconds
+later, they do not. Nor do they when an earlier answer to the same warning may have reached the printer, for
+example because the printer connector was restarted. Then answer the warning on the printer's touchscreen.</p>
+<p>For a warning about the build plate, both buttons stay off until you press <strong>Take a picture</strong> and the picture
+is on the card. Both then ask whether you looked at it, and whether the build plate is in place and clear.
+The picture must be your own, taken since the print paused, and it counts for two minutes; after that, press
+<strong>Take a new picture</strong>. The buttons stay off when the picture fails or the printer's light is off, and they
+are not there at all when PenguinSlicer cannot take a picture of this printer, for example while
+<a href="/docs/glossary#lan-only-liveview">LAN Only Liveview</a> is off, or when the printer does not say whether its light is
+on. Then look at the build plate yourself, and answer on
+the printer's touchscreen. Every other warning is also answered there.</p>
+<p>Nobody has yet answered a warning from PenguinSlicer on a real printer.</p>
 <h3 id="a-print-that-has-gone-quiet">A print that has gone quiet</h3>
 <p>During a print, the printer connector reports about every ten seconds. If nothing arrives for 40
 seconds, the print has gone quiet: the card keeps its last figures, greyed, with a line such as &quot;No news

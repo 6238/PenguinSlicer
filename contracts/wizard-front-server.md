@@ -108,6 +108,7 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `POST` | `/api/printer/deliveries/<delivery>/stop-following` | Give up a print nobody can hear, by its sender | 5 |
 | `GET` | `/api/printer/mine` | The signed-in user's live delivery job and last print | 5 |
 | `POST` | `/api/printer/print-stop` | Stop the print the printer is running, by any user of the group | 5 |
+| `POST` | `/api/printer/warning-answer` | Answer the warning a paused print waits on, by any user of the group | 5 |
 | `POST` | `/api/printer/connection-change` | Change the access code or the IP address the printer connector uses for the printer ([a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)) | 5 |
 | `GET` | `/connector.py` | The printer connector's one file, naming this front server's address; no sign-in | 5 |
 | `GET` | `/connector/<wheel>` | The printer connector's code, one wheel, which `connector.py` fetches; no sign-in | 5 |
@@ -1265,7 +1266,7 @@ names it.
   |---|---|
   | `GET /api/printer`, `GET /api/printer/mine` and a `POST /api/printer/deliveries` that is a repeat of a live send, together | 120 |
   | `GET /api/printer/deliveries/<delivery>` | 120 |
-  | `POST /api/printer/deliveries` that is not a repeat, `POST …/cancel`, `POST …/stop-following`, `POST /api/printer/print-stop` and `DELETE /api/printer/pairing`, together | 10 |
+  | `POST /api/printer/deliveries` that is not a repeat, `POST …/cancel`, `POST …/stop-following`, `POST /api/printer/print-stop`, `POST /api/printer/warning-answer` and `DELETE /api/printer/pairing`, together | 10 |
   | `POST /api/printer/pairing` answered with a wrong code | 10 |
 
   A progress stream counts toward the user's four progress streams, on slice jobs and
@@ -1303,6 +1304,7 @@ the answer.
 | `connector` | object or null | `{"code_of": "fd9f31483dc2", "build_time": "2026-12-05T22:03:11Z", "outdated": false}`: the code id and build time the connector named in its last request ([the connector and the relay](connector-relay.md#every-request)), each `null` when not known, kept for support and deciding nothing; the page shows neither. Its `version`, which no page read, is retired on Sat 2026-12-05 and no longer sent. Then whether the relay lists an ability the connector did not list in that request (`X-PenguinSlicer-Abilities`). `null` while the relay has heard nothing from the connector since the front server started, and with `no_printer` |
 | `nozzle`, `filament_sources`, `for_plate` | object, list, object, each or null | The nozzle and the filament sources as the printer reports them, and the relay's verdict on one sliced plate: [The nozzle, the filament sources and the plate](#the-nozzle-the-filament-sources-and-the-plate) |
 | `id`, `serial_end`, `address`, `address_source`, `connector_os`, `paired`, `outage`, `followed`, `connection_change` | (below) | [The printer object gains](#the-printer-object-gains), for a printer that cannot be connected to |
+| `camera` | object or null | Whether a camera picture can be asked for: [A camera picture](#a-camera-picture) |
 | `last_ending`, `printer_notice` | object or null | How the printer's last print ended, and a health report standing on an idle printer: [The last print's ending and the printer's state](#the-last-prints-ending-and-the-printers-state) |
 
 **`state`.** The rules are tried in order; the first that holds decides.
@@ -1365,13 +1367,14 @@ server restarted). It is `null` otherwise.
 | `print` | string or null | The id a print stop names: the delivery job's id for a print sent from PenguinSlicer; for a print started at the printer, the id of the connector's watch of it, `w` and sixteen lowercase hexadecimal digits, a new one after every break in the watch. `null` for a print started at the printer while the connector reports no watch of it (a connector without the ability to stop a print, or none yet after a restart of the front server). The page treats it as opaque |
 | `stop_offered` | boolean | `true` when the connector listed the ability to stop a print in its last request and the print's start has been allowed (for a print started at the printer, when `print` is not `null`); `false` otherwise. The page offers Stop print exactly when it is `true` |
 | `print_stop` | object or null | The group's print stop of this print ([Stopping a print](#stopping-a-print), below); `null` when there is none |
+| `pause_warning` | object or null | The warning the print is paused on, when it is one a user may answer from the page ([Answering a warning](#answering-a-warning), below); `null` otherwise, and `null` from a connector that does not list `warning_answers` |
 | `percent` | number or null | The printer's own percent done, 0 to 100; `null` until the relay holds the print's figures to be this print's (below), during `sending`, and after a restart of the front server until the connector's next sync |
 | `sent_percent` | integer or null | With `sending` only, the share of the plate on its way: of the sliced file's bytes, the share the connector has uploaded to the printer so far, in whole percent rounded down, 0 to 100, from the bytes its delivery job's report names (`bytes_sent`, `bytes_total`) while it uploads. `null` while the delivery job waits or the connector fetches the file (nothing has reached the printer yet), from the start on, for a print started at the printer, and whenever the connector has not reported both figures. The same for every user of the group. No time is given for the rest of the upload, since nothing measures it |
 | `layer`, `total_layers` | integer or null | The layer printing now and the layers in all, as the printer reports them; `null` when not reported, and until the relay holds the print's figures to be this print's |
 | `remaining_min` | integer or null | The printer's own minutes left; `null` when not reported, and until the relay holds the print's figures to be this print's. It stays while the print waits for a person |
 | `printer_stages_seen` | list of strings | The stable names of the printer's stages this print has passed (`preparing_chamber`, `homing`, `leveling_bed`, `printing` and the rest of the relay's table), in the order first seen; a stage the relay's table does not list, and a stage in which the printer waits for a person, is never in it. Every name but `printing` is a stage of the printer's preparation. Empty before the first. The same for every user of the group |
 | `printer_fault` | object or null | With `waiting_for_person`, the fault the printer waits on ([a fault](#a-fault), below); `null` otherwise |
-| `at_the_printer` | string or null | With `waiting_for_person`, the relay's one fixed sentence: "Fix the error showing on the printer's screen, then resume the print from the printer's screen. To stop the print instead, press Stop print.", without its last sentence when `stop_offered` is `false`; `null` otherwise. The wait is said by `printer_fault`, and is never joined to a stage's name |
+| `at_the_printer` | string or null | With `waiting_for_person`, the relay's one fixed sentence: "Fix the error showing on the printer's screen, then resume the print from the printer's screen. To stop the print instead, press Stop print.", without its last sentence when `stop_offered` is `false`; for a warning of the two sets of [Answering a warning](#answering-a-warning), "If the same warning comes back and nothing is wrong, ignore it on the printer's screen." stands before that last sentence; `null` otherwise. The wait is said by `printer_fault`, and is never joined to a stage's name |
 | `stale` | boolean | `true` when nothing fresh has been heard of the print for more than 40 seconds (at exactly 40 it is still fresh), and at once when the printer cannot be reached or its own reports no longer show a print they showed (the figures then being from the last report that showed it): the print has gone quiet ([A print that has gone quiet](../wizard/README.md#a-print-that-has-gone-quiet)). Always `false` for a print started at the printer |
 | `stale_age_s` | integer or null | With `stale` true: the seconds since the last fresh word, as of this answer; `null` otherwise |
 
@@ -1436,6 +1439,55 @@ ends `done`.
 Examples: [printer-print-stop-lapsed.json](examples/wizard-front/printer-print-stop-lapsed.json),
 [printer-print-stop-not-stopped.json](examples/wizard-front/printer-print-stop-not-stopped.json)
 and [printer-print-stop-refused.json](examples/wizard-front/printer-print-stop-refused.json).
+
+#### Answering a warning
+
+Some warnings pause a print and may be wrong, and the printer lets a person pass them. Any user of
+the group may answer one from the print card
+([`POST /api/printer/warning-answer`](#post-apiprinterwarning-answer--answer-a-warning)). The relay
+holds the list, in two sets:
+
+| `set` | Codes | Before an answer |
+|---|---|---|
+| `camera` | `0500-8072`, `0500-8084`, `0500-8085`, `0500-8086`, `0500-8092`, `0C00-8034` | Nothing |
+| `bed` | `0500-8051`, `0500-8061`, `0500-8062`, `0500-806E`, `0500-808C` | A picture of the build plate taken since the pause, and the user's word that it was looked at |
+
+A code on neither list is never answered from the page, and no warning of a model whose pauses were not yet
+seen is: today every model but the H2S. `current.pause_warning` is then `null`.
+
+**A pause warning**, `current.pause_warning`. It is one pause: the same warning coming back is
+another, with another `id`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | The pause's id, `q` and sixteen lowercase hexadecimal digits, which an answer names. The page treats it as opaque |
+| `set` | string | `camera` or `bed` |
+| `answers` | list of strings | What may be pressed now: `["try_again", "ignore"]`, or `[]` while an answer is on its way, once the printer was sent one that changed nothing, while a print stop is on its way, and for the set `bed` when the relay cannot have a picture taken or the printer does not report whether its light is on |
+| `picture` | string or null | `needed`: the answer must name a picture. `offered`: a picture can be taken and is not needed. `null`: none can be taken, or, for the set `bed`, none would count |
+| `todo` | string | What to do, in the relay's words |
+| `risk` | string | What can go wrong if the warning is true, in the relay's words; the page's question says it |
+| `again` | boolean | `true` when the printer paused on the same warning after an answer to the pause before |
+| `answer` | object or null | The answer given to this pause, below; `null` when none |
+
+`answer` holds `state`, `answer` (`try_again` or `ignore`), `by` (`{"name", "you"}`), `asked_at` and
+`error`:
+
+| `state` | Meaning | `error` |
+|---|---|---|
+| `asked`, `given`, `sent` | On its way: written; given to the connector; told to the printer | `null` |
+| `lapsed` | The connector did not tell the printer: it said so, or a minute passed. It may be answered again | `delivery.warning_answer_lapsed` |
+| `closed` | No message goes for it, and this pause takes no other answer from the page: an earlier one went or may have gone to the printer, or the printer was sent a stop | `delivery.warning_closed` |
+| `refused` | The printer refused it. This pause takes no other answer from the page | `delivery.printer_refused_answer` |
+| `no_effect` | The printer still showed the same pause thirty seconds after it was told. No other answer | `delivery.printer_ignored_answer` |
+
+An answer that worked is not shown: the printer has left that pause, and `current` says what it does
+now.
+
+Examples: [printer-waiting-with-hint.json](examples/wizard-front/printer-waiting-with-hint.json) (the set
+`camera`), [printer-warning-bed.json](examples/wizard-front/printer-warning-bed.json) (`bed`, a picture
+needed), [printer-waiting-for-person.json](examples/wizard-front/printer-waiting-for-person.json) (`bed`, no
+picture to be had) and
+[printer-warning-answer-refused.json](examples/wizard-front/printer-warning-answer-refused.json).
 
 **`last_print`**, the group's latest delivery job that has ended, kept until a day after it
 ended, or `null`. A later send of the group replaces it only when that delivery job ends. A
@@ -1975,6 +2027,38 @@ be cancelled.", so that each fits every request that answers it.
 the same one. **Limit:** with sends that are not repeats, cancels, stop-followings and
 unpairing, 10 a minute for each user.
 
+### `POST /api/printer/warning-answer` — answer a warning
+
+**For:** Try again and Ignore and continue on the print card, offered to any user of the group while
+`current.pause_warning.answers` lists them ([Answering a warning](#answering-a-warning)).
+
+**Request.** `{"print": "<current.print>", "warning": "<pause_warning.id>", "answer": "try_again" or
+"ignore"}`, and for the set `bed` also `"picture"`, the id of the picture the user was shown, and
+`"bed_checked": true`, sent after the user confirmed the build plate. A body that is not a JSON object,
+a `print` or `warning` that is not a string, another `answer`, a `picture` that is not a string or a
+`bed_checked` that is not a boolean is `400` `front.bad_request` and never reaches the relay
+([printer-warning-answer-bad-request.json](examples/wizard-front/printer-warning-answer-bad-request.json)).
+
+**What the relay does.** It writes the answer to the printer record, with who asked and when, before
+it answers. The first answer to a pause is the one kept: a second press, by the same user or another, is
+answered `202` with the first and changes nothing. For the set `bed` it takes an answer only with
+`bed_checked` `true` and a picture of this printer that this user was given, asked for after the relay
+first heard of the pause and at most two minutes ago, not dark: its `light` is not `off`, and the printer reported whether its light was on. The connector sends the printer the answer only
+while the printer still shows that same pause ([a warning answer](connector-relay.md#a-warning-answer)).
+
+**Answers,** checked in this order after the front server's `400`:
+
+| Status | When | Body | Example |
+|---|---|---|---|
+| `202` | Accepted, or this pause already has an answer | `{"printer": <the printer object>}`, the answer in its `current` | [printer-warning-answer-accepted.json](examples/wizard-front/printer-warning-answer-accepted.json) |
+| `429` | The user's limit of changes, shared with print stops | `delivery.rate_limited`, with `Retry-After` | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
+| `409` | The printer no longer waits on that pause, `print` is not the print going on, the connector is silent or does not list `warning_answers`, or a print stop is on its way | `delivery.warning_gone`, `retryable` false | [printer-warning-gone.json](examples/wizard-front/printer-warning-gone.json) |
+| `409` | The set is `bed` and the picture or the user's word is missing, too old, dark or not of this pause, printer or user; `detail` says which | `delivery.warning_needs_picture`, `retryable` false | [printer-warning-needs-picture.json](examples/wizard-front/printer-warning-needs-picture.json) |
+| `503` | The relay's store could not be written | `front.state_bucket_unreachable`, `retryable` true | [printer-state-bucket-unreachable.json](examples/wizard-front/printer-state-bucket-unreachable.json) |
+
+**Repeat:** safe: one pause takes one answer, and the printer is told once. **Limit:** ten a minute with
+the other changes.
+
 ### The codes of the printer requests
 
 Every error report a page can meet on these requests, in an answer or as the `error` of a
@@ -2007,6 +2091,9 @@ delivery's and the page shows them as they are; a code not listed is shown and n
 
 | `delivery.nothing_printing` | `409` | print stop | false | The sentence on the print card; asks `GET /api/printer` |
 | `delivery.print_stop_unavailable` | `409` | print stop | false | The sentence on the print card; Stop print goes |
+| `delivery.warning_gone` | `409` | warning answer | false | The sentence on the print card; asks `GET /api/printer` |
+| `delivery.warning_needs_picture` | `409` | warning answer | false | The sentence on the print card; the picture shown no longer counts |
+| `delivery.warning_answer_lapsed`, `delivery.warning_closed`, `delivery.printer_refused_answer`, `delivery.printer_ignored_answer` | (in `pause_warning.answer.error`) | the printer's status | true, false, false, false | The sentences on the print card in amber; the buttons come back only with the first |
 | `delivery.print_stop_lapsed`, `delivery.printer_did_not_stop`, `delivery.printer_refused_stop` | (in `print_stop.error`) | the printer's status, a delivery job's report | true | The sentences on the print card in amber; Stop print comes back |
 
 A final `cancelled` report with `stopped_by` is shown as stopped ("Stopped by Sam Rivera at
@@ -2030,6 +2117,7 @@ quietly, which the rules for repeating above make safe. Then:
 | `…/stop-following` | A delivery job past the start whose connector has not synced since the restart is stale once more than 40 seconds have passed since the restart, and may be stopped following from then |
 | `GET /api/printer/mine` | From the records, as before the restart |
 | `POST /api/printer/print-stop` | A print stop is written to the paired-printer record before it is answered. One asked before the restart is given to the connector at its next sync, and its minute counts from when it was asked, across the restart. A connector's word that it told the printer, lost to the restart, is said again at its next sync. `GET /api/printer` reads `current.print_stop` from the paired-printer record; for a print started at the printer, `print` is `null` and `stop_offered` `false` until the connector's next sync names its watch |
+| `POST /api/printer/warning-answer` | An answer is written to the printer record before it is answered, and goes on across the restart; its minute counts from when it was asked. `current.pause_warning` is `null` until the connector's next sync. A picture taken before the restart no longer counts, and a `bed` warning not yet answered needs a new one |
 
 A delivery job's deadlines run on across a restart: the 3 minutes to be collected and the 15
 from collection to the start are counted from the times its record holds. The day without word
@@ -2055,6 +2143,7 @@ after which the relay gives a print up starts again at a restart.
 | Every user's card for the print going on, and every user's Cancel sending and Stop following | `GET /api/printer`: `current.delivery`, for every user of the group |
 | How a print ended, and who stopped it | `GET /api/printer`: `last_print.ended`, `last_print.stopped_by`, `last_print.printer_fault`; the final report's `state`, `stopped_by`, `printer_fault` and `error` |
 | Whether to offer Stop print, and the id to name | `GET /api/printer`: `current.stop_offered`, `current.print` |
+| Which warning may be answered from the page, what it needs first, and what became of the answer | `GET /api/printer`: `current.pause_warning` |
 | Who asked a print stop, whether it is still on its way, and why it did not stop the print | `GET /api/printer`: `current.print_stop`; a delivery job's report: `print_stop` |
 | The layer reached, the stages and the fault's code, under a print's folded Details | The final report's `layer`, `total_layers`, `printer_stages_seen` and `printer_fault.code` |
 | A print's figures, only once they are this print's, and "not known yet" before | `GET /api/printer`: `current.percent`, `current.layer`, `current.total_layers`, `current.remaining_min`, each `null` until then; a delivery job's report: the same fields and `expected_s`, left out until then |
@@ -3285,3 +3374,73 @@ page's help lines, never its failure reports or printer lines.
 
 The page sends each at most once for each help id in a page load, on a budget of its own of
 four help lines a minute, apart from its failure reports' budget.
+
+## A camera picture
+
+A user asks for one picture from the printer's camera, and the page shows it. The relay's calls are
+[the relay and its caller's](relay-caller.md#camera-pictures). Both requests are signed in, carry the
+wizard's mark, check the current group and follow
+[the rules for every printer request](#rules-for-every-printer-request).
+
+**The printer object's `camera`** ([printers.json](examples/wizard-front/printers.json), the printer Shop H2S):
+`null` when PenguinSlicer knows of no camera it can read: the printer is not connected, has not
+reported yet, or is a model whose camera has another form. The page then shows no button. Otherwise:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `can_ask` | boolean | Whether a picture can be asked for now |
+| `why` | string or null | When it cannot: `camera_off` (LAN Only Liveview is off at the printer) or `connector_needs_restart` (the printer connector was started before it could take pictures) |
+
+A printer object without the field, from a front server of before, is read as `null`.
+
+**`POST /api/printer/printers/<id>/pictures`**, no body: ask for a picture. `202 {"picture",
+"printer"}` ([printer-picture-asked.json](examples/wizard-front/printer-picture-asked.json)), `picture` the
+picture's id, `i` and 16 lowercase hexadecimal digits. A user who asks while a picture of the printer is being
+taken is given that one. `404 delivery.printer_unknown`; `409 delivery.connector_offline`,
+`delivery.connector_needs_restart`, `delivery.camera_none`, `delivery.camera_off`;
+`429 delivery.rate_limited`, over 20 asks a minute for the user, which count toward no other limit. A repeat after a
+lost answer is safe.
+
+**`GET /api/printer/printers/<id>/pictures/<picture>`**, no query: fetch it. The front server
+holds the request up to 10 seconds while the picture is being taken. A `HEAD` here is `404`
+`front.no_such_request`: it would use the picture up and show none.
+
+| Status | Answer |
+|---|---|
+| `200` | The picture ([printer-picture.json](examples/wizard-front/printer-picture.json), its data shortened), with `Cache-Control: no-store` |
+| `202` | `{"picture", "printer", "state": "taking"}` ([printer-picture-taking.json](examples/wizard-front/printer-picture-taking.json)): ask again at once |
+| `404` | `delivery.picture_unknown`: no picture of this id for this user. It was fetched before, was kept too long, was asked for by somebody else, or the front server restarted. The page asks for a new one by itself, once |
+| `409`, `502` | `delivery.camera_off`; `delivery.picture_failed`, `delivery.picture_format` |
+| `429` | `delivery.rate_limited`, counted with the user's questions about the printer's status |
+
+| Field of the picture | Type | Meaning |
+|---|---|---|
+| `picture`, `printer` | string | The two ids |
+| `format` | string | `h264`: one complete picture as an Annex B byte stream that begins with its parameter sets, which the page decodes; or `jpeg` |
+| `data` | string | Its bytes in base64, at most 2,000,000 bytes before it |
+| `age_s` | number | The seconds since it was taken, when the answer was written. The page subtracts them from its own clock to show the time |
+| `light` | string | `as_it_was`, `turned_on` or `off` ([the connector and the relay](connector-relay.md#post-printerconnectorpicture)) |
+
+A `format` the page does not know, or one its browser cannot decode, is said plainly in place of
+the picture. No line of the log, no error report and nothing sent to Sentry holds a picture.
+
+### The page's line when a camera picture cannot be shown
+
+A picture that reached the page and could not be shown is known only to the page, so it says so once for
+each picture: `POST /api/reports/failure` with `what` `camera_picture_not_shown`, `printer` and
+`picture` (the two ids) and `reason`: `browser` (it has no decoder for the video), `format` (a
+`format` the page does not know) or `damaged` (the browser could not decode the picture)
+([report-failure-camera-picture-not-shown.json](examples/wizard-front/report-failure-camera-picture-not-shown.json)).
+A note: it goes to the log, never to Sentry, and carries nothing of the picture.
+
+### The codes of a camera picture
+
+| Code | Status | When | `retryable` | Example |
+|---|---|---|---|---|
+| `delivery.camera_none` | `409` | PenguinSlicer knows of no camera it can read on this printer | false | [printer-camera-none.json](examples/wizard-front/printer-camera-none.json) |
+| `delivery.camera_off` | `409` | The printer does not share its camera | false | [printer-camera-off.json](examples/wizard-front/printer-camera-off.json) |
+| `delivery.picture_unknown` | `404` | Above | true | [printer-picture-unknown.json](examples/wizard-front/printer-picture-unknown.json) |
+| `delivery.picture_failed` | `502` | The printer connector could not get a picture, or did not answer in time | true | [printer-picture-failed.json](examples/wizard-front/printer-picture-failed.json) |
+| `delivery.picture_format` | `502` | The camera sends video of another format | false | [printer-picture-format.json](examples/wizard-front/printer-picture-format.json) |
+
+Their sentences are [the error report's](error-report.md#printer-deliverys).

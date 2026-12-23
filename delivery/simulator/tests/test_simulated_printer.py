@@ -1584,3 +1584,35 @@ def test_a_waiting_print_is_stopped_too_and_without_stopped_the_ending_seen_play
 def test_a_scenario_with_a_stop_in_another_form_is_refused(scenario, says):
     with pytest.raises(ValueError, match=says):
         SimulatedPrinter(scenario)
+
+
+class TestAWarningAnswer(SimTestCase):
+    """The connector's own message, through the installed printer library and a real MQTT
+    connection: what no fake of the client shows is that a message at QoS 0 leaves and that the
+    printer's reply comes back."""
+    scenario = 'warning_answered'
+
+    def answered(self, command, error):
+        heard = self.link.warning_replies_heard
+        self.assertTrue(self.link.answer_warning(command, error, '0'))
+        self.wait_until(lambda: self.link.warning_replies_heard == heard + 1, 'the reply')
+        sequence, (reply,) = self.link.warning_replies()
+        self.assertEqual(reply['sequence_id'], sequence)
+        return reply['result']
+
+    def mark(self, mark):
+        self.wait_until(lambda: self.link._merged.print.get('err') == mark, f'the pause {mark}')
+
+    def test_resume_brings_the_warning_back_and_ignore_passes_it(self):
+        self.run_job()
+        self.step()
+        self.mark('405008072')
+        self.assertFalse(self.sim.step())                      # it stands until answered
+        self.assertEqual(self.answered('resume', 0x05008072), 'SUCCESS')
+        self.mark('505008072')
+        self.assertEqual(self.answered('ignore', 0x0500806E), 'FAIL')   # another warning's
+        self.assertEqual(self.answered('ignore', 0x05008072), 'SUCCESS')
+        self.mark('0')
+        self.assertEqual({qos for _command, qos in self.sim.warnings_answered}, {0})
+        self.step()
+        self.mark('80500806E')

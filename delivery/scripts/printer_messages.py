@@ -282,6 +282,9 @@ UNSURE_PATHS = {
     'print.care[].info': 'the figure of each care entry; meaning unknown, perhaps hours of use '
                          'of this printer',
     'print.2D.bs.bi[].tool_info.id': "a tool's id; meaning unknown",
+    'print.net.info[].mac': "the hardware address of the printer's network card, or a figure made "
+                            'from it: 16 hexadecimal digits with no separators, so MAC does not '
+                            'find it; seen from the H2S on Fri 2026-12-18',
 }
 UPLOADED_SUFFIX = '.gcode.3mf'
 ADDRESS = '192.0.2.1'
@@ -483,7 +486,7 @@ class Cleaner:
             cleaned = self.made(key, value)
         elif (key in PRINT_ID_KEYS or key in ACCOUNT_ID_KEYS) and value not in NO_ID:
             cleaned = self.made(key, value)
-        elif path in UNSURE_PATHS and value:
+        elif path in UNSURE_PATHS and value and not MAC.fullmatch(value):
             cleaned = self.made(path, value)
         elif key in NAME_KEYS and value:
             cleaned = NAME_KEYS[key]

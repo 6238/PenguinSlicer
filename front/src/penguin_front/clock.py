@@ -17,6 +17,11 @@ class RealClock:
     def now(self):
         return time.time()
 
+    def steady(self):
+        """Seconds since any fixed moment, never set back: the relay's camera pictures read it to
+        see `now()` set back (contracts/relay-caller.md, "The clock")."""
+        return time.monotonic()
+
     def sleep(self, seconds, stop=None):
         stop = stop if stop is not None else threading.Event()
         return stop.wait(seconds)

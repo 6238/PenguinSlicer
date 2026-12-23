@@ -1,0 +1,7 @@
+{
+  "code": "delivery.picture_format",
+  "message": "The camera of Shop H2S sends pictures PenguinSlicer cannot show yet.",
+  "remedy": "Check the printer in person.",
+  "retryable": false,
+  "detail": "picture i7c1e9a04b6d2f835 of printer p2179899153f1b1a3: unknown_format (the camera says H265/90000)"
+}

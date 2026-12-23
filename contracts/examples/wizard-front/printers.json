@@ -27,7 +27,8 @@
       "nozzles": [{"diameter_mm": 0.4, "flow": "standard"}],
       "revision": 2,
       "model_standing": "slicing_only",
-      "printer_warnings": []
+      "printer_warnings": [],
+      "camera": null
     },
     {
       "state": "free",
@@ -68,7 +69,8 @@
       "nozzles": [{"diameter_mm": 0.6, "flow": "high_flow"}, {"diameter_mm": 0.4, "flow": "standard"}],
       "revision": 5,
       "model_standing": "seen",
-      "printer_warnings": []
+      "printer_warnings": [],
+      "camera": {"can_ask": true, "why": null}
     },
     {
       "state": "printing",
@@ -85,6 +87,7 @@
         "print": "j5b20e7c4",
         "stop_offered": true,
         "print_stop": null,
+        "pause_warning": null,
         "percent": 61,
         "sent_percent": null,
         "layer": 122,
@@ -124,7 +127,8 @@
           "retryable": false,
           "detail": "the printer's report has fun 0x20000000 set"
         }
-      ]
+      ],
+      "camera": null
     }
   ],
   "connectors": [

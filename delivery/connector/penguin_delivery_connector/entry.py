@@ -26,14 +26,15 @@ from penguin_delivery_connector.commands import Commands
 
 #: Every module of the package, and the printer library, in the order they are imported.
 MODULES = tuple(f'penguin_delivery_connector.{name}' for name in (
-    'abilities', 'additions', 'certificate', 'commands', 'config', 'connection_change',
+    'abilities', 'additions', 'camera_pictures', 'camera_reader', 'certificate',
+    'chamber_light', 'commands', 'config', 'connection_change',
     'connection_check', 'debug_child', 'debug_mode', 'debug_signature', 'entry', 'file_removal',
     'last_connection', 'log_file', 'looking',
     'observe', 'outage', 'pairing',
     'paths', 'print_sighting', 'print_stop', 'printer',
     'printer_messages', 'printer_report', 'relay_client', 'retrying', 'run_loop', 'start_record',
     'system_check',
-    'telemetry', 'telling', '__main__')) + ('penguin_delivery_connector', 'bambulabs_api')
+    'telemetry', 'telling', 'warning_answer', '__main__')) + ('penguin_delivery_connector', 'bambulabs_api')
 
 
 def run(*, address, script, home, fetched, fetch_error, argv):

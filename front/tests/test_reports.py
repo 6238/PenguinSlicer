@@ -478,6 +478,8 @@ def test_each_what_has_its_kind_as_the_sentry_design_tabulates_it():
         "config_file_chosen": reports.KIND_NOTE,
         # and the History's Download (the stage 3 review's fixes)
         "config_history_downloaded": reports.KIND_NOTE,
+        # a camera picture the browser could not show
+        "camera_picture_not_shown": reports.KIND_NOTE,
         # the help overlay's two lines (the documentation's design, "New entities")
         "screen_help_opened": reports.KIND_NOTE, "screen_help_link_followed": reports.KIND_NOTE}
     assert set(reports.WHAT_KINDS) == set(reports.WHAT)

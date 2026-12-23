@@ -67,15 +67,15 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-preparing-yours.json](printer-preparing-yours.json) | The `200` answer to `GET /api/printer`: the asking user's own print while the printer prepares it, homing, its figures given at 0 percent and layer 0 of 74, the printer paired by its address and named by its model | 5 |
 | [printer-printing-yours.json](printer-printing-yours.json) | The `200` answer to `GET /api/printer`: the asking user's own print, at 38 percent | 5 |
 | [printer-busy-at-the-printer.json](printer-busy-at-the-printer.json) | The `200` answer to `GET /api/printer`: a print started at the printer's own screen | 5 |
-| [printer-waiting-for-person.json](printer-waiting-for-person.json) | The `200` answer to `GET /api/printer`: the user's own print waiting at its start because the plate is not in place, with the printer's fault, its figures not yet this print's | 5 |
-| [printer-waiting-with-hint.json](printer-waiting-with-hint.json) | The `200` answer to `GET /api/printer`: the user's own print waiting on `0500-8086`, the printer's fault carrying PenguinSlicer's own `hint` beside the printer's sentence | 5 |
+| [printer-waiting-for-person.json](printer-waiting-for-person.json) | The `200` answer to `GET /api/printer`: the user's own print waiting at its start because the plate is not in place, with the printer's fault, a warning of the set `bed` that cannot be answered from the page for want of a picture, its figures not yet this print's | 5 |
+| [printer-waiting-with-hint.json](printer-waiting-with-hint.json) | The `200` answer to `GET /api/printer`: the user's own print waiting on `0500-8086`, the printer's fault carrying PenguinSlicer's own `hint` beside the printer's sentence, and a warning of the set `camera` that may be answered from the page | 5 |
 | [printer-printing-anothers.json](printer-printing-anothers.json) | The `200` answer to `GET /api/printer`: another user's print, as every user of the group sees it | 5 |
 | [printer-gone-quiet.json](printer-gone-quiet.json) | The `200` answer to `GET /api/printer`: offline, with the user's followed print gone quiet | 5 |
 | [printer-offline-at-least.json](printer-offline-at-least.json) | The `200` answer to `GET /api/printer`: offline since before a restart of the front server | 5 |
 | [printer-free-after-stop.json](printer-free-after-stop.json) | The `200` answer to `GET /api/printer`: free, after another user's print was stopped at the printer's screen | 5 |
 | [printer-not-followed.json](printer-not-followed.json) | The `200` answer to `GET /api/printer`: offline, after the user stopped following a print | 5 |
 | [printer-rate-limited.json](printer-rate-limited.json) | The `429` answer to `GET /api/printer` and `GET /api/printer/mine` past their 120 a minute, and to a `POST /api/printer/deliveries` that repeats a live send, counted with them, sent with `Retry-After: 12` | 5 |
-| [printer-state-bucket-unreachable.json](printer-state-bucket-unreachable.json) | The `503` answer to `GET /api/printer`, `GET /api/printer/mine`, `POST /api/printer/pairing`, `DELETE /api/printer/pairing`, `POST /api/printer/deliveries`, `GET /api/printer/deliveries/<delivery>`, `GET …/events`, `POST …/cancel`, `POST …/stop-following`, `POST /api/printer/print-stop` and `POST /api/printer/connection-change` when the relay's call raises `StoreUnavailable`; the front server's own report, its detail naming the call | 5 |
+| [printer-state-bucket-unreachable.json](printer-state-bucket-unreachable.json) | The `503` answer to `GET /api/printer`, `GET /api/printer/mine`, `POST /api/printer/pairing`, `DELETE /api/printer/pairing`, `POST /api/printer/deliveries`, `GET /api/printer/deliveries/<delivery>`, `GET …/events`, `POST …/cancel`, `POST …/stop-following`, `POST /api/printer/print-stop`, `POST /api/printer/warning-answer` and `POST /api/printer/connection-change` when the relay's call raises `StoreUnavailable`; the front server's own report, its detail naming the call | 5 |
 | [printer-pairing-request.json](printer-pairing-request.json) | The body of `POST /api/printer/pairing` | 5 |
 | [printer-paired.json](printer-paired.json) | The `201` answer to `POST /api/printer/pairing` | 5 |
 | [printer-pairing-code-unknown.json](printer-pairing-code-unknown.json) | The `404` answer to `POST /api/printer/pairing`: a wrong code | 5 |
@@ -84,7 +84,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-pairing-bad-request.json](printer-pairing-bad-request.json) | The `400` answer to `POST /api/printer/pairing` whose body has no `code` that is a string; the front server's own report | 5 |
 | [printer-unpaired.json](printer-unpaired.json) | The `200` answer to `DELETE /api/printer/pairing` | 5 |
 | [printer-unpair-while-printing.json](printer-unpair-while-printing.json) | The `409` answer to `DELETE /api/printer/pairing` while a print is followed | 5 |
-| [printer-change-rate-limited.json](printer-change-rate-limited.json) | The `429` answer to `POST /api/printer/deliveries` that is not a repeat, `DELETE /api/printer/pairing`, `POST …/cancel`, `POST …/stop-following`, `POST /api/printer/print-stop` and `POST /api/printer/connection-change` past their 10 a minute together, sent with `Retry-After: 20` | 5 |
+| [printer-change-rate-limited.json](printer-change-rate-limited.json) | The `429` answer to `POST /api/printer/deliveries` that is not a repeat, `DELETE /api/printer/pairing`, `POST …/cancel`, `POST …/stop-following`, `POST /api/printer/print-stop`, `POST /api/printer/warning-answer` and `POST /api/printer/connection-change` past their 10 a minute together, sent with `Retry-After: 20` | 5 |
 | [printer-send-request.json](printer-send-request.json) | The body of `POST /api/printer/deliveries` | 5 |
 | [printer-send-accepted.json](printer-send-accepted.json) | The `202` answer to `POST /api/printer/deliveries` | 5 |
 | [printer-send-expired.json](printer-send-expired.json) | The `410` answer to `POST /api/printer/deliveries`: the sliced file has expired | 5 |
@@ -137,6 +137,12 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-print-stop-lapsed.json](printer-print-stop-lapsed.json) | The `200` answer to `GET /api/printer`: a print stop that did not reach the printer within its minute, with its error report | 5 |
 | [printer-print-stop-not-stopped.json](printer-print-stop-not-stopped.json) | The `200` answer to `GET /api/printer`: a print started at the printer, told to stop, still printing thirty seconds later | 5 |
 | [printer-print-stop-refused.json](printer-print-stop-refused.json) | The `200` answer to `GET /api/printer`: a print waiting for a person, told to stop, whose printer answered the stop message with a refusal (`delivery.printer_refused_stop`) | 5 |
+| [printer-warning-bed.json](printer-warning-bed.json) | The `200` answer to `GET /api/printer`: a print paused on a warning of the set `bed`, to be answered after a picture (`current.pause_warning`) | 5 |
+| [printer-warning-answer-accepted.json](printer-warning-answer-accepted.json) | The `202` answer to `POST /api/printer/warning-answer`: a warning of the set `camera` answered by the signed-in user | 5 |
+| [printer-warning-answer-refused.json](printer-warning-answer-refused.json) | The `200` answer to `GET /api/printer`: the printer refused the answer (`delivery.printer_refused_answer`) | 5 |
+| [printer-warning-answer-bad-request.json](printer-warning-answer-bad-request.json) | The `400` answer to `POST /api/printer/warning-answer` whose `answer` is neither of the two; the front server's own report | 5 |
+| [printer-warning-gone.json](printer-warning-gone.json) | The `409` answer to `POST /api/printer/warning-answer` naming a pause the printer has left | 5 |
+| [printer-warning-needs-picture.json](printer-warning-needs-picture.json) | The `409` answer to `POST /api/printer/warning-answer` for a warning of the set `bed` with no picture of this pause | 5 |
 | [printer-unreachable-no-answer.json](printer-unreachable-no-answer.json) | The `200` answer to `GET /api/printer`: the design's worked example 1, the incident of Sun 2026-12-06 at 2:20 pm, `no_answer` after the printer rejected the access code | 5 |
 | [printer-unreachable-access-code-rejected.json](printer-unreachable-access-code-rejected.json) | The `200` answer to `GET /api/printer`: the design's worked example 2, the printer back on its network and rejecting the access code | 5 |
 | [printer-unreachable-not-known.json](printer-unreachable-not-known.json) | The `200` answer to `GET /api/printer` for a printer connector of before: `unreachable` with the case `not_known`, its time "at least" | 5 |
@@ -204,6 +210,14 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-nozzles-invalid.json](printer-nozzles-invalid.json) | `delivery.nozzles_invalid` | stage 2 |
 | [printer-values-no-answer.json](printer-values-no-answer.json) | `delivery.values_no_answer` | stage 2 |
 | [printer-values-needs-restart.json](printer-values-needs-restart.json) | `delivery.connector_needs_restart` at once for the three values, from a printer connector that cannot be asked | stage 2 |
+| [printer-picture-asked.json](printer-picture-asked.json) | The answer to `POST /api/printer/printers/<id>/pictures` | camera pictures |
+| [printer-picture-taking.json](printer-picture-taking.json) | The answer to `GET /api/printer/printers/<id>/pictures/<picture>` while the picture is being taken | camera pictures |
+| [printer-picture.json](printer-picture.json) | Its answer with the picture, its data shortened | camera pictures |
+| [printer-camera-none.json](printer-camera-none.json) | `delivery.camera_none` | camera pictures |
+| [printer-camera-off.json](printer-camera-off.json) | `delivery.camera_off` | camera pictures |
+| [printer-picture-unknown.json](printer-picture-unknown.json) | `delivery.picture_unknown` | camera pictures |
+| [printer-picture-failed.json](printer-picture-failed.json) | `delivery.picture_failed` | camera pictures |
+| [printer-picture-format.json](printer-picture-format.json) | `delivery.picture_format` | camera pictures |
 | [printer-was-removed.json](printer-was-removed.json) | `delivery.printer_was_removed`, at a send | stage 2 |
 | [printer-too-many-printers.json](printer-too-many-printers.json) | `delivery.too_many_printers` | stage 2 |
 | [printer-too-many-connectors.json](printer-too-many-connectors.json) | `delivery.too_many_connectors` | stage 2 |
@@ -221,6 +235,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [report-failure-printer-case-printer.json](report-failure-printer-case-printer.json) | The page's line `printer_case_shown` naming `printer` | stage 2 |
 | [report-failure-catalog-lost-shown.json](report-failure-catalog-lost-shown.json) | The page's line `catalog_lost_shown` | stage 2 |
 | [report-failure-printer-type-none.json](report-failure-printer-type-none.json) | The page's line `printer_type_none` | stage 2 |
+| [report-failure-camera-picture-not-shown.json](report-failure-camera-picture-not-shown.json) | The page's line `camera_picture_not_shown` | camera pictures |
 
 The printer objects written before a printer that cannot be connected to was built carry its
 nine fields as the relay gives them for a printer connector that names no address and no

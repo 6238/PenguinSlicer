@@ -425,6 +425,32 @@ once; one that does not answer within fifteen seconds is said with Try again. Ne
 page nor the server asks again by itself. A test plants made-up values and searches the
 state bucket, every log line, the printed output and the Sentry stand-in for them.
 
+### Camera pictures
+
+*Built Wed 2026-12-23 against the simulated printer. No picture from a real printer has passed through
+it yet; [the calibration run](../docs/specs/2026-12-22-printer-camera-design.md#the-calibration-run)
+comes first.* Any user of the Onshape group can ask for one picture from a printer's camera. The relay
+passes the request to the printer connector in the answer to its next sync, which ends at once when it is
+being held. The printer connector opens the camera with the access code it already has, keeps the
+first complete picture, closes the camera and sends the picture, which the relay holds in memory until
+those who asked have it, two minutes at most. No picture is stored, logged or sent to Sentry.
+
+- **The light.** A chamber light the printer reports off is turned on for the picture and off again after
+  it. One that is on is left alone. Before it switches a light the printer connector writes a note on
+  its own disk, so that after a lost connection, a stop or a crash the light still goes off later. After five
+  minutes, or eight tries, it leaves the light as it is, since somebody may have turned it on for themselves. This is
+  the only thing the camera adds to what the printer connector sends the printer.
+- **A camera failure touches nothing else.** The work is done on a thread of its own: a sync, a print and
+  a print stop never wait for it, and a fault there ends as a sentence on the page.
+- **When a picture was taken** is counted from the printer connector's capture. The two computers' clocks are never compared, and any
+  error makes a picture look older than it is, never newer. The relay remembers for ten minutes who was
+  given which picture, so that a warning about the build plate is answered only after a look.
+- **An earlier printer connector** prints as before; the page says that it needs a restart to
+  use the camera. A model whose camera PenguinSlicer cannot read has no button. The P1 and A1 families are
+  such models today.
+- **The limits.** 20 requests a minute for each user, 15 seconds for the camera, 45 seconds for the
+  whole, and 2 MB for a picture.
+
 ### Sending to one of several printers
 
 A send names its printer, chosen on the Send step. Each printer holds its own delivery job,

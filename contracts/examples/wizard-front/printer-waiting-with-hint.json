@@ -14,6 +14,16 @@
       "print": "j8c03a5f1",
       "stop_offered": true,
       "print_stop": null,
+      "pause_warning": {
+        "id": "q5d0c3b7a91e2f486",
+        "set": "camera",
+        "answers": ["try_again", "ignore"],
+        "picture": null,
+        "todo": "Clean or uncover the camera, then press Try again. To print without its checks, press Ignore and continue.",
+        "risk": "The printer's camera checks may miss a problem with this print.",
+        "again": false,
+        "answer": null
+      },
       "percent": null,
       "sent_percent": null,
       "layer": null,
@@ -26,7 +36,7 @@
         "kind": "print_error",
         "hint": "This can also mean that something is still on the plate."
       },
-      "at_the_printer": "Fix the error showing on the printer's screen, then resume the print from the printer's screen. To stop the print instead, press Stop print.",
+      "at_the_printer": "Fix the error showing on the printer's screen, then resume the print from the printer's screen. If the same warning comes back and nothing is wrong, ignore it on the printer's screen. To stop the print instead, press Stop print.",
       "stale": false,
       "stale_age_s": null
     },
@@ -47,6 +57,7 @@
     "last_ending": null,
     "printer_notice": null,
     "model_standing": "seen",
-    "printer_warnings": []
+    "printer_warnings": [],
+    "camera": null
   }
 }
