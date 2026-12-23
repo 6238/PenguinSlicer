@@ -35,6 +35,12 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/run_lock.rs` | The lock on `run.lock`, the same one the Python connector takes |
 | `src/update.rs`, `src/swap.rs` | The update: asking, downloading, checking and trying the new file, then putting it in the place of the one that runs |
 | `src/interrupt.rs` | Ctrl-C before the connector runs |
+| `src/ports.rs`, `src/fakes.rs` | What the run loop needs from outside itself, as interfaces, and a fake of each for the tests. [The plan for the port](../../docs/plans/2026-12-23-rust-connector-port-plan.md#the-interfaces-fixed-first) says who implements which |
+| `src/printer_values.rs` | What is known or believed of a printer: every message whole, limits, waits and names, each marked seen, believed or a choice. `../connector/tests/fixtures/printer-values.json` holds both connectors to the same values |
+| `src/timing.rs` | The connector's own intervals, with the options of `run` the help does not show |
+| `src/system.rs` | The computer's clock, threads and chance |
+| `src/python_json.rs` | JSON, byte for byte as the Python connector writes it |
+| The modules of one line | Not ported yet. Each names the Python module it is for |
 | `src/wire.rs`, `src/bin/connector-test-build.rs` | The test build, which speaks the plan's [wire](../../docs/plans/2026-12-23-rust-connector-plan.md#the-wire) with the harness. It is behind the feature `test-build`, and no released file holds it |
 | `scripts/build.sh`, `scripts/pack.py`, `scripts/identity.py` | One system's file, the joining of the three into a connector version, and which code a checkout is |
 | `tests/` | The programs run whole against a server on loopback, on Python's standard library, and the test build started by the harness of printer delivery's tests |
@@ -54,6 +60,10 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
   after.
 - **The settings are read alike by both connectors.** `tests/fixtures/settings/` holds each form
   with the reading expected of it, and one test on each side holds its connector to them.
+- **No lock is held while an interface of `src/ports.rs` is called,** but for the few it names. The
+  harness runs a whole pass of the main loop inside one such call.
+- **A change to the Python connector fails a test until it is carried over here.**
+  `../tests/test_ported_from_python.py` says how.
 - **An interval is an option the help does not show,** as in the Python connector.
 
 ## Which code a file is of
