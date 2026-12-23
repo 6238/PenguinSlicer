@@ -15,6 +15,7 @@ import shutil
 import signal
 import stat
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -520,6 +521,13 @@ class TestRun(RunTestCase):
         ages = self.loops[-1].real_time
         self.assertIs(FakePrinterLink.instances[-1].kwargs['real_time'], ages)
         self.assertEqual(ages.now()[2], 1_789_300_000.0 + self.clock())   # the wall clock too
+
+    def test_on_the_computers_own_clock_the_one_that_counts_a_sleep_is_used_beside_it(self):
+        self.write_config()
+        with mock.patch.object(main_mod, 'time', mock.Mock(wraps=time, monotonic=self.clock)), \
+             mock.patch.object(main_mod, 'counts_sleep', lambda: lambda: 86_400.0):
+            self.run_run()
+        self.assertEqual(self.loops[-1].real_time.now()[1], 86_400.0)
 
     def test_one_tick_syncs_the_printers_snapshot_with_the_saved_token(self):
         self.write_config()
