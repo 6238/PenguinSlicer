@@ -31,6 +31,8 @@ test('the browser\'s name and version come from its brands, Chrome first, or els
     { browser: 'Chrome', browser_version: '131.0.6778.33' });
   assert.deepEqual(browserOf({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0' }),
     { browser: 'Firefox', browser_version: '133.0' });
+  assert.deepEqual(browserOf({ userAgentData: { brands: [{ brand: 'Chromium', version: '143' }, { brand: 'Brave', version: '143' }] }, userAgent: '' }),
+    { browser: 'Brave', browser_version: '143' });
   assert.deepEqual(browserOf({ userAgent: 'something else' }), { browser: 'unknown', browser_version: 'unknown' });
   assert.deepEqual(browserOf(undefined), { browser: 'unknown', browser_version: 'unknown' });
 });

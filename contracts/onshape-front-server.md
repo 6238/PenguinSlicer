@@ -379,6 +379,7 @@ type, or off its list, is left out of the written line; a field not named here i
 | `opened` | Once, when the page's code starts | `home`: `wizard` or `connect`. `context_fields`: the names of [the panel context](#the-panel-context)'s fields the page took, at most 12. `width_px`: the page's width. `framed`: whether the page is in a frame. `ancestor_origin`: the embedding page's origin as the browser gives it (`location.ancestorOrigins[0]`), at most 100 characters, or `null`. `target`: how the origin for messages was chosen, `ancestor`, `server` or `any`. `target_origin`: that origin, at most 100 characters, `*` for any. `storage`: `kept`, `refused` or `unknown`, whether the browser gave the page its storage. `storage_access`: what `document.hasStorageAccess()` answered, or `null` | yes |
 | `signin_window` | Each step of a trip by Connect | `state`: `pressed` (Connect pressed), `opened`, `blocked` (the browser gave no window), `message` (the window's message heard), `closed` (the window seen closed), `still_open_180` (180 seconds passed with it open). `ms`: milliseconds since `pressed`. With `message`: `outcome`, `signed_in` or `sign_in_failed`, and `code`, the report's code, at most 64 characters | yes |
 | `signin_check` | Each time the page asks who is signed in after a trip | `after`: `message`, `closed` or `still_open_180`. `outcome`: `signed_in`, `not_signed_in` or `no_answer`. `ms`: milliseconds since `pressed` | yes |
+| `storage_access` | Each time the Connect page asks the browser for the panel's cookies ([when](#a-browser-that-keeps-the-sign-in-from-the-panel)) | `when`: `start` or `press`. `outcome`: `refused` (by the browser), or, with access given, `signed_in`, `not_signed_in` or `no_answer`. `ms`: milliseconds the asking took, the user's answer included | yes |
 | `script_fault` | An error one of the Onshape integration's scripts did not catch | `where`: `connect`, `window_end` or `browser_half`. `detail`: the error's name and message, at most 300 characters | yes |
 | `message_heard` | Every `message` event the page hears, from any window and origin | `origin`: at most 100 characters. `accepted`: whether it came from the embedding window at an origin that passes the rule. `why_not`, when not: `not_parent`, `origin` or `not_an_object`. `message`: the message as JSON text, its first 16,384 characters. `cut`: `true` when it was longer. `repeats`: how many messages equal to this one came just before it and were not sent as lines | no |
 | `message_sent` | Every message to Onshape's page | `target_origin`. `message`: as above. `cut` | yes (the Connect page's `applicationInit`) |
@@ -479,6 +480,7 @@ brackets is the front server's to fill in; nothing else varies:
 <p id="connect-message" hidden></p>
 <p id="connect-remedy" hidden></p>
 <p><button id="connect" type="button">Connect</button></p>
+<p><a id="connect-tab" href="/" target="_blank" rel="noopener" hidden>Open PenguinSlicer in its own tab</a></p>
 </main>
 <script type="module" src="/open/connect.js"></script>
 </body></html>
@@ -503,8 +505,41 @@ follow the page id's when their settings are given. `connect.js` does the rest:
   two below) and leaves Connect in place.
 
 The blocked window's sentences, the Onshape integration's: "Your browser blocked the
-sign-in window." and "Allow pop-ups for Onshape (the icon at the right of the address
-bar) and press Connect again."
+sign-in window." and "Allow pop-ups for Onshape in your browser and press Connect again."
+
+### A browser that keeps the sign-in from the panel
+
+Safari, Firefox and Brave, as they are installed, do not send a page embedded in another
+site the cookie it has in a tab, and Chrome does not when its user blocks cookies from other
+sites ([what each documents](../docs/research/2026-12-23-other-browsers.md)). The cookie and
+its protections are the same for every browser. The Connect page asks the browser for the
+cookie by the one standard way, the Storage Access API, and never reads a browser's name:
+
+- at its start it asks `document.hasStorageAccess()`. When that is true, or the browser does
+  not have it, all that follows waits for a trip that signed in and left the panel signed out;
+- when it is false, the page calls `document.requestStorageAccess()` once, unasked, which
+  shows the user nothing: a browser that remembers its grant gives access, and any other
+  refuses. Signed in then, the page loads itself again as after a trip;
+- when it is false, a trip's address holds `press=1`: its window closes at a press of Continue.
+  A browser gives access only to a site whose own page the user has pressed or typed in;
+- a trip has signed in and the panel is still signed out when the window said `signed_in`, or
+  `hasStorageAccess()` was false and the window gave no failure, and `GET /api/me` answers
+  `401`. The page then says "Your browser keeps this panel signed out." and "Press Connect
+  again, and press Allow if your browser asks.", and shows `#connect-tab`;
+- the next press calls `requestStorageAccess()` in the click itself and opens no window.
+  Given access and signed in, the page loads itself again, which keeps the access, and notes in
+  `localStorage` (`penguinslicer.storage_access`) that access was given: a later panel's first
+  press asks the browser and opens no window;
+- refused, or in a browser with no such call, it says "Your browser does not let PenguinSlicer
+  sign in inside Onshape." and "Open PenguinSlicer in its own tab and upload your parts there.
+  Or allow cookies from other sites for Onshape in your browser's settings, then open this panel
+  again.", with `#connect-tab`; the next press makes the trip again. When access was noted as
+  given and is now refused, or is given and nobody is signed in, it says "You are not signed in
+  to PenguinSlicer." and "Press Connect again.";
+- before it loads itself the page notes in `sessionStorage` (`penguinslicer.connect_reload`) how
+  it was signed in and when. A load with `after` in its address that is the Connect page all the
+  same, less than 60 seconds later, does nothing unasked: it shows the sentences above. So no
+  browser can make the panel load without end.
 
 ### The small window's last page
 
@@ -530,11 +565,15 @@ itself." and there is no `window-end-report`. Failed, the sentences are the fail
 page's four, and `window-end-report` holds the error report as JSON, with every `<` written
 `<` so that no text of it ends the element.
 
+Signed in by a trip with `press=1`, the sentence is "You are signed in to PenguinSlicer. Press
+Continue to go back to Onshape.", followed by
+`<p><button id="window-end-continue" type="button">Continue</button></p>`.
+
 `window-end.js` sends the window's opener, when it has one, the message of
 [the callback](wizard-front-server.md#get-signincallback--onshapes-return),
 `{"penguinslicer": "signed_in"}` or `{"penguinslicer": "sign_in_failed", "report": <the
 report>}`, addressed to the page's own origin and no other, then closes the window 300
-milliseconds later. A window it cannot close stays, showing the sentences.
+milliseconds later, or, when the page has `#window-end-continue`, at its press. A window it cannot close stays, showing the sentences.
 
 ## What the front server writes into a page
 
@@ -582,7 +621,7 @@ cookie or a secret. Examples of each, one object a line:
 
 | `event` | When | Fields |
 |---|---|---|
-| `panel_page` | Every `GET /` whose query has `in=onshape` | `page_id` (the one made for this answer). `answer`: `wizard`, `connect` or `needs_chrome`. `cookie`: `none`, `unreadable` or `read`. `user_key`, when read. `parameters`: for each parameter of the query, at most 24, `name` (at most 40 characters) with its [shape](#the-shape-of-a-value), and `value` when the value is 24 hexadecimal characters or the parameter is `in`, `workspaceOrVersion`, `locale`, `after`, or a `server` that passes the rule (at most 100 characters). `sec_fetch_site`, `sec_fetch_dest`: those headers, at most 40 characters each, or `null`. `referer_origin`: the origin of `Referer`, at most 100 characters, or `null`. `user_agent`: at most 200 characters. `after`: the parameter `after` when it has a page id's form |
+| `panel_page` | Every `GET /` whose query has `in=onshape` | `page_id` (the one made for this answer). `answer`: `wizard` or `connect`. `cookie`: `none`, `unreadable` or `read`. `user_key`, when read. `parameters`: for each parameter of the query, at most 24, `name` (at most 40 characters) with its [shape](#the-shape-of-a-value), and `value` when the value is 24 hexadecimal characters or the parameter is `in`, `workspaceOrVersion`, `locale`, `after`, or a `server` that passes the rule (at most 100 characters). `sec_fetch_site`, `sec_fetch_dest`: those headers, at most 40 characters each, or `null`. `referer_origin`: the origin of `Referer`, at most 100 characters, or `null`. `user_agent`: at most 200 characters. `after`: the parameter `after` when it has a page id's form |
 | `sign_in_trip` | As now, at `GET /signin` | Now also `window` (whether `window=1`) and `page_id` (the parameter `page`, when in its form) |
 | `sign_in` | As now, at a sign-in | Now also `window` and `page_id`, from the trip |
 | `error` | As now, for every error report answered | On a failed trip, now also `window` and `page_id` |
@@ -603,7 +642,7 @@ other line here holds a name.
 
 One line for each line of a batch the front server keeps. Its `event` is `panel_` and the
 line's `kind`: `panel_opened`, `panel_signin_window`, `panel_signin_check`,
-`panel_script_fault`, `panel_message_heard`, `panel_message_sent`, `panel_user_guard`,
+`panel_storage_access`, `panel_script_fault`, `panel_message_heard`, `panel_message_sent`, `panel_user_guard`,
 `panel_group_chosen`, `panel_pick_heard`, `panel_pick_sent`, `panel_pick_repeat`,
 `panel_pick_ended`,
 `panel_width`. Its fields are `page_id`, `seq`, `at_ms`, then `user_key` (or `signed_in`
@@ -636,7 +675,7 @@ the module that makes every request) as arguments and reaches nothing by itself.
 | `onshape-panel.js` | `createOnshapePanel({ context, post, listen, api, clock, lines, hash, badAnswer, repeat })` | The exchange with Onshape's page and the picks. `post(message, targetOrigin)` and `listen(handler)` are the window's seam, the handler given `{ data, origin, fromParent }`, `fromParent` whether the message came from the embedding window. `badAnswer(path, status, text)`, optional, is the wizard's maker of `wizard.bad_answer`. `repeat(click)`, optional, is the wizard's memory of clicks: given a click's memory, true when it raised the part that click brought before, and then nothing is sent. It gives `{ start(), enterParts(), leaveParts(), subscribe(listener), pending(), idle(), pageLeft() }` |
 | `onshape-panel.js` | `clickOf(context, pick)` | A click's memory, as text: the panel context's document, workspace or version, element and configuration with the pick's `selectionId`, `occurrencePath` and `workspaceMicroversionId`. Two clicks that say the same have the same memory; `null` when the pick has no `selectionId` or no `workspaceMicroversionId`, so that such a click is always exported |
 | `onshape-sentences.js` | `CLICK_A_PART`, `ARRIVING`, `NO_DOCUMENT`, `NOT_ANSWERED`, `WINDOW_BLOCKED`, `CONNECT`, `SIGN_IN_WITH_ONSHAPE` | The Onshape integration's sentences the page itself writes: "Click a part in Onshape."; "Arriving from Onshape…"; `{ message: "PenguinSlicer was opened without a document.", remedy: "Close this panel and open it from a Part Studio or an Assembly in Onshape." }`; `NOT_ANSWERED(name)`, a pick whose three tries are spent, "Onshape did not answer about <name>, so it was not added." (the part's name when the report named it, else "the part you clicked") and "Click the part again later."; the blocked window's two; the Connect button's word; the failed trip's button, "Sign in with Onshape" |
-| `open/connect-trip.js` | `createConnectTrip({ open, listen, clock, whoIsSignedIn, record, pageId, origin })` | The trip by Connect, for the Connect page's script and for the wizard's home in Onshape's panel alike: `{ press(), subscribe(listener) }`, the listener told `{ outcome: 'signed_in' }`, `{ outcome: 'failed', report }` or `{ outcome: 'blocked' }`. `press()` calls `open(address)` before anything else. `pageId` goes into the window's address; `origin` is the front server's own, the only origin a window's message is heard from; `listen`'s handler is given `{ data, origin, source }` |
+| `open/connect-trip.js` | `createConnectTrip({ open, listen, clock, whoIsSignedIn, record, pageId, origin, restricted })` | The trip by Connect, for the Connect page's script and for the wizard's home in Onshape's panel alike: `{ press(), subscribe(listener) }`, the listener told `{ outcome: 'signed_in' }`, `{ outcome: 'failed', report, withheld }` or `{ outcome: 'blocked' }`. `withheld`, true or absent, is a trip that signed in and left the panel signed out; `restricted()`, optional, is whether the browser said it keeps the cookies from the panel. `press()` calls `open(address)` before anything else. `pageId` goes into the window's address; `origin` is the front server's own, the only origin a window's message is heard from; `listen`'s handler is given `{ data, origin, source }` |
 | `open/connect-trip.js` | `WINDOW_NAME`, `WINDOW_FEATURES` | The small window's name, `penguinslicer_signin`, and its size, 520 by 720 |
 | `open/open-page.js` | `openedFields({ win, doc, context, home })`, `pageIdOf(content, makeOne)`, `faultText(error)`, `createWidthLine({ clock, readWidth, record })` | The fields of the line `opened`; the page id from its tag, else one of the page's own; an error's text for `script_fault`; the line `width`, at most once in 5 seconds |
 

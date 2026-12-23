@@ -28,6 +28,7 @@ main {
 main p { margin: 0 0 12px; max-width: 360px; }
 #connect-message { color: var(--danger); font-weight: var(--weight-strong); }
 #connect-remedy { color: var(--ink); }
+main a { color: var(--accent); }
 button {
   font: inherit; padding: 6px 16px; border-radius: 6px; cursor: pointer;
   border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink);

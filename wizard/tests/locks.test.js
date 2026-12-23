@@ -76,3 +76,9 @@ test('a request the browser refuses rejects, so the opening reports it', async (
   fake.fail = new DOMException('the lock manager is gone', 'InvalidStateError');
   await assert.rejects(webLocks(fake).tryHold('penguinslicer-plate/p1'), { name: 'InvalidStateError' });
 });
+
+test('a browser that refuses the page its locks holds the plate for nobody, and the page opens', async () => {
+  const fake = new FakeNavigatorLocks();
+  fake.fail = new DOMException('no lock manager', 'SecurityError');
+  assert.equal(typeof await webLocks(fake).tryHold('penguinslicer-plate/p1'), 'function');
+});

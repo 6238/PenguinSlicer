@@ -18,14 +18,16 @@ export const WINDOW_FEATURES = 'width=520,height=720';
 const CODE_CHARS = 64;
 
 // The address the small window opens: the trip, marked as made in the window, naming the page.
-export function signInAddress(pageId) {
-  return `/signin?window=1&page=${encodeURIComponent(pageId ?? '')}&return=${encodeURIComponent('/')}`;
+// `press`: the window's last page asks for a press of Continue before it closes, which a browser
+// that keeps the sign-in out of the panel wants before it lets the panel ask for it (connect-access.js).
+export function signInAddress(pageId, press = false) {
+  return `/signin?window=1&page=${encodeURIComponent(pageId ?? '')}${press ? '&press=1' : ''}&return=${encodeURIComponent('/')}`;
 }
 
 // The report shown when the page could not ask who is signed in once the window closed.
 const noAnswerReport = () => ({ code: 'onshape.no_answer', ...NO_ANSWER, retryable: true, detail: 'who is signed in: no answer after the sign-in window closed' });
 
-// createConnectTrip({open, listen, clock, whoIsSignedIn, record, pageId, origin}):
+// createConnectTrip({open, listen, clock, whoIsSignedIn, record, pageId, origin, restricted}):
 //   open(address)   opens the small window (window.open with WINDOW_NAME and WINDOW_FEATURES):
 //                   the window, or null when the browser gave none
 //   listen(handler) the window's message events: handler({data, origin, source})
@@ -35,11 +37,14 @@ const noAnswerReport = () => ({ code: 'onshape.no_answer', ...NO_ANSWER, retryab
 //   record(kind, fields)  a line of the page's (signin_window, signin_check)
 //   pageId          the page id, named in the trip's address
 //   origin          the front server's own origin, the only one a message is heard from
+//   restricted()    whether the browser said it keeps the panel's cookies from it: the trip then asks
+//                   for the press of Continue
 // press(): makes the trip. subscribe(listener): told {outcome: 'signed_in', me},
-// {outcome: 'failed', report} or {outcome: 'blocked'}, once a trip.
-export function createConnectTrip({ open, listen, clock, whoIsSignedIn, record, pageId, origin }) {
+// {outcome: 'failed', report, withheld} or {outcome: 'blocked'}, once a trip. `withheld`: the trip may
+// well have signed in, and the browser keeps the cookie from the panel.
+export function createConnectTrip({ open, listen, clock, whoIsSignedIn, record, pageId, origin, restricted = () => false }) {
   const listeners = new Set();
-  let trip = null;          // {window, pressedAt, timer, heardReport, ended, checkedOpen}
+  let trip = null;          // {window, pressedAt, timer, heardReport, heardSignedIn, ended, checkedOpen}
 
   const ms = (t) => Math.max(0, Math.round(clock.now() - t.pressedAt));
   const tell = (event) => { for (const listener of [...listeners]) listener(event); };
@@ -72,7 +77,8 @@ export function createConnectTrip({ open, listen, clock, whoIsSignedIn, record, 
         const answer = await check(t, 'closed');
         if (t.ended) return;
         const report = t.heardReport ?? (answer.outcome === 'not_signed_in' ? answer.report : noAnswerReport());
-        finish(t, { outcome: 'failed', report });
+        const withheld = answer.outcome === 'not_signed_in' && !t.heardReport && (t.heardSignedIn || restricted());
+        finish(t, { outcome: 'failed', report, ...(withheld ? { withheld } : {}) });
         return;
       }
       if (!t.checkedOpen && clock.now() - t.pressedAt >= CHECK_OPEN_S * 1000) {
@@ -97,15 +103,16 @@ export function createConnectTrip({ open, listen, clock, whoIsSignedIn, record, 
       ...(report && typeof report.code === 'string' ? { code: Array.from(report.code).slice(0, CODE_CHARS).join('') } : {}),
     });
     if (report) t.heardReport = report;
+    if (said === 'signed_in') t.heardSignedIn = true;
     check(t, 'message');
   });
 
   return {
     press() {
       if (trip) finish(trip, null);       // a press while a trip runs starts it afresh
-      const t = { window: null, pressedAt: clock.now(), timer: null, heardReport: null, ended: false, checkedOpen: false };
+      const t = { window: null, pressedAt: clock.now(), timer: null, heardReport: null, heardSignedIn: false, ended: false, checkedOpen: false };
       let opened = null;
-      try { opened = open(signInAddress(pageId)); } catch { opened = null; }
+      try { opened = open(signInAddress(pageId, restricted())); } catch { opened = null; }
       record('signin_window', { state: 'pressed', ms: 0 });
       if (!opened) {
         record('signin_window', { state: 'blocked', ms: ms(t) });

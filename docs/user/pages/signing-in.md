@@ -63,7 +63,7 @@ straight away, with nothing about signing in. There you stay signed in for as lo
 stay signed in to Onshape.
 
 If the browser blocks the small window, the panel says "Your browser blocked the sign-in window."
-and "Allow pop-ups for Onshape (the icon at the right of the address bar) and press Connect again."
+and "Allow pop-ups for Onshape in your browser and press Connect again."
 Chrome keeps that permission for the Onshape tab, not for PenguinSlicer.
 
 If the small window closes without signing you in, the panel shows the same messages as the failed
@@ -78,6 +78,26 @@ If your sign-in runs out while the panel is open, **Connect** appears in place o
 content. Press it. Once the small window closes with you signed in, the step comes back and
 PenguinSlicer repeats what it was doing.
 
+### Connect in Safari, Firefox and Brave
+
+These browsers keep a panel inside another site signed out until you allow it. Chrome does the same
+if you block cookies from other sites. So **Connect** takes one step more there:
+
+1. Press **Connect** and sign in as above. The small window says "You are signed in to
+   PenguinSlicer. Press Continue to go back to Onshape." Press it.
+2. The panel says "Your browser keeps this panel signed out." and "Press Connect again, and press
+   Allow if your browser asks." Do so. The Parts step opens.
+
+Next time, the panel opens by itself or after one press of **Connect**. If it says "You are not
+signed in to PenguinSlicer." and "Press Connect again.", your sign-in ran out or the browser took its
+permission back.
+
+Some browsers refuse, and Brave is expected to. The panel then says "Your browser does not let
+PenguinSlicer sign in inside Onshape." and "Open PenguinSlicer in its own tab and upload your parts
+there. Or allow cookies from other sites for Onshape in your browser's settings, then open this panel
+again." The link under it, **Open PenguinSlicer in its own tab**, opens the tab. It does everything
+the panel does except take clicks from Onshape.
+
 ### A different person at the same computer
 
 PenguinSlicer follows Onshape. When the person signed in to Onshape is not the one PenguinSlicer
@@ -87,11 +107,17 @@ person's stored parts. Nobody is shown another person's work.
 
 ## Browsers
 
-Chrome is the supported browser. Edge is tested and works. Firefox is not tested.
+Chrome is the supported browser. Edge is tested and works.
 
-PenguinSlicer refuses Safari, in a tab and in Onshape's right panel, because parts of it cannot be relied
-on there. Safari shows a plain page: "PenguinSlicer needs Chrome." and "It does not work in Safari.
-Open this address in Chrome; Edge works too."
+Safari, Firefox and Brave are expected to work, going by what their makers document, but nobody has
+tested them. In a tab they work like Chrome. In Onshape's right panel, Safari and Firefox need
+[one more press](signing-in.md#connect-in-safari-firefox-and-brave), and Brave needs you to allow cookies from
+other sites for Onshape. If something does not work in one of them, use Chrome, and
+[report it](when-something-goes-wrong.md#reporting-a-problem).
+
+Internet Explorer cannot run PenguinSlicer, and neither can an old version of another browser.
+You see "PenguinSlicer does not work in this browser. Use a current version of Chrome, Edge,
+Firefox, Safari or Brave."
 
 ## Sign out
 

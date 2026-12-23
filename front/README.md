@@ -239,10 +239,8 @@ not leave again by itself; so a browser that withholds the cookie cannot repeat 
 without end. The screens are in [the wizard's guide](../wizard/README.md#signing-in).
 
 **Browsers.** Chrome is the supported browser and Edge is tested
-([the wizard's guide](../wizard/README.md#browsers-other-than-chrome)). Safari is not
-supported, in Onshape's panel or outside it: the front server gives a user of Safari a
-plain page saying that PenguinSlicer needs Chrome, and none of the wizard's code, which
-cannot be relied on there.
+([the wizard's guide](../wizard/README.md#browsers-other-than-chrome)). Every browser gets the
+same pages; the front server refuses none.
 
 ### Who may sign in
 
@@ -433,6 +431,14 @@ there is PenguinCAM's, because it is known to work in production.
   depend on that message: it also watches the window and, once it has closed, asks the
   front server who is signed in. One click, the first time in a browser, is what is built;
   a trip the user never sees is not tried in this phase.
+- **Some browsers keep the cookie from the panel.** Safari, Firefox and Brave do so as they
+  are installed, and Chrome does when its user blocks cookies from other sites. The Connect
+  page then asks the browser for the cookie at a second press of Connect. Safari and Firefox are
+  expected to give it, Safari after asking the user. Brave refuses, and the page says so and
+  offers PenguinSlicer in a tab of its own, where every browser signs in as usual. In such a
+  browser the small window ends with a Continue button, since a browser gives the cookie only
+  to a site the user has pressed something in. The cookie is the same for every browser
+  ([what each browser documents, and the open choice about Brave](../docs/research/2026-12-23-other-browsers.md)).
 - **Only Onshape may show the pages in a frame.** Hosted, every page may be framed by any
   secure host under Onshape's own name (as PenguinCAM allows in production: a company on
   Onshape's Enterprise plan has a host of its own) and by nothing else. On one machine a
@@ -2501,7 +2507,7 @@ These are the front server's own.
 | The cookie is missing, unreadable or thirty days past its last use | Nothing, if they are signed in to Onshape: the page makes the trip to Onshape by itself and returns to the same step. The first time in a browser, Onshape's approval page; inside the panel, the Connect button | Nothing, or approve, or press Connect |
 | Onshape refused the sign-in, the user refused Onshape's request, or the returned value was not the one sent | In place of the step: that PenguinSlicer could not sign them in with Onshape, what is specific, and that their work is kept in the browser, with the button Sign in with Onshape | Try again |
 | Onshape did not answer during a sign-in | The same, saying that Onshape did not answer | Try again |
-| The browser is Safari | A plain page saying that PenguinSlicer needs Chrome | Open it in Chrome |
+| The browser keeps the cookie from Onshape's panel and refuses to give it | In the panel: "Your browser does not let PenguinSlicer sign in inside Onshape.", with a link that opens PenguinSlicer in its own tab | Use the tab, or allow cookies from other sites for Onshape |
 | The request names no Onshape group, or one the user is not in even after their groups were read again | "You are not in that Onshape group." and "Choose one of your own Onshape groups and try again." The page then takes the first of the user's Onshape groups by itself and says so | Outside Onshape, choose another Onshape group in the header |
 | A changing request without the wizard's mark | Nothing, in honest use; this is the refusal of another site's attempt | Nothing |
 | Another user saved the configuration first | That another user saved first, and what they changed | Make the change again |
@@ -2933,7 +2939,6 @@ of PenguinSlicer's own to try it with:
 - the defences against requests from other sites in the hosted service: the wizard's mark and
   the front server's own address on every request that changes something, no answer
   readable by another site, and only Onshape allowed to show a page in a frame;
-- the plain page for Safari;
 - the refusal to start with the development identity on Railway, and the test that no
   command in the repository that starts the hosted front server turns it on;
 - a calibration run of the stand-in for Onshape: one command, run by hand once the app's
@@ -2949,7 +2954,7 @@ documentation site, built with the user documentation
 ([The documentation site](#the-documentation-site)); the addresses phase 3 gave the first of
 them are redirects to it.
 
-The plain pages (the failed sign-in page, the signed-out page and the Safari page) are not
+The plain pages (the failed sign-in page and the signed-out page) are not
 yet in the wizard's look: they carry the name PenguinSlicer as a heading, their sentences
 and their button, unstyled.
 
@@ -2991,8 +2996,7 @@ version to run.
   bucket ready but not yet made), with the three-day backstop and the ninety days for the
   log, which are rules set at R2;
 - signing in with Onshape outside Onshape: the trip that returns to the same step, the
-  three permissions, the thirty days extended by use, every call counted, signing out,
-  and the plain page for Safari;
+  three permissions, the thirty days extended by use, every call counted, and signing out;
 - the defences against requests from other sites;
 - the second cookie key, and the written procedure for replacing each secret;
 - the test that a record written by the previous front server is read by the new one, from
@@ -3210,8 +3214,8 @@ other sites and in a private window; and whether the trip to Onshape can be made
 the panel without the user seeing it. What is known: PenguinCAM's panel works this way
 in production with a cookie of the same kind, by a Connect button and a small window;
 the browser's storage, where the user's parts and layout are kept, depends on the same
-permission from Chrome. Why it matters: when Chrome withholds the cookie the panel
-cannot sign anyone in, and the user is left at the message of a failed sign-in. What
+permission from Chrome. Why it matters: when Chrome withholds the cookie the user has to
+press Connect a second time and allow it, or use a tab. What
 depends on it: whether the Connect button stays or the trip becomes invisible; and, if
 withholding is common, whether the panel needs a cookie that Chrome keeps separately
 for PenguinSlicer inside Onshape, at the cost of a user signing in once in the panel

@@ -2,7 +2,7 @@
 contracts/onshape-front-server.md, "The page id", "The Connect page", "What the front server
 writes into a page", `GET /open/<file>`).
 
-- `GET /` with `in=onshape` makes a page id, whatever it answers: the page for Safari, the
+- `GET /` with `in=onshape` makes a page id, whatever it answers: the
   wizard's page (signed in) with the panel's tags written into it, or the **Connect page**
   (no readable cookie), a plain page of the front server's whose one script is the Onshape
   integration's. Every such load writes the line `panel_page`, so that a page whose code
@@ -18,7 +18,6 @@ from html import escape
 
 from flask import Response, request
 
-from . import plain_pages
 from .answers import page_file
 from .context import context
 from .errors import FrontError
@@ -56,6 +55,8 @@ CONNECT_PAGE = (
     '<p id="connect-message" hidden></p>\n'
     '<p id="connect-remedy" hidden></p>\n'
     '<p><button id="connect" type="button">Connect</button></p>\n'
+    '<p><a id="connect-tab" href="/" target="_blank" rel="noopener" hidden>'
+    'Open PenguinSlicer in its own tab</a></p>\n'
     "</main>\n"
     '<script type="module" src="/open/connect.js"></script>\n'
     "</body></html>\n")
@@ -85,9 +86,7 @@ def panel_page():
     sent = request.cookies.get(session_cookie_name(settings))
     identity = identity_or_none()
     cookie = "none" if not sent else ("read" if identity is not None else "unreadable")
-    if plain_pages.is_safari(request.headers.get("User-Agent")):
-        answer, response = "needs_chrome", plain_pages.needs_chrome()
-    elif identity is not None:
+    if identity is not None:
         answer = "wizard"
         tags = panel_tags(settings, page_id).encode("utf-8")
         response = Response(ctx["pages"].index_for_panel(tags), 200, mimetype="text/html")
