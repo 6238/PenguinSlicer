@@ -225,13 +225,16 @@ def test_connect_a_click_in_onshape_and_the_part_on_the_parts_step_with_the_pane
                    panel_front.relay_key]:
         assert not any(secret in text for text in texts), "a secret is in the log folder"
 
-    # The story command reads the same folder: one heading for each page, the Connect page's
-    # first, the wizard's naming it, and the calls counted.
+    # The story command reads the same folder: one heading for each page, the
+    # wizard's naming the Connect page's, and the calls counted.
     story = subprocess.run(
         [FRONT_PYTHON, "-m", "penguin_front", "log", "--folder", str(panel_front.log_dir),
          "--report", "panel", "--since", "1h"],
         cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    headings = [text for text in story.splitlines() if text.startswith("page ")]
-    assert [h.split()[1].rstrip(":") for h in headings] == [connect_id, wizard_id], story
-    assert "4 calls to Onshape and 1 download" in headings[1], story
-    assert f"loaded after the Connect page {connect_id}" in headings[1], story
+    # (the pages' order is by the lines' `time`, held by front/tests/test_log_reading.py: here the
+    # machine's clock may step back between the two)
+    headings = {text.split()[1].rstrip(":"): text for text in story.splitlines()
+                if text.startswith("page ")}
+    assert set(headings) == {connect_id, wizard_id}, story
+    assert "4 calls to Onshape and 1 download" in headings[wizard_id], story
+    assert f"loaded after the Connect page {connect_id}" in headings[wizard_id], story

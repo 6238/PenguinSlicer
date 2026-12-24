@@ -240,6 +240,20 @@ class SliceService:
             running.close()
 
 
+def in_order_written(files, printed):
+    """The lines of the log's `files` (their texts, in any order) in the order they were written.
+    A file holds its lines in that order, and at least one that the front server printed as well
+    (`printer_messages_kept`, when all the others are kept from the output), so what it `printed`
+    puts the files in order. The lines' `time` does not: a machine whose clock is put right steps
+    back, and a call then reads as made before the one it followed."""
+    place = {}
+    for at, text in enumerate(printed):
+        place.setdefault(text, at)
+    held = [[text for text in file.splitlines() if text] for file in files]
+    held.sort(key=lambda texts: min(place[text] for text in texts if text in place))
+    return [json.loads(text) for texts in held for text in texts]
+
+
 def _each(previous, current):
     """Each process once, oldest first."""
     seen = []
@@ -346,12 +360,11 @@ class FrontServer:
         return self.start()
 
     def gathered(self):
-        """Every line in the log folder's files, in the order of their `time`: two files of
-        the same second are named in no order of writing."""
-        lines = []
-        for path in self.log_dir.rglob("*.jsonl"):
-            lines.extend(json.loads(text) for text in path.read_text().splitlines() if text)
-        return sorted(lines, key=lambda line: line.get("time", ""))
+        """Every line in the log folder's files, in the order they were written."""
+        printed = [line.text for running in _each(self.previous, self.running)
+                   for line in running.lines]
+        return in_order_written([path.read_text() for path in self.log_dir.rglob("*.jsonl")],
+                                printed)
 
     def close(self):
         for running in _each(self.previous, self.running):

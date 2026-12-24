@@ -320,6 +320,10 @@ file, nothing else.
     machine never looks like that. It ends the test and says what was waited for. An endless loop
     is found by the processor time it used, the one limit left, which a busy machine does not
     use up.
+  - The machine's clock may step back while a test runs: lines and files are read in the order they
+    were written, never sorted by a time in them.
+  - `make -C front|slice|delivery test-late [TESTS=<files>]` runs a fast suite with its threads
+    late on purpose: a test that reads something before it is done fails there at once.
   - A slow test is named at the end of the run (`SLOW: …`) and passes. It is a finding: confirm it
     on a quiet machine, and if it holds there, fix the slowness.
 - A failure's reason is written when it happens (`test_support/failures_at_once.py`), so a run that
