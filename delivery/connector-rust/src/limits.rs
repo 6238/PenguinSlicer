@@ -15,11 +15,11 @@ use crate::ports::length;
 /// As good as none: thirty years, which every system's own waits can still count.
 pub const NONE_S: f64 = 1e9;
 
-/// Whether the environment says that there are none.
+/// Whether the environment says that there are none. It says nothing to the modules' own tests.
 pub fn off() -> bool {
     static OFF: LazyLock<bool> =
         LazyLock::new(|| std::env::var_os("PENGUIN_CONNECTOR_LIMITS").is_some_and(|word| word == "off"));
-    *OFF
+    !cfg!(test) && *OFF
 }
 
 fn seconds_when(off: bool, limit_s: f64) -> f64 {
