@@ -21,15 +21,20 @@ from tests_browser.fake_front_server import FakeFrontServer
 
 DIST = Path(__file__).resolve().parent.parent / "dist"
 START = datetime.datetime(2026, 11, 28, 20, 0, tzinfo=datetime.timezone.utc)
+#: The page's time once it has opened, and how long its clock moves from the page's load to there:
+#: the rhythm of the longest ask of the opening (the printer's status, 10 s), whose second ask is
+#: then answered as a test begins, and the next due 10 s on.
+OPENED_AT = START + datetime.timedelta(minutes=10)
+OPENING_MS = 10_000
 #: Playwright's word for no limit. No wait of these tests has one: a slow machine makes a test slow,
 #: never wrong. Every wait is for an event that must come, and a test in which nothing can move any
 #: more is ended by test_support/slow_and_stuck.py, which does not judge it by how long it took.
 NO_LIMIT = 0
 #: How often a page waited for (`Wizard.until`) looks whether it is there yet.
 UNTIL_LOOK_MS = 10
-#: The page's fetches whose answer has not begun to arrive, counted by a wrapper put round
-#: `window.fetch` before the page loads (a stream counts until its first bytes): what Wizard waits
-#: to be none before it moves the page's clock on.
+#: The page's fetches on their way, counted by a wrapper put round `window.fetch` before the page
+#: loads: from the request to its answer's first bytes, and while the page reads the answer whole (a
+#: stream is not read whole). What Wizard waits to be none before it moves the page's clock on.
 FETCHES_IN_FLIGHT_NAME = "__penguinTestFetchesInFlight"
 FETCHES_IN_FLIGHT = f"""(() => {{
   const fetch = window.fetch.bind(window);
@@ -41,8 +46,22 @@ FETCHES_IN_FLIGHT = f"""(() => {{
     answer.then(settle, settle);
     return answer;
   }};
+  for (const whole of ['arrayBuffer', 'blob', 'bytes', 'json', 'text']) {{
+    const read = Response.prototype[whole];
+    if (!read) continue;
+    Response.prototype[whole] = function (...args) {{
+      window.{FETCHES_IN_FLIGHT_NAME} += 1;
+      const settle = () => {{ window.{FETCHES_IN_FLIGHT_NAME} -= 1; }};
+      const content = read.apply(this, args);
+      content.then(settle, settle);
+      return content;
+    }};
+  }}
 }})();"""
 
+
+#: The most a page's clock moves in one go in `Wizard.move`: well under an attempt's 15 s.
+MOVE_STEP_MS = 5000
 
 #: For a page left on the browser's own clock: a timer of LONG_MS or more never fires. Each such timer
 #: of the page is a limit (an attempt's 15 s, a stream silent for 45 s, a message shown for 8 s), and
@@ -191,8 +210,10 @@ class Wizard:
         page.add_init_script("Math.random = () => 0.5;")
         if fake_clock:
             page.add_init_script(FETCHES_IN_FLIGHT)
+            # Time in the page moves only when a test moves it, from before the page loads, so no
+            # request of the opening grows old however long it takes.
             page.clock.install(time=START)
-            stop_clock_where_it_is(page)
+            page.clock.pause_at(OPENED_AT - datetime.timedelta(milliseconds=OPENING_MS))
         else:
             page.add_init_script(NO_LONG_TIMERS)
         page.set_viewport_size({"width": width, "height": height})
@@ -200,12 +221,9 @@ class Wizard:
         self.wait_opened()
         self.main = main_module()
         if fake_clock:
-            # Time in the page moves only when a test moves it, from before the page loads: a clock
-            # that ran while the page opened let an attempt's limit pass on a slow machine. The jump
-            # of ten minutes fires every timer due before it, an attempt's limit among them, so it
-            # waits for every request of the opening to be answered.
-            self.until(f"return window.{FETCHES_IN_FLIGHT_NAME} === 0;")
-            page.clock.pause_at(START + datetime.timedelta(minutes=10))
+            # What the opening left due: its first frames, and the first ask of a rhythm.
+            self.move(OPENING_MS)
+            self.answered()
         self.opening_requests = len(server.request_headers)            # the requests the opening made
 
     def phase_2_printer(self, message):
@@ -237,6 +255,30 @@ class Wizard:
         """Waits until `condition`, the body of a function of (wizard, arg), is true (`until_true`)."""
         with waiting_for(lambda: f"the page, whose problems are {self.problems}"):
             until_true(self.page, self.main, condition, arg, limit_s)
+
+    def answered(self):
+        """Waits until every request the page has made is answered: a move of the clock past an
+        attempt's limit would abort one still on its way."""
+        self.until(f"return window.{FETCHES_IN_FLIGHT_NAME} === 0;")
+
+    def move(self, ms):
+        """Moves the page's clock on by `ms`, MOVE_STEP_MS at a time, each once every request is
+        answered: moved past an attempt's limit in one go, with an ask the page makes on the way
+        (the printer's status, every 10 s), the page would give up an answer that was coming."""
+        for step in [MOVE_STEP_MS] * (ms // MOVE_STEP_MS) + [ms % MOVE_STEP_MS]:
+            self.answered()
+            self.page.clock.run_for(step)
+
+    def move_until(self, condition, step_ms):
+        """Moves the page's clock on by `step_ms`, again and again, until `condition` is true, as
+        `until` has it: for what the page does on its clock (a frame, a closed stream opened again).
+        The steps are not counted, since what else it needs (the geometry worker, an answer) comes
+        after as many as the machine makes in the meantime; no step is made while a request is on
+        its way."""
+        with waiting_for(lambda: f"the page, its clock moving, to reach: {condition}; its problems: {self.problems}"):
+            while not self.run(f"return Boolean((() => {{ {condition} }})());"):
+                self.answered()
+                self.page.clock.run_for(step_ms)
 
     def run(self, body, arg=None):
         """Runs `body`, the text of an async function of (wizard, arg), against the running wizard."""

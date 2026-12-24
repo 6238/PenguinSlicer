@@ -64,7 +64,7 @@ def test_the_form_is_in_the_details_with_no_printer_and_pairs_with_the_code_in_s
     assert pop.locator(".pp-unpair-link").inner_text() == "Unpair this printer"
     # unpaired in the same page, the form comes back with its field emptied and Pair off
     printer_server.set_printer(example("printer-free.json"))
-    w.page.clock.run_for(10_000)
+    w.move(10_000)
     w.until("return wizard.store.get().printerStatus.printer.state === 'free';")
     w.page.click("#pstat-pop .pp-unpair-link")
     w.page.locator(".confirm-pop .btn", has_text="Unpair").click()
@@ -135,7 +135,7 @@ def test_too_many_wrong_codes_turn_the_field_and_pair_off_for_the_wait(page, pri
     assert error.inner_text() == "Too many wrong codes. Wait a minute, then try again."
     assert w.page.locator("#pp-code").is_disabled()
     assert w.page.locator("#pstat-pop .pp-pair button").is_disabled()
-    w.page.clock.run_for(40_000)
+    w.move(40_000)
     assert w.page.locator("#pp-code").is_disabled()
     w.page.clock.run_for(1_000)
     w.until("return !document.getElementById('pp-code').disabled;")
@@ -149,7 +149,7 @@ def test_a_code_being_typed_and_its_focus_outlive_the_answers_of_the_status(page
     w.page.click("#pp-code")
     w.page.keyboard.type("b6mq")
     shown = w.run("return wizard.store.get().printerStatus.answeredAt;")
-    w.page.clock.run_for(10_000)
+    w.move(10_000)
     # the next answer of GET /api/printer has been shown, and the details drawn afresh from it
     w.until("return wizard.store.get().printerStatus.answeredAt > arg;", shown)
     assert w.page.locator("#pp-code").input_value() == "b6mq"
@@ -220,7 +220,7 @@ def test_unpair_is_off_with_its_line_while_a_followed_print_goes_on(page, printe
     assert not is_danger_red(w, "#pstat-pop .pp-unpair-line"), "the line of a print going on is not a refusal"
     # a print started at the printer is not PenguinSlicer's to follow
     printer_server.set_printer(example("printer-busy-at-the-printer.json"))
-    w.page.clock.run_for(10_000)
+    w.move(10_000)
     w.until("return wizard.store.get().printerStatus.printer.current.from_penguinslicer === false;")
     assert not link.is_disabled()
     assert w.page.locator("#pstat-pop .pp-unpair-line").is_hidden()

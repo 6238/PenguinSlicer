@@ -258,7 +258,7 @@ def test_stop_following_in_the_printer_details_for_the_sender_only(page, printer
     other = example("printer-gone-quiet.json")
     other["printer"]["current"].update(sender={"name": "Sam Rivera", "you": False}, delivery=None)
     printer_server.set_printer(other)
-    w.page.clock.run_for(10_000)
+    w.move(10_000)
     w.until("return wizard.store.get().printerStatus.printer.current.delivery === null;")
     assert w.page.locator("#pstat-pop .pp-stop").is_hidden()
     assert w.problems == []
@@ -278,7 +278,7 @@ def test_stop_following_in_the_printer_details_refused_by_the_rate_limit_says_so
     assert line.get_attribute("role") == "alert"
     assert stop.is_disabled(), "off for the wait"
     assert len([p for (m, p, b) in printer_server.bodies if p.endswith("/stop-following")]) == 1
-    w.page.clock.run_for(30_000)
+    w.move(30_000)
     w.until("return document.querySelector('#pstat-pop .pp-stop-error').hidden;")
     assert not stop.is_disabled()
     assert no_sideways_scroll(w.page) == []
@@ -358,12 +358,12 @@ def test_a_restart_of_the_front_server_keeps_the_cards_last_figures_until_a_repo
     # `printing` with none of the printer's word, which the card shows by its head. The pause's
     # report comes 30 s later and the restart 40 s after it (each shorter than the stream's
     # silence), across a minute: the expected finish stays as of the kept figures' arrival
-    w.page.clock.run_for(30_000)
+    w.move(30_000)
     printer_server.feed_delivery(ID, report(60, stage="waiting_for_person", stage_label="The printer is waiting for someone",
                                           printer_stage="paused_filament_runout", waiting_label="Filament ran out",
                                           at_the_printer="Load new filament."))
     w.until("return document.querySelector('#send-live .pc-state').textContent.startsWith('Waiting for a person');")
-    w.page.clock.run_for(40_000)
+    w.move(40_000)
     printer_server.restart(50)
     w.until("return document.querySelector('#send-live .pc-state').textContent === 'Printing';")
     assert card(w).locator(".pc-pct").inner_text() == "38%", "the last figures kept"
@@ -421,12 +421,12 @@ def test_unpairing_drops_the_last_print_note_and_a_new_pairing_never_brings_it_b
     printer_server.set_printer(free)
     w.run("await wizard.printerStatus.refresh();")
     w.until(FINISHED)
-    w.page.clock.run_for(60_000)
+    w.move(60_000)
     printer_server.set_printer(example("printer-unpaired.json"))
     w.run("await wizard.printerStatus.refresh();")
     w.until(GONE)
     # paired again: the front server's last_print still names the print of the earlier pairing
-    w.page.clock.run_for(60_000)
+    w.move(60_000)
     printer_server.set_printer(free)
     w.run("await wizard.printerStatus.refresh();")
     w.until(GONE)
@@ -477,6 +477,7 @@ def test_stop_print_asks_first_keep_printing_changes_nothing_then_stopping(page,
     w.page.locator(".confirm-pop").get_by_role("button", name="Stop print").click()
     w.until("return document.querySelector('#send-live .pc-halt')?.textContent === 'Stopping…';")
     assert card(w).locator(".pc-halt").is_disabled()
+    printer_server.until_asked("/api/printer/print-stop", 1)
     assert stop_prints(printer_server) == [{"print": ID}]
     assert sideways_scroll_at(w, [320, 680]) == {}
     assert w.problems == []
@@ -505,6 +506,7 @@ def test_another_user_stops_a_print_from_its_card(page, printer_server):
     assert confirm.locator("p").inner_text() == "Stop Sam Rivera's print of 8 instances of Gusset Plate? This cannot be undone."
     confirm.get_by_role("button", name="Stop print").click()
     w.until("return document.querySelector('#send-live .pc-halt')?.textContent === 'Stopping…';")
+    printer_server.until_asked("/api/printer/print-stop", 1)
     assert stop_prints(printer_server) == [{"print": ID}]
     assert w.problems == []
 
@@ -529,6 +531,7 @@ def test_a_camera_warning_is_ignored_from_the_users_own_card_after_its_question(
     w.until("return document.querySelector('#send-live .pc-warning-lines') !== null;")
     assert card(w).locator(".pc-warning-lines").inner_text() == "You pressed Ignore and continue. Waiting for the printer."
     assert card(w).locator(".pc-answer").count() == 0
+    printer_server.until_asked("/api/printer/warning-answer", 1)
     assert [json.loads(b) for (m, p, b) in printer_server.bodies if p == "/api/printer/warning-answer"] == [
         {"print": ID, "warning": shown["pause_warning"]["id"], "answer": "ignore"}]
     assert w.problems == []

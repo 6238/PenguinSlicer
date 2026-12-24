@@ -244,7 +244,7 @@ def test_the_badge_goes_once_seen(page, printer_server):
     # report sent, on the paused clock.
     w = open_with(page, printer_server, example("printer-free.json"), width=320)
     printer_server.set_printer(with_news(example("printer-free.json")))
-    w.page.clock.run_for(10_000)
+    w.move(10_000)
     visible = "() => !document.querySelector('#pstat .pbadge').hidden"
     w.until("return !document.querySelector('#pstat .pbadge').hidden;")
     assert w.page.evaluate(visible) is True
@@ -306,7 +306,7 @@ def test_a_case_is_drawn_at_320_px_with_the_mockups_list_grey_block_and_small_fo
     w.page.keyboard.press("Escape")
     # the printer rejected the access code: its field open from the start
     printer_server.set_printer(unreachable("printer-unreachable-access-code-rejected.json"))
-    w.page.clock.run_for(10_000)
+    w.move(10_000)
     w.until("return wizard.store.get().printerStatus.printer.outage.case === 'access_code_rejected';")
     w.page.click("#pstat")
     assert pop.locator(".pp-field-access_code .pp-change-form").is_visible()
@@ -520,5 +520,5 @@ def test_against_a_front_server_of_phase_2_the_icon_is_hidden_and_not_asked_agai
     w.until("return wizard.store.get().printerStatus !== null;")
     assert icon(w)["hidden"] is True
     asked = sum(1 for p in front_server.requests if p.split("?")[0] == "/api/printer")
-    w.page.clock.run_for(60_000)
+    w.move(60_000)
     assert sum(1 for p in front_server.requests if p.split("?")[0] == "/api/printer") == asked == 1

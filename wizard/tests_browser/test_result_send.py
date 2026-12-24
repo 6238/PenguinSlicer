@@ -13,6 +13,8 @@ whole path on the page's real clock."""
 import hashlib
 import json
 
+from slow_and_stuck import waiting_for
+
 from tests_browser.conftest import Wizard
 from tests_browser.fake_front_server import SLICED, error_report, example, progress_event, stream, version_event
 from tests_browser.test_parts_step import box_stl, no_sideways_scroll
@@ -191,10 +193,7 @@ def test_a_sliced_file_the_preview_cannot_read_is_an_amber_message_in_place_of_t
     front_server.script("GET", FILE, (200, b"not a zip archive"))
     w = open_preview(page, front_server)
     w.until("return wizard.slicing.model().kind === 'done';")
-    for _ in range(200):
-        if w.run("return Boolean(document.querySelector('.preview-view-message .msg'));"):
-            break
-        w.page.clock.run_for(50)
+    w.move_until("return document.querySelector('.preview-view-message .msg') !== null;", 50)
     box = w.page.locator(".preview-view-message .msg.warn")
     assert box.locator(".what").inner_text() == "Something went wrong inside PenguinSlicer."   # the service's words
     assert box.locator(".todo").inner_text() == "Tell PenguinSlicer developers what you were doing when it happened."
@@ -209,7 +208,7 @@ def test_the_expired_message_replaces_the_result_at_its_moment_and_slice_again_s
     sliced_stream(front_server, expires_in_s=30)
     w = open_preview(page, front_server)
     w.until("return wizard.slicing.model().kind === 'done';")
-    w.page.clock.run_for(29_000)
+    w.move(29_000)
     assert w.page.locator("#preview-result").is_visible()
     w.page.clock.run_for(1_000)
     w.until("return wizard.slicing.model().kind === 'expired';")
@@ -290,7 +289,7 @@ def test_a_download_refused_as_expired_shows_the_front_servers_sentence_in_place
 
 def test_on_the_send_step_the_expired_message_takes_the_place_of_send_at_its_moment(page, front_server):
     w = open_send(page, front_server, expires_in_s=60)
-    w.page.clock.run_for(59_000)
+    w.move(59_000)
     assert w.page.locator("#final-action").is_visible()
     w.page.clock.run_for(1_000)
     w.until("return wizard.slicing.model().kind === 'expired';")
@@ -337,10 +336,9 @@ def test_a_second_press_while_a_download_is_under_way_does_nothing(page, front_s
     w.page.click("#btn-do")
     w.until("return true;")
     w.page.click("#btn-do")
-    for _ in range(100):                     # each ask is a round trip, in which the routes are told
-        if held:
-            break
-        w.run("return true;")
+    with waiting_for("the ask for the details of the slice"):
+        while not held:
+            w.run("return true;")            # each ask is a round trip, in which the routes are told
     assert len(held) == 1
     # the button looks busy while the details are on their way, and no longer once they are in
     assert w.page.locator("#btn-do").get_attribute("aria-busy") == "true"
@@ -383,11 +381,8 @@ def test_a_slice_that_ends_on_the_layout_step_draws_no_preview_until_the_step_is
     w.page.click("#btn-back")
     w.until("return wizard.store.get().step === 'layout';")
     first.release()
-    for _ in range(200):                     # the page reopens the stream that closed, on its clock
-        if w.run("return wizard.slicing.model().kind === 'done';"):
-            break
-        w.page.clock.run_for(500)
-    assert w.run("return wizard.slicing.model().kind === 'done';")
+    # the page reopens the stream that closed, on its clock
+    w.move_until("return wizard.slicing.model().kind === 'done';", 500)
     assert w.run("return wizard.previewStep.view() === null;")
     assert w.page.locator("#layer-readout").inner_text() == ""
     assert [p for (m, p, _) in front_server.bodies if p.startswith(FILE)] == []

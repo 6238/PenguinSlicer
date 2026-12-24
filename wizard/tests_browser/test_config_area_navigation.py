@@ -127,7 +127,7 @@ def test_the_gear_opens_the_area_on_printers_with_one_band_and_close_returns(wiz
     assert w.page.evaluate("document.activeElement.id") == "config-open"
     assert not w.run("return document.querySelector('#wiz-body').inert;")
     w.until("return wizard.store.get().configOpen === false;")
-    assert config_reads(front_server) == reads + 1, "leaving the area reads the page's configuration again"
+    assert front_server.until_asked("/api/configuration", reads + 1) == reads + 1, "leaving the area reads it again"
     assert w.problems == []
 
 

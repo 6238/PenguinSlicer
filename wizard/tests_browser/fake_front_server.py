@@ -940,6 +940,15 @@ class FakeFrontServer:
             self.request_arrived.wait_for(lambda: any(holds(*b) for b in self.bodies))
             return list(self.bodies)
 
+    def until_asked(self, path, times):
+        """Waits until `path` (without its query) has been asked for `times` times in all; the
+        times it has been. For a request that nothing on the page waits for."""
+        def asked():
+            return sum(1 for p in self.requests if p.split("?")[0] == path)
+        with waiting_for(lambda: f"{path} asked for {times} times; so far {asked()}"), self.request_arrived:
+            self.request_arrived.wait_for(lambda: asked() >= times)
+            return asked()
+
     def refuse_printers(self, method, path, file):
         """The next `method` request to `path` (stage 2's routes) is refused with that refusal
         example, at the status the contract gives it."""

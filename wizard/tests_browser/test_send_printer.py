@@ -202,7 +202,7 @@ def test_send_sends_the_slice_job_at_once_and_the_button_follows_the_users_plate
     assert headers["x-penguinslicer-wizard"] == "1"
     # the printer's status then shows the user's plate on its way: the button is off and says so
     printer_server.set_printer(mine_sending())
-    w.page.clock.run_for(10_000)
+    w.move(10_000)
     w.until("return wizard.sending.model().view.kind === 'mine';")
     assert text_of(w, "#btn-do") == "Sending…"
     assert w.page.locator("#btn-do").is_disabled()
@@ -409,7 +409,7 @@ def test_a_send_refused_shows_printer_deliverys_sentence_in_place_of_send_beside
     w.until("return document.querySelector('#send-live .print-card') !== null;")
     assert w.page.locator("#btn-do").is_disabled()
     # never sent again by itself
-    w.page.clock.run_for(60_000)
+    w.move(60_000)
     assert len(sends(printer_server)) == 1
 
 
@@ -431,7 +431,7 @@ def test_a_send_refused_by_the_rate_limit_shows_its_sentence_where_the_button_is
     error = w.page.locator("#send-errors .msg.error")
     error.wait_for(state="visible")
     assert w.page.locator("#btn-do").is_disabled()
-    w.page.clock.run_for(12_000)
+    w.move(12_000)
     w.until("return !document.getElementById('btn-do').disabled;")
     assert error.count() == 0
 
@@ -440,7 +440,7 @@ def test_the_send_step_with_a_printer_fits_each_width(page, printer_server):
     w = open_send_with(page, printer_server, example("printer-waiting-for-person.json"))
     assert sideways_scroll_at(w, [320, 480, 520, 680]) == {}
     printer_server.set_printer(example("printer-free.json"))
-    w.page.clock.run_for(10_000)
+    w.move(10_000)
     w.until("return wizard.sending.model().view.kind === 'ready';")
     assert sideways_scroll_at(w, [320, 480, 520, 680]) == {}
     text = w.page.locator("#wizard").inner_text().lower()
@@ -497,7 +497,7 @@ def test_a_send_refused_for_the_nozzle_shows_the_relays_sentence_once_in_place_o
     assert w.page.locator("#send-printer .msg.warn").count() == 1
     assert w.page.locator("#send-printer .msg.warn .what").inner_text() == refused["printer"]["for_plate"]["refusal"]["message"]
     assert w.page.locator("#btn-do").is_disabled()
-    w.page.clock.run_for(60_000)
+    w.move(60_000)
     assert len(sends(printer_server)) == 1
 
 
@@ -550,7 +550,7 @@ def test_print_from_lists_each_source_on_one_line_with_the_relays_preselection_a
     assert not w.page.locator("#btn-do").is_disabled()
     # the choice stands across the status's next answer, the same radio still in the page
     radio = group.locator("input[value='ams:0:1']").element_handle()
-    w.page.clock.run_for(10_000)
+    w.move(10_000)
     w.until("return wizard.store.get().printerStatus.answeredAt > 0;")
     assert radio.evaluate("(r) => r.isConnected && r.checked")
     w.page.click("#btn-do")

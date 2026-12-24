@@ -34,10 +34,8 @@ def test_a_slice_that_ends_after_an_instance_moved_on_the_layout_step_is_never_o
           "await wizard.layout.endDrag(); await wizard.layout.idle();")
     moved = w.run("return wizard.storage.plate().instances[0].x;")
     first.release()
-    for _ in range(200):                     # the page reopens the stream that closed, on its clock
-        if w.run("return wizard.store.get().step === 'layout' && wizard.slicing.model().kind === 'changed';"):
-            break
-        w.page.clock.run_for(500)
+    # the page reopens the stream that closed, on its clock
+    w.move_until("return wizard.store.get().step === 'layout' && wizard.slicing.model().kind === 'changed';", 500)
     assert w.run("return wizard.slicing.model().kind;") == "changed"
     assert w.run("return wizard.store.get().sliced;") is False
     # the Send tab is held on the Layout step, and nothing of the old slice is asked for
