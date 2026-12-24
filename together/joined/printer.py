@@ -90,9 +90,10 @@ class SimulatedPrinter:
         #: `--upload-bytes-per-second`: an upload read no faster, so that its share sent is
         #: seen; None reads as fast as it comes.
         self.upload_rate = upload_rate
-        #: `--hold-end-while`: while this file exists the print's end is not played
-        #: (`hold_end`, `let_end`).
-        self.end_hold = self.folder / "hold-end"
+        #: `--hold-while` and `--hold-upload-while`: while these files exist, the print and an
+        #: upload wait where they say (`hold_print`, `hold_upload`).
+        self.print_hold = self.folder / "hold-print"
+        self.upload_hold = self.folder / "hold-upload"
         self.mqtt_port = self.ftps_port = 0
         self.serial = self.access_code = None
         self.running = None
@@ -108,7 +109,7 @@ class SimulatedPrinter:
         argv = [DELIVERY_PYTHON, "-m", "simulator", "--scenario", self.scenario,
                 "--mqtt-port", self.mqtt_port, "--ftps-port", self.ftps_port,
                 "--step-seconds", self.step_s, "--keep-files", self.kept,
-                "--hold-end-while", self.end_hold]
+                "--hold-while", self.print_hold, "--hold-upload-while", self.upload_hold]
         if self.upload_rate:
             argv += ["--upload-bytes-per-second", self.upload_rate]
         if access_code:
@@ -149,14 +150,28 @@ class SimulatedPrinter:
     def restart(self, scenario=None, access_code=None):
         return self.start(scenario, access_code)
 
+    def hold_print(self, steps_left):
+        """From now on the print waits when it has `steps_left` steps left to play, until this is
+        called again or `let_end` is: a test that must see a stage of the print holds it there
+        before the send, rather than racing the print's few steps."""
+        written = self.print_hold.with_suffix(".new")
+        written.write_text(str(steps_left))
+        written.replace(self.print_hold)            # never read half written
+
     def hold_end(self):
-        """From now on the print's end waits until `let_end`: a test that must see the print
-        still going after something of its own (a restart) holds it before the send, rather
-        than racing the print's few steps."""
-        self.end_hold.write_text("")
+        """The print waits at its end, still printing."""
+        self.hold_print(1)
 
     def let_end(self):
-        self.end_hold.unlink(missing_ok=True)
+        self.print_hold.unlink(missing_ok=True)
+
+    def hold_upload(self, size):
+        """From now on an upload waits once the printer received `size` bytes of it, until
+        `let_upload`. With `upload_rate` only."""
+        self.upload_hold.write_text(str(size))
+
+    def let_upload(self):
+        self.upload_hold.unlink(missing_ok=True)
 
     def received(self):
         """{name: bytes} of every file it received, as it received them."""

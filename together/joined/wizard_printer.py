@@ -138,6 +138,22 @@ def wait_card(w, test, what):
     w.until(f"const c = wizard.printing.model().card; return {test};", what=what)
 
 
+#: The steps the simulated printer's whole print has left (simulator/scenarios/whole_print.json):
+#: before the first, when the printer does not show the print yet, and after the first.
+NOT_SHOWN, FIRST_SHOWN = 10, 9
+
+
+def follow_to_printing(w, printer):
+    """Lets the print go on a stage at a time, each once the card shows the one before, and holds
+    its end: Starting, Preparing, then Printing with a percent. Held with `hold_print(NOT_SHOWN)`
+    before the send."""
+    wait_card(w, "c && c.kind === 'starting'", "the card saying the print is starting")
+    printer.hold_print(FIRST_SHOWN)
+    wait_card(w, "c && c.kind === 'preparing'", "the card saying the printer prepares")
+    printer.hold_end()
+    wait_card(w, "c && c.kind === 'printing' && c.pct !== ''", "the card printing, with a percent")
+
+
 def last_print_note(w):
     """How the user's print ended, once the card of the last print stands at the top of the Send
     step: the one line the page says of it ("Your print finished at …")."""

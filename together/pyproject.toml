@@ -32,3 +32,7 @@ addopts = ["-p", "no:cacheprovider", "--strict-markers", "-p", "slow_and_stuck",
 # No limit of time on a test: test_support/slow_and_stuck.py names a test over this target, which
 # passes, and ends one that is stuck.
 slow_test_s = "10"
+# The processor time after which a test is stuck, of all its processes: over ten times what any
+# uses. The parts ask each other for news for as long as they run, so a joined test that waits for
+# what cannot come is never still, and only this ends it.
+stuck_processor_s = "300"

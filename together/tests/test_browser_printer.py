@@ -29,9 +29,9 @@ import pytest
 from joined.page import Page
 from joined.plates import CLAMP_PLATE, PULLEY
 from joined.printer import SimulatedPrinter
-from joined.wizard_printer import (add_in_the_printers_section, close_details, close_printers,
-                                   last_print_note, open_details, open_printers, pair_and_add,
-                                   press_send, seen, sliced_to_send, wait_card, wait_icon, watch)
+from joined.wizard_printer import (NOT_SHOWN, add_in_the_printers_section, close_details, close_printers,
+                                   follow_to_printing, last_print_note, open_details, open_printers,
+                                   pair_and_add, press_send, seen, sliced_to_send, wait_card, wait_icon, watch)
 
 #: The padded sliced file and the pace of the simulated printer's upload: about a quarter of a
 #: second on its way, several of the connector's syncs of a delivery job's progress (each 50 ms
@@ -70,10 +70,16 @@ def test_a_user_pairs_slices_sends_and_follows_the_print_to_the_last_print_note(
     details = sliced_to_send(w, [CLAMP_PLATE, PULLEY])
     assert w.page.locator("#btn-do").inner_text().startswith(f"Send to {name}")
     assert f"Check that the plate of {name} is clear" in w.page.locator("#send-printer").inner_text()
+    simulated_printer.hold_upload(PADDED_BYTES // 2)
+    simulated_printer.hold_print(NOT_SHOWN)
     delivery = press_send(w)
     # On its way: the card's share sent rises, and the icon says the share too.
     wait_card(w, "c && c.kind === 'sending' && c.pct !== '' && c.pct !== '0%'", "the share sent on the card")
     wait_icon(w, "/^Sending \\d+%$/.test(t)", "the icon saying the share sent")
+    simulated_printer.let_upload()
+    follow_to_printing(w, simulated_printer)
+    wait_icon(w, "/^Printing/.test(t)", "the icon saying the print goes on")
+    simulated_printer.let_end()
     # Then the print, to its end: no print card, the card of the last print, the icon Free.
     note = last_print_note(w)
     assert note.startswith("Your print finished at "), note
@@ -135,9 +141,9 @@ def test_the_front_server_restarted_during_a_print_the_pages_stream_comes_back_a
     # The print's end waits for the test: its few steps are shorter than a restart of the
     # front server, and a print that ended while no front server ran ends "before" a time,
     # as it should, never "at" one.
-    simulated_printer.hold_end()
+    simulated_printer.hold_print(NOT_SHOWN)
     press_send(w)
-    wait_card(w, "c && c.kind === 'printing' && c.pct !== ''", "the card printing, with a percent")
+    follow_to_printing(w, simulated_printer)
     before = len(seen(w)["card"])
     wizard_front.stop()
     wizard_front.restart()

@@ -35,25 +35,55 @@ def newly_received(files, seen):
     return names
 
 
-def end_held(steps, hold_end_while):
-    """Whether the last thing the scenario plays (a print's end) waits: `hold_end_while`
-    names a file that exists, and that last step is the only one left. A test makes the file
-    before the print and removes it on the event it waits for, so that a print cannot end
-    before then however fast or slow the machine is."""
-    return bool(hold_end_while) and len(steps) == 1 and os.path.exists(hold_end_while)
+def _number_in(path, empty):
+    """The whole number the file `path` holds, `empty` when it holds nothing, None when there is
+    no such file."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            return int(fh.read() or empty)
+    except FileNotFoundError:
+        return None
+
+
+def print_held(steps, hold_while):
+    """Whether the print waits where it is: `hold_while` names a file that exists, and as many
+    steps are left to play as the file says (1, the print's end alone, when it is empty). A test
+    makes the file before the print, writes it again for a later step and removes it, each on the
+    event it waits for, so that no step passes before then however fast or slow the machine is."""
+    return bool(hold_while) and bool(steps) and len(steps) == _number_in(hold_while, 1)
+
+
+class HeldUploads:
+    """The clock an upload is paced on (`SimulatedPrinter`'s `clock`), which stands still, while
+    the file `hold_while` exists, once an upload at `rate` bytes a second has received as many
+    bytes as the file says."""
+
+    def __init__(self, hold_while, rate, clock=time.monotonic):
+        self.hold_while, self.rate, self.clock = hold_while, rate, clock
+        self.held_from = None
+
+    def __call__(self):
+        now, held_at = self.clock(), _number_in(self.hold_while, 0)
+        if held_at is None:
+            self.held_from = None
+            return now
+        if self.held_from is None:
+            self.held_from = now
+        return min(now, self.held_from + held_at / self.rate)
 
 
 def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=None,
         ready=None, clock=time.monotonic, keep_files=None, upload_bytes_per_second=None,
-        as_recorded=False, access_code=None, hold_end_while=None, serial=None,
+        as_recorded=False, access_code=None, hold_while=None, hold_upload_while=None, serial=None,
         camera=False):
     """Serve until `stop` is set (or Ctrl-C). `ready(printer)` is called once listening.
     What the scenario plays goes one every `step_seconds`; `as_recorded`, a message of a
     scenario of whole messages goes its own `after_s` after the one before it.
     With `keep_files`, a folder, each file the printer receives is also written there
     whole under its own name, once received, so that whoever runs it can compare it with
-    the file sent (the joined suite does). With `hold_end_while`, a path, the scenario's last
-    step is not played while that file exists (`end_held`). While that step waits, or the print
+    the file sent (the joined suite does). With `hold_while`, a path, the print waits at the step
+    that file names while it exists (`print_held`); with `hold_upload_while`, a paced upload waits
+    once it received the bytes that file names (`HeldUploads`). While a step waits, or the print
     is paused on a warning nobody answered, the printer reports its status unchanged every
     `step_seconds`.
 
@@ -64,10 +94,17 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
     def say(text):
         print(f"{time.strftime('%H:%M:%S')}  {text}", file=out, flush=True)
 
-    printer = SimulatedPrinter(scenario, upload_bytes_per_second=upload_bytes_per_second,
+    paced = {}
+    if upload_bytes_per_second and hold_upload_while:
+        paced = {'clock': HeldUploads(hold_upload_while, upload_bytes_per_second),
+                 'wait': lambda seconds: stop.wait(min(seconds, ROUND_SECONDS))}
+    printer = SimulatedPrinter(scenario, upload_bytes_per_second=upload_bytes_per_second, **paced,
                                **({'access_code': access_code} if access_code else {}),
                                **({'serial': serial} if serial else {}),
                                **({'camera': {}} if camera else {}))
+    if hold_while:
+        play = printer.step         # the printer plays its first step itself, at the start command
+        printer.step = lambda: not print_held(printer.steps, hold_while) and play()
     printer.start(mqtt_port=mqtt_port, ftps_port=ftps_port)
     say(f"simulated printer, scenario {scenario}, on 127.0.0.1: MQTT {printer.mqtt_port}, "
         f"FTPS {printer.ftps_port}")
@@ -115,7 +152,7 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
                 continue
             if playing_since is None:
                 playing_since = clock()
-            held = end_held(printer.steps, hold_end_while)
+            held = print_held(printer.steps, hold_while)
             after_s = printer.next_after_s() if as_recorded and not held else None
             if clock() - playing_since >= (step_seconds if after_s is None else after_s):
                 # A printer goes on reporting for as long as it prints or waits for an answer:
@@ -158,9 +195,13 @@ def main(argv=None):
                         help='the access code it takes (default 12345678), so that a test '
                              'can start it again with another, as a printer whose access '
                              'code was changed at its screen')
-    parser.add_argument('--hold-end-while', default=None, metavar='FILE',
-                        help="do not play the scenario's last step (a print's end) while FILE "
-                             "exists, so that a test decides when the print may end")
+    parser.add_argument('--hold-while', default=None, metavar='FILE',
+                        help="while FILE exists, do not play the step of the print at which as "
+                             "many are left as FILE says (1, the print's end, when it is empty), "
+                             "so that a test decides when the print goes on")
+    parser.add_argument('--hold-upload-while', default=None, metavar='FILE',
+                        help='while FILE exists, receive no more of an upload than the bytes FILE '
+                             'says (with --upload-bytes-per-second)')
     parser.add_argument('--serial', type=_serial, default=None, metavar='SERIAL',
                         help='the serial number it has (default 0930SIM00000001), so that two '
                              'simulated printers can be added to one printer connector')
@@ -172,7 +213,8 @@ def main(argv=None):
                step_seconds=args.step_seconds, keep_files=args.keep_files,
                upload_bytes_per_second=args.upload_bytes_per_second,
                as_recorded=args.as_recorded, access_code=args.access_code,
-               hold_end_while=args.hold_end_while, serial=args.serial, camera=args.camera)
+               hold_while=args.hold_while, hold_upload_while=args.hold_upload_while,
+               serial=args.serial, camera=args.camera)
 
 
 def _serial(text):

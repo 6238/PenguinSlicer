@@ -209,10 +209,12 @@ wizard's built page, never by importing their code.
   a printer is added to it from the page, never by a command.
   A test marked `upload_rate` has the simulated printer read an upload at that many bytes a
   second (`--upload-bytes-per-second`), with the sliced file padded to 8 MB, larger than the
-  kernel's buffers on loopback hold, so that the share sent is seen rising. A test that must
-  see a print still going after something of its own holds the print's end
-  (`SimulatedPrinter.hold_end`, the simulated printer's `--hold-end-while`) before the send
-  and lets it go on the event it waits for (`let_end`): the restart during a print lets it go
+  kernel's buffers on loopback hold, so that the share sent is seen. A test that must
+  see a stage of an upload or of a print holds it there before the send
+  (`SimulatedPrinter.hold_upload`, `hold_print` and `hold_end`, the simulated printer's
+  `--hold-upload-while` and `--hold-while`) and lets it go on the event it waits for
+  (`let_upload`, `let_end`): the page is told only the latest report, so a stage that passes
+  while the page or the connector is slow is never seen. The restart during a print lets it go
   once the new front server has the connector's sync of the print going and the page's
   stream, since the print's few steps are shorter than a restart. The connector's
   screen holds only what a person needs, with everything else in its log file; a joined test
