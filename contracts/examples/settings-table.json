@@ -108,6 +108,43 @@
       ]
     },
     {
+      "name": "raft_layers",
+      "kind": "number",
+      "label": "Raft layers",
+      "section": "Support",
+      "group": "Raft",
+      "explanation": "Object will be raised by this number of support layers. Use this function to avoid warping when printing ABS.",
+      "unit": "layers",
+      "per_variant": false,
+      "number_form": "integer",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "name": "raft_contact_distance",
+      "kind": "number",
+      "label": "Raft contact Z distance",
+      "section": "Support",
+      "group": "Raft",
+      "explanation": "Z gap between raft and object. If Support Top Z Distance is 0, this value is ignored and the object is printed in direct contact with the raft (no gap).",
+      "unit": "mm",
+      "per_variant": false,
+      "number_form": "decimal",
+      "min": 0
+    },
+    {
+      "name": "support_top_z_distance",
+      "kind": "number",
+      "label": "Top Z distance",
+      "section": "Support",
+      "group": "Advanced",
+      "explanation": "Z gap between the support's top and object.",
+      "unit": "mm",
+      "per_variant": false,
+      "number_form": "decimal",
+      "min": 0
+    },
+    {
       "name": "brim_type",
       "kind": "choice",
       "label": "Brim type",
@@ -135,6 +172,9 @@
       "outer_wall_speed": "200",
       "enable_support": "0",
       "support_type": "tree(auto)",
+      "raft_layers": "0",
+      "raft_contact_distance": "0.1",
+      "support_top_z_distance": "0.18",
       "brim_type": "auto_brim"
     },
     "0.24mm Balanced Quality @BBL H2S 0.6 nozzle": {
@@ -146,6 +186,9 @@
       "outer_wall_speed": "200",
       "enable_support": "0",
       "support_type": "tree(auto)",
+      "raft_layers": "0",
+      "raft_contact_distance": "0.1",
+      "support_top_z_distance": "0.2",
       "brim_type": "auto_brim"
     },
     "0.30mm Standard @BBL H2S 0.6 nozzle": {
@@ -157,6 +200,9 @@
       "outer_wall_speed": "500",
       "enable_support": "0",
       "support_type": "tree(auto)",
+      "raft_layers": "0",
+      "raft_contact_distance": "0.1",
+      "support_top_z_distance": "0.2",
       "brim_type": "auto_brim"
     }
   },

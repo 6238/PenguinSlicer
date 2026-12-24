@@ -22,7 +22,7 @@ import numpy as np
 import shapely
 from shapely.geometry import Polygon
 
-# The least distance between two shadows, with supports off and on (slice/README-details.md,
+# The least distance between two shadows, with supports off and with supports on (slice/README-details.md,
 # "Spacing"): measured with the pinned Orca on pairs of the Popcorn Penguins' real parts side by
 # side, every pair tried sliced 1 mm apart with supports off, and with supports on Orca refused
 # pairs up to 8 mm apart (their supports' paths meet, return code -101) and sliced every pair at
@@ -30,6 +30,10 @@ from shapely.geometry import Polygon
 # measure-nesting.md), where 12 mm kept every support clear and 8.5 mm did not.
 SPACING_MM = 5.0
 SPACING_SUPPORTS_MM = 12.0
+# With a raft and supports off: a raft reaches past its instance, and with the pinned Orca two
+# rafts were refused at 5 mm, and at 6 mm on a 0.2 mm nozzle, and sliced at 7 and 8 mm on
+# 0.2, 0.4 and 0.6 mm nozzles.
+SPACING_RAFT_MM = 8.0
 MARGIN_MM = 3.0         # every footprint stays this far inside the printable area
 EPS_MM = 1e-6
 
@@ -49,15 +53,20 @@ _NOT_NAME_CHAR = re.compile(r'[^A-Za-z0-9_-]')
 
 OFF_PLATE_MESSAGE = "{label} is not fully on the plate."
 TOO_TALL_MESSAGE = "{label} is taller than the printer can print ({height:g} mm)."
+TOO_TALL_RAFT_MESSAGE = "{label} is taller than the printer can print on a raft ({height:g} mm)."
 TOO_CLOSE_MESSAGE = "{label} and {label2} are closer than {spacing:g} mm."
 TOO_CLOSE_SUPPORTS_MESSAGE = ("{label} and {label2} are closer than {spacing:g} mm, the room supports need between "
                               "instances.")
+TOO_CLOSE_RAFT_MESSAGE = ("{label} and {label2} are closer than {spacing:g} mm, the room rafts need between "
+                          "instances.")
 # The remedies for two instances too close together, whether the placement check or Orca
 # found them (errors.CODES, slicer.orca_failure).
 TOO_CLOSE_REMEDY = ("Spread the instances out (or press Arrange), or remove some and print them later; then "
                     "slice again.")
 TOO_CLOSE_SUPPORTS_REMEDY = ("Spread the instances out (or press Arrange), turn supports off, or remove some and "
                              "print them later; then slice again.")
+TOO_CLOSE_RAFT_REMEDY = ("Spread the instances out (or press Arrange), choose another Bed adhesion than Raft, or "
+                         "remove some and print them later; then slice again.")
 
 
 def _cos_sin(angle):
@@ -102,15 +111,18 @@ def instance_matrix(turn, angle, offset, x, y):
     return [m[i] + [t[i]] for i in range(3)]
 
 
-def plate_from_printer(printer, supports=False):
+def plate_from_printer(printer, supports=False, raft_lift=0.0):
     """The plate the checks use, from an Orca printer profile; its spacing is
-    SPACING_SUPPORTS_MM when the plate is sliced with supports, else SPACING_MM."""
+    SPACING_SUPPORTS_MM when the plate is sliced with supports, SPACING_RAFT_MM with a raft
+    alone, else SPACING_MM. `raft_lift` is how far the plate's raft lifts each instance off the
+    plate (print_config.raft_lift_mm), 0 with no raft: a part may be that much less tall."""
     corners = [tuple(float(v) for v in corner.lower().split('x')) for corner in printer['printable_area']]
     xs, ys = [c[0] for c in corners], [c[1] for c in corners]
+    raft = raft_lift > 0
     return {'min': [min(xs), min(ys)], 'max': [max(xs), max(ys)],
-            'height': float(printer['printable_height']), 'margin': MARGIN_MM,
-            'spacing': SPACING_SUPPORTS_MM if supports else SPACING_MM, 'supports': bool(supports),
-            'printer': printer.get('name')}
+            'height': round(float(printer['printable_height']) - raft_lift, 6), 'margin': MARGIN_MM,
+            'spacing': SPACING_SUPPORTS_MM if supports else SPACING_RAFT_MM if raft else SPACING_MM,
+            'supports': bool(supports), 'raft': raft, 'printer': printer.get('name')}
 
 
 def instance_hull(instance, footprint):
@@ -387,10 +399,11 @@ def check_placement(instances, parts, plate, shadows=None):
         if any(not lo[k] <= point[k] <= hi[k] for point in hull for k in (0, 1)):
             problems.append({'rule': 'off_plate', 'instances': [i],
                              'message': OFF_PLATE_MESSAGE.format(label=labels[i])})
+    too_tall = TOO_TALL_RAFT_MESSAGE if plate.get('raft') else TOO_TALL_MESSAGE
     for i, footprint in enumerate(footprints):
         if footprint['height'] > plate['height'] + EPS_MM:
             problems.append({'rule': 'too_tall', 'instances': [i],
-                             'message': TOO_TALL_MESSAGE.format(label=labels[i], height=plate['height'])})
+                             'message': too_tall.format(label=labels[i], height=plate['height'])})
     polygons = [Polygon(hull) for hull in hulls]
     limit = plate['spacing'] - EPS_MM
     pairs = _near_pairs(polygons, limit)
@@ -403,7 +416,8 @@ def check_placement(instances, parts, plate, shadows=None):
     except _OutOfWork:          # past OUTLINE_SEGMENTS: every near pair is close, as its footprints are
         found = None
     close = {(i, j) for i, j, _ in pairs} if found is None else _close_pairs(pairs, found, hulls, limit, _Work())
-    too_close = TOO_CLOSE_SUPPORTS_MESSAGE if plate.get('supports') else TOO_CLOSE_MESSAGE
+    too_close = (TOO_CLOSE_SUPPORTS_MESSAGE if plate.get('supports') else
+                 TOO_CLOSE_RAFT_MESSAGE if plate.get('raft') else TOO_CLOSE_MESSAGE)
     for i, j, _ in pairs:
         if (i, j) in close:
             problems.append({'rule': 'too_close', 'instances': [i, j],

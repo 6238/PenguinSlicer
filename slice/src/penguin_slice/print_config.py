@@ -199,6 +199,28 @@ def supports_on(profiles, overrides):
         return str(json.load(fh).get('enable_support', '0')) == '1'
 
 
+# Orca's own value of each setting a raft's height is worked out from, for a process profile
+# that leaves it out.
+RAFT_DEFAULTS = {'raft_layers': 0, 'raft_contact_distance': 0.1, 'support_top_z_distance': 0.2,
+                 'initial_layer_print_height': 0.2, 'layer_height': 0.2}
+RAFT_LAYER_OF_NOZZLE = 0.75     # a raft layer is at least this share of the nozzle's diameter tall
+
+
+def raft_lift_mm(profiles, overrides, printer):
+    """How far a raft lifts each instance off the plate, in mm; 0 when the plate has no raft.
+    As the pinned Orca builds it, seen in its G-code on 0.2, 0.4, 0.6 and 0.8 mm nozzles: the
+    raft's first layer as tall as the print's first layer, each other layer the layer height or
+    RAFT_LAYER_OF_NOZZLE of the nozzle's diameter, whichever is more, then the gap under the
+    instance, which is 0 when the supports' top gap is 0 (slice/README-details.md, "Rafts")."""
+    with open(profiles.process, encoding='utf-8') as fh:
+        values = {**RAFT_DEFAULTS, **json.load(fh), **overrides}
+    layers, gap, top_gap, first, layer = (float(values[name]) for name in RAFT_DEFAULTS)
+    if layers < 1:
+        return 0.0
+    nozzle = float(printer['nozzle_diameter'][0])
+    return first + (layers - 1) * max(layer, RAFT_LAYER_OF_NOZZLE * nozzle) + (gap if top_gap > 0 else 0.0)
+
+
 def write_process_with_overrides(process_path, overrides, out_path):
     """The process profile with `overrides` (checked by validate_overrides) written over it,
     to `out_path`. A setting Orca keeps for each extruder variant takes the one value for

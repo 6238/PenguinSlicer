@@ -37,7 +37,7 @@ export const KEY = [
   { label: 'Walls', colour: '#2b5c9e' },
   { label: 'Infill', colour: '#e0912f' },
   { label: 'Top and bottom surfaces', colour: '#2f9e7a' },
-  { label: 'Supports and brim', colour: '#9a8fb8' },
+  { label: 'Supports, brim and raft', colour: '#9a8fb8' },
 ];
 
 // The Send step's card of what will be printed (decision 35), with no printer in phase 2.

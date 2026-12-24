@@ -58,14 +58,14 @@ from . import plate as placement_rules
 from .mesh import (MeshError, health_warnings, orientation_footprints, read_binary_stl, read_mesh, read_triangles,
                    turned_footprint)
 from .part_store import UNITS
-from .plate import (MARGIN_MM, ORIENTATIONS, TOO_CLOSE_SUPPORTS_REMEDY, Shadows, _cos_sin, check_placement,
-                    instance_labels, plate_from_printer, quaternion_matrix, turn_matrix, turn_of)
+from .plate import (MARGIN_MM, ORIENTATIONS, TOO_CLOSE_RAFT_REMEDY, TOO_CLOSE_SUPPORTS_REMEDY, Shadows, _cos_sin,
+                    check_placement, instance_labels, plate_from_printer, quaternion_matrix, turn_matrix, turn_of)
 from .scratch import clean_stale_scratch, make_scratch
 from .shadow import Triangles, edge_table, near, outline, placed, unplaced
 from .plate_3mf import delivered_file_name
 from .plate_configuration import CheckedPart, PlateConfiguration, form_only_problem, run_plate_configuration
-from .print_config import (ProfileError, choose_profiles, load_catalog, plate_needs, printer_profile, supports_on,
-                           validate_overrides)
+from .print_config import (ProfileError, choose_profiles, load_catalog, plate_needs, printer_profile, raft_lift_mm,
+                           supports_on, validate_overrides)
 from .slicer import DEFAULT_PROFILES, SliceError
 
 # The plate configuration's fields, as contracts/plate-configuration.md lists them in "Fields
@@ -437,7 +437,8 @@ def _checked_part(key, part, entry, plate):
     name, health = part["name"], entry.analysis["health"]
     footprints = dict(entry.analysis["footprints"])
     if not _fits_somewhere(footprints, plate):
-        raise MeshError(limits.PART_TOO_LARGE_MESSAGE.format(name=name, **_size(health), **_plate_dims(plate)),
+        message = limits.PART_TOO_LARGE_RAFT_MESSAGE if plate["raft"] else limits.PART_TOO_LARGE_MESSAGE
+        raise MeshError(message.format(name=name, **_size(health), **_plate_dims(plate)),
                         f"part {key!r} ({entry.sha256}, {entry.units}): {health['size_mm']} mm on printer "
                         f"{plate.get('printer')!r}", "slice.part_too_large", {"part": name})
     return CheckedPart(name=name, stl_path=entry.path, footprints=footprints, triangles=entry.analysis["triangles"],
@@ -577,9 +578,10 @@ def read_plate_configuration(data, find, environ=None):
 
     def choose():
         profiles = choose_profiles(data.get("printer"), filament, process, nozzle_flow=data.get("nozzle_flow"))
-        supports = supports_on(profiles, overrides)
-        return profiles, supports, plate_from_printer(printer_profile(profiles), supports)
-    profiles, supports, plate = _server_profiles(choose)
+        supports, printer = supports_on(profiles, overrides), printer_profile(profiles)
+        lift = raft_lift_mm(profiles, overrides, printer)
+        return profiles, supports, lift, plate_from_printer(printer, supports, lift)
+    profiles, supports, raft_lift, plate = _server_profiles(choose)
     parts = data["parts"]
     for i, c in enumerate(instances):
         if c["ref"] not in parts:
@@ -610,12 +612,13 @@ def read_plate_configuration(data, find, environ=None):
         remedy = None
         if first["rule"] == "too_close":
             where["other_instance"] = labels[first["instances"][1]]
-            remedy = TOO_CLOSE_SUPPORTS_REMEDY if supports else None
+            remedy = TOO_CLOSE_SUPPORTS_REMEDY if supports else TOO_CLOSE_RAFT_REMEDY if raft_lift else None
         raise PlateConfigurationRefused(first["message"], _listed(problems), rule=first["rule"], where=where,
                                         error_code=PLACEMENT_CODES[first["rule"]], remedy=remedy)
     return PlateConfiguration(instances=instances, parts=entries, profiles=profiles, overrides=overrides,
                               filament=filament, process=process, printer=data.get("printer"), labels=labels,
-                              supports_on=supports, estimated_peak_mb=limits.estimate_peak_mb(volumes, supports),
+                              supports_on=supports, raft_lift_mm=raft_lift,
+                              estimated_peak_mb=limits.estimate_peak_mb(volumes, supports),
                               memory_ceiling_mb=limits.max_peak_mb(environ),
                               time_limit_s=limits.time_limit_s(environ),
                               expected_s=limits.estimate_seconds(volumes, supports),

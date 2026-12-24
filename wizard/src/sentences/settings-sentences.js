@@ -64,7 +64,8 @@ export const SUMMARY_NOZZLE_NOT_KNOWN = (target) => `${target} · Nozzle not kno
 
 // The Layout step's line of figures: the sizes only.
 export const LAYOUT_SIZES = (width, depth, height, spacing) =>
-  `${Math.round(width)} × ${Math.round(depth)} mm, up to ${Math.round(height)} mm tall, ${Math.round(spacing)} mm apart`;
+  // the height cut to a tenth: with a raft, which takes its own height off, it is no whole number
+  `${Math.round(width)} × ${Math.round(depth)} mm, up to ${Math.floor(height * 10 + 1e-6) / 10} mm tall, ${Math.round(spacing)} mm apart`;
 
 // The plate's target gone before a slice, under the Layout view.
 export const TARGET_REMOVED_LAID_OUT = (remover, name, next) => `${remover} removed ${name}. The parts are now laid out for ${next}.`;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="d773b4984d8a85bbcb6d52e5352294a7e3cca11fbc4542ea871aeb34a7d676e7">
+<meta name="penguin-docs-inputs" content="3c79fb25d258af5331a29ced6ec9bcc6f9f496f78a4af5fb18f9981e004193c1">
 <title>The Settings step · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -171,34 +171,34 @@ prints Generic PETG's.&quot; The profile's change then does not apply on the noz
 change is a change like any other: it and advanced settings edit the same set of changes.</p>
 <div class="table-wrap">
 <table>
-<colgroup><col><col><col></colgroup>
+<colgroup><col><col class="w50"><col class="w40"></colgroup>
 <thead>
 <tr>
 <th class="cell-short">Menu</th>
 <th class="cell-mid">Values</th>
-<th class="cell-short">The setting in Orca</th>
+<th class="cell-mid">The setting in Orca</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-short">Infill</td>
 <td class="cell-mid">10, 15, 20, 30, 40, 50, 90 and 100 %</td>
-<td class="cell-short">Sparse infill density</td>
+<td class="cell-mid">Sparse infill density</td>
 </tr>
 <tr>
 <td class="cell-short">Walls</td>
 <td class="cell-mid">2, 3, 4, 5 and 6</td>
-<td class="cell-short">Wall loops</td>
+<td class="cell-mid">Wall loops</td>
 </tr>
 <tr>
 <td class="cell-short">Supports</td>
 <td class="cell-mid">Off; On, which is tree supports placed automatically</td>
-<td class="cell-short">Enable support</td>
+<td class="cell-mid">Enable support</td>
 </tr>
 <tr>
-<td class="cell-short">Brim</td>
-<td class="cell-mid">Auto, Off and Outer only</td>
-<td class="cell-short">Brim type</td>
+<td class="cell-short">Bed adhesion</td>
+<td class="cell-mid">Auto, Brim, Raft and Off</td>
+<td class="cell-mid">Brim type, or Raft layers for Raft</td>
 </tr>
 </tbody>
 </table>
@@ -211,15 +211,62 @@ setting it is in advanced settings, for example &quot;Sparse infill density in a
 <p>Every built-in profile has supports on, so with them the Supports menu starts at On, and Off is a
 change.</p>
 <p>Turning supports on or off changes how far apart instances must be on the Layout step: 12 mm with
-supports on and 5 mm with them off. Turning supports on after you arranged the parts moves nothing.
+supports on, and with them off 5 mm, or 8 mm with a <a href="/docs/settings-step#bed-adhesion">raft</a>. Turning supports on after you arranged the parts moves nothing.
 If instances are then too close, the Layout step says so and offers to arrange them again.</p>
+<h3 id="bed-adhesion">Bed adhesion</h3>
+<p>Bed adhesion is what the printer adds round or under a part to hold it on the build plate.</p>
+<div class="table-wrap">
+<table>
+<colgroup><col><col></colgroup>
+<thead>
+<tr>
+<th class="cell-short">Entry</th>
+<th class="cell-text">What is printed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="cell-short">Auto</td>
+<td class="cell-text">Orca Slicer decides whether a part gets a brim, and how wide. Every built-in profile starts here.</td>
+</tr>
+<tr>
+<td class="cell-short">Brim</td>
+<td class="cell-text">A brim round every instance: a flat rim, one layer thick, joined to the edge of the part's first layer. You trim it off after the print.</td>
+</tr>
+<tr>
+<td class="cell-short">Raft</td>
+<td class="cell-text">A raft under every instance: three printed layers, reaching about 3.5 mm past the part on every side. The part is printed on top of it, and you pull the raft off after the print.</td>
+</tr>
+<tr>
+<td class="cell-short">Off</td>
+<td class="cell-text">Neither.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A brim adds area round a part that already has a flat face on the build plate. A raft gives the
+whole part a wider base, so it suits a small part that has little of its own to hold on with. A raft
+costs more filament and time, and the face of the part that lay on it comes out rougher than a face
+printed on the build plate. No raft has been printed with PenguinSlicer's settings yet, so look
+closely at your first one: whether the part holds, and how the raft comes off.</p>
+<p>A part never gets both, because Orca Slicer draws no brim beside a raft.</p>
+<p>Choosing Raft sets two or three settings together, and each has its own line in the changes box: the
+number of raft layers, the gap between the raft and the part, and on a 0.8 mm nozzle the width of a
+support's tip. The gap is the one your profile leaves between a support and the part. If you choose
+another nozzle afterwards, PenguinSlicer sets the gap and the tip again for that nozzle. A gap or a
+tip that you or the profile set is left alone. Choosing another entry takes back what Raft set. For a
+raft that comes off too hard, set Raft contact Z distance a little larger in advanced settings.</p>
+<p>A raft changes two figures on the Layout step. Instances must be 8 mm apart with supports off,
+because each raft is wider than its part. A part may also be a little less tall, 1 to 2 mm on most
+nozzles, because the raft lifts it. Turning the raft on after you arranged the parts moves nothing;
+if instances are then too close, the Layout step says so.</p>
 <h3 id="changing-the-filament-or-profile-clears-your-changes">Changing the filament or profile clears your changes</h3>
 <p>A change is measured from one profile, so it cannot carry over to another. Choosing another filament
 or profile therefore clears every change. From your first change until they are cleared, one line
 under the Profile menu warns you, for example &quot;Changing the filament or the profile clears your 2
 changes.&quot;</p>
 <h2 id="the-summary">The summary</h2>
-<p><img src="/docs/assets/change-details.6fe98266ff61.png" alt="The plate summary's change details open under the pill, one line for each changed setting" width="480" height="640"></p>
+<p><img src="/docs/assets/change-details.083a8e7c76f4.png" alt="The plate summary's change details open under the pill, one line for each changed setting" width="480" height="640"></p>
 <p>From the Settings step on, three short lines under the header sum up what you are printing, the same
 on every step:</p>
 <ol>
@@ -260,8 +307,9 @@ no way to clear every change; <strong>Reset all</strong> is in advanced settings
 their supports on that nozzle, and every built-in profile has supports on. The Settings step does not
 warn you about this: the failure shows only when you slice.</p>
 <p>To print on an H2S with a 0.8 mm nozzle, set the <strong>Supports</strong> menu on this step to Off. That is
-enough: the same profiles slice on that nozzle with supports off. Parts that need supports cannot
-have them on this nozzle, so slice those for another nozzle. A profile your Onshape group saves with
+enough: the same profiles slice on that nozzle with supports off. For a part that needs supports,
+set <strong>Bed adhesion</strong> to Raft and leave Supports on: Raft also widens the support tips, which is what
+Orca asks for there. Or slice the part for another nozzle. A profile your Onshape group saves with
 supports off slices on the 0.8 mm nozzle too.
 <a href="/docs/built-in-profiles#the-four-profiles">The built-in profiles</a> describes each built-in profile.</p>
 <h2 id="notifications-on-this-step">Notifications on this step</h2>

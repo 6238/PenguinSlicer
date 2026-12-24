@@ -9,7 +9,7 @@ import { PreviewError } from './preview-errors.js';
 // The four groups of line types, each with its fixed colour (wizard/README.md, "The result").
 export const GROUPS = ['walls', 'infill', 'surfaces', 'supports'];
 export const GROUP_COLOURS = [0x2b5c9e, 0xe0912f, 0x2f9e7a, 0x9a8fb8];
-export const GROUP_NAMES = ['Walls', 'Infill', 'Top and bottom surfaces', 'Supports and brim'];
+export const GROUP_NAMES = ['Walls', 'Infill', 'Top and bottom surfaces', 'Supports, brim and raft'];
 const WALLS = 0, INFILL = 1, SURFACES = 2, SUPPORTS = 3;
 
 // Orca's line types, as its "; FEATURE:" comments name them, in their groups. A type Orca adds

@@ -129,7 +129,7 @@ readable as a white one:
 | Blue | Walls: outer and inner walls |
 | Orange | Infill: sparse and solid infill |
 | Green | Top and bottom surfaces |
-| Violet-grey | Supports, their interface, and the brim |
+| Violet-grey | Supports, their interface, the brim and the raft |
 
 The four colours stay apart for the three common kinds of colour blindness. A small icon at the
 view's top left opens the colour key, with all four rows. No kind of line can be hidden.
@@ -205,7 +205,7 @@ where its developers read it. [Reporting a problem](when-something-goes-wrong.md
 | Part of the model hangs in the air with nothing under it at some height, so some layers would be empty; supports are off | "Turn Supports on, or repair the part in CAD so it has no gap, and slice again." | **Turn on Supports and slice again**, **Back to Layout** |
 | The same, with supports already on: the part's mesh is faulty | "Repair the part in CAD so it has no gap or loose surfaces, export it again and slice again." | **Back to Parts** |
 | Two instances' paths would meet, often because of supports | Spread them out, turn supports off, or print some later. | **Back to Layout** |
-| An instance touches the plate only along an edge or at a point, so it has no first layer | "Lay the part on one of its own flat faces, or turn on supports with a raft, and slice again." | **Back to Layout** |
+| An instance touches the plate only along an edge or at a point, so it has no first layer | "Lay the part on one of its own flat faces, or turn Supports on and set Bed adhesion to Raft, and slice again." | **Back to Layout** |
 | An instance is off the plate or too tall, or two are too close, although the Layout step passed them | Move it, or press Arrange. This is a disagreement between PenguinSlicer's two checks, a fault to report. | **Back to Layout** |
 | No layers were found, or the print is empty | "Check the part's size and units, make thin features thicker than the nozzle, and slice again." or repair the part in CAD. | **Back to Parts** |
 | The slice took longer than the slicer's time limit, 240 seconds | "Try again, or slice fewer instances at once." | **Slice again**, **Back to Parts** |

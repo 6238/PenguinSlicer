@@ -18,6 +18,7 @@ import pytest
 
 from helpers import CONTRACTS
 from penguin_slice import filament_build, profile_check
+from penguin_slice.catalog import process_values
 from penguin_slice.print_config import load_catalog, plate_needs, write_process_with_overrides
 from penguin_slice.slicer import SAMPLE_STL, SliceError, SliceProfiles, slice_plate
 from test_orca import gcode_settings, one_instance_plate
@@ -176,3 +177,22 @@ def test_each_built_in_default_profile_on_the_02_and_08_nozzles(tmp_path, printe
         outcome = exc.error_code
         assert TIP_SENTENCE in exc.details
     assert outcome == RECORDED[printer]
+
+
+def test_a_raft_chosen_on_the_06_nozzle_slices_after_the_change_to_the_08_nozzle(tmp_path):
+    """Protects: what the page writes for Raft once the nozzle changed after it. The shared example's
+    changes, which the page's fast suite holds to its own (wizard/tests/settings.test.js), over
+    Structural, whose supports Orca refuses on this nozzle without them (above); and the values the
+    example gives for each nozzle's Orca print settings are the catalog's."""
+    nozzles = json.loads((CONTRACTS / "examples" / "raft-after-a-change-of-nozzle.json").read_text())
+    for nozzle in nozzles.values():
+        catalogs = process_values()[nozzle["process"]]
+        assert {name: catalogs[name] for name in nozzle["process_values"]} == nozzle["process_values"]
+    after = nozzles["after"]
+    filament, profile = next((f, p) for f, p in PROFILES if p["id"] == "dpetgstruct")
+    result, _needs = sliced(tmp_path, after["printer"], f"{filament['catalog_filament']} @BBL H2S", after["process"],
+                            {**profile["overrides"], **after["raft_changes"]},
+                            resolved(profile["filament_overrides"], "high_flow"))
+    settings, gcode = gcode_settings(result.output_path)
+    assert settings["raft_layers"] == "3" and settings["tree_support_tip_diameter"] == "0.82"
+    assert "; FEATURE: Support" in gcode and "; FEATURE: Brim" not in gcode

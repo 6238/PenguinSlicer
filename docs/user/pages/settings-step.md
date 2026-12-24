@@ -142,7 +142,7 @@ change is a change like any other: it and advanced settings edit the same set of
 | Infill | 10, 15, 20, 30, 40, 50, 90 and 100 % | Sparse infill density |
 | Walls | 2, 3, 4, 5 and 6 | Wall loops |
 | Supports | Off; On, which is tree supports placed automatically | Enable support |
-| Brim | Auto, Off and Outer only | Brim type |
+| Bed adhesion | Auto, Brim, Raft and Off | Brim type, or Raft layers for Raft |
 
 Each menu shows the value the parts will be sliced with: your change when there is one, otherwise the
 profile's own value, which is not marked as a default. Setting a menu back to the profile's value
@@ -154,8 +154,39 @@ Every built-in profile has supports on, so with them the Supports menu starts at
 change.
 
 Turning supports on or off changes how far apart instances must be on the Layout step: 12 mm with
-supports on and 5 mm with them off. Turning supports on after you arranged the parts moves nothing.
+supports on, and with them off 5 mm, or 8 mm with a [raft](settings-step.md#bed-adhesion). Turning supports on after you arranged the parts moves nothing.
 If instances are then too close, the Layout step says so and offers to arrange them again.
+
+### Bed adhesion
+
+Bed adhesion is what the printer adds round or under a part to hold it on the build plate.
+
+| Entry | What is printed |
+|---|---|
+| Auto | Orca Slicer decides whether a part gets a brim, and how wide. Every built-in profile starts here. |
+| Brim | A brim round every instance: a flat rim, one layer thick, joined to the edge of the part's first layer. You trim it off after the print. |
+| Raft | A raft under every instance: three printed layers, reaching about 3.5 mm past the part on every side. The part is printed on top of it, and you pull the raft off after the print. |
+| Off | Neither. |
+
+A brim adds area round a part that already has a flat face on the build plate. A raft gives the
+whole part a wider base, so it suits a small part that has little of its own to hold on with. A raft
+costs more filament and time, and the face of the part that lay on it comes out rougher than a face
+printed on the build plate. No raft has been printed with PenguinSlicer's settings yet, so look
+closely at your first one: whether the part holds, and how the raft comes off.
+
+A part never gets both, because Orca Slicer draws no brim beside a raft.
+
+Choosing Raft sets two or three settings together, and each has its own line in the changes box: the
+number of raft layers, the gap between the raft and the part, and on a 0.8 mm nozzle the width of a
+support's tip. The gap is the one your profile leaves between a support and the part. If you choose
+another nozzle afterwards, PenguinSlicer sets the gap and the tip again for that nozzle. A gap or a
+tip that you or the profile set is left alone. Choosing another entry takes back what Raft set. For a
+raft that comes off too hard, set Raft contact Z distance a little larger in advanced settings.
+
+A raft changes two figures on the Layout step. Instances must be 8 mm apart with supports off,
+because each raft is wider than its part. A part may also be a little less tall, 1 to 2 mm on most
+nozzles, because the raft lifts it. Turning the raft on after you arranged the parts moves nothing;
+if instances are then too close, the Layout step says so.
 
 ### Changing the filament or profile clears your changes
 
@@ -218,8 +249,9 @@ their supports on that nozzle, and every built-in profile has supports on. The S
 warn you about this: the failure shows only when you slice.
 
 To print on an H2S with a 0.8 mm nozzle, set the **Supports** menu on this step to Off. That is
-enough: the same profiles slice on that nozzle with supports off. Parts that need supports cannot
-have them on this nozzle, so slice those for another nozzle. A profile your Onshape group saves with
+enough: the same profiles slice on that nozzle with supports off. For a part that needs supports,
+set **Bed adhesion** to Raft and leave Supports on: Raft also widens the support tips, which is what
+Orca asks for there. Or slice the part for another nozzle. A profile your Onshape group saves with
 supports off slices on the 0.8 mm nozzle too.
 [The built-in profiles](built-in-profiles.md#the-four-profiles) describes each built-in profile.
 

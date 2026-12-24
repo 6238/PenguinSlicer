@@ -76,7 +76,8 @@ developers have no record of a test print with these profiles since they were ch
 closely at your first print with each.
 
 Under the menus are four quick changes, for the settings people most often change for one print:
-infill, walls, supports and brim. Every built-in profile has supports on, so the Supports menu
+infill, walls, supports and [bed adhesion](settings-step.md#bed-adhesion), which is where you choose
+a brim or a raft. Every built-in profile has supports on, so the Supports menu
 starts at On. Change two of them, and the summary at the top counts your changes, +2 changes,
 and a warning appears under the Profile menu: "Changing the filament or the profile clears your
 2 changes." A change is measured from one profile, so it cannot carry over to another.
@@ -113,7 +114,7 @@ What you can do here:
 The placement rules are the slicer's own, so a layout the step passes is one that slices. Each
 instance must sit at least 3 mm inside the build plate's edge, be no taller than the printer
 prints, and keep its distance from every other instance: 12 mm with supports on, 5 mm with them
-off. When a rule is broken, the instances concerned turn red and the status line says what is
+off, or 8 mm with a raft and supports off. When a rule is broken, the instances concerned turn red and the status line says what is
 wrong. A message under the view says what to do, usually with a button that fixes it. **Next**
 stays off until every rule holds. If there are more instances than fit, the message suggests
 lowering some quantities and printing the rest later.
@@ -138,7 +139,7 @@ When it is done, the step shows the result:
 - a line with the instances, the layers and how long slicing took;
 - any warnings from the slicer, in amber;
 - the layer preview: the sliced toolpaths in 3D, with a bar on the right to go through the
-  layers. Four colours tell walls, infill, top and bottom surfaces, and supports and brim apart;
+  layers. Four colours tell walls, infill, top and bottom surfaces, and supports, brim and raft apart;
   [The Preview step](preview-step.md) names them.
 
 ![The result with the layer preview](picture:preview-result)

@@ -88,7 +88,7 @@ def mockup_pictures(browser, width):
     page = mockup_page(browser, width)
     shoot(page, f"{width}-step-mockup.png")
     page.select_option("#ov-walls", "6")
-    page.select_option("#ov-brim", "no_brim")
+    page.select_option("#ov-brim", "no_brim")          # the mockup's own menu, before Bed adhesion
     shoot(page, f"{width}-changed-mockup.png")
     page.click("#adv-effect-btn")
     page.wait_for_selector("#advanced:not([hidden])")
@@ -210,7 +210,7 @@ def wizard_pictures(browser, server, width, table, entries, configuration):
     page.wait_for_selector("section.step[data-step=settings]:not([hidden])")
     shoot(page, f"{width}-step-wizard.png")
     page.select_option("#ov-walls", "6")
-    page.select_option("#ov-brim", "no_brim")
+    page.select_option("#ov-adhesion", "no_brim")
     shoot(page, f"{width}-changed-wizard.png")
     page.click("#adv-effect-btn")
     page.wait_for_selector("#advanced:not([hidden])")
