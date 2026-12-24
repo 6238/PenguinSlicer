@@ -265,7 +265,9 @@ The fields, each read from the printer's touchscreen but the name:
 Press **Add printer**. What you typed goes to the printer connector, which connects to the printer
 to check it; PenguinSlicer keeps none of it. That can take a while: the screen says, for example,
 "Shop is connecting to the printer." and keeps following the addition for up to 10 minutes, sending
-it again if it went missing.
+it again if it went missing. You can go to another section or close the configuration area
+meanwhile. If the printer could not be added, PenguinSlicer tells you there, and the screen comes
+back with what you typed.
 
 You then see "Bench H2S is added. Everyone in Quillmont Makers can now send to it." A printer that
 reports its nozzle adds, for example, "It reports a 0.6 mm High Flow nozzle, now in its list of

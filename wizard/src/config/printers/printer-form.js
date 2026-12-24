@@ -17,13 +17,17 @@
 //   setName(text), openField(key), closeField(key), type(key, text)
 //   addNozzle(), setNozzle(i, {diameter_mm, flow}), removeNozzle(i)
 //   dirty(), valid()
-//   save()         resolves to {ok, lines, gone}: lines the history's lines of what was written
+//   save()         resolves to {ok, lines, gone, report}: lines the history's lines of what was
+//                  written, report a refusal's
+//   changeEnded()  resolves once the last connection change has its first result or is forgotten: to
+//                  its refusal, {what, todo}, when a field took back what was typed, else to null
 //   revert()
 //   tryAgain()     the three values asked again
 //   remove()       resolves to {ok, report}
 //   drop()         the screen closed: the values and anything typed go
 //   subscribe(listener)
 import { lineOf } from '../../connection-change.js';
+import { DID_NOT_TRY } from '../../outage-sentences.js';
 import { CONNECTION_CHANGE_KEEP_S } from '../../page-constants.js';
 import { sentenceOf } from '../../pairing.js';
 import * as P from '../../sentences/printers-sentences.js';
@@ -70,6 +74,8 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
   let mine = null;
   let pending = {};
   let keepTimer = null;
+  let changeEnded = Promise.resolve(null);
+  let endChange = () => {};      // resolves `changeEnded`
   const refusals = { access_code: null, address: null };
   let group = store.get().group;
 
@@ -132,10 +138,15 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
   // ---- the connection change: this tab's memory of the values it sent
   function forgetPending() {
     pending = {};
+    endChange(null);
     if (keepTimer !== null) { clock.cancel(keepTimer); keepTimer = null; }
   }
 
   const changeOf = (record) => (record && isObject(record.connection_change) ? record.connection_change : null);
+
+  // the line under the field of `key`; the IP address in the second part's sentences is the one
+  // fetched, never one from the server
+  const lineFor = (key, record) => lineOf(key, { printer: { ...record, address: values.address }, mine, refusal: refusals[key], now: clock.now(), offsetMin });
 
   // Each new printers list, read against this tab's change while it holds what was typed.
   function answered(record) {
@@ -144,7 +155,7 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
     if (change && change.id !== mine.id) {
       // another user's change replaced this one before it was sent: the field keeps what was typed
       mine.replacedBy = change.id;
-      restore(Object.keys(pending));
+      restore(Object.keys(pending), record);
       return;
     }
     if (!change) {
@@ -166,12 +177,14 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
         delete pending[key];
       }
     }
-    if (keep.length) restore(keep);
+    if (keep.length) restore(keep, record);
     if (!Object.keys(pending).length) forgetPending();
   }
 
   // The fields of `keys` take back what was typed, with the result's sentence under them.
-  function restore(keys) {
+  function restore(keys, record) {
+    const line = lineFor(keys[0], record);
+    endChange({ what: line ? line.text : DID_NOT_TRY, todo: null });
     for (const key of keys) {
       if (draft && draft[key] === null) draft[key] = pending[key];
       delete pending[key];
@@ -188,7 +201,7 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
     const answer = await api.post(CHANGE_PATH, { json });
     if (!answer.ok && answer.report) {
       for (const key of Object.keys(json.values)) refusals[key] = answer.report;
-      restore(Object.keys(json.values));
+      restore(Object.keys(json.values), recordNow());
     }
     tell();
   }
@@ -205,14 +218,15 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
         address: sent.address ?? null, savedAt: clock.now(), missing: 0, resent: false, replacedBy: null,
       };
       pending = { ...sent };
-      keepTimer = clock.after(CONNECTION_CHANGE_KEEP_S * 1000, () => { keepTimer = null; pending = {}; tell(); });
+      changeEnded = new Promise((resolve) => { endChange = resolve; });
+      keepTimer = clock.after(CONNECTION_CHANGE_KEEP_S * 1000, () => { keepTimer = null; forgetPending(); tell(); });
       for (const key of Object.keys(sent)) { draft[key] = null; refusals[key] = null; }
       if (change && change.id && record) answered({ ...record, connection_change: change });
       return { ok: true };
     }
     if (answer.report && GONE_CODES.has(answer.report.code)) { gone = true; return { ok: false, gone: true }; }
     if (answer.report) for (const key of Object.keys(sent)) refusals[key] = answer.report;
-    return { ok: false };
+    return { ok: false, report: answer.report };
   }
 
   async function save() {
@@ -221,6 +235,7 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
     busy = true;
     formError = null;
     nameRefusal = null;
+    if (!Object.keys(pending).length) changeEnded = Promise.resolve(null);
     tell();
     const lines = [];
     try {
@@ -238,7 +253,7 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
           if (report && GONE_CODES.has(report.code)) { gone = true; return { ok: false, lines, gone: true }; }
           if (report && NAME_CODES.has(report.code)) nameRefusal = { text: sentenceOf(report), name };
           else if (report) formError = sentenceOf(report);
-          return { ok: false, lines };
+          return { ok: false, lines, report };
         }
         const before = base.name;
         const now = isObject(answer.body) && typeof answer.body.name === 'string' ? answer.body.name : name;
@@ -251,7 +266,7 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
       if (KEYS.some(typed)) {
         const sent = await sendChange(record);
         if (sent.gone) return { ok: false, lines, gone: true };
-        if (!sent.ok) return { ok: false, lines };
+        if (!sent.ok) return { ok: false, lines, report: sent.report };
       }
       return { ok: true, lines };
     } finally {
@@ -303,11 +318,9 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
     const notSupported = unsupportedLine(record, catalogPrinters);
     if (notSupported) notes.push({ text: notSupported, amber: true });
     for (const text of twoConnectorLines(record, listNow()?.printers ?? [])) notes.push({ text, amber: true });
-    // the IP address in the second part's sentences is the one fetched, never one from the server
-    const view = { ...record, address: values.address };
     const fields = {};
     for (const key of KEYS) {
-      const line = lineOf(key, { printer: view, mine, refusal: refusals[key], now: clock.now(), offsetMin });
+      const line = lineFor(key, record);
       const open = draft[key] !== null;
       fields[key] = {
         open,
@@ -421,6 +434,7 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
     dirty,
     valid,
     save,
+    changeEnded: () => changeEnded,
     revert,
     tryAgain: () => fetchValues(),
     remove,

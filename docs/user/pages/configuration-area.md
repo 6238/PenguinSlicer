@@ -91,7 +91,17 @@ When the save is made, a green line says what changed, in the words the History 
 If PenguinSlicer's server is slow or cannot be reached while you save, Save keeps reading
 **Saving…** while the page tries again by itself. After 5 minutes with no answer, the line under the
 step tabs says "The server could not be reached." with **Try again**. Your change stays on the
-screen until it is saved or you leave.
+screen until it is saved.
+
+You do not have to wait for the answer. Go to another section, or press **Close**, and
+PenguinSlicer finishes the save by itself. If it is refused, PenguinSlicer tells you where you are:
+at the top of the section you went to or, with the configuration area closed, at the top of the step,
+with a button such as **Back to Shop H2S**. That button, or opening the configuration area again,
+shows the screen as you left it, with what you typed. This also holds for adding, changing and
+removing printers and [printer connectors](glossary.md#printer-connector).
+
+What you typed is kept only while the page is open. If you change to another Onshape group before
+such a change is saved, PenguinSlicer names it and asks first.
 
 ## When another user saved first
 

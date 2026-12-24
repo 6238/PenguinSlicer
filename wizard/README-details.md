@@ -1611,7 +1611,8 @@ asks nothing for a group and stores nothing. Tests: `tests/opening.test.js`,
   `role="menuitemradio"`, a ✓ column, the current one semi-bold and focused on opening); the name
   again, Escape or a click elsewhere closes it. A click on the current row closes it.
 - **Changing.** A click on another row closes the box; when `groups.hasWork()` (parts on the plate
-  or still arriving, or a stored slice job) the confirmation `CHANGE_GROUP_QUESTION` ("Change to FRC
+  or still arriving, or a stored slice job) or the configuration area holds a form not saved
+  (`configArea.notSaved()`, whose sentence comes first) the confirmation `CHANGE_GROUP_QUESTION` ("Change to FRC
   1678? Your parts, layout and settings are cleared.") with Cancel and Change, Cancel handing the
   focus back to the name. `groups.change(id)` then stops the plate's work in this page
   (`parts.newPlate`), drops the plate and begins an empty one in the new group
@@ -1905,8 +1906,28 @@ for each filament, Add a filament and the History.
   to, and the screen shown, unless the user has clicked or typed in it, is drawn from the new
   configuration. Refused, the refusal's sentence shows at the top of the screen the user is on, and
   going back to the section shows the form as it was left with the refusal above its foot. Closing
-  the area first shows such a form again and asks. Saves are sent one after another, each based on
+  the area first shows such a refused form again and asks. Saves are sent one after another, each based on
   the configuration the one before it left.
+- **The area closed while a save is being answered** closes at once, as the user asked, however
+  slow the answer. The screens still waiting are kept beyond the closing in the page's memory, with
+  the read they were made on, for the Onshape group they were made for (`left`). Saved: the screen
+  is dropped, nothing is said, and the page takes the new configuration. Refused: the panel's
+  notification says what was refused ("PETG: …", the refusal's own sentences; for a conflict
+  `CONFLICT_NOT_SAVED` in place of the sentence that names the form's buttons), with "Back to PETG",
+  which opens the area on the screen as it was left. Opening the area by the gear shows that screen
+  too, with no new read, so that another user's save since then is met as a conflict. With the
+  current Onshape group another one by then, the notification names the group the save was made for
+  and has no button; the screen comes back when the area is opened for its own group. Changing the
+  group in the group details opens the page again and so would lose such a form: `notSaved()` names
+  it in that confirmation. `configDirty` stays true while a form is kept so.
+- **A screen's own requests** (every one of the Printers section's: a printer's name and nozzles, its
+  access code and IP address, its removal, a printer connector's name and removal, a pairing, an
+  addition; and the History's saves) follow the same rules through `host.refused({what, todo, gone})`,
+  `host.during(work)` and `configuration.hold`. An addition's save lasts until the addition has its
+  result, so a user who leaves meanwhile is asked nothing; a connection change taken by the relay
+  keeps its screen until its first result (`changeEnded()`), since the printer may still reject it.
+  An item removed by another user is said too, with nothing to go back to. No typed access code or
+  serial number is in a refusal's sentences or leaves the form's memory (`printers-refusals.test.js`).
 - **A saved configuration that cannot be used** (a read answered with `unusable`): "The saved
   configuration of <name> cannot be used." and "PenguinSlicer uses its default until a change is
   saved here." at the top of each section's first screen, its `why` under Details.
@@ -1919,7 +1940,7 @@ for each filament, Add a filament and the History.
   each only when it changes. Closing the area, and every save, runs `panel.reloadConfiguration()`,
   so the page takes the new configuration at once.
 - **The section host** that 2A's interface names (`HOST_METHODS`: `body`, `title`, `back`,
-  `form`, `changed`, `confirm`, `open`, `tell`, `context`). `context.configuration` gives
+  `form`, `changed`, `confirm`, `open`, `tell`, `refused`, `during`, `groups`, `context`). `context.configuration` gives
   `current()` and `save({apply, line, item, itemName, onItem, then})`, which saves, reads again,
   shows the green message and draws the screen again, or goes to `then`. A section may add
   `heading`, `apart` and `add`; a form may add `name`, `task`, `button`, `leave` and `remove`
@@ -1981,7 +2002,8 @@ for each filament, Add a filament and the History.
   the owner to decide.
 - **The reload's wait** (`src/reloading.js`): neither moment of [Reloading for a new
   version](#reloading-for-a-new-version) reloads while `configDirty` is true, and once it turns
-  false the idle moment is counted from then. An open area with nothing changed holds no reload.
+  false the idle moment is counted from then. It is true for a form with changes not saved and for a
+  save with no answer yet, the area open or closed. An open area with nothing changed holds no reload.
 
 ### For download and Add a printer type for download
 
@@ -2048,7 +2070,8 @@ name in quotation marks.
   Restart it on its computer, then try again.", with Try again), no answer (any other failure:
   "Shop did not answer."). A `404` printer
   unknown or removed closes the screen. The values live in the form's memory only and go when the
-  screen closes (`drop()`) or the Onshape group changes. The access code and the IP address each
+  screen closes (`drop()`; a screen left while a save or a connection change of it has no result
+  closes once it has one) or the Onshape group changes. The access code and the IP address each
   have Change and Do not change. The nozzles (at most `NOZZLES_MAX`, 8; sizes from the catalog)
   have Add a nozzle with Size and Flow, a repeated nozzle refused, and Remove, off on the last; the
   fitted nozzle's line and mark stand above them. One Save is one `PATCH
