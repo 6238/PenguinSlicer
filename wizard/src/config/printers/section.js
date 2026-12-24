@@ -44,7 +44,7 @@ const NEW_LABELS = { access_code: P.NEW_ACCESS_CODE, address: P.NEW_IP_ADDRESS }
 export function createPrintersSection({ api, store, clock, printersList = null, offsetMin, fill } = {}) {
   const now = () => clock.now();
   const timing = () => ({ now: now(), answeredAt: store.get().printers?.answeredAt ?? now(), offsetMin });
-  const toList = (host, told = null) => host.open(SECTION, 'list', told ? { told } : {});
+  const toList = (host, told = null) => host.open(SECTION, 'list', told ? { told } : {}, { done: Boolean(told) });
   const back = (host) => host.back(PRINTERS_LABEL, () => toList(host));
 
   // ---- the rows

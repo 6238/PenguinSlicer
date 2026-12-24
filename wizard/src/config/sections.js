@@ -32,9 +32,10 @@
 //   changed()                    the form's dirty or valid may have changed: redraw the foot
 //   confirm({question, line, yes, no, onYes})
 //                                a confirmation in place of the foot (no: "Cancel" when not given)
-//   open(section, screen, params)
+//   open(section, screen, params, {done}?)
 //                                moves to another screen, through the guard; screen null opens the
-//                                section's first
+//                                section's first; {done: true} when the screen leaves by itself, its
+//                                work done or its item gone
 //   tell({kind, text})           a message in the screen's own place (green after a save)
 //   groups({label, items, current, choose} | null)
 //                                (unit 3A, for a profile's advanced settings, the one screen whose
@@ -60,6 +61,9 @@
 //                                screen saved with its own request (History's Put back), so the
 //                                next save of any section is based on it; resolves to the read's
 //                                answer ({ok, read} or {ok: false, report}, saving.js)
+//   configuration.hold(work)     makes a screen's own save (History's), work() resolving to whether
+//                                the screen still has something to show: a screen left meanwhile is
+//                                kept until it is answered, as after configuration.save
 
 //
 // Sections made from the configuration (unit 3A, for stage 3): one section for each filament of the
