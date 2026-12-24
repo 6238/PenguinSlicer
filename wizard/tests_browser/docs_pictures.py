@@ -815,10 +815,10 @@ def reach_panel_line_retrying(scene, open_page):
     panel.run("wizard.api.get('/api/me');")
     for _ in range(120):
         panel.page.clock.run_for(500)
-        if panel.run("const e = document.getElementById('step-why'); return !!e && e.offsetParent !== null && e.textContent.includes('retrying');"):
+        if panel.run("const e = document.getElementById('step-why'); return !!e && e.offsetParent !== null && e.textContent.includes('retrying in 4\\u00a0s');"):   # one figure of the countdown, whichever step meets it
             break
     else:
-        raise AssertionError("the panel line never said it was retrying")
+        raise AssertionError("the panel line never said it was retrying in 4 s")
 
 
 # -- the configuration area
