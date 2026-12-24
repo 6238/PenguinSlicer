@@ -305,6 +305,13 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     return checking;
   }
 
+  // The printer type or a setting changed: the instances are checked again, which tells the step at
+  // its end; an empty plate has nothing to check, but its size and spacing are shown all the same.
+  function recheckOrTell() {
+    if (instances.length) recheck();
+    else tell();
+  }
+
   // An answer about an instance list from before a removal names instances by their old numbers:
   // it is never taken, and the check is asked again about the instances left.
   const outdated = (cut) => drops !== cut;
@@ -976,7 +983,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     }
     if (state.plate.filament !== before.plate.filament || state.plate.profile !== before.plate.profile
       || state.configuration !== before.configuration || state.settingsTable !== before.settingsTable || state.printer !== before.printer) {
-      if (instances.length) recheck();
+      recheckOrTell();
     }
     if (state.plate.targetGone !== before.plate.targetGone || state.plate.target !== before.plate.target
       || state.plate.laidOutFor !== before.plate.laidOutFor) tell();
@@ -1056,7 +1063,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     catchUp() { return loaded ? track(inTurn(join)) : Promise.resolve(); },
     // The settings changed (supports or a raft on or off): the spacing and the printable height
     // follow, and nothing moves.
-    settingsChanged() { if (instances.length) recheck(); },
+    settingsChanged() { recheckOrTell(); },
     fitOn,
     // The Preview step did not slice the plate (Turn on Supports and slice again found it too close
     // together): its line, grey, above the step's usual messages until the user leaves the step.

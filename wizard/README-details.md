@@ -1883,7 +1883,8 @@ for each filament, Add a filament and the History.
   covers (`#wiz-header`, `#wiz-body`, `#wiz-nav`) is inert. Opening puts the focus on the band's
   first visible control (the menu button below 480 px, Close from 480 px); closing gives it back to
   the gear. `createConfigArea(...).open(section?, screen?, params?)` opens on a named screen, else
-  on the first section, Printers.
+  on the first section, Printers. A section the user chooses before the configuration is read stays
+  when the answer comes.
 - **The six rules of the navigation.** (1) One band, "Configuration · <name>" (`AREA_CAPTION`),
   cut with "…" and whole as its tooltip, with Close at its right end. (2) The registry's sections
   (`src/config/sections.js`) as one list from 480 px and as the band's menu below it (container

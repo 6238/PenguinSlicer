@@ -29,7 +29,8 @@
 //
 // createConfigArea({root, registry, store, api, clock, storage, panel, extend, newSaveId}):
 //   open(section?, screen?, params?)  opens the area (on a section's screen when named; else on the
-//                                     first section, Printers)
+//                                     first section, Printers); a section the user chooses before the
+//                                     configuration is read stays
 //   close()                           closes it, through the form's guard
 //   isOpen()                          whether it is open
 // `extend` maps a section's id to a function that adds to it ({printers: withForDownload}).
@@ -551,7 +552,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     scroller.replaceChildren(column);
     groups = null;
     const first = sectionId ?? (listed()[0] ? listed()[0].id : null);
-    at = first ? { section: first, screen: null, params } : null;
+    const opening = first ? { section: first, screen: null, params } : null;
+    at = opening;
     drawChrome();
     setFlags();
     firstFocus();
@@ -563,7 +565,9 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       return;
     }
     read = got.read;
-    if (first) go(first, screenId, params);
+    // a section the user chose before the answer came (go() put it in `at`) stays the one shown
+    if (at !== opening) redraw();
+    else if (first) go(first, screenId, params);
   }
 
   function closeNow() {

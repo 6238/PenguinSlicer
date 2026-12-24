@@ -270,7 +270,7 @@ class Wizard:
     def open_configuration(self, shows=""):
         """Opens the configuration area by its gear, and waits until its reading of the configuration
         is answered and its body holds `shows` (a selector). Until the answer the area shows what it
-        last held, and at the answer it goes to its first section, whatever was pressed before."""
+        last held."""
         self.page.click("#config-open")
         self.answered()
         self.page.wait_for_selector(f"#config:not([hidden]) #cfg-body {shows}".rstrip())

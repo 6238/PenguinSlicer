@@ -1631,6 +1631,33 @@ test('another printer type keeps every instance where it was measured from the p
   assert.equal(page.layout.model().figures, '256 × 256 mm, up to 250 mm tall, 5 mm apart');
 });
 
+// What a listener of the layout last read, as the Layout step draws: only when it is told.
+function lastTold(page) {
+  const told = { figures: null };
+  page.layout.subscribe(() => { told.figures = page.layout.model().figures; });
+  return told;
+}
+
+test('on an empty plate, a printer type whose size arrives while the step is shown is told to the step', async () => {
+  const page = await openPage();
+  await enterLayout(page);
+  const told = lastTold(page);
+  page.store.set({ printer: SMALL });
+  await settleAll(page);
+  assert.equal(told.figures, '256 × 256 mm, up to 250 mm tall, 5 mm apart');
+});
+
+test('on an empty plate, a setting that changes the spacing is told to the step', async () => {
+  const page = await openPage();
+  await enterLayout(page);
+  const told = lastTold(page);
+  const plate = page.storage.plate();
+  await page.storage.update({ settings: { ...plate.settings, changes: { enable_support: '1' } } });
+  page.layout.settingsChanged();
+  await settleAll(page);
+  assert.equal(told.figures, '340 × 320 mm, up to 340 mm tall, 12 mm apart');
+});
+
 test('the fit on another printer type checks each instance moved by the difference of the two centres, and moves none', async () => {
   const page = await openPage();
   await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);

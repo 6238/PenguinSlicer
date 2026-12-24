@@ -79,6 +79,17 @@ test('before the configuration is read, configScreen names the first section\'s 
   assert.deepEqual(store.get().configScreen, { section: 'printers', screen: 'list' });
 });
 
+test('a section chosen before the configuration is read stays when the answer comes, and is drawn from it', async () => {
+  const { area, store, $ } = setUp();
+  const opening = area.open();
+  $('#cfg-nav').children.find((c) => c.dataset.section === 'history').click();
+  await opening;
+  assert.deepEqual(store.get().configScreen, { section: 'history', screen: 'entries' });
+  const on = $('#cfg-nav').children.filter((c) => c.getAttribute('aria-current'));
+  assert.deepEqual(on.map((c) => c.dataset.section), ['history']);
+  assert.ok($('#cfg-nav').children.some((c) => c.dataset.section === filamentSectionId('dpetg')), 'the list follows the answer');
+});
+
 // What a list of sections shows: each heading and line, and each button by its section or group.
 const shown = (into) => into.children.map((c) => {
   if (c.className.endsWith('-lab')) return `[${c.textContent}]`;
