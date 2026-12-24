@@ -6,7 +6,7 @@ import json
 import subprocess
 import sys
 
-from helpers import CONTRACTS, FAILSAFE_S
+from helpers import CONTRACTS, TESTS
 from penguin_slice.sentry import PLANTED_ADDRESS
 from sentry_ingest import KEY, FakeIngest
 from test_sentry_process import environment
@@ -23,8 +23,8 @@ def test_what_the_test_send_plants_is_the_shared_tables_slice_entry():
 
 
 def sentry_test(ingest, cwd):
-    done = subprocess.run([sys.executable, "-m", "penguin_slice", "sentry-test", "--mark", MARK],
-                          env=environment(ingest), cwd=cwd, capture_output=True, text=True, timeout=FAILSAFE_S)
+    done = subprocess.run([sys.executable, str(TESTS / "without_limits.py"), "sentry-test", "--mark", MARK],
+                          env=environment(ingest), cwd=cwd, capture_output=True, text=True, timeout=None)
     return done.returncode, done.stdout
 
 

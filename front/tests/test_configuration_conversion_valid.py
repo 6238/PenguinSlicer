@@ -84,7 +84,7 @@ def text(rng, low, high, pool=None):
     """Text of `low` to `high` characters, the extremes often."""
     length = rng.choice([low, high, rng.randint(low, high)])
     alphabet = pool or "abcXYZ 0123-_@é‏\n\x00"
-    return "".join(rng.choice(alphabet) for _ in range(length))
+    return "".join(rng.choices(alphabet, k=length))
 
 
 def filament_profile_name(rng, names):

@@ -52,7 +52,7 @@ import traceback
 
 from werkzeug.serving import ThreadedWSGIServer, WSGIRequestHandler
 
-from . import limits, sentry
+from . import catalog, limits, sentry
 from .limits import SettingError
 from .sentry import SENTRY_FLUSH_S
 
@@ -86,6 +86,9 @@ TIMER = threading.Timer       # the bound's timer; the fast suite replaces it
 # machine). Bounded, the wait wakes, the handler runs, and the next wait finds STOP: a stop
 # taken at most this late, never lost.
 SIGNAL_CHECK_S = 0.2
+# How often the web server's loop looks for the request to end that serve makes last, so the
+# longest a stop waits for it (the library's own default; the fast suite sets it short).
+HTTP_STOP_CHECK_S = 0.5
 MONOTONIC = time.monotonic    # what is left of STOP_END_S is read on it
 # A message of the web server's own (werkzeug's), as a log line carries it, at most (*proposed*).
 HTTP_SERVER_MESSAGE_CHARS = 2000
@@ -369,6 +372,7 @@ def serve(args, stderr):
         print(f"penguin_slice serve: {exc}", file=stderr, flush=True)
         return 2
     sender = sentry.start(args.work, sentry_settings, stderr=stderr)
+    catalog.assemble_under(args.work)
     try:
         app = create_app(args.work, log=write, sentry=sender, start_up_slice=True)
     except SettingError as exc:
@@ -385,7 +389,8 @@ def serve(args, stderr):
             print(f"penguin_slice serve: cannot listen on {args.host}:{args.port}: {exc}", file=stderr, flush=True)
             pool.shutdown()
             return 1
-        listening = threading.Thread(target=server.serve_forever, name="slice-http", daemon=True)
+        listening = threading.Thread(target=server.serve_forever, name="slice-http", daemon=True,
+                                     kwargs={"poll_interval": HTTP_STOP_CHECK_S})
         listening.start()
         log({"event": "slice_service_started", "host": args.host, "port": server.server_port, "pid": os.getpid(),
              "version": app.extensions["penguin_slice_version"]})

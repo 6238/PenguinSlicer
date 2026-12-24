@@ -48,6 +48,11 @@ ASK_EVERY_S = 5.0
 MAX_SCRIPT_CHARS = 60_000
 MAX_TIME_S = 300
 MAX_OUTPUT_BYTES = 100_000
+#: How often a script that runs is looked at, how long its process has to end once its output is
+#: closed, and how long its last output has to arrive once it is over.
+LOOK_S = 0.05
+EXIT_S = 1.0
+ENDING_S = 5.0
 MAX_FILES_BYTES = 4_000_000
 MAX_FILES = 20
 #: The ports a Bambu Lab printer's camera answers on: 322 (seen in the H2S's own report), 6000 (believed, P1 and
@@ -179,7 +184,8 @@ class DebugMode:
 
     def __init__(self, *, relay, token, connector, printer, printers, busy, say, note, home,
                  clock=time.monotonic, wall=time.time, pause=None, lasts_s=LASTS_S,
-                 every_s=ASK_EVERY_S, camera_ports=CAMERA_PORTS):
+                 every_s=ASK_EVERY_S, camera_ports=CAMERA_PORTS,
+                 passed=lambda: LOOK_S, own_end=lambda limit_s: limit_s + 10):
         self.relay, self.token, self.connector = relay, token, connector
         self.printer, self.printers, self.busy = printer, printers, busy
         self.say, self.note, self.home = say, note, home
@@ -188,6 +194,9 @@ class DebugMode:
         self.pause = pause or (lambda seconds: threading.Event().wait(seconds))
         self.ends, self.ends_wall = clock() + lasts_s, wall() + lasts_s
         self.every_s, self.camera_ports = every_s, tuple(camera_ports)
+        # What each look at a script adds to its time, and when the script's process ends itself
+        # should this program not end it: a test gives its own, so that no real time counts.
+        self.passed, self.own_end = passed, own_end
         #: This process's own: a script signed for another start does not run.
         self.session = secrets.token_hex(16)
         self.key = None
@@ -389,7 +398,7 @@ class DebugMode:
         reader = threading.Thread(target=read, name='debug-script', daemon=True)
         try:
             send({'script': run['script'], 'mark': mark.decode(),
-                  'time_limit_s': run['time_limit_s'], 'camera_ports': self.camera_ports,
+                  'own_end_s': self.own_end(run['time_limit_s']), 'camera_ports': self.camera_ports,
                   **{key: printer[key] for key in ('address', 'serial', 'access_code')}})
             reader.start()
             outcome = self._wait(child, ended, run['time_limit_s'])
@@ -400,7 +409,7 @@ class DebugMode:
             child.kill()
             child.wait()
             if reader.ident is not None:
-                reader.join(5.0)
+                reader.join(ENDING_S)
             for pipe in (child.stdin, child.stdout):
                 try:
                     pipe.close()
@@ -416,8 +425,8 @@ class DebugMode:
     def _wait(self, child, ended, limit_s):
         """Until the script ends, its time is up, the mode is over or the connector stops."""
         waited = 0.0
-        while not ended.wait(0.05):
-            waited += 0.05
+        while not ended.wait(LOOK_S):
+            waited += self.passed()
             if self.stopping.is_set():
                 return 'stopped'
             if self.over():
@@ -425,7 +434,7 @@ class DebugMode:
             if waited >= limit_s:
                 return 'time_limit'
         try:
-            child.wait(1.0)
+            child.wait(EXIT_S)
         except subprocess.TimeoutExpired:
             return 'time_limit'
         return 'ended'

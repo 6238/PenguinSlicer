@@ -103,19 +103,19 @@ def test_picks_at_once_share_one_call_of_the_same_answer(clock):
     def fetch():
         calls.append(1)
         started.set()
-        release.wait(30)  # hang guard only: the test releases it
+        release.wait()
         memory.put("bom", "k", {"rows": []}, 10)
         return {"rows": []}
 
     results = []
     first = threading.Thread(target=lambda: results.append(memory.shared("bom", "k", fetch)))
     first.start()
-    assert started.wait(30)
+    assert started.wait()
     second = threading.Thread(target=lambda: results.append(memory.shared("bom", "k", fetch)))
     second.start()
     release.set()
-    first.join(30)
-    second.join(30)
+    first.join()
+    second.join()
     assert len(calls) == 1
     assert sorted(kept for _value, kept in results) == [False, True]
 
@@ -138,7 +138,7 @@ def test_a_shared_read_that_fails_fails_its_waiters_too_with_one_call(clock):
     def failing():
         calls.append(1)
         started.set()
-        release.wait(30)  # hang guard only: the test releases it
+        release.wait()
         raise RuntimeError("the bill of materials gave no answer in 5 tries")
 
     outcomes = []
@@ -151,14 +151,14 @@ def test_a_shared_read_that_fails_fails_its_waiters_too_with_one_call(clock):
 
     first = threading.Thread(target=pick)
     first.start()
-    assert started.wait(30)
+    assert started.wait()
     waiters = [threading.Thread(target=pick) for _ in range(2)]
     for waiter in waiters:
         waiter.start()
-    assert memory.waiting("bom", "k", 2, 30)
+    assert memory.waiting("bom", "k", 2, None)
     release.set()
     for thread in [first, *waiters]:
-        thread.join(30)
+        thread.join()
     assert len(calls) == 1
     assert outcomes == ["the bill of materials gave no answer in 5 tries"] * 3
 
@@ -176,19 +176,19 @@ def test_a_shared_value_not_kept_is_handed_to_its_waiters(clock):
     def units():
         calls.append(1)
         started.set()
-        release.wait(30)  # hang guard only
+        release.wait()
         return ("mm", "failed")
 
     outcomes = []
     first = threading.Thread(target=lambda: outcomes.append(memory.shared("units", "k", units)))
     first.start()
-    assert started.wait(30)
+    assert started.wait()
     second = threading.Thread(target=lambda: outcomes.append(memory.shared("units", "k", units)))
     second.start()
-    assert memory.waiting("units", "k", 1, 30)
+    assert memory.waiting("units", "k", 1, None)
     release.set()
-    first.join(30)
-    second.join(30)
+    first.join()
+    second.join()
     assert len(calls) == 1
     assert sorted(outcomes) == [(("mm", "failed"), False), (("mm", "failed"), True)]
 

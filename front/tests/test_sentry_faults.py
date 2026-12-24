@@ -14,7 +14,6 @@ from sentry_helpers import kept_lines, routed
 
 #: The longest the stuck-Sentry test waits for anything: it guards only a broken test, and is
 #: never a time the test relies on.
-HANG_S = 10
 
 
 def test_a_builder_that_raises_leaves_the_answer_and_the_line_unchanged(
@@ -72,7 +71,7 @@ def test_a_stuck_sentry_holds_no_request_and_no_sweep(tmp_path, clock, monkeypat
         client = app.test_client()
         sign_in(client)
         log.write("following_failed", slice="j1")         # an error: its send is held
-        assert ingest.received.wait(HANG_S)
+        assert ingest.received.wait()
         answers = [client.get("/api/me").status_code for _ in range(3)]
         assert answers == [200, 200, 200]
         done = threading.Event()
@@ -80,11 +79,11 @@ def test_a_stuck_sentry_holds_no_request_and_no_sweep(tmp_path, clock, monkeypat
                                                   ["sweeper"].sweep(), done.set()),
                                   daemon=True)
         worker.start()
-        assert done.wait(HANG_S)
+        assert done.wait()
     finally:
         ingest.release()
         # What the library still holds goes to the ingest before it stops, so no send fails
         # after the test (and prints) on a closed port.
-        sentry.flush(HANG_S)
+        sentry.flush()
         sentry.shutdown()
         ingest.stop()

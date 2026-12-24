@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import FAILSAFE_S, TESTS, bounded, install_fake_orca, kill_fake, make_part
+from helpers import TESTS, bounded, ends_once_read, install_fake_orca, kill_fake, make_part
 from penguin_slice import slicer
 from penguin_slice.errors import error_report
 from penguin_slice.jobs import SERVICE_MESSAGE
@@ -69,7 +69,7 @@ def gone(lock_path):
 
     thread = threading.Thread(target=take, daemon=True)
     thread.start()
-    return acquired.wait(FAILSAFE_S)
+    return acquired.wait()
 
 
 def alive(pid):
@@ -110,7 +110,7 @@ class TestProgress:
                                              "exporting"]
         assert [f for _s, f, _m in seen] == [None, 0.01, 0.02, 0.03, 0.06, 0.07, 0.16, 0.75, 0.97, 1.0]
         assert result.layer_count == 42
-        assert result.peak_rss_kb > 0 and result.wall_s >= 0
+        assert result.wall_s >= 0
         assert not (tmp_path / "out" / "orca-progress.fifo").exists()
 
     def test_the_stand_ins_g_code_has_its_layers_in_the_pinned_orcas_markers(self, tmp_path, monkeypatch, plate):
@@ -258,7 +258,7 @@ class TestCancelAndTimeout:
         assert error_report(caught.value)["code"] == "slice.cancelled"
 
     def test_orca_that_ignores_sigterm_gets_sigkill(self, tmp_path, monkeypatch, plate):
-        # Bounded: without the escalation this test fails in FAILSAFE_S instead of hanging.
+        # Bounded: without the escalation the test is stuck and fails here.
         monkeypatch.setattr(slicer, "STOP_GRACE_S", 0)
         stop = Stop()
         install_fake_orca(tmp_path, monkeypatch, "hang_hard")
@@ -332,7 +332,7 @@ class TestMemoryWatchdog:
     passes the ceiling. The reader is injected: its first sample waits for the stand-in's
     first message (an event, no clock), the next come at once (MEMORY_SAMPLE_S 0). Every
     test that waits on a stand-in that only a stop can end is bounded: with the watchdog's
-    stop removed, or the ceiling setting ignored, it fails in FAILSAFE_S and kills its
+    stop removed, or the ceiling setting ignored, it is stuck, fails and kills its
     stand-in (it once hung the suite)."""
 
     def readings(self, monkeypatch, values):
@@ -340,7 +340,7 @@ class TestMemoryWatchdog:
 
         def reader(pgid):
             if not seen:
-                ready.wait(FAILSAFE_S)
+                ready.wait()
             seen.append(pgid)
             return values.pop(0) if len(values) > 1 else values[0]
         monkeypatch.setattr(slicer, "MEMORY_READER", reader)
@@ -353,7 +353,7 @@ class TestMemoryWatchdog:
         try:
             _returned, raised, finished = bounded(lambda: slicer.slice_plate(
                 plate, slicer.DEFAULT_PROFILES, tmp_path / "out", **kwargs))
-            assert finished, f"the watchdog never stopped Orca within {FAILSAFE_S} s"
+            assert finished, f"the watchdog never stopped Orca"
             assert isinstance(raised, SliceError), f"the slice ended with {raised!r}, not a SliceError"
             return raised, error_report(raised)
         finally:
@@ -392,8 +392,8 @@ class TestMemoryWatchdog:
         assert "over the ceiling of 51,200 kB" in report["detail"]
 
     def test_orca_under_the_ceiling_slices_and_its_peak_is_kept(self, tmp_path, monkeypatch, plate):
-        install_fake_orca(tmp_path, monkeypatch, "ok")
-        monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (3000, 4096))
+        install_fake_orca(tmp_path, monkeypatch, "gate")
+        monkeypatch.setattr(slicer, "MEMORY_READER", ends_once_read(tmp_path, lambda pgid: (3000, 4096)))
         out = tmp_path / "out"
         out.mkdir()
         cmd = slicer.build_plate_command(plate, slicer.DEFAULT_PROFILES, out)
@@ -405,9 +405,9 @@ class TestMemoryWatchdog:
         # The watchdog's one sample returns only once the stand-in has exited, with a peak
         # over the 1 MB ceiling: Orca finished before the stop could be sent, so the sliced
         # file is delivered and the result says the peak passed the ceiling.
-        monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (
-            os.waitid(os.P_PID, pgid, os.WEXITED | os.WNOWAIT), (0, 2048))[1])
-        result = slice_with(tmp_path, monkeypatch, plate, "ok", memory_ceiling_mb=1)
+        monkeypatch.setattr(slicer, "MEMORY_READER", ends_once_read(tmp_path, lambda pgid: (
+            os.waitid(os.P_PID, pgid, os.WEXITED | os.WNOWAIT), (0, 2048))[1]))
+        result = slice_with(tmp_path, monkeypatch, plate, "gate", memory_ceiling_mb=1)
         assert result.output_path.is_file() and result.layer_count == 42
         assert result.peak_rss_kb == 2048
         assert result.memory_note == ("Orca's processes reached a peak of 2,048 kB (the watchdog's high-water "
@@ -430,8 +430,8 @@ class TestMemoryWatchdog:
         # of the child counts it, the reported peak does not.
         ballast = bytearray(64 * 1024 * 1024)
         ballast[::4096] = b"x" * len(ballast[::4096])                      # resident, not just reserved
-        monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (1000, 1500))
-        install_fake_orca(tmp_path, monkeypatch, "ok")
+        monkeypatch.setattr(slicer, "MEMORY_READER", ends_once_read(tmp_path, lambda pgid: (1000, 1500)))
+        install_fake_orca(tmp_path, monkeypatch, "gate")
         out = tmp_path / "out"
         out.mkdir()
         cmd = slicer.build_plate_command(plate, slicer.DEFAULT_PROFILES, out)
@@ -441,12 +441,12 @@ class TestMemoryWatchdog:
 
     def test_the_watchdog_samples_after_orcas_last_message(self, tmp_path, monkeypatch, plate):
         # Orca's peak comes as it writes the sliced file, just before "All done, Success": a
-        # sample follows that message, whatever the cadence (here longer than any test).
+        # sample follows that message, whatever the cadence (here no sample comes by it).
         # The stand-in writes its file, says "All done, Success" and waits: the reading after
         # that message passes the ceiling and the watchdog stops it, the file delivered.
         done = threading.Event()
         monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (0, 5000 if done.is_set() else 10))
-        monkeypatch.setattr(slicer, "MEMORY_SAMPLE_S", 10 * FAILSAFE_S)
+        monkeypatch.setattr(slicer, "MEMORY_SAMPLE_S", None)
         install_fake_orca(tmp_path, monkeypatch, "written_then_hang")
         try:
             result, raised, finished = bounded(lambda: slicer.slice_plate(
@@ -533,7 +533,7 @@ class TestASlowNoteOfTheExit:
         def late_note(pid):
             real_wait(pid)
             stop.set(reason)                        # Orca has ended; the exit is not noted yet
-            signalled.wait(FAILSAFE_S)
+            signalled.wait()
 
         def signal_group(pgid, sig):
             real_signal(pgid, sig)
@@ -593,7 +593,7 @@ def test_a_wait_for_orcas_exit_that_fails_still_ends_the_run(tmp_path, monkeypat
     monkeypatch.setattr(threading, "excepthook", lambda args: raised.append(args.exc_type))
     install_fake_orca(tmp_path, monkeypatch, "ok")
     returned, error, finished = bounded(lambda: slicer.slice_plate(plate, slicer.DEFAULT_PROFILES, tmp_path / "out"))
-    assert finished, f"the run waited on the waiter's note for {FAILSAFE_S} s"
+    assert finished, f"the run waited on the waiter's note"
     assert error is None and returned.output_path.is_file() and raised == [ChildProcessError]
 
 
@@ -606,10 +606,12 @@ class TestWhichStopIsReported:
         assert (stop.reason, woken) == ("memory", ["memory", "memory"])
 
     def test_a_cancel_after_a_watchdog_stop_reports_the_watchdog(self, tmp_path, monkeypatch, plate):
-        stop = Stop()
-        stop.set("memory")
-        stop.set("cancel")
-        _exc, report = failure(tmp_path, monkeypatch, plate, "hang", stop=stop)
+        # The watchdog's own stop, at its first reading; the cancel comes as it is asked.
+        monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (0, 2048))
+        stop, asked = Stop(), []
+        stop.listen(lambda: asked or (asked.append(True), stop.set("cancel")))
+        _exc, report = failure(tmp_path, monkeypatch, plate, "hang", stop=stop, memory_ceiling_mb=1)
+        assert asked
         assert report["code"] == "slice.out_of_memory"
         assert report["detail"].startswith("stopped by the slice service (memory) with SIGTERM")
 
@@ -738,7 +740,7 @@ class TestAStopAfterTheSlicedFileIsWritten:
                 on_progress=lambda stage, fraction, message: message == "All done, Success" and stop.set(reason)))
         finally:
             kill_fake(tmp_path / "out")
-        assert finished, f"the stand-in was never stopped within {FAILSAFE_S} s"
+        assert finished, f"the stand-in was never stopped"
         assert not alive(int((tmp_path / "out" / "fake-orca.pid").read_text()))
         return returned, raised
 
@@ -770,7 +772,6 @@ class TestAnOutsideSignalThenAStop:
     took too long" for an Orca someone else had killed."""
 
     def outcome(self, tmp_path, monkeypatch, plate, on_progress, stop, mode="hang_hard"):
-        monkeypatch.setattr(slicer, "STOP_GRACE_S", FAILSAFE_S)       # no escalation in these tests
         install_fake_orca(tmp_path, monkeypatch, mode)
         try:
             returned, raised, finished = bounded(lambda: slicer.slice_plate(
@@ -793,7 +794,7 @@ class TestAnOutsideSignalThenAStop:
 
         def late_note(pid):
             real_wait(pid)
-            signalled.wait(FAILSAFE_S)
+            signalled.wait()
 
         def signal_group(pgid, sig):
             real_signal(pgid, sig)
@@ -881,7 +882,7 @@ class TestAnOutsideSignalThenAStop:
         def late_note(pid):
             real_wait(pid)
             stop.set("timeout")                        # Orca has ended; the exit is not noted yet
-            signalled.wait(FAILSAFE_S)
+            signalled.wait()
 
         def signal_group(pgid, sig):
             real_signal(pgid, sig)

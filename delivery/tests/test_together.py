@@ -459,7 +459,7 @@ def test_a_job_thread_busy_on_the_printer_holds_the_run_still():
     class HeldUpload(StandInPrinter):
         def upload(self, *args, **kwargs):
             entered.set()
-            assert release.wait(connector_fakes.THREAD_CLOCK_CEILING), 'never released'  # ceiling
+            assert release.wait(), 'never released'
             return super().upload(*args, **kwargs)
 
     clock = in_turns()
@@ -473,7 +473,7 @@ def test_a_job_thread_busy_on_the_printer_holds_the_run_still():
     runner = threading.Thread(target=runs, daemon=True)
     runner.start()
     try:
-        assert entered.wait(connector_fakes.THREAD_CLOCK_CEILING), out.getvalue()   # ceiling
+        assert entered.wait(), out.getvalue()
         held_at = clock()
         clock.wait_for_waiters(2)                # the page and the connector's loop wait ...
         assert clock.taking_part() == 3, out.getvalue()
@@ -481,7 +481,7 @@ def test_a_job_thread_busy_on_the_printer_holds_the_run_still():
         assert 'no end within' not in out.getvalue()
     finally:
         release.set()
-        runner.join(connector_fakes.THREAD_CLOCK_CEILING)                           # ceiling
+        runner.join()
     assert not runner.is_alive()
     assert result['status'] == 0, out.getvalue()
     assert clock.taking_part() == 0              # every party left when it ended
@@ -517,7 +517,7 @@ def test_a_server_that_does_not_stop_fails_the_stop_at_its_ceiling():
         server_address = ('127.0.0.1', 0)
 
         def handle_request(self):
-            held.wait(connector_fakes.THREAD_CLOCK_CEILING)                # a ceiling
+            held.wait()
 
     class NoWake(together_main.Serving):
         def _wake(self):
@@ -529,7 +529,7 @@ def test_a_server_that_does_not_stop_fails_the_stop_at_its_ceiling():
             serving.stop()
     finally:
         held.set()
-        serving._thread.join(connector_fakes.THREAD_CLOCK_CEILING)        # a ceiling
+        serving._thread.join()
     assert not serving._thread.is_alive()
 
 
@@ -537,14 +537,14 @@ def test_a_thread_of_the_run_that_does_not_stop_fails_at_its_ceiling():
     import threading
 
     held = threading.Event()
-    thread = threading.Thread(target=held.wait, args=(connector_fakes.THREAD_CLOCK_CEILING,))
+    thread = threading.Thread(target=held.wait)
     thread.start()
     try:
         with pytest.raises(RuntimeError, match="the connector's loop did not stop within 0 s"):
             together_main.joined(thread, "the connector's loop", ceiling=0)
     finally:
         held.set()
-        thread.join(connector_fakes.THREAD_CLOCK_CEILING)                 # a ceiling
+        thread.join()
     together_main.joined(thread, 'an ended thread', ceiling=0)          # ended: no failure
 
 

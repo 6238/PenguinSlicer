@@ -44,7 +44,6 @@ def test_the_version_is_the_build_moment_and_the_first_seven_of_the_commit(tmp_p
                                                                          commit):
     written = tmp_path / "release-version"
     step = version_step().replace("/app/release-version", str(written))
-    # The test's own bound is the hang guard (a timeout here would poll with sleeps).
     finished = subprocess.run(["/bin/sh", "-c", step], cwd=tmp_path,
                               env={"PATH": os.environ["PATH"], **given})
     assert finished.returncode == 0

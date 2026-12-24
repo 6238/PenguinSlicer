@@ -24,13 +24,15 @@ def test_a_thousand_threads_raising_give_one_error_then_repeat_lines(tmp_path, s
     sender.install_hooks()
     flushes = []
     monkeypatch.setattr(sentry, "flush", flushes.append)
+    write = sentry._write_json                 # the record's file: written, then not a thousand times
+    monkeypatch.setattr(sentry, "_write_json", lambda path, record: path.exists() or write(path, record))
     for start in range(0, THREADS, 100):
         batch = [threading.Thread(target=watch_memory, args=(f"failed {n}" if different else "failed",),
                                   name="orca-memory") for n in range(start, start + 100)]
         for thread in batch:
             thread.start()
         for thread in batch:
-            thread.join(10)
+            thread.join()
         sender.clock.advance(30)
     assert len(sentry_sent) == 1 <= sentry.SENTRY_ERRORS_PER_DAY
     (error,) = sentry_sent

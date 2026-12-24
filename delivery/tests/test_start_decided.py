@@ -14,7 +14,7 @@ from penguin_delivery_connector import printer as pr
 from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_relay import deliveries as dl
 
-from link_faults import (BASE, PROPERTY_GUARD_SECONDS, PROPERTY_SETTINGS, ConnectorDied,
+from link_faults import (BASE, PROPERTY_SETTINGS, ConnectorDied,
                          Shop, check_start_path, on_one_chunk)
 from test_link_faults import assert_no_tight_loop, assert_truthful, assert_truthful_reports
 
@@ -881,7 +881,6 @@ def resend_case(tmp_path, *, show_after=None, previous_end=None, linger=False, q
 
 
 @pytest.mark.properties
-@pytest.mark.timeout(PROPERTY_GUARD_SECONDS)
 @settings(PROPERTY_SETTINGS, max_examples=80)
 @given(show_after=st.one_of(st.none(), st.integers(0, 60)),
        previous_end=st.sampled_from([None, 'finished', 'error', 'idle_error']),
@@ -920,7 +919,6 @@ def test_random_starts_never_overlap_and_never_end_on_a_left_over(
 
 
 @pytest.mark.properties
-@pytest.mark.timeout(PROPERTY_GUARD_SECONDS)
 @settings(PROPERTY_SETTINGS, max_examples=120)
 @given(show_after=st.one_of(st.integers(25, 54), st.integers(45, 54), st.none()),
        previous_end=st.sampled_from([None, 'finished', 'error']),

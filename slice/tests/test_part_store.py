@@ -253,7 +253,7 @@ class TestWriting:
         for thread in threads:
             thread.start()
         for thread in threads:
-            thread.join(10)
+            thread.join()
         assert len(store.store) == 20
 
     def test_the_store_folder_is_made(self, tmp_path):

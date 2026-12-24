@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 import relay_fake
-from front_fakes import BACKSTOP_S, START, Announcer, FakeClock
+from front_fakes import START, Announcer, FakeClock
 from front_helpers import Lines, environ, shut
 from penguin_front import following, sliced
 from penguin_front.app import create_app
@@ -23,6 +23,7 @@ from penguin_front.records import read_record, write_record
 from penguin_front.retrying import Waits
 from penguin_front.settings import Settings
 from penguin_front.slice_client import SliceClient, SliceUnreachable, json_object
+from slow_and_stuck import waiting_for
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
 SUMMARY = json.loads((EXAMPLES / "sliced-file.json").read_text())
@@ -70,9 +71,8 @@ class Recording(FakeClock):
         it has ended."""
         with self._cond:
             target = self._seen + 1
-            if not self._cond.wait_for(
-                    lambda: len(self.waits) >= target and self._sleepers >= 1, BACKSTOP_S):
-                raise AssertionError(f"wait number {target} never began")
+            with waiting_for(f"wait number {target} to begin"):
+                self._cond.wait_for(lambda: len(self.waits) >= target and self._sleepers >= 1)
             self._seen = target
             return self.waits[target - 1]
 

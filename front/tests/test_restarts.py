@@ -13,7 +13,6 @@ from pathlib import Path
 
 import pytest
 
-from front_fakes import BACKSTOP_S
 from front_helpers import DEV_GROUP, Lines, environ, shut, sign_in
 from penguin_front import sliced
 from penguin_front.app import create_app
@@ -50,7 +49,7 @@ class Restarts:
         self.apps.append(app)
         collector = app.extensions["penguin_front"]["collector"]
         collector.start()
-        assert collector.collected.wait(BACKSTOP_S), "the collection at start never ended"
+        assert collector.collected.wait(), "the collection at start never ended"
         return app
 
     def stop(self, app):

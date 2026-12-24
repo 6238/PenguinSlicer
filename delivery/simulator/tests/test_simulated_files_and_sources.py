@@ -357,3 +357,29 @@ class TestAStartFromASlotOverTheSocket(SimTestCase):
         self.wait_until(lambda: self.link.raw_report().get('gcode_state') == 'PREPARE',
                         'the answer to the start')
         self.assertEqual(self.sim.status['ams']['tray_now'], '7')
+
+
+def test_whoever_waits_on_the_printer_sees_a_command_only_once_it_is_answered(monkeypatch):
+    """While a request's answer is being sent, no other thread gets the condition `wait_for`
+    waits on. Seen Wed 2026-12-23 on a busy machine: a test that saw the request counted, and
+    not yet answered, compared the connector's report with a status it never got."""
+    sim = SimulatedPrinter('nozzle_new_form')
+    others = []
+
+    def try_it():
+        took = sim.changed.acquire(blocking=False)
+        others.append(took)
+        if took:
+            sim.changed.release()
+
+    send = SimulatedPrinter.publish_message
+
+    def publish_message(self, message):
+        other = threading.Thread(target=try_it)
+        other.start()
+        other.join()
+        send(self, message)
+
+    monkeypatch.setattr(SimulatedPrinter, 'publish_message', publish_message)
+    sim._command(b'{"pushing": {"command": "pushall"}}')
+    assert others == [False] and sim.wait_for(lambda: sim.pushalls == 1, timeout=0)

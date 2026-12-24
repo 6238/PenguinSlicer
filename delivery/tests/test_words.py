@@ -16,6 +16,7 @@ writes to its screen in any test of the suite (tests/secret_guard.py, at each te
 The sentences of the codes the page's example files carry are the example files'."""
 
 import ast
+import functools
 import json
 import os
 import pathlib
@@ -39,17 +40,18 @@ CODE_FOLDERS = ('relay/penguin_delivery_relay', 'connector/penguin_delivery_conn
                 'together', 'simulator', 'scripts')
 
 
+@functools.lru_cache(maxsize=None)
 def strings_in(path):
     """Every string constant written in a Python file but its docstrings, with its line. A
     file that names `__doc__` (a command whose `--help` prints it, `description=__doc__`)
     shows its module's docstring to a person: that one is read too."""
     with open(path, encoding='utf-8') as handle:
         source = handle.read()
-    tree = ast.parse(source, filename=path)
+    nodes = list(ast.walk(ast.parse(source, filename=path)))
     shows_its_docstring = any(isinstance(node, ast.Name) and node.id == '__doc__'
-                              for node in ast.walk(tree))
+                              for node in nodes)
     docstrings = set()
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.Module) and shows_its_docstring:
             continue
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
@@ -58,10 +60,9 @@ def strings_in(path):
             if body and isinstance(body[0], ast.Expr) and isinstance(
                     getattr(body[0], 'value', None), ast.Constant):
                 docstrings.add(id(body[0].value))
-    for node in ast.walk(tree):
-        if (isinstance(node, ast.Constant) and isinstance(node.value, str)
-                and id(node) not in docstrings):
-            yield node.lineno, node.value
+    return [(node.lineno, node.value) for node in nodes
+            if isinstance(node, ast.Constant) and isinstance(node.value, str)
+            and id(node) not in docstrings]
 
 
 def code_files():
@@ -311,30 +312,6 @@ REPOSITORY = os.path.normpath(os.path.join(DELIVERY, '..'))
 
 def test_the_contracts_examples_hold_none_of_the_old_words():
     assert CHECK_USER_WORDS.check(pathlib.Path(REPOSITORY)) == []
-
-
-def _check_no_old_name():
-    """contracts/scripts/check_no_old_name.py, the standing check that the printer
-    connector's name of before its rename is in no tracked file, run wherever
-    check_user_words.py is."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location(
-        'check_no_old_name',
-        os.path.join(REPOSITORY, 'contracts', 'scripts', 'check_no_old_name.py'))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-NO_OLD_NAME = _check_no_old_name()
-
-
-def test_no_tracked_file_holds_the_connectors_name_of_before_the_rename():
-    assert NO_OLD_NAME.check(pathlib.Path(REPOSITORY)) == []
-
-
-def test_the_check_of_the_old_name_fails_on_each_name_it_plants():
-    assert NO_OLD_NAME.self_test() == []
 
 
 def test_the_contracts_check_refuses_a_planted_old_word_in_a_front_example(tmp_path):

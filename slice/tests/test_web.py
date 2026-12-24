@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import (CONTRACTS, PLATE_ID, SUBMISSION_ID, USER_KEY, ManualTicks, box_stl, install_fake_orca,
+from helpers import (CONTRACTS, PLATE_ID, SUBMISSION_ID, USER_KEY, ManualTicks, box_stl, ends_once_read, install_fake_orca,
                      kill_fake, part_entry, sha256, submit, upload)
 from penguin_slice import limits
 from penguin_slice.errors import error_report
@@ -19,7 +19,6 @@ from penguin_slice.jobs import FINAL, JobPool, RepeatedSubmission
 from penguin_slice.part_store import PartStore, user_folder
 from penguin_slice.web import USER_KEY_HEADER, create_app, remove_job_files, slice_worker
 
-FAILSAFE_S = 10
 BOX = box_stl(20, 20, 10)
 EXAMPLES = CONTRACTS / "examples"
 HEADERS = {USER_KEY_HEADER: USER_KEY}
@@ -586,7 +585,7 @@ class TestSubmit:
             if report["state"] in FINAL:
                 break
         stream.close()
-        runner.join(FAILSAFE_S)
+        runner.join()
         assert reports[-1]["state"] == "cancelled"
         sequences = [r["sequence"] for r in reports]
         assert sequences == sorted(sequences) and len(set(sequences)) == len(sequences)
@@ -823,9 +822,9 @@ class TestEveryPlateConfigurationIsLogged:
     def test_a_delivered_slice_over_the_ceiling_is_noted_in_its_result_and_log(self, tmp_path, monkeypatch, work):
         # The watchdog's one reading, taken as the stand-in exits, passes a 1 MB ceiling.
         from penguin_slice import slicer
-        monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (
-            os.waitid(os.P_PID, pgid, os.WEXITED | os.WNOWAIT), (0, 2048))[1])
-        install_fake_orca(tmp_path, monkeypatch, "ok")
+        monkeypatch.setattr(slicer, "MEMORY_READER", ends_once_read(work, lambda pgid: (
+            os.waitid(os.P_PID, pgid, os.WEXITED | os.WNOWAIT), (0, 2048))[1]))
+        install_fake_orca(tmp_path, monkeypatch, "gate")
         client, pool, logs = app_with(work, environ={"PENGUIN_SLICE_MAX_PEAK_MB": "1"})
         job_id = submit(client, plate_configuration()).get_json()["job"]
         assert client.get(f"/slices/{job_id}", headers=HEADERS).get_json()["state"] == "done"
@@ -1168,7 +1167,7 @@ def wait_for_report(pool, job_id, predicate):
     report = pool.get(job_id)
     while not predicate(report):
         assert report["state"] not in FINAL, report
-        report = pool.wait(job_id, report["sequence"], timeout=FAILSAFE_S)
+        report = pool.wait(job_id, report["sequence"], timeout=None)
     return report
 
 
@@ -1201,7 +1200,7 @@ class TestReplacementAndRepeat:
         later = submit(client, plate_configuration()).get_json()
         assert later["progress"]["ahead"] == 1                     # the earlier one still holds Orca
         final = wait_for_report(pool, earlier, lambda r: r["state"] in FINAL)
-        runner.join(FAILSAFE_S)
+        runner.join()
         assert (final["state"], final["cancel_reason"]) == ("cancelled", "replaced")
         with pytest.raises(ProcessLookupError):                    # Orca was gone before the report
             os.kill(pids[0], 0)
@@ -1545,11 +1544,11 @@ def test_the_sweeper_sweeps_the_part_store(work, monkeypatch):
     thread = pool.start_sweeper(also=(store.sweep,), wait=ticks)
     assert not swept.is_set()
     ticks.tick()
-    assert swept.wait(FAILSAFE_S)
+    assert swept.wait()
     assert ticks.intervals[0] == jobs.SWEEP_INTERVAL_S == 10
     pool.shutdown()
     ticks.tick()
-    thread.join(FAILSAFE_S)
+    thread.join()
     assert not thread.is_alive()
 
 

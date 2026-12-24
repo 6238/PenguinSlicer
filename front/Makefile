@@ -2,38 +2,43 @@
 	image-check image-check-local measure-hosted profile-to-default
 
 UV ?= uv
-# Parallel test workers: this machine's rules allow two.
-WORKERS ?= 2
+include $(CURDIR)/../workers.mk
 # Every run of pytest is bounded on pytest's own process, never on a wrapper such as
-# `uv run`, which a timeout would kill while leaving pytest running: a wall-clock limit for
-# the whole run and a limit on its address space, so a test looping on a fake clock fails
-# instead of growing to gigabytes.
-RUN_LIMIT_S ?= 600
+# `uv run`: a limit on its address space, so a test looping on a fake clock fails instead of
+# growing to gigabytes. No limit of time: test_support/slow_and_stuck.py ends a stuck test.
 RUN_MEMORY ?= 4G
 PYTHON = $(CURDIR)/.venv/bin/python
 # glibc reserves 64 MB of address space for each thread's own malloc arena, up to eight per
 # processor, which the limit on the address space counts: the test of forty progress
 # streams holds about seventy threads, and with an arena each the run passes 4G and fails
 # to start threads. Two arenas bound it; the memory used is unchanged.
-BOUNDED = MALLOC_ARENA_MAX=2 timeout --kill-after=10 $(RUN_LIMIT_S) prlimit --as=$$(numfmt --from=iec $(RUN_MEMORY)) --
+BOUNDED = MALLOC_ARENA_MAX=2 prlimit --as=$$(numfmt --from=iec $(RUN_MEMORY)) --
 PYTEST = $(BOUNDED) $(PYTHON) -m pytest -c $(CURDIR)/pyproject.toml --rootdir=$(CURDIR)
 
 # The front server's Python environment, with its test tools.
+# The render check of the fast suite runs in docs/user's environment (tests/test_docs_check.py),
+# so that one is made too.
 install:
 	$(UV) sync --project $(CURDIR)
+	$(MAKE) --no-print-directory -C $(CURDIR)/../docs/user install
+
+.PHONY: docs-environment
+docs-environment:
+	@test -x $(CURDIR)/../docs/user/.venv/bin/python || { \
+	  echo "docs/user has no environment, which the render check needs: run make -C front install" >&2; exit 1; }
 
 # The fast suite: no real Orca, no network beyond loopback, no waiting, no fixed ports.
 # Random order on every run (pytest-randomly prints the seed; rerun one order with
 # `--randomly-seed=<seed>`).
 # Quiet (-q), so a passing run stays under a hundred lines; the seed is printed here, since -q
-# hides pytest-randomly's own header.
-test:
+# hides pytest-randomly's own header. On WORKERS processes (workers.mk).
+test test-parallel: docs-environment
 	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
-	$(PYTEST) -q -p randomly --randomly-seed=$$seed $(CURDIR)/tests
+	$(PYTEST) -q -n $(WORKERS) $(SLOWEST) -p randomly --randomly-seed=$$seed $(CURDIR)/tests
 
-# The fast suite on WORKERS worker processes.
-test-parallel:
-	$(PYTEST) -q -n $(WORKERS) $(CURDIR)/tests
+.PHONY: test-late
+test-late: docs-environment
+	@$(LATE) $(PYTEST) -q -n $(WORKERS) -p late_threads $(LATE_TESTS) || exit 1; done
 
 # The calibration run of the stand-in for Onshape, outside every suite, run by hand once the
 # PenguinSlicer Onshape app exists: its client identifier filled in deploy/settings.toml and
@@ -48,8 +53,10 @@ onshape-calibration:
 
 # Branch coverage of the package under the fast suite.
 coverage:
-	$(BOUNDED) $(PYTHON) -m coverage run --rcfile=$(CURDIR)/pyproject.toml -m pytest -c $(CURDIR)/pyproject.toml --rootdir=$(CURDIR) -q -p no:randomly $(CURDIR)/tests
-	$(PYTHON) -m coverage report --rcfile=$(CURDIR)/pyproject.toml --fail-under=100
+	cd $(CURDIR) && $(PYTHON) -m coverage erase
+	cd $(CURDIR) && $(COVERED) $(PYTEST) -q $(COVER) -p no:randomly $(CURDIR)/tests
+	cd $(CURDIR) && $(PYTHON) -m coverage combine -q
+	cd $(CURDIR) && $(PYTHON) -m coverage report --rcfile=$(CURDIR)/pyproject.toml --fail-under=100
 
 # Outside every suite, run by hand. Each reaches a real service or runs real processes.
 

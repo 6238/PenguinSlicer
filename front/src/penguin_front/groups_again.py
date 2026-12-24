@@ -56,8 +56,13 @@ class NotInCompany:
         key = (user_key, company.lower())
         with self._lock:
             self._pairs.pop(key, None)
-            for old in [k for k, at in self._pairs.items() if now - at >= NOT_IN_COMPANY_S]:
-                del self._pairs[old]
+            # The oldest is first (a pair noted again goes to the end), so the first pair
+            # still within its time ends the look.
+            while self._pairs:
+                oldest = next(iter(self._pairs))
+                if now - self._pairs[oldest] < NOT_IN_COMPANY_S:
+                    break
+                del self._pairs[oldest]
             self._pairs[key] = now
             while len(self._pairs) > NOT_IN_COMPANY_ENTRIES:
                 del self._pairs[next(iter(self._pairs))]

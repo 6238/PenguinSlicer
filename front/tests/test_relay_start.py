@@ -11,7 +11,6 @@ import pytest
 
 import relay_fake
 import secret_watch
-from front_fakes import BACKSTOP_S
 from front_helpers import ONSHAPE_MADE_UP, RELAY_KEY, Lines, environ, front
 from penguin_front.app import create_app
 from penguin_front.relay_store import RelayStore
@@ -295,13 +294,13 @@ def _run(built, tmp_path, clock, environment, use, relay_package, stdout):
         stderr=io.StringIO(), clock=clock, on_listening=ready,
         relay_package=relay_package)))
     thread.start()
-    assert listening.wait(BACKSTOP_S)
+    assert listening.wait()
     relay = built[0].extensions["penguin_front"]["relay"]
     try:
         use(int(servers[0].effective_port), relay, built[0])
     finally:
         stop_server(servers[0])
-        thread.join(BACKSTOP_S)
+        thread.join()
     return [json.loads(line) for line in stdout.getvalue().splitlines()], result, relay
 
 
@@ -367,15 +366,15 @@ def test_a_connectors_request_the_relay_holds_is_answered_at_the_stop_and_reache
 
         def sync():
             answer = httpx.post(f"http://127.0.0.1:{port}/printer/connector/sync", json={},
-                                timeout=BACKSTOP_S)
+                                timeout=None)
             answers.append((answer.status_code, answer.json()))
         threads.append(threading.Thread(target=sync, daemon=True))
         threads[0].start()
-        assert relay.held.wait(BACKSTOP_S)
+        assert relay.held.wait()
 
     lines, result, relay = run(tmp_path, clock, environ(tmp_path, PENGUIN_FRONT_THREADS="2"),
                                use)
-    threads[0].join(BACKSTOP_S)
+    threads[0].join()
     assert result == [0] and relay.stopped
     assert answers == [(200, {"job": None, "holds": True, "stopping": True})]
 

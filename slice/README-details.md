@@ -217,7 +217,7 @@ sleeps or waits a number of seconds: time passes through a fake clock the test m
 time limit's timer is `slicer.TIMER` replaced, Orca is `tests/fake_orca.py`, and where
 events race or cross a connection (a stream and a stop, a replacement and a running Orca,
 a restart and a fetch) fakes put them in an exact order and the test waits on an event,
-never on a duration, behind `helpers.FAILSAFE_S`.
+never on a duration.
 
 **Open items.** Each item the guide still lists as undecided or unmeasured is named below
 where it bears on the work, in one line with a link to it in the guide. Nothing is built
@@ -1352,8 +1352,8 @@ job's files; unset, as on one machine, Orca runs as the slice service's own user
   pass-through stops at the first folder the slice service does not own, so a file elsewhere
   is reachable only when every folder above it already lets other users through: `/app`
   does, `/tmp` does not (it is the slice service's alone, 1770), and the catalog's assembled
-  profiles live in a folder of `/tmp` (`catalog._assembled_file`), read by the slice service
-  only. Seen Thu 2026-12-17 05:45 PT: the release of `183890e5` handed Orca the assembled
+  profiles live in a folder the slice service alone may read (`catalog._assembled_file`; then
+  in `/tmp`, now in the work folder). Seen Thu 2026-12-17 05:45 PT: the release of `183890e5` handed Orca the assembled
   printer and filament profiles from that folder, and on Railway every slice failed with
   `slice.orca_crashed`, Orca ending on SIGABRT after `boost::filesystem::status: Permission
   denied` on `/tmp/penguin-slice-profiles-…/printer-….json`, while every suite on a machine
@@ -1594,12 +1594,15 @@ settings, its own, `nozzle_volume_type` written for every extruder as the flow's
 `FLOW_VARIANT_WORDS`, and the plate, `curr_bed_type` `BED_TYPE` "Textured PEI Plate" and
 `default_bed_type` `BED_TYPE_ENUM` "4"), and a filament profile from its catalog filament's
 file (`shared` with its own `settings`). Orca reads each from a file this process writes
-once (`Catalog.profile_path`, `_assembled_file`): into a folder of its own made with
-`tempfile.mkdtemp` (`penguin-slice-profiles-*`), named by its content's hash, written again
-if removed, the folder removed when the process ends. A set of Orca print settings is read
-from its catalog file. So `slicer.SliceProfiles` stays three paths. The folder is in `/tmp`,
-which in the slice container is the slice service's alone, so only the slice service reads
-it; a slice job hands Orca its own copies in its scratch folder
+once (`Catalog.profile_path`, `_assembled_file`): into a folder of its own
+(`penguin-slice-profiles-<pid>-<start time>-*`, made by `scratch.make_scratch`), named by its
+content's hash, written again if removed, the folder removed when the process ends. `serve`
+puts the folder in its work folder (`catalog.assemble_under`), any other use in the temporary
+folder. A process ended by SIGKILL removes nothing, so its folder goes at the next service's
+start on that work folder (`clean_stale_scratch`), or when the next process makes its own
+folder beside it. A set of Orca print settings is read from its catalog file. So
+`slicer.SliceProfiles` stays three paths. The folder is its maker's alone (0700), so only the
+slice service reads it; a slice job hands Orca its own copies in its scratch folder
 ([Orca as a Unix user of its own](#orca-as-a-unix-user-of-its-own), which also says what
 happened on Thu 2026-12-17 when it did not).
 
@@ -1667,8 +1670,8 @@ failure. Since the catalog writes `nozzle_volume_type` for the flow sliced for, 
 reads back the plate configuration's `nozzle_flow` (or its default): "high flow" means the
 profile's High Flow variant was selected, a value the slice service writes, not one Orca
 chose. `printer_model`, as a non-blank text, or `null`.
-`test_every_catalog_printer_has_a_nozzle_diameter_and_a_volume_type_and_every_filament_a_type`
-holds that the catalog gives all three for every printer and filament. With the real Orca,
+`test_every_catalog_printer_has_a_nozzle_diameter_and_a_volume_type` and
+`test_every_catalog_filament_has_a_type` hold that the catalog gives all three for every printer and filament. With the real Orca,
 `tests_orca/test_catalog_nozzles.py` slices the H2S's 0.4 mm standard nozzle and the A1's
 0.4 mm nozzle and holds the summary's diameter, flow and model. A sliced file the
 pinned Orca wrote for the H2S 0.6 mm printer (read on Sat 2026-12-05) agrees: its
@@ -3439,7 +3442,7 @@ front server follows every unfinished slice job itself and collects its sliced f
 
 **Cleanup.** Scratch folders are removed on every way out (success,
 failure, timeout, cancel); at start the HTTP interface removes the scratch of any process
-that is no longer running (`service.clean_stale_scratch`: the folder name carries the
+that is no longer running (`scratch.clean_stale_scratch`: the folder name carries the
 process id and its start time, so a reused process id is not mistaken for the living one).
 A running slice job's record never expires.
 
@@ -4314,13 +4317,12 @@ only, and the reviewers read them without running them):
 
 | Target | What it runs |
 |---|---|
-| `make test` | The fast suite, in random order: no Orca, no network, no waiting, each test in its own temporary folder. |
-| `make test-parallel` | The fast suite on `WORKERS` worker processes (default 2). |
-| `make test-flakes` | The fast suite `RUNS` times (default 10) on `WORKERS` workers, each run with a new random seed, which it prints first. |
+| `make test` | The fast suite, in random order, on `WORKERS` processes (half the machine's processors unless set, `workers.mk`): no Orca, no network, no waiting, each test in its own temporary folder. `make test-parallel` is the same. |
+| `make test-flakes` | The fast suite `RUNS` times (default 10) on `WORKERS` processes, each run with a new random seed, which it prints first. |
 | `make coverage` | Branch coverage of the package under the fast suite; fails under 100%. |
 | `make test-upstream` | The upstream check: the tests that run the real Orca (`tests_orca/`), one at a time, with each test's time, after `make orca-source`. `make test-orca` is the same. |
 | `make orca-source` | Fetches and verifies the pinned Orca's source into `tools/orca-source/` (see [The table of settings](#the-table-of-settings)). |
-| `make test-orca-locked [TESTS=<path relative to slice/>]` | The real-Orca suite (`tests_orca/`, or the paths named), one test at a time, under the real-Orca lock (`flock` on `/var/tmp/penguin-locks/real-orca.lock`, `ORCA_LOCK`), pytest from `slice/.venv` under `timeout` (`ORCA_RUN_LIMIT_S`, 3600 s) and `prlimit --as` (`ORCA_RUN_AS_BYTES`, 4 GiB), with `MALLOC_ARENA_MAX=2`; it reaches nothing outside the machine and does not run `orca-source`. The way an agent runs the real Orca. Stage 1's whole run, Thu 2026-12-17: 188 passed in 210.80 s. |
+| `make test-orca-locked [TESTS=<path relative to slice/>]` | The real-Orca suite (`tests_orca/`, or the paths named), one test at a time, under the real-Orca lock (`flock` on `/var/tmp/penguin-locks/real-orca.lock`, `ORCA_LOCK`), pytest from `slice/.venv` with no limit of time (a stuck test is ended by the plugin) under `prlimit --as` (`ORCA_RUN_AS_BYTES`, 4 GiB), with `MALLOC_ARENA_MAX=2`; it reaches nothing outside the machine and does not run `orca-source`. The way an agent runs the real Orca. Stage 1's whole run, Thu 2026-12-17: 188 passed in 210.80 s. |
 | `make catalog-calibration [OUT=<record>]` | The one-off slice of every printer type and nozzle, under the same lock and limits; never part of a suite (see [The one-off slice per printer type and nozzle](#the-one-off-slice-per-printer-type-and-nozzle)). |
 | `make settings-table` | Regenerates `src/penguin_slice/settings/table.json` from that source and `settings/classification.json`; it reads nothing of the profile catalog. |
 | `make image` | Builds the slice container's image with docker (`IMAGE`, `penguin-slice:local`; `PLATFORM=linux/amd64` for Railway's architecture on another machine). See [The slice container](#the-slice-container). |
@@ -4351,12 +4353,22 @@ the upstream check slices them (`tests_orca/test_frc_parts.py`, about 110 s of t
 check's 144 s on Fri 2026-11-20). To rerun one random order, pass the seed:
 `--randomly-seed=<seed>`.
 
-No test can hang. Every wait on a process, a thread or an event gives up after
-`helpers.FAILSAFE_S` (10 s) with a message naming what never happened, and a test that
-runs a stand-in only a stop can end runs it through `helpers.bounded` and kills it
-(`helpers.kill_fake`) if it is still there. Behind that, `conftest.no_test_can_hang` fails
-any test still running after 20 s (a SIGALRM in the test's process, whose exception
-`slicer.run_process`'s cleanup survives, killing the stand-in's group), and the stand-in
-and any child it starts end themselves after 25 s (`fake_orca.LIMIT_S`). With the
-watchdog's stop removed from a scratch copy, the suite fails 7 tests in 54 s on 2 workers
-and leaves no process; with the ceiling setting ignored, 5 tests in 13 s.
+No test passes or fails by how long it took, and none can hang. A test over `slow_test_s`
+(`pyproject.toml`, 5 s) passes and is named at the end of the run, on a line that begins `SLOW:`.
+A wait on a process, a thread or an event has no limit of its own; `test_support/slow_and_stuck.py`
+fails the test that is stuck, one in which for 60 s nothing could run, neither in the suite's
+process nor in one it started, or which has used 900 s of processor time, and says what it waited
+for. Waiting for a processor is not counted, so a busy machine brings neither nearer. The slice
+service's own limits on what comes, only later on a slow machine, are out
+(`conftest.no_limit_on_what_must_come`, `test_support/no_real_limits.py`); a test of a limit fires
+its timer or sets it to 0. A test that runs a stand-in only a stop can end runs it through
+`helpers.bounded` and kills it (`helpers.kill_fake`) if it is still there, and the stand-in and
+any child it starts end by themselves once the process that started them is gone
+(`fake_orca.ORPHAN_LOOK_S`).
+
+A new test with threads or processes in it is tried by `make -C slice test-late TESTS=<files>`:
+three runs, each with the threads late in another way
+([test_support/late_threads.py](../test_support/late_threads.py)): a new thread begins late, whoever
+started it goes on late, and each hand-over between two threads takes a random moment. A test that
+reads something before it is done fails there at once, on any machine. Without `TESTS` it runs the
+whole fast suite so.

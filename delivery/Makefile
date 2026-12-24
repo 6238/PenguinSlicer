@@ -53,23 +53,25 @@ previous-connector:
 UV := uv run --project $(CURDIR)
 FAST := -m "not threads and not simulator and not properties and not uv"
 REPEATS ?= 10
+include $(CURDIR)/../workers.mk
 
 install:
 	uv sync --project $(CURDIR)
 
 # Random order; -q hides pytest-randomly's own header, so the seed is drawn and printed here
-# (rerun one order with `--randomly-seed=<seed>`).
-test:
+# (rerun one order with `--randomly-seed=<seed>`). On WORKERS processes (workers.mk).
+test test-parallel:
 	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
-	$(UV) pytest -q $(FAST) -p randomly --randomly-seed=$$seed
+	$(UV) pytest -q $(FAST) -n $(WORKERS) $(SLOWEST) -p randomly --randomly-seed=$$seed
 
-test-parallel:
-	$(UV) pytest -q $(FAST) -n 2
+# The simulator's tests too, which run real threads.
+test-late:
+	@$(LATE) $(UV) pytest -q -m "not threads and not properties and not uv" -n $(WORKERS) -p late_threads $(TESTS) || exit 1; done
 
 test-repeat:
 	@for run in $$(seq 1 $(REPEATS)); do \
 		echo "== run $$run of $(REPEATS)"; \
-		$(UV) pytest -q $(FAST) -p randomly || exit 1; \
+		$(UV) pytest -q $(FAST) -n $(WORKERS) -p randomly || exit 1; \
 	done
 
 slowest:
@@ -77,13 +79,13 @@ slowest:
 
 coverage:
 	$(UV) coverage erase
-	$(UV) coverage run -m pytest -q $(FAST) -p no:randomly
+	$(COVERED) $(UV) pytest -q $(FAST) $(COVER) -p no:randomly
+	$(UV) coverage combine -q
 	$(UV) coverage report
 
 # Three tests of 60 to 120 random sequences each, a worker for each (README-details.md, "The
 # property tests", says how long they take). A failing sequence is reported as found, never
-# shrunk, so a real bug fails the target within the per-test limit (PROPERTY_GUARD_SECONDS,
-# tests/link_faults.py) plus one more run of that sequence.
+# shrunk, so a real bug fails the target soon after it is found. No limit of time.
 test-properties:
 	$(UV) pytest -q -m properties -n 3 -p no:randomly
 

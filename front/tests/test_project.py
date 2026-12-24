@@ -17,7 +17,8 @@ PACKAGE = FRONT / "src" / "penguin_front"
 
 
 def test_the_make_targets_of_the_details_file_exist():
-    targets = set(re.findall(r"^([a-z][a-z-]*):", (FRONT / "Makefile").read_text(), re.M))
+    lines = re.findall(r"^([a-z][a-z -]*):", (FRONT / "Makefile").read_text(), re.M)
+    targets = {target for line in lines for target in line.split()}
     assert {"install", "test", "test-parallel", "coverage"} <= targets
 
 
@@ -159,17 +160,6 @@ def test_a_sleeper_wakes_when_stopped():
     clock.wake()
     thread.join()
     assert result == [True]
-
-
-def test_waiting_for_sleepers_that_never_come_fails():
-    clock = FakeClock()
-    clock_backstop = pytest.MonkeyPatch()
-    clock_backstop.setattr("front_fakes.BACKSTOP_S", 0)
-    try:
-        with pytest.raises(AssertionError, match="1 sleeper"):
-            clock.wait_for_sleepers(1)
-    finally:
-        clock_backstop.undo()
 
 
 def test_a_clock_moved_without_end_fails():

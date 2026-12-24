@@ -3,8 +3,8 @@
 Each sleep a test injects into the connector (the run loop's, the configuration wait's, each
 command's) is wrapped in connector_fakes.SleepBound: a wait in the code under test that never
 ends -- a regression, a mutation -- fails the test in seconds with a message naming it,
-instead of spinning for ever on a fake clock. Waits on real threads and events carry their
-own timeouts in the tests that use them.
+instead of spinning for ever on a fake clock. A wait on a real thread or event has no limit of
+real time.
 
 The run loop's `sleep` is a property here, not a plain attribute: whatever a test assigns to
 `loop.sleep`, in `__init__` or afterwards, is wrapped as it is stored, so no test can put an
@@ -12,7 +12,9 @@ unbounded sleep in its place.
 
 Two more layers sit outside every test: the fake clocks count their steps and fail past
 connector_fakes.CLOCK_STEP_LIMIT (so a spinning loop cannot grow without limit), and
-pytest-timeout ends any test that runs past the limit set in pyproject.toml.
+test_support/slow_and_stuck.py ends a test that is stuck, which it does not judge by how long
+the test took, and names a slow one, which passes. The limits printer delivery sets on real
+waits are out (test_support/no_real_limits.py): what a test waits for comes, however late.
 
 No test waits on the wall clock: tests/wall_clock.py's GUARD, installed here as pytest loads
 this file (before it imports any test module, so that a name a test file imports from time
@@ -29,6 +31,8 @@ tests/wall_clock.py.
 """
 
 import functools
+import pathlib
+import sys
 import threading
 
 import pytest
@@ -37,7 +41,15 @@ from wall_clock import GUARD
 
 GUARD.install()     # before anything else of printer delivery is imported
 
-from connector_fakes import SleepBound     # noqa: E402  (after the guard, on purpose)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'test_support'))
+pytest.register_assert_rewrite('slow_and_stuck')     # a plugin, imported by the fakes first
+import no_real_limits     # noqa: E402  (after the guard, on purpose)
+import routes_once     # noqa: E402
+from connector_fakes import SleepBound     # noqa: E402
+
+routes_once.install()     # before any application is made
+no_real_limits.install()
+pytest_plugins = ['slow_and_stuck']
 
 
 def _bounded(function, what):

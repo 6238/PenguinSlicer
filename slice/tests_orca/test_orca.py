@@ -66,7 +66,7 @@ def slice_failure(model, profiles, out):
 
 def test_installed_orca_runs_and_is_the_pinned_release(tmp_path):
     """Protects: the command-line options the slice service uses exist in this Orca."""
-    result = subprocess.run([str(orca_bin()), "--help"], cwd=tmp_path, capture_output=True, text=True, timeout=60)
+    result = subprocess.run([str(orca_bin()), "--help"], cwd=tmp_path, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr[-2000:]
     for option in ("--export-3mf", "--pipe", "--arrange", "--orient", "--slice", "--datadir", "--load-settings",
                    "--load-filaments", "--outputdir"):

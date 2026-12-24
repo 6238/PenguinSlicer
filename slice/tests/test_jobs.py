@@ -19,7 +19,8 @@ from penguin_slice.errors import error_report
 from penguin_slice.jobs import FINAL, STAGES, JobFailure, JobPool, QueueFull
 from penguin_slice.slicer import ORCA_STAGES, SliceCancelled, SliceError
 
-FAILSAFE_S = 10      # only reached when a test is about to fail
+DOCUMENTED_WAIT_S = jobs.WAIT_S          # before conftest.py takes the limit out for each test
+
 
 
 class ImmediateExecutor:
@@ -59,20 +60,36 @@ def good_worker(job_id, payload, context):
             "orca_wall_s": 1.5}
 
 
+class Release(threading.Event):
+    """The test's word to every slice job waiting in a `Blocking`."""
+    def __init__(self):
+        super().__init__()
+        self.waiting = []
+
+    def set(self):
+        super().set()
+        for ended in self.waiting:
+            ended.set()
+
+
 class Blocking:
-    """A worker that reports one stage, then waits until released or stopped."""
+    """A worker that reports one stage, then waits until released or its own slice job is stopped."""
     def __init__(self, cancellable=True, result=None):
         self.started = threading.Event()
-        self.release = threading.Event()
+        self.release = Release()
         self.cancellable = cancellable
         self.result = result or {"file": "x.gcode.3mf"}
 
     def __call__(self, job_id, payload, context):
         context.progress("slicing_mesh", 0.07)
         self.started.set()
+        ended = threading.Event()           # this slice job's own: another's stop never ends it
+        self.release.waiting.append(ended)
+        if self.release.is_set():
+            ended.set()
         if self.cancellable:
-            context.stop.listen(self.release.set)
-        assert self.release.wait(FAILSAFE_S)
+            context.stop.listen(ended.set)
+        ended.wait()
         if self.cancellable and context.stop.is_set():
             raise SliceCancelled("stopped")
         return self.result
@@ -95,7 +112,7 @@ def threaded_pool(worker, **kwargs):
 def wait_final(pool, job_id):
     report = pool.get(job_id)
     while report["state"] not in FINAL:
-        report = pool.wait(job_id, report["sequence"], timeout=FAILSAFE_S)
+        report = pool.wait(job_id, report["sequence"], timeout=None)
     return report
 
 
@@ -153,7 +170,7 @@ class TestReports:
         worker = Blocking()
         pool, _logs, executor = threaded_pool(worker, clock=clock)
         job_id = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         clock.now += 7.25
         assert pool.get(job_id)["elapsed_s"] == 7.25
         worker.release.set()
@@ -243,7 +260,7 @@ class TestFailure:
             raise ValueError("boom")
         pool, _logs, executor = threaded_pool(failing)
         job_id = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         report = pool.get(job_id)
         worker.release.set()
         assert wait_final(pool, job_id)["state"] == "failed"
@@ -266,7 +283,7 @@ class TestQueue:
         worker = Blocking(cancellable=False)
         pool, _logs, executor = threaded_pool(worker, max_queued=0)
         stopping = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         with pytest.raises(QueueFull):
             pool.submit()
         pool.cancel(stopping)
@@ -280,7 +297,7 @@ class TestQueue:
         worker = Blocking(cancellable=False)
         pool, _logs, executor = threaded_pool(worker)
         first, second = pool.submit(), pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         assert (pool.get(first)["state"], pool.get(second)["state"]) == ("running", "queued")
         worker.release.set()
         assert wait_final(pool, first)["state"] == "done"
@@ -291,7 +308,7 @@ class TestQueue:
         worker = Blocking(cancellable=False)
         pool, _logs, executor = threaded_pool(worker, max_queued=1)
         pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         pool.submit()                       # queued: the one waiting place
         with pytest.raises(QueueFull):
             pool.submit()
@@ -326,7 +343,7 @@ class TestCancel:
         worker = Blocking()
         pool, logs, executor = threaded_pool(worker)
         job_id = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         assert pool.cancel(job_id) == "cancelling"
         final = wait_final(pool, job_id)
         executor.shutdown(wait=True)
@@ -338,7 +355,7 @@ class TestCancel:
         worker = Blocking(cancellable=False)
         pool, logs, executor = threaded_pool(worker)
         job_id = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         assert pool.cancel(job_id) == "cancelling"
         assert pool.cancel(job_id) == "cancelling"
         assert [e["state"] for e in logs].count("cancelling") == 1
@@ -350,7 +367,7 @@ class TestCancel:
         worker = Blocking(cancellable=False, result={"file": "late.gcode.3mf"})
         pool, _logs, executor = threaded_pool(worker, on_discard=discarded.append)
         job_id = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         pool.cancel(job_id)                 # the worker then returns a result anyway
         worker.release.set()
         assert wait_final(pool, job_id)["state"] == "cancelled"
@@ -380,8 +397,8 @@ class TestFollowers:
         worker = Blocking(cancellable=False)
         pool, _logs, executor = threaded_pool(worker)
         job_id = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
-        stream = pool.follow(job_id, wait_s=FAILSAFE_S)
+        assert worker.started.wait()
+        stream = pool.follow(job_id, wait_s=None)
         first = next(stream)
         assert first["state"] == "running" and first["stage"] == "slicing_mesh"
         worker.release.set()
@@ -415,21 +432,21 @@ class TestFollowers:
         worker = Blocking(cancellable=False)
         pool, _logs, executor = threaded_pool(worker)
         job_id = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         ends, ready = [], threading.Barrier(9)
 
         def follow():
-            stream = pool.follow(job_id, wait_s=FAILSAFE_S)
+            stream = pool.follow(job_id, wait_s=None)
             next(stream)
-            ready.wait(FAILSAFE_S)
+            ready.wait()
             ends.append(list(stream)[-1]["state"])
         threads = [threading.Thread(target=follow) for _ in range(8)]
         for thread in threads:
             thread.start()
-        ready.wait(FAILSAFE_S)
+        ready.wait()
         worker.release.set()
         for thread in threads:
-            thread.join(FAILSAFE_S)
+            thread.join()
         executor.shutdown(wait=True)
         assert ends == ["done"] * 8
 
@@ -447,7 +464,7 @@ class TestGoesOnWithoutItsPage:
         worker = Blocking()
         pool, logs, executor = threaded_pool(worker, clock=clock)
         job_id = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         clock.now += 121                          # past the old grace time, with no follower ever
         assert pool.sweep() == 0
         assert pool.get(job_id)["state"] == "running"
@@ -470,8 +487,8 @@ class TestGoesOnWithoutItsPage:
         clock = FakeClock()
         pool, _logs, executor = threaded_pool(worker, clock=clock)
         job_id = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
-        stream = pool.follow(job_id, wait_s=FAILSAFE_S)
+        assert worker.started.wait()
+        stream = pool.follow(job_id, wait_s=None)
         next(stream)
         stream.close()                            # the page went away
         clock.now += 10 ** 6
@@ -505,7 +522,7 @@ class Gates:
         if self.stoppable:
             context.stop.listen(self.gates[n].set)
         self.started[n].set()
-        assert self.gates[n].wait(FAILSAFE_S)
+        assert self.gates[n].wait()
         if context.stop.is_set():
             raise SliceCancelled("stopped")
         return {"file": f"{job_id}.gcode.3mf"}
@@ -516,7 +533,7 @@ def wait_for(pool, job_id, predicate):
     report = pool.get(job_id)
     while not predicate(report):
         assert report["state"] not in FINAL, report
-        report = pool.wait(job_id, report["sequence"], timeout=FAILSAFE_S)
+        report = pool.wait(job_id, report["sequence"], timeout=None)
     return report
 
 
@@ -532,7 +549,7 @@ class TestAhead:
         gates = Gates()
         pool, _logs, executor = threaded_pool(gates)
         first = pool.submit(user_key="a", plate_id="p1", submission_id="s1")
-        assert gates.started[0].wait(FAILSAFE_S)
+        assert gates.started[0].wait()
         second = pool.submit(user_key="b", plate_id="p1", submission_id="s1")
         third = pool.submit(user_key="c", plate_id="p9", submission_id="s9")
         assert (pool.get(second)["ahead"], pool.get(third)["ahead"]) == (1, 2)
@@ -541,12 +558,12 @@ class TestAhead:
         gates.release(0)
         after = wait_for(pool, third, lambda r: r["ahead"] == 1)
         assert after["sequence"] == before["sequence"] + 1 and after["state"] == "queued"
-        assert gates.started[1].wait(FAILSAFE_S)
+        assert gates.started[1].wait()
         assert wait_for(pool, second, lambda r: r["state"] == "running")
         assert pool.get(third)["ahead"] == 1          # the second running: still one ahead
         assert "ahead" not in pool.get(second)
         gates.release(1)
-        assert gates.started[2].wait(FAILSAFE_S)
+        assert gates.started[2].wait()
         gates.release(2)
         assert wait_final(pool, third)["state"] == "done"
         executor.shutdown(wait=True)
@@ -570,7 +587,7 @@ class TestAhead:
         gates = Gates(stoppable=False)
         pool, _logs, executor = threaded_pool(gates)
         earlier = pool.submit(user_key="a", plate_id="p1", submission_id="s1")
-        assert gates.started[0].wait(FAILSAFE_S)
+        assert gates.started[0].wait()
         waiting = pool.submit(user_key="b", plate_id="p2", submission_id="s2")
         later = pool.submit(user_key="a", plate_id="p1", submission_id="s3")
         assert (pool.get(waiting)["ahead"], pool.get(later)["ahead"]) == (1, 2)
@@ -583,7 +600,7 @@ class TestAhead:
         assert pool.get(newer)["ahead"] == 2
         gates.release(0)
         for n in (1, 2):
-            assert gates.started[n].wait(FAILSAFE_S)
+            assert gates.started[n].wait()
             gates.release(n)
         assert [wait_final(pool, j)["state"] for j in (later, newer)] == ["done", "done"]
         executor.shutdown(wait=True)
@@ -626,7 +643,7 @@ class TestCancelReason:
         worker = Blocking()
         pool, logs, executor = threaded_pool(worker)
         job_id = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         pool.cancel(job_id)
         final = wait_final(pool, job_id)
         executor.shutdown(wait=True)
@@ -638,7 +655,7 @@ class TestCancelReason:
         worker = Blocking()
         pool, logs, _executor = threaded_pool(worker)
         running, queued = pool.submit(), pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         pool.shutdown()
         assert [pool.get(j)["cancel_reason"] for j in (running, queued)] == ["shutdown", "shutdown"]
         assert {e["cancel_reason"] for e in logs if e["state"] == "cancelled"} == {"shutdown"}
@@ -664,7 +681,7 @@ class TestCancelReason:
 
         def worker(job_id, payload, context):
             context.progress("generating_supports", 0.4)
-            assert gate.wait(FAILSAFE_S)
+            assert gate.wait()
             raise SliceCancelled("stopped")
         gate = threading.Event()
         pool, _logs, executor = threaded_pool(worker)
@@ -713,7 +730,7 @@ class TestReplacement:
         gates = Gates(stoppable=False)
         pool, logs, executor = threaded_pool(gates)
         earlier = pool.submit(user_key="a", plate_id="p1", submission_id="s1")
-        assert gates.started[0].wait(FAILSAFE_S)
+        assert gates.started[0].wait()
         later = pool.submit(user_key="a", plate_id="p1", submission_id="s2")
         # Its stop is set, but its work has not returned: it is not yet reported ended.
         assert pool.get(earlier)["state"] == "running"
@@ -723,7 +740,7 @@ class TestReplacement:
         gates.release(0)
         final = wait_final(pool, earlier)
         assert (final["state"], final["cancel_reason"]) == ("cancelled", "replaced")
-        assert gates.started[1].wait(FAILSAFE_S)
+        assert gates.started[1].wait()
         gates.release(1)
         assert wait_final(pool, later)["state"] == "done"
         executor.shutdown(wait=True)
@@ -733,7 +750,7 @@ class TestReplacement:
         worker = Blocking(cancellable=False, result={"file": "late.gcode.3mf"})
         pool, _logs, executor = threaded_pool(worker, on_discard=discarded.append)
         earlier = pool.submit(user_key="a", plate_id="p1", submission_id="s1")
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         later = pool.submit(user_key="a", plate_id="p1", submission_id="s2")
         worker.release.set()                           # it returns its file all the same
         assert wait_final(pool, earlier)["cancel_reason"] == "replaced"
@@ -767,7 +784,7 @@ class TestReplacement:
         gates = Gates(count=6, stoppable=False)
         pool, _logs, executor = threaded_pool(gates)
         running = pool.submit(user_key="a", plate_id="p1", submission_id="s1")
-        assert gates.started[0].wait(FAILSAFE_S)
+        assert gates.started[0].wait()
         waiting = [pool.submit(user_key="a", plate_id=f"p{n}", submission_id=f"s{n}") for n in (2, 3, 4, 5)]
         with pytest.raises(QueueFull):
             pool.submit(user_key="a", plate_id="p6", submission_id="s6")
@@ -781,7 +798,7 @@ class TestReplacement:
         gates.release(0)
         assert wait_final(pool, running)["cancel_reason"] == "replaced"
         for n in (1, 2, 3, 4, 5):
-            assert gates.started[n].wait(FAILSAFE_S)
+            assert gates.started[n].wait()
             gates.release(n)
         for job_id in (waiting[0], waiting[2], waiting[3], changed_waiting, changed_running):
             assert wait_final(pool, job_id)["state"] == "done"
@@ -794,7 +811,7 @@ class TestReplacement:
         gates = Gates(stoppable=False)
         pool, logs, executor = threaded_pool(gates, max_queued=1)
         earlier = pool.submit(user_key="a", plate_id="p1", submission_id="s1")
-        assert gates.started[0].wait(FAILSAFE_S)
+        assert gates.started[0].wait()
         assert pool.cancel(earlier) == "cancelling"
         others = [pool.submit(user_key="b", plate_id=f"p{n}", submission_id=f"s{n}") for n in (8, 9)]
         with pytest.raises(QueueFull):
@@ -804,7 +821,7 @@ class TestReplacement:
         assert wait_final(pool, earlier)["cancel_reason"] == "requested"
         assert [e["state"] for e in logs if e["job"] == earlier].count("cancelling") == 1
         for n in (1, 2):
-            assert gates.started[n].wait(FAILSAFE_S)
+            assert gates.started[n].wait()
             gates.release(n)
         assert [wait_final(pool, j)["state"] for j in others] == ["done", "done"]
         executor.shutdown(wait=True)
@@ -914,7 +931,7 @@ class TestExpiry:
         worker = Blocking(cancellable=False)
         pool, _logs, executor = threaded_pool(worker, clock=clock, ttl_s=10)
         job_id = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         clock.now += 10 ** 6
         assert pool.sweep() == 0
         worker.release.set()
@@ -926,7 +943,7 @@ class TestExpiry:
         worker = Blocking(cancellable=False, result={"file": "orphan"})
         pool, _logs, executor = threaded_pool(worker, on_discard=discarded.append)
         job_id = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         with pool._lock:
             del pool._jobs[job_id]
         worker.release.set()
@@ -1004,7 +1021,7 @@ class TestRememberedForTwoHours:
         worker = Blocking(cancellable=False)
         pool, _logs, executor = threaded_pool(worker)
         running, queued = pool.submit(), pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         assert pool.delete_file(running) == ("not_ready", None)
         assert pool.delete_file(queued) == ("not_ready", None)
         assert pool.delete_file("jnope") == ("unknown", None)
@@ -1028,7 +1045,7 @@ class TestTheList:
                 raise ValueError("x")
             if payload == "block":
                 context.progress("slicing_mesh", 0.5)
-                assert release.wait(FAILSAFE_S)
+                assert release.wait()
             return {"file": f"{payload}.gcode.3mf"}
         executor = HeldExecutor()
         pool, _ = make_pool(worker, executor=executor, clock=clock, wall_clock=wall)
@@ -1047,7 +1064,7 @@ class TestTheList:
         thread = threading.Thread(target=executor.run_next)
         thread.start()
         while pool.get(running)["state"] != "running":
-            pool.wait(running, pool.get(running)["sequence"], timeout=FAILSAFE_S)
+            pool.wait(running, pool.get(running)["sequence"], timeout=None)
         listed = pool.listing()
         assert [e["job"] for e in listed] == [done, failed, cancelled, running, queued]
         assert [e["progress"]["state"] for e in listed] == ["done", "failed", "cancelled", "running", "queued"]
@@ -1059,7 +1076,7 @@ class TestTheList:
         assert set(listed[0]) == {"job", "user_key", "plate_id", "submission_id", "progress", "file_on_disk",
                                   "ended_at"}
         release.set()
-        thread.join(FAILSAFE_S)
+        thread.join()
 
     def test_a_new_pool_lists_nothing(self):
         pool, _ = make_pool()
@@ -1100,12 +1117,12 @@ class TestSweeperAndShutdown:
         thread = pool.start_sweeper(wait=ticks)
         clock.now += jobs.RECORD_TTL_S
         ticks.tick()
-        assert expired.wait(FAILSAFE_S)
+        assert expired.wait()
         assert pool.get(job_id) is None
         assert ticks.intervals[0] == jobs.SWEEP_INTERVAL_S == 10
         pool.shutdown()
         ticks.tick()                     # an interval passes after the shutdown: the sweeper ends
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert not thread.is_alive()
 
     def test_without_a_test_clock_the_sweeper_waits_on_the_pools_closing(self):
@@ -1113,7 +1130,7 @@ class TestSweeperAndShutdown:
         pool.sweep = lambda: pytest.fail("swept after the shutdown")
         pool.shutdown()
         thread = pool.start_sweeper()              # the closing is set: its wait returns at once
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert not thread.is_alive()
 
     def test_sweeper_survives_a_failing_sweep(self):
@@ -1129,16 +1146,16 @@ class TestSweeperAndShutdown:
         thread = pool.start_sweeper(wait=ticks)
         ticks.tick()
         ticks.tick()
-        assert second.wait(FAILSAFE_S)
+        assert second.wait()
         ticks.stop()
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert len(calls) == 2 and logs[-1]["event"] == "slice_sweeper_error"
 
     def test_shutdown_cancels_every_job_and_waits_for_the_workers(self):
         worker = Blocking()
         pool, logs, _executor = threaded_pool(worker)
         running, queued = pool.submit(), pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         pool.shutdown()
         assert (pool.get(running)["state"], pool.get(queued)["state"]) == ("cancelled", "cancelled")
         assert {e["cancel_reason"] for e in logs if e["state"] == "cancelled"} == {"shutdown"}
@@ -1228,9 +1245,9 @@ class TestALogThatFails:
         thread = pool.start_sweeper(wait=ticks)
         ticks.tick()
         ticks.tick()
-        assert second.wait(FAILSAFE_S)
+        assert second.wait()
         ticks.stop()
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert len(calls) == 2 and pool.log_failures() == 1
 
     def test_a_healthy_log_counts_nothing(self):
@@ -1298,7 +1315,7 @@ class TestAskedToStop:
         worker = Blocking(cancellable=True)
         pool, logs, executor = threaded_pool(worker)
         running, waiting = pool.submit(user_key="a"), pool.submit(user_key="b")
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         assert pool.stop() == [waiting]
         assert pool.stopping()
         report = pool.get(waiting)
@@ -1321,7 +1338,7 @@ class TestAskedToStop:
             return blocking(job_id, payload, context)
         pool, _logs, executor = threaded_pool(worker)
         running = pool.submit(user_key="a")
-        assert blocking.started.wait(FAILSAFE_S)
+        assert blocking.started.wait()
         waiting = [pool.submit(user_key=f"w{n}") for n in range(limits.DEFAULT_MAX_WAITING)]
         assert len(waiting) == 4
         assert pool.stop() == waiting
@@ -1366,13 +1383,15 @@ class TestAskedToStop:
         assert error_report(jobs.Stopping()) == example
 
     def test_a_running_slice_that_fails_drains_the_pool_with_no_file(self):
-        release = threading.Event()
+        started, release = threading.Event(), threading.Event()
 
         def worker(job_id, payload, context):
-            assert release.wait(FAILSAFE_S)
+            started.set()
+            assert release.wait()
             raise JobFailure("Orca failed", "detail")
         pool, _logs, executor = threaded_pool(worker)
         job_id = pool.submit()
+        started.wait()
         pool.stop()
         assert not pool.drained()
         release.set()
@@ -1401,30 +1420,30 @@ class TestAskedToStop:
 
     def test_an_empty_pool_is_drained_at_once(self):
         pool, _logs = make_pool()
-        assert pool.stop() == [] and pool.drained() and pool.wait_drained(timeout=FAILSAFE_S)
+        assert pool.stop() == [] and pool.drained() and pool.wait_drained(timeout=None)
 
     def test_the_wait_for_the_drain_ends_on_the_collection_of_the_file(self):
         pool, _logs = make_pool()
         job_id = pool.submit()
         pool.stop()
         drained = []
-        waiter = threading.Thread(target=lambda: drained.append(pool.wait_drained(timeout=FAILSAFE_S)))
+        waiter = threading.Thread(target=lambda: drained.append(pool.wait_drained(timeout=None)))
         waiter.start()
         pool.delete_file(job_id)
-        waiter.join(FAILSAFE_S)
+        waiter.join()
         assert drained == [True]
 
     def test_the_wait_for_the_drain_ends_on_a_shutdown(self):
         worker = Blocking(cancellable=True)
         pool, _logs, executor = threaded_pool(worker)
         running = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         pool.stop()
         ended = []
-        waiter = threading.Thread(target=lambda: ended.append(pool.wait_drained(timeout=FAILSAFE_S)))
+        waiter = threading.Thread(target=lambda: ended.append(pool.wait_drained(timeout=None)))
         waiter.start()
         pool.shutdown()                  # the second stop: the running slice job is ended early too
-        waiter.join(FAILSAFE_S)
+        waiter.join()
         assert ended == [True]
         report = pool.get(running)
         assert (report["state"], report["cancel_reason"]) == ("cancelled", "shutdown")
@@ -1434,7 +1453,7 @@ class TestAskedToStop:
         worker = Blocking(cancellable=True)
         pool, logs, _executor = threaded_pool(worker)
         running = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         pool.stop()
         pool.shutdown()                                           # returns once the worker has returned
         report = pool.get(running)
@@ -1484,7 +1503,7 @@ def test_the_default_pool_takes_one_running_and_four_waiting_and_refuses_the_fif
 
 def test_constants_are_the_documented_defaults():
     assert (limits.DEFAULT_MAX_RUNNING, limits.DEFAULT_MAX_WAITING, jobs.RECORD_TTL_S) == (1, 4, 7200)
-    assert (jobs.WAIT_S, jobs.LOAD_LINE_INTERVAL_S, limits.NEAR_LIMIT_SHARE) == (15.0, 60, 0.8)
+    assert (DOCUMENTED_WAIT_S, jobs.LOAD_LINE_INTERVAL_S, limits.NEAR_LIMIT_SHARE) == (15.0, 60, 0.8)
     assert jobs.CANCEL_REASONS == ("replaced", "shutdown", "requested")
 
 
@@ -1563,20 +1582,20 @@ class TestTheLogsNewLines:
         pool, logs, executor = threaded_pool(worker)
         ticks, line = ManualTicks(), threading.Event()
         running = pool.submit()
-        assert worker.started.wait(FAILSAFE_S)
+        assert worker.started.wait()
         pool.submit()
         pool.submit()
         loads = []
         pool._log = lambda entry: entry["event"] == "slice_service_load" and (loads.append(entry), line.set())
         thread = pool.start_load_lines(lambda: 123_456, wait=ticks, version="20261205T221405Z-1a2b3c4")
         ticks.tick()
-        assert line.wait(FAILSAFE_S)
+        assert line.wait()
         # The version (PENGUIN_VERSION) on every load line, so the deploy check finds the slice
         # service's release in the log bucket when it was not deployed just now.
         assert loads == [{"event": "slice_service_load", "memory_kb": 123_456, "running": 1, "waiting": 2,
                           "version": "20261205T221405Z-1a2b3c4"}]
         ticks.stop()
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert set(ticks.intervals) == {jobs.LOAD_LINE_INTERVAL_S}
         worker.release.set()
         assert wait_final(pool, running)["state"] == "done"
@@ -1596,9 +1615,9 @@ class TestTheLogsNewLines:
         thread = pool.start_load_lines(reader, wait=ticks)
         ticks.tick()
         ticks.tick()
-        assert two.wait(FAILSAFE_S)
+        assert two.wait()
         ticks.stop()
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert [entry["memory_kb"] for entry in loads] == [None, 5]
         assert [entry["version"] for entry in loads] == [None, None]      # none given: null, as on one machine
 
@@ -1607,7 +1626,7 @@ class TestTheLogsNewLines:
         pool._log = lambda entry: pytest.fail("a line after the shutdown")
         pool.shutdown()
         thread = pool.start_load_lines(lambda: 1)         # the closing is set: its wait returns at once
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert not thread.is_alive()
 
 

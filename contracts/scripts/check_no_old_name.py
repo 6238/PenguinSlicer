@@ -29,6 +29,7 @@ checked and its bytes are not.
 It prints each fault and exits 1 when there is any, 0 and "ok" otherwise.
 """
 import ast
+import bisect
 import re
 import subprocess
 import sys
@@ -54,6 +55,22 @@ def _called(func):
     return None
 
 
+def _over(node, lines):
+    """The node and each node below it that is written over one of the lines (sorted), the
+    rest passed over with all they hold: a file names the flag on a line or two, and visiting
+    every node of every such file was most of the check's time."""
+    yield node
+    for child in ast.iter_child_nodes(node):
+        first = getattr(child, "lineno", None)
+        if first is not None:
+            # A decorator is written above the line its function begins at.
+            first = min([first] + [d.lineno for d in getattr(child, "decorator_list", ())])
+            at = bisect.bisect_left(lines, first)
+            if at == len(lines) or lines[at] > child.end_lineno:
+                continue
+        yield from _over(child, lines)
+
+
 def pythons_own(text):
     """Where Python's thread flag is in a Python file's text: {line number: [columns]}.
 
@@ -66,7 +83,9 @@ def pythons_own(text):
     except (SyntaxError, ValueError):
         return {}
     found = {}
-    for node in ast.walk(tree):
+    # The parser's lines: a line of the text for it ends at a newline alone.
+    named = [number for number, line in enumerate(text.split("\n"), 1) if OLD_NAME in line]
+    for node in _over(tree, named):
         if isinstance(node, ast.Call) and _called(node.func) in THREAD_CALLS:
             for keyword in node.keywords:
                 if (keyword.arg == OLD_NAME and isinstance(keyword.value, ast.Constant)
@@ -123,11 +142,11 @@ def faults_in(path, data):
         faults.append(f"{path}: the old name is in the file's name")
     if b"\0" in data[:BINARY_PROBE]:
         return faults
-    text = data.decode("utf-8", errors="replace")
     # A file whose text never holds the old name has no fault in its lines: it is neither
     # parsed nor read line by line, which is nearly all the check's time on the tree.
-    if not OLD_NAME_RE.search(text):
+    if OLD_NAME.encode() not in data.lower():
         return faults
+    text = data.decode("utf-8", errors="replace")
     flags = pythons_own(text) if path.endswith(".py") else {}
     for number, line in enumerate(text.splitlines(), 1):
         if OLD_NAME_RE.search(without_pythons_own(line, flags.get(number, ()))):

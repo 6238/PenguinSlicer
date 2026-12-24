@@ -44,7 +44,7 @@ for the builders of both sides: no contract leaves a name for one builder to set
   the printer is the printer connector, in code, file names, documents and the sentences a
   user reads ([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
   "The words a user reads"). `python3 contracts/scripts/check_no_old_name.py` (standard
-  library only), run by every fast suite, lists the tracked files and fails, naming the
+  library only), run by the front server's fast suite, lists the tracked files and fails, naming the
   file and the line, when its name of before the rename is in a file's text or name, in any
   letter case. It passes over the dated records under `docs/` (specs, plans, build
   records, handoffs, research and the mockup), the words tests that spell the old name in
@@ -84,7 +84,7 @@ and of [the user documentation's build plan](../docs/plans/2026-12-21-documentat
 is built, so no contract has a section "To be built" and the folder holds no example.
 
 `python3 contracts/scripts/check_to_be_built.py` (standard library only) holds the folder to
-these rules, and the fast suites that run `check_user_words.py` run it too: every file is in
+these rules, and the front server's fast suite runs it: every file is in
 the README and every row has its file; every example parses, a stream example line by line;
 every error report among them has the error report's required fields, and its `message`
 and `remedy` hold neither a word a user never reads nor the words of before the rename; every

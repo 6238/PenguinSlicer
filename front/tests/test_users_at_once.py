@@ -9,7 +9,7 @@ import threading
 
 import httpx
 
-from front_fakes import BACKSTOP_S, Announcer
+from front_fakes import Announcer
 from front_helpers import DEV_GROUP, KEY
 from penguin_front.cookie import COOKIE_NAME, CookieKey, Identity
 from sliced_helpers import running
@@ -34,7 +34,7 @@ def open_stream(port, clock, user, job):
     """A page's progress stream on `job`, open once its first two events are read. The client
     loads no certificate store (`verify=False`): the address is plain HTTP on loopback, and
     forty clients loading it were most of a test's time (the stage 2 review's F10)."""
-    page = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S, verify=False,
+    page = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=None, verify=False,
                         cookies={COOKIE_NAME: cookie(clock, user)})
     answer = page.send(page.build_request("GET", f"/api/slices/{job}/events",
                                           headers=DEV_GROUP), stream=True)
@@ -64,7 +64,7 @@ def test_forty_progress_streams_held_open_leave_short_requests_answered(tmp_path
                     opened.append(open_stream(port, clock, user, f"j{user[-1]}"))
             assert len(ctx["follower"].followed()) == USERS
             assert ctx["streams"].count() == STREAMS
-            with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S,
+            with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=None,
                               cookies={COOKIE_NAME: cookie(clock, users[0])}) as short:
                 for n in range(SHORT):
                     path = "/api/me" if n % 2 else "/api/configuration"
@@ -116,7 +116,7 @@ def test_with_every_thread_held_a_request_waits_and_is_served_when_a_stream_clos
                 opened.append(open_stream(port, clock, "dev-user", "j1"))
             assert len(ctx["follower"].followed()) == 1
             waiting = threading.Thread(target=lambda: answered.append(httpx.get(
-                f"http://127.0.0.1:{port}/api/me", timeout=BACKSTOP_S,
+                f"http://127.0.0.1:{port}/api/me", timeout=None,
                 cookies={COOKIE_NAME: cookie(clock, "dev-user")}).status_code))
             waiting.start()
             queued.wait_for(lambda: len(dispatcher.queue) == 1, "the request waiting")
@@ -127,7 +127,7 @@ def test_with_every_thread_held_a_request_waits_and_is_served_when_a_stream_clos
             standin.report("j1", dict(running("j1", 6), state="failed", error={
                 "code": "slice.orca_failed", "message": "m", "remedy": "r",
                 "retryable": False, "detail": "d"}))
-            waiting.join(BACKSTOP_S)
+            waiting.join()
             assert answered == [200]
         finally:
             for page, answer in opened:

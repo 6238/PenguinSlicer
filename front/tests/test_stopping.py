@@ -57,7 +57,7 @@ def running_server(tmp_path, clock, monkeypatch, **extra):
         environ=environ(tmp_path, PENGUIN_FRONT_THREADS="3", PENGUIN_VERSION=VERSION, **extra),
         stdout=stdout, stderr=io.StringIO(), clock=clock, on_listening=ready)))
     thread.start()
-    assert listening.wait(10)
+    assert listening.wait()
     asked = []
 
     def stop():
@@ -70,12 +70,12 @@ def running_server(tmp_path, clock, monkeypatch, **extra):
                lambda: [json.loads(line) for line in stdout.getvalue().splitlines()])
     finally:
         stop()
-        thread.join(10)
+        thread.join()
     assert result == [0]
 
 
 def signed_in_client(port):
-    page = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10)
+    page = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=None)
     assert page.get("/signin").status_code == 302
     return page
 
@@ -89,7 +89,7 @@ def held_drain(monkeypatch):
 
     def finish(*args, **kwargs):
         started.set()
-        let_go.wait(10)
+        let_go.wait()
         return real(*args, **kwargs)
 
     monkeypatch.setattr(server_module, "_finish_requests", finish)
@@ -107,7 +107,7 @@ def test_a_download_in_progress_when_the_stop_begins_is_sent_whole(tmp_path, clo
         pieces = answer.iter_raw()
         received = [next(pieces)]
         stop()
-        started.wait(10)
+        started.wait()
         let_go.set()
         received.extend(pieces)
         answer.close()
@@ -124,7 +124,7 @@ def test_an_upload_whose_body_is_arriving_when_the_stop_begins_is_read_and_answe
     with running_server(tmp_path, clock, monkeypatch,
                         PENGUIN_SLICE_URL=standin.url) as (port, _app, stop, _lines):
         cookie = signed_in_client(port).cookies["penguinslicer"]
-        connection = socket.create_connection(("127.0.0.1", port), timeout=10)
+        connection = socket.create_connection(("127.0.0.1", port), timeout=None)
         # Expect: 100-continue, so that the web server says when it has read the request's
         # head: the upload is then in progress, not begun after the stop.
         connection.sendall((
@@ -136,7 +136,7 @@ def test_an_upload_whose_body_is_arriving_when_the_stop_begins_is_read_and_answe
         assert connection.recv(64).startswith(b"HTTP/1.1 100 Continue")
         connection.sendall(BRACKET[:1000])
         stop()
-        started.wait(10)
+        started.wait()
         let_go.set()
         connection.sendall(BRACKET[1000:])
         answer = b""
@@ -152,18 +152,18 @@ def test_an_upload_whose_body_is_arriving_when_the_stop_begins_is_read_and_answe
 def test_a_request_begun_after_the_stop_began_is_not_taken(tmp_path, clock, monkeypatch):
     started, let_go = held_drain(monkeypatch)
     with running_server(tmp_path, clock, monkeypatch) as (port, _app, stop, lines):
-        connection = socket.create_connection(("127.0.0.1", port), timeout=10)
+        connection = socket.create_connection(("127.0.0.1", port), timeout=None)
         connection.sendall(b"GET /health HTTP/1.1\r\nHost: h\r\n\r\n")
         first = b""
         while not first.rstrip().endswith(b"}"):
             first += connection.recv(65536)
         assert first.startswith(b"HTTP/1.1 200 ")
         stop()
-        started.wait(10)
+        started.wait()
         # On the connection kept open, and on a new one, after the stop began.
         connection.sendall(b"GET /health HTTP/1.1\r\nHost: h\r\n\r\n")
         with pytest.raises(OSError):
-            socket.create_connection(("127.0.0.1", port), timeout=10).close()
+            socket.create_connection(("127.0.0.1", port), timeout=None).close()
         let_go.set()
         try:
             assert connection.recv(65536) == b""      # closed, unanswered
@@ -182,17 +182,19 @@ def test_a_request_sent_behind_a_download_after_the_stop_began_is_not_taken(
     started, let_go = held_drain(monkeypatch)
     with running_server(tmp_path, clock, monkeypatch) as (port, _app, stop, lines):
         cookie = signed_in_client(port).cookies["penguinslicer"]
-        connection = socket.create_connection(("127.0.0.1", port), timeout=10)
+        connection = socket.create_connection(("127.0.0.1", port), timeout=None)
         connection.sendall((f"GET /api/slices/{JOB}/file HTTP/1.1\r\nHost: h\r\n"
                             f"Cookie: penguinslicer={cookie}\r\n"
                             "X-PenguinSlicer-Group: dev-group\r\n\r\n").encode())
         answer = connection.recv(65536)
         stop()
-        started.wait(10)
+        started.wait()
         connection.sendall(b"GET /health HTTP/1.1\r\nHost: h\r\n\r\n")
         let_go.set()
+        rest = []           # joined once: 32 MB added to piece by piece is copied each time
         while chunk := connection.recv(1 << 20):
-            answer += chunk
+            rest.append(chunk)
+        answer += b"".join(rest)
         connection.close()
     head, _, body = answer.partition(b"\r\n\r\n")
     assert head.startswith(b"HTTP/1.1 200 ") and body == LARGE
@@ -255,7 +257,7 @@ def test_a_download_still_unsent_at_the_bound_is_cut_and_said(tmp_path, clock, m
         pieces = answer.iter_raw()
         received = [next(pieces)]
         stop()
-        assert cut_done.wait(10)          # the client read nothing meanwhile
+        assert cut_done.wait()          # the client read nothing meanwhile
         with pytest.raises(httpx.HTTPError):
             received.extend(pieces)
         page.close()
@@ -302,7 +304,7 @@ def test_a_stop_while_a_slice_job_is_followed_cancels_nothing(tmp_path, clock, m
 def test_a_connection_with_nothing_in_progress_is_closed_by_the_stop(tmp_path, clock,
                                                                      monkeypatch):
     with running_server(tmp_path, clock, monkeypatch) as (port, _app, stop, lines):
-        page = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10)
+        page = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=None)
         assert page.get("/health").status_code == 200      # kept open, idle
         stop()
     page.close()
@@ -324,15 +326,15 @@ def test_once_asked_to_stop_it_starts_no_following_gathering_collecting_or_sweep
                  "newest": ctx["newest"].loop}
         for loop in loops.values():
             loop.wait_for_runs(1)
-        assert ctx["collector"].collected.wait(10)
+        assert ctx["collector"].collected.wait()
         stop()
-        assert started.wait(10)
+        assert started.wait()
         runs, asked = {name: loop.runs for name, loop in loops.items()}, len(standin.requests)
         for _ in range(3):
             # Each loop, woken by the stop, ends at its wait instead of running again: a loop
             # the stop forgot to halt would be found asleep, and would run at this advance.
             for name, loop in loops.items():
-                assert loop._ended.wait(10), f"the {name} loop still runs after the stop"
+                assert loop._ended.wait(), f"the {name} loop still runs after the stop"
             clock.advance(3600)
         assert ctx["follower"].follow("dev-user", "j9", "dev-group") is False
         assert {name: loop.runs for name, loop in loops.items()} == runs
@@ -380,14 +382,14 @@ def test_taking_the_work_up_again_collects_again(tmp_path, clock, monkeypatch, s
                         PENGUIN_SLICE_URL=standin.url) as (port, app, stop, lines):
         health_checked(port)
         ctx = app.extensions["penguin_front"]
-        assert ctx["collector"].collected.wait(10)
+        assert ctx["collector"].collected.wait()
         Newest(bucket=ctx["state_bucket"], clock=clock, log=Lines(), boot="replacement").claim()
         ctx["newest"].round()
         assert ctx["newest"].stood_down
         for _ in range(STALE_ROUNDS):
             ctx["newest"].round()
         assert ctx["newest"].working
-        ctx["collector"]._thread.join(10)
+        ctx["collector"]._thread.join()
         assert [line["event"] for line in lines()].count("slices_collected") == 2
         stop()
 
@@ -446,7 +448,7 @@ def test_the_stop_holds_its_bound_with_a_slice_service_that_never_answers(
 
         def send(self, *_args, **_kwargs):
             asked.set()
-            never.wait(10)
+            never.wait()
             raise AssertionError("the stop waited for the silent slice service")
 
     try:
@@ -463,9 +465,9 @@ def test_the_stop_holds_its_bound_with_a_slice_service_that_never_answers(
 
             gatherer.stop = stopping
             health_checked(port)
-            assert asked.wait(10) and ctx["collector"].collected.wait(10)
+            assert asked.wait() and ctx["collector"].collected.wait()
             stop()
-            assert joining.wait(10)
+            assert joining.wait()
             # The stop waits for the gathering on the clock, beside the log's minute and the
             # once-a-minute line: the clock moves past its figure.
             clock.wait_for_sleepers(3)

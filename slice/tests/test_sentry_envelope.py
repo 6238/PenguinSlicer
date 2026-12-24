@@ -11,7 +11,7 @@ from sentry_sdk.transport import Transport
 
 from penguin_slice import sentry
 from sentry_helpers import PART, made_sender
-from sentry_ingest import KEY
+from sentry_ingest import KEY, close_library
 
 DSN = f"http://{KEY}@127.0.0.1:9/1"
 ALLOWED_EVENT = set(sentry.EVENT_KEYS)
@@ -35,9 +35,7 @@ def library(monkeypatch):
     monkeypatch.setattr(sentry, "LINE_SENDER", sentry._sdk_send_line)
     sentry.init_sdk(DSN, "f" * 40, log_flush_s=0.05, transport=MemoryTransport)
     yield MemoryTransport.envelopes
-    sentry_sdk.get_client().close(timeout=0)
-    sentry_sdk.get_global_scope().set_client(None)
-    sentry._secrets_in_hand = ()
+    close_library()
 
 
 def slice_with_a_planted_local():
@@ -98,9 +96,7 @@ def test_every_attribute_the_gate_gives_a_line_reaches_the_ingest_through_the_re
             assert handed
             ingest.wait_for(lambda item: item["type"] == "log")
         finally:
-            sentry_sdk.get_client().close(timeout=0)
-            sentry_sdk.get_global_scope().set_client(None)
-            sentry._secrets_in_hand = ()
+            close_library()
         (received,) = ingest.log_items()
     (given,) = handed
     arrived = received["attributes"]

@@ -215,17 +215,17 @@ class TestTheRule(PrintStopCase):
 
         def blocking_stop():
             entered.set()
-            assert release.wait(5)
+            assert release.wait()
             return plain_stop()
 
         self.printer.stop = blocking_stop
         first = threading.Thread(target=self.loop._on_print_stop, args=(answer,))
         first.start()
-        assert entered.wait(5)
+        assert entered.wait()
         # The first is inside the publish; the second answer is handled meanwhile.
         self.loop._on_print_stop(answer)
         release.set()
-        first.join(5)
+        first.join()
         assert not first.is_alive()
         assert self.printer.stops == 1
         assert len([line for line in self.logged if 'print_stop_sent' in line]) == 1

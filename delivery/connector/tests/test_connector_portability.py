@@ -83,7 +83,7 @@ class TestNothingUnixOnly(unittest.TestCase):
             'main.build_parser().parse_args(["run", "--home", "x"])\n'
             'print("ok")\n')
         result = subprocess.run([sys.executable, '-I', '-c', program], capture_output=True,
-                                text=True, timeout=60,
+                                text=True, timeout=None,
                                 env={'PYTHONPATH': os.pathsep.join(sys.path)})
         self.assertEqual(result.stdout.strip(), 'ok', result.stderr)
 

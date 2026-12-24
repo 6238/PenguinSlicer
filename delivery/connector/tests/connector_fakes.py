@@ -8,6 +8,7 @@ import threading
 
 from penguin_delivery_connector import connection_check
 from penguin_delivery_connector import printer as pr
+from slow_and_stuck import waiting_for
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures')
 
@@ -115,14 +116,8 @@ class FakeClock:
 
 class FakeClockStuck(BaseException):
     """A wait on ThreadClock was never ended: nothing moved the clock past its deadline or
-    set its event before the ceiling of real time. A BaseException, like
+    set its event before the ceiling a test gave it. A BaseException, like
     SimulatedTimeExceeded, so no `except Exception` in the connector swallows it."""
-
-
-#: The real seconds a thread may wait on ThreadClock before the test fails: a ceiling, far
-#: above the milliseconds an honest test takes between two of its steps, reached only by a
-#: test that is already failing.
-THREAD_CLOCK_CEILING = 10.0
 
 
 class _Waiter:
@@ -152,10 +147,10 @@ class ThreadClock:
     thread is kept and no real time is waited for. With nobody taking part, a sleep moves
     the clock itself.
 
-    Every wait carries a ceiling of real time (FakeClockStuck), which only a broken test
-    reaches."""
+    A wait nobody ends is a stuck test, ended by test_support/slow_and_stuck.py, never by a
+    count of real seconds; `ceiling` is for the tests of this clock alone (FakeClockStuck)."""
 
-    def __init__(self, now=1000.0, *, in_turns=False, ceiling=THREAD_CLOCK_CEILING):
+    def __init__(self, now=1000.0, *, in_turns=False, ceiling=None):
         self.now = now
         self.in_turns = in_turns
         self.ceiling = ceiling
@@ -194,7 +189,7 @@ class ThreadClock:
             return
         deadlines = [w.deadline for w in self._waiters if w.deadline is not None]
         if not deadlines:
-            return                     # every wait is on an event alone: the ceiling says so
+            return                     # every wait is on an event alone
         self.counter.step()
         self.now = max(self.now, min(deadlines))
         self._wake_due()
@@ -234,7 +229,10 @@ class ThreadClock:
         """Block until `count` threads wait on the clock: the event "they have reached their
         wait", on which a test moves the clock or stops them next."""
         with self._cond:
-            if not self._cond.wait_for(lambda: len(self._waiters) >= count, self.ceiling):
+            with waiting_for(lambda: f'{count} thread(s) at a wait on the fake clock, where '
+                                     f'{len(self._waiters)} are'):
+                came = self._cond.wait_for(lambda: len(self._waiters) >= count, self.ceiling)
+            if not came:
                 raise FakeClockStuck(
                     f'{count} thread{"" if count == 1 else "s"} never reached a wait on the '
                     f'fake clock within {self.ceiling:g} s of real time '

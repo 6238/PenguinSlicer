@@ -28,6 +28,7 @@ the one read; a folder without its two pages stops the start (`DocsUnusable`, na
 
 import hashlib
 import math
+import os
 import re
 import threading
 from dataclasses import dataclass, field
@@ -96,7 +97,7 @@ _LOCK = threading.Lock()
 
 def load(folder=FOLDER):
     """The documentation of `folder`, read once per process and shared."""
-    key = str(Path(folder).resolve())
+    key = os.path.abspath(folder)
     with _LOCK:
         if key not in _LOADED:
             _LOADED[key] = _read(Path(folder))

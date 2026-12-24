@@ -1076,7 +1076,7 @@ class TestStoppingWithAJobInFlight(RunLoopTestCase):
         finished = threading.Event()
         threading.Thread(target=lambda: (executor.shutdown(wait=True), finished.set()),
                          daemon=True).start()
-        self.assertTrue(finished.wait(10), 'the job thread did not stop')   # a ceiling
+        self.assertTrue(finished.wait(), 'the job thread did not stop')
         self.assertEqual(clock(), before)              # stop() ended it, not the clock
         return loop
 

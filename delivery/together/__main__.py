@@ -63,8 +63,10 @@ ADDITION = 'c00000000000000d1'
 STOP_CEILING = 5.0
 
 
-def joined(thread, what, ceiling=STOP_CEILING):
-    """Wait for `thread` to end, and fail, naming it, if it is still running at `ceiling`."""
+def joined(thread, what, ceiling=...):
+    """Wait for `thread` to end, and fail, naming it, if it is still running at `ceiling`
+    (STOP_CEILING unless given; None waits for its end)."""
+    ceiling = STOP_CEILING if ceiling is ... else ceiling
     thread.join(timeout=ceiling)
     if thread.is_alive():
         raise RuntimeError(f'{what} did not stop within {ceiling:g} s of being asked to')
@@ -75,9 +77,9 @@ class Serving:
     stops on an event: `stop()` asks, then wakes the server with one empty connection of
     its own. (socketserver's serve_forever looks for a stop only every half second.)"""
 
-    def __init__(self, server, ceiling=STOP_CEILING):
+    def __init__(self, server, ceiling=...):
         self._server = server
-        self._ceiling = ceiling
+        self._ceiling = STOP_CEILING if ceiling is ... else ceiling
         server.timeout = None                     # handle_request waits for a connection
         self._stopping = False
         self._thread = threading.Thread(target=self._serve, daemon=True)

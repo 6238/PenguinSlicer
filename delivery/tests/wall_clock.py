@@ -53,6 +53,7 @@ import ast
 import asyncio
 import dataclasses
 import os
+import re
 import sys
 import threading
 import time
@@ -70,7 +71,7 @@ _EXCLUDED = (os.path.join(ROOT, '.venv') + os.sep, os.path.abspath(__file__))
 _SITE = os.path.dirname(os.path.dirname(os.path.abspath(_pytest.__file__)))
 _TOOLS = tuple(os.path.join(_SITE, name) + os.sep
                for name in ('_pytest', 'pytest', 'pluggy', 'xdist', 'execnet', 'hypothesis',
-                            'coverage', 'pytest_randomly', 'pytest_timeout')) + (
+                            'coverage', 'pytest_randomly')) + (
     os.path.dirname(os.path.abspath(os.__file__)) + os.sep,)
 
 REAL = {name: getattr(time, name.split('.')[1]) for name in (
@@ -90,7 +91,7 @@ STAMPS = {
 }
 
 #: The most calls one test keeps the details of; past it they are only counted, so a loop
-#: that polls the real clock cannot fill memory before pytest-timeout ends it.
+#: that polls the real clock cannot fill memory before it is ended as stuck.
 MAX_KEPT = 100
 
 
@@ -126,6 +127,7 @@ class Guard:
         self.current = None          # the test running now, by its pytest node id
         self._swapped = []           # (holder, key) whose default the guard replaced
         self._scanned = set()        # names of the modules already scanned
+        self._looked_at = {}         # name -> id of the module last looked at under it
         self.stand_ins = {name: self._stand_in(name, real) for name, real in REAL.items()}
         self._by_real = {id(real): self.stand_ins[name] for name, real in REAL.items()}
         self._stand_in_ids = {id(s) for s in self.stand_ins.values()}
@@ -250,8 +252,10 @@ class Guard:
         if not self._installed:
             return
         for name, module in list(sys.modules.items()):
-            if name in self._scanned:
+            # Called at every test's start: a module seen before costs one look-up.
+            if name in self._scanned or self._looked_at.get(name) == id(module):
                 continue
+            self._looked_at[name] = id(module)
             filename = getattr(module, '__file__', None) or ''
             if not ours(os.path.abspath(filename)):
                 continue
@@ -333,6 +337,8 @@ _NOW_TYPES = {'datetime', 'date'}
 #: time's functions that read the time of day when given no time, with how many positional
 #: arguments that takes.
 _TIME_OF_DAY = {'localtime': 0, 'gmtime': 0, 'ctime': 0, 'asctime': 0, 'strftime': 1}
+#: A file whose text holds none of those names holds no such call, and is not parsed.
+_READS_RE = re.compile(r'\b(?:' + '|'.join(sorted(_NOW_METHODS | set(_TIME_OF_DAY))) + r')\b')
 _SKIPPED_FOLDERS = {'.venv', '__pycache__', 'dist', 'build', '.git'}
 
 
@@ -394,7 +400,10 @@ def time_of_day_reads(root):
                 continue
             path = os.path.join(folder, name)
             with open(path, encoding='utf-8') as fh:
-                tree = ast.parse(fh.read(), filename=path)
+                source = fh.read()
+            if not _READS_RE.search(source):
+                continue
+            tree = ast.parse(source, filename=path)
             finder = _Finder(os.path.relpath(path, root))
             finder.visit(tree)
             found.extend(finder.found)

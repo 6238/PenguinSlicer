@@ -24,9 +24,6 @@ from penguin_delivery_relay import printer_values as pv
 from service_fakes import AGENT, ALEX, CONNECTOR, GROUP, IDLE, Bench
 from test_relay_outage import new_bench, paired, printer
 
-#: The real seconds a test waits for a thread of its own: a ceiling, reached only by a test
-#: that is already failing.
-CEILING_S = 10.0
 #: The bench's printer id and its connector's name, as the relay's call would give them.
 PRINTER = 'p8e04c6a1d93b257f'
 NAME = 'Shop'
@@ -57,7 +54,7 @@ class Fetch:
             self.error = error
 
     def ended(self):
-        self.thread.join(CEILING_S)
+        self.thread.join()
         assert not self.thread.is_alive(), 'the request never ended'
         return self.result
 
@@ -124,7 +121,7 @@ def test_a_held_sync_is_answered_at_once_for_an_ask(bench):
     syncing.start()
     bench.clock.wait_for_sleepers(1)                # the sync is held
     fetch = Fetch(bench)
-    syncing.join(CEILING_S)
+    syncing.join()
     assert not syncing.is_alive(), 'the held sync was not answered for the ask'
     body = held['answer'].get_json()
     assert [ask['printer'] for ask in body['values_asked']] == [PRINTER]

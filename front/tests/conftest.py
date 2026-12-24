@@ -15,16 +15,63 @@
   `sentry_lines`) holds what the gate hands to the library.
 """
 
+import gc
 import ipaddress
 import socket
+import sys
 import time
+from pathlib import Path
 
 import pytest
 
 # Imported before any test replaces `time.sleep`: the library binds `sleep` when it is
 # first imported (its background worker), and must bind the real one.
 import penguin_front.sentry  # noqa: F401
-from front_fakes import FakeClock
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "test_support"))
+pytest.register_assert_rewrite("slow_and_stuck")      # a plugin, imported by the helpers first
+import no_real_limits  # noqa: E402  (found through the path above)
+import routes_once  # noqa: E402
+from front_fakes import FakeClock  # noqa: E402
+
+routes_once.install()     # before any application is made
+no_real_limits.install()
+pytest_plugins = ["slow_and_stuck"]      # no limit of time on a test
+
+
+def _read_the_certificates_once():
+    """One TLS context for the suite's own run of httpx: each `httpx.Client` made reads the
+    certificates' file (10 to 30 ms, more than most tests), though no test speaks TLS, and
+    the clients of a test's application are new for every test. Each client keeps its own
+    connections."""
+    from httpx._transports import default
+
+    real, kept = default.create_ssl_context, {}
+
+    def create_ssl_context(verify=True, cert=None, trust_env=True):
+        if cert is not None or not isinstance(verify, bool):
+            return real(verify=verify, cert=cert, trust_env=trust_env)
+        key = (verify, trust_env)
+        if key not in kept:
+            kept[key] = real(verify=verify, cert=cert, trust_env=trust_env)
+        return kept[key]
+
+    default.create_ssl_context = create_ssl_context
+
+
+_read_the_certificates_once()
+
+#: The standard library's HTTP server looks up the full name of the address it binds, for a
+#: field nothing here reads: about a millisecond for each stand-in, asked of the machine's
+#: resolver, which the fast suite does not depend on.
+socket.getfqdn = lambda name="": name
+
+
+def pytest_collection_finish():
+    """What importing and collecting the suite made is there for the whole run: Python's
+    collector stops looking through it, a tenth of the suite's time."""
+    gc.collect()
+    gc.freeze()
+
 
 _LOOPBACK_NAMES = {"localhost", "localhost.localdomain"}
 _real_getaddrinfo = socket.getaddrinfo
@@ -111,6 +158,18 @@ def _no_sleep(seconds):
         return _real_sleep(seconds)
     raise AssertionError(f"time.sleep({seconds!r}) was called: no test sleeps; move the "
                          "fake clock and wait on an event")
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _folders_only_read(tmp_path_factory):
+    """The folders every front server of a test reads and none changes, made once
+    (front_helpers.SHARED)."""
+    import front_helpers
+
+    folder = tmp_path_factory.mktemp("shared")
+    front_helpers.make_shared(folder)
+    yield
+    front_helpers.unmake_shared(folder)
 
 
 @pytest.fixture(autouse=True)

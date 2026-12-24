@@ -3,14 +3,13 @@ that runs the connector, the together run or the simulated printer on threads wa
 
 Every wait here ends on an event: a thread's wait on the fake clock ends when the test moves
 the clock past its deadline or sets the event it waits on, never because real time passed.
-Each real timeout below is a ceiling, reached only if the fake is broken."""
+A wait that ends only if the fake works has no limit of real time."""
 import threading
 
 import pytest
 
 from connector_fakes import FakeClockStuck, ThreadClock
 
-CEILING = 10
 
 
 def waiting_thread(clock, seconds, event=None):
@@ -38,7 +37,7 @@ def test_a_sleep_ends_when_the_test_moves_the_clock_past_it():
     assert clock.waiting() == 1                       # not yet due
     clock.advance(1)
     assert clock.waiting() == 0                       # woken by the advance itself
-    thread.join(CEILING)
+    thread.join()
     assert seen == {'woke_at': 105.0}
 
 
@@ -48,9 +47,9 @@ def test_an_event_ends_a_wait_at_once_without_moving_the_clock():
     thread, seen = waiting_thread(clock, 3600, stop)
     clock.wait_for_waiters(1)
     stop.set()
-    thread.join(CEILING)
+    thread.join()
     assert seen == {'set': True, 'woke_at': 100.0}
-    assert stop.is_set() and stop.wait(5) is True     # set: no wait at all
+    assert stop.is_set() and stop.wait() is True     # set: no wait at all
 
 
 def test_an_event_wait_that_reaches_its_deadline_answers_false():
@@ -59,7 +58,7 @@ def test_an_event_wait_that_reaches_its_deadline_answers_false():
     thread, seen = waiting_thread(clock, 2, stop)
     clock.wait_for_waiters(1)
     clock.advance(2)
-    thread.join(CEILING)
+    thread.join()
     assert seen['set'] is False
 
 
@@ -100,7 +99,7 @@ def test_in_turns_the_clock_moves_when_every_thread_taking_part_waits():
 
     def slow_party():
         try:
-            release.wait(CEILING)                     # "busy in a socket" until released
+            release.wait()                     # "busy in a socket" until released
             clock.sleep(10)
             with lock:
                 order.append((clock(), 'slow'))
@@ -119,7 +118,7 @@ def test_in_turns_the_clock_moves_when_every_thread_taking_part_waits():
     assert clock() == 0.0                             # the slow party is not waiting yet
     release.set()
     for thread in threads:
-        thread.join(CEILING)
+        thread.join()
     assert [t for t, _ in order] == sorted(t for t, _ in order)
     assert set(order) == {(2.0, 'a'), (4.0, 'a'), (6.0, 'a'), (3.0, 'b'), (6.0, 'b'),
                           (10.0, 'slow')}

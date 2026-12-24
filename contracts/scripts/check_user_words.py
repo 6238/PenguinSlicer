@@ -270,9 +270,43 @@ def reports(value):
             yield from reports(item)
 
 
-def check(root):
+class _Files:
+    """The files under a root as check() reads them, each listed and read once: the self-test
+    checks one copy of the tree for each of its cases, and only what a case plants is read
+    again (`changed`)."""
+
+    def __init__(self, root):
+        self.root, self._listed, self._texts = root, {}, {}
+
+    def under(self, folder, suffixes):
+        """Every file of one of the suffixes under the folder (a path from the root), as
+        (its path from the root, its path), sorted; none when there is no such folder."""
+        key = (folder, suffixes)
+        if key not in self._listed:
+            base = self.root / folder
+            self._listed[key] = sorted(
+                (path.relative_to(self.root).as_posix(), path) for path in base.rglob("*")
+                if path.suffix in suffixes and path.is_file()) if base.is_dir() else []
+        return self._listed[key]
+
+    def text(self, path):
+        if path not in self._texts:
+            self._texts[path] = path.read_text(encoding="utf-8")
+        return self._texts[path]
+
+    def changed(self, path, *, listing):
+        """The file at the path was written or removed; `listing`: it came or went."""
+        self._texts.pop(path, None)
+        if listing:
+            for folder, suffixes in list(self._listed):
+                if self.root / folder in path.parents:
+                    del self._listed[folder, suffixes]
+
+
+def check(root, files=None):
+    files = files or _Files(root)
     faults = []
-    text = (root / "contracts" / "error-report.md").read_text()
+    text = files.text(root / "contracts" / "error-report.md")
     kind_of = kinds(text)
     kind_to_be_built = kinds(text, to_be_built=True)
     words = service_words(text)
@@ -280,21 +314,20 @@ def check(root):
         faults.append("error-report.md: the service's words table lacks message or remedy")
 
     wizard_codes = set()
-    for path in sorted((root / "wizard" / "src").rglob("*.js")):
-        wizard_codes.update(re.findall(r"""['"](wizard\.[a-z_]+)['"]""", path.read_text()))
+    for _name, path in files.under("wizard/src", (".js",)):
+        wizard_codes.update(re.findall(r"""['"](wizard\.[a-z_]+)['"]""", files.text(path)))
     for code in sorted(wizard_codes - set(kind_of)):
         faults.append(f"error-report.md: the wizard's code {code} has no kind")
 
-    examples = root / "contracts" / "examples"
-    for path in sorted(examples.rglob("*.json")):
-        found = _example(path.read_text())
+    for name, path in files.under("contracts/examples", (".json",)):
+        found = _example(files.text(path))
         if found is None:
             continue
         found_reports, found_printer_faults = found
-        kind_here = kind_to_be_built if (examples / "to-be-built") in path.parents else kind_of
+        kind_here = kind_to_be_built if name.startswith("contracts/examples/to-be-built/") else kind_of
         for report in found_reports:
             code = report["code"]
-            where = f"{path.relative_to(root)} ({code})"
+            where = f"{name} ({code})"
             kind = _kind(kind_here, code)
             if kind is None:
                 faults.append(f"{where}: the code has no kind in error-report.md")
@@ -322,14 +355,14 @@ def check(root):
                         faults.append(f"{where}: {field} holds {what} {hit.group(0)!r}: "
                                       f"{report[field]!r}")
         for fault in found_printer_faults:
-            where = f"{path.relative_to(root)} (the hint of {fault['code']})"
+            where = f"{name} (the hint of {fault['code']})"
             for pattern in (NEVER_READ_RE, NOT_THE_CONNECTORS_WORDS_RE, RETIRED_PHRASES_RE,
                             CONTRACTION_RE, GROUP_RE, QUOTED_RE):
                 hit = pattern.search(fault["hint"])
                 if hit:
                     faults.append(f"{where}: holds {hit.group(0)!r}: {fault['hint']!r}")
-    faults.extend(retired_in_sources(root))
-    faults.extend(group_in_sources(root))
+    faults.extend(retired_in_sources(files))
+    faults.extend(group_in_sources(files))
     faults.extend(kind_tables(root, kind_of))
     return faults
 
@@ -410,18 +443,13 @@ def _wizard_kinds(root, kind_of):
     return faults
 
 
-def retired_in_sources(root):
+def retired_in_sources(files):
     """Each retired phrase in the code that writes a user's sentences."""
     faults = []
     for folder in SENTENCE_SOURCES:
-        base = root / folder
-        if not base.is_dir():
-            continue
-        for path in sorted(base.rglob("*")):
-            if path.suffix not in (".py", ".js") or not path.is_file():
-                continue
-            for line, phrase in _retired_hits(path.read_text(encoding="utf-8")):
-                faults.append(f"{path.relative_to(root)}:{line}: holds the retired phrase "
+        for name, path in files.under(folder, (".py", ".js")):
+            for line, phrase in _retired_hits(files.text(path)):
+                faults.append(f"{name}:{line}: holds the retired phrase "
                               f"{phrase!r}")
     return faults
 
@@ -434,19 +462,13 @@ def _retired_hits(text):
                  for hit in RETIRED_PHRASES_RE.finditer(text))
 
 
-def group_in_sources(root):
+def group_in_sources(files):
     """Each string literal of the code that writes a user's sentences saying "group" alone,
     but a name (NAME_RE) and the exceptions of GROUP_ALLOWED."""
     faults = []
     for folder in SENTENCE_SOURCES:
-        base = root / folder
-        if not base.is_dir():
-            continue
-        for path in sorted(base.rglob("*")):
-            if path.suffix not in (".py", ".js") or not path.is_file():
-                continue
-            where = path.relative_to(root).as_posix()
-            for line, literal in _literals(path.suffix, path.read_text(encoding="utf-8")):
+        for where, path in files.under(folder, (".py", ".js")):
+            for line, literal in _literals(path.suffix, files.text(path)):
                 if NAME_RE.fullmatch(literal) or not GROUP_RE.search(literal):
                     continue
                 if any(file == where and re.search(pattern, literal)
@@ -793,8 +815,8 @@ class _Planting:
     that each case meets the copy with its own fault alone. One copy serves every case:
     copying the tree for each case cost more than checking it."""
 
-    def __init__(self, copy):
-        self.copy, self.before, self.made = copy, {}, []
+    def __init__(self, files):
+        self.files, self.before, self.made = files, {}, []
 
     def write(self, path, text):
         path = Path(path)
@@ -804,6 +826,7 @@ class _Planting:
         self.made.extend(missing)          # deepest first
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
+        self.files.changed(path, listing=self.before[path] is None)
 
     def __enter__(self):
         return self
@@ -814,6 +837,7 @@ class _Planting:
                 path.unlink()
             else:
                 path.write_bytes(data)
+            self.files.changed(path, listing=data is None)
         for folder in self.made:
             folder.rmdir()
         return False
@@ -827,9 +851,10 @@ def self_test():
     wrong = []
     with tempfile.TemporaryDirectory() as folder:
         copy = _copy(here, folder)
+        files = _Files(copy)
         for name, *case in _KIND_CASES:
             plantings = case[0] if len(case) == 1 else [tuple(case)]
-            with _Planting(copy) as planting:
+            with _Planting(files) as planting:
                 planted = True
                 for path, old, new in plantings:
                     if old is None:
@@ -841,11 +866,11 @@ def self_test():
                         planted = False
                         break
                     planting.write(copy / path, text.replace(old, new))
-                if planted and not check(copy):
+                if planted and not check(copy, files):
                     wrong.append(f"{name} was not refused")
         for name, message, remedy, source, hint, wanted in _CASES:
-            with _Planting(copy) as planting:
-                faults = _plant_case(copy, planting, message, remedy, source, hint)
+            with _Planting(files) as planting:
+                faults = _plant_case(files, planting, message, remedy, source, hint)
             if wanted and not faults:
                 wrong.append(f"{name} was not refused")
             if not wanted and faults:
@@ -853,8 +878,9 @@ def self_test():
     return wrong
 
 
-def _plant_case(copy, planting, message, remedy, source, hint):
+def _plant_case(files, planting, message, remedy, source, hint):
     """Plant one case of _CASES in the copy and return what check() finds there."""
+    copy = files.root
     planted = copy / "contracts" / "examples" / "wizard-front" / "printer-delivery-unknown.json"
     report = json.loads(planted.read_text(encoding="utf-8"))
     report["message"], report["remedy"] = message, remedy
@@ -866,7 +892,7 @@ def _plant_case(copy, planting, message, remedy, source, hint):
         document = json.loads(waiting.read_text(encoding="utf-8"))
         document["printer"]["current"]["printer_fault"]["hint"] = hint
         planting.write(waiting, json.dumps(document))
-    return check(copy)
+    return check(copy, files)
 
 
 def printer_faults(value):

@@ -10,9 +10,9 @@ import numpy as np
 import pytest
 import shapely
 
-from helpers import (PLATE_ID, SUBMISSION_ID, USER_KEY, Parts, box_stl, install_fake_orca, part_entry, sha256,
+from helpers import (PLATE_ID, SUBMISSION_ID, USER_KEY, Parts, box_stl, ends_once_read, install_fake_orca, part_entry, sha256,
                      spacer_grid, spacer_stl)
-from penguin_slice import limits, service, slicer
+from penguin_slice import limits, scratch, service, slicer
 from penguin_slice.errors import CODES, error_report
 from penguin_slice.jobs import SERVICE_MESSAGE
 from penguin_slice import plate_configuration as plate_configuration_module
@@ -683,8 +683,9 @@ def sliced_by(base, data=None):
 
 class TestSlice:
     def test_slices_into_the_output_folder_and_removes_scratch(self, base, tmp_path, monkeypatch):
-        install_fake_orca(tmp_path, monkeypatch, "ok")
+        install_fake_orca(tmp_path, monkeypatch, "gate")
         out = tmp_path / "out"
+        monkeypatch.setattr(slicer, "MEMORY_READER", ends_once_read(out, slicer.MEMORY_READER))
         sliced = slice_plate_configuration(sliced_by(base), out)
         assert sliced.path == out / "Box_plus1-20261009-1432.gcode.3mf"
         assert sliced.path.is_file()
@@ -929,7 +930,7 @@ class TestSlice:
 
     def test_process_start_of_a_process_we_may_not_see(self, monkeypatch):
         monkeypatch.setattr(Path, "read_text", lambda p, *a, **k: (_ for _ in ()).throw(PermissionError()))
-        assert service._process_start(1) is None
+        assert scratch._process_start(1) is None
 
     def test_process_start_without_proc_of_another_users_process(self, monkeypatch):
         real_exists = Path.exists
@@ -938,8 +939,8 @@ class TestSlice:
 
         def kill(pid, sig):
             raise PermissionError()
-        monkeypatch.setattr(service.os, "kill", kill)
-        assert service._process_start(1) == 0
+        monkeypatch.setattr(scratch.os, "kill", kill)
+        assert scratch._process_start(1) == 0
 
     def test_a_missing_catalog_is_a_server_profile_problem(self, base, monkeypatch, tmp_path):
         from penguin_slice import print_config
@@ -954,8 +955,8 @@ class TestSlice:
         real_exists = Path.exists
         monkeypatch.setattr(Path, "exists", lambda p: False if str(p) == "/proc/self/stat" else real_exists(p))
         monkeypatch.setattr(Path, "read_text", lambda p, *a, **k: (_ for _ in ()).throw(FileNotFoundError()))
-        assert service._process_start(os.getpid()) == 0
-        assert service._process_start(999999999) is None
+        assert scratch._process_start(os.getpid()) == 0
+        assert scratch._process_start(999999999) is None
 
     def test_existing_file_of_the_same_name_is_replaced(self, base, tmp_path, monkeypatch):
         install_fake_orca(tmp_path, monkeypatch, "ok")

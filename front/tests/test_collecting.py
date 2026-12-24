@@ -7,7 +7,6 @@ the fake clock. None waits a number of seconds."""
 
 import pytest
 
-from front_fakes import BACKSTOP_S
 from front_helpers import DEV_GROUP
 from penguin_front import sliced
 from penguin_front.collecting import Collector
@@ -28,7 +27,7 @@ def collect(app):
     """Run the collection on its own thread and wait for it to end."""
     found = collector(app)
     found.start()
-    assert found.collected.wait(BACKSTOP_S), "the collection never ended"
+    assert found.collected.wait(), "the collection never ended"
     return found
 
 
@@ -254,7 +253,7 @@ def test_a_start_while_the_slice_service_does_not_answer_keeps_asking_and_serves
     assert not found.collected.is_set()
     standin.reachable()
     clock.advance(1.414)
-    assert found.collected.wait(BACKSTOP_S)
+    assert found.collected.wait()
     assert "jrun" in context(app)["follower"].followed()
 
 
@@ -282,7 +281,7 @@ def test_an_answer_that_is_not_the_list_is_asked_again(app, standin, clock, log,
     wait_for_retry(clock, log, 1)
     assert why in log.events("slices_list_retry")[0]["why"]
     clock.advance(1)
-    assert found.collected.wait(BACKSTOP_S)
+    assert found.collected.wait()
     assert "jrun" in context(app)["follower"].followed()
 
 
@@ -297,7 +296,7 @@ def test_a_state_bucket_that_does_not_answer_is_asked_again(app, standin, bucket
     assert context(app)["follower"].followed() == set()
     bucket.refuse_reads = False
     clock.advance(1)
-    assert found.collected.wait(BACKSTOP_S)
+    assert found.collected.wait()
     wait_for_delete(standin, "jdone")
     assert sliced.read(bucket, USER, "jdone", log)["group"] == "group-of-done"
 
@@ -331,13 +330,13 @@ def test_a_start_while_a_collection_runs_starts_none_and_one_after_it_ends_start
 
     collector = Collector(clock=clock, slice_client=None, bucket=None, follower=None, log=log)
     release, runs = threading.Event(), []
-    collector.run = lambda: (runs.append(len(runs)), release.wait(BACKSTOP_S))
+    collector.run = lambda: (runs.append(len(runs)), release.wait())
     collector.start()
     collector.start()
     release.set()
-    assert collector.stop(BACKSTOP_S) and runs == [0]
+    assert collector.stop(10) and runs == [0]
     collector.start()
-    assert collector.stop(BACKSTOP_S) and runs == [0, 1]
+    assert collector.stop(10) and runs == [0, 1]
 
 
 def test_a_collection_still_running_at_the_bound_is_left(clock, log):
@@ -345,10 +344,10 @@ def test_a_collection_still_running_at_the_bound_is_left(clock, log):
 
     collector = Collector(clock=clock, slice_client=None, bucket=None, follower=None, log=log)
     entered, release = threading.Event(), threading.Event()
-    collector.run = lambda: (entered.set(), release.wait(BACKSTOP_S))
+    collector.run = lambda: (entered.set(), release.wait())
     collector.start()
-    assert entered.wait(BACKSTOP_S)
+    assert entered.wait()
     assert collector.stop(0) is False
     release.set()
-    collector._thread.join(BACKSTOP_S)
+    collector._thread.join()
     assert collector.stop() is True

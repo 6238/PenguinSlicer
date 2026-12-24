@@ -139,7 +139,7 @@ def test_the_images_own_start_command_starts_the_front_server_without_the_develo
     python.chmod(python.stat().st_mode | stat.S_IXUSR)
     started = subprocess.Popen([part.replace("/app/", f"{app}/") for part in command],
                                env={"PATH": os.environ["PATH"], "PORT": "8080"})
-    assert started.wait() == 0       # the test's own 30 s bound is the hang guard
+    assert started.wait() == 0
     # The shell replaced itself with the front server (exec), so the signal reaches it.
     assert (tmp_path / "seen.pid").read_text().strip() == str(started.pid)
     environment = dict(line.split("=", 1) for line in

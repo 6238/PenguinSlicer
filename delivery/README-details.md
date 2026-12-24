@@ -6010,10 +6010,9 @@ test's end.
 
 Beyond the sentences, the connector's old name is in no tracked file of the repository, in
 its text or its name, in any letter case: `contracts/scripts/check_no_old_name.py`, which
-`tests/test_words.py` runs
-(`test_no_tracked_file_holds_the_connectors_name_of_before_the_rename`, and its
-`--self-test` in `test_the_check_of_the_old_name_fails_on_each_name_it_plants`), as every
-other fast suite does. It passes over the dated records under `docs/`, the words tests that
+the front server's fast suite runs (`front/tests/test_words.py`,
+`test_no_tracked_file_holds_the_connectors_name_of_before_the_rename`, and its
+`--self-test` in `test_the_check_of_the_old_name_fails_on_each_name_it_plants`). It passes over the dated records under `docs/`, the words tests that
 spell the old name in their patterns, `relay/tests/records_before_the_rename.py` and
 Python's thread flag ([contracts/README.md](../contracts/README.md#rules)).
 
@@ -6442,8 +6441,8 @@ listener that binds nothing, unless the test gives its own.
 
 ```
 make -C delivery install          # uv sync
-make -C delivery test             # the fast suite: no socket, no real waiting
-make -C delivery test-parallel    # on two workers, the most a shared machine should run
+make -C delivery test             # the fast suite: no socket, no real waiting; on half the
+                                  # machine's processors, or WORKERS=<n> (test-parallel is the same)
 make -C delivery test-repeat      # ten runs in a row, each in a new random order
 make -C delivery coverage         # branch coverage per module
 make -C delivery test-properties  # the random sequences: before a commit, and by reviewers
@@ -6493,13 +6492,10 @@ caught by the random sequences as well. Two are caught only by the fixed sequenc
 after the start command): the random sequences no longer reach them, so with either fault
 put back `make -C delivery test-properties` passes and only the fast suite fails.
 
-**A real bug fails the properties target within about a minute.** A failing sequence is
-reported as it was found, never shrunk (`PROPERTY_SETTINGS` in `tests/link_faults.py`):
-Hypothesis takes pytest-timeout's failure for a failing example too, and shrinking it could
-run for five minutes past the limit. So each property test ends within the per-test limit
-of 120 s (`PROPERTY_GUARD_SECONDS`) plus one more run of the sequence that failed, a
-few seconds at most. The limit is far above what a test takes (up to 38 s on that busy machine):
-reaching it on a busy machine would look like a failing sequence.
+**A real bug fails the properties target within about a minute** on a machine that is not
+busy. A failing sequence is reported as it was found, never shrunk (`PROPERTY_SETTINGS` in
+`tests/link_faults.py`). The target, three tests on three workers, has no limit of time: on a
+busy machine it takes longer and says the same.
 
 **Two things keep the sequences cheap.** The relay copies its records with `records.copied`, not
 `copy.deepcopy`, about forty times a sync. And each sequence runs `on_one_chunk`
@@ -6526,10 +6522,14 @@ a start command); no hold past `START_SETTLE_SECONDS` of whole, fresh pictures a
 gate; nothing after a final state. Each test gets its own app, temporary directory and
 fake clocks; pytest-randomly shuffles the order.
 
-**No test can hang.** Three layers. First, a hard limit per test from outside the test:
-pytest-timeout (a dev dependency) fails any test of the fast suite, the simulated-printer
-suite, the upstream check or the together run that runs past 30 s (`timeout` in
-`pyproject.toml`). Second, every sleep a test injects into the connector (the run loop's, the
+**No test passes or fails by how long it took, and none can hang.** The machine's load changes
+how long a run takes and nothing else. A test over `slow_test_s` (`pyproject.toml`, 5 s) passes
+and is named at the end of the run, on a line that begins `SLOW:`. A test that is stuck is ended
+by three layers, none of which times it. First, from outside the test,
+`test_support/slow_and_stuck.py` watches each test of every target that runs pytest and fails the
+one in which, for 60 s, nothing could run, neither in the test's process nor in one it started, or
+which has used 900 s of processor time; the failure says what the test waited for and shows every
+thread. Waiting for a processor is not counted, so a busy machine brings neither nearer. Second, every sleep a test injects into the connector (the run loop's, the
 configuration wait's, each command's) is bounded by `conftest.py` with
 `connector_fakes.SleepBound`: past two days of simulated time (`SLEEP_LIMIT_SECONDS`) or
 100,000 calls (`SLEEP_LIMIT_CALLS`) the test fails
@@ -6539,15 +6539,25 @@ bounded too. Third, the fake clocks of both halves count their steps and fail pa
 1,000,000 (`CLOCK_STEP_LIMIT`), so a loop that moves simulated time cannot grow without limit (the connector's
 clock keeps every sleep in `slept`, which is then at most that long). The shop of
 `tests/link_faults.py` bounds its connectors' job threads to twelve simulated hours
-(`JOB_SLEEP_LIMIT_SECONDS`), and every wait on a real thread or
-event has a timeout far above the time it should take, so a wait that is not woken fails
-rather than passes. A start path that waits for ever fails in under a second.
+(`JOB_SLEEP_LIMIT_SECONDS`). A wait on a real thread or event has no limit of its own
+(`event.wait()`, never `event.wait(10)`), and the limits printer delivery itself puts on a real
+wait, a socket's, the printer library's, a thread's end at a stop, are out in the suites
+(`test_support/no_real_limits.py`): what a test waits for comes, however late, and a limit is
+tested by the clock a test moves or by a limit of 0. A start path that waits for ever fails in
+under a second.
+
+A new test with threads or processes in it is tried by `make -C delivery test-late TESTS=<files>`:
+three runs, each with the threads late in another way
+([test_support/late_threads.py](../test_support/late_threads.py)): a new thread begins late, whoever
+started it goes on late, and each hand-over between two threads takes a random moment. A test that
+reads something before it is done fails there at once, on any machine. Without `TESTS` it runs the
+whole fast suite and the simulator's tests so.
 
 When running a regression or anything that might hang by hand, bound the process that
 would hang, not a wrapper around it: run pytest straight from the project's environment
-under a time and a memory limit, for example
-`timeout -s KILL 120 prlimit --as=2000000000 delivery/.venv/bin/python -m pytest ...`.
-A timeout on `uv run` stops `uv` and can leave pytest running.
+under a memory limit, for example
+`prlimit --as=2000000000 delivery/.venv/bin/python -m pytest ...`. A test that hangs is ended
+by the plugin.
 
 ### No test waits on the wall clock
 
@@ -6614,23 +6624,19 @@ entry whose call has gone fails `test_each_listed_stamp_for_people_still_exists`
 back. What the guard cannot see is a wait on a real event, condition or socket with a
 timeout (`Event.wait(10)`, `Condition.wait_for(..., 10)`, `join(10)`, a socket's timeout,
 `select.select(..., 0.2)`, asyncio's timers other than `asyncio.sleep`), code outside
-`delivery/`, and what a thread does after the session's last check. Each such wait in the
-suites is meant as a ceiling, ended by its event long before. The ceilings of the fakes
-and of the runs fail when they are reached: `ThreadClock` (`FakeClockStuck`),
-`ReconnectGate.wait_for_pending` and `Arrivals.wait_until` raise in the test; a client
-that waits at `ReconnectGate` past its ceiling raises on paho's thread and is kept in
-`ReconnectGate.failures`, which the suite's `reconnects` fixture turns into the test's
-failure (`test_the_fixture_fails_a_test_whose_client_reached_the_ceiling`, in a pytest of
-its own on `simulator/tests/gate_cases/`, whose one case passes in its body while a client
-reaches the ceiling on a thread of its own: the run must show `1 passed, 1 warning, 1
-error`); `together.__main__.joined` fails the together run when the connector's loop or the
-loopback server (`Serving.stop`, `STOP_CEILING`, 5 s) is still running at its ceiling; and
-`SimulatedPrinter.stop` fails when one of its threads is (`stop_ceiling`, 5 s), naming how
-many; leaving a `with SimulatedPrinter(...)` on an exception, a failed stop is added to
-that exception as a note (`and then: ...`) rather than hiding it. Each is
-reached on purpose by a fast-suite test. A test's own ceilings
-(`thread.join(CEILING)`, `assert ready.wait(10)`) are followed by an assertion of what the
-event should have done, kept so by review. But a timed wait used as a sleep, on an event
+`delivery/`, and what a thread does after the session's last check. Such a wait has no limit
+of its own (`event.wait()`, `thread.join()`): one whose event never comes is a stuck test, and
+the plugin ends it ([test_support/slow_and_stuck.py](../test_support/slow_and_stuck.py)). The
+limits the product puts on such waits are taken out for the suites by
+[test_support/no_real_limits.py](../test_support/no_real_limits.py): `STOP_CEILING` of the
+together run, `SimulatedPrinter.STOP_CEILING_S` and `WAIT_S` among them. The fakes take a
+`ceiling`, none by default, for the fast-suite tests that show what they do when an event never
+comes, with a ceiling of 0: `ReconnectGate.wait_for_pending` and `Arrivals.wait_until` raise in
+the test; a client left at `ReconnectGate` raises on paho's thread and is kept in
+`ReconnectGate.failures`, which the suite's `reconnects` fixture turns into the test's failure;
+`together.__main__.joined`, `Serving.stop` and `SimulatedPrinter.stop` fail, naming what still
+runs, and leaving a `with SimulatedPrinter(...)` on an exception adds a failed stop to it as a
+note (`and then: ...`). But a timed wait used as a sleep, on an event
 that nothing sets (`threading.Event().wait(0.3)`), passes the guard: that rule is kept by
 review too.
 
@@ -6649,9 +6655,9 @@ threads:
   `wait_for_waiters(n)` waits for the event "n threads have reached their wait". In turns
   (`in_turns=True`), the threads that `join()` (and `leave()` when they end) move it
   themselves: when every one of them waits on it, the clock jumps to the earliest
-  deadline, so a thread busy in a socket holds time still. Every wait has a ceiling of
-  real time, `THREAD_CLOCK_CEILING` (10 s), past which the test fails with
-  `FakeClockStuck`. `connector/tests/test_connector_fakes.py` tests it.
+  deadline, so a thread busy in a socket holds time still. No wait has a limit of
+  real time; a `ceiling` (`FakeClockStuck`) is for the tests of this clock alone.
+  `connector/tests/test_connector_fakes.py` tests it.
 - **`ReconnectGate`** (`simulator/tests/network_fakes.py`) takes over paho's reconnect
   delay for every test of the suite against the simulated printer (its `conftest.py`): an
   MQTT client that lost its connection waits until the test calls `release()`;

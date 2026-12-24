@@ -453,7 +453,7 @@ class TestRun(RunTestCase):
         worker = threading.Thread(target=lambda: (interrupts.install(),
                                                   interrupts.uninstall()))
         worker.start()
-        worker.join(5)
+        worker.join()
         self.assertFalse(interrupts.installed)
         self.assertIs(signal.getsignal(signal.SIGINT), before)
 

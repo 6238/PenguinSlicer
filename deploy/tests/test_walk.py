@@ -62,7 +62,7 @@ def joints_of(standin):
     import http.client
 
     connection = http.client.HTTPConnection("127.0.0.1", standin.server.server_address[1],
-                                            timeout=5)
+                                            timeout=None)
     try:
         connection.request("GET", "/health/joints")
         answer = connection.getresponse()

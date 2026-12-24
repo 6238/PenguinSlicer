@@ -4,7 +4,7 @@ paired-printer record and cleared at the connector's next sync.
 
 A held sync is posted on a thread of its own and sleeps on the fake clock; the test moves
 the clock, or makes the event that ends the wait (a send, an unpairing, a stop), and then
-waits for the answer on an event with a ceiling, never on a duration."""
+waits for the answer on an event, never on a duration."""
 
 import threading
 
@@ -17,9 +17,6 @@ from penguin_delivery_relay import records as rec
 from service_fakes import (ALEX, CONNECTOR, GROUP, IDLE, OTHER_CONNECTOR, OTHER_GROUP, SAM, Answered,
                            Bench, MemoryStore, running, sliced_file)
 
-#: The real seconds a test waits for a held sync's answer: a ceiling, reached only by a
-#: test that is already failing.
-CEILING_S = 10.0
 #: The filter every sync answer with `printer_messages` true carries.
 FILTER = {'printer_messages_filter': printer_reading.message_filter()}
 
@@ -74,8 +71,8 @@ class Held:
         self.thread.start()
 
     def answer(self):
-        assert self.done.wait(CEILING_S), 'the held sync was never answered'
-        self.thread.join(CEILING_S)
+        assert self.done.wait(), 'the held sync was never answered'
+        self.thread.join()
         return self.response
 
 

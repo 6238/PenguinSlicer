@@ -237,13 +237,13 @@ def running(tmp_path, clock, monkeypatch):
         stdout=stdout, stderr=io.StringIO(), clock=clock, on_listening=ready,
         relay_package=relay_fake)))
     thread.start()
-    assert listening.wait(10)
+    assert listening.wait()
     try:
         yield (int(servers[0].effective_port), built[0].extensions["penguin_front"]["relay"],
                lambda: [json.loads(line) for line in stdout.getvalue().splitlines()])
     finally:
         stop_server(servers[0])
-        thread.join(10)
+        thread.join()
     assert result == [0]
 
 
@@ -258,7 +258,7 @@ def served_relay(running):
 
 
 def send(port, head, body=b""):
-    with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+    with socket.create_connection(("127.0.0.1", port), timeout=None) as connection:
         connection.sendall(head.encode("latin-1") + body)
         answer = b""
         while chunk := connection.recv(65536):
@@ -270,7 +270,7 @@ def send(port, head, body=b""):
 def head_only(port, method, path, length):
     """Send a request's head stating `length` bytes of body and none of the body; give the
     answer's status, headers (lower-cased) and JSON body, once the server has closed."""
-    with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+    with socket.create_connection(("127.0.0.1", port), timeout=None) as connection:
         connection.sendall(f"{method} {path} HTTP/1.1\r\nHost: h\r\n"
                            f"Content-Length: {length}\r\n\r\n".encode("latin-1"))
         answer = b""

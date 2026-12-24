@@ -20,9 +20,9 @@ import pytest
 
 from helpers import BoundTimer, PassedBoundTimer
 from penguin_slice import __main__ as cli
+from penguin_slice import catalog
 from penguin_slice.__main__ import DRAINED, STOP, main, run_until_stopped
 
-FAILSAFE_S = 10
 
 
 class FakeServer:
@@ -40,10 +40,11 @@ class FakeServer:
         self.closed = False
         FakeServer.made.append(self)
 
-    def serve_forever(self):
+    def serve_forever(self, poll_interval):
+        self.poll_interval = poll_interval
         if self.on_serve:
             self.on_serve()
-        self.ended.wait(FAILSAFE_S)
+        self.ended.wait()
 
     def shutdown(self):
         self.ended.set()
@@ -113,6 +114,7 @@ def test_serve_runs_the_http_interface_until_stopped_and_shuts_its_pool_down(tmp
     assert code == 0
     (server,) = servers
     assert (server.host, server.port, server.threaded) == ("127.0.0.1", 0, True)
+    assert catalog._ASSEMBLED["root"] == str(tmp_path / "work")   # its assembled profiles' place
     assert server.ended.is_set() and server.closed           # shut down and its socket closed
     assert len(shut) == 1
     events = [line["event"] for line in lines(err)]
@@ -361,7 +363,7 @@ class TestGatheredBeforeItExits:
     @staticmethod
     def timer_made():
         """The timer of the wait, once the waiting thread has started it."""
-        assert BoundTimer.any_started.wait(FAILSAFE_S), "the wait started no timer"
+        assert BoundTimer.any_started.wait(), "the wait started no timer"
         return BoundTimer.made[0]
 
     def test_the_bound_is_ten_seconds(self):
@@ -374,7 +376,7 @@ class TestGatheredBeforeItExits:
         assert (timer.interval, timer.started) == (cli.GATHER_BOUND_S, True)
         buffer.read(0)                                          # the gathering, handed lines 1 to 3
         buffer.read(3)
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert outcome == ["gathered"] and logs == [] and timer.cancelled
 
     def test_a_line_written_during_the_wait_must_be_gathered_too(self):
@@ -391,14 +393,14 @@ class TestGatheredBeforeItExits:
         for n in range(4):
             buffer({"event": "slice_job", "n_of_test": n})      # the fourth: written while it waits
         thread, _logs, outcome = self.run_in_thread(buffer, events)
-        assert buffer.asked.get(timeout=FAILSAFE_S) == "asked"
+        assert buffer.asked.get(timeout=None) == "asked"
         buffer.read(0, limit=3)                                 # a gathering of the lines before it
         buffer.read(3)                                          # a receipt of those lines only
         events.put(cli.GATHERED)                                # a stale wake-up is checked again
-        assert buffer.asked.get(timeout=FAILSAFE_S) == "asked"  # and the wait goes on, asking again
+        assert buffer.asked.get(timeout=None) == "asked"  # and the wait goes on, asking again
         assert outcome == []
         buffer.read(4)
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert outcome == ["gathered"]
 
     def test_never_gathered_it_exits_at_the_bound_with_a_line_saying_so(self):
@@ -408,7 +410,7 @@ class TestGatheredBeforeItExits:
         buffer.read(0, limit=2)                                 # one gathering of lines 1 and 2
         buffer.read(2)                                          # its receipt, then none
         timer.fire()
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert outcome == ["not_gathered"]
         assert logs == [{"event": "slice_service_lines_not_gathered", "last_line": 5, "received": 2}]
 
@@ -416,7 +418,7 @@ class TestGatheredBeforeItExits:
         buffer, events = self.buffer_with(1), queue.SimpleQueue()
         thread, logs, outcome = self.run_in_thread(buffer, events)
         self.timer_made().fire()
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert outcome == ["not_gathered"] and logs[0]["received"] == 0
 
     def test_a_second_stop_ends_the_wait_at_once(self):
@@ -424,7 +426,7 @@ class TestGatheredBeforeItExits:
         thread, logs, outcome = self.run_in_thread(buffer, events)
         timer = self.timer_made()
         events.put(STOP)
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert outcome == ["second_stop"] and timer.cancelled
         assert logs == [{"event": "slice_service_stopped", "how": "second_stop", "files_lost": []}]
 
@@ -435,7 +437,7 @@ class TestGatheredBeforeItExits:
         events.put(DRAINED)                                     # the drain's own wake-up, late
         buffer.read(0)
         buffer.read(1)
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert outcome == ["gathered"]
 
     def test_with_nothing_to_gather_it_does_not_wait(self):
@@ -462,7 +464,7 @@ class FakePool:
         return self._drained
 
     def wait_drained(self, timeout=None):
-        self.drain.wait(FAILSAFE_S)
+        self.drain.wait()
         return True
 
     def listing(self):
@@ -489,7 +491,7 @@ class TestRunUntilStopped:
         thread, logs, outcome = self.run_in_thread(pool, events)
         events.put(STOP)
         pool.drain.set()                         # the running slice ended and its file was collected
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert outcome == ["drained"] and pool.calls == ["stop", "shutdown"]
         assert logs[0] == {"event": "slice_service_stopping", "stop": 1, "waiting_ended": ["j2"], "drained": False}
         assert logs[-1] == {"event": "slice_service_stopped", "how": "drained", "files_lost": []}
@@ -500,7 +502,7 @@ class TestRunUntilStopped:
         events.put(DRAINED)                      # a drain is no stop
         events.put(STOP)
         pool.drain.set()
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert outcome == ["drained"] and pool.calls == ["stop", "shutdown"]
 
     def test_a_second_stop_shuts_the_pool_down_without_waiting_for_the_drain(self):
@@ -508,7 +510,7 @@ class TestRunUntilStopped:
         thread, logs, outcome = self.run_in_thread(pool, events)
         events.put(STOP)
         events.put(STOP)
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert outcome == ["second_stop"] and pool.calls == ["stop", "shutdown"]
         assert logs[1] == {"event": "slice_service_stopping", "stop": 2}
         assert logs[-1] == {"event": "slice_service_stopped", "how": "second_stop", "files_lost": ["j1"]}
@@ -517,7 +519,7 @@ class TestRunUntilStopped:
         pool, events = FakePool(drained=True), queue.SimpleQueue()
         thread, logs, outcome = self.run_in_thread(pool, events)
         events.put(STOP)
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert outcome == ["drained"] and logs[0]["drained"] is True
 
     def test_the_stops_own_bound_stops_as_a_second_stop_does(self, monkeypatch):
@@ -543,10 +545,10 @@ class TestRunUntilStopped:
             pool, events, logs.append, stop_bound_s=20)), daemon=True)
         thread.start()
         events.put(STOP)
-        assert set_up.wait(FAILSAFE_S)           # the bound is set once the first stop is taken
+        assert set_up.wait()           # the bound is set once the first stop is taken
         assert made[0].seconds == 20
         made[0].fire()
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert outcome == ["stop_bound"] and pool.calls == ["stop", "shutdown"]
         assert logs[1] == {"event": "slice_service_stopping", "stop": "bound", "bound_s": 20}
         assert logs[-1] == {"event": "slice_service_stopped", "how": "stop_bound", "files_lost": ["j1"]}
@@ -564,17 +566,19 @@ class TestRunUntilStopped:
         monkeypatch.setattr(cli, "MONOTONIC", lambda: next(moments))
         monkeypatch.setattr(cli, "STOP_END_S", 0)    # the wait for the shutdown ends at once
         pool, events, logs, outcome, given = FakePool(files=["j1"]), queue.SimpleQueue(), [], [], []
-        released = threading.Event()
+        begun, released = threading.Event(), threading.Event()
 
         def never_ends():
             pool.calls.append("shutdown")
-            released.wait(FAILSAFE_S)
+            begun.set()
+            released.wait()
         pool.shutdown = never_ends
         thread = threading.Thread(target=lambda: outcome.append(run_until_stopped(
             pool, events, logs.append, before_stopped=given.append, stop_bound_s=20)), daemon=True)
         thread.start()
         events.put(STOP)
-        thread.join(FAILSAFE_S)
+        thread.join()
+        begun.wait()                                 # its thread may begin after the end gave up on it
         released.set()
         assert outcome == ["stop_bound"] and pool.calls == ["stop", "shutdown"]
         assert {"event": "slice_service_orca_not_gone", "waited_s": 0} in logs
@@ -631,7 +635,7 @@ class TestRunUntilStopped:
         thread.start()
         events.put(STOP)
         pool.drain.set()
-        thread.join(FAILSAFE_S)
+        thread.join()
         assert outcome == ["drained"] and made[0].cancelled
 
 
@@ -663,7 +667,7 @@ def test_on_the_ipv6_any_address_serve_answers_ipv4_and_ipv6():
     listening.start()
     try:
         port = server.server_port
-        seen = [urllib.request.urlopen(f"http://{host}:{port}/", timeout=FAILSAFE_S).read().decode()
+        seen = [urllib.request.urlopen(f"http://{host}:{port}/", timeout=None).read().decode()
                 for host in ("127.0.0.1", "[::1]")]
     finally:
         server.shutdown()

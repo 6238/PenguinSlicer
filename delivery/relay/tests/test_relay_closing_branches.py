@@ -274,15 +274,12 @@ def test_a_round_that_does_not_end_makes_the_stop_say_so(bench, monkeypatch):
     thread = bench.relay._thread
     bench.clock.wait_for_sleepers(1)
     bench.clock.advance(bench.relay.settings.tick_s)
-    assert entered.wait(Clock_CEILING)
+    assert entered.wait()
     with pytest.raises(RuntimeError, match='did not stop'):
         bench.relay.stop()
     release.set()
-    thread.join(Clock_CEILING)
+    thread.join()
     assert not thread.is_alive()
-
-
-Clock_CEILING = 10.0
 
 
 def test_a_hold_ended_twice_is_ended_once(bench):
