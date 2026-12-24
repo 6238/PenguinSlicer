@@ -591,7 +591,7 @@ test('a size the details give that is not a whole number of bytes is left out of
 
 test('the colour key has always its four rows, in the guide\'s colours', () => {
   assert.deepEqual(R.KEY.map((k) => [k.label, k.colour]), [
-    ['Walls', '#2b5c9e'], ['Infill', '#e0912f'], ['Top and bottom surfaces', '#2f9e7a'], ['Supports and brim', '#9a8fb8'],
+    ['Walls', '#2b5c9e'], ['Infill', '#e0912f'], ['Top and bottom surfaces', '#2f9e7a'], ['Supports, brim and raft', '#9a8fb8'],
   ]);
 });
 

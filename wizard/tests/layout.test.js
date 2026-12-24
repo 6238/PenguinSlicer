@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 import { createApi } from '../src/api.js';
 import { createGeometryClient } from '../src/geometry-client.js';
-import { createLayout, downOf, plateAngle, printerOf, supportsFor } from '../src/layout.js';
+import { createLayout, downOf, plateAngle, printerOf, raftLiftFor, supportsFor } from '../src/layout.js';
 import * as W from '../src/layout-sentences.js';
 import { createParts } from '../src/parts.js';
 import { createStore } from '../src/state.js';
@@ -1701,6 +1701,28 @@ test('turning supports on after arranging moves nothing: the instances now too c
   assert.deepEqual(page.layout.model().instances.map(({ x, y }) => [x, y]), where);
   assert.deepEqual(problemWhats(page), ['Spacer #1 and Spacer #2 are 7 mm apart; instances need 12 mm between them with supports on.']);
   assert.equal(page.layout.model().figures, '340 × 320 mm, up to 340 mm tall, 12 mm apart');
+});
+
+test('a raft asks for 8 mm between instances and takes its own height off the printer\'s, on each nozzle its own', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  const [a, b] = page.layout.model().instances;
+  await moveTo(page, b.id, a.x, a.y + 37);     // 7 mm apart
+  assert.deepEqual(page.layout.model().problems, []);
+  const plate = page.storage.plate();
+  await page.storage.update({ settings: { ...plate.settings, changes: { enable_support: '0', raft_layers: '3', raft_contact_distance: '0.24' } } });
+  page.layout.settingsChanged();
+  await settleAll(page);
+  assert.deepEqual(problemWhats(page), ['Spacer #1 and Spacer #2 are 7 mm apart; instances need 8 mm between them with a raft.']);
+  // 0.2 first layer + 2 × 0.45 (0.75 of the 0.6 mm nozzle) + 0.24 gap = 1.34 mm, cut to a tenth
+  assert.equal(page.layout.model().figures, '340 × 320 mm, up to 338.6 mm tall, 8 mm apart');
+  const lift = (entry) => raftLiftFor(page.store.get(), { raft_layers: '3', raft_contact_distance: '0.24' }, entry);
+  assert.ok(Math.abs(lift(SMALL) - 1.04) < 1e-9, 'the 0.4 mm nozzle read from the entry\'s name');
+  assert.ok(Math.abs(lift({ name: 'Any', nozzle_diameter_mm: 0.4 }) - 1.04) < 1e-9, 'and from its own figure');
+  assert.equal(raftLiftFor(page.store.get(), {}, SMALL), 0);
+  assert.equal(W.TOO_TALL('Post #1', 338.7, 'mm', 338.66, true).what, 'Post #1 stands 338.7 mm tall; the printer prints up to 338.6 mm on a raft.');
 });
 
 // ---- the selection

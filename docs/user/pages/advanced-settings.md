@@ -72,9 +72,10 @@ or go back to the Settings step: its changes box lists every change, and so does
 your changes in the [summary](glossary.md#summary) under the header
 ([The summary](settings-step.md#the-summary)).
 
-Four settings, Infill, Walls, Supports and Brim, also have a quick change on the Settings step. Point
-at a setting's name to read Orca's explanation of it. For those four, the tooltip ends, for example,
-"Also on the Settings step as Infill." A quick change and the setting here are the same change.
+Four quick changes on the Settings step, Infill, Walls, Supports and Bed adhesion, change settings
+you also find here; Bed adhesion stands for two, Brim type and Raft layers. Point
+at a setting's name to read Orca's explanation of it. For those five settings, the tooltip ends, for
+example, "Also on the Settings step as Infill." A quick change and the setting here are the same change.
 
 ### Each setting's control
 

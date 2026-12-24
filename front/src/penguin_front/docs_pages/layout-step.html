@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="1d38b59ffd7b2c99b86be0ef717891fa6491eea4b61cff3448e3b2ec19f9ce74">
+<meta name="penguin-docs-inputs" content="53c55de325b7a4aecb9a5f2b99e64aa7527d9168b768ecfde604b792ba6bd75c">
 <title>The Layout step · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -273,7 +273,8 @@ before the refresh breaks it after, so a refresh can never take a bad layout to 
 <p>Under the messages, one line gives the plate's figures: its size, how tall a part may stand, and how
 far apart instances must be, for example &quot;340 × 320 mm, up to 340 mm tall, 12 mm apart&quot;. The size and
 height are those of the <a href="/docs/glossary#printer-type">printer type</a> and nozzle chosen on the Settings step, as PenguinSlicer's
-<a href="/docs/glossary#catalog">catalog</a> gives them, the same the slicer uses. The line names no printer; the
+<a href="/docs/glossary#catalog">catalog</a> gives them, the same the slicer uses. With a
+<a href="/docs/settings-step#bed-adhesion">raft</a> the height is less by what the raft lifts a part. The line names no printer; the
 third line of the <a href="/docs/glossary#summary">summary</a> under the header names it.</p>
 <h3 id="lines-under-the-view">Lines under the view</h3>
 <ul>
@@ -291,8 +292,9 @@ are sliced (<a href="/docs/send-step#the-printer-choice">The printer choice</a>)
 <p>Every instance must:</p>
 <ul>
 <li>sit at least 3 mm inside the plate's edge;</li>
-<li>stand no taller than the printer prints;</li>
-<li>keep its distance from every other instance: 12 mm with supports on, 5 mm with supports off.</li>
+<li>stand no taller than the printer prints, counting the raft when there is one;</li>
+<li>keep its distance from every other instance: 12 mm with supports on, 5 mm with supports off, or
+8 mm with supports off and a raft.</li>
 </ul>
 <p>Every built-in profile has supports on, so the 12 mm applies until you turn supports off on the
 Settings step. Next is off while any rule is
@@ -306,7 +308,7 @@ moment the status line turns red and the message appears, and go back to their c
 rule holds again.</p>
 <p>Under the view, after &quot;Fix this before Next:&quot; (or &quot;Fix these 2 before Next:&quot; for several), each
 problem has one red message with the button that fixes it. A click on a message selects the instances
-it names.</p>
+it names. The messages about distance name what asks for it: supports, or a raft.</p>
 <div class="table-wrap">
 <table>
 <colgroup><col class="w30"><col class="w50"><col class="w20"></colgroup>
@@ -373,7 +375,7 @@ plate.</li>
 <li>A page opened again cannot tell who put an instance beside the plate. Every instance found wholly
 to the right of the plate is taken to be waiting beside it, and gets the waiting message until you
 move it.</li>
-<li>Turning supports on after arranging moves nothing. Instances that were 5 mm apart are then too
+<li>Turning supports or a raft on after arranging moves nothing. Instances that were 5 mm apart are then too
 close, and the usual message stays until you press Arrange or drag them. PenguinSlicer never
 rearranges the plate behind your back.</li>
 </ul>

@@ -579,7 +579,7 @@ def reach_change_details(scene, open_page):
     settings(panel)
     panel.page.select_option("#ov-walls", "3")
     panel.until("return wizard.settings.changes().length === 1;")
-    panel.page.select_option("#ov-brim", "no_brim")
+    panel.page.select_option("#ov-adhesion", "no_brim")
     panel.until("return wizard.settings.changes().length === 2 && document.querySelector('#chg-chip') !== null;")
     panel.page.click("#chg-chip")
     panel.page.wait_for_selector("#chg-pop:not([hidden])")

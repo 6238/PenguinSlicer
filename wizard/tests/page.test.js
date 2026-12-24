@@ -91,9 +91,10 @@ test('every id of the page is one of the mockup\'s, in the mockup\'s order', () 
   // are phase 3's, which the mockup never drew; the gear and the configuration area are the mockup
   // "before other Onshape groups"'s, docs/mockups/before-other-groups/index.html; the three help
   // icons and the help overlay are the user documentation's design's; the Send step's camera view
-  // is the camera's design's)
+  // is the camera's design's; Bed adhesion stands where the mockup has Brim, at the owner's request
+  // of Wed 2026-12-23)
   assert.deepEqual(ours.filter((id) => !mockup.includes(id)),
-    ['screen-help-open', 'config-status', 'config-name', 'group-name', 'config-open', 'group-pop', 'send-ended', 'send-again', 'send-camera', 'nav-foot', 'sign-out',
+    ['screen-help-open', 'config-status', 'config-name', 'group-name', 'config-open', 'group-pop', 'ov-adhesion', 'send-ended', 'send-again', 'send-camera', 'nav-foot', 'sign-out',
       'adv-screen-help-open',
       'config', 'cfg-screen-help-open', 'cfg-band', 'cfg-line', 'cfg-close', 'cfg-menu', 'cfg-nav', 'cfg-head', 'cfg-body',
       'screen-help', 'screen-help-title', 'screen-help-close', 'screen-help-body', 'screen-help-foot']);

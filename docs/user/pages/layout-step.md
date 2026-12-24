@@ -201,7 +201,8 @@ The status line sits under the toolbar, above the view.
 Under the messages, one line gives the plate's figures: its size, how tall a part may stand, and how
 far apart instances must be, for example "340 × 320 mm, up to 340 mm tall, 12 mm apart". The size and
 height are those of the [printer type](glossary.md#printer-type) and nozzle chosen on the Settings step, as PenguinSlicer's
-[catalog](glossary.md#catalog) gives them, the same the slicer uses. The line names no printer; the
+[catalog](glossary.md#catalog) gives them, the same the slicer uses. With a
+[raft](settings-step.md#bed-adhesion) the height is less by what the raft lifts a part. The line names no printer; the
 third line of the [summary](glossary.md#summary) under the header names it.
 
 ### Lines under the view
@@ -222,8 +223,9 @@ third line of the [summary](glossary.md#summary) under the header names it.
 Every instance must:
 
 - sit at least 3 mm inside the plate's edge;
-- stand no taller than the printer prints;
-- keep its distance from every other instance: 12 mm with supports on, 5 mm with supports off.
+- stand no taller than the printer prints, counting the raft when there is one;
+- keep its distance from every other instance: 12 mm with supports on, 5 mm with supports off, or
+  8 mm with supports off and a raft.
 
 Every built-in profile has supports on, so the 12 mm applies until you turn supports off on the
 Settings step. Next is off while any rule is
@@ -240,7 +242,7 @@ rule holds again.
 
 Under the view, after "Fix this before Next:" (or "Fix these 2 before Next:" for several), each
 problem has one red message with the button that fixes it. A click on a message selects the instances
-it names.
+it names. The messages about distance name what asks for it: supports, or a raft.
 
 | Problem | The message | Its button |
 |---|---|---|
@@ -266,7 +268,7 @@ an instance, or when you leave the step. A problem stays until it is fixed.
 - A page opened again cannot tell who put an instance beside the plate. Every instance found wholly
   to the right of the plate is taken to be waiting beside it, and gets the waiting message until you
   move it.
-- Turning supports on after arranging moves nothing. Instances that were 5 mm apart are then too
+- Turning supports or a raft on after arranging moves nothing. Instances that were 5 mm apart are then too
   close, and the usual message stays until you press Arrange or drag them. PenguinSlicer never
   rearranges the plate behind your back.
 

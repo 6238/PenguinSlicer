@@ -12,6 +12,7 @@ export const MAX_PARTS = 25;
 // The placement rules (the same).
 export const MARGIN_MM = 3;
 export const SPACING_MM = 5;
+export const SPACING_RAFT_MM = 8;         // a raft and supports off
 export const SPACING_SUPPORTS_MM = 12;
 // The slice service decides each rule with this tolerance, and so does the wizard.
 export const EPS_MM = 1e-6;

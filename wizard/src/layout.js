@@ -17,9 +17,10 @@
 // Layout step, at once, and otherwise the next time that step is shown. A new part's instances lie
 // their best way (auto-orient) and say nothing; the first instances of a plate are arranged, and
 // those that join a plate already laid out each take the free spot nearest the others' middle.
-import { BESIDE_GAP_MM, MARGIN_MM, MAX_INSTANCES, SPACING_MM, SPACING_SUPPORTS_MM } from './geometry/constants.js';
+import { raftLift } from './bed-adhesion.js';
+import { BESIDE_GAP_MM, MARGIN_MM, MAX_INSTANCES } from './geometry/constants.js';
 import { turnedOutline } from './geometry/outline.js';
-import { instanceLabels, supportsOn } from './geometry/placement.js';
+import { instanceLabels, spacingOf, supportsOn } from './geometry/placement.js';
 import { instanceTurn, layOnFace, rotateVector } from './geometry/turn.js';
 import * as W from './layout-sentences.js';
 import { contextOf, goneSentence, targetLabel } from './plate-target.js';
@@ -68,15 +69,26 @@ function usableStored(i) {
 // of enable_support, else the chosen profile's own override, else the table's value for the
 // profile's process (wizard/README-details.md, "The profile's value of a setting").
 export function supportsFor(state, changes = {}) {
-  if ('enable_support' in changes) return changes.enable_support === '1';
+  return supportsOn({ overrides: {} }, settingFor(state, changes)('enable_support'));
+}
+// The same of any setting: a function giving a setting's value by its name.
+function settingFor(state, changes) {
   const filament = state.configuration?.filaments?.find((f) => f.name === state.plate.filament);
   const profile = filament?.profiles?.find((p) => p.name === state.plate.profile);
-  if (!profile) return false;
-  const value = profile.overrides && 'enable_support' in profile.overrides
-    ? profile.overrides.enable_support
-    : state.settingsTable?.process_values?.[profile.process]?.enable_support;
-  return supportsOn({ overrides: {} }, value);
+  const own = profile?.overrides ?? {};
+  const process = state.settingsTable?.process_values?.[profile?.process] ?? {};
+  return (name) => (Object.hasOwn(changes, name) ? changes[name] : Object.hasOwn(own, name) ? own[name] : process[name]);
 }
+
+// How far the plate's raft lifts each instance on the printer type and nozzle `entry` (the
+// table's catalog entry), in mm; 0 with no raft. The nozzle's diameter is the entry's, or, in a
+// table of format 1, the one its name gives ("Bambu Lab H2S 0.6 nozzle").
+export function raftLiftFor(state, changes, entry) {
+  const diameter = entry?.nozzle_diameter_mm ?? Number(/ ([0-9.]+) nozzle$/.exec(entry?.name ?? '')?.[1] ?? 0);
+  return raftLift(settingFor(state, changes), diameter);
+}
+// A printer's plate as a raft leaves it: a part may be that much less tall.
+const overRaft = (p, lift) => (p && lift > 0 ? { ...p, height: Math.round((p.height - lift) * 1e6) / 1e6 } : p);
 
 // The printable area of the configuration's printer, from the table of settings' catalog entry:
 // {min, max, height, name}, or null before both are read.
@@ -118,9 +130,12 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   const rows = () => parts.rows().filter((r) => !r.arriving);
   const rowOf = (key) => rows().find((r) => r.key === key) || null;
   const byId = (id) => instances.find((i) => i.id === id) || null;
-  const printer = () => printerOf(store.get());
-  const supports = () => supportsFor(store.get(), storage.plate().settings?.changes || {});
-  const spacingNow = () => (supports() ? SPACING_SUPPORTS_MM : SPACING_MM);
+  const changesNow = () => storage.plate().settings?.changes || {};
+  const liftOn = (entry) => raftLiftFor(store.get(), changesNow(), entry);
+  const raft = () => liftOn(store.get().printer) > 0;
+  const printer = () => overRaft(printerOf(store.get()), liftOn(store.get().printer));
+  const supports = () => supportsFor(store.get(), changesNow());
+  const spacingNow = () => spacingOf(supports(), raft());
 
   function failed(err) {
     // a change overtaken by a part's removal stops quietly: the removal, next in turn, forgets
@@ -186,6 +201,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       geometry: geometryField,
       printer: p ? { min: p.min, max: p.max, height: p.height } : null,
       supports: supports(),
+      raft: raft(),
     };
   }
 
@@ -397,17 +413,17 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
           out.push({ kind: 'error', ...W.OFF_PLATE(list[n], problem.edges), instances: [instance.id], action: { label: W.ARRANGE, run: () => arrange() } });
         }
       } else if (problem.rule === 'too_tall') {
-        out.push({ kind: 'error', ...W.TOO_TALL(list[n], problem.height, units, p.height), instances: [instance.id], action: { label: W.AUTO_ORIENT, run: (how) => autoOrient([instance.id], how) } });
+        out.push({ kind: 'error', ...W.TOO_TALL(list[n], problem.height, units, p.height, raft()), instances: [instance.id], action: { label: W.AUTO_ORIENT, run: (how) => autoOrient([instance.id], how) } });
       }
     }
     const close = checked.problems.filter((q) => q.rule === 'too_close'
       && !besideIndex(q.instances[0]) && !besideIndex(q.instances[1]));
     if (close.length === 1) {
       const [a, b] = close[0].instances;
-      out.push({ kind: 'error', ...W.TOO_CLOSE_TWO(list[a], list[b], close[0].distance, spacing, sup), instances: [instances[a].id, instances[b].id], action: { label: W.ARRANGE, run: () => arrange() } });
+      out.push({ kind: 'error', ...W.TOO_CLOSE_TWO(list[a], list[b], close[0].distance, spacing, sup, raft()), instances: [instances[a].id, instances[b].id], action: { label: W.ARRANGE, run: () => arrange() } });
     } else if (close.length > 1) {
       const ids = [...new Set(close.flatMap((q) => q.instances))].sort((x, y) => x - y).map((n) => instances[n].id);
-      out.push({ kind: 'error', ...W.TOO_CLOSE_MANY(ids.length, spacing, sup), instances: ids, action: { label: W.ARRANGE, run: () => arrange() } });
+      out.push({ kind: 'error', ...W.TOO_CLOSE_MANY(ids.length, spacing, sup, raft()), instances: ids, action: { label: W.ARRANGE, run: () => arrange() } });
     }
     return out;
   }
@@ -971,7 +987,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   // instances any broken rule names. Nothing moves and nothing is stored.
   async function fitOn(entry) {
     const from = printer();
-    const to = printerOf({ printer: entry });
+    const to = overRaft(printerOf({ printer: entry }), liftOn(entry));
     const total = instances.length;
     if (!from || !to || !total) return { outside: 0, total };
     const dx = (to.min[0] + to.max[0]) / 2 - (from.min[0] + from.max[0]) / 2;
@@ -1038,7 +1054,8 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     // click from the Parts step past the Layout step slices the plate as its quantities stand.
     // Resolves once they are joined and stored.
     catchUp() { return loaded ? track(inTurn(join)) : Promise.resolve(); },
-    // The settings changed (supports on or off): the spacing follows, and nothing moves.
+    // The settings changed (supports or a raft on or off): the spacing and the printable height
+    // follow, and nothing moves.
     settingsChanged() { if (instances.length) recheck(); },
     fitOn,
     // The Preview step did not slice the plate (Turn on Supports and slice again found it too close
