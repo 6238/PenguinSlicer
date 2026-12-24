@@ -52,14 +52,14 @@ async function setUp({ read = null, then = undefined } = {}) {
     };
     registry.register({ id, label: id, first: 'item', screens: { item: draw } });
   };
+  section('printers');
+  section('history');
   // a screen with a save of its own (History's), through configuration.hold
   let own = null;
   registry.register({ id: 'own', label: 'own', first: 'item', screens: { item: (host) => {
     own = { host, open: true };
     return { close() { own.open = false; } };
   } } });
-  section('printers');
-  section('history');
   const area = createConfigArea({ root, registry, store, api, clock: { now: () => 0 }, storage: null, panel: null, extend: {} });
   const body = () => root.querySelector('#cfg-body');
   const page = {
