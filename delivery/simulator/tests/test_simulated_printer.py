@@ -140,8 +140,10 @@ class SimTestCase(unittest.TestCase):
                 requests.clear()
                 self.assertTrue(self.sim.wait_for(lambda: self.sim.pushalls > before))
                 if self.sim.answer_pushall and not self.sim.silent:
-                    status = dict(self.sim.status)
-                    self.wait_until(lambda: self.has(status), 'the answer to the request')
+                    # The status as it is when each message arrives, never as it was: the
+                    # answer to the start may follow this one before the test looks.
+                    self.wait_until(lambda: self.has(dict(self.sim.status)),
+                                    'the answer to the request')
             if starts:
                 self.assertTrue(self.sim.wait_for(lambda: len(self.sim.commands) >= len(starts)))
                 if self.sim.published:

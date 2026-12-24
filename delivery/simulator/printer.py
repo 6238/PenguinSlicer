@@ -451,7 +451,11 @@ class SimulatedPrinter:
             raise ValueError(f"a scenario's 'reports' is 'whole' or 'changes', not "
                              f"{self.reports!r}")
         self._lock = threading.Lock()
-        self.changed = threading.Condition()   # notified on every login, file and command
+        # Notified on every login, file and command. Held while a command is handled and
+        # answered, and while a message is made and sent: whoever waits here sees a command
+        # with all its answers sent, never half of it, and messages leave in the order the
+        # status took them.
+        self.changed = threading.Condition(threading.RLock())
         self._subscribers = []             # the connections subscribed to this serial's reports
         self._threads = []
         self._sockets = []
@@ -664,16 +668,17 @@ class SimulatedPrinter:
         if document is None:
             self.publish_message(raw)
             return
-        with self._lock:
-            if self.reports == 'changes':
-                # Marked as a report of what changed (`msg` 1), as a P1 or an A1 marks it
-                # (src, Orca's DeviceManager.cpp; believed).
-                part = {'command': 'push_status', 'msg': 1,
-                        **{key: value for key, value in document.items()
-                           if key not in self.status or self.status[key] != value}}
-            else:
-                part = {**self.status, **document}
-        self.publish_message({'print': part})
+        with self.changed:
+            with self._lock:
+                if self.reports == 'changes':
+                    # Marked as a report of what changed (`msg` 1), as a P1 or an A1 marks it
+                    # (src, Orca's DeviceManager.cpp; believed).
+                    part = {'command': 'push_status', 'msg': 1,
+                            **{key: value for key, value in document.items()
+                               if key not in self.status or self.status[key] != value}}
+                else:
+                    part = {**self.status, **document}
+            self.publish_message({'print': part})
 
     def publish_message(self, message):
         """Send a whole message to every subscriber as given: a dict with any top-level
@@ -681,24 +686,25 @@ class SimulatedPrinter:
         into the status the answer to a request for the whole status gives, but for the
         printer's answer to a command (a `command` other than `push_status`), which is no
         part of its status."""
-        with self._lock:
-            if isinstance(message, (bytes, bytearray)):
-                payload = bytes(message)
-                self.published.append(payload)
-            else:
-                payload = json.dumps(message).encode()
-                sent = json.loads(payload)
-                self.published.append(sent)
-                part = json.loads(payload).get('print')
-                if isinstance(part, dict) and part.get('command', 'push_status') == 'push_status':
-                    _merge(self.status, part, by_id=part.get('msg') == 1)
-            subscribers = list(self._subscribers)
-        if self.silent:
-            return
-        topic = f'device/{self.serial}/report'
-        packet = _packet(3, 0, _encode_string(topic) + payload)
-        for conn in subscribers:
-            self._send(conn, packet)
+        with self.changed:
+            with self._lock:
+                if isinstance(message, (bytes, bytearray)):
+                    payload = bytes(message)
+                    self.published.append(payload)
+                else:
+                    payload = json.dumps(message).encode()
+                    sent = json.loads(payload)
+                    self.published.append(sent)
+                    part = json.loads(payload).get('print')
+                    if isinstance(part, dict) and part.get('command', 'push_status') == 'push_status':
+                        _merge(self.status, part, by_id=part.get('msg') == 1)
+                subscribers = list(self._subscribers)
+            if self.silent:
+                return
+            topic = f'device/{self.serial}/report'
+            packet = _packet(3, 0, _encode_string(topic) + payload)
+            for conn in subscribers:
+                self._send(conn, packet)
 
     def _io_lock(self, conn):
         with self._lock:
@@ -733,16 +739,17 @@ class SimulatedPrinter:
         """Send what the scenario plays next: before a start, the next of its
         `messages_before_start`; after one, the next status document of its `print` or the
         next of its `messages_after_start`. False when there is none."""
-        with self._lock:
-            if not self.steps or self._held_on_warning():
-                return False
-            kind, payload, _after_s = self.steps.pop(0)
-            names = self._started_names or self._names(self._last_file)
-        if kind == 'document':
-            self.publish(_fill(payload, names))
-        else:
-            self.publish_message(_fill(payload, names))
-        return True
+        with self.changed:
+            with self._lock:
+                if not self.steps or self._held_on_warning():
+                    return False
+                kind, payload, _after_s = self.steps.pop(0)
+                names = self._started_names or self._names(self._last_file)
+            if kind == 'document':
+                self.publish(_fill(payload, names))
+            else:
+                self.publish_message(_fill(payload, names))
+            return True
 
     def _held_on_warning(self):
         """Is the print paused on an error that only an answer passes (`warning`)?"""
@@ -998,6 +1005,11 @@ class SimulatedPrinter:
                 self._command(command, qos)                      # answers via _send
 
     def _command(self, payload, qos=0):
+        """A message for the printer, handled and answered whole (`changed`)."""
+        with self.changed:
+            self._handle(payload, qos)
+
+    def _handle(self, payload, qos):
         try:
             document = json.loads(payload)
         except ValueError:
