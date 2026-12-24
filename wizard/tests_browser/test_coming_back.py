@@ -17,7 +17,7 @@ import pytest
 
 from tests_browser.conftest import Wizard
 from tests_browser.fake_front_server import progress_event, stream, version_event
-from tests_browser.test_layout_step import bracket, drag, open_layout, settle, spacer
+from tests_browser.test_layout_step import bracket, open_layout, settle, spacer
 from tests_browser.test_parts_step import choose
 from tests_browser.test_preview_step import open_preview
 from tests_browser.test_result_send import until_drawn
@@ -137,7 +137,14 @@ def test_leaving_the_layout_step_after_a_drag_sends_one_drawing_summary_with_no_
     a = w.run("return wizard.layout.model().instances[0];")
     start = w.run("return wizard.layoutStep.view().plateAt(arg[0], arg[1]);", [a["x"], a["y"]])
     end = w.run("return wizard.layoutStep.view().plateAt(arg[0], arg[1]);", [a["x"] + 30, a["y"]])
-    drag(w, start, end, steps=12)
+    # held until frames are drawn as it moves: the summary's rate is of the time between two of them
+    w.page.mouse.move(start["x"], start["y"])
+    w.page.mouse.down()
+    for share in (0.2, 0.4, 0.6, 0.8, 1):
+        frames = w.run("return wizard.layoutStep.view().frames();")
+        w.page.mouse.move(start["x"] + (end["x"] - start["x"]) * share, start["y"] + (end["y"] - start["y"]) * share)
+        w.until("return wizard.layoutStep.view().frames() > arg;", frames)
+    w.page.mouse.up()
     settle(w)
     with w.page.expect_response(lambda r: r.url.endswith("/api/reports/drawing")):
         w.page.click("#stepbar li[data-step=parts]")

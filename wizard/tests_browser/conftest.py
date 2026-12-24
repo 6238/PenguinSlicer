@@ -186,6 +186,7 @@ class Wizard:
         for an event, or whose drawing goes on by itself."""
         self.page = page
         self.server = server
+        self.fake_clock = fake_clock
         self.problems = []
         page.on("console", lambda m: self.problems.append(m.text) if m.type == "error" and not self.phase_2_printer(m) else None)
         page.on("pageerror", lambda e: self.problems.append(str(e)))
@@ -234,9 +235,13 @@ class Wizard:
         self.wait_opened()
 
     def until(self, condition, arg=None, limit_s=None):
-        """Waits until `condition`, the body of a function of (wizard, arg), is true (`until_true`)."""
+        """Waits until `condition`, the body of a function of (wizard, arg), is true (`until_true`),
+        and on a page with the browser's own clock until the next frame is drawn: a step draws what
+        its model tells on the next frame, so the page read before it still shows the old state."""
         with waiting_for(lambda: f"the page, whose problems are {self.problems}"):
             until_true(self.page, self.main, condition, arg, limit_s)
+            if not self.fake_clock:
+                self.page.evaluate("() => new Promise((drawn) => { requestAnimationFrame(() => drawn()); })")
 
     def answered(self):
         """Waits until every request the page has made is answered: a move of the clock past an

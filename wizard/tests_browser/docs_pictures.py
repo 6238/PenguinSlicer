@@ -405,6 +405,7 @@ class Panel:
         self._wizard = Wizard.__new__(Wizard)
         self._wizard.page, self._wizard.server, self._wizard.main = page, server, self.main
         self._wizard.problems = self.problems
+        self._wizard.fake_clock = True
         # this command's waits have its hang guard, those of the suite none
         self._wizard.answered = lambda: self.until(f"return window.{FETCHES_IN_FLIGHT_NAME} === 0;")
         self._wizard.move(OPENING_MS)
