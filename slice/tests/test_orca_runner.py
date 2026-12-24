@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import TESTS, bounded, install_fake_orca, kill_fake, make_part
+from helpers import TESTS, bounded, ends_once_read, install_fake_orca, kill_fake, make_part
 from penguin_slice import slicer
 from penguin_slice.errors import error_report
 from penguin_slice.jobs import SERVICE_MESSAGE
@@ -110,7 +110,7 @@ class TestProgress:
                                              "exporting"]
         assert [f for _s, f, _m in seen] == [None, 0.01, 0.02, 0.03, 0.06, 0.07, 0.16, 0.75, 0.97, 1.0]
         assert result.layer_count == 42
-        assert result.peak_rss_kb > 0 and result.wall_s >= 0
+        assert result.wall_s >= 0
         assert not (tmp_path / "out" / "orca-progress.fifo").exists()
 
     def test_the_stand_ins_g_code_has_its_layers_in_the_pinned_orcas_markers(self, tmp_path, monkeypatch, plate):
@@ -392,8 +392,8 @@ class TestMemoryWatchdog:
         assert "over the ceiling of 51,200 kB" in report["detail"]
 
     def test_orca_under_the_ceiling_slices_and_its_peak_is_kept(self, tmp_path, monkeypatch, plate):
-        install_fake_orca(tmp_path, monkeypatch, "ok")
-        monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (3000, 4096))
+        install_fake_orca(tmp_path, monkeypatch, "gate")
+        monkeypatch.setattr(slicer, "MEMORY_READER", ends_once_read(tmp_path, lambda pgid: (3000, 4096)))
         out = tmp_path / "out"
         out.mkdir()
         cmd = slicer.build_plate_command(plate, slicer.DEFAULT_PROFILES, out)
@@ -405,9 +405,9 @@ class TestMemoryWatchdog:
         # The watchdog's one sample returns only once the stand-in has exited, with a peak
         # over the 1 MB ceiling: Orca finished before the stop could be sent, so the sliced
         # file is delivered and the result says the peak passed the ceiling.
-        monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (
-            os.waitid(os.P_PID, pgid, os.WEXITED | os.WNOWAIT), (0, 2048))[1])
-        result = slice_with(tmp_path, monkeypatch, plate, "ok", memory_ceiling_mb=1)
+        monkeypatch.setattr(slicer, "MEMORY_READER", ends_once_read(tmp_path, lambda pgid: (
+            os.waitid(os.P_PID, pgid, os.WEXITED | os.WNOWAIT), (0, 2048))[1]))
+        result = slice_with(tmp_path, monkeypatch, plate, "gate", memory_ceiling_mb=1)
         assert result.output_path.is_file() and result.layer_count == 42
         assert result.peak_rss_kb == 2048
         assert result.memory_note == ("Orca's processes reached a peak of 2,048 kB (the watchdog's high-water "
@@ -430,8 +430,8 @@ class TestMemoryWatchdog:
         # of the child counts it, the reported peak does not.
         ballast = bytearray(64 * 1024 * 1024)
         ballast[::4096] = b"x" * len(ballast[::4096])                      # resident, not just reserved
-        monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (1000, 1500))
-        install_fake_orca(tmp_path, monkeypatch, "ok")
+        monkeypatch.setattr(slicer, "MEMORY_READER", ends_once_read(tmp_path, lambda pgid: (1000, 1500)))
+        install_fake_orca(tmp_path, monkeypatch, "gate")
         out = tmp_path / "out"
         out.mkdir()
         cmd = slicer.build_plate_command(plate, slicer.DEFAULT_PROFILES, out)
@@ -606,10 +606,12 @@ class TestWhichStopIsReported:
         assert (stop.reason, woken) == ("memory", ["memory", "memory"])
 
     def test_a_cancel_after_a_watchdog_stop_reports_the_watchdog(self, tmp_path, monkeypatch, plate):
-        stop = Stop()
-        stop.set("memory")
-        stop.set("cancel")
-        _exc, report = failure(tmp_path, monkeypatch, plate, "hang", stop=stop)
+        # The watchdog's own stop, at its first reading; the cancel comes as it is asked.
+        monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (0, 2048))
+        stop, asked = Stop(), []
+        stop.listen(lambda: asked or (asked.append(True), stop.set("cancel")))
+        _exc, report = failure(tmp_path, monkeypatch, plate, "hang", stop=stop, memory_ceiling_mb=1)
+        assert asked
         assert report["code"] == "slice.out_of_memory"
         assert report["detail"].startswith("stopped by the slice service (memory) with SIGTERM")
 

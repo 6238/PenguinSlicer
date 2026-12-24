@@ -224,6 +224,22 @@ def open_gate(directory):
         fh.write(b"g")
 
 
+def ends_once_read(root, reader):
+    """The memory watchdog's `reader` for a stand-in of mode `gate` whose folder is under `root`:
+    its first reading opens the gate, so the stand-in cannot end before the watchdog's thread has
+    read it once. Orca itself may: its slice then has no peak."""
+    opened = []
+
+    def read(pgid):
+        if not opened:
+            if not any(Path(root).rglob("fake-orca.gate")):
+                return None                 # not waiting yet: no reading
+            opened.append(True)
+            open_gate(root)
+        return reader(pgid)
+    return read
+
+
 class ManualTimer:
     """A stand-in for threading.Timer that fires only when a test calls fire()."""
 

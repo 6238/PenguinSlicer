@@ -1383,13 +1383,15 @@ class TestAskedToStop:
         assert error_report(jobs.Stopping()) == example
 
     def test_a_running_slice_that_fails_drains_the_pool_with_no_file(self):
-        release = threading.Event()
+        started, release = threading.Event(), threading.Event()
 
         def worker(job_id, payload, context):
+            started.set()
             assert release.wait()
             raise JobFailure("Orca failed", "detail")
         pool, _logs, executor = threaded_pool(worker)
         job_id = pool.submit()
+        started.wait()
         pool.stop()
         assert not pool.drained()
         release.set()

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import (CONTRACTS, PLATE_ID, SUBMISSION_ID, USER_KEY, ManualTicks, box_stl, install_fake_orca,
+from helpers import (CONTRACTS, PLATE_ID, SUBMISSION_ID, USER_KEY, ManualTicks, box_stl, ends_once_read, install_fake_orca,
                      kill_fake, part_entry, sha256, submit, upload)
 from penguin_slice import limits
 from penguin_slice.errors import error_report
@@ -822,9 +822,9 @@ class TestEveryPlateConfigurationIsLogged:
     def test_a_delivered_slice_over_the_ceiling_is_noted_in_its_result_and_log(self, tmp_path, monkeypatch, work):
         # The watchdog's one reading, taken as the stand-in exits, passes a 1 MB ceiling.
         from penguin_slice import slicer
-        monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (
-            os.waitid(os.P_PID, pgid, os.WEXITED | os.WNOWAIT), (0, 2048))[1])
-        install_fake_orca(tmp_path, monkeypatch, "ok")
+        monkeypatch.setattr(slicer, "MEMORY_READER", ends_once_read(work, lambda pgid: (
+            os.waitid(os.P_PID, pgid, os.WEXITED | os.WNOWAIT), (0, 2048))[1]))
+        install_fake_orca(tmp_path, monkeypatch, "gate")
         client, pool, logs = app_with(work, environ={"PENGUIN_SLICE_MAX_PEAK_MB": "1"})
         job_id = submit(client, plate_configuration()).get_json()["job"]
         assert client.get(f"/slices/{job_id}", headers=HEADERS).get_json()["state"] == "done"

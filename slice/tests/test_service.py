@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 import shapely
 
-from helpers import (PLATE_ID, SUBMISSION_ID, USER_KEY, Parts, box_stl, install_fake_orca, part_entry, sha256,
+from helpers import (PLATE_ID, SUBMISSION_ID, USER_KEY, Parts, box_stl, ends_once_read, install_fake_orca, part_entry, sha256,
                      spacer_grid, spacer_stl)
 from penguin_slice import limits, scratch, service, slicer
 from penguin_slice.errors import CODES, error_report
@@ -683,8 +683,9 @@ def sliced_by(base, data=None):
 
 class TestSlice:
     def test_slices_into_the_output_folder_and_removes_scratch(self, base, tmp_path, monkeypatch):
-        install_fake_orca(tmp_path, monkeypatch, "ok")
+        install_fake_orca(tmp_path, monkeypatch, "gate")
         out = tmp_path / "out"
+        monkeypatch.setattr(slicer, "MEMORY_READER", ends_once_read(out, slicer.MEMORY_READER))
         sliced = slice_plate_configuration(sliced_by(base), out)
         assert sliced.path == out / "Box_plus1-20261009-1432.gcode.3mf"
         assert sliced.path.is_file()
