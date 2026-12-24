@@ -2706,11 +2706,20 @@ Choosing **Raft** writes:
 | `raft_contact_distance` | The value of `support_top_z_distance` | The gap this profile leaves under a part anywhere else. Not written when the user or the profile has set the gap |
 | `tree_support_tip_diameter` | The value of `support_line_width`, only when the tip is narrower | Orca refuses a raft otherwise (the 0.8 mm nozzles). Not written when the user or the profile has set the tip |
 
-It also takes a change of `brim_type` back. Choosing any other entry takes back the change of
-`raft_contact_distance`, whoever made it, since the gap is nothing without a raft, and of the
-tip when it is still what Raft wrote; it removes the change of `raft_layers`, or writes `"0"`
-when the profile carries a raft; and it writes `brim_type`. The values are taken when Raft is
-chosen and are not taken again when the nozzle or another setting changes after it.
+It also takes a change of `brim_type` back. **What Raft set follows** (`followRaft`): the stored
+plate's `settings.raft_sets` names those of the gap and the tip whose value Raft gives, whether or
+not the value now differs from the profile's. At every change of a setting, and whenever the
+configuration or the table is read or worked out for another nozzle, a stored plate opened
+included, their values are worked out again from the settings as they then stand, and written among
+the changes before the step's listeners are told, so the changes box, the Layout step's check and
+the plate configuration read the same values. A value the profile sets itself is the profile's. A
+value the user sets to another, or resets, leaves `raft_sets` and is the user's from then on.
+
+Choosing any other entry takes back the changes `raft_sets` names, and no other; it removes the
+change of `raft_layers`, or writes `"0"` when the profile carries a raft; and it writes
+`brim_type`. Resetting `raft_layers` in advanced settings takes back what Raft set too. A raft set
+in advanced settings alone, or carried by the profile (one made by Save as profile included), has
+the values it was given: nothing is worked out for it.
 
 One line of the changes box says Bed adhesion in the menu's words: that of `raft_layers`
 ("Support › Bed adhesion: Raft (profile Auto)"), or that of `brim_type` when no raft is on. A
@@ -6383,7 +6392,7 @@ added in one tab never appears in another, and one tab never writes over another
 
 | Record | What it holds | Kept until |
 |---|---|---|
-| `plates/<plate_id>` | `format` (1); the user's `user.id` and the `group` id the plate was made in; the parts (each part's `sha256`, `units`, `name`, `quantity`, part `record`, null until its upload is answered, and whether its bytes are `saved`); the layout (`instances`: each instance's part, rotation and position); the `settings` (`filament` and `profile` by name, `config_filament_id` and `config_profile_id`, the configuration's ids of the two or null where it names none, and every change in `changes`); the `slice` (the slice job's id, `submission_id`, fingerprint and the time submitted); the `step`, and whether `advanced` mode is open; `last_used_ms`; from stage 2, once set, the plate's `target` (`{printer, name, model}` or `{printer_type: {printer, nozzle_flow}}`), the nozzle chosen `nozzle` (`{diameter_mm, flow}`), `nozzle_preselected` (true while that nozzle is the one chosen by default and not the user's pick; absent on a plate written before it was kept, read as false) and `slices` (`{"<printer>|<nozzle_flow>": <slice id>}`, `sliceKey`), which the storage module offers (`setPlateSlice`) and nothing writes yet | The plate is dropped |
+| `plates/<plate_id>` | `format` (1); the user's `user.id` and the `group` id the plate was made in; the parts (each part's `sha256`, `units`, `name`, `quantity`, part `record`, null until its upload is answered, and whether its bytes are `saved`); the layout (`instances`: each instance's part, rotation and position); the `settings` (`filament` and `profile` by name, `config_filament_id` and `config_profile_id`, the configuration's ids of the two or null where it names none, every change in `changes`, and in `raft_sets`, while there are any, the names of the changes [Raft](#bed-adhesion) gives their value); the `slice` (the slice job's id, `submission_id`, fingerprint and the time submitted); the `step`, and whether `advanced` mode is open; `last_used_ms`; from stage 2, once set, the plate's `target` (`{printer, name, model}` or `{printer_type: {printer, nozzle_flow}}`), the nozzle chosen `nozzle` (`{diameter_mm, flow}`), `nozzle_preselected` (true while that nozzle is the one chosen by default and not the user's pick; absent on a plate written before it was kept, read as false) and `slices` (`{"<printer>|<nozzle_flow>": <slice id>}`, `sliceKey`), which the storage module offers (`setPlateSlice`) and nothing writes yet | The plate is dropped |
 | `lastPrinter/<group>` | From stage 2, the printer id of the user's last accepted send in that Onshape group, for the rule of [Which printer a plate is for](#which-printer-a-plate-is-for) (`lastPrinter`, `setLastPrinter`) | Cleared with the user's work |
 | `part-bytes/<plate_id>/<sha256>.<units>` | One part's bytes, exactly as they arrived | The part is removed, or its plate dropped |
 | `uploadUnits` | How STL files are read | The user changes it; cleared with the user's work |

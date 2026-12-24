@@ -1,0 +1,14 @@
+{
+  "before": {
+    "printer": "Bambu Lab H2S 0.6 nozzle",
+    "process": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle",
+    "process_values": {"tree_support_tip_diameter": "0.8", "support_line_width": "0.62", "support_top_z_distance": "0.2", "raft_contact_distance": "0.1"},
+    "raft_changes": {"raft_layers": "3", "raft_contact_distance": "0.24"}
+  },
+  "after": {
+    "printer": "Bambu Lab H2S 0.8 nozzle",
+    "process": "0.32mm Balanced Quality @BBL H2S 0.8 nozzle",
+    "process_values": {"tree_support_tip_diameter": "0.8", "support_line_width": "0.82", "support_top_z_distance": "0.2", "raft_contact_distance": "0.1"},
+    "raft_changes": {"raft_layers": "3", "raft_contact_distance": "0.24", "tree_support_tip_diameter": "0.82"}
+  }
+}

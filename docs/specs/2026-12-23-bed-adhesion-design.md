@@ -31,9 +31,14 @@ The screen recommends neither kind. What each is for is in
 - **A support tip as wide as a line of support, on the 0.8 mm nozzles only.** Orca refuses the
   raft otherwise.
 
-The raft's width past the part (3.5 mm) and its first layer stay Orca's. A value the user or the
-profile has set is left alone. Any other entry takes all three back, so a raft and a brim are never
-both on through this menu.
+The gap and the tip follow for as long as Raft is chosen: whatever is changed after it (the nozzle,
+the profile's own values, another setting), and when a stored plate is opened with another nozzle,
+they are worked out again for what will be sliced. Choosing another profile clears Raft with every
+other change.
+
+The raft's width past the part (3.5 mm) and its first layer stay Orca's. A gap or tip the user or
+the profile has set is left alone. Any other entry takes back what Raft set and nothing else, so a
+raft and a brim are never both on through this menu.
 
 ## What a raft changes elsewhere
 
@@ -51,16 +56,18 @@ both on through this menu.
 
 ## Kept work and older pages
 
-The menu writes ordinary settings, so no stored shape changes. A stored plate or a profile keeps its
+The menu writes ordinary settings. A stored plate also keeps which of them Raft set, and one
+without that opens as before. A stored plate or a profile keeps its
 meaning and shows as it will be printed. A page opened before the deploy goes on sending what it
 sent; a raft it set in advanced settings is now checked for height and room before Orca runs.
 
 ## Seen and believed
 
-**Seen with the pinned Orca 2.4.2,** 73 slices with the values above and no failure: a small part on
+**Seen with the pinned Orca 2.4.2,** 74 slices with the values above and no failure: a small part on
 each of the 36 printer types and nozzles; every profile of the built-in default (PETG, PLA, G-Flex
 PETG) on the H2S's 0.6 mm nozzle, on a small foot, a block and a slab, with supports on and off; and
-Structural with supports on the H2S's 0.8 mm nozzle. In each the raft was drawn, no brim was, and the
+Structural with supports on the H2S's 0.8 mm nozzle, also as Raft chosen on the 0.6 mm nozzle leaves
+it after the change to 0.8 mm, which the real-Orca suite now keeps. In each the raft was drawn, no brim was, and the
 part began at the height the formula gives. The other filaments a group can add were not sliced on a
 raft.
 
@@ -69,8 +76,9 @@ cleanly with this gap. A first real print looks at both, and at the face that la
 
 ## Limits
 
-- The gap and the tip are taken when Raft is chosen, not again when the nozzle or the profile's
-  support gap is changed after it. Choosing another entry and then Raft takes them afresh.
+- A profile saved with a raft in it, by Save as profile or in the configuration area, keeps the gap
+  and tip it was saved with. One saved on a smaller nozzle is refused on the 0.8 mm nozzle, unless
+  its tip is made wider there; every built-in profile is refused there too while its supports are on.
 - A raft made wider in advanced settings needs more than 8 mm. The placement check does not know
   that; Orca then refuses the plate and the message names the pair.
 

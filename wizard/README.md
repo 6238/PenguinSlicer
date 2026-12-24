@@ -1559,8 +1559,10 @@ layer; Brim always draws one; Raft puts a **raft**, a few printed layers, under 
 Off draws neither. A plate never has both, because Orca draws no brim beside a raft. Raft writes
 three layers, the gap between the raft and the part that the profile has between a support and
 the part, and, for the 0.8 mm nozzles, the support tip Orca needs before it accepts a raft; each
-is a change like any other, listed and undone like any other, and leaving Raft takes all of them
-back. A value of these that the user or the profile has set stays. A profile that carries a raft
+is a change like any other, listed and undone like any other. The gap and the tip follow the
+nozzle, the profile and the other settings for as long as Raft is chosen, in a plate opened again
+too, so what is sliced always fits the nozzle. A value of these that the user or the profile has
+set stays theirs, and leaving Raft takes back only what Raft set. A profile that carries a raft
 shows Raft, and another entry then takes the raft away. A raft lifts the part, so the Layout step
 lets a part stand that much less tall, and asks for 8 mm between instances where 5 mm would do
 without it; with supports on, 12 mm holds as before

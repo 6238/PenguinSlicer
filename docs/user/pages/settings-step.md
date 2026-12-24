@@ -178,8 +178,9 @@ A part never gets both, because Orca Slicer draws no brim beside a raft.
 
 Choosing Raft sets two or three settings together, and each has its own line in the changes box: the
 number of raft layers, the gap between the raft and the part, and on a 0.8 mm nozzle the width of a
-support's tip. The gap is the one your profile leaves between a support and the part. A gap or a tip
-you or the profile set yourself is left alone. Choosing another entry takes them all back. For a
+support's tip. The gap is the one your profile leaves between a support and the part. If you choose
+another nozzle afterwards, PenguinSlicer sets the gap and the tip again for that nozzle. A gap or a
+tip that you or the profile set is left alone. Choosing another entry takes back what Raft set. For a
 raft that comes off too hard, set Raft contact Z distance a little larger in advanced settings.
 
 A raft changes two figures on the Layout step. Instances must be 8 mm apart with supports off,

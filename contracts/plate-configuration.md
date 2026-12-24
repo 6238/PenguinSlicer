@@ -255,8 +255,11 @@ to the placement check.
 The four quick changes of the wizard's Settings step are ordinary settings in this form:
 Infill is `sparse_infill_density`, Walls is `wall_loops`, Supports is `enable_support`
 (with `support_type` `tree(auto)` when on) and Bed adhesion is `brim_type`, or for its entry
-Raft `raft_layers` with the values a raft needs
-([Bed adhesion](../wizard/README-details.md#bed-adhesion)).
+Raft `raft_layers` with the values a raft needs, which the wizard works out for the plate's own
+nozzle and profile ([Bed adhesion](../wizard/README-details.md#bed-adhesion)).
+[examples/raft-after-a-change-of-nozzle.json](examples/raft-after-a-change-of-nozzle.json) gives
+what Raft writes over Structural on the H2S's 0.6 mm nozzle, and once the nozzle is changed to the
+0.8 mm one; the wizard's suite holds the wizard to it and the slice service's real-Orca suite slices it.
 
 ### From a profile to a plate configuration
 

@@ -11,8 +11,9 @@
 // filament or the profile clears every change, since a change is a departure from one profile.
 //
 // The changes are part of the user's work: kept in the stored plate's `settings.changes`, in the
-// order they were made, and written at once. Whether advanced settings is open is kept as the stored
-// plate's `advanced`, so a refresh on the Settings step reopens it. The store holds the change
+// order they were made, and written at once, with `settings.raft_sets` beside them, the names of
+// those whose value Raft gives, which follow the nozzle and the profile. Whether advanced settings
+// is open is kept as the stored plate's `advanced`, so a refresh on the Settings step reopens it. The store holds the change
 // details' lines (`plate.changes`), from which the plate summary draws its pill, and `advanced`.
 //
 // From stage 3 before other Onshape groups (unit 3W2) the table's `filament_settings` are settings
@@ -22,7 +23,7 @@
 // the plate's catalog filament, Orca's printer profile and flow (`setFilamentValues`, which advanced
 // settings calls with what it read); "nil", someone else's value, is taken where the entry allows it.
 // The plate configuration takes the plate's filament changes apart from its others (splitChanges).
-import { RAFT, RAFT_GAP, RAFT_LAYERS, TREE_TIP, adhesionOf, tipNeeded } from './bed-adhesion.js';
+import { RAFT, RAFT_GAP, RAFT_LAYERS, TREE_TIP, adhesionOf, hasRaft, tipNeeded } from './bed-adhesion.js';
 import {
   ADVANCED_NIL_LABELS, CHANGES_BOX_TITLE, IN_ADVANCED_SETTINGS, PROFILE_CLEARS, SETTING_UNIT_WORDS, settingRefused,
 } from './sentences.js';
@@ -45,6 +46,8 @@ export const QUICK = [
 const ADHESION = QUICK.find((q) => q.id === 'adhesion');
 // The quick change a setting belongs to, or null.
 export const quickFor = (name) => QUICK.find((q) => q.name === name || q.also === name) ?? null;
+// What Raft sets beside its layers, unless the user or the profile did.
+const RAFT_SETS = [RAFT_GAP, TREE_TIP];
 const SUPPORTS_ON = { name: 'support_type', value: 'tree(auto)' };
 
 // The forms of a number, as the slice service checks them: ASCII digits only.
@@ -265,6 +268,7 @@ function movedChoice(now, was) {
 //   storage  the storage module, holding the tab's plate
 export function createSettings({ store, storage }) {
   let changes = {};              // name: value, in the order made
+  let raftSets = [];             // the settings whose value Raft gives, of RAFT_SETS (followRaft)
   let resumed = false;
   let pending = false;
   const listeners = new Set();
@@ -390,20 +394,41 @@ export function createSettings({ store, storage }) {
   // Writes the changes into the stored plate, with the chosen filament and profile when given.
   function write(chosen = {}) {
     if (!store.get().plateId) return;
-    storage.update({ settings: { ...storage.plate().settings, ...chosen, changes: { ...changes } } });
+    const { raft_sets: _was, ...settings } = storage.plate().settings;
+    storage.update({ settings: { ...settings, ...chosen, changes: { ...changes }, ...(raftSets.length ? { raft_sets: [...raftSets] } : {}) } });
   }
-  function commit() { write(); publish(); }
+  function commit() { followRaft(); write(); publish(); }
+  function clear() { changes = {}; raftSets = []; }
 
   function setChange(name, v) {
     if (sameValue(entryOf(name), v, profileValue(name))) delete changes[name];
     else changes[name] = v;
   }
 
+  // The values Raft gives (`raftSets`) worked out again from the profile, the nozzle and the other
+  // changes as they stand: the gap under the part as wide as the one over a support, and a tree
+  // support's tip wide enough for Orca to take the raft. A value the profile sets itself stays the
+  // profile's. With the plate's raft gone, by whichever way, its values go too. Waits for what
+  // the values are read from.
+  function followRaft() {
+    const profile = configProfile();
+    if (!raftSets.length || !table() || !profile || !profile.process) return;
+    const on = Object.hasOwn(changes, ADHESION.also) && hasRaft(value);
+    const without = (name) => (raftSets.includes(name) ? profileValue(name) : value(name));
+    const needed = { [RAFT_GAP]: without('support_top_z_distance'), [TREE_TIP]: tipNeeded(without) };
+    const profilesOwn = (name) => isObject(profile.overrides) && Object.hasOwn(profile.overrides, name);
+    for (const name of raftSets) {
+      if (on && entryOf(name) && typeof needed[name] === 'string' && !profilesOwn(name)) setChange(name, needed[name]);
+      else delete changes[name];
+    }
+    if (!on) raftSets = [];
+  }
+  // A value the user set, or put back, is the user's from then on: Raft gives it no more.
+  const usersOwn = (name) => { raftSets = raftSets.filter((n) => n !== name); };
+
   // Bed adhesion set to an entry of its menu. Raft writes RAFT_LAYERS layers (or takes up the
-  // profile's own raft), the gap under the part as wide as the one over a support, and a tree
-  // support's tip wide enough for Orca to take the raft; a value of these that the user or the
-  // profile set stays. A brim Orca would not draw is no change then. Any other entry takes back
-  // what Raft wrote, and the gap whoever set it, since a gap without a raft is nothing.
+  // profile's own raft) and gives the values a raft needs (followRaft) but those the user set. A
+  // brim Orca would not draw is no change then. Any other entry takes back what Raft set.
   function setAdhesion(v) {
     if (v === adhesionOf(value)) return;
     const profileHasRaft = adhesionOf(profileValue) === RAFT;
@@ -411,16 +436,12 @@ export function createSettings({ store, storage }) {
       delete changes[ADHESION.name];
       if (profileHasRaft) { delete changes[ADHESION.also]; return; }
       changes[ADHESION.also] = RAFT_LAYERS;
-      const profile = configProfile();
-      const own = (name) => Object.hasOwn(changes, name) || Boolean(profile && isObject(profile.overrides) && Object.hasOwn(profile.overrides, name));
-      const gap = value('support_top_z_distance');
-      if (gap !== undefined && !own(RAFT_GAP)) setChange(RAFT_GAP, gap);
-      const tip = tipNeeded(value);
-      if (tip !== null && !own(TREE_TIP)) setChange(TREE_TIP, tip);
+      raftSets = RAFT_SETS.filter((name) => !Object.hasOwn(changes, name));
+      followRaft();
       return;
     }
-    delete changes[RAFT_GAP];
-    if (sameValue(entryOf(TREE_TIP), changes[TREE_TIP], value('support_line_width'))) delete changes[TREE_TIP];
+    for (const name of raftSets) delete changes[name];
+    raftSets = [];
     if (profileHasRaft) changes[ADHESION.also] = '0';
     else delete changes[ADHESION.also];
     setChange(ADHESION.name, v);
@@ -429,22 +450,22 @@ export function createSettings({ store, storage }) {
   // Drops each change the table no longer holds, whose value no longer fits, or that is the
   // profile's value: what the slice service would refuse, or no change at all. A value that fits
   // but is not written as the wizard writes it (" 40 " or "40" for a percentage, which the slice
-  // service refuses without its sign) is written so, in its place. Waits for the table and the
-  // configuration's profile.
+  // service refuses without its sign) is written so, in its place. What Raft set follows the nozzle
+  // and the profile (followRaft). Waits for the table and the configuration's profile.
   function settle() {
     if (!resumed || !table() || !configProfile()) return false;
-    let altered = false;
+    const before = JSON.stringify([changes, raftSets]);
     for (const [name, v] of Object.entries(changes)) {
       const entry = entryOf(name);
       const read = entry ? readSetting(entry, v) : { ok: false };
       if (!read.ok || sameValue(entry, read.value, profileValue(name))) {
         delete changes[name];
-        altered = true;
       } else if (read.value !== v) {
         changes[name] = read.value;
-        altered = true;
       }
     }
+    followRaft();
+    const altered = JSON.stringify([changes, raftSets]) !== before;
     if (altered) write();
     return altered;
   }
@@ -461,7 +482,7 @@ export function createSettings({ store, storage }) {
     // the filament or the profile changed from one the plate had: every change goes
     if (moved && was.filament !== null && state.plateId
         && (Object.keys(changes).length || Object.keys(storedChanges()).length)) {
-      changes = {};
+      clear();
       write();
       publishSoon();
     }
@@ -501,7 +522,7 @@ export function createSettings({ store, storage }) {
     // hold it yet, since the save is read again after it; every change goes, as at any choice.
     useProfile({ filamentId, profileId, name }) {
       const { plate } = store.get();
-      changes = {};
+      clear();
       write({ filament: plate.filament, profile: name, config_filament_id: filamentId ?? null, config_profile_id: profileId ?? null });
       store.set({ plate: { profile: name, filamentId: filamentId ?? null, profileId: profileId ?? null, changes: [] } });
       publish();
@@ -516,7 +537,7 @@ export function createSettings({ store, storage }) {
       const filament = configuration && configuration.filaments.find((f) => f.name === name);
       if (!filament || name === plate.filament) return;
       const profile = filament.profiles[0];
-      changes = {};
+      clear();
       write(storedChoice(filament, profile));
       store.set({ plate: { filament: filament.name, filamentFull: filament.name, profile: profile.name, filamentId: filament.id ?? null, profileId: profile.id ?? null, changes: [] } });
       tell();
@@ -525,7 +546,7 @@ export function createSettings({ store, storage }) {
       const filament = chosenFilament();
       const profile = filament ? filament.profiles.find((p) => p.name === name) : null;
       if (!profile || name === store.get().plate.profile) return;
-      changes = {};
+      clear();
       write(storedChoice(filament, profile));
       store.set({ plate: { profile: name, filamentId: filament.id ?? null, profileId: profile.id ?? null, changes: [] } });
       tell();
@@ -561,11 +582,15 @@ export function createSettings({ store, storage }) {
       const entry = entryOf(name);
       if (!entry) return { ok: false, report: settingRefused(name, 'is not a setting PenguinSlicer can change', null, `${name} is not in the table of settings`) };
       const read = readSetting(entry, text, value(name));
-      if (read.ok) { setChange(name, read.value); commit(); }
+      if (read.ok) {
+        if (!sameValue(entry, read.value, value(name))) usersOwn(name);
+        setChange(name, read.value);
+        commit();
+      }
       return read;
     },
-    reset(name) { delete changes[name]; commit(); },
-    resetAll() { changes = {}; commit(); },
+    reset(name) { usersOwn(name); delete changes[name]; commit(); },
+    resetAll() { clear(); commit(); },
 
     openAdvanced() { store.set({ advanced: true }); },
     closeAdvanced() { store.set({ advanced: false }); },
@@ -578,6 +603,8 @@ export function createSettings({ store, storage }) {
       const stored = storedChanges();
       changes = {};
       for (const [name, v] of Object.entries(stored)) if (typeof v === 'string') changes[name] = v;
+      const sets = storage.plate().settings?.raft_sets;
+      raftSets = RAFT_SETS.filter((name) => Array.isArray(sets) && sets.includes(name));
       resumed = true;
       settle();
       publish();

@@ -325,6 +325,101 @@ test('a raft and a brim set in advanced settings show as Raft, which Orca prints
   assert.deepEqual(changesOf(page), { raft_layers: '6', brim_type: 'outer_only' });
 });
 
+// The plate's nozzle changed as the page does it: the same profile worked out for the other nozzle,
+// whose Orca print settings hold other values (the contract's shared example, which the slice
+// service's real-Orca suite slices).
+const NOZZLES = example('raft-after-a-change-of-nozzle.json');
+const nozzleTable = tableWithTip('0.8', '0.62');
+for (const n of [NOZZLES.before, NOZZLES.after]) nozzleTable.process_values[n.process] = { ...nozzleTable.process_values[Object.keys(TABLE.process_values)[0]], ...n.process_values };
+function forNozzle(nozzle, own = {}) {
+  const configuration = structuredClone(DEFAULT);
+  for (const f of configuration.filaments) {
+    for (const p of f.profiles) { p.printer = nozzle.printer; p.process = nozzle.process; Object.assign(p.overrides, own); }
+  }
+  return configuration;
+}
+async function changeNozzle(page, nozzle, own) {
+  page.store.set({ configuration: forNozzle(nozzle, own) });
+  await settle();
+  await page.storage.written();
+}
+const onNozzle = (nozzle, b) => openPage(b, { configuration: forNozzle(nozzle), table: nozzleTable });
+
+test('what Raft set follows a change of nozzle in both directions, in the changes, their lines and the plate configuration', async () => {
+  const page = await onNozzle(NOZZLES.before);
+  page.settings.setQuick('adhesion', 'raft');
+  assert.deepEqual(changesOf(page), NOZZLES.before.raft_changes);
+  let heard = null;                    // what the Layout step's check reads when it is told
+  page.settings.subscribe(() => { heard = stored(page).changes; });
+  await changeNozzle(page, NOZZLES.after);
+  assert.deepEqual([changesOf(page), heard], [NOZZLES.after.raft_changes, NOZZLES.after.raft_changes]);
+  assert.equal(said(page).length, 3);
+  const { filament, profile } = page.store.get().plate;
+  const plate = { ...page.storage.plate(), settings: { ...stored(page), filament, profile } };
+  const sent = plateConfiguration({ plate, configuration: page.store.get().configuration, plateId: 'p', submissionId: 's', now: 0 }).configuration;
+  for (const [name, v] of Object.entries(NOZZLES.after.raft_changes)) assert.equal(sent.overrides[name], v, name);
+  await changeNozzle(page, NOZZLES.before);
+  assert.deepEqual(changesOf(page), NOZZLES.before.raft_changes);
+  await changeNozzle(page, NOZZLES.after);
+  page.settings.setQuick('adhesion', 'auto_brim');
+  assert.deepEqual(changesOf(page), {});
+  await page.storage.written();
+  assert.equal('raft_sets' in stored(page), false);
+});
+
+test('what Raft set follows the profile\'s own values, and the user\'s change of the values it is read from', async () => {
+  const page = await onNozzle(NOZZLES.before);
+  page.settings.setQuick('adhesion', 'raft');
+  await changeNozzle(page, NOZZLES.before, { support_top_z_distance: '0.3' });       // the profile saved anew
+  assert.equal(changesOf(page).raft_contact_distance, '0.3');
+  page.settings.set('support_top_z_distance', '0.16');
+  assert.equal(changesOf(page).raft_contact_distance, '0.16');
+  await changeNozzle(page, NOZZLES.before, { raft_contact_distance: '0.22' });       // the profile now sets the gap
+  assert.equal(page.settings.value('raft_contact_distance'), '0.22');
+  await changeNozzle(page, NOZZLES.before, { raft_layers: '4' });
+  page.settings.setQuick('adhesion', 'auto_brim');
+  await changeNozzle(page, NOZZLES.before);
+  assert.deepEqual(changesOf(page), { support_top_z_distance: '0.16' });
+  // another profile clears every change, and Raft chosen there reads that profile's values
+  page.settings.setQuick('adhesion', 'raft');
+  page.settings.chooseProfile('Draft');
+  assert.deepEqual(changesOf(page), {});
+  page.settings.setQuick('adhesion', 'raft');
+  assert.equal(page.settings.value('raft_contact_distance'), page.settings.value('support_top_z_distance'));
+});
+
+test('a stored plate opened with another nozzle has what Raft set worked out for it, and what the user set as it was', async () => {
+  const b = browser();
+  const page = await onNozzle(NOZZLES.before, b);
+  page.settings.setQuick('adhesion', 'raft');
+  await page.storage.written();
+  b.locks.closeTab('A');
+  const back = await onNozzle(NOZZLES.after, b);
+  assert.deepEqual(changesOf(back), NOZZLES.after.raft_changes);
+  assert.deepEqual(stored(back).changes, NOZZLES.after.raft_changes);
+  back.settings.set('tree_support_tip_diameter', '1.2');
+  await back.storage.written();
+  b.locks.closeTab('A');
+  const again = await onNozzle(NOZZLES.before, b);
+  assert.deepEqual(changesOf(again), { ...NOZZLES.before.raft_changes, tree_support_tip_diameter: '1.2' });
+});
+
+test('a value the user set or put back under a raft stays theirs through a change of nozzle and past another entry', async () => {
+  const page = await onNozzle(NOZZLES.before);
+  page.settings.setQuick('adhesion', 'raft');
+  page.settings.set('raft_contact_distance', '0.1');            // the profile's value: no change, and still the user's
+  assert.deepEqual(changesOf(page), { raft_layers: '3' });
+  await changeNozzle(page, NOZZLES.after);
+  assert.deepEqual(changesOf(page), { raft_layers: '3', tree_support_tip_diameter: '0.82' });
+  page.settings.set('raft_contact_distance', '0.3');
+  page.settings.setQuick('adhesion', 'no_brim');
+  assert.deepEqual(changesOf(page), { raft_contact_distance: '0.3', brim_type: 'no_brim' });
+  page.settings.reset('raft_contact_distance');
+  page.settings.setQuick('adhesion', 'raft');
+  page.settings.reset('raft_layers');                           // the raft gone by its own setting: what it set goes with it
+  assert.deepEqual(changesOf(page), {});
+});
+
 // ---- a quick change whose value is not on its menu (the guide's recommendation)
 
 test('a profile\'s value off the list is one more entry at the top of the menu, written as advanced settings writes it, and chosen', () => {
