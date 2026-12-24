@@ -669,6 +669,11 @@ file, nothing else.
   the page sends after a redraw (`seen-endings.js`'s `acted`) reaches the fake front server after
   what the test sees on the page: wait for it with `FakeFrontServer.until_body`, never read
   `bodies` at once.
+  A test moves the clock 10 s or more with `Wizard.move`, which waits for the answers on the way, and
+  to something the page comes to with `Wizard.move_until`: a count of steps is a limit of time, since
+  the geometry worker and the answers take what they take meanwhile. A request that nothing on the
+  page waits for (a report, a list read again) is waited for at the fake front server
+  (`until_asked`, `until_body`), never counted at once.
 - **Two takes of one screen are not always the same bytes.** Under load Chromium rasterises a
   blurred shadow a level apart from take to take, so the pictures command compares pixels with a
   tolerance (`docs_pictures.same_picture`), never bytes alone; and under a load of 14 the layer
