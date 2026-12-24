@@ -7,8 +7,7 @@ sender sends as the failure at start.
 Each failure is made on purpose with the stand-in Orca (Orca missing, Orca exiting non-zero,
 Orca that cannot read a profile, the slice past its time, the scratch folder not writable),
 first through `StartSlice.run` itself, then once through `serve` for the wiring. Nothing waits
-a duration: the time limit is a timer the test fires, and every wait is on an event behind
-FAILSAFE_S."""
+a duration: the time limit is a timer the test fires, and every wait is on an event."""
 import json
 import os
 import signal
@@ -16,7 +15,7 @@ import threading
 
 import pytest
 
-from helpers import CONTRACTS, FAILSAFE_S, PassedBoundTimer, install_fake_orca, open_gate
+from helpers import CONTRACTS, PassedBoundTimer, install_fake_orca, open_gate
 from penguin_slice import __main__ as cli
 from penguin_slice import jobs, limits, sentry, start_slice, web
 from penguin_slice.jobs import JobPool
@@ -70,7 +69,7 @@ class Stages:
 
     def wait_for(self, stage):
         with self._changed:
-            assert self._changed.wait_for(lambda: stage in self.seen, FAILSAFE_S), f"never reached {stage}"
+            assert self._changed.wait_for(lambda: stage in self.seen), f"never reached {stage}"
 
 
 # -- the start-up slice itself -------------------------------------------------------------------
@@ -166,7 +165,7 @@ def test_a_slice_past_its_time_is_stopped_at_the_start_up_slices_own_limit(work,
     (timer,) = timers.made
     assert timer.interval == START_SLICE_TIME_LIMIT_S
     timer.fire()
-    thread.join(FAILSAFE_S)
+    thread.join()
     assert ended["outcome"] == "failed" and ended["lines"][0]["error_code"] == "slice.timeout"
     assert health(check)[1]["reason"].startswith("the start-up slice failed with slice.timeout: ")
     assert left_in(work) == []
@@ -204,7 +203,7 @@ def test_a_stop_while_orca_runs_ends_it_with_nothing_left_and_no_failure(work, t
     thread.start()
     stages.wait_for("slicing_mesh")
     check.stop_signal.set("shutdown")
-    thread.join(FAILSAFE_S)
+    thread.join()
     assert ended["outcome"] == "stopped"
     assert [line["event"] for line in ended["lines"]] == ["slice_service_start_slice"]
     assert ended["lines"][0]["outcome"] == "stopped"
@@ -270,7 +269,7 @@ def test_it_takes_one_of_the_pools_places_for_orca_ahead_of_a_user_slice_and_is_
 
     def start_up():
         began.set()
-        assert release.wait(FAILSAFE_S)
+        assert release.wait()
         order.append("start-up slice")
 
     def worker(job_id, payload, context):
@@ -279,12 +278,12 @@ def test_it_takes_one_of_the_pools_places_for_orca_ahead_of_a_user_slice_and_is_
     pool = JobPool(worker, max_running=1)
     try:
         pool.run_beside(start_up, Stop())
-        assert began.wait(FAILSAFE_S)
+        assert began.wait()
         job = pool.submit(user_key="u", plate_id="p", submission_id="s")
         assert pool.get(job)["state"] == "queued"            # waits for the start-up slice's place
         assert [entry["job"] for entry in pool.listing()] == [job]       # the start-up slice is no job
         release.set()
-        assert pool.wait(job, 2, timeout=FAILSAFE_S)["state"] == "done"
+        assert pool.wait(job, 2, timeout=None)["state"] == "done"
         assert order == ["start-up slice", job]
     finally:
         release.set()

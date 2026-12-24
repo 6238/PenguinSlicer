@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="d87253509a043ac9e2a8094666bd5ee5a9ba81c5126e0c71f1c16f89ee3613c5">
+<meta name="penguin-docs-inputs" content="10c5664b5f7608887bc2d75b16b47a4c5404ed7cf9cb994afc0dc7a36b4f6eeb">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -409,63 +409,63 @@ send.</p>
 <h3 id="the-layout">The layout</h3>
 <div class="table-wrap">
 <table>
-<colgroup><col class="w50"><col class="w30"><col></colgroup>
+<colgroup><col class="w50"><col class="w35"><col></colgroup>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
-<th class="cell-mid">What it means</th>
+<th class="cell-text">What it means</th>
 <th class="cell-short">Button</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">&quot;A part crosses the edge of the plate.&quot; with &quot;Move the instance fully onto the plate, or press Arrange, and slice again.&quot;</td>
-<td class="cell-mid">An instance crosses the edge of the printer's plate.</td>
+<td class="cell-text">An instance crosses the edge of the printer's plate.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;A part was left off the plate.&quot; with &quot;Move every instance fully onto the plate, or press Arrange, and slice again.&quot;</td>
-<td class="cell-mid">Orca Slicer left an instance off the plate.</td>
+<td class="cell-text">Orca Slicer left an instance off the plate.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;No part is fully on the plate.&quot; with &quot;Move the instances onto the plate, or press Arrange, and slice again.&quot;</td>
-<td class="cell-mid">Nothing was on the plate to print.</td>
+<td class="cell-text">Nothing was on the plate to print.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Bracket #1 is not fully on the plate.&quot; with &quot;Move the instance fully onto the plate, or press Arrange, and slice again.&quot;</td>
-<td class="cell-mid">The slicer's check found an instance over the edge.</td>
+<td class="cell-text">The slicer's check found an instance over the edge.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Bracket #1 is taller than the printer can print (256 mm).&quot; with &quot;Lay the part on another face so it is lower, and slice again.&quot;</td>
-<td class="cell-mid">An instance is taller than the printer takes.</td>
+<td class="cell-text">An instance is taller than the printer takes. With a <a href="/docs/settings-step#bed-adhesion">raft</a> the height is a little less, and the sentence says so.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Bracket #1 and Bracket #2 are closer than 12 mm, the room supports need between instances.&quot; or &quot;Bracket #1 and Bracket #2 are too close together: the slicer found that their paths would meet.&quot; with &quot;Spread the instances out (or press Arrange), or remove some and print them later; then slice again.&quot;</td>
-<td class="cell-mid">Two instances are closer than Orca Slicer allows. With supports on, the remedy also offers to turn supports off.</td>
+<td class="cell-text">Two instances are closer than Orca Slicer allows. With supports on, the remedy also offers to turn supports off. With a raft and supports off the distance is 8 mm, and the remedy also offers another Bed adhesion.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;Bracket #1 touches the plate only along an edge or at a point, so the slicer can give it no first layer.&quot; with &quot;Lay the part on one of its own flat faces, or turn on supports with a raft, and slice again.&quot;</td>
-<td class="cell-mid">The part rests on an edge or a point, not a face, so its first layer would not hold. The same layout fails the same way, so there is no Slice again.</td>
+<td class="cell-text">&quot;Bracket #1 touches the plate only along an edge or at a point, so the slicer can give it no first layer.&quot; with &quot;Lay the part on one of its own flat faces, or turn Supports on and set Bed adhesion to Raft, and slice again.&quot;</td>
+<td class="cell-text">The part rests on an edge or a point, not a face, so its first layer would not hold. With supports already on, or a raft, the remedy names only the one that is missing. The same layout fails the same way, so there is no Slice again.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Bracket is 400 x 300 x 20 mm, larger than the printer can print in any orientation (340 x 320 x 340 mm).&quot; with &quot;Check the part's units, or split the part in CAD so each piece fits, and slice again.&quot;</td>
-<td class="cell-mid">A part is larger than the printer in every direction.</td>
+<td class="cell-text">A part is larger than the printer in every direction.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;This plate has 160 instances; up to 150 can be printed together.&quot; with &quot;Lower some quantities and print the rest later.&quot;</td>
-<td class="cell-mid">Too many instances for one slice.</td>
+<td class="cell-text">Too many instances for one slice.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;This plate uses 26 different parts; up to 25 can be printed together.&quot; with &quot;Use fewer different parts and print the rest later.&quot;</td>
-<td class="cell-mid">Too many different parts.</td>
+<td class="cell-text">Too many different parts.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 </tbody>

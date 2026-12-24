@@ -6,11 +6,14 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-for _path in (ROOT / "tests", ROOT / "scripts"):        # helpers.py and the scripts
+for _path in (ROOT / "tests", ROOT / "scripts", ROOT.parent / "test_support"):     # helpers.py, the scripts
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
+pytest.register_assert_rewrite("slow_and_stuck")     # a plugin, imported by helpers.py first
 from penguin_slice.slicer import orca_bin  # noqa: E402
+
+pytest_plugins = ["slow_and_stuck"]      # ends a stuck test, by no limit of time
 
 
 #: Each time over its target: (test, what, seconds, target).

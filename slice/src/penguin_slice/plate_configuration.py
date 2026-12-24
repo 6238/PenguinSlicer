@@ -95,6 +95,7 @@ class PlateConfiguration:
     printer: str | None = None
     labels: list = field(default_factory=list)
     supports_on: bool = False
+    raft_lift_mm: float = 0.0           # how far the plate's raft lifts each instance; 0: no raft
     estimated_peak_mb: int | None = None
     expected_s: float | None = None
     memory_ceiling_mb: int | None = None  # the watchdog's ceiling; None: limits.max_peak_mb()
@@ -162,8 +163,12 @@ FIRST_LAYER_MM, FIRST_LINE_MM = 0.3, 0.62        # the default process's first l
 LOGGED_OBJECT_RE = re.compile(r"orca debug log warning: It seems object (.+?) has ")
 REST_MESSAGE = ("{label} touches the plate only along an edge or at a point, so the slicer can give it no first "
                 "layer.")
-REST_REMEDY = "Lay the part on one of its own flat faces, or turn on supports with a raft, and slice again."
-REST_REMEDY_SUPPORTS = "Lay the part on one of its own flat faces, or add a raft, and slice again."
+# Such an instance slices only with supports and a raft both: the remedy names what is missing,
+# in the Settings step's words.
+REST_REMEDY = ("Lay the part on one of its own flat faces, or turn Supports on and set Bed adhesion to Raft, and "
+               "slice again.")
+REST_REMEDY_SUPPORTS = "Lay the part on one of its own flat faces, or set Bed adhesion to Raft, and slice again."
+REST_REMEDY_RAFT = "Lay the part on one of its own flat faces, or turn Supports on, and slice again."
 # Orca's -51, settings it refuses before slicing (slicer.SETTINGS_REFUSED_MESSAGE first).
 CHANGED_SETTINGS_NAMED = 5    # settings the sentence names, at most (*proposed*)
 SETTINGS_CHANGED_MESSAGE = "This plate changes {settings} from the profile."
@@ -186,6 +191,8 @@ def _fit_to_plate(exc, configuration):
         exc.where = dict(exc.where, part=next(iter(configuration.parts.values())).name)
     if exc.error_code == "slice.orca_failed" and exc.code == -100:
         _explain_an_edge(exc, configuration)
+    if exc.error_code == "slice.empty_layers" and configuration.raft_lift_mm:
+        _explain_an_edge_on_a_raft(exc, configuration)
     if exc.error_code == "slice.bad_overrides":
         _name_the_changed_settings(exc, configuration)
 
@@ -298,11 +305,33 @@ def _explain_an_edge(exc, configuration):
     logged = _logged_objects(exc.details)
     if not labels or (logged and not logged & set(labels)):
         return
+    _say_it_rests_on_an_edge(exc, labels, REST_REMEDY_SUPPORTS if configuration.supports_on else REST_REMEDY)
+
+
+def _say_it_rests_on_an_edge(exc, labels, remedy):
     exc.error_code = "slice.rests_on_an_edge"
     exc.message = REST_MESSAGE.format(label=labels[0])
     exc.where = dict(exc.where, instance=labels[0])
-    exc.remedy = REST_REMEDY_SUPPORTS if configuration.supports_on else REST_REMEDY
+    exc.remedy = remedy
     exc.details = f"resting on no face of its own: {', '.join(labels)}\n{exc.details}"
+
+
+def _explain_an_edge_on_a_raft(exc, configuration):
+    """With a raft and supports off the same instance fails otherwise: Orca prints the raft,
+    finds nothing in the instance's own first layers and says "empty layer between 1.2 and
+    1.78", heights that count the raft. When the gap it names starts no higher than the raft
+    lifts the instance, and that instance rests on no face of its own, there is no gap in the
+    part to repair: the report says what the same instance's does without a raft."""
+    try:
+        labels = resting_on_no_face(configuration)
+    except Exception:          # noqa: BLE001 - the explanation is a help, never a new failure
+        return
+    if exc.where.get("instance") not in labels or exc.where["height_mm"] > configuration.raft_lift_mm + 0.01:
+        return
+    del exc.where["height_mm"]         # a height that counts the raft, not one of the part's
+    exc.orca_sentence = None
+    named = exc.where["instance"]
+    _say_it_rests_on_an_edge(exc, [named] + [label for label in labels if label != named], REST_REMEDY_RAFT)
 
 
 def run_plate_configuration(configuration, scratch, stop=None, on_progress=None):

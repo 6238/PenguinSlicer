@@ -4,7 +4,7 @@
 // in agreement by the shared plates of contracts/examples/placement/. The margin and the height
 // are judged on each instance's footprint, the spacing on its shadow ("The spacing rule:
 // shadows"; shadow.js).
-import { EPS_MM, MARGIN_MM, SPACING_MM, SPACING_SUPPORTS_MM } from './constants.js';
+import { EPS_MM, MARGIN_MM, SPACING_MM, SPACING_RAFT_MM, SPACING_SUPPORTS_MM } from './constants.js';
 import { bounds, convexHull2d, cosSin, distance, simplified, turnedOutline } from './outline.js';
 import { shadowDistance, shadowOf } from './shadow.js';
 import { instanceMatrix } from './turn.js';
@@ -24,9 +24,11 @@ export function supportsOn(plateConfiguration, profileValue) {
 }
 
 // The plate the rules are judged on: the printable area's corners `min` and `max` and its
-// `height`, from the printer's profile, with the margin and the spacing the supports ask for.
-export function plateOf({ min, max, height }, supports) {
-  return { min, max, height, margin: MARGIN_MM, spacing: supports ? SPACING_SUPPORTS_MM : SPACING_MM, supports };
+// `height`, from the printer's profile (less what a raft lifts the instances), with the margin
+// and the spacing the supports or a raft ask for.
+export const spacingOf = (supports, raft) => (supports ? SPACING_SUPPORTS_MM : raft ? SPACING_RAFT_MM : SPACING_MM);
+export function plateOf({ min, max, height }, supports, raft = false) {
+  return { min, max, height, margin: MARGIN_MM, spacing: spacingOf(supports, raft), supports };
 }
 
 // `<name> #<n>`, the part's name reduced as the slice service reduces it: each character (each

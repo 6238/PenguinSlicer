@@ -10,10 +10,11 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import no_real_limits
+from slow_and_stuck import waiting_for
+
 #: The fake ingest's key, made up: 32 hexadecimal digits, as a DSN's key is.
 KEY = "5e" * 16
-#: The longest a held request waits for its release: a hang guard only.
-HOLD_GUARD_S = 10
 
 
 class FakeIngest:
@@ -33,6 +34,7 @@ class FakeIngest:
 
     def start(self):
         ingest = self
+        no_real_limits.held[0] = self.hold
 
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *_args):
@@ -44,14 +46,16 @@ class FakeIngest:
                     body = gzip.decompress(body)
                 ingest._took(self.path, dict(self.headers), body)
                 if ingest.hold:
-                    ingest._released.wait(HOLD_GUARD_S)
+                    ingest._released.wait()
                 self.send_response(ingest.status)
                 self.send_header("Content-Length", "2")
                 self.end_headers()
                 self.wfile.write(b"{}")
 
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+        # `poll_interval`: how long a stop may wait, half a second by default.
+        threading.Thread(target=self._server.serve_forever, kwargs={"poll_interval": 0.01},
+                         daemon=True).start()
 
     def _took(self, path, headers, body):
         items = parse_envelope(body)
@@ -62,21 +66,21 @@ class FakeIngest:
         self.received.set()
 
     def release(self):
+        no_real_limits.held[0] = False
         self._released.set()
 
-    def wait_for(self, predicate, guard_s=HOLD_GUARD_S):
-        """Block until `predicate(items)` holds; the bound is a hang guard only."""
-        with self._changed:
-            if not self._changed.wait_for(lambda: predicate(self.items), guard_s):
-                raise AssertionError(f"the fake ingest never received what was waited for; "
-                                     f"it holds {[h.get('type') for h, _ in self.items]}")
+    def wait_for(self, predicate):
+        """Block until `predicate(items)` holds."""
+        with self._changed, waiting_for(lambda: "an item at the fake ingest, which holds "
+                                                f"{[h.get('type') for h, _ in self.items]}"):
+            self._changed.wait_for(lambda: predicate(self.items))
 
     def of_type(self, kind):
         with self._changed:
             return [payload for header, payload in self.items if header.get("type") == kind]
 
     def stop(self):
-        self._released.set()
+        self.release()
         if self._server is not None:
             self._server.shutdown()
             self._server.server_close()

@@ -150,7 +150,7 @@ class Connector(wire.Process):
     def __init__(self, home, session, *, now, wall, sleep, printers, code=CODE, new_codes=(),
                  rand=(0.5,), seconds=None, additions='at_once', points=(), at_point=None,
                  check=lambda address, ports, serial: 'applied', said=lambda line: None,
-                 sends=lambda path, body: None, start=None, guard_s=wire.GUARD_SECONDS,
+                 sends=lambda path, body: None, start=None, guard_s=None,
                  record=None, answers=None, **opened):
         self.home = str(home)
         self.settings = SettingsFile(os.path.join(self.home, 'config.toml'))

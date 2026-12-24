@@ -11,7 +11,7 @@ import threading
 
 import pytest
 
-from front_fakes import BACKSTOP_S, Announcer, FakeClock
+from front_fakes import Announcer, FakeClock
 from penguin_front import streams as streaming
 from sliced_helpers import (DONE, ENDED, GROUP, JOB, OTHER, SLICE_EVENTS, USER, Told,  # noqa: F401
                             app, at, bucket, client, context, done, get, log, queued,
@@ -84,7 +84,7 @@ class Reader:
 
     def wait_for_end(self):
         self.wait(lambda r: r.ended, "the stream's end")
-        self._thread.join(BACKSTOP_S)
+        self._thread.join()
 
 
 def open_stream(client, job=JOB, close_after=None):

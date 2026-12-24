@@ -268,11 +268,9 @@ class TestWhatTheCommandsSay(EntryTestCase):
     def test_no_sentence_names_python_m_or_backend(self):
         """Every string of the package a person can read (not a docstring, not an option's
         own name), and the help of each command."""
-        for path in sorted(PACKAGE.glob('*.py')):
-            for line, text in readable_strings(path):
-                with self.subTest(file=path.name, line=line):
-                    self.assertNotIn('python -m', text)
-                    self.assertNotIn('--backend', text)
+        self.assertEqual([(path.name, line, text) for path in sorted(PACKAGE.glob('*.py'))
+                          for line, text in readable_strings(path)
+                          if 'python -m' in text or '--backend' in text], [])
         for argv in ([], ['pair'], ['run'], ['status']):
             out = io.StringIO()
             with mock.patch('sys.stdout', out), self.assertRaises(SystemExit):
@@ -285,9 +283,9 @@ class TestWhatTheCommandsSay(EntryTestCase):
 def readable_strings(path):
     """(line, text) of every string constant of a module but its docstrings and the first
     argument of `add_argument` (an option's own name)."""
-    tree = ast.parse(path.read_text(encoding='utf-8'))
+    nodes = list(ast.walk(ast.parse(path.read_text(encoding='utf-8'))))
     skipped = set()
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             body = node.body
             if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value,
@@ -295,7 +293,7 @@ def readable_strings(path):
                 skipped.add(id(body[0].value))
         if isinstance(node, ast.Call) and getattr(node.func, 'attr', '') == 'add_argument':
             skipped.update(id(arg) for arg in node.args[:1])
-    return [(node.lineno, node.value) for node in ast.walk(tree)
+    return [(node.lineno, node.value) for node in nodes
             if isinstance(node, ast.Constant) and isinstance(node.value, str)
             and id(node) not in skipped]
 
@@ -442,7 +440,7 @@ class TestConnectorStarted(EntryTestCase):
                    'print(p.CODE_OF, m.CODE_OF)\n')
         done = subprocess.run(
             [sys.executable, '-I', '-c', f'import sys; sys.path.insert(0, {str(folder)!r})\n'
-             + program], capture_output=True, text=True, timeout=60,
+             + program], capture_output=True, text=True, timeout=None,
             env={'PYTHONPATH': os.pathsep.join(sys.path)})
         self.assertEqual(done.stdout.split(), ['fedcba987654', 'fedcba987654'], done.stderr)
 

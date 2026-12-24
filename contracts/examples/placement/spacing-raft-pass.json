@@ -1,0 +1,37 @@
+{
+  "description": "Two brackets 8.01 mm apart on a raft with supports off",
+  "plate_configuration": {
+    "plate_id": "e74934ef-baf7-5a08-8fea-bd75271646b6",
+    "submission_id": "ba4ecd8b-afcb-5755-888c-e04ff349098a",
+    "parts": {
+      "bracket": {
+        "name": "Bracket",
+        "sha256": "f41155dd67adfc26a035de3b56c4997cae15252645388c8f583a1c74ec85f893",
+        "units": "mm"
+      }
+    },
+    "instances": [
+      {
+        "ref": "bracket",
+        "orientation": "+z",
+        "angle": 0,
+        "x": 100.0,
+        "y": 160.0
+      },
+      {
+        "ref": "bracket",
+        "orientation": "+z",
+        "angle": 0,
+        "x": 148.01,
+        "y": 160.0
+      }
+    ],
+    "overrides": {
+      "enable_support": "0",
+      "raft_layers": "3"
+    }
+  },
+  "expected": {
+    "accepted": true
+  }
+}

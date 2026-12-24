@@ -90,7 +90,4 @@ echo "$said"
 if [ -n "${PENGUIN_CONNECTOR_CODE:-}" ]; then
     [[ "$said" == "penguinslicer-connector code $PENGUIN_CONNECTOR_CODE"* ]]
 fi
-if grep -aq "the harness went away without close" "out/$file"; then
-    echo "build.sh: out/$file holds the test build's end of the wire" >&2
-    exit 1
-fi
+"$python" scripts/shipped.py "out/$file"

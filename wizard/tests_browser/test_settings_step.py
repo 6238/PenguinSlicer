@@ -83,7 +83,7 @@ def test_picking_a_filament_picks_its_first_profile_and_clears_the_changes_and_t
     assert not page.locator("#p-profile-clears").is_visible()
     page.select_option("#ov-walls", "6")
     assert page.locator("#p-profile-clears").text_content() == "⚠Changing the filament or the profile clears your change."
-    page.select_option("#ov-brim", "no_brim")
+    page.select_option("#ov-adhesion", "no_brim")
     assert page.locator("#p-profile-clears").inner_text().endswith("clears your 2 changes.")
     pick_filament(page, "PETG-CF")
     assert page.locator("#p-profile").input_value() == "Stiff bracket"
@@ -97,9 +97,9 @@ def test_picking_a_filament_picks_its_first_profile_and_clears_the_changes_and_t
 def test_the_quick_changes_show_the_profiles_values_and_write_into_the_shared_changes(settings_page):
     w = settings_page()
     page = w.page
-    assert [page.locator(f"#ov-{q} option").all_inner_texts() for q in ("infill", "walls", "supports", "brim")] == [
+    assert [page.locator(f"#ov-{q} option").all_inner_texts() for q in ("infill", "walls", "supports", "adhesion")] == [
         ["10 %", "15 %", "20 %", "30 %", "40 %", "50 %", "90 %", "100 %"], ["2", "3", "4", "5", "6"],
-        ["Off", "On (tree, auto)"], ["Auto", "Off", "Outer only"]]
+        ["Off", "On (tree, auto)"], ["Auto", "Brim", "Raft", "Off"]]
     infill = page.locator("#ov-infill")
     assert (infill.get_attribute("data-tip") or infill.get_attribute("title")) == "Sparse infill density in advanced settings"
     # Structural: 4 walls and 40 % infill of its own
@@ -119,7 +119,7 @@ def test_a_profile_value_off_a_menus_list_is_its_top_entry_and_chosen(settings_p
     assert w.page.locator("#ov-infill").input_value() == "35%"
 
 
-MENUS = ["#p-filament", "#p-profile", "#ov-infill", "#ov-walls", "#ov-supports", "#ov-brim"]
+MENUS = ["#p-filament", "#p-profile", "#ov-infill", "#ov-walls", "#ov-supports", "#ov-adhesion"]
 # The menus that are the browser's own <select>, with the panel's chevron drawn on them: every menu
 # but Filament, the wizard's own menu of rows from several printers (unit 2W3), whose chevron is
 # an element of its own (test_settings_printer.py).
@@ -172,10 +172,10 @@ def test_the_changes_box_takes_the_buttons_place_and_its_line_opens_advanced_set
     assert page.locator("#adv-entry").is_visible()
     assert not page.locator("#adv-effect").is_visible()
     assert page.locator("#btn-advanced").inner_text() == "Advanced settings"
-    page.select_option("#ov-brim", "no_brim")
+    page.select_option("#ov-adhesion", "no_brim")
     assert not page.locator("#adv-entry").is_visible()
     assert page.locator("#adv-effect strong").inner_text() == "1 setting changed from Structural"
-    assert page.locator("#adv-effect li").all_inner_texts() == ["Others › Brim: Off (profile Auto)"]
+    assert page.locator("#adv-effect li").all_inner_texts() == ["Others › Bed adhesion: Off (profile Auto)"]
     assert page.locator("#adv-effect-btn").inner_text() == "Advanced settings"
     line = page.locator("#chg-line-brim_type")
     assert (line.get_attribute("data-tip") or line.get_attribute("title")) == "Open advanced settings at Brim type"
@@ -214,6 +214,9 @@ def test_advanced_settings_draw_a_control_for_each_kind_and_number_form_of_the_e
         "outer_wall_speed": ["input", "number", "any", "0", "", "mm/s"],
         "enable_support": ["select", "select-one", "", "", "", ""],
         "support_type": ["select", "select-one", "", "", "", ""],
+        "raft_layers": ["input", "number", "1", "0", "100", "layers"],
+        "raft_contact_distance": ["input", "number", "any", "0", "", "mm"],
+        "support_top_z_distance": ["input", "number", "any", "0", "", "mm"],
         "brim_type": ["select", "select-one", "", "", "", ""],
     }
     assert page.locator("#adv-enable_support option").all_inner_texts() == ["Off", "On"]
@@ -542,7 +545,7 @@ def test_the_changes_survive_a_refresh_and_advanced_settings_reopen(settings_pag
 def test_the_step_and_advanced_settings_have_no_sideways_scroll(settings_page, width):
     w = settings_page(width)
     w.page.select_option("#ov-walls", "6")
-    w.page.select_option("#ov-brim", "no_brim")
+    w.page.select_option("#ov-adhesion", "no_brim")
     assert no_sideways_scroll(w.page) == []
     open_advanced(w)
     assert no_sideways_scroll(w.page) == []

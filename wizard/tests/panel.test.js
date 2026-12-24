@@ -204,15 +204,15 @@ test('a third line names the plate\'s target and the nozzle chosen, a printer ty
 test('while there are changes, the pill counts them, and the change details hold one line for each', () => {
   const changes = [
     { section: 'Quality', label: 'Resolution', value: '0.014 mm', profile: '0.012 mm' },
-    { section: 'Others', label: 'Brim', value: 'Off', profile: 'Auto' },
+    { section: 'Others', label: 'Bed adhesion', value: 'Off', profile: 'Auto' },
   ];
   const model = summaryModel('settings', plate({ changes }));
   assert.deepEqual(model.pill, {
     text: '+2 changes', tip: 'The settings changed from Structural',
-    lines: ['Quality › Resolution: 0.014 mm (profile 0.012 mm)', 'Others › Brim: Off (profile Auto)'],
+    lines: ['Quality › Resolution: 0.014 mm (profile 0.012 mm)', 'Others › Bed adhesion: Off (profile Auto)'],
   });
   assert.equal(summaryModel('settings', plate({ changes: changes.slice(0, 1) })).pill.text, '+1 change');
-  assert.equal(changeLine(changes[1]), 'Others › Brim: Off (profile Auto)');
+  assert.equal(changeLine(changes[1]), 'Others › Bed adhesion: Off (profile Auto)');
 });
 
 // --- the tooltip

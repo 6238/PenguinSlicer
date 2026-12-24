@@ -798,7 +798,7 @@ How to run them again:
 ```
 make -C slice test-parallel WORKERS=2
 make -C front test-parallel WORKERS=2
-make -C delivery test-parallel
+make -C delivery test-parallel WORKERS=2
 make -C wizard test
 make -C wizard test-browser
 make -C together test
@@ -808,6 +808,6 @@ python3 contracts/scripts/check_user_words.py
 python3 contracts/scripts/make_nesting_plates.py --check
 ```
 
-Printer delivery's `test-parallel` always runs on two workers. The two runs with the real Orca
+Each fast suite runs on half the machine's processors unless `WORKERS` is set. The two runs with the real Orca
 are run one after the other, never together; `make -C together test-orca` takes the
 real-Orca lock itself.

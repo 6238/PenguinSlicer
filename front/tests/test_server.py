@@ -78,19 +78,19 @@ def run_served(tmp_path, clock, environment, use, with_server=False, relay_packa
         stderr=io.StringIO(), clock=clock, on_listening=ready,
         relay_package=relay_package)))
     thread.start()
-    assert listening.wait(10)
+    assert listening.wait()
     port = int(servers[0].effective_port)
     try:
         use(port, servers[0]) if with_server else use(port)
     finally:
         stop_server(servers[0])
-        thread.join(10)
+        thread.join()
     return [json.loads(line) for line in stdout.getvalue().splitlines()], result, port
 
 
 def test_the_front_server_answers_over_http_writes_its_start_line_and_stops(tmp_path, clock):
     def use(port):
-        answer = httpx.get(f"http://127.0.0.1:{port}/nothing", timeout=10)
+        answer = httpx.get(f"http://127.0.0.1:{port}/nothing", timeout=None)
         assert answer.status_code == 404
         assert answer.json()["code"] == "front.no_such_request"
         assert answer.headers["X-PenguinSlicer-Version"] == VERSION
@@ -116,7 +116,9 @@ def test_with_a_relay_the_start_line_names_the_code_id_and_build_time_of_the_con
         tmp_path, clock):
     import relay_fake
     from front_helpers import environ as relay_environ
+    from front_helpers import make_connector
 
+    make_connector(tmp_path / "connector")
     lines, result, _port = run_served(
         tmp_path, clock, relay_environ(tmp_path, PENGUIN_VERSION=VERSION), lambda port: None,
         relay_package=relay_fake)
@@ -262,7 +264,7 @@ def open_page_stream(port, job):
     `job`; gives the client and the open answer once its first two events are read."""
     from front_helpers import DEV_GROUP
 
-    page = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10)
+    page = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=None)
     assert page.get("/signin").status_code == 302
     answer = page.send(page.build_request("GET", f"/api/slices/{job}/events",
                                           headers=DEV_GROUP), stream=True)
@@ -332,7 +334,8 @@ def test_the_running_servers_stop_ends_each_pages_progress_stream_before_its_sto
     events = [line["event"] for line in lines]
     [closed] = [line for line in lines if line["event"] == "stream_closed"]
     assert closed["why"] == "stopping" and closed["slice"] == "j1"
-    assert events.index("stream_closed") < events.index("stop") == len(events) - 1
+    # Not "the last line": the thread that follows the slice job may begin, and say so, after it.
+    assert events.index("stream_closed") < events.index("stop")
 
 
 @pytest.mark.parametrize("stop_s, bound", [(None, 10), ("4", 4), ("60", 10)])
@@ -370,7 +373,6 @@ def test_a_stop_that_cut_a_storing_short_says_so_before_its_stop_line(tmp_path, 
 
 def test_the_running_server_collects_at_start_and_gathers_the_slice_services_lines(
         tmp_path, clock, standin, monkeypatch):
-    from front_fakes import BACKSTOP_S
     from penguin_front.buckets import FolderBucket
     from sliced_helpers import FILE, SUMMARY, done, requests_to, write_submitted
 
@@ -384,7 +386,7 @@ def test_the_running_server_collects_at_start_and_gathers_the_slice_services_lin
     def use(port):
         health_checked(port)
         ctx = built[0][0].extensions["penguin_front"]
-        assert ctx["collector"].collected.wait(BACKSTOP_S)
+        assert ctx["collector"].collected.wait()
         standin.changes.wait_for(lambda: requests_to(standin, "DELETE", "/slices/jdone/file"),
                                  "the collected file's delete")
         ctx["gatherer"].loop.wait_for_runs(1)
@@ -444,7 +446,7 @@ def test_a_sigterm_while_serving_ends_the_serving_with_the_stop_line(tmp_path, c
 
     def answered_then_stopped(port):
         # An answer over HTTP shows the loop is serving; the signal then reaches it there.
-        answered.append(httpx.get(f"http://127.0.0.1:{port}/nothing", timeout=10).status_code)
+        answered.append(httpx.get(f"http://127.0.0.1:{port}/nothing", timeout=None).status_code)
         os.kill(os.getpid(), signal.SIGTERM)
 
     status = serve(parse_args(["serve", "--port", "0"]),
@@ -593,7 +595,7 @@ def test_a_second_stop_during_the_stop_still_writes_what_the_log_gathered(tmp_pa
 def head_only(port, method, path, length):
     """Send a request's head stating `length` bytes of body and none of the body; give the
     answer's status, headers (lower-cased) and JSON body, once the server has closed."""
-    with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+    with socket.create_connection(("127.0.0.1", port), timeout=None) as connection:
         connection.sendall(f"{method} {path} HTTP/1.1\r\nHost: h\r\nContent-Length: {length}\r\n"
                            "Content-Type: application/octet-stream\r\n\r\n".encode("latin-1"))
         answer = b""
@@ -667,7 +669,7 @@ def test_a_request_the_web_server_cannot_parse_keeps_its_own_refusal(tmp_path, c
     answers = []
 
     def use(port):
-        with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+        with socket.create_connection(("127.0.0.1", port), timeout=None) as connection:
             connection.sendall(b"GET / HTTP/1.1\r\nHost: h\r\nContent-Length: x\r\n\r\n")
             answer = b""
             while chunk := connection.recv(65536):
@@ -717,7 +719,7 @@ def served(tmp_path, clock):
     port = int(server.effective_port)
 
     def send(target):
-        with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+        with socket.create_connection(("127.0.0.1", port), timeout=None) as connection:
             connection.sendall(f"GET {target} HTTP/1.1\r\nHost: h\r\n"
                                "Connection: close\r\n\r\n".encode("latin-1"))
             answer = b""
@@ -730,7 +732,7 @@ def served(tmp_path, clock):
         yield send
     finally:
         stop_server(server)
-        thread.join(10)
+        thread.join()
         # The web server's own threads end with it, as `serve` ends them, so that no test
         # leaves threads behind for the next to count against the limit on memory.
         server.task_dispatcher.shutdown()

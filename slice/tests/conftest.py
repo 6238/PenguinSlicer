@@ -5,7 +5,6 @@ temporary directory: a test that forgets to replace subprocess.run can never sta
 real Orca (the placeholder is not executable, so the slice fails at once with
 "The slicer could not be started."), and no test depends on whether Orca is installed.
 """
-import signal
 import sys
 from pathlib import Path
 
@@ -13,36 +12,36 @@ import pytest
 
 TESTS = Path(__file__).resolve().parent
 SCRIPTS = TESTS.parent / "scripts"
-for _path in (TESTS, SCRIPTS):          # helpers.py and the scripts, for every worker and import mode
+SUPPORT = TESTS.parents[1] / "test_support"         # what the suites of several components share
+for _path in (TESTS, SCRIPTS, SUPPORT):  # helpers.py and the scripts, for every worker and import mode
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
 
-HANG_S = 20     # no test of this suite runs a second; one still running after this is hung
+pytest.register_assert_rewrite("slow_and_stuck")     # a plugin, imported by the helpers first
+import no_real_limits  # noqa: E402  (found through the paths above)
+import routes_once  # noqa: E402
 
+routes_once.install()     # before any application is made
 
-class Hung(BaseException):
-    """Not an Exception: no `except Exception` in the code under test can swallow it."""
+no_real_limits.install()
+pytest_plugins = ["slow_and_stuck"]      # no limit of time on a test
 
 
 @pytest.fixture(autouse=True)
-def no_test_can_hang():
-    """A test still running after HANG_S fails with a message saying it hung, instead of
-    hanging the suite. A SIGALRM in this process (tests run in the main thread, also under
-    xdist) raises in whatever the test waits on; slicer.run_process's own cleanup then kills
-    the stand-in's group, and the stand-in ends itself in any case (fake_orca.LIMIT_S).
-    The tests that wait on a stand-in only a stop can end are bounded themselves, in
-    FAILSAFE_S (helpers.bounded), with a message naming what never happened."""
-    def hung(signum, frame):
-        raise Hung(f"this test was still running after {HANG_S} s: it waits on a process, a thread or an event "
-                   f"that never came")
-    previous = signal.signal(signal.SIGALRM, hung)
-    signal.setitimer(signal.ITIMER_REAL, HANG_S)
-    try:
-        yield
-    finally:
-        signal.setitimer(signal.ITIMER_REAL, 0)
-        signal.signal(signal.SIGALRM, previous)
+def no_limit_on_what_must_come(monkeypatch):
+    """A limit of the slice service on something that comes, only later on a slow machine, is
+    out: the keep-alive of a quiet progress stream, the time Orca is given after SIGTERM, and
+    at the stop the pool's shutdown and the answers being written. A limit of 0 s, or one a
+    test sets itself, holds: what it is given for never comes."""
+    from penguin_slice import __main__ as cli
+    from penguin_slice import jobs, slicer
+    monkeypatch.setattr(jobs, "WAIT_S", None)
+    monkeypatch.setattr(slicer, "STOP_GRACE_S", None)
+    within, wait_idle = cli._within, cli.InFlight.wait_idle
+    monkeypatch.setattr(cli, "_within", lambda action, seconds: within(action, None if seconds else 0))
+    monkeypatch.setattr(cli.InFlight, "wait_idle",
+                        lambda self, seconds: wait_idle(self, None if seconds else 0))
 
 
 @pytest.fixture(autouse=True)
@@ -64,6 +63,28 @@ def progress_timers(monkeypatch):
     made = ManualTimers()
     monkeypatch.setattr(jobs, "PROGRESS_TIMER", made)
     return made
+
+
+@pytest.fixture(scope="session")
+def _assembled_profiles(tmp_path_factory):
+    return tmp_path_factory.mktemp("assembled-profiles")
+
+
+@pytest.fixture(autouse=True)
+def assembled_profiles(_assembled_profiles, monkeypatch):
+    """The catalog's assembled profiles of the whole run are in one folder of pytest's own, so
+    a run ended by a signal leaves nothing elsewhere; and the work folder a test's serve names
+    for them is forgotten with the test. A test of that folder sets `dir` to None."""
+    from penguin_slice import catalog
+    monkeypatch.setitem(catalog._ASSEMBLED, "root", None)
+    monkeypatch.setitem(catalog._ASSEMBLED, "dir", _assembled_profiles)
+
+
+@pytest.fixture(autouse=True)
+def stops_at_once(monkeypatch):
+    """serve's web server ends within a hundredth of a second of being asked, not half."""
+    from penguin_slice import __main__ as cli
+    monkeypatch.setattr(cli, "HTTP_STOP_CHECK_S", 0.01)
 
 
 @pytest.fixture(autouse=True)

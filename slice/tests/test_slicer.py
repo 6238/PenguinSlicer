@@ -834,7 +834,7 @@ class TestTheWatchdogsLastReadingOnTheProgressLine:
         import threading
         from concurrent.futures import ThreadPoolExecutor
 
-        from helpers import FAILSAFE_S, ManualTimers, install_fake_orca, make_part, open_gate
+        from helpers import ManualTimers, install_fake_orca, make_part, open_gate
         from penguin_slice.errors import error_report
         from penguin_slice.jobs import JobPool
         from penguin_slice.plate_3mf import write_plate_3mf
@@ -865,7 +865,7 @@ class TestTheWatchdogsLastReadingOnTheProgressLine:
         pool = JobPool(worker, executor=executor, log=logs.append, error_report=error_report, progress_timer=timers,
                        progress_s=5)
         pool.submit(describe={"user_key": "user-a", "memory_ceiling_mb": 8})
-        return pool, logs, timers, executor, lambda: open_gate(out), at_mesh, FAILSAFE_S
+        return pool, logs, timers, executor, lambda: open_gate(out), at_mesh, None
 
     def test_three_readings_give_the_last_resident_figure_and_the_highest_peak(self, tmp_path, monkeypatch):
         import threading
@@ -877,7 +877,7 @@ class TestTheWatchdogsLastReadingOnTheProgressLine:
                 # Asked a fourth time: the watchdog has kept the third. Held here, so the test
                 # reads the line before any later reading.
                 third.set()
-                go.wait(10)
+                go.wait()
                 return readings[-1]
             taken.append(readings[len(taken)])
             return taken[-1]

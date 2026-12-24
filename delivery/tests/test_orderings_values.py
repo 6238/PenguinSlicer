@@ -14,9 +14,6 @@ import pytest
 from orderings import World, values
 from service_fakes import ALEX
 
-#: The real seconds a test waits for the request's thread: a ceiling, reached only by a test
-#: that is already failing.
-CEILING_S = 10.0
 
 
 class Fetch:
@@ -32,7 +29,7 @@ class Fetch:
         self.answer = bench.relay.printer_values(ALEX, printer)
 
     def ended(self):
-        self.thread.join(CEILING_S)
+        self.thread.join()
         assert not self.thread.is_alive(), 'the request never ended'
         return self.answer
 

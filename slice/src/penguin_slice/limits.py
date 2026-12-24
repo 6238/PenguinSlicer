@@ -148,6 +148,9 @@ ENCLOSES_NOTHING_MESSAGE = ("{name} is a surface folded onto itself that enclose
                             "to print.")
 PART_TOO_LARGE_MESSAGE = ("{name} is {x} x {y} x {z} mm, larger than the printer can print in any orientation "
                           "({px} x {py} x {pz} mm).")
+# The same on a plate with a raft, which takes its own height off what the printer can print.
+PART_TOO_LARGE_RAFT_MESSAGE = ("{name} is {x} x {y} x {z} mm, larger than the printer can print on a raft in any "
+                               "orientation ({px} x {py} x {pz} mm).")
 # The same on arrival, when no plate has named a printer: tested against the largest printer.
 PART_TOO_LARGE_ANY_PRINTER_MESSAGE = ("{name} is {x} x {y} x {z} mm, larger than any printer here can print in any "
                                       "orientation (the largest prints {px} x {py} x {pz} mm).")

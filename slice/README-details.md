@@ -217,7 +217,7 @@ sleeps or waits a number of seconds: time passes through a fake clock the test m
 time limit's timer is `slicer.TIMER` replaced, Orca is `tests/fake_orca.py`, and where
 events race or cross a connection (a stream and a stop, a replacement and a running Orca,
 a restart and a fetch) fakes put them in an exact order and the test waits on an event,
-never on a duration, behind `helpers.FAILSAFE_S`.
+never on a duration.
 
 **Open items.** Each item the guide still lists as undecided or unmeasured is named below
 where it bears on the work, in one line with a link to it in the guide. Nothing is built
@@ -1019,7 +1019,13 @@ empty first layer and can't be printed. Please Cut the bottom or enable supports
 inside a `SlicingErrors` whose own text, "Errors", is all it prints, and written to no file;
 its debug log adds "It seems object Bracket #1 has floating regions" with supports off. It
 fails so with supports off and with tree or normal supports on, and slices with supports and
-a raft of two layers (a raft alone gives `slice.empty_layers`). Lowering the part into the
+a raft. With a raft alone Orca says something else, since the raft's layers come first: an empty
+layer just above the raft, which would read as `slice.empty_layers` and send the user to repair a
+sound part. `plate_configuration._explain_an_edge_on_a_raft` therefore gives such a gap, starting
+no higher than [the raft lift](#rafts) under an instance that rests on no face of its own, as
+`slice.rests_on_an_edge` too. Its remedy names only what is missing: `REST_REMEDY` both, or
+`REST_REMEDY_SUPPORTS` with supports on (the raft), or `REST_REMEDY_RAFT` with a raft (supports).
+Lowering the part into the
 plate changes nothing, since Orca puts every object's lowest point on the plate. The placement
 check accepts such a plate, since its footprint is sound, and the wizard's agrees; the slice
 service explains Orca's failure instead (`slice.rests_on_an_edge`: on a -100 failure with no
@@ -1346,8 +1352,8 @@ job's files; unset, as on one machine, Orca runs as the slice service's own user
   pass-through stops at the first folder the slice service does not own, so a file elsewhere
   is reachable only when every folder above it already lets other users through: `/app`
   does, `/tmp` does not (it is the slice service's alone, 1770), and the catalog's assembled
-  profiles live in a folder of `/tmp` (`catalog._assembled_file`), read by the slice service
-  only. Seen Thu 2026-12-17 05:45 PT: the release of `183890e5` handed Orca the assembled
+  profiles live in a folder the slice service alone may read (`catalog._assembled_file`; then
+  in `/tmp`, now in the work folder). Seen Thu 2026-12-17 05:45 PT: the release of `183890e5` handed Orca the assembled
   printer and filament profiles from that folder, and on Railway every slice failed with
   `slice.orca_crashed`, Orca ending on SIGABRT after `boost::filesystem::status: Permission
   denied` on `/tmp/penguin-slice-profiles-…/printer-….json`, while every suite on a machine
@@ -1588,12 +1594,15 @@ settings, its own, `nozzle_volume_type` written for every extruder as the flow's
 `FLOW_VARIANT_WORDS`, and the plate, `curr_bed_type` `BED_TYPE` "Textured PEI Plate" and
 `default_bed_type` `BED_TYPE_ENUM` "4"), and a filament profile from its catalog filament's
 file (`shared` with its own `settings`). Orca reads each from a file this process writes
-once (`Catalog.profile_path`, `_assembled_file`): into a folder of its own made with
-`tempfile.mkdtemp` (`penguin-slice-profiles-*`), named by its content's hash, written again
-if removed, the folder removed when the process ends. A set of Orca print settings is read
-from its catalog file. So `slicer.SliceProfiles` stays three paths. The folder is in `/tmp`,
-which in the slice container is the slice service's alone, so only the slice service reads
-it; a slice job hands Orca its own copies in its scratch folder
+once (`Catalog.profile_path`, `_assembled_file`): into a folder of its own
+(`penguin-slice-profiles-<pid>-<start time>-*`, made by `scratch.make_scratch`), named by its
+content's hash, written again if removed, the folder removed when the process ends. `serve`
+puts the folder in its work folder (`catalog.assemble_under`), any other use in the temporary
+folder. A process ended by SIGKILL removes nothing, so its folder goes at the next service's
+start on that work folder (`clean_stale_scratch`), or when the next process makes its own
+folder beside it. A set of Orca print settings is read from its catalog file. So
+`slicer.SliceProfiles` stays three paths. The folder is its maker's alone (0700), so only the
+slice service reads it; a slice job hands Orca its own copies in its scratch folder
 ([Orca as a Unix user of its own](#orca-as-a-unix-user-of-its-own), which also says what
 happened on Thu 2026-12-17 when it did not).
 
@@ -1661,8 +1670,8 @@ failure. Since the catalog writes `nozzle_volume_type` for the flow sliced for, 
 reads back the plate configuration's `nozzle_flow` (or its default): "high flow" means the
 profile's High Flow variant was selected, a value the slice service writes, not one Orca
 chose. `printer_model`, as a non-blank text, or `null`.
-`test_every_catalog_printer_has_a_nozzle_diameter_and_a_volume_type_and_every_filament_a_type`
-holds that the catalog gives all three for every printer and filament. With the real Orca,
+`test_every_catalog_printer_has_a_nozzle_diameter_and_a_volume_type` and
+`test_every_catalog_filament_has_a_type` hold that the catalog gives all three for every printer and filament. With the real Orca,
 `tests_orca/test_catalog_nozzles.py` slices the H2S's 0.4 mm standard nozzle and the A1's
 0.4 mm nozzle and holds the summary's diameter, flow and model. A sliced file the
 pinned Orca wrote for the H2S 0.6 mm printer (read on Sat 2026-12-05) agrees: its
@@ -2091,12 +2100,15 @@ Only the process profile's values are replaced
 `per_variant` setting's one value once for each variant of the profile's
 `print_extruder_variant` (once when it lists none). No setting of the pinned Orca is
 `per_variant`. Supports are on when `overrides` sets `enable_support` to `"1"`, or does not
-set it and the process profile's own value is `"1"`: that one question decides
-`SPACING_SUPPORTS_MM` and the supports factor of both estimates. Other settings that make an
-instance need more room (a wide brim, a raft, printing one object at a time) are not known
+set it and the process profile's own value is `"1"`: that question decides
+`SPACING_SUPPORTS_MM` and the supports factor of both estimates. `raft_layers`, read in the same
+way, decides the rest of the placement rules ([Rafts](#rafts)). Other settings that make an
+instance need more room (a wide brim, a raft widened by its expansion settings, printing one
+object at a time) are not known
 to the placement check, and Orca refuses such a plate with `slice.orca_too_close`. The four
 quick changes of the wizard's Settings step are ordinary settings (`sparse_infill_density`,
-`wall_loops`, `enable_support` with `support_type` `tree(auto)`, `brim_type`).
+`wall_loops`, `enable_support` with `support_type` `tree(auto)`, and for Bed adhesion `brim_type`
+or `raft_layers` with the values a raft needs).
 
 **Found with the real Orca.** Bambu Lab's process profiles hold some speeds as a list of
 two values, one for each extruder variant (the 0.30 mm Standard profile for the 0.6 mm
@@ -2354,14 +2366,16 @@ agree byte for byte. `slicer.slice_stl` slices it alone with the default set and
 [the wizard's placement rules](../wizard/README.md#the-placement-rules-and-what-each-problem-says).)
 The set's folder, file form, plates, parts and agreement are fixed in
 [Shared plates for the placement checks](../contracts/plate-configuration.md#shared-plates-for-the-placement-checks).
-`contracts/examples/placement/` holds 21 plates, one JSON file each with `description`,
-`plate_configuration` and `expected`. The first 13, written by this component's script:
+`contracts/examples/placement/` holds 25 plates, one JSON file each with `description`,
+`plate_configuration` and `expected`. The 17 written by this component's script:
 
 | Rule | Passes | Fails |
 |---|---|---|
 | The 3 mm margin | `margin-pass.json` (3.01 mm inside the left edge) | `margin-fail.json` (2.99 mm) |
 | The printable height | `height-pass.json` (`post-340.stl` standing, exactly 340 mm); `height-laid-down-pass.json` (`post-341.stl` on its side, `orientation` `+x`, `angle` 30) | `height-fail.json` (`post-341.stl` standing) |
+| The printable height on a raft | `height-raft-pass.json` (`post-338.stl` standing, 338.5 mm, the raft lift 1.50 mm) | `height-raft-fail.json` (the raft lift 1.51 mm) |
 | 5 mm apart, supports off | `spacing-pass.json` (5.01 mm) | `spacing-fail.json` (4.99 mm) |
+| 8 mm apart, supports off and a raft | `spacing-raft-pass.json` (8.01 mm) | `spacing-raft-fail.json` (7.99 mm) |
 | 12 mm apart, supports on | `spacing-supports-pass.json` (12.01 mm) | `spacing-supports-fail.json` (11.99 mm) |
 | A turned instance | `angle-pass.json` (a bracket at `angle` 37, 5.01 mm from one at 0) | `angle-fail.json` (4.99 mm) |
 | A rotation | `rotation-pass.json` (the bracket laid by `rotation` on its hull face across the L's open corner, at `angle` 15, 5.01 mm from a spacer) | `rotation-fail.json` (4.99 mm) |
@@ -2380,14 +2394,15 @@ The other 8 try shadows ([Shadows](#shadows)) and are written by
 Every plate is a whole phase 2 plate configuration over the default set (no `printer`,
 `filament` or `process`), with `plate_id` and `submission_id` made by `uuid.uuid5` from the
 file's name so that they never change, and `overrides` holding only `enable_support`
-(`"0"` or `"1"`), so that whether supports are on never depends on the process profile. Its
+(`"0"` or `"1"`), so that whether supports are on never depends on the process profile, and on
+the raft plates the raft's values, for the same reason. Its
 parts are named by the SHA-256 hashes of `contracts/examples/parts/bracket.stl`,
-`spacer.stl` (a 40 x 30 x 10 mm box), `post-340.stl` and `post-341.stl`, all in `"mm"`; the
-posts' parts are named `Post-340` and `Post-341`, so the too-tall instance is
-`Post-341 #1`.
+`spacer.stl` (a 40 x 30 x 10 mm box), `post-338.stl`, `post-340.stl` and `post-341.stl`, all in `"mm"`; the
+posts' parts are named `Post-338`, `Post-340` and `Post-341`, so the too-tall instance is
+`Post-341 #1`, or `Post-338 #1` on its raft.
 
-`scripts/make_placement_parts.py` writes the two posts (10 x 10 x 340 and 10 x 10 x 341 mm
-boxes on the origin, 12 triangles each) and every plate. It computes each position with
+`scripts/make_placement_parts.py` writes the three posts (boxes 10 x 10 mm and 338.5, 340 and
+341 mm tall on the origin, 12 triangles each) and every plate. It computes each position with
 geometry of its own from the contract's Coordinates and rotation matrix (its own convex hull,
 polygon distance and a bisection along x, positions kept to 6 decimals, so each distance is
 within 1e-6 mm of the figure plus or minus 0.01 mm), never with `plate.py`, so the placement
@@ -2669,7 +2684,8 @@ on the plate (`tests_orca/test_frc_parts.py`; Orca's `bbox_objects` includes the
 15 mm wide at the blocks).
 
 **Spacing.** Two instances' shadows ([Shadows](#shadows)) must be `SPACING_MM` (5 mm)
-apart with supports off and `SPACING_SUPPORTS_MM` (12 mm) with supports on; a plate closer
+apart with supports off, `SPACING_RAFT_MM` (8 mm) with supports off and a raft ([Rafts](#rafts)),
+and `SPACING_SUPPORTS_MM` (12 mm) with supports on; a plate closer
 than that is refused before Orca runs (`slice.placement_too_close`, naming both instances;
 with supports on the sentence says supports need the room). Measured with the pinned Orca
 and the default set on Fri 2026-11-20 between 18:26 and 18:35 PT, pairs of the real parts
@@ -2719,6 +2735,40 @@ and printing them later. A user
 interface that arranges the plate must leave `SPACING_SUPPORTS_MM` between footprints when
 supports are on ([plate-configuration.md](../contracts/plate-configuration.md)); the
 wizard's Arrange packs footprints, not shadows, and never nests.
+
+<a id="rafts"></a>**Rafts.** A plate has a raft when `raft_layers`, from `overrides` or else the
+process profile, is above 0 ([A raft](../contracts/plate-configuration.md#a-raft)).
+`print_config.raft_lift_mm` works out the raft lift, how far the raft lifts every instance;
+`plate.plate_from_printer` takes it off the printable height and gives the spacing (12, 8 or
+5 mm), and marks the plate `raft` so that the sentences say so (`plate.TOO_TALL_RAFT_MESSAGE`,
+`TOO_CLOSE_RAFT_MESSAGE` and `TOO_CLOSE_RAFT_REMEDY`, `limits.PART_TOO_LARGE_RAFT_MESSAGE`). A
+height in Orca's own words on a plate with a raft counts from the plate, the raft included.
+
+Seen with the pinned Orca on Tue 2026-12-22 and Wed 2026-12-23, with three raft layers and the
+gap of `support_top_z_distance`:
+
+- Orca draws the raft as `Support` and `Support interface` and no `Brim`, whatever `brim_type`
+  is. It reaches 3.5 mm past the part, so at the 3 mm margin it stays on the bed; the layer count
+  grows by the three raft layers, and the time and the filament are Orca's own figures of the
+  whole print.
+- The first layer of the part lies where the formula says on each printer type with each nozzle
+  tried, and with every profile of the built-in default on the H2S's 0.6 mm nozzle, on a small
+  foot, a block and a slab, with supports on and off. A raft layer is at least 0.75 of the
+  nozzle's diameter tall, so the lift is 0.60 mm on a 0.2 mm nozzle, 1.2 mm on 0.6 mm and 1.8 mm
+  on 0.8 mm, before the gap and with that profile's first layer.
+- A part taller than the printable height less the lift ends `slice.orca_failed` or
+  `slice.bad_overrides`, neither with a reason a user can act on; so the placement check refuses
+  it first.
+- Two parts 5 mm apart are refused with -101, 6 mm fails on a 0.2 mm nozzle, and 7 and 8 mm
+  slice on every nozzle tried.
+- On the 0.8 mm nozzles Orca refuses a raft with -51 while `tree_support_tip_diameter` (0.8) is
+  under `support_line_width` (0.82), as it refuses those profiles' supports; a tip as wide as the
+  line slices.
+
+Believed, since no raft was printed: how well a part holds on the raft and comes off it.
+
+Tests: `tests/test_rafts.py`, the raft plates of the shared set, and with the real Orca
+`tests_orca/test_orca.py`.
 
 <a id="shadows"></a>**Shadows.** Built for the owner's feedback on the phase 2 review,
 item 14 ([The spacing rule: shadows](../contracts/plate-configuration.md#the-spacing-rule-shadows)).
@@ -3392,7 +3442,7 @@ front server follows every unfinished slice job itself and collects its sliced f
 
 **Cleanup.** Scratch folders are removed on every way out (success,
 failure, timeout, cancel); at start the HTTP interface removes the scratch of any process
-that is no longer running (`service.clean_stale_scratch`: the folder name carries the
+that is no longer running (`scratch.clean_stale_scratch`: the folder name carries the
 process id and its start time, so a reused process id is not mistaken for the living one).
 A running slice job's record never expires.
 
@@ -4072,8 +4122,8 @@ is what `slice.orca_killed` gives but for the evidence after the detail's first 
 | `slice.part_no_volume` | checking | An uploaded part's triangles have no area, or none shares an edge with another, or its closed surface lies in one plane or encloses no volume (faces laid on top of each other). |
 | `slice.part_too_large` | checking | An uploaded part, in its units, fits the largest printer of the profile catalog in no orientation; or, when a plate configuration names it, it fits that plate's printer in no orientation (`where.part` names it). |
 | `slice.placement_off_plate` | checking | A footprint leaves the printable area less the margin. |
-| `slice.placement_too_tall` | checking | An instance is taller than the printable height. |
-| `slice.placement_too_close` | checking | Two instances' shadows are closer than `SPACING_MM` (5 mm), or `SPACING_SUPPORTS_MM` (12 mm) with supports on (see "Spacing" and [Shadows](#shadows)). The report names both instances (`where`: `instance`, `other_instance`); with supports on the sentence says supports need the room, and the remedy also offers turning supports off. The detail lists at most 20 such problems. |
+| `slice.placement_too_tall` | checking | An instance is taller than the printable height, less the raft lift on a plate with a raft ([Rafts](#rafts)). |
+| `slice.placement_too_close` | checking | Two instances' shadows are closer than `SPACING_MM` (5 mm), `SPACING_RAFT_MM` (8 mm) with a raft, or `SPACING_SUPPORTS_MM` (12 mm) with supports on (see "Spacing" and [Shadows](#shadows)). The report names both instances (`where`: `instance`, `other_instance`); with supports on the sentence says supports need the room, and the remedy also offers turning supports off. The detail lists at most 20 such problems. |
 | `slice.busy` | queued | The job queue is full. |
 | `slice.stopping` | queued | A new plate configuration after the slice service was asked to stop (HTTP 503, retryable): "The slicer is restarting.", the remedy "Your plate will be sliced as soon as the slicer is back.", exactly [the contract's example](../contracts/examples/slice-http/stopping.json). Never `slice.busy`. |
 | `slice.scratch_unwritable` | building | The plate 3MF, the process file or Orca's folders cannot be written (a full disk, a folder where an earlier run's sliced file was), or the HTTP interface cannot make a slice job's folder in its work folder or hold its parts there, or the part store cannot keep an uploaded part (HTTP 500). The upload's own sentence (`web.PART_STORE_UNWRITABLE_MESSAGE`, "The slicer could not keep this part.") leads its detail. |
@@ -4092,7 +4142,7 @@ is what `slice.orca_killed` gives but for the evidence after the detail's first 
 | `slice.print_empty` | slicing | Orca printed "The print is empty." (a part thinner than the nozzle prints): check size and thickness. Names the part when the plate has one. |
 | `slice.nothing_on_plate` | slicing | Orca's return code -50: no instance fully on the plate. |
 | `slice.orca_failed` | slicing | Any other non-zero exit, -100 without a reason the service recognises, or a code it does not know: "The slicer could not slice this plate."; Orca's words are in the detail. When Orca's debug log holds warnings it reported while slicing, the detail lists them ("orca debug log warning: ..."), never the sentence. |
-| `slice.rests_on_an_edge` | slicing | Orca's return code -100 with no reason the service recognises, on a plate where an instance touches the plate only along an edge or at a point (its part's own faces on the plate under 0.01 mm², and its section at the middle of the first layer nowhere as wide as one line of that layer), unless Orca's debug log warns of other instances only: the pinned Orca's reason, an empty first layer, reaches no file. The report names the first such instance (`where.instance`), the detail every one ("resting on no face of its own: ...") before Orca's words; the remedy lays the part on one of its own flat faces or turns on supports with a raft (with supports on, adds a raft); `action` `choose_orientation`. |
+| `slice.rests_on_an_edge` | slicing | Orca's return code -100 with no reason the service recognises, on a plate where an instance touches the plate only along an edge or at a point (its part's own faces on the plate under 0.01 mm², and its section at the middle of the first layer nowhere as wide as one line of that layer), unless Orca's debug log warns of other instances only: the pinned Orca's reason, an empty first layer, reaches no file. The report names the first such instance (`where.instance`), the detail every one ("resting on no face of its own: ...") before Orca's words; the remedy lays the part on one of its own flat faces, or turns Supports on and sets Bed adhesion to Raft, naming only the one missing; `action` `choose_orientation`. Also Orca's empty layer just above a raft under such an instance, with supports off. |
 | `slice.no_output` | slicing | Orca exited 0 without writing the sliced file. |
 | `slice.unreadable_output` | slicing | The sliced file is not a zip (also a directory entry asking for a zip version the reader does not know), an entry fails its checksum, a plate's sliced file has no `Metadata/plate_1.json`, or that entry has no list of objects. Worth retrying. |
 | `slice.no_gcode` | slicing | The sliced file has no `Metadata/plate_1.gcode`. |
@@ -4117,7 +4167,7 @@ printed together" ("This plate has 151 instances; up to 150 can be printed toget
 remedy of `slice.out_of_memory`; those of `slice.placement_too_close` and
 `slice.orca_too_close` with supports off and on (`plate.TOO_CLOSE_REMEDY`, "Spread the
 instances out (or press Arrange), or remove some and print them later; then slice again.",
-and `plate.TOO_CLOSE_SUPPORTS_REMEDY`); and that of `slice.output_too_large`. Tests: no report
+`plate.TOO_CLOSE_SUPPORTS_REMEDY` and `plate.TOO_CLOSE_RAFT_REMEDY`); and that of `slice.output_too_large`. Tests: no report
 of `tests/test_errors.py` says "new plate" or "second plate", and exactly those six codes'
 remedies say "later"
 (`test_no_report_says_new_plate_and_printing_another_time_is_later`).
@@ -4267,13 +4317,12 @@ only, and the reviewers read them without running them):
 
 | Target | What it runs |
 |---|---|
-| `make test` | The fast suite, in random order: no Orca, no network, no waiting, each test in its own temporary folder. |
-| `make test-parallel` | The fast suite on `WORKERS` worker processes (default 2). |
-| `make test-flakes` | The fast suite `RUNS` times (default 10) on `WORKERS` workers, each run with a new random seed, which it prints first. |
+| `make test` | The fast suite, in random order, on `WORKERS` processes (half the machine's processors unless set, `workers.mk`): no Orca, no network, no waiting, each test in its own temporary folder. `make test-parallel` is the same. |
+| `make test-flakes` | The fast suite `RUNS` times (default 10) on `WORKERS` processes, each run with a new random seed, which it prints first. |
 | `make coverage` | Branch coverage of the package under the fast suite; fails under 100%. |
 | `make test-upstream` | The upstream check: the tests that run the real Orca (`tests_orca/`), one at a time, with each test's time, after `make orca-source`. `make test-orca` is the same. |
 | `make orca-source` | Fetches and verifies the pinned Orca's source into `tools/orca-source/` (see [The table of settings](#the-table-of-settings)). |
-| `make test-orca-locked [TESTS=<path relative to slice/>]` | The real-Orca suite (`tests_orca/`, or the paths named), one test at a time, under the real-Orca lock (`flock` on `/var/tmp/penguin-locks/real-orca.lock`, `ORCA_LOCK`), pytest from `slice/.venv` under `timeout` (`ORCA_RUN_LIMIT_S`, 3600 s) and `prlimit --as` (`ORCA_RUN_AS_BYTES`, 4 GiB), with `MALLOC_ARENA_MAX=2`; it reaches nothing outside the machine and does not run `orca-source`. The way an agent runs the real Orca. Stage 1's whole run, Thu 2026-12-17: 188 passed in 210.80 s. |
+| `make test-orca-locked [TESTS=<path relative to slice/>]` | The real-Orca suite (`tests_orca/`, or the paths named), one test at a time, under the real-Orca lock (`flock` on `/var/tmp/penguin-locks/real-orca.lock`, `ORCA_LOCK`), pytest from `slice/.venv` with no limit of time (a stuck test is ended by the plugin) under `prlimit --as` (`ORCA_RUN_AS_BYTES`, 4 GiB), with `MALLOC_ARENA_MAX=2`; it reaches nothing outside the machine and does not run `orca-source`. The way an agent runs the real Orca. Stage 1's whole run, Thu 2026-12-17: 188 passed in 210.80 s. |
 | `make catalog-calibration [OUT=<record>]` | The one-off slice of every printer type and nozzle, under the same lock and limits; never part of a suite (see [The one-off slice per printer type and nozzle](#the-one-off-slice-per-printer-type-and-nozzle)). |
 | `make settings-table` | Regenerates `src/penguin_slice/settings/table.json` from that source and `settings/classification.json`; it reads nothing of the profile catalog. |
 | `make image` | Builds the slice container's image with docker (`IMAGE`, `penguin-slice:local`; `PLATFORM=linux/amd64` for Railway's architecture on another machine). See [The slice container](#the-slice-container). |
@@ -4304,12 +4353,22 @@ the upstream check slices them (`tests_orca/test_frc_parts.py`, about 110 s of t
 check's 144 s on Fri 2026-11-20). To rerun one random order, pass the seed:
 `--randomly-seed=<seed>`.
 
-No test can hang. Every wait on a process, a thread or an event gives up after
-`helpers.FAILSAFE_S` (10 s) with a message naming what never happened, and a test that
-runs a stand-in only a stop can end runs it through `helpers.bounded` and kills it
-(`helpers.kill_fake`) if it is still there. Behind that, `conftest.no_test_can_hang` fails
-any test still running after 20 s (a SIGALRM in the test's process, whose exception
-`slicer.run_process`'s cleanup survives, killing the stand-in's group), and the stand-in
-and any child it starts end themselves after 25 s (`fake_orca.LIMIT_S`). With the
-watchdog's stop removed from a scratch copy, the suite fails 7 tests in 54 s on 2 workers
-and leaves no process; with the ceiling setting ignored, 5 tests in 13 s.
+No test passes or fails by how long it took, and none can hang. A test over `slow_test_s`
+(`pyproject.toml`, 5 s) passes and is named at the end of the run, on a line that begins `SLOW:`.
+A wait on a process, a thread or an event has no limit of its own; `test_support/slow_and_stuck.py`
+fails the test that is stuck, one in which for 60 s nothing could run, neither in the suite's
+process nor in one it started, or which has used 900 s of processor time, and says what it waited
+for. Waiting for a processor is not counted, so a busy machine brings neither nearer. The slice
+service's own limits on what comes, only later on a slow machine, are out
+(`conftest.no_limit_on_what_must_come`, `test_support/no_real_limits.py`); a test of a limit fires
+its timer or sets it to 0. A test that runs a stand-in only a stop can end runs it through
+`helpers.bounded` and kills it (`helpers.kill_fake`) if it is still there, and the stand-in and
+any child it starts end by themselves once the process that started them is gone
+(`fake_orca.ORPHAN_LOOK_S`).
+
+A new test with threads or processes in it is tried by `make -C slice test-late TESTS=<files>`:
+three runs, each with the threads late in another way
+([test_support/late_threads.py](../test_support/late_threads.py)): a new thread begins late, whoever
+started it goes on late, and each hand-over between two threads takes a random moment. A test that
+reads something before it is done fails there at once, on any machine. Without `TESTS` it runs the
+whole fast suite so.

@@ -77,11 +77,11 @@ hash = "a0f1317e8f58004abcccb68781dac55adb68f031"
 rust = ["src/connection_check.rs", "src/printer_values.rs"]
 
 ["penguin_delivery_connector/debug_child.py"]
-hash = "3d530bb18cf6952dce220346a6f4a4575af08217"
+hash = "118b334c6489e68d2e5078aaf9fecefa6c823c18"
 not_ported = "The temporary debug mode is not ported"
 
 ["penguin_delivery_connector/debug_mode.py"]
-hash = "e458adaa0a88b5e69af30ec03d8212da573e9102"
+hash = "a9f1569b2a01e9fec4ee7a228c2eff0923590263"
 not_ported = "The temporary debug mode is not ported"
 
 ["penguin_delivery_connector/debug_signature.py"]
@@ -263,7 +263,7 @@ hash = "e7fc74e4b31d36192a1f4c1b277210d4b2f041f2"
 not_ported = "Stand-ins of the Python tests. The Rust tests have src/fakes.rs"
 
 ["tests/connector_fakes.py"]
-hash = "dd36886258c2727996e1da4886407181f985d3ec"
+hash = "fd8ab63cf628e489b0ea5bdb8d6007a969325b76"
 not_ported = "Stand-ins of the Python tests. The Rust tests have src/fakes.rs"
 
 ["tests/hardware_smoke.py"]
@@ -288,7 +288,7 @@ hash = "49efd24e05adfe88ca8b4ae645ed9a02dcc329f7"
 rust = ["src/printer_link.rs"]
 
 ["tests/test_connector_camera_pictures.py"]
-hash = "d58f417d708f293b38df8a51af37c3f3e19eae10"
+hash = "a3ec95cd335989d7618010a3d6c5527d09a5ce11"
 rust = [
     "src/camera_pictures.rs",
     "src/camera_reader.rs",
@@ -305,7 +305,7 @@ hash = "443885fb36f4809654f76383968c0106e3456b83"
 rust = ["src/connections/certificate.rs", "src/looking/tests.rs"]
 
 ["tests/test_connector_cli.py"]
-hash = "014b7a8758e2c0ba4fc302f52502e495eb113d69"
+hash = "84c0d6f43acc4948f216740f5dc35ffae82b107a"
 rust = [
     "src/commands.rs",
     "src/pair.rs",
@@ -347,15 +347,15 @@ hash = "bf374b5cb19da8b01ac16e0c2899f5e985933bfb"
 rust = ["src/connection_check.rs"]
 
 ["tests/test_connector_debug_mode.py"]
-hash = "6cb1e9344c17e0b0a5bec09466ae7dcbe4fdc03e"
+hash = "2fdada3f36ced9e7fc74fd0e9df62a7cec99ba9b"
 not_ported = "The temporary debug mode is not ported"
 
 ["tests/test_connector_entry.py"]
-hash = "a7b9276faa0c900a8436ff6332c6c08073a0bc77"
+hash = "a0d89f29308f27869d8976c3ed7b6d21e9f614d3"
 not_ported = "Python packaging: the wheel, the code id and the entry that connector.py calls. The update and src/version.rs stand in their place"
 
 ["tests/test_connector_fakes.py"]
-hash = "42eb5027cb61b002c36d30339fe15eed63b0c51d"
+hash = "ec71e9f65a4b8c810607e74f8ee4aad49fb4054a"
 not_ported = "Tests of the Python tests' own stand-ins"
 
 ["tests/test_connector_filament_source.py"]
@@ -405,7 +405,7 @@ rust = ["src/pairing.rs", "src/run_loop.rs"]
 harness = ["test_pairing_together.py"]
 
 ["tests/test_connector_portability.py"]
-hash = "9b7d85cb0f82bc9d176a3f62cce3b5fd79a89826"
+hash = "7289b35c1e748dc2acf2aba9aa4b3cd16ade324f"
 rust = ["src/commands.rs", "src/typed.rs", "src/paths.rs"]
 
 ["tests/test_connector_print_sighting.py"]
@@ -413,12 +413,12 @@ hash = "011cbf601873c67068330e6d96170bbce23ba5c1"
 rust = ["src/print_sighting.rs"]
 
 ["tests/test_connector_print_stop.py"]
-hash = "7888a1617843c81554130ff4fe1e99ee3242984e"
+hash = "d9d8e6b039333298b6ed3653083efcf42f8357c0"
 rust = ["src/print_stop.rs", "src/run_loop/tests/answers.rs"]
 harness = ["test_print_stop_together.py"]
 
 ["tests/test_connector_printer.py"]
-hash = "644d8729e4c77c79dbac72ea6bbe1e6bfe2b8386"
+hash = "166e19708d79cad854d8afa8dc747a8df7a05912"
 rust = [
     "src/printer_link.rs",
     "src/print_names.rs",
@@ -462,7 +462,7 @@ hash = "2448f00179e658110448bdae1a9c4f2ba9d62c74"
 rust = ["src/relay_client.rs"]
 
 ["tests/test_connector_remove_files.py"]
-hash = "3748be4aa1800242b23395d7e74f33323e416f9a"
+hash = "13ee80d9b4ce1a2ccc0db24b465f9b883614683a"
 rust = ["src/file_removal.rs", "src/run_loop/tests/answers.rs"]
 
 ["tests/test_connector_retrying.py"]
@@ -474,7 +474,7 @@ hash = "0a932bfbf9a6907d10d56da6109955ce81eadafc"
 rust = ["src/run_loop.rs", "src/printer_run.rs", "src/job.rs", "src/start_hold.rs"]
 
 ["tests/test_connector_rhythms.py"]
-hash = "f06a8a35f41b63137fbbc6a0a174f36db844cbf9"
+hash = "410c925848cb3192767575709bf3277b29d2aaf1"
 rust = ["src/run_loop/tests/syncs.rs", "src/run_loop/tests/pairing.rs"]
 harness = ["test_rhythms_together.py"]
 
@@ -483,7 +483,7 @@ hash = "16f920a8a6706e708b233c914aed283f3acba176"
 rust = ["src/run_lock.rs"]
 
 ["tests/test_connector_run_loop.py"]
-hash = "76be96ece9c1e84e59bebe624bea1666ba72e865"
+hash = "e160a8ad34e291b9320ad718827ee920f46916db"
 rust = [
     "src/run_loop/tests/jobs.rs",
     "src/run_loop/tests/evidence.rs",
@@ -589,7 +589,7 @@ hash = "ff56fe89d24d6d944a2e2c228301034360bd2d5e"
 rust = ["src/connections/status_port.rs", "src/connections/file_port.rs"]
 
 ["tests/uv/test_connector_file_with_uv.py"]
-hash = "0465462a524dffb656c1acd5415bd7f30722dcf0"
+hash = "ec0dfd9efbd02924a2b972c23b2517491f9451d2"
 not_ported = "The fetch of the code by uv, which the update replaces"
 
 ["tests/uv/toy/penguin_delivery_connector/__init__.py"]

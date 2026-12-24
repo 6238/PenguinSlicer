@@ -66,6 +66,7 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/python_json.rs` | JSON, byte for byte as the Python connector writes it |
 | `src/wire.rs`, `src/bin/connector-test-build.rs` | The test build, which speaks the plan's [wire](../../docs/plans/2026-12-23-rust-connector-plan.md#the-wire) with the harness. It is behind the feature `test-build`, and no released file holds it |
 | `scripts/build.sh`, `scripts/pack.py`, `scripts/identity.py` | One system's file, the joining of the three into a connector version, and which code a checkout is |
+| `scripts/shipped.py` | Holds every built file to having nothing of the feature `test-build`, the variable `PENGUIN_CONNECTOR_LIMITS` included |
 | `tests/` | The programs run whole against a server on loopback, on Python's standard library, and the test build started by the harness of printer delivery's tests. `test_connections.py` drives the connections, through `programs/connections.rs`, against printer delivery's simulated printer and camera, whose certificates `openssl` makes, and `test_network.py` a printer that goes away and is found again, through `programs/looks_at_a_network.rs` |
 
 ## Rules the code keeps
@@ -123,7 +124,8 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 - **An interval is an option the help does not show,** as in the Python connector.
 - **No test passes or fails by how long it took,** however slow the computer. Every limit on a real wait goes through
   `src/limits.rs`, and in the tests one of a second or more is none: always in the modules' own tests, and in a
-  program with `PENGUIN_CONNECTOR_LIMITS=off` in its environment, as `tests/programs.py` gives it. A test of a
+  program of the feature `test-build` with `PENGUIN_CONNECTOR_LIMITS=off` in its environment, as `tests/programs.py`
+  gives it. The file that users get does not know that variable (`scripts/shipped.py`). A test of a
   limit gives a short one, of that wait alone, for something that never comes, and expects what is the same
   whenever it passes. A rule about time is tested on `FakeClock`, or by a function that is given the moment. A
   test's own wait is for an event and has no limit. `tests/run.py` names a test that took over 5 s, which passes, and on

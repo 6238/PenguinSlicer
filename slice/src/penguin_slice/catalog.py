@@ -28,6 +28,8 @@ import tempfile
 import threading
 from pathlib import Path
 
+from .scratch import PROFILES_PREFIX, STALE_PROFILES_RE, clean_stale_scratch, make_scratch
+
 PKG = Path(__file__).resolve().parent
 PROFILES_DIR = PKG / "profiles"
 CATALOG_DIR = PROFILES_DIR / "catalog"
@@ -160,8 +162,27 @@ def _fit(printer, flow, **extra):
     return {"printer": printer, "nozzle_flow": flow, **extra}
 
 
-_ASSEMBLED = {"dir": None}
+_ASSEMBLED = {"dir": None, "root": None}
 _ASSEMBLED_LOCK = threading.Lock()
+
+
+def assemble_under(root):
+    """Put this process's folder of assembled profiles under `root` (the slice service's work
+    folder) when it is made, instead of the temporary folder; one already made stays."""
+    with _ASSEMBLED_LOCK:
+        _ASSEMBLED["root"] = os.path.abspath(root)
+
+
+def _assembled_folder():
+    """A new folder for this process's assembled profiles, removed when the process ends. One
+    ended by a signal removes nothing: what such processes left beside the new folder goes
+    first, and what they left in a work folder also goes at the next service's start
+    (scratch.clean_stale_scratch)."""
+    root = _ASSEMBLED["root"] or tempfile.gettempdir()
+    clean_stale_scratch(root, STALE_PROFILES_RE)
+    folder = make_scratch(root, prefix=PROFILES_PREFIX)
+    atexit.register(shutil.rmtree, folder, True)
+    return folder
 
 
 def _assembled_file(kind, profile):
@@ -172,8 +193,7 @@ def _assembled_file(kind, profile):
     with _ASSEMBLED_LOCK:
         folder = _ASSEMBLED["dir"]
         if folder is None or not folder.is_dir():
-            folder = _ASSEMBLED["dir"] = Path(tempfile.mkdtemp(prefix="penguin-slice-profiles-"))
-            atexit.register(shutil.rmtree, folder, True)      # removed when the process ends
+            folder = _ASSEMBLED["dir"] = _assembled_folder()
         path = folder / f"{kind}-{digest}.json"
         if not path.is_file():
             partial = folder / f".{path.name}.{os.getpid()}.{threading.get_ident()}"

@@ -66,7 +66,7 @@ test('each extrusion after the first layer change is a segment of its layer, typ
 test('the four groups have the guide\'s colours and names, in its order', () => {
   assert.deepEqual(GROUPS, ['walls', 'infill', 'surfaces', 'supports']);
   assert.deepEqual(GROUP_COLOURS, [0x2b5c9e, 0xe0912f, 0x2f9e7a, 0x9a8fb8]);
-  assert.deepEqual(GROUP_NAMES, ['Walls', 'Infill', 'Top and bottom surfaces', 'Supports and brim']);
+  assert.deepEqual(GROUP_NAMES, ['Walls', 'Infill', 'Top and bottom surfaces', 'Supports, brim and raft']);
 });
 
 test('every line type of Orca is in one of the four groups, and a new one is drawn as a wall', () => {

@@ -5,12 +5,12 @@ A restart is the old slice service process stopped (its pool shut down, as the p
 does) and a new one started on the same work folder: a new app with a new pool, a new part
 store and a new log. The fake Orca of mode `gate` keeps a slice running until the test lets
 it go on, and the pools run on the test's clock, so the restart and the requests come in
-the exact order each test gives them; every wait is on an event behind FAILSAFE_S.
+the exact order each test gives them; every wait is on an event.
 
 What the front server and the page do in each row is asserted in their own suites, and the
 whole row in the joined suite. The table's last row (a print being sent or printing) has no
 half here: printer delivery does not pass through the slice service."""
-from helpers import FAILSAFE_S, USER_KEY, box_stl, install_fake_orca, open_gate, part_entry, submit, upload
+from helpers import USER_KEY, box_stl, install_fake_orca, open_gate, part_entry, submit, upload
 from penguin_slice.errors import error_report
 from penguin_slice.jobs import FINAL, JobPool
 from penguin_slice.log_buffer import LogBuffer
@@ -50,7 +50,7 @@ class Process:
         report = self.pool.get(job)
         while not predicate(report):
             assert report["state"] not in FINAL, report
-            report = self.pool.wait(job, report["sequence"], timeout=FAILSAFE_S)
+            report = self.pool.wait(job, report["sequence"], timeout=None)
         return report
 
     def end(self):

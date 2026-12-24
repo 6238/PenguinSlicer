@@ -10,7 +10,6 @@ import json
 
 import pytest
 
-from front_fakes import BACKSTOP_S
 from front_helpers import Lines, nobody_listens
 from penguin_front import gathering
 from penguin_front.buckets import FolderBucket
@@ -631,7 +630,7 @@ def test_the_loop_gathers_every_5_seconds_on_the_clock(clock, client, state, log
         standin.log_line("slice_job", job="j0", user_key=USER)
         clock.wait_for_sleepers(1)
         clock.advance(gathering.LOG_GATHER_S)
-        found.loop.wait_for_runs(2, BACKSTOP_S)
+        found.loop.wait_for_runs(2)
     finally:
         found.stop()
     assert asked(standin) == ["after=0", "after=0"]
@@ -677,7 +676,7 @@ def test_the_loop_gathers_at_the_setting_penguin_log_gather_s(tmp_path, clock, s
         found.loop.wait_for_runs(1)
         clock.wait_for_sleepers(1)
         clock.advance(0.05)
-        found.loop.wait_for_runs(2, BACKSTOP_S)
+        found.loop.wait_for_runs(2)
         found.stop()
     finally:
         shut(app, standin)

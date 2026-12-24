@@ -514,7 +514,7 @@ def test_the_held_thread_runs_each_held_sync_on_a_background_thread_of_its_own()
         done.set()
 
     rl.HeldThread().submit(held)
-    assert done.wait(10), 'the held thread never ran'
+    assert done.wait(), 'the held thread never ran'
     assert ran == [('held-sync', True, False)]
 
 

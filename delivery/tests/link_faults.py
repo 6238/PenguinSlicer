@@ -60,17 +60,11 @@ UNHEARD = ('no_printer', 'not_heard_from', 'offline', 'not_understood')
 
 #: The settings of the random sequences (`make test-properties`, marker `properties`).
 #: The same examples every run (`derandomize`, no example database). No shrinking: a
-#: failing example is reported as it was found, at once. Hypothesis takes pytest-timeout's
-#: failure for a failing example too, so with shrinking on, one slow failing example could
-#: be shrunk for five minutes past the per-test limit; without it a test ends within that
-#: limit (PROPERTY_GUARD_SECONDS) plus one more run of the example that failed.
+#: failing example is reported as it was found, at once.
 PROPERTY_SETTINGS = settings(
     deadline=None, derandomize=True, database=None, report_multiple_bugs=False,
     phases=(Phase.explicit, Phase.generate),
     suppress_health_check=[HealthCheck.function_scoped_fixture, HealthCheck.too_slow])
-#: A hang guard for the tests of random sequences, in place of pyproject.toml's 30 s, which a
-#: busy machine alone comes near.
-PROPERTY_GUARD_SECONDS = 120
 CONTENT = b'sliced bytes for the stand-in printer' * 10
 
 FAULTS = ('timeout', 'late', 'reset_before', 'reset_after', 'dns', 'tls', '500', '502',

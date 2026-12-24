@@ -6,6 +6,7 @@ Sentry sender's sys.excepthook.
 """
 import sys
 
+import without_limits  # noqa: F401  (takes the limits out)
 from penguin_slice import __main__ as cli
 
 

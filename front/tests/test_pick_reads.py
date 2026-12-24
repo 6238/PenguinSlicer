@@ -41,14 +41,14 @@ def test_a_pick_still_read_after_90_s_answers_still_reading_and_its_repeat_joins
 
     def hold():
         reached.set()
-        held.wait(30)  # hang guard only: the test releases it
+        held.wait()
 
     onshape.on_call["bom"] = hold
     thread, answers = in_thread(client, assembly())
-    assert reached.wait(30)
+    assert reached.wait()
     clock.wait_for_sleepers(1)                # the request waits on its read
     clock.advance(picks.PICK_ANSWER_WITHIN_S)
-    thread.join(30)
+    thread.join()
     report = answers[0].get_json()
     assert (answers[0].status_code, report["code"]) == (503, "onshape.still_reading")
     assert report["retryable"] is True
@@ -56,7 +56,7 @@ def test_a_pick_still_read_after_90_s_answers_still_reading_and_its_repeat_joins
     again, answers = in_thread(client, assembly())
     clock.wait_for_sleepers(1)
     held.set()
-    again.join(30)
+    again.join()
     assert answers[0].status_code == 200, answers[0].get_json()
     assert steps(onshape).count("bom") == 1 and steps(onshape).count("definition") == 1
     assert len(log.events("pick")) == 1
@@ -69,16 +69,16 @@ def test_a_read_that_ended_while_no_request_waited_is_handed_to_the_next_repeat_
 
     def hold():
         reached.set()
-        held.wait(30)  # hang guard only: the test releases it
+        held.wait()
 
     # only a pick on the second route outlives 90 s: any other ends within its 60
     onshape.definition_fails = True
     onshape.on_call["bom"] = hold
     thread, answers = in_thread(client, assembly())
-    assert reached.wait(30)
+    assert reached.wait()
     clock.wait_for_sleepers(1)
     clock.advance(picks.PICK_ANSWER_WITHIN_S)
-    thread.join(30)
+    thread.join()
     assert answers[0].get_json()["code"] == "onshape.still_reading"
     del onshape.on_call["bom"]
     held.set()

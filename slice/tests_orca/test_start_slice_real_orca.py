@@ -15,7 +15,6 @@ import time
 import urllib.error
 import urllib.request
 
-HANG_S = 300          # a hang guard on each wait, generous enough that only a hang meets it
 SLICE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -27,9 +26,8 @@ def _lines(stream, into):
 
 
 def _until(lines, name):
-    deadline = time.monotonic() + HANG_S
     while True:
-        line = lines.get(timeout=max(0.0, deadline - time.monotonic()))
+        line = lines.get()
         assert line is not None, f"serve ended before {name}"
         if line.get("event") in (name, "slice_service_start_failed"):
             return line
@@ -37,7 +35,7 @@ def _until(lines, name):
 
 def _health(port):
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=HANG_S) as answer:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/health") as answer:
             return answer.status, json.loads(answer.read())
     except urllib.error.HTTPError as error:
         return error.code, json.loads(error.read())
@@ -71,7 +69,8 @@ def test_serve_slices_its_start_up_plate_with_the_real_orca_and_turns_healthy(tm
     finally:
         process.send_signal(signal.SIGTERM)
         try:
-            process.wait(timeout=HANG_S)
-        except subprocess.TimeoutExpired:
+            process.wait()
+        except BaseException:               # ended as stuck (test_support/slow_and_stuck.py)
             process.kill()
             process.wait()
+            raise

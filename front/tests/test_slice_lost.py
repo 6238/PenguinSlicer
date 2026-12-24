@@ -50,7 +50,7 @@ def ended(follower, job):
     """Wait for the following of `job` to end."""
     for thread in list(follower._threads):
         if thread.name == f"follow-{job}":
-            thread.join(10)
+            thread.join()
 
 
 def test_the_marks_name_keeps_it_out_of_the_sweeps_listing():

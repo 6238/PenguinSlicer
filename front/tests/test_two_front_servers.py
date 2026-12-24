@@ -18,7 +18,6 @@ import pytest
 
 import penguin_delivery_relay as real
 import relay_fake
-from front_fakes import BACKSTOP_S
 from front_helpers import DEV_GROUP, Lines, environ, shut, sign_in
 from penguin_front import gathering, newest, sliced
 from penguin_front.app import create_app
@@ -28,6 +27,7 @@ from penguin_front.records import read_record
 from penguin_front.settings import Settings
 from penguin_front.slice_client import SliceClient
 from sliced_helpers import FILE, GROUP, JOB, SUMMARY, USER, requests_to
+from slow_and_stuck import waiting_for
 from test_gathering import Followed, Kept
 from test_real_relay import Connector, paired, page, stored
 from test_slices import PARTS, PLATE
@@ -65,8 +65,8 @@ class BothStore(FolderBucket):
     def put(self, name, data, **condition):
         if name == self._record:
             with self._changed:
-                assert self._changed.wait_for(lambda: self.names.count(self._file) >= 2,
-                                              BACKSTOP_S), "the second store never came"
+                with waiting_for("the second store"):
+                    self._changed.wait_for(lambda: self.names.count(self._file) >= 2)
         marker = super().put(name, data, **condition)
         with self._changed:
             self.names.append(name)

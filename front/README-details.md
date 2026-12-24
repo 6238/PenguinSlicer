@@ -4205,8 +4205,8 @@ test releases it):
 - No DSN: starts, sends nothing, everything before the send still runs; a DSN not of its form
   printed once (`tests/test_sentry_no_dsn.py`). The excepthooks (`tests/test_sentry_hooks.py`).
   The router's own fault, the transport's drops, and a stuck library whose transport waits on
-  an event the test releases while requests are answered and a sweep finishes, its `HANG_S`
-  guarding only a broken test (`tests/test_sentry_faults.py`). The four ceilings
+  an event the test releases while requests are answered and a sweep finishes
+  (`tests/test_sentry_faults.py`). The four ceilings
   (`tests/test_sentry_ceilings.py`). The front server's kinds and attributes equal the
   contract's example for `front`, both ways (`tests/test_sentry_events_contract.py`, one of
   the three contract tests, J4).
@@ -5661,7 +5661,8 @@ front server only reads them, and its image holds them because it holds `front/s
   Mon 2026-12-21, `docs/user/render.py --check` with `docs/user/.venv/bin/python` (this project's
   environment lacks the pinned Markdown library), so a rendered page or the wizard's help texts'
   module that differs from its sources byte for byte fails the suite (under a second; a missing
-  `docs/user/.venv` fails it naming `make -C docs/user install`). `tests/test_rules.py` holds
+  `docs/user/.venv` stops `make -C front test` before its first test; `make -C front install`
+  makes it). `tests/test_rules.py` holds
   the four routes to the contract's rows of phase "documentation" and the page files' marking;
   `tests/test_identity.py` the four paths without a sign-in; `tests/test_seams.py` the loop
   `docs_lines` and its stop among an application's loops and drain-end calls.
@@ -6835,21 +6836,33 @@ collects the result.
 Guide: [How it is tested](README.md#how-it-is-tested).
 
 The front server is its own `uv` project in `front/`, whose commands run with
-`make -C front ...`: `install`, `test` (random order on each run), `test-parallel`
-(`WORKERS`, default 2) and `coverage` (branch coverage, failing under 100%), built; and
+`make -C front ...`: `install`, `test` (random order on each run, on `WORKERS` processes,
+half the machine's processors unless set, `workers.mk`; `test-parallel` is the same) and `coverage` (branch coverage, failing under 100%), built; and
 outside the fast suite, built in phase 3 ([Running hosted](#running-hosted)): `test-r2`, the
 calibration run against a real R2 bucket; `test-hosted`, the deploy check, run
 against the hosted service after each deploy; `log`, the command that reads the log bucket;
 `image`, `image-check` and `image-check-local`, the front server's image; and
 `measure-hosted`, the measurements only the hosted service can make. Each target that runs pytest runs it from the project's
-environment, bounded on pytest's own process by `timeout` (`RUN_LIMIT_S`, 600) and by
-`prlimit` on its address space (`RUN_MEMORY`, 4G); each test is bounded to 30 seconds by
-pytest-timeout. The targets set `MALLOC_ARENA_MAX=2`: glibc reserves 64 MB of address
+environment, bounded on pytest's own process by `prlimit` on its address space (`RUN_MEMORY`,
+4G). No test passes or fails by how long it took: one over `slow_test_s` (`pyproject.toml`, 5 s)
+passes and is named at the end of the run on a line that begins `SLOW:`, and
+`test_support/slow_and_stuck.py` fails a test that is stuck, one in which for 60 s nothing could
+run or which has used 900 s of processor time, saying what it waited for, and the run goes on.
+The front server's own limits on a wait for another process are out in the suite
+(`test_support/no_real_limits.py`), so an answer that comes late on a busy machine is still an
+answer; each limit is tested by the time-out raised in its place. The targets set `MALLOC_ARENA_MAX=2`: glibc reserves 64 MB of address
 space for each thread's own allocation arena, up to eight for each processor, and the test
 of forty progress streams holds about seventy threads, which with an arena each passed the
 4G limit and failed to start threads (seen on an aarch64 Linux machine, Fri 2026-11-27,
 Pacific time); the
 memory used is unchanged.
+
+A new test with threads or processes in it is tried by `make -C front test-late TESTS=<files>`:
+three runs, each with the threads late in another way
+([test_support/late_threads.py](../test_support/late_threads.py)): a new thread begins late, whoever
+started it goes on late, and each hand-over between two threads takes a random moment. A test that
+reads something before it is done fails there at once, on any machine. Without `TESTS` it runs the
+whole fast suite so.
 
 The fast suite uses no real network, no real waiting and no fixed ports, and passes in any
 order, any number of times. A test that fails once is fixed at its cause, never retried.
@@ -6880,8 +6893,7 @@ order, any number of times. A test that fails once is fixed at its cause, never 
   end); `Announcer`, on which fakes announce each change so a test waits by being told;
   `LoopbackServer`, which serves a fake on the loopback address and can stop listening and
   listen again on the same port (its serving loop looks for a stop every 2 ms);
-  `loopback_client`, an HTTP client for a stand-in made without a TLS context; and
-  `BACKSTOP_S`, the bound after which a wait fails the test, never a time a test relies on.
+  and `loopback_client`, an HTTP client for a stand-in made without a TLS context.
 - `sliced_helpers.py`: the contract's example slice job `3f9a1c2b` and its reports, the
   records the following writes (`write_stored`, `write_failed`, `write_submitted`), a state
   bucket a test can make refuse reads or writes (`Failing`), and the application on it with
@@ -6970,8 +6982,13 @@ order, any number of times. A test that fails once is fixed at its cause, never 
   suite went from about 10 s on one worker (6 s on two) to about 3.8 s (2.7 s on two), Fri
   2026-11-27, Pacific time, on 776 tests; on 1,028 tests, with the search for secrets after
   each, it was 7 to 12 s on one worker and 5 to 6 s on two, Fri 2026-11-27, Pacific time,
-  on a machine shared with three other builds. What remains of an application's cost is mostly the web
-  framework compiling its routes, about 2.5 ms. A test of the following
+  on a machine shared with three other builds. By Wed 2026-12-23 an application's cost was mostly
+  the web framework compiling a small function for each of its routes, two fifths of the suite's
+  time: `test_support/routes_once.py`, which the suites of `front/`, `slice/` and `delivery/` install,
+  now keeps those functions for the run. The suite also reads the certificates once, makes the
+  wizard's built folder and the stand-in printer connector's once and read only
+  (`front_helpers.SHARED`; a test that changes one makes its own under its `tmp_path` first),
+  and its stand-ins (`front_fakes.LoopbackServer`) stop at once instead of at their next look. A test of the following
   waits for its next wait on the fake clock by a clock that notes each wait
   (`Recording.next_wait` in `tests/test_following.py`), never by counting sleepers, which
   can still count a sleeper that has just been woken.

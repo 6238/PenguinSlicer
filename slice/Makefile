@@ -2,8 +2,8 @@
 
 UV ?= uv
 PYTEST = $(UV) run --project $(CURDIR) pytest
-# Parallel test workers (this machine's rules allow two) and the runs of test-flakes.
-WORKERS ?= 2
+include $(CURDIR)/../workers.mk
+# The runs of test-flakes.
 RUNS ?= 10
 
 # The Python environment and Orca Slicer (slice/tools/orca, pinned in scripts/install-orca.sh).
@@ -26,14 +26,15 @@ settings-table: orca-source
 
 # The fast suite: no Orca, no network, no waiting. Random order on every run (rerun one order
 # with `--randomly-seed=<seed>`). Quiet (-q), so a passing run stays under a hundred lines; the
-# seed is printed here, since -q hides pytest-randomly's own header.
-test:
+# seed is printed here, since -q hides pytest-randomly's own header. On WORKERS processes
+# (workers.mk).
+test test-parallel:
 	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
-	$(PYTEST) -q -p randomly --randomly-seed=$$seed $(CURDIR)/tests
+	$(PYTEST) -q -n $(WORKERS) $(SLOWEST) -p randomly --randomly-seed=$$seed $(CURDIR)/tests
 
-# The fast suite on WORKERS worker processes.
-test-parallel:
-	$(PYTEST) -q -n $(WORKERS) $(CURDIR)/tests
+.PHONY: test-late
+test-late:
+	@$(LATE) $(PYTEST) -q -n $(WORKERS) -p late_threads $(LATE_TESTS) || exit 1; done
 
 # The fast suite RUNS times on WORKERS workers, each run in a new random order: the seed is
 # drawn fresh from /dev/urandom and printed, so a failing order can be rerun with
@@ -49,8 +50,10 @@ test-flakes:
 
 # Branch coverage of the package under the fast suite; fails under 100%.
 coverage:
-	$(UV) run --project $(CURDIR) coverage run --rcfile=$(CURDIR)/pyproject.toml -m pytest -q -p no:randomly $(CURDIR)/tests
-	$(UV) run --project $(CURDIR) coverage report --rcfile=$(CURDIR)/pyproject.toml --fail-under=100
+	cd $(CURDIR) && $(UV) run coverage erase
+	cd $(CURDIR) && $(COVERED) $(PYTEST) -q $(COVER) -p no:randomly $(CURDIR)/tests
+	cd $(CURDIR) && $(UV) run coverage combine -q
+	cd $(CURDIR) && $(UV) run --project $(CURDIR) coverage report --rcfile=$(CURDIR)/pyproject.toml --fail-under=100
 
 # The upstream check: the tests that run the real Orca Slicer, one at a time, each pinning
 # one behaviour of the pinned Orca the slice service relies on. Install Orca first.
@@ -63,24 +66,24 @@ test-orca: test-upstream
 # (the same path together/Makefile takes: one real Orca at a time), one test at a time, quiet.
 # TESTS names a file or folder, relative to slice/ or absolute; the whole of tests_orca/ by
 # default. pytest runs from the slice service's own environment, not through `uv run`, so the
-# time and memory limits bound pytest itself. Both limits are hang guards, never a check of
-# speed. No dependency on orca-source or install-orca, which may reach the network: Orca and
+# memory limit bounds pytest itself. No limit of time: a stuck test is ended by the plugin
+# (test_support/slow_and_stuck.py). No dependency on orca-source or install-orca, which may reach the network: Orca and
 # its source must already be in tools/.
 ORCA_LOCK ?= /var/tmp/penguin-locks/real-orca.lock
-ORCA_RUN_LIMIT_S ?= 3600
 ORCA_RUN_AS_BYTES ?= 4294967296
 TESTS ?= tests_orca
 test-orca-locked:
 	mkdir -p $(dir $(ORCA_LOCK))
-	cd $(CURDIR) && flock $(ORCA_LOCK) env MALLOC_ARENA_MAX=2 timeout --kill-after=10 $(ORCA_RUN_LIMIT_S) \
+	cd $(CURDIR) && flock $(ORCA_LOCK) env MALLOC_ARENA_MAX=2 \
 		prlimit --as=$(ORCA_RUN_AS_BYTES) -- $(CURDIR)/.venv/bin/python -m pytest -q -p no:randomly \
 		-c $(CURDIR)/pyproject.toml --rootdir=$(CURDIR) $(TESTS)
 
 # The one-off slice per printer type and nozzle (scripts/catalog_calibration.py): a calibration
 # run of the catalog against the real Orca, never part of a suite, run by the agent who builds a
-# catalog, under the same lock and limits as test-orca-locked. It writes its record under
+# catalog, under the same lock and memory limit as test-orca-locked, and ended after an hour. It writes its record under
 # docs/orchestration/catalog/records/ (OUT names another file).
 OUT ?=
+ORCA_RUN_LIMIT_S ?= 3600
 catalog-calibration:
 	mkdir -p $(dir $(ORCA_LOCK))
 	cd $(CURDIR) && flock $(ORCA_LOCK) env MALLOC_ARENA_MAX=2 timeout --kill-after=10 $(ORCA_RUN_LIMIT_S) \

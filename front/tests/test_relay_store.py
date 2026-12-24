@@ -12,7 +12,6 @@ import threading
 import pytest
 
 import relay_fake
-from front_fakes import BACKSTOP_S
 from penguin_front.buckets import FolderBucket
 from penguin_front.relay_store import RelayStore
 
@@ -92,7 +91,7 @@ def test_a_write_only_if_absent_writes_when_there_is_none_and_never_over_one(sto
 
 def test_eight_writers_on_one_marker_leave_exactly_one_winner(store):
     marker = store.put(NAME, b"start")
-    gate = threading.Barrier(8, timeout=BACKSTOP_S)
+    gate = threading.Barrier(8, timeout=None)
     won, lost = [], []
 
     def writer(n):
@@ -107,7 +106,7 @@ def test_eight_writers_on_one_marker_leave_exactly_one_winner(store):
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join(BACKSTOP_S)
+        thread.join()
     assert len(won) == 1 and len(lost) == 7
     assert store.get(NAME)[0] == f"writer {won[0]}".encode()
 

@@ -3,11 +3,11 @@
 //!
 //! A limit ends something that may still have come, so one that passes on a slow computer would decide a
 //! test. In the tests a limit of a second or more is therefore none: what is waited for comes, however late.
-//! The modules' own tests are always so, and a program is with PENGUIN_CONNECTOR_LIMITS=off in its
-//! environment. A shorter limit stays: a test gives one where it is the limit that must pass, for something
+//! The modules' own tests are always so, and a program of the feature `test-build` is with
+//! PENGUIN_CONNECTOR_LIMITS=off in its environment. The file that users get is built without that feature: it
+//! does not know the variable, and scripts/build.sh holds every built file to that. A shorter limit stays: a test gives one where it is the limit that must pass, for something
 //! that never comes.
 
-use std::sync::LazyLock;
 use std::time::Duration;
 
 use crate::ports::length;
@@ -16,10 +16,18 @@ use crate::ports::length;
 pub const NONE_S: f64 = 1e9;
 
 /// Whether the environment says that there are none. It says nothing to the modules' own tests.
+#[cfg(all(feature = "test-build", not(test)))]
 pub fn off() -> bool {
+    use std::sync::LazyLock;
     static OFF: LazyLock<bool> =
         LazyLock::new(|| std::env::var_os("PENGUIN_CONNECTOR_LIMITS").is_some_and(|word| word == "off"));
-    !cfg!(test) && *OFF
+    *OFF
+}
+
+/// Never, in the connector that users get.
+#[cfg(any(test, not(feature = "test-build")))]
+pub fn off() -> bool {
+    false
 }
 
 fn seconds_when(off: bool, limit_s: f64) -> f64 {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="9f7b83eb0c1f1f407d56a0e95fb0710c9b0e892daf3a262e4821cc3bdfb6fd50">
+<meta name="penguin-docs-inputs" content="02461b8ee19c450c1e40bb1917d68bd27e067f1963a1c82e1363abe897da4204">
 <title>3. Print parts from Onshape · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
 </head>
@@ -125,7 +125,8 @@ matters: on a large part, one profile can take twice as long to print as another
 developers have no record of a test print with these profiles since they were chosen, so look
 closely at your first print with each.</p>
 <p>Under the menus are four quick changes, for the settings people most often change for one print:
-infill, walls, supports and brim. Every built-in profile has supports on, so the Supports menu
+infill, walls, supports and <a href="/docs/settings-step#bed-adhesion">bed adhesion</a>, which is where you choose
+a brim or a raft. Every built-in profile has supports on, so the Supports menu
 starts at On. Change two of them, and the summary at the top counts your changes, +2 changes,
 and a warning appears under the Profile menu: &quot;Changing the filament or the profile clears your
 2 changes.&quot; A change is measured from one profile, so it cannot carry over to another.</p>
@@ -155,7 +156,7 @@ never turns an instance.</li>
 <p>The placement rules are the slicer's own, so a layout the step passes is one that slices. Each
 instance must sit at least 3 mm inside the build plate's edge, be no taller than the printer
 prints, and keep its distance from every other instance: 12 mm with supports on, 5 mm with them
-off. When a rule is broken, the instances concerned turn red and the status line says what is
+off, or 8 mm with a raft and supports off. When a rule is broken, the instances concerned turn red and the status line says what is
 wrong. A message under the view says what to do, usually with a button that fixes it. <strong>Next</strong>
 stays off until every rule holds. If there are more instances than fit, the message suggests
 lowering some quantities and printing the rest later.</p>
@@ -175,7 +176,7 @@ even closing the tab, does not stop the slice.</p>
 <li>a line with the instances, the layers and how long slicing took;</li>
 <li>any warnings from the slicer, in amber;</li>
 <li>the layer preview: the sliced toolpaths in 3D, with a bar on the right to go through the
-layers. Four colours tell walls, infill, top and bottom surfaces, and supports and brim apart;
+layers. Four colours tell walls, infill, top and bottom surfaces, and supports, brim and raft apart;
 <a href="/docs/preview-step">The Preview step</a> names them.</li>
 </ul>
 <p><img src="/docs/assets/preview-result.0c5198e0f64e.png" alt="The result with the layer preview" width="480" height="640"></p>

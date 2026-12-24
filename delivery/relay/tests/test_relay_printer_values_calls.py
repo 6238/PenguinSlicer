@@ -15,7 +15,6 @@ from penguin_delivery_relay import printer_values as pv
 
 from service_fakes import ALEX, CONNECTOR, GROUP, IDLE, OTHER_GROUP, Bench
 
-CEILING_S = 10.0
 
 
 @pytest.fixture
@@ -62,7 +61,7 @@ def test_no_sync_is_held_while_an_ask_waits(bench, monkeypatch):
     thread = threading.Thread(target=lambda: answered.append(bench.sync(dict(IDLE, hold=True))),
                               daemon=True)
     thread.start()
-    thread.join(CEILING_S)
+    thread.join()
     assert answered and answered[0].get_json()['values_asked']
 
 

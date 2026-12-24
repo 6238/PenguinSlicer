@@ -44,7 +44,7 @@ def make_loop(tmp_path, **overrides):
 
 
 def test_a_real_sleep_in_a_test_is_caught_and_does_not_sleep():
-    # An hour: were it slept, pytest-timeout's limit (pyproject.toml) would fail the test,
+    # An hour: were it slept, the test would be ended as stuck (test_support/slow_and_stuck.py),
     # so the test needs no clock of its own to see that the guard did not sleep.
     assert time.sleep(3600) is None
     taken = GUARD.take()
@@ -122,17 +122,22 @@ def test_a_conversion_of_a_given_time_is_no_read_of_the_time_of_day(tmp_path, ca
     assert wall_clock.time_of_day_reads(str(tmp_path)) == []
 
 
-def test_printer_delivery_reads_the_time_of_day_only_in_its_stamps_for_people():
+@pytest.fixture(scope='module')
+def reads():
+    """Every read of the time of day in printer delivery's code and tests, looked for once."""
+    return wall_clock.time_of_day_reads(wall_clock.ROOT)
+
+
+def test_printer_delivery_reads_the_time_of_day_only_in_its_stamps_for_people(reads):
     """Every read of the time of day in printer delivery's code and tests, outside the
     stamps for people listed in wall_clock.TIME_OF_DAY_STAMPS."""
-    found = [r for r in wall_clock.time_of_day_reads(wall_clock.ROOT)
-             if not wall_clock.is_time_of_day_stamp(r)]
+    found = [r for r in reads if not wall_clock.is_time_of_day_stamp(r)]
     assert found == []
 
 
-def test_each_listed_stamp_for_people_still_exists():
+def test_each_listed_stamp_for_people_still_exists(reads):
     """A stamp moved or removed leaves its entry behind: the list is kept exact."""
-    found = {wall_clock.stamp_key(r) for r in wall_clock.time_of_day_reads(wall_clock.ROOT)}
+    found = {wall_clock.stamp_key(r) for r in reads}
     assert set(wall_clock.TIME_OF_DAY_STAMPS) <= found
 
 
@@ -212,7 +217,7 @@ def test_a_call_from_on_another_thread_is_caught_too():
 
     thread = threading.Thread(target=sleeps)
     thread.start()
-    thread.join(10)                                       # a ceiling: the guard returns at once
+    thread.join()                                       # a ceiling: the guard returns at once
     assert not thread.is_alive()
     assert [v.what for v in GUARD.take()] == ['time.sleep']
 
@@ -309,7 +314,7 @@ def test_the_collection_and_the_end_of_the_session_are_checked():
     ran = subprocess.run(
         [sys.executable, '-m', 'pytest', '-q', '-p', 'no:randomly', '-p', 'no:xdist',
          '-o', 'python_files=case_*.py', CASES],
-        cwd=wall_clock.ROOT, capture_output=True, text=True, timeout=120)   # a ceiling
+        cwd=wall_clock.ROOT, capture_output=True, text=True, timeout=None)
     out = ran.stdout
     assert ran.returncode == 1, out
     assert '1 passed, 2 errors' in out, out
@@ -324,7 +329,7 @@ def test_the_collection_and_the_end_of_the_session_are_checked():
 
 def test_a_loop_on_the_real_clock_keeps_only_the_first_calls():
     """Past MAX_KEPT calls in one test only a count is kept, so a test that polls the real
-    clock cannot fill memory before pytest-timeout ends it."""
+    clock cannot fill memory before it is ended as stuck."""
     for _ in range(wall_clock.MAX_KEPT + 5):
         time.monotonic()
     taken = GUARD.take()
@@ -339,7 +344,7 @@ def test_an_asyncio_sleep_in_a_test_is_caught_and_does_not_sleep():
 
     async def waits():
         return await asyncio.sleep(3600, result='woke')   # an hour: were it slept,
-        #                                                   pytest-timeout would fail it
+        #                                                   the test would be ended as stuck
     assert asyncio.run(waits()) == 'woke'
     assert [v.what for v in GUARD.take()] == ['asyncio.sleep']
 

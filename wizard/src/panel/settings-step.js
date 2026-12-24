@@ -28,7 +28,7 @@
 //     " (filament)" at the end of a filament setting's line in the changes box, and the Settings
 //     step's grey line for a profile that sets a filament setting for the other flow only. Which
 //     sections and setting groups are closed is kept for each tab.
-import { formatValue } from '../settings.js';
+import { formatValue, quickFor } from '../settings.js';
 import {
   ADVANCED_ALSO_SET_BY, ADVANCED_BASED_ON, ADVANCED_FILAMENT_MARK, ADVANCED_FILAMENT_READING, ADVANCED_FLOW_ONLY,
   ADVANCED_SAVE_AS_PROFILE, ADVANCED_SETTINGS, ADVANCED_SUB, ADVANCED_TAB_COUNT, ADVANCED_TAB_FILAMENT,
@@ -423,7 +423,7 @@ export function createSettingsStep({
       reset: (name) => settings.reset(name),
     },
     tip(setting) {
-      const quick = settings.QUICK.find((q) => q.name === setting.name);
+      const quick = quickFor(setting.name);
       return [setting.explanation, quick ? ALSO_QUICK(quick.label) : ''].filter(Boolean).join(' ');
     },
     refusal(setting, text, read) {

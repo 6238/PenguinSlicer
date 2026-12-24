@@ -184,18 +184,18 @@ def serving(tmp_path, clock, monkeypatch, *, relay_package=None, host=None, **ex
         stdout=stdout, stderr=io.StringIO(), clock=clock, on_listening=ready,
         relay_package=relay_package)))
     thread.start()
-    assert listening.wait(10)
+    assert listening.wait()
     try:
         yield (int(servers[0].effective_port), built[0][0],
                lambda: [json.loads(line) for line in stdout.getvalue().splitlines()])
     finally:
         server_module.stop_server(servers[0])
-        thread.join(10)
+        thread.join()
     assert result == [0]
 
 
 def http(port, head, address="127.0.0.1"):
-    with socket.create_connection((address, port), timeout=10) as connection:
+    with socket.create_connection((address, port), timeout=None) as connection:
         connection.sendall(head.encode("latin-1"))
         answer = b""
         while chunk := connection.recv(65536):
@@ -214,7 +214,7 @@ def test_the_health_route_answers_only_once_the_start_has_run_to_its_end(tmp_pat
 
     def begin(args, settings, app, log, ctx, server, on_listening, stderr):
         connection = socket.create_connection(("127.0.0.1", int(server.effective_port)),
-                                              timeout=10)
+                                              timeout=None)
         connection.sendall(b"GET /health HTTP/1.1\r\nHost: healthcheck.railway.app\r\n"
                            b"Connection: close\r\n\r\n")
         connection.setblocking(False)

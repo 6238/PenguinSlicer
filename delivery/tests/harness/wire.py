@@ -32,9 +32,6 @@ MOST_OPEN = 4
 NO_COMMAND_INSIDE = frozenset({'stop', 'answer_warning', 'ask_report', 'open_port',
                                'read_certificate', 'run_tool', 'own_address', 'system_opens',
                                'login'})
-#: The longest the harness waits for one line of a process: no limit, since a process on a busy
-#: computer is slow and not silent. A test of the rule gives a `guard_s` of its own.
-GUARD_SECONDS = None
 
 _BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'python_build.py')
 
@@ -69,10 +66,9 @@ class _Forks:
 
     def _asked(self, request, fds=()):
         socket.send_fds(self._socket, [json.dumps(request).encode() + b'\n'], fds)
-        ready, _, _ = select.select([self._socket], [], [], GUARD_SECONDS)
-        reply = self._replies.readline() if ready else b''
+        reply = self._replies.readline()
         if not reply:
-            raise WireFault('the Python that forks the connectors is gone or silent')
+            raise WireFault('the Python that forks the connectors is gone')
         return json.loads(reply)
 
     def fork(self, faults, stdin, stdout, stderr):
@@ -162,10 +158,12 @@ class Process:
     question's fields and returning the answer's; `told(message)` is called with each `tell`
     but `hello`; `clock()` gives `(now, wall)`, which every command and answer carries;
     `events()` gives the printers' events since the last line, which go with the next one;
-    `record(arrow, line)` with each line as it passed (`→` to the process, `←` from it)."""
+    `record(arrow, line)` with each line as it passed (`→` to the process, `←` from it).
+    A process is waited for without a limit, since one on a busy computer is slow and not silent;
+    `guard_s` is for the test of a process that never says anything more."""
 
     def __init__(self, start, *, answers, told=None, clock=lambda: (0.0, 0.0),
-                 events=lambda: (), guard_s=GUARD_SECONDS, record=None):
+                 events=lambda: (), guard_s=None, record=None):
         self.answers = answers
         self.told = told or (lambda message: None)
         self.clock = clock

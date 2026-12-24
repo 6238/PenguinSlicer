@@ -44,7 +44,7 @@ class ProcessShop(Shop):
     the connector's computer are off."""
 
     def __init__(self, tmp_path, *, rand=(0.5,), whole_after=0, seconds=None, start=None,
-                 points=(), new_codes=(), record=None, guard_s=wire.GUARD_SECONDS,
+                 points=(), new_codes=(), record=None, guard_s=None,
                  connector_clock_offset=0.0):
         self.seconds = dict(seconds or {})
         self.start_slow_seconds = self.seconds.get('start_slow_seconds', START_SLOW_SECONDS)

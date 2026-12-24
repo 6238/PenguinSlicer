@@ -3,7 +3,7 @@
 handshakes, against a printer that restarts at a second address with its status port opening
 late, beside another printer with another serial number. The clock of the outage is a fake
 one the test moves; each wait on the network ends on an event (a try that failed, a message
-that arrived), with a ceiling only a hang meets."""
+that arrived)."""
 
 import ipaddress
 import socket as socket_module
@@ -18,13 +18,12 @@ from penguin_delivery_connector import printer as printer_module
 from penguin_delivery_connector.config import ConnectorConfig
 from penguin_delivery_connector.looking import Listener, Looking
 from simulator.printer import SimulatedPrinter, load_scenario
+from slow_and_stuck import waiting_for
 
 pytestmark = pytest.mark.simulator
 
 ACCESS_CODE = '40917253'
 SERIAL, OTHER_SERIAL = '0930SIM00004F2A', '0930SIM00009C31'
-#: A hang guard on each wait for the network, never a check of speed.
-CEILING = 10.0
 
 
 class Heard:
@@ -41,8 +40,8 @@ class Heard:
 
     def wait_for(self, kind, count=1):
         with self.cond:
-            assert self.cond.wait_for(lambda: self.facts.count(kind) >= count, CEILING), (
-                f'{kind} was not heard {count} time(s) within {CEILING:g} s: {self.facts}')
+            with waiting_for(lambda: f'{kind} heard {count} time(s), where there is {self.facts}'):
+                self.cond.wait_for(lambda: self.facts.count(kind) >= count)
 
 
 def tools_on_the_loopback(clock):
@@ -164,7 +163,7 @@ def test_the_announcement_is_heard_and_put_through_the_serial_check(reconnects):
         connector.looking.listener = listener
         connector.looking.tick()                     # the probe; the listener starts
         printer.announce(sock.getsockname()[1])
-        assert heard.wait(CEILING)
+        assert heard.wait()
         before = connector.heard.facts.count('message')
         connector.looking.tick()
         assert connector.link.ip == '127.0.0.2'
@@ -237,8 +236,7 @@ def test_following_to_a_second_address_after_a_late_start(reconnects):
         printer.open_status_port()
         clock.advance(60)
         before = heard.facts.count('message')
-        looking.tick()
-        assert looking.outage.search.found == '127.0.0.2'
+        looking.tick()          # the outage may be over at once: what it found is in the note
         assert link.ip == '127.0.0.2' and saved == ['127.0.0.2']
         assert notes.events('printer_followed') == [
             {'from': '127.0.0.1', 'to': '127.0.0.2', 'found_by': 'searched'}]

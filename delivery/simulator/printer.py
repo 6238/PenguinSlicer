@@ -40,6 +40,7 @@ front server's log folder; scenarios/README.md says how they replace a scenario'
 """
 
 import copy
+import functools
 import json
 import os
 import select
@@ -77,10 +78,24 @@ def _make_certificate(folder, common_name):
     Bambu Lab's "BBL CA" (never read); the connector reduces a serial number in the issuer to
     its last four characters before it tells the line `printer_certificate`."""
     key, cert = os.path.join(folder, 'key.pem'), os.path.join(folder, 'cert.pem')
-    subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout',
-                    key, '-out', cert, '-days', '1', '-subj', f'/CN={common_name}'],
-                   check=True, capture_output=True, timeout=60)
+    for path, text in zip((cert, key), _certificate_of(common_name)):
+        with open(path, 'wb') as handle:
+            handle.write(text)
     return cert, key
+
+
+@functools.lru_cache(maxsize=None)
+def _certificate_of(common_name):
+    """The certificate and its key, made once a process for each name: a new key takes a
+    quarter of a second of the processor, most of what a simulated printer costs a suite that
+    starts one for every test."""
+    with tempfile.TemporaryDirectory(prefix='simulated-printer-') as folder:
+        key, cert = os.path.join(folder, 'key.pem'), os.path.join(folder, 'cert.pem')
+        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout',
+                        key, '-out', cert, '-days', '1', '-subj', f'/CN={common_name}'],
+                       check=True, capture_output=True)
+        with open(cert, 'rb') as certificate, open(key, 'rb') as private:
+            return certificate.read(), private.read()
 
 
 #: The ways a scenario may make a step of the connector's connection check fail, by key; the
@@ -349,6 +364,12 @@ def _encode_string(text):
 class SimulatedPrinter:
     """Start with `start()`, stop with `stop()`; or use it as a context manager."""
 
+    #: How long, in real seconds, `stop()` waits for each thread: past it, it fails. Shutting
+    #: the sockets down ends every thread at once.
+    STOP_CEILING_S = 5.0
+    #: How long `wait_for` waits. The suites set both to None: no real time ends a wait there.
+    WAIT_S = 10
+
     def __init__(self, scenario, *, serial='0930SIM00000001', access_code='12345678',
                  upload_bytes_per_second=None, clock=None, wait=None,
                  certificate_serial=None, host='127.0.0.1', status_port_late=False,
@@ -439,14 +460,16 @@ class SimulatedPrinter:
             raise ValueError(f"a scenario's 'reports' is 'whole' or 'changes', not "
                              f"{self.reports!r}")
         self._lock = threading.Lock()
-        self.changed = threading.Condition()   # notified on every login, file and command
+        # Notified on every login, file and command. Held while a command is handled and
+        # answered, and while a message is made and sent: whoever waits here sees a command
+        # with all its answers sent, never half of it, and messages leave in the order the
+        # status took them.
+        self.changed = threading.Condition(threading.RLock())
         self._subscribers = []             # the connections subscribed to this serial's reports
         self._threads = []
         self._sockets = []
         self._stopping = threading.Event()
-        # How long, in real seconds, `stop()` waits for each thread: a ceiling, past which
-        # it fails. Shutting the sockets down ends every thread at once.
-        self.stop_ceiling = 5.0
+        self.stop_ceiling = self.STOP_CEILING_S
 
     # -- lifecycle ---------------------------------------------------------------------
 
@@ -598,11 +621,11 @@ class SimulatedPrinter:
         with self.changed:
             self.changed.notify_all()
 
-    def wait_for(self, predicate, timeout=10):
+    def wait_for(self, predicate, timeout=...):
         """Wait, on an event, until `predicate()` holds for the printer's own record (a
-        login seen, a file stored). Returns whether it did."""
+        login seen, a file stored), for WAIT_S unless given a time. Returns whether it did."""
         with self.changed:
-            return self.changed.wait_for(predicate, timeout)
+            return self.changed.wait_for(predicate, self.WAIT_S if timeout is ... else timeout)
 
     def _listen(self, handler, port=0, *, listening=True):
         """Bind a port on the printer's host (127.0.0.1 unless it was given another). Not
@@ -662,16 +685,17 @@ class SimulatedPrinter:
         if document is None:
             self.publish_message(raw)
             return
-        with self._lock:
-            if self.reports == 'changes':
-                # Marked as a report of what changed (`msg` 1), as a P1 or an A1 marks it
-                # (src, Orca's DeviceManager.cpp; believed).
-                part = {'command': 'push_status', 'msg': 1,
-                        **{key: value for key, value in document.items()
-                           if key not in self.status or self.status[key] != value}}
-            else:
-                part = {**self.status, **document}
-        self.publish_message({'print': part})
+        with self.changed:
+            with self._lock:
+                if self.reports == 'changes':
+                    # Marked as a report of what changed (`msg` 1), as a P1 or an A1 marks it
+                    # (src, Orca's DeviceManager.cpp; believed).
+                    part = {'command': 'push_status', 'msg': 1,
+                            **{key: value for key, value in document.items()
+                               if key not in self.status or self.status[key] != value}}
+                else:
+                    part = {**self.status, **document}
+            self.publish_message({'print': part})
 
     def publish_message(self, message):
         """Send a whole message to every subscriber as given: a dict with any top-level
@@ -679,24 +703,25 @@ class SimulatedPrinter:
         into the status the answer to a request for the whole status gives, but for the
         printer's answer to a command (a `command` other than `push_status`), which is no
         part of its status."""
-        with self._lock:
-            if isinstance(message, (bytes, bytearray)):
-                payload = bytes(message)
-                self.published.append(payload)
-            else:
-                payload = json.dumps(message).encode()
-                sent = json.loads(payload)
-                self.published.append(sent)
-                part = json.loads(payload).get('print')
-                if isinstance(part, dict) and part.get('command', 'push_status') == 'push_status':
-                    _merge(self.status, part, by_id=part.get('msg') == 1)
-            subscribers = list(self._subscribers)
-        if self.silent:
-            return
-        topic = f'device/{self.serial}/report'
-        packet = _packet(3, 0, _encode_string(topic) + payload)
-        for conn in subscribers:
-            self._send(conn, packet)
+        with self.changed:
+            with self._lock:
+                if isinstance(message, (bytes, bytearray)):
+                    payload = bytes(message)
+                    self.published.append(payload)
+                else:
+                    payload = json.dumps(message).encode()
+                    sent = json.loads(payload)
+                    self.published.append(sent)
+                    part = json.loads(payload).get('print')
+                    if isinstance(part, dict) and part.get('command', 'push_status') == 'push_status':
+                        _merge(self.status, part, by_id=part.get('msg') == 1)
+                subscribers = list(self._subscribers)
+            if self.silent:
+                return
+            topic = f'device/{self.serial}/report'
+            packet = _packet(3, 0, _encode_string(topic) + payload)
+            for conn in subscribers:
+                self._send(conn, packet)
 
     def _io_lock(self, conn):
         with self._lock:
@@ -731,16 +756,17 @@ class SimulatedPrinter:
         """Send what the scenario plays next: before a start, the next of its
         `messages_before_start`; after one, the next status document of its `print` or the
         next of its `messages_after_start`. False when there is none."""
-        with self._lock:
-            if not self.steps or self._held_on_warning():
-                return False
-            kind, payload, _after_s = self.steps.pop(0)
-            names = self._started_names or self._names(self._last_file)
-        if kind == 'document':
-            self.publish(_fill(payload, names))
-        else:
-            self.publish_message(_fill(payload, names))
-        return True
+        with self.changed:
+            with self._lock:
+                if not self.steps or self._held_on_warning():
+                    return False
+                kind, payload, _after_s = self.steps.pop(0)
+                names = self._started_names or self._names(self._last_file)
+            if kind == 'document':
+                self.publish(_fill(payload, names))
+            else:
+                self.publish_message(_fill(payload, names))
+            return True
 
     def _held_on_warning(self):
         """Is the print paused on an error that only an answer passes (`warning`)?"""
@@ -996,6 +1022,11 @@ class SimulatedPrinter:
                 self._command(command, qos)                      # answers via _send
 
     def _command(self, payload, qos=0):
+        """A message for the printer, handled and answered whole (`changed`)."""
+        with self.changed:
+            self._handle(payload, qos)
+
+    def _handle(self, payload, qos):
         try:
             document = json.loads(payload)
         except ValueError:

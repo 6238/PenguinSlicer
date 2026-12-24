@@ -117,7 +117,7 @@ def test_a_waiting_client_leaves_when_it_is_stopped_while_it_waits():
     """The client waits at the gate on paho's thread; the stop (what the installed
     `loop_stop` does: set `_thread_terminate`, then wake the gate) ends its wait. Had the
     wake not ended it, the gate would fail at its ceiling, and `left` would stay unset."""
-    gate = ReconnectGate()                       # the real ceiling: the stop must end it
+    gate = ReconnectGate()                       # no ceiling: the stop must end it
     client = Client()
     left = threading.Event()
     thread = threading.Thread(target=lambda: (gate._reconnect_wait(client), left.set()))
@@ -125,7 +125,7 @@ def test_a_waiting_client_leaves_when_it_is_stopped_while_it_waits():
     gate.wait_for_pending(1)
     client._thread_terminate = True
     gate._wake()
-    thread.join(2 * network_fakes.CEILING)       # a ceiling, past the gate's own
+    thread.join()
     assert left.is_set() and not thread.is_alive()
     assert (gate.reconnects, gate.failures) == (0, [])
 
@@ -172,7 +172,7 @@ def test_the_installed_disconnect_wakes_a_waiting_client(reconnects):
     client = paho.Client(paho.CallbackAPIVersion.VERSION2)
     thread, left = _waiting(client, reconnects)
     client.disconnect()
-    thread.join(2 * network_fakes.CEILING)       # a ceiling, past the gate's own
+    thread.join()
     assert left.is_set() and reconnects.failures == [] and reconnects.reconnects == 0
 
 
@@ -195,7 +195,7 @@ def test_the_fixture_fails_a_test_whose_client_reached_the_ceiling():
     ran = subprocess.run(
         [sys.executable, '-m', 'pytest', '-q', '-p', 'no:randomly', '-p', 'no:xdist',
          '-o', 'python_files=case_*.py', GATE_CASES],
-        cwd=wall_clock.ROOT, capture_output=True, text=True, timeout=120)   # a ceiling
+        cwd=wall_clock.ROOT, capture_output=True, text=True, timeout=None)
     out = ran.stdout
     assert ran.returncode == 1, out
     assert '1 passed, 1 warning, 1 error' in out, out    # the warning: paho's thread's
@@ -212,7 +212,7 @@ def test_a_simulated_printer_whose_thread_does_not_stop_fails_the_stop():
     held = threading.Event()
     sim = SimulatedPrinter({'idle': {}})
     sim.stop_ceiling = 0
-    thread = threading.Thread(target=held.wait, args=(network_fakes.CEILING,))
+    thread = threading.Thread(target=held.wait)
     thread.start()
     sim._threads.append(thread)
     try:
@@ -221,7 +221,7 @@ def test_a_simulated_printer_whose_thread_does_not_stop_fails_the_stop():
             sim.stop()
     finally:
         held.set()
-        thread.join(network_fakes.CEILING)        # a ceiling
+        thread.join()
     sim.stop()                                    # every thread ended: no failure
 
 
@@ -232,7 +232,7 @@ def _held_printer(threads):
     sim = SimulatedPrinter({'idle': {}})
     sim.stop_ceiling = 0
     for _ in range(threads):
-        thread = threading.Thread(target=held.wait, args=(network_fakes.CEILING,))
+        thread = threading.Thread(target=held.wait)
         thread.start()
         sim._threads.append(thread)
     return sim, held
@@ -241,7 +241,7 @@ def _held_printer(threads):
 def _let_go(sim, held):
     held.set()
     for thread in sim._threads:
-        thread.join(network_fakes.CEILING)        # a ceiling
+        thread.join()
     sim.stop()
 
 

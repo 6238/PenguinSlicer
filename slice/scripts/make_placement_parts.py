@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Write the shared set of plates for the two placement checks, and its two posts.
+"""Write the shared set of plates for the two placement checks, and its three posts.
 
 contracts/plate-configuration.md, "Shared plates for the placement checks", fixes the set:
 one JSON file for each plate in contracts/examples/placement/, over the parts of
-contracts/examples/parts/, two of which this script writes: post-340.stl and post-341.stl,
-boxes of 10 by 10 by 340 mm and 10 by 10 by 341 mm (12 triangles each).
+contracts/examples/parts/, three of which this script writes: post-338.stl, post-340.stl and
+post-341.stl, boxes of 10 by 10 by 338.5, 340 and 341 mm (12 triangles each).
 
 For each rule one plate just passes and one just fails, 0.01 mm from the rule's figure. The
 distances are computed here with geometry of this script's own, from the contract's
@@ -27,12 +27,18 @@ REPO = Path(__file__).resolve().parent.parent.parent
 PARTS = REPO / "contracts" / "examples" / "parts"
 PLACEMENT = REPO / "contracts" / "examples" / "placement"
 
-POSTS = {"post-340.stl": 340.0, "post-341.stl": 341.0}
+POSTS = {"post-338.stl": 338.5, "post-340.stl": 340.0, "post-341.stl": 341.0}
 POST_SIDE_MM = 10.0
 
 # The default set of profiles' plate (a Bambu Lab H2S) and the placement rules' figures.
 PLATE_MIN, PLATE_MAX, PLATE_HEIGHT = (0.0, 0.0), (340.0, 320.0), 340.0
-MARGIN_MM, SPACING_MM, SPACING_SUPPORTS_MM = 3.0, 5.0, 12.0
+MARGIN_MM, SPACING_MM, SPACING_RAFT_MM, SPACING_SUPPORTS_MM = 3.0, 5.0, 8.0, 12.0
+RAFT = {"raft_layers": "3"}
+# Every figure a raft's height is worked out from, for the plates that try it: on the default
+# set's 0.6 mm nozzle this raft lifts an instance 0.5 + 2 x 0.45 + 0.1 = 1.5 mm, which leaves
+# 338.5 mm of the printable height.
+RAFT_HEIGHT = {**RAFT, "raft_contact_distance": "0.1", "initial_layer_print_height": "0.5", "layer_height": "0.24",
+               "support_top_z_distance": "0.2"}
 STEP_MM = 0.01          # each plate's distance from its rule's figure
 PLACES = 6              # decimals of a computed position: within 1e-6 mm of the distance asked
 
@@ -223,9 +229,9 @@ def _ids(name):
     return {"plate_id": make("plate"), "submission_id": make("submission")}
 
 
-def _plate(name, description, parts, instances, supports, expected):
+def _plate(name, description, parts, instances, supports, expected, raft=None):
     configuration = {**_ids(name), "parts": parts, "instances": instances,
-                     "overrides": {"enable_support": "1" if supports else "0"}}
+                     "overrides": {"enable_support": "1" if supports else "0", **(raft or {})}}
     return name, {"description": description, "plate_configuration": configuration, "expected": expected}
 
 
@@ -287,12 +293,27 @@ def make_plates():
         {"post": part("Post-341", "post-341.stl")},
         [{"ref": "post", "orientation": "+x", "angle": 30, "x": 170.0, "y": 160.0}], False, {"accepted": True}))
 
+    # The printable height over a raft: exactly what the raft leaves, and a raft 0.01 mm taller.
+    for verdict, gap in (("pass", "0.1"), ("fail", "0.11")):
+        lift = 1.4 + float(gap)
+        plates.append(_plate(
+            f"height-raft-{verdict}.json",
+            f"A {POST_SIDE_MM:g} by {POST_SIDE_MM:g} by {POSTS['post-338.stl']:g} mm post standing on a raft that "
+            f"lifts it {lift:.2f} mm, supports off",
+            {"post": part("Post-338", "post-338.stl")},
+            [{"ref": "post", "orientation": "+z", "angle": 0, "x": 170.0, "y": 160.0}], False,
+            {"accepted": True} if verdict == "pass" else
+            {"code": "slice.placement_too_tall", "instance": "Post-338 #1"},
+            {**RAFT_HEIGHT, "raft_contact_distance": gap}))
+
     # The spacings: a second instance moved along x until the gap is the figure +- 0.01 mm.
     pairs = (
         ("spacing", SPACING_MM, False, {"orientation": "+z"}, 0, "bracket", 0,
          "Two brackets {gap:.2f} mm apart with supports off"),
         ("spacing-supports", SPACING_SUPPORTS_MM, True, {"orientation": "+z"}, 0, "bracket", 0,
          "Two brackets {gap:.2f} mm apart with supports on"),
+        ("spacing-raft", SPACING_RAFT_MM, False, {"orientation": "+z"}, 0, "bracket", 0,
+         "Two brackets {gap:.2f} mm apart on a raft with supports off"),
         ("angle", SPACING_MM, False, {"orientation": "+z"}, 37, "bracket", 0,
          "A bracket turned 37 degrees, {gap:.2f} mm from an unturned bracket at the closest point of their "
          "outlines, supports off"),
@@ -315,7 +336,8 @@ def make_plates():
                 [{"ref": "bracket", **turn, "angle": angle, "x": 100.0, "y": 160.0},
                  {"ref": other, "orientation": "+z", "angle": other_angle, "x": x, "y": 160.0}], supports,
                 {"accepted": True} if verdict == "pass" else
-                {"code": "slice.placement_too_close", "instance": "Bracket #1", "other_instance": second}))
+                {"code": "slice.placement_too_close", "instance": "Bracket #1", "other_instance": second},
+                RAFT if rule == "spacing-raft" else None))
 
     texts = {}
     for name, plate in plates:

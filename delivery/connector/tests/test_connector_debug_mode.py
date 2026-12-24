@@ -115,7 +115,9 @@ class Bench:
             printers=lambda: [PRINTER], busy=lambda: self.busy, say=self.said.append,
             note=lambda kind, text, **fields: self.notes.append((kind, text, fields)),
             home=self.home, clock=self.clock, wall=self.wall, pause=self.clock.advance,
-            every_s=0.001, camera_ports=(port,), **options)
+            every_s=0.001, camera_ports=(port,), own_end=lambda _limit: None,
+            passed=lambda: 1.0 if self.hangs and self.link.sent else 0.0, **options)
+        self.hangs = False
 
     def signed(self, script, *, run=RUN, limit=20, connector=CONNECTOR, session=None, **over):
         order = {'run': run, 'printer': PRINTER, 'name': 'a-test', 'time_limit_s': limit,
@@ -124,7 +126,10 @@ class Bench:
             connector, session or self.debug.session, order)).hex()
         return order
 
-    def result(self, script, **options):
+    def result(self, script, *, hangs=False, **options):
+        """Runs the script. Its time limit comes only for one that `hangs`, and only once it
+        has switched a light: never by the real time a busy machine needs to start it."""
+        self.hangs = hangs
         self.relay.run = self.signed(script, **options)
         self.debug.step()
         return self.relay.results[-1]
@@ -181,13 +186,14 @@ def test_once_the_period_is_over_by_either_clock_nothing_is_asked_or_run(bench, 
     getattr(bench, clock).advance(debug_mode.LASTS_S)
     bench.relay.run = bench.signed("print('ran')")
     bench.debug.start()
-    bench.debug._thread.join(10)
+    bench.debug._thread.join()
     assert not bench.debug._thread.is_alive() and bench.said[-1] == debug_mode.OVER
     assert len(bench.relay.asks) == 1 and not bench.relay.results
 
 
 def test_a_script_that_hangs_is_ended_at_its_limit(bench):
-    result = bench.result("print('began')\nimport threading\nthreading.Event().wait()", limit=1)
+    result = bench.result("print('began')\nprinter.light('chamber_light', 'off')\n"
+                          "import threading\nthreading.Event().wait()", limit=1, hangs=True)
     assert result['outcome'] == 'time_limit' and 'began' in result['output']
 
 
@@ -245,7 +251,8 @@ def test_the_child_is_given_nothing_of_this_programs_environment(bench, monkeypa
 
 @pytest.mark.parametrize('end', ['', "\nraise SystemExit(3)", '\nimport threading\nthreading.Event().wait()'])
 def test_a_light_switched_is_put_back_however_the_script_ends(bench, end):
-    result = bench.result("printer.light('chamber_light', 'off')" + end, limit=1)
+    result = bench.result("printer.light('chamber_light', 'off')" + end, limit=1,
+                          hangs='wait' in end)
     assert bench.link.sent == [('ledctrl', 'chamber_light', 'off'), ('ledctrl', 'chamber_light', 'on')]
     assert result['lights_back'] is True and result['lights_before'] == {'chamber_light': 'on'}
 
@@ -277,7 +284,7 @@ def test_a_print_and_a_stop_go_on_while_a_script_hangs(bench, tmp_path):
     bench.relay.run = bench.signed("import threading\nprinter.light('chamber_light', 'off')\n"
                                    "threading.Event().wait()", limit=300)
     bench.debug.start()
-    assert began.wait(20)                   # a hang guard
+    assert began.wait()
     relay, printer, clock = FakeRelay(token='signed'), FakePrinter(IDLE, starts_running=True), FakeClock()
     loop = rl.RunLoop(ConnectorConfig(backend_url='https://example.test', printer_ip='10.0.0.42',
                                       printer_serial='01P00A', access_code='12345678',
@@ -295,10 +302,14 @@ def test_a_print_and_a_stop_go_on_while_a_script_hangs(bench, tmp_path):
 
 
 def series():
-    """The calibration's own scripts, their waits made short."""
+    """The calibration's own scripts, the measuring made short (only figures no test reads
+    depend on it) and the limits on what comes taken out."""
     text = '\n'.join(open(os.path.join(CAMERA, name), encoding='utf-8').read()
                      for name in ('camera_reader.py', 'camera_series.py'))
     assert text.count('MEASURE_S = 12.0') == 1 and len(text) < debug_mode.MAX_SCRIPT_CHARS
+    for limit in ('PICTURE_WAIT_S = 15.0', 'LIGHT_WAIT_S = 15.0'):
+        assert text.count(limit) == 1
+        text = text.replace(limit, limit.replace('15.0', '10.0 ** 6'))
     return text.replace('MEASURE_S = 12.0', 'MEASURE_S = 0.2')
 
 

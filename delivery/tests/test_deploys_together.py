@@ -26,7 +26,7 @@ import connector_fakes
 import joined_steps
 from harness import Connector, Messages
 from harness.python_build import on_one_chunk
-from link_faults import BASE, PROPERTY_GUARD_SECONDS, CountingPrinter, FaultyLink
+from link_faults import BASE, CountingPrinter, FaultyLink
 from service_fakes import ALEX, CONNECTOR, GROUP, Bench, sliced_file
 
 #: The print's length and how long the printer is out of reach when the job arrives: a few
@@ -52,6 +52,8 @@ class DeployingLink(FaultyLink):
         #: and the new one answers from the next.
         self.how = 'restart'
         self.pending_switch = False
+        #: The stage the delivery job was in as each counted request came.
+        self.stages = []
         #: The abilities header of each request delivered, in order (None when absent).
         self.listed = []
 
@@ -64,6 +66,7 @@ class DeployingLink(FaultyLink):
             self.pending_switch = False
             self.shop.start_new_relay()
         if self.counted is not None:
+            self.stages.append(self.shop.stage())
             if self.counted == self.deploy_before:
                 self.shop.deploy(self.how, path)
             self.counted += 1
@@ -271,34 +274,31 @@ def check_whole(shop, delivery):
     assert shop.relay.printer(ALEX).body['printer']['state'] == 'free'
 
 
+#: The requests a delivery makes, from the send to its end.
+REQUESTS = 43
+
+
 def test_a_delivery_with_no_deploy_is_whole(tmp_path):
     shop, delivery = one_delivery(tmp_path)
-    # The number of requests a delivery makes, from the send to its end, which the next
-    # tests deploy before each of (read before check_whole, whose own sync is not one).
-    assert shop.link.counted == 26, shop.link.counted
+    # The next test deploys before each of them (read before check_whole, whose own sync is
+    # not one), so at every stage the delivery job passes through.
+    assert shop.link.counted == REQUESTS, shop.link.counted
+    assert {'waiting_for_connector', 'waiting_for_printer', 'downloading', 'uploading',
+            'starting', 'printing'} <= set(shop.link.stages), shop.link.stages
     check_whole(shop, delivery)
     assert shop.deploys == []
 
 
-@pytest.mark.timeout(PROPERTY_GUARD_SECONDS)       # 27 deliveries, each with its processes
 @pytest.mark.parametrize('how', ['restart', 'stop_first'])
-def test_a_deploy_before_any_request_of_a_delivery_leaves_it_whole(tmp_path, how, subtests):
-    clean, _ = one_delivery(tmp_path / 'clean')
-    stages = set()
-    for number in range(clean.link.counted):
-        with subtests.test(deploy_before=number, how=how):
-            shop, delivery = one_delivery(tmp_path / f'{how}-{number}', number, how)
-            assert len(shop.deploys) == 1
-            stage, path, _how = shop.deploys[0]
-            stages.add(stage)
-            check_whole(shop, delivery)
-            # The page was told None at the stop, and followed it again to its end. (When
-            # the stopping process still answers, a page that reopens on it is told None
-            # again at once, and reopens on the new one.)
-            assert shop.page.nones == 1 if how == 'restart' else shop.page.nones >= 1
-    # The deploys fell at every stage the delivery job passes through.
-    assert {'waiting_for_connector', 'waiting_for_printer', 'downloading', 'uploading',
-            'starting', 'printing'} <= stages, stages
+@pytest.mark.parametrize('number', range(REQUESTS))
+def test_a_deploy_before_any_request_of_a_delivery_leaves_it_whole(tmp_path, number, how):
+    shop, delivery = one_delivery(tmp_path, number, how)
+    assert len(shop.deploys) == 1
+    check_whole(shop, delivery)
+    # The page was told None at the stop, and followed it again to its end. (When the
+    # stopping process still answers, a page that reopens on it is told None again at once,
+    # and reopens on the new one.)
+    assert shop.page.nones == 1 if how == 'restart' else shop.page.nones >= 1
 
 
 def test_two_deploys_in_one_delivery_leave_it_whole(tmp_path):

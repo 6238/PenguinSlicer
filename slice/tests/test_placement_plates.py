@@ -1,7 +1,7 @@
 """The shared set of plates for the two placement checks (contracts/plate-configuration.md,
 "Shared plates for the placement checks"): the slice service's placement check gives every
 plate's expected answer, and the set is exactly what scripts/make_placement_parts.py (the
-thirteen first plates and the posts) and contracts/scripts/make_nesting_plates.py (the eight
+seventeen first plates and the posts) and contracts/scripts/make_nesting_plates.py (the eight
 plates of nested parts and their three parts) write.
 
 Each plate goes through the slice service's front door, as any plate does: its parts are
@@ -51,6 +51,11 @@ EXPECTED = {
     "spacing-supports-pass.json": {"accepted": True},
     "spacing-supports-fail.json": {"code": "slice.placement_too_close", "instance": "Bracket #1",
                                    "other_instance": "Bracket #2"},
+    "height-raft-pass.json": {"accepted": True},
+    "height-raft-fail.json": {"code": "slice.placement_too_tall", "instance": "Post-338 #1"},
+    "spacing-raft-pass.json": {"accepted": True},
+    "spacing-raft-fail.json": {"code": "slice.placement_too_close", "instance": "Bracket #1",
+                               "other_instance": "Bracket #2"},
     "angle-pass.json": {"accepted": True},
     "angle-fail.json": {"code": "slice.placement_too_close", "instance": "Bracket #1",
                         "other_instance": "Bracket #2"},
@@ -74,7 +79,8 @@ NESTED = sorted(name for name in PLATES if name.split("-")[0] in ("nested", "rin
 
 # What each plate tries: the distance that decides it and the rule's figure, in mm.
 FIGURES = {"margin": plate.MARGIN_MM, "spacing": plate.SPACING_MM, "spacing-supports": plate.SPACING_SUPPORTS_MM,
-           "angle": plate.SPACING_MM, "rotation": plate.SPACING_MM, "nested": plate.SPACING_MM,
+           "spacing-raft": plate.SPACING_RAFT_MM, "angle": plate.SPACING_MM, "rotation": plate.SPACING_MM,
+           "nested": plate.SPACING_MM,
            "nested-supports": plate.SPACING_SUPPORTS_MM, "ring": plate.SPACING_MM, "overhang": plate.SPACING_MM}
 PRINTABLE = {"min": (0.0, 0.0), "max": (340.0, 320.0), "height": 340.0}     # the default set's H2S
 
@@ -184,7 +190,7 @@ class TestTheSet:
             assert (PARTS / name).read_bytes() == data, name
 
     def test_the_contracts_own_check_measures_every_plate_on_shadows(self):
-        """contracts/scripts/make_nesting_plates.py --check measures all 21 plates on shadows
+        """contracts/scripts/make_nesting_plates.py --check measures all 25 plates on shadows
         with geometry of its own: each gives its `expected`, 0.01 mm from its figure."""
         assert nesting.check_every_plate() == []
 
@@ -201,7 +207,10 @@ class TestTheSet:
         assert set(configuration) <= set(contract_fields("### Fields in phase 2"))
         assert {"plate_id", "submission_id", "parts", "instances"} <= set(configuration)
         assert not {"printer", "filament", "process"} & set(configuration)        # the default set
-        assert set(configuration["overrides"]) == {"enable_support"}
+        raft = {"raft_layers"} if "-raft-" in name else set()
+        height = {"raft_contact_distance", "initial_layer_print_height", "layer_height", "support_top_z_distance"}
+        assert set(configuration["overrides"]) == {"enable_support"} | raft | (
+            height if name.startswith("height-raft") else set())
         for value in (configuration["plate_id"], configuration["submission_id"]):
             assert re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value)
         files = file_of_hash()

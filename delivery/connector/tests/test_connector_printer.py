@@ -655,7 +655,7 @@ class TestPrinterLink(TempDirTestCase):
         thread = threading.Thread(target=lambda: (library.info('second'), done.set()),
                                   daemon=True)
         thread.start()
-        self.assertTrue(done.wait(5), 'the library log handler is still locked')
+        self.assertTrue(done.wait(), 'the library log handler is still locked')
 
     def test_the_report_age_grows_while_the_report_stands_still(self):
         clock = FakeClock()

@@ -70,7 +70,7 @@ def test_quarter_turns_are_exact(angle, expected):
 def test_plate_from_default_printer():
     result = plate.plate_from_printer(default_printer_profile())
     assert result == {'min': [0, 0], 'max': [340, 320], 'height': 340, 'margin': 3.0, 'spacing': 5.0,
-                      'supports': False, 'printer': 'Bambu Lab H2S 0.6 nozzle'}
+                      'supports': False, 'raft': False, 'printer': 'Bambu Lab H2S 0.6 nozzle'}
     assert result == CASES['plate']
 
 
@@ -124,7 +124,8 @@ def test_a_spatial_index_is_made_once_for_an_outline():
 
 
 def test_constants():
-    assert (plate.SPACING_MM, plate.SPACING_SUPPORTS_MM, plate.MARGIN_MM, plate.EPS_MM) == (5.0, 12.0, 3.0, 1e-6)
+    assert (plate.SPACING_MM, plate.SPACING_RAFT_MM, plate.SPACING_SUPPORTS_MM, plate.MARGIN_MM, plate.EPS_MM) == (
+        5.0, 8.0, 12.0, 3.0, 1e-6)
 
 
 def test_instance_hull_rotates_then_moves():

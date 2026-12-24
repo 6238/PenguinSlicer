@@ -214,8 +214,8 @@ class TestAFreeMoment(RemovalCase):
 
 
 class _WatchedLock:
-    """The run loop's hand-on lock, watched on one thread: `attempted` is set when that thread
-    comes to it, and `waited` says whether it found the lock held."""
+    """The run loop's hand-on lock, watched on one thread: `attempted` is set once that
+    thread has tried it, and `waited` says whether it found the lock held."""
 
     def __init__(self, inner, thread_name):
         self.inner, self.thread_name = inner, thread_name
@@ -224,9 +224,9 @@ class _WatchedLock:
 
     def __enter__(self):
         if threading.current_thread().name == self.thread_name:
-            self.attempted.set()
-            if not self.inner.acquire(blocking=False):
-                self.waited = True
+            self.waited = not self.inner.acquire(blocking=False)
+            self.attempted.set()                       # only now: whoever holds it may let go
+            if self.waited:
                 self.inner.acquire()
         else:
             self.inner.acquire()
@@ -241,7 +241,6 @@ class TestNoJobHandedOnDuringARemoval(RemovalCase):
     and a held sync's answer hands a job on from its own thread."""
 
     def test_a_job_handed_on_by_a_held_answer_waits_for_the_delete(self):
-        bound = 5                                           # a bound, never a wait
         watched = _WatchedLock(self.loop._hand_lock, 'held-answer')
         self.loop._hand_lock = watched
         operations, deleting = [], threading.Event()
@@ -250,7 +249,7 @@ class TestNoJobHandedOnDuringARemoval(RemovalCase):
         def delete(remote_name):
             operations.append('delete begins')
             deleting.set()
-            watched.attempted.wait(bound)                   # the held answer is at the lock
+            watched.attempted.wait()                   # the held answer is at the lock
             operations.append('delete ends')
             return pr.REMOVED, '250 Delete operation successful.'
 
@@ -265,10 +264,10 @@ class TestNoJobHandedOnDuringARemoval(RemovalCase):
         held = threading.Thread(target=self.loop._maybe_start_job, args=(dict(JOB),),
                                 name='held-answer')
         loop_thread.start()
-        assert deleting.wait(bound)
+        assert deleting.wait()
         held.start()
-        held.join(bound)
-        loop_thread.join(bound)
+        held.join()
+        loop_thread.join()
         assert not held.is_alive() and not loop_thread.is_alive()
         assert watched.waited
         assert operations[:3] == ['delete begins', 'delete ends', 'upload']

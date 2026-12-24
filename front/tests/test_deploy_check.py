@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 import relay_fake
-from front_helpers import VERSION, environ, nobody_listens
+from front_helpers import VERSION, a_free_port, environ
 from penguin_front import deploy_check, docs
 from penguin_front.pages import CSP_HOSTED, CSP_ONE_MACHINE
 
@@ -59,7 +59,7 @@ def test_the_check_of_a_local_front_server(tmp_path, clock, monkeypatch, standin
 
     # Its public address https, as hosted, so that the defences against requests from other
     # sites are on (signing in's rule: hosted only); over plain HTTP on loopback all the same.
-    port = int(nobody_listens().rsplit(":", 1)[1])
+    port = a_free_port()
     thread = threading.Thread(target=lambda: result.append(server_module.serve(
         parse_args(["serve", "--port", str(port)]),
         environ=environ(tmp_path, PENGUIN_FRONT_THREADS="3", PENGUIN_VERSION=VERSION,
@@ -68,7 +68,7 @@ def test_the_check_of_a_local_front_server(tmp_path, clock, monkeypatch, standin
         stdout=io.StringIO(), stderr=io.StringIO(), clock=clock, on_listening=ready,
         relay_package=relay_fake)))
     thread.start()
-    assert listening.wait(10)
+    assert listening.wait()
     app, _log = built[0]
     gatherer = app.extensions["penguin_front"]["gatherer"]
 
@@ -88,7 +88,7 @@ def test_the_check_of_a_local_front_server(tmp_path, clock, monkeypatch, standin
              "--wait-s", "600", "--round-s", "15"], clock=clock, wait=a_round_passes)
     finally:
         server_module.stop_server(servers[0])
-        thread.join(10)
+        thread.join()
     assert result == [0]
     assert status == 0, report
     # Hosted on folders, the front server runs reduced, and the report says so first.

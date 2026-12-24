@@ -23,7 +23,7 @@ import pytest
 import penguin_delivery_relay as real
 import secret_watch
 from penguin_delivery_relay import abilities as real_abilities
-from front_fakes import BACKSTOP_S, FakeClock
+from front_fakes import FakeClock
 from front_helpers import DEV_GROUP, KEY, Lines, environ, shut, sign_in
 from penguin_delivery_relay.testing import store_tests
 from penguin_front import sliced
@@ -609,12 +609,12 @@ def run_with_real_relay(tmp_path, clock, use, **extra):
             on_listening=lambda s: (servers.append(s), listening.set()),
             relay_package=real)))
         thread.start()
-        assert listening.wait(BACKSTOP_S)
+        assert listening.wait()
         try:
             use(int(servers[0].effective_port), built[0], servers[0])
         finally:
             stop_server(servers[0])
-            thread.join(BACKSTOP_S)
+            thread.join()
     finally:
         server_module.build = real_build
     return [json.loads(line) for line in stdout.getvalue().splitlines()], result
@@ -676,7 +676,7 @@ def test_a_held_sync_is_answered_at_a_stop_before_the_front_server_ends(tmp_path
         began = held(relay)
 
         def sync():
-            with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S) as http:
+            with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=None) as http:
                 answer = http.post("/printer/connector/sync",
                                    json=printers_body(dict(IDLE, hold=True), None),
                                    headers=dict(AGENT, Authorization=f"Bearer {token}"))
@@ -684,11 +684,11 @@ def test_a_held_sync_is_answered_at_a_stop_before_the_front_server_ends(tmp_path
 
         threads.append(threading.Thread(target=sync, daemon=True))
         threads[0].start()
-        assert began.wait(BACKSTOP_S)
+        assert began.wait()
         assert answers == []
 
     lines, result = run_with_real_relay(tmp_path, clock, use)
-    threads[0].join(BACKSTOP_S)
+    threads[0].join()
     assert result == [0]
     assert [stopping_answer(status, body) for status, body in answers] == [True]
     events = [line["event"] for line in lines]
@@ -702,23 +702,25 @@ class _Jumping(FakeClock):
 
     jump = False
     readings = 0
-    #: Called at the second reading after the jump, the stop's look that finds its bound
-    #: passed: a test lets its held request go then, so the stop need not wait for it.
-    on_second = None
+    #: Called at the third reading after the jump: the second is the stop's look that finds its
+    #: bound passed, the third the time of the line it then writes, whose count of requests in
+    #: flight is taken by then. A test lets its held request go there, so the stop need not
+    #: wait for it.
+    on_third = None
 
     def now(self):
         if self.jump:
             self.advance(10)
             self.readings += 1
-            if self.readings == 2 and self.on_second is not None:
-                self.on_second()
+            if self.readings == 3 and self.on_third is not None:
+                self.on_third()
         return super().now()
 
 
 def test_a_connectors_request_still_in_flight_at_the_stops_bound_is_cut_with_a_line(tmp_path):
     clock = _Jumping()
     entered, release, threads = threading.Event(), threading.Event(), []
-    clock.on_second = release.set
+    clock.on_third = release.set
 
     def use(port, app, _server):
         relay = app.extensions["penguin_front"]["relay"]
@@ -726,7 +728,7 @@ def test_a_connectors_request_still_in_flight_at_the_stops_bound_is_cut_with_a_l
 
         def connector_app(environ, start_response):
             entered.set()
-            release.wait(BACKSTOP_S)
+            release.wait()
             return real_app(environ, start_response)
 
         def stop():
@@ -737,18 +739,18 @@ def test_a_connectors_request_still_in_flight_at_the_stops_bound_is_cut_with_a_l
 
         def fetch():
             try:
-                httpx.get(f"http://127.0.0.1:{port}/printer/connector/ping", timeout=BACKSTOP_S)
+                httpx.get(f"http://127.0.0.1:{port}/printer/connector/ping", timeout=None)
             except httpx.HTTPError:
                 pass            # cut by the stop, as the test means
         threads.append(threading.Thread(target=fetch, daemon=True))
         threads[0].start()
-        assert entered.wait(BACKSTOP_S)
+        assert entered.wait()
 
     try:
         lines, result = run_with_real_relay(tmp_path, clock, use)
     finally:
         release.set()
-        threads[0].join(BACKSTOP_S)
+        threads[0].join()
     assert result == [0]
     [cut] = [line for line in lines if line["event"] == "stop_connector_answers_cut"]
     assert (cut["bound_s"], cut["in_flight"]) == (5, 1)
@@ -786,11 +788,11 @@ def test_a_connectors_fetch_of_a_large_sliced_file_in_flight_at_the_stop_finishe
             go.set()                     # the connector reads the rest once the stop has begun
 
         relay.stop = stop
-        connector = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S,
+        connector = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=None,
                               headers=dict(AGENT, Authorization=f"Bearer {token}"))
         body = printers_body(IDLE, printer)
         assert connector.post("/printer/connector/sync", json=body).status_code == 200
-        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S,
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=None,
                           cookies={COOKIE_NAME: cookie(clock, USER)}) as page_client:
             sent = page_client.post("/api/printer/deliveries", json={"slice": JOB},
                                     headers=DEV_GROUP)
@@ -803,7 +805,7 @@ def test_a_connectors_fetch_of_a_large_sliced_file_in_flight_at_the_stop_finishe
                     chunks = answer.iter_bytes()
                     got = [next(chunks)]
                     begun.set()
-                    go.wait(BACKSTOP_S)
+                    go.wait()
                     got.extend(chunks)
                     fetched.append(b"".join(got))
             except httpx.HTTPError as exc:
@@ -814,10 +816,10 @@ def test_a_connectors_fetch_of_a_large_sliced_file_in_flight_at_the_stop_finishe
 
         threads.append(threading.Thread(target=fetch, daemon=True))
         threads[0].start()
-        assert begun.wait(BACKSTOP_S)
+        assert begun.wait()
 
     lines, result = run_with_real_relay(tmp_path, clock, use)
-    threads[0].join(BACKSTOP_S)
+    threads[0].join()
     assert result == [0]
     assert len(fetched) == 1 and not isinstance(fetched[0], Exception), fetched
     assert len(fetched[0]) == LARGE_BYTES and fetched[0] == data
@@ -856,8 +858,8 @@ def test_a_connection_that_carried_a_connectors_request_is_marked_a_connectors(t
     marks = []
 
     def use(port, _app, server):
-        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S) as connector, \
-                httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S) as page:
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=None) as connector, \
+                httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=None) as page:
             connector.get("/printer/connector/ping", headers=AGENT)
             page.get("/api/me")
             marks.extend(sorted(getattr(channel, "connector", None)
@@ -896,7 +898,7 @@ def test_a_connection_whose_connectors_request_follows_a_pages_in_one_read_is_ma
     marks = []
 
     def use(port, _app, server):
-        with socket.create_connection(("127.0.0.1", port), timeout=BACKSTOP_S) as sock:
+        with socket.create_connection(("127.0.0.1", port), timeout=None) as sock:
             sock.sendall(b"GET /api/me HTTP/1.1\r\nHost: h\r\n\r\n"
                          b"GET /printer/connector/ping HTTP/1.1\r\nHost: h\r\n"
                          b"User-Agent: penguincam-printer/1.1.0\r\n\r\n")
@@ -954,15 +956,6 @@ def test_the_stops_waits_share_one_deadline_of_its_own_bound(tmp_path, clock, mo
 #: test_users_at_once.py (ten users of four streams, so ten followings), with short
 #: requests still answered by the threads left over.
 HELD, SPARE = 50, 7
-#: A held sync waits, by design, through everything the test does before the stop (forty
-#: streams opened, the short requests), so its client's timeout spans that whole stretch, not
-#: BACKSTOP_S, which bounds one event. It is a hang guard only, and the same as the suite's
-#: limit on each test (`timeout` in pyproject.toml, 30 s), which is what ends a hang: the held
-#: clients never cut a sync the test is still waiting on. The stretch is short (about 1.5 s
-#: alone) since every client of the test is made with `verify=False`: a client for a plain
-#: `http://127.0.0.1` address that loads the system's certificate store spent nearly all of
-#: the test's working time doing so (14 s under load, the stage 2 review's F10).
-HELD_SYNC_BACKSTOP_S = 30.0
 #: httpx loads the system's certificate store for every client unless told not to verify;
 #: every address here is plain HTTP on loopback, where it is never used.
 PLAIN = {"verify": False}
@@ -1004,7 +997,7 @@ def test_fifty_held_syncs_beside_forty_progress_streams_leave_short_requests_ans
 
             def sync(token=token):
                 with httpx.Client(base_url=f"http://127.0.0.1:{port}",
-                                  timeout=HELD_SYNC_BACKSTOP_S, **PLAIN) as http:
+                                  timeout=None, **PLAIN) as http:
                     answer = http.post("/printer/connector/sync",
                                        json=printers_body(dict(IDLE, hold=True), None),
                                        headers=dict(AGENT, Authorization=f"Bearer {token}"))
@@ -1012,14 +1005,14 @@ def test_fifty_held_syncs_beside_forty_progress_streams_leave_short_requests_ans
             held_threads.append(threading.Thread(target=sync, daemon=True))
             held_threads[-1].start()
         with began:
-            assert began.wait_for(lambda: count[0] == HELD, BACKSTOP_S)
+            assert began.wait_for(lambda: count[0] == HELD)
         ctx = app.extensions["penguin_front"]
         try:
             for user in users:
                 for _ in range(PER_USER):
                     opened.append(open_stream(port, clock, user, f"j{user[-1]}"))
             assert ctx["streams"].count() == STREAMS
-            with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=BACKSTOP_S, **PLAIN,
+            with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=None, **PLAIN,
                               cookies={COOKIE_NAME: cookie(clock, users[0])}) as short:
                 for n in range(SHORT):
                     path = "/api/me" if n % 2 else "/api/printer"
@@ -1034,7 +1027,7 @@ def test_fifty_held_syncs_beside_forty_progress_streams_leave_short_requests_ans
         tmp_path, clock, use, PENGUIN_FRONT_THREADS=str(HELD + STREAMS + USERS + SPARE),
         PENGUIN_COOKIE_KEY=KEY, PENGUIN_SLICE_URL=standin.url)
     for thread in held_threads:
-        thread.join(HELD_SYNC_BACKSTOP_S)
+        thread.join()
     assert result == [0]
     assert short_answers == [200] * SHORT
     # At the stop, every held sync was answered at once, and the answers were sent.

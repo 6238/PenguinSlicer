@@ -388,7 +388,7 @@ def test_a_line_holding_itself_twice_is_written_with_its_notes_without_blocking(
 
     thread = threading.Thread(target=write, daemon=True)
     thread.start()
-    assert done.wait(10), "the line was never written"
+    assert done.wait(), "the line was never written"
     [line] = written(stdout)
     note = "<dict holding itself>"
     assert line["looped"] == {"a": 1, "x": note, "y": note}
@@ -585,7 +585,7 @@ class Serving:
                 stderr=io.StringIO(), clock=clock, on_listening=ready,
                 relay_package=relay_fake)))
             self.thread.start()
-            assert listening.wait(10)
+            assert listening.wait()
         finally:
             server_module.build = real_build
         self.relay = built[0].extensions["penguin_front"]["relay"]
@@ -593,7 +593,7 @@ class Serving:
 
     def stop(self):
         stop_server(self.servers[0])
-        self.thread.join(10)
+        self.thread.join()
         return self.result
 
 

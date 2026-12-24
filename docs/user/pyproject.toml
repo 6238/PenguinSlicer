@@ -21,5 +21,8 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
-addopts = ["-p", "no:cacheprovider", "--strict-markers", "-q"]
+pythonpath = [".", "../../test_support"]
+addopts = ["-p", "no:cacheprovider", "--strict-markers", "-q", "-p", "slow_and_stuck"]
+# No limit of time on a test: test_support/slow_and_stuck.py names a test over this target, which
+# passes, and ends one that is stuck.
+slow_test_s = "5"

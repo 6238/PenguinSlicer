@@ -30,7 +30,7 @@ START = camera_reader.START
 PICTURE = b''.join(START + unit for unit in (simulated.SPS, simulated.PPS, *simulated.SLICES))
 EXAMPLES = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'contracts', 'examples',
                         'connector-relay')
-HANG_GUARD_S = 30                       # only a hang meets it
+WAIT_S = 30                             # on the test's clock, which only `step` moves
 
 
 def ask(number=1, printer=PRINTER, **camera):
@@ -40,7 +40,7 @@ def ask(number=1, printer=PRINTER, **camera):
 
 # -- the reader --------------------------------------------------------------------------------
 
-def read(camera, *, serial=SERIAL, code=CODE, wait_s=HANG_GUARD_S, clock=None, **options):
+def read(camera, *, serial=SERIAL, code=CODE, wait_s=WAIT_S, clock=None, **options):
     return camera_reader.take('127.0.0.1', camera.port, '/streaming/live/1', serial=serial,
                               access_code=code, clock=clock or iter_clock(), wait_s=wait_s,
                               **options)
@@ -91,9 +91,12 @@ def test_each_way_a_picture_does_not_come_has_its_word(tmp_path, settings, code,
 @pytest.mark.parametrize('video', ['silent', 'changes', 'late', 'slow', 'endless'])
 def test_a_camera_that_gives_no_whole_picture_in_time_ends_at_the_time_limit(tmp_path, video):
     """One limit for the whole picture, whatever the camera sends meanwhile: each arrival costs
-    this clock a thousandth, and a late or slow picture needs more of them than the limit has."""
+    this clock a thousandth, and a late or slow picture needs more of them than the limit has.
+    The clock starts to count at PLAY: half a second is then left, so a camera that sends nothing
+    is waited for that long, and a slow machine may take what it needs to connect."""
+    look = iter_clock(0.001)
     with camera_of(tmp_path, video=video) as camera, pytest.raises(NoPicture) as failed:
-        read(camera, wait_s=0.5, clock=iter_clock(0.001))
+        read(camera, wait_s=1000, clock=lambda: look() + (999.5 if 'PLAY' in camera.asked else 0))
     assert failed.value.reason == 'no_picture'
 
 
@@ -125,7 +128,7 @@ def test_a_stop_ends_a_secure_connection_that_does_not_come(tmp_path):
         with listener.accept()[0] as conn:
             assert conn.recv(1)                     # the reader's side of the secure connection
             cancels[0]()
-            thread.join(HANG_GUARD_S / 2)
+            thread.join()
             assert ended == ['stopped']
 
 
@@ -323,7 +326,7 @@ class Bench:
 
     def settle(self):
         for thread in list(self.pictures._threads.values()):
-            thread.join(HANG_GUARD_S)
+            thread.join()
             assert not thread.is_alive()
 
     def asked(self, *asks):
@@ -383,7 +386,7 @@ def test_a_printer_not_held_and_each_failure_is_answered(bench):
 def test_after_a_camera_that_drips_for_ever_the_light_is_back_and_the_next_ask_works(
         bench, tmp_path):
     with camera_of(tmp_path, video='endless') as bad, camera_of(tmp_path) as good:
-        cameras = [(bad, 0.5), (good, HANG_GUARD_S)]
+        cameras = [(bad, 0.5), (good, WAIT_S)]
 
         def real(on_open):
             camera, wait_s = cameras.pop(0)
@@ -402,11 +405,11 @@ def test_two_asks_for_one_printer_are_taken_one_after_the_other(bench):
 
     def slow(**_):
         reading.set()
-        assert go_on.wait(HANG_GUARD_S)
+        assert go_on.wait()
         return b'picture', bench.clock()
     bench.read = slow
     bench.pictures.asked([ask(1)])                   # returns while the picture is being taken
-    assert reading.wait(HANG_GUARD_S)
+    assert reading.wait()
     bench.pictures.asked([ask(1), ask(2)])
     assert len(bench.takes) == 1
     go_on.set()
@@ -434,11 +437,11 @@ def test_a_stop_ends_the_reading_and_puts_the_light_back(bench):
     def until_cancelled(on_open):
         on_open(cancelled.set)
         reading.set()
-        assert cancelled.wait(HANG_GUARD_S)
+        assert cancelled.wait()
         raise NoPicture('stopped', 'the reading was ended')
     bench.read = until_cancelled
     bench.pictures.asked([ask()])
-    assert reading.wait(HANG_GUARD_S)
+    assert reading.wait()
     bench.pictures.stop()
     assert bench.link.lights['chamber_light'] == 'off'
     body, _lights, timeout = bench.bodies[0]
@@ -554,7 +557,7 @@ def test_only_asks_of_the_contracts_shape_are_read_from_a_sync_answer():
 def test_what_the_relay_says_of_a_picture_is_final(status, body, taken):
     session = FakeSession(FakeResponse(status, body, headers=JSON))
     client = RelayClient('https://relay.test', token='t', session=session)
-    assert client.picture({'picture': 'x'}, timeout=5) is taken
+    assert client.picture({'picture': 'x'}, timeout=None) is taken
 
 
 def test_any_other_answer_to_a_picture_is_a_failure_to_send():
@@ -562,7 +565,7 @@ def test_any_other_answer_to_a_picture_is_a_failure_to_send():
                      FakeResponse(404, {'error': 'no such page'}, headers=JSON)):
         client = RelayClient('https://relay.test', token='t', session=FakeSession(response))
         with pytest.raises(RelayError):
-            client.picture({'picture': 'x'}, timeout=5)
+            client.picture({'picture': 'x'}, timeout=None)
 
 
 # -- the run ------------------------------------------------------------------------------------

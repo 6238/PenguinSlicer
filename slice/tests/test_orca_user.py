@@ -159,17 +159,17 @@ class TestTheCommand:
         def run_process(cmd, **kwargs):
             if not first_in.is_set():
                 first_in.set()
-                assert release.wait(10)
+                assert release.wait()
             return OrcaExit(returncode=1, output="")
         monkeypatch.setattr(slicer, "run_process", run_process)
         monkeypatch.setattr(slicer, "sweep_after_orca", lambda folder, who, kill_left: swept.append(
             (Path(folder).name, kill_left)))
         first =threading.Thread(target=slicer._run_orca, args=(["x"], tmp_path / "a", tmp_path / "a" / "x", 10))
         first.start()
-        assert first_in.wait(10)
+        assert first_in.wait()
         slicer._run_orca(["x"], tmp_path / "b", tmp_path / "b" / "x", 10)
         release.set()
-        first.join(10)
+        first.join()
         assert swept == [("b", False), ("a", True)]
 
 
@@ -260,6 +260,6 @@ class TestTheSweep:
         (locked / "cache").write_text("x")
         (locked / "cache").chmod(0o600)
         locked.chmod(0o700)
-        subprocess.run([*slicer.ORCA_SWEEP, "keep", str(tmp_path)], check=True, timeout=10)
+        subprocess.run([*slicer.ORCA_SWEEP, "keep", str(tmp_path)], check=True, timeout=None)
         assert stat.S_IMODE(locked.stat().st_mode) & 0o070 == 0o070
         assert stat.S_IMODE((locked / "cache").stat().st_mode) & 0o060 == 0o060

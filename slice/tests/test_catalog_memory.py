@@ -29,8 +29,7 @@ print(hwm, took)
 
 def test_a_process_that_loaded_the_catalog_stays_under_the_gate(record_property):
     started = time.monotonic()
-    # timeout=120 is a hang guard, generous enough that only a hang meets it; never a check of speed.
-    done = subprocess.run([sys.executable, "-c", LOAD], capture_output=True, text=True, timeout=120, check=True)
+    done = subprocess.run([sys.executable, "-c", LOAD], capture_output=True, text=True, timeout=None, check=True)
     hwm_kb, load_s = done.stdout.split()
     record_property("catalog_load_s", float(load_s))
     record_property("process_s", round(time.monotonic() - started, 2))

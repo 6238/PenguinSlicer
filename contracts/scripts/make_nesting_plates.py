@@ -22,7 +22,7 @@ component's code. Standard library only, so any Python 3 runs it:
     python3 contracts/scripts/make_nesting_plates.py --check   # compare, and check every plate
 
 `--check` fails when a file this script writes differs from its output, or when any plate of
-contracts/examples/placement/ (the slice service's thirteen included) has an `expected` that
+contracts/examples/placement/ (the slice service's seventeen included) has an `expected` that
 the shadow rule does not give, or decides a spacing less than 0.01 mm - 1e-6 mm from its
 figure. Deterministic: the checked-in files equal the output byte for byte.
 """
@@ -39,7 +39,7 @@ PARTS = REPO / "contracts" / "examples" / "parts"
 PLACEMENT = REPO / "contracts" / "examples" / "placement"
 
 PLATE_MIN, PLATE_MAX, PLATE_HEIGHT = (0.0, 0.0), (340.0, 320.0), 340.0
-MARGIN_MM, SPACING_MM, SPACING_SUPPORTS_MM = 3.0, 5.0, 12.0
+MARGIN_MM, SPACING_MM, SPACING_RAFT_MM, SPACING_SUPPORTS_MM = 3.0, 5.0, 8.0, 12.0
 STEP_MM = 0.01
 PLACES = 6
 SOLVED_TO_MM = 1e-6
@@ -362,8 +362,9 @@ def check_every_plate():
         configuration, expected = plate["plate_configuration"], plate["expected"]
         if expected.get("code", "slice.placement_too_close") != "slice.placement_too_close":
             continue
-        supports = configuration.get("overrides", {}).get("enable_support") == "1"
-        figure = SPACING_SUPPORTS_MM if supports else SPACING_MM
+        overrides = configuration.get("overrides", {})
+        supports, raft = overrides.get("enable_support") == "1", int(overrides.get("raft_layers", "0")) > 0
+        figure = SPACING_SUPPORTS_MM if supports else SPACING_RAFT_MM if raft else SPACING_MM
         shadows = [shadow(placed_triangles(by_sha[configuration["parts"][i["ref"]]["sha256"]], i))
                    for i in configuration["instances"]]
         names = []

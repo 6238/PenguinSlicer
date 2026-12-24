@@ -7,7 +7,6 @@ write leaves a request answered."""
 import json
 import threading
 
-from front_fakes import BACKSTOP_S
 from front_helpers import front
 from penguin_front import sentry
 from penguin_front.buckets import FolderBucket
@@ -126,16 +125,16 @@ def test_a_state_bucket_that_hangs_on_the_write_leaves_a_request_answered(tmp_pa
     def hanging(name, data, **kwargs):
         if name == sentry.RECORD_NAME:
             entered.set()
-            release.wait(BACKSTOP_S)                     # a hang guard only
+            release.wait()
         return real_put(name, data, **kwargs)
 
     sender.bucket.put = hanging
     _fault(sender, "one")
     writer = threading.Thread(target=sender.round, daemon=True)
     writer.start()
-    assert entered.wait(BACKSTOP_S)
+    assert entered.wait()
     try:
         assert app.test_client().get("/health").status_code == 200
     finally:
         release.set()
-        writer.join(BACKSTOP_S)
+        writer.join()

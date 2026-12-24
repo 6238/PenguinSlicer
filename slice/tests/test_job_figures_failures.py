@@ -15,7 +15,7 @@ import threading
 
 import pytest
 
-from helpers import FAILSAFE_S, install_fake_orca, kill_fake, make_part
+from helpers import install_fake_orca, kill_fake, make_part
 from penguin_slice import slicer
 from penguin_slice.errors import error_report
 from penguin_slice.jobs import FINAL, JobPool
@@ -152,7 +152,7 @@ def test_a_ceiling_of_1_mb_gives_a_memory_share_over_1(tmp_path, monkeypatch, pl
     ready = threading.Event()
 
     def reader(pgid):
-        ready.wait(FAILSAFE_S)                 # the first sample waits for the stand-in's first message
+        ready.wait()                 # the first sample waits for the stand-in's first message
         return (2048, 2048)
     monkeypatch.setattr(slicer, "MEMORY_READER", reader)
     monkeypatch.setattr(slicer, "MEMORY_SAMPLE_S", 0)

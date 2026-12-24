@@ -1,0 +1,35 @@
+{
+  "description": "A 10 by 10 by 338.5 mm post standing on a raft that lifts it 1.51 mm, supports off",
+  "plate_configuration": {
+    "plate_id": "d22a20a3-877d-5be1-bb87-a1b5b6c15d74",
+    "submission_id": "0c6ccd28-379b-535f-aa48-4e885fdf9560",
+    "parts": {
+      "post": {
+        "name": "Post-338",
+        "sha256": "b6245657d8de292850634e9f9a05e3c3f7c069f429cbe0ca656604c8f2b66534",
+        "units": "mm"
+      }
+    },
+    "instances": [
+      {
+        "ref": "post",
+        "orientation": "+z",
+        "angle": 0,
+        "x": 170.0,
+        "y": 160.0
+      }
+    ],
+    "overrides": {
+      "enable_support": "0",
+      "raft_layers": "3",
+      "raft_contact_distance": "0.11",
+      "initial_layer_print_height": "0.5",
+      "layer_height": "0.24",
+      "support_top_z_distance": "0.2"
+    }
+  },
+  "expected": {
+    "code": "slice.placement_too_tall",
+    "instance": "Post-338 #1"
+  }
+}

@@ -13,7 +13,7 @@ from unittest import mock
 
 import pytest
 
-from helpers import (CONTRACTS, FAILSAFE_S, FIXTURES, Parts, bounded, box_stl, install_fake_orca, kill_fake,
+from helpers import (CONTRACTS, FIXTURES, Parts, bounded, box_stl, install_fake_orca, kill_fake,
                      part_entry, phase_2, submit, upload)
 from penguin_slice import limits, plate_configuration as plate_configuration_module, profile_check
 from penguin_slice import service as service_module, slicer
@@ -50,51 +50,6 @@ ORCAS_GAP_SENTENCE = "Object can't be printed for empty layer between 9.9 and 11
 WHERE_KEYS = {"part", "instance", "other_instance", "height_mm", "stage", "missing_parts"}
 STAGES = {"checking", "queued", "building", "slicing", "saving", "fetching"}
 BOX = box_stl(20, 20, 10)
-
-
-def _to_be_built_check():
-    """contracts/scripts/check_to_be_built.py, the contracts' check of the examples of shapes
-    not yet built, run wherever check_user_words.py is."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location(
-        "check_to_be_built", CONTRACTS / "scripts" / "check_to_be_built.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-TO_BE_BUILT = _to_be_built_check()
-
-
-def test_the_examples_of_shapes_not_yet_built_hold_to_their_rules():
-    assert TO_BE_BUILT.check(CONTRACTS.parent) == []
-
-
-def test_the_check_of_shapes_not_yet_built_fails_on_each_bad_file_it_plants():
-    assert TO_BE_BUILT.self_test() == []
-
-
-def _no_old_name_check():
-    """contracts/scripts/check_no_old_name.py, the standing check that the printer
-    connector's name of before its rename is in no tracked file, run wherever
-    check_user_words.py is."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location(
-        "check_no_old_name", CONTRACTS / "scripts" / "check_no_old_name.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-NO_OLD_NAME = _no_old_name_check()
-
-
-def test_no_tracked_file_holds_the_connectors_name_of_before_the_rename():
-    assert NO_OLD_NAME.check(CONTRACTS.parent) == []
-
-
-def test_the_check_of_the_old_name_fails_on_each_name_it_plants():
-    assert NO_OLD_NAME.self_test() == []
 
 
 def plate_configuration(**changes):
@@ -214,7 +169,7 @@ def profile_unreadable(scene):
 
 def over_the_memory_ceiling(instances):
     """The memory watchdog stops a stand-in Orca whose processes read 2,050 MB, over the
-    default ceiling. Bounded: with the watchdog's stop removed this fails in FAILSAFE_S and
+    default ceiling. Bounded: with the watchdog's stop removed the test is stuck, fails and
     kills the stand-in."""
     def produce(scene):
         scene.monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (2050 * 1024, 2050 * 1024))
@@ -224,7 +179,7 @@ def over_the_memory_ceiling(instances):
         finally:
             for out in scene.out.rglob("fake-orca.pid"):
                 kill_fake(out.parent)
-        assert finished, f"the watchdog never stopped Orca within {FAILSAFE_S} s"
+        assert finished, f"the watchdog never stopped Orca"
         assert raised is not None, "the slice over the ceiling succeeded"
         raise raised
     return produce
@@ -517,7 +472,7 @@ EXPECTED = {
     "slice.rests_on_an_edge": Expected(
         rests_on_an_edge(), "Box #1 touches the plate only along an edge or at a point, so the slicer can give it no "
                             "first layer.", "slicing", False, "choose_orientation",
-        "Lay the part on one of its own flat faces, or turn on supports with a raft, and slice again.",
+        "Lay the part on one of its own flat faces, or turn Supports on and set Bed adhesion to Raft, and slice again.",
         "orca code -100\nresting on no face of its own: Box #1\nexit code 156\norca error_string: Failed slicing"),
     "slice.no_output": Expected(
         fake_orca("no_output"), "The slicer finished without writing the sliced file.", "slicing", True, None,
@@ -572,6 +527,29 @@ def produce_in(scene, code):
     return None, returned
 
 
+class Failed:
+    """One failure of EXPECTED as it was produced: its scene, the exception its producer raised
+    (or None) and its error report."""
+
+    def __init__(self, folder, code):
+        with pytest.MonkeyPatch.context() as patched:
+            self.scene = Scene(folder, patched)
+            self.exc, self.report = produce_in(self.scene, code)
+
+
+@pytest.fixture(scope="module")
+def failures(tmp_path_factory):
+    """`failures(code)`: the failure of the code, produced once for every test that only reads
+    it (most run the stand-in Orca, a process), by the first that asks."""
+    kept = {}
+
+    def failure(code):
+        if code not in kept:
+            kept[code] = Failed(tmp_path_factory.mktemp("failure"), code)
+        return kept[code]
+    return failure
+
+
 def assert_report_shape(report):
     for key, kind in REQUIRED.items():
         assert isinstance(report[key], kind), key
@@ -591,8 +569,8 @@ def test_every_stage_is_a_known_stage():
 
 
 @pytest.mark.parametrize("code", list(EXPECTED))
-def test_failure_produces_its_code(code, tmp_path, monkeypatch):
-    _exc, report = produce(code, tmp_path, monkeypatch)
+def test_failure_produces_its_code(code, failures):
+    report = failures(code).report
     expected = EXPECTED[code]
     assert report["code"] == code
     assert_report_shape(report)
@@ -627,10 +605,10 @@ def test_every_code_has_the_kind_the_contract_gives_it():
 
 
 @pytest.mark.parametrize("code", list(EXPECTED))
-def test_the_sentences_a_user_reads_say_nothing_of_the_inside(code, tmp_path, monkeypatch):
+def test_the_sentences_a_user_reads_say_nothing_of_the_inside(code, failures):
     """The owner's feedback on the phase 2 review, item 21: a failure of the service shows the
     service's words and no action; every other holds no word of "What a user never reads"."""
-    _exc, report = produce(code, tmp_path, monkeypatch)
+    report = failures(code).report
     if of_the_service(report):
         assert (report["message"], report["remedy"]) == (SERVICE_WORDS["message"], SERVICE_WORDS["remedy"])
         assert "action" not in report
@@ -640,15 +618,15 @@ def test_the_sentences_a_user_reads_say_nothing_of_the_inside(code, tmp_path, mo
 
 
 @pytest.mark.parametrize("code", list(EXPECTED))
-def test_the_log_line_of_each_failure_holds_its_code_and_its_detail(code, tmp_path, monkeypatch):
+def test_the_log_line_of_each_failure_holds_its_code_and_its_detail(code, failures):
     """Whoever runs PenguinSlicer reads the inside of every failure in the log: its own code and
     its whole detail, the slice service's own sentence first for a failure of the service. A
     report answered through the HTTP interface is in that request's line; a raised one is in
     the failed slice job's line (jobs.JobPool's log)."""
-    scene = Scene(tmp_path, monkeypatch)
-    exc, report = produce_in(scene, code)
+    failure = failures(code)
+    exc, report = failure.exc, failure.report
     if exc is None:
-        lines = scene.log_lines()
+        lines = failure.scene.log_lines()
     else:
         lines = []
 
@@ -672,19 +650,19 @@ PRINT_LATER_CODES = ("slice.too_many_instances", "slice.too_many_parts", "slice.
 
 
 @pytest.mark.parametrize("code", list(EXPECTED))
-def test_no_report_says_new_plate_and_printing_another_time_is_later(code, tmp_path, monkeypatch):
-    _exc, report = produce(code, tmp_path, monkeypatch)
+def test_no_report_says_new_plate_and_printing_another_time_is_later(code, failures):
+    report = failures(code).report
     words = report["message"] + " " + report["remedy"]
     assert "second plate" not in words and "new plate" not in words
     assert ("later" in report["remedy"]) is (code in PRINT_LATER_CODES)
 
 
 @pytest.mark.parametrize("code", list(EXPECTED))
-def test_no_report_names_a_role_or_the_server_by_an_old_or_internal_name(code, tmp_path, monkeypatch):
+def test_no_report_names_a_role_or_the_server_by_an_old_or_internal_name(code, failures):
     """The plan's standing requirement "Words": no sentence a user sees says student, mentor or
     team; and none calls the slice service "the print server" or by its internal name, since the
     wizard shows every sentence as it is. "The slicer" and "the server" are the words."""
-    _exc, report = produce(code, tmp_path, monkeypatch)
+    report = failures(code).report
     words = report["message"] + " " + report["remedy"]
     assert not re.search(r"student|mentor|\bteam|print server|slice service|ask an? ", words, re.I), words
     assert "`" not in words and "upgrade-orca" not in words          # no command of the code's
@@ -692,7 +670,7 @@ def test_no_report_names_a_role_or_the_server_by_an_old_or_internal_name(code, t
 
 def test_the_supports_remedy_of_two_instances_too_close_says_print_them_later():
     from penguin_slice import plate
-    for remedy in (plate.TOO_CLOSE_REMEDY, plate.TOO_CLOSE_SUPPORTS_REMEDY):
+    for remedy in (plate.TOO_CLOSE_REMEDY, plate.TOO_CLOSE_SUPPORTS_REMEDY, plate.TOO_CLOSE_RAFT_REMEDY):
         assert "print them later" in remedy and "plate" not in remedy
 
 
@@ -809,7 +787,8 @@ class TestRestsOnAnEdge:
             rests_on_an_edge("1")(Scene(tmp_path, monkeypatch))
         report = error_report(caught.value)
         assert report["code"] == "slice.rests_on_an_edge" and report["where"]["instance"] == "Box #1"
-        assert report["remedy"] == "Lay the part on one of its own flat faces, or add a raft, and slice again."
+        assert report["remedy"] == \
+            "Lay the part on one of its own flat faces, or set Bed adhesion to Raft, and slice again."
 
     def test_the_first_instance_on_an_edge_is_named_and_every_one_listed(self, tmp_path, monkeypatch):
         scene = Scene(tmp_path, monkeypatch)
@@ -1187,29 +1166,29 @@ def test_a_part_code_from_a_slice_keeps_the_slices_remedy(code):
     assert (report.get("action"), report["remedy"]) == SLICE_PART_REMEDIES[code]
 
 
-def test_the_three_ways_orca_can_end_on_a_signal_are_distinct(tmp_path, monkeypatch):
+def test_the_three_ways_orca_can_end_on_a_signal_are_distinct(failures):
     """A kill for memory, a crash, a stop by someone else, and the service's own stops: told
     apart by their codes and, for the three of the service, by their detail's first line."""
-    reports = {code: produce(code, tmp_path / code, monkeypatch)[1]
+    reports = {code: failures(code).report
                for code in ("slice.orca_crashed", "slice.orca_killed", "slice.timeout", "slice.cancelled",
-                            "slice.out_of_memory")}       # last: its producer replaces the memory reader
+                            "slice.out_of_memory")}
     assert len({r["code"] for r in reports.values()}) == 5
     assert len({r["detail"].splitlines()[0] for r in reports.values()}) == 5
     assert len({r["message"] for r in reports.values()}) == 3      # the service's words, and two of their own
 
 
-def test_orca_refusal_detail_leads_with_orca_code(tmp_path, monkeypatch):
-    _exc, report = produce("slice.crosses_edge", tmp_path, monkeypatch)
+def test_orca_refusal_detail_leads_with_orca_code(failures):
+    report = failures("slice.crosses_edge").report
     assert report["detail"].splitlines()[:3] == ["orca code -52", "exit code 204", "orca output line"]
 
 
-def test_empty_layers_name_the_instance_and_the_height(tmp_path, monkeypatch):
-    _exc, report = produce("slice.empty_layers", tmp_path, monkeypatch)
+def test_empty_layers_name_the_instance_and_the_height(failures):
+    report = failures("slice.empty_layers").report
     assert report["where"] == {"instance": "Box #1", "height_mm": 9.9, "stage": "slicing"}
 
 
-def test_with_supports_on_no_action_is_offered_that_cannot_help(tmp_path, monkeypatch):
-    _exc, report = produce("slice.empty_layers_with_supports", tmp_path, monkeypatch)
+def test_with_supports_on_no_action_is_offered_that_cannot_help(failures):
+    report = failures("slice.empty_layers_with_supports").report
     assert "action" not in report and "Supports" not in report["remedy"]
 
 
@@ -1229,7 +1208,7 @@ def test_with_supports_on_the_placement_check_asks_for_the_supports_spacing(tmp_
 
 
 def test_a_wide_brim_passes_the_placement_check_and_orca_refuses_it(tmp_path, monkeypatch):
-    """A brim (or a raft, or printing one object at a time) makes an instance need more room;
+    """A wide brim (or a raft made wider, or printing one object at a time) makes an instance need more room;
     the placement check does not know it, so a plate 5 mm apart passes and Orca's -101 comes
     back as slice.orca_too_close."""
     scene = Scene(tmp_path, monkeypatch)
@@ -1317,8 +1296,8 @@ def test_out_of_memory_on_a_plate_of_one_instance_does_not_say_remove_instances(
 
 
 @pytest.mark.parametrize("code", ["slice.no_layers", "slice.print_empty"])
-def test_orcas_reason_for_nothing_to_slice_names_the_only_part(code, tmp_path, monkeypatch):
-    _exc, report = produce(code, tmp_path, monkeypatch)
+def test_orcas_reason_for_nothing_to_slice_names_the_only_part(code, failures):
+    report = failures(code).report
     assert report["where"] == {"part": "Box", "stage": "slicing"}
 
 
@@ -1342,8 +1321,8 @@ def test_with_two_parts_orcas_reason_names_none(tmp_path, monkeypatch):
     ("slice.placement_too_tall", {"part": "Box", "instance": "Box #1"}),
     ("slice.left_off_plate", {"instance": "Box #1"}),
 ])
-def test_where_names_the_part_and_instance(code, where, tmp_path, monkeypatch):
-    _exc, report = produce(code, tmp_path, monkeypatch)
+def test_where_names_the_part_and_instance(code, where, failures):
+    report = failures(code).report
     assert {k: v for k, v in report["where"].items() if k != "stage"} == where
 
 
@@ -1416,23 +1395,23 @@ def test_reports_never_carry_the_environment(tmp_path, monkeypatch):
         assert "s3cr3t-value" not in json.dumps(report)
 
 
-def test_contract_example_is_a_report_the_service_produces(tmp_path, monkeypatch):
+def test_contract_example_is_a_report_the_service_produces(failures):
     """contracts/examples/error-report.json is what the real Orca's empty-layer refusal
     gave for the corpus' slivers_and_lattice part (tests_orca checks it); here every field
     but the message's instance name, the where and the detail must be what the code gives."""
     example = json.loads((CONTRACTS / "examples" / "error-report.json").read_text())
     assert_report_shape(example)
-    _exc, report = produce(example["code"], tmp_path, monkeypatch)
+    report = failures(example["code"]).report
     same = ("code", "remedy", "action", "retryable")
     assert {k: report.get(k) for k in same} == {k: example.get(k) for k in same}
     assert example["detail"].splitlines()[:2] == ["orca code -100", "exit code 156"]
 
 
-def test_the_contracts_example_of_a_failure_of_the_service_is_what_the_code_produces(tmp_path, monkeypatch):
+def test_the_contracts_example_of_a_failure_of_the_service_is_what_the_code_produces(failures):
     """contracts/examples/error-report-service.json, slice.orca_killed: the service's words, and
     what went wrong in the detail only. The report equals the file but for the evidence after
     the detail's first line (the stand-in Orca is stopped by SIGTERM, the example's by SIGKILL)."""
     example = json.loads((CONTRACTS / "examples" / "error-report-service.json").read_text())
-    _exc, report = produce(example["code"], tmp_path, monkeypatch)
+    report = failures(example["code"]).report
     assert {k: v for k, v in report.items() if k != "detail"} == {k: v for k, v in example.items() if k != "detail"}
     assert report["detail"].splitlines()[0] == example["detail"].splitlines()[0]

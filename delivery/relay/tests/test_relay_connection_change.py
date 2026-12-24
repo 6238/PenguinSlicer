@@ -21,9 +21,6 @@ from service_fakes import ALEX, ALEX_ELSEWHERE, CONNECTOR, GROUP, SAM, Bench, Cl
 from test_relay_outage import (BOOT, INCIDENT, OTHER_BOOT, SERIAL, connected, fixture,
                                new_bench, paired, printer, unreachable)
 
-#: The real seconds a test waits for a held sync's answer: a ceiling, reached only by a test
-#: that is already failing.
-CEILING_S = 10.0
 #: A connector of before: it lists none of the three abilities of a connection change.
 BEFORE = ','.join(sorted(set(abilities.RELAYS) - {
     'connection_change', 'connection_value_access_code', 'connection_value_address'}))
@@ -342,8 +339,8 @@ def test_a_held_sync_is_answered_for_a_change(bench):
     bench.clock.wait_for_sleepers(1)
     code = made_up_code()
     change(bench, {'access_code': code})
-    assert done.wait(CEILING_S), 'the held sync was never answered'
-    thread.join(CEILING_S)
+    assert done.wait(), 'the held sync was never answered'
+    thread.join()
     assert got['answer'].get_json()['connection_changes'][0]['values'] == {'access_code': code}
 
 

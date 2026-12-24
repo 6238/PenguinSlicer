@@ -9,7 +9,7 @@ from tests_browser.fake_front_server import FakeFrontServer, error_report
 STEPS = ["parts", "settings", "layout", "preview", "send"]
 PLATE = {"parts": 1, "instances": 1, "filament": "PETG", "filamentFull": "PETG", "profile": "Structural", "changes": []}
 CHANGES = [{"section": "Quality", "label": "Resolution", "value": "0.014 mm", "profile": "0.012 mm"},
-           {"section": "Others", "label": "Brim", "value": "Off", "profile": "Auto"}]
+           {"section": "Others", "label": "Bed adhesion", "value": "Off", "profile": "Auto"}]
 
 
 def no_sideways_scroll(page):
@@ -243,7 +243,7 @@ def test_the_pill_opens_the_change_details_and_each_of_three_ways_closes_them(wi
     w.set({"plate": {**PLATE, "changes": CHANGES}, "step": "settings"})
     w.page.click("#chg-chip")
     assert w.page.locator("#chg-pop li").all_inner_texts() == [
-        "Quality › Resolution: 0.014 mm (profile 0.012 mm)", "Others › Brim: Off (profile Auto)"]
+        "Quality › Resolution: 0.014 mm (profile 0.012 mm)", "Others › Bed adhesion: Off (profile Auto)"]
     assert w.page.locator("#chg-chip").get_attribute("aria-expanded") == "true"
     if close == "elsewhere":
         w.page.mouse.click(160, 500)

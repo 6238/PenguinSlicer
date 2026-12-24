@@ -200,6 +200,7 @@ def test_a_packing_whose_template_lacks_the_placeholder_stops_the_start(tmp_path
 
     package = types.SimpleNamespace(**vars(relay_fake))
     package.pack_connector = pack_connector
+    make_connector(tmp_path / "connector")
     settings = Settings.from_environ(environ(tmp_path, PENGUIN_BASE_URL="http://h.example"))
     with pytest.raises(SettingError) as refused:
         create_app(settings, clock=clock, log=Lines(), version=VERSION, relay_package=package)
@@ -252,8 +253,8 @@ def test_the_real_relay_packs_the_checkouts_connector_and_both_files_agree(tmp_p
 
 def test_the_wheel_is_the_packing_of_the_folder_at_start_and_does_not_change_while_running(
         tmp_path, clock):
+    folder = make_connector(tmp_path / "connector")
     app = app_at(tmp_path, clock)
-    folder = tmp_path / "connector"
     packed = relay_fake.pack_connector(folder).wheel
     first = get(app, f"/connector/{WHEEL}", host="anything.example.org")
     assert first.status_code == 200 and first.get_data() == packed
@@ -265,6 +266,7 @@ def test_the_wheel_is_the_packing_of_the_folder_at_start_and_does_not_change_whi
 
 
 def test_after_a_start_with_the_folder_changed_the_wheel_has_changed(tmp_path, clock):
+    make_connector(tmp_path / "connector")
     before = get(app_at(tmp_path, clock), f"/connector/{WHEEL}").get_data()
     (tmp_path / "connector" / "penguin_delivery_connector" / "__init__.py").write_text(
         "changed = 1\n")

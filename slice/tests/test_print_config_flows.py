@@ -3,15 +3,18 @@ details, "What the slice service checks"): `choose_profiles` with `nozzle_flow`,
 profile assembled for the flow, each refusal with its code and the flow in its detail, and the
 summary's `printer_model`. The real checked-in catalog; no Orca run."""
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
+from penguin_slice import catalog as catalog_module
 from penguin_slice.catalog import Catalog
 from penguin_slice.print_config import (CHOOSE_PROFILES_MESSAGE, UNKNOWN_PRINTER_MESSAGE, ProfileError,
                                         choose_profiles, plate_needs)
+from penguin_slice.scratch import clean_stale_scratch
 from test_service import base, plate_configuration  # noqa: F401 - a fixture
 
 H2S_02, H2S_04, H2S_06 = "Bambu Lab H2S 0.2 nozzle", "Bambu Lab H2S 0.4 nozzle", "Bambu Lab H2S 0.6 nozzle"
@@ -120,10 +123,47 @@ def test_the_slice_jobs_line_names_the_flow_chosen(base, flow):  # noqa: F811
 def test_the_folder_of_assembled_files_goes_when_the_process_ends():
     script = ("from penguin_slice.catalog import load_catalog\n"
               "print(load_catalog().profile_path('printer', 'Bambu Lab H2S 0.4 nozzle').parent)\n")
-    # timeout=60 is a hang guard, generous enough that only a hang meets it; never a check of speed.
-    done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=60, check=True)
+    done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=None, check=True)
     folder = Path(done.stdout.strip())
     assert folder.name.startswith("penguin-slice-profiles-") and not folder.exists()
+
+
+def test_what_a_process_ended_by_a_signal_left_goes_at_the_next_ones_first_profile(tmp_path):
+    """SIGKILL lets a process remove nothing: its folder goes when another process makes its
+    own, and the folder of a process still running stays."""
+    script = ("import os, sys\n"
+              "from penguin_slice.catalog import load_catalog\n"
+              "print(load_catalog().profile_path('printer', 'Bambu Lab H2S 0.4 nozzle').parent, flush=True)\n"
+              "if sys.argv[1] == 'killed': os.kill(os.getpid(), 9)\n"
+              "sys.stdin.read()\n")
+
+    def start(how):
+        process = subprocess.Popen([sys.executable, "-c", script, how], text=True, stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, env={**os.environ, "TMPDIR": str(tmp_path)})
+        return process, Path(process.stdout.readline().strip())
+
+    running, kept = start("running")
+    try:
+        killed, left = start("killed")
+        killed.communicate()
+        assert killed.returncode == -9 and left.parent == tmp_path and left.is_dir()
+        last, _own = start("running")
+        assert not left.exists() and kept.is_dir()
+        last.communicate()
+    finally:
+        running.communicate()
+    assert list(tmp_path.glob("penguin-slice-profiles-*")) == []
+
+
+def test_the_slice_service_keeps_its_assembled_files_in_its_work_folder(tmp_path, monkeypatch, catalog):
+    """Where the next service's start removes what a killed one left (web.create_app)."""
+    monkeypatch.setitem(catalog_module._ASSEMBLED, "dir", None)
+    catalog_module.assemble_under(tmp_path)
+    folder = catalog.profile_path("printer", H2S_04).parent
+    assert folder.parent == tmp_path and folder.name.startswith("penguin-slice-profiles-")
+    left = tmp_path / "penguin-slice-profiles-999999999-5-abc"
+    left.mkdir()
+    assert clean_stale_scratch(tmp_path) == [left.name] and folder.is_dir()
 
 
 def test_an_assembled_file_removed_while_running_is_written_again(catalog):
