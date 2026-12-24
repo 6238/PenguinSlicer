@@ -275,7 +275,7 @@ def check_whole(shop, delivery):
 
 
 #: The requests a delivery makes, from the send to its end.
-REQUESTS = 43
+REQUESTS = 26
 
 
 def test_a_delivery_with_no_deploy_is_whole(tmp_path):
