@@ -137,7 +137,7 @@ def _serve(args, settings, app, log, clock, stderr, on_listening):
                                     max_request_body_size=MAX_BODY_BYTES + 1,
                                     connection_limit=CONNECTION_LIMIT,
                                     url_scheme="https" if settings.hosted else "http")
-    server.stop_asked = threading.Event()
+    server.stop_asked = _Asked()
     stopping = threading.Event()
     server.channel_class = _channel_refusing_large_bodies(
         log, app.extensions[EXTENSION]["version"], stopping)
@@ -159,9 +159,10 @@ def _serve(args, settings, app, log, clock, stderr, on_listening):
     with _stop_on_signals() as signals:
         try:
             _begin(args, settings, app, log, ctx, server, on_listening, stderr)
+            signals.ask(server)
             _run(server)
         except KeyboardInterrupt:
-            # A stop asked before the web server ran (which takes one itself, and closes).
+            # A stop asked before the web server ran: no request was taken yet.
             server.close()
         except RelayStartFailed:
             # Said in the line `relay_start_failed`; the stop below writes the rest.
@@ -207,12 +208,10 @@ def _run(server):
     stop can answer the connectors' requests in flight once the relay has stopped
     (`_send_connector_answers`) before it closes them. The wait for the sockets is waitress's
     `select` loop, as its own `run` uses by default (at most `CONNECTION_LIMIT` connections,
-    well under `select`'s 1,024)."""
-    try:
-        while server._map and not server.stop_asked.is_set():
-            wasyncore.poll(server.adj.asyncore_loop_timeout, server._map)
-    except KeyboardInterrupt:
-        pass
+    well under `select`'s 1,024). The stop is seen between two rounds, so what a round has read
+    is always handed on whole (`_stop_on_signals.ask`)."""
+    while server._map and not server.stop_asked.is_set():
+        wasyncore.poll(server.adj.asyncore_loop_timeout, server._map)
 
 
 def _send_connector_answers(server, in_flight, clock, log, bound):
@@ -620,8 +619,23 @@ def stop_server(server):
                                 else lambda: wasyncore.close_all(server._map))
 
 
+class _Asked:
+    """Whether the stop was asked for. Not a `threading.Event`: its `set()` takes a lock, which a
+    signal's handler could find held by the very thread it interrupts."""
+
+    def __init__(self):
+        self._asked = False
+
+    def set(self):
+        self._asked = True
+
+    def is_set(self):
+        return self._asked
+
+
 class _stop_on_signals:
-    """`SIGINT` and `SIGTERM` end the serving while the block runs (main thread only)."""
+    """`SIGINT` and `SIGTERM` end the serving while the block runs (main thread only): before the
+    web server runs, by an exception wherever the main thread is; from `ask` on, by asking."""
 
     SIGNALS = (signal.SIGINT, signal.SIGTERM)
 
@@ -631,6 +645,17 @@ class _stop_on_signals:
             for sig in self.SIGNALS:
                 self._previous[sig] = signal.signal(sig, _interrupt)
         return self
+
+    def ask(self, server):
+        """From now on a signal only asks `server` to stop and wakes its loop. An exception raised
+        there could cut in two the reading of a request: read from its connection and never
+        answered, and the connection taken for busy until the stop's bound had passed."""
+        def asked(_signum, _frame):
+            server.stop_asked.set()
+            server.trigger.pull_trigger()       # takes no lock when given nothing to call
+
+        for sig in self._previous:
+            signal.signal(sig, asked)
 
     def ignore(self):
         """From now until the block ends, `SIGINT` and `SIGTERM` do nothing."""
