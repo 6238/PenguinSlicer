@@ -1631,6 +1631,102 @@ test('another printer type keeps every instance where it was measured from the p
   assert.equal(page.layout.model().figures, '256 × 256 mm, up to 250 mm tall, 5 mm apart');
 });
 
+// What a listener of the layout last read, as the Layout step draws: only when it is told.
+function lastTold(page) {
+  const told = { figures: null };
+  page.layout.subscribe(() => { told.figures = page.layout.model().figures; });
+  return told;
+}
+
+test('on an empty plate, a printer type whose size arrives while the step is shown is told to the step', async () => {
+  const page = await openPage();
+  await enterLayout(page);
+  const told = lastTold(page);
+  page.store.set({ printer: SMALL });
+  await settleAll(page);
+  assert.equal(told.figures, '256 × 256 mm, up to 250 mm tall, 5 mm apart');
+});
+
+test('on an empty plate, a setting that changes the spacing is told to the step', async () => {
+  const page = await openPage();
+  await enterLayout(page);
+  const told = lastTold(page);
+  const plate = page.storage.plate();
+  await page.storage.update({ settings: { ...plate.settings, changes: { enable_support: '1' } } });
+  page.layout.settingsChanged();
+  await settleAll(page);
+  assert.equal(told.figures, '340 × 320 mm, up to 340 mm tall, 12 mm apart');
+});
+
+// Holds the worker's next answer to `question` until let go: {asked, letGo()}.
+function heldAnswer(page, question) {
+  const real = page.geometry[question];
+  const held = {};
+  held.asked = new Promise((asked) => {
+    page.geometry[question] = async (...args) => {
+      page.geometry[question] = real;
+      asked();
+      await new Promise((go) => { held.letGo = go; });
+      return real.apply(page.geometry, args);
+    };
+  });
+  return held;
+}
+
+const DROPPED = { x: 170, y: 160 };
+for (const [what, question, change] of [
+  ['Arrange', 'arrange', (page) => page.layout.arrange()],
+  ['Auto-orient', 'fit', (page) => page.layout.autoOrient()],
+  ['a lay-down', 'settle', (page, id) => page.layout.layOnNormal(id, [1, 0, 0], { only: true })],
+]) {
+  test(`an instance dragged while ${what} is worked out stays where the user dropped it`, async () => {
+    const page = await openPage();
+    await addParts(page, [['rod.stl', lyingRod()]]);
+    page.parts.setQuantity(page.parts.rows()[0].key, 2);
+    await enterLayout(page);
+    const [a] = page.layout.model().instances;
+    if (question === 'fit') await page.layout.layOnNormal(a.id, [1, 0, 0]);
+    await settleAll(page);
+    const held = heldAnswer(page, question);
+    const working = change(page, a.id);
+    await held.asked;
+    page.layout.place([{ id: a.id, ...DROPPED }]);
+    const dropped = page.layout.endDrag();
+    held.letGo();
+    await Promise.all([working, dropped]);
+    await settleAll(page);
+    const now = page.layout.model().instances.find((i) => i.id === a.id);
+    assert.deepEqual({ x: now.x, y: now.y }, DROPPED);
+    assert.deepEqual(page.layout.model().notes.filter((n) => n.kind === 'ok'), []);
+    const kept = page.storage.plate().instances[0];
+    assert.deepEqual({ x: kept.x, y: kept.y }, DROPPED);
+  });
+}
+
+test('the instances not dragged take the places Arrange found, and one then too close to the dragged one is named', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  const [a, b] = page.layout.model().instances;
+  const place = { x: b.x, y: b.y };
+  await moveTo(page, b.id, 60, 60);
+  await moveTo(page, a.id, 60, 200);
+  const held = heldAnswer(page, 'arrange');
+  const working = page.layout.arrange();
+  await held.asked;
+  page.layout.place([{ id: a.id, ...place }]);
+  const dropped = page.layout.endDrag();
+  held.letGo();
+  await Promise.all([working, dropped]);
+  await settleAll(page);
+  const [first, second] = page.layout.model().instances;
+  assert.deepEqual({ x: first.x, y: first.y }, place);
+  assert.notDeepEqual({ x: second.x, y: second.y }, { x: 60, y: 60 }, 'the other took its place');
+  assert.equal(page.layout.model().problems.length, 1, 'the check says what is wrong');
+  assert.equal(page.layout.model().problems[0].instances.length, 2);
+});
+
 test('the fit on another printer type checks each instance moved by the difference of the two centres, and moves none', async () => {
   const page = await openPage();
   await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);

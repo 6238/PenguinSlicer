@@ -125,6 +125,15 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   const work = new Set();
   const listeners = new Set();
   let loaded = false;
+  // Which of the user's moves was each instance's last: an answer asked for before it leaves the
+  // instance where the user put it.
+  let moves = 0;
+  const movedAt = new Map();
+  const movedSince = (id, since) => (movedAt.get(id) ?? 0) > since;
+  const keepMoved = (since, next) => next.map((i) => {
+    const mine = movedSince(i.id, since) ? byId(i.id) : null;
+    return mine ? { ...i, x: mine.x, y: mine.y, angle: mine.angle } : i;
+  });
 
   const on = () => store.get().step === 'layout';
   const rows = () => parts.rows().filter((r) => !r.arriving);
@@ -289,7 +298,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       fits: new Map([...checked.fits].filter(([n]) => to.has(n)).map(([n, fit]) => [to.get(n), fit])),
     };
     instances = kept.map((n) => instances[n]);
-    for (const id of goneIds) parked.delete(id);
+    for (const id of goneIds) { parked.delete(id); movedAt.delete(id); }
     selected = selected.filter((id) => !goneIds.has(id));
     // a check in flight answers about the list before: it is not taken (runCheck) but asked again
     drops += 1;
@@ -303,6 +312,13 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     version += 1;
     if (!checking) checking = track(runCheck().finally(() => { checking = null; }));
     return checking;
+  }
+
+  // The printer type or a setting changed: the instances are checked again, which tells the step at
+  // its end; an empty plate has nothing to check, but its size and spacing are shown all the same.
+  function recheckOrTell() {
+    if (instances.length) recheck();
+    else tell();
   }
 
   // An answer about an instance list from before a removal names instances by their old numbers:
@@ -649,7 +665,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     }
     if (!laidOut) {
       instances = fresh;
-      await arrangeAll({ say: false });
+      await arrangeAll();
     } else {
       await recheck();
       const middle = middleOfPlaced();
@@ -657,7 +673,9 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
         instances.push({ ...instance, x: middle[0], y: middle[1] });
         const last = instances.length - 1;
         const message = askAbout();
+        const since = moves;
         const outcome = await ask(geometry.settle(message, last));
+        if (movedSince(instances[last].id, since)) continue;
         instances[last] = fromAnswer(instances[last], outcome.instance, message.plateConfiguration.instances[last]);
         markParked([instances[last]], () => outcome.how === 'beside');
       }
@@ -679,27 +697,31 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   }
 
   // ---- Arrange and what offers it
-  async function arrangeAll({ say = true } = {}) {
+  // `since`: the user's last move when Arrange was asked for. An instance moved after it stays
+  // where the user put it, the others take the places Arrange found, and the placement check says
+  // what is then wrong.
+  async function arrangeAll({ since = moves } = {}) {
     if (!printer() || instances.length === 0) return null;
     const message = askAbout();
     const result = await ask(geometry.arrange(message));
-    instances = instances.map((i, n) => fromAnswer(i, result.plateConfiguration.instances[n], message.plateConfiguration.instances[n]));
-    markParked(instances, (_, n) => !result.placed[n]);
+    const own = instances.map((i) => movedSince(i.id, since));
+    instances = instances.map((i, n) => (own[n] ? i : fromAnswer(i, result.plateConfiguration.instances[n], message.plateConfiguration.instances[n])));
+    markParked(instances, (i, n) => (own[n] ? parked.has(i.id) : !result.placed[n]));
     await recheck();
     // Those left beside the plate, less any too long for it as it is turned, which have their
     // own message: Arrange's message counts the others.
-    const left = result.placed.map((ok, n) => (ok ? -1 : n)).filter((n) => n >= 0);
+    const left = result.placed.map((ok, n) => (ok || own[n] ? -1 : n)).filter((n) => n >= 0);
     const long = left.filter((n) => checked.fits.has(n));
-    const parked = left.length - long.length;
-    const placed = result.placed.filter(Boolean).length;
-    if (parked > 0) {
-      const offer = await bestWayOffer(parked);
+    const waiting = left.length - long.length;
+    const placed = result.placed.filter((ok, n) => ok && !own[n]).length;
+    if (waiting > 0) {
+      const offer = await bestWayOffer(waiting);
       // the offer is worked out once, as Arrange left the plate; the count follows those still waiting
       notes.arrange = {
         kind: 'error', beside: true,
         todo: offer ? W.ARRANGE_PARTIAL_OFFER(offer.changed, offer.parked === 0) : W.ARRANGE_PARTIAL_TODO,
         actions: [
-          ...(offer ? [{ label: W.LAY_THEM_BEST(offer.parked === 0, parked - offer.parked), run: () => layAllBestWay() }] : []),
+          ...(offer ? [{ label: W.LAY_THEM_BEST(offer.parked === 0, waiting - offer.parked), run: () => layAllBestWay() }] : []),
           { label: W.BACK_TO_PARTS, run: () => store.set({ step: 'parts' }) },
         ],
         waiting: left.filter((n) => !checked.fits.has(n)).map((n) => instances[n].id),
@@ -708,7 +730,8 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     } else {
       notes.arrange = null;
     }
-    return { placed, parked };
+    // `all`: every instance stands where Arrange put it, so its green note is true
+    return { placed, parked: waiting, all: !instances.some((i) => movedSince(i.id, since)) };
   }
 
   // Whether laying every instance that does not lie its best way the best way (turned to fit
@@ -749,6 +772,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   // stands and keeping its own turn, and is not moved: the placement check that follows marks
   // any then too close or off the plate. Laying down never moves another instance.
   function layAs(ids, normalOf, { only = false } = {}) {
+    const since = moves;
     return inTurn(async () => {
       const list = ids.map(byId).filter(Boolean);
       const changed = [];
@@ -770,7 +794,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
         }
       }
       if (!changed.length && !carried.length) { notes.lay = null; publish(); return; }
-      await afterLay(changed, carried);
+      await afterLay(changed, carried, since);
     });
   }
 
@@ -802,13 +826,14 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     }
   }
 
-  async function afterLay(changed, carried = []) {
+  async function afterLay(changed, carried, since) {
     await keepWaiting(carried);
     const outcomes = [];
     for (const instance of changed) {
       const n = instances.indexOf(instance);
       const message = askAbout();
       const outcome = await ask(geometry.settle(message, n));
+      if (movedSince(instance.id, since)) { outcomes.push('moved_by_user'); continue; }
       instances[n] = fromAnswer(instance, outcome.instance, message.plateConfiguration.instances[n]);
       markParked([instances[n]], () => outcome.how === 'beside');
       outcomes.push(outcome.how);
@@ -839,6 +864,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   // again, saying so; with a selection and no Alt nothing moves by itself, whether or not other
   // instances changed, and the check marks any instance then too close or off the plate.
   function autoOrient(ids = selected, { only = false } = {}) {
+    const since = moves;
     return inTurn(async () => {
       const asked = (ids.length ? ids : instances.map((i) => i.id)).map(byId).filter(Boolean);
       const chosen = new Set(asked.map((i) => i.id));
@@ -847,14 +873,14 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       if (!changing.size) { notes.lay = null; publish(); return; }
       // a lay that carries (a selection, no Alt) arranges nothing (the owner's fourth answer)
       const carries = ids.length > 0 && !only;
-      instances = await bestLaid(instances, changing);
+      instances = keepMoved(since, await bestLaid(instances, changing));
       if (carries) await besideStill(instances.filter((i) => changing.has(i.id)));
       await recheck();
       const crowded = !carries && checked.problems.some((p) => p.rule !== 'too_tall');
       notes.lay = null;
       if (crowded) {
-        await arrangeAll();
-        notes.lay = { kind: 'ok', what: W.ARRANGED_AGAIN, actions: [], instances: [] };
+        const result = await arrangeAll({ since });
+        if (result?.all) notes.lay = { kind: 'ok', what: W.ARRANGED_AGAIN, actions: [], instances: [] };
       }
       await persist();
       await recheck();
@@ -862,10 +888,11 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   }
 
   function arrange() {
+    const since = moves;
     return inTurn(async () => {
-      const result = await arrangeAll();
+      const result = await arrangeAll({ since });
       if (!result) return;
-      notes.lay = result.parked === 0 ? { kind: 'ok', what: W.ARRANGED(result.placed), actions: [], instances: [] } : null;
+      notes.lay = result.parked === 0 && result.all ? { kind: 'ok', what: W.ARRANGED(result.placed), actions: [], instances: [] } : null;
       await persist();
       publish();
     });
@@ -873,6 +900,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
 
   // Turn it to fit: each instance turned as on arrival, then the plate arranged again.
   function turnToFit(ids) {
+    const since = moves;
     return inTurn(async () => {
       const list = ids.map(byId).filter(Boolean);
       for (const instance of list) {
@@ -880,9 +908,9 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
         const message = askAbout();
         instance.angle = fitAngle(instance, await ask(geometry.fit(message, n)), message.plateConfiguration.instances[n]);
       }
-      const result = await arrangeAll();
+      const result = await arrangeAll({ since });
       const label = labels()[instances.findIndex((i) => i.id === list[0].id)];
-      notes.lay = result && result.parked === 0
+      notes.lay = result && result.parked === 0 && result.all
         ? { kind: 'ok', what: W.TURNED_AND_ARRANGED(list.length === 1 ? label : W.INSTANCES(list.length), result.placed), actions: [], instances: [] } : null;
       await persist();
       publish();
@@ -891,11 +919,12 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
 
   // "Lay them the best way: all fit": done afresh on the plate as it is now.
   function layAllBestWay() {
+    const since = moves;
     return inTurn(async () => {
       const notBest = new Set(instances.filter((i) => !sameFace(downOf(i.lay), info.get(i.part).best.normal)).map((i) => i.id));
-      instances = await bestLaid(instances, notBest);
-      const result = await arrangeAll();
-      if (result) notes.lay = { kind: 'ok', what: W.LAID_BEST_AND_ARRANGED(notBest.size, result.placed, result.parked === 0), actions: [], instances: [] };
+      instances = keepMoved(since, await bestLaid(instances, notBest));
+      const result = await arrangeAll({ since });
+      if (result) notes.lay = !result.all ? null : { kind: 'ok', what: W.LAID_BEST_AND_ARRANGED(notBest.size, result.placed, result.parked === 0), actions: [], instances: [] };
       await persist();
       publish();
     });
@@ -912,9 +941,10 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   }
 
   // ---- moving and turning, live during a drag; the end of a drag keeps it and checks it
-  // `moves` is [{id, x, y}]: where each instance's footprint centre is now.
-  function place(moves) {
-    for (const m of moves) {
+  // `list` is [{id, x, y}]: where each instance's footprint centre is now.
+  function place(list) {
+    moves += 1;
+    for (const m of list) {
       const instance = byId(m.id);
       // the view sends only numbers; a move that is not one is not taken
       if (!instance || !finite(m.x) || !finite(m.y) || (m.angle !== undefined && !finite(m.angle))) continue;
@@ -922,6 +952,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       // footprint's centre within 0.01 mm of where it was) is not a move: Arrange's or a
       // lay-down's message still counts it while it stays wholly beside the plate
       if (Math.hypot(m.x - instance.x, m.y - instance.y) >= IN_PLACE_MM) parked.delete(instance.id);
+      movedAt.set(m.id, moves);
       instance.x = m.x;
       instance.y = m.y;
       if (m.angle !== undefined) instance.angle = m.angle;
@@ -976,7 +1007,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     }
     if (state.plate.filament !== before.plate.filament || state.plate.profile !== before.plate.profile
       || state.configuration !== before.configuration || state.settingsTable !== before.settingsTable || state.printer !== before.printer) {
-      if (instances.length) recheck();
+      recheckOrTell();
     }
     if (state.plate.targetGone !== before.plate.targetGone || state.plate.target !== before.plate.target
       || state.plate.laidOutFor !== before.plate.laidOutFor) tell();
@@ -1056,7 +1087,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     catchUp() { return loaded ? track(inTurn(join)) : Promise.resolve(); },
     // The settings changed (supports or a raft on or off): the spacing and the printable height
     // follow, and nothing moves.
-    settingsChanged() { if (instances.length) recheck(); },
+    settingsChanged() { recheckOrTell(); },
     fitOn,
     // The Preview step did not slice the plate (Turn on Supports and slice again found it too close
     // together): its line, grey, above the step's usual messages until the user leaves the step.

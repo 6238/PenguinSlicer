@@ -1883,7 +1883,9 @@ for each filament, Add a filament and the History.
   covers (`#wiz-header`, `#wiz-body`, `#wiz-nav`) is inert. Opening puts the focus on the band's
   first visible control (the menu button below 480 px, Close from 480 px); closing gives it back to
   the gear. `createConfigArea(...).open(section?, screen?, params?)` opens on a named screen, else
-  on the first section, Printers.
+  on the first section, Printers. A section the user chooses before the configuration is read stays
+  when the answer comes, and so does the menu of sections if it is open. A read that fails is said
+  in place of every section's screen, with Try again where the report is `retryable`.
 - **The six rules of the navigation.** (1) One band, "Configuration · <name>" (`AREA_CAPTION`),
   cut with "…" and whole as its tooltip, with Close at its right end. (2) The registry's sections
   (`src/config/sections.js`) as one list from 480 px and as the band's menu below it (container
@@ -1898,6 +1900,13 @@ for each filament, Add a filament and the History.
   darker colour, as the mockup's `kindLine` (`kindParts`; the stage 3 review's N7). (5) One form with one foot. (6) A confirmation in place of the foot.
 - **One guard on every way off a form:** the back button, a section, Close, a change of the
   current Onshape group and a screen's own `host.open`. It asks at the top of the form.
+- **A screen left while its save is being answered** is kept with what was typed in it, and the
+  user stays where they went. Once saved, its green message waits in the section the save belongs
+  to, and the screen shown, unless the user has clicked or typed in it, is drawn from the new
+  configuration. Refused, the refusal's sentence shows at the top of the screen the user is on, and
+  going back to the section shows the form as it was left with the refusal above its foot. Closing
+  the area first shows such a form again and asks. Saves are sent one after another, each based on
+  the configuration the one before it left.
 - **A saved configuration that cannot be used** (a read answered with `unusable`): "The saved
   configuration of <name> cannot be used." and "PenguinSlicer uses its default until a change is
   saved here." at the top of each section's first screen, its `why` under Details.
@@ -3476,7 +3485,10 @@ part keeps every existing instance's.
 
 An instance Arrange left beside the plate has no message of its own (Arrange's message counts
 it), except one too long or too wide as turned, which has its row above and is not counted by
-Arrange. A click on a message selects the instances it names. **Turning supports on after
+Arrange. A click on a message selects the instances it names. **An instance moved or turned while
+Arrange, an auto-orient or a lay-down is being worked out** stays where the user put it. The other
+instances take the places found for them, no green note is shown, and the check names whatever is
+then too close or off the plate. **Turning supports on after
 arranging moves nothing**: instances now too close get the usual message until the user
 presses Arrange or drags them.
 

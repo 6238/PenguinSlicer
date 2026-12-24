@@ -291,7 +291,14 @@ export function createHistorySection(deps = {}) {
 
     // ---- the one save of Put back and Put back from a file: a new save id for the press, sent
     // unchanged with every try by the module that makes every request
-    async function save(open, fields, line, refused) {
+    // (left while it is being answered, the screen is kept by the area until then, and after it while
+    // it has a question or a refusal to show: configuration.hold)
+    async function save(...press) {
+      const { hold } = host.context.configuration;
+      if (typeof hold !== 'function') { await send(...press); return; }
+      await hold(async () => { await send(...press); return notice !== null; });
+    }
+    async function send(open, fields, line, refused) {
       open.busy = true;
       open.conflict = null;
       draw();
